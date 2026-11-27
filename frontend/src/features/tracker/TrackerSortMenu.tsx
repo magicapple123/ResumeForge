@@ -24,7 +24,7 @@ import type { MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import {
   nextTrackSort,
-  TRACK_SORT_DEFAULT_ORDERS,
+  trackDirectionText,
   TRACK_SORT_KEYS,
   type TrackSortKey,
   type TrackSortState,
@@ -68,13 +68,13 @@ export default function TrackerSortMenu({ value, onChange }: Props) {
       ? t("trackerPage.sort.ariaFixed", { field: fieldLabel })
       : t("trackerPage.sort.ariaField", {
           field: fieldLabel,
-          direction: value.order === "asc" ? t("trackerPage.sort.asc") : t("trackerPage.sort.desc"),
+          direction: t(trackDirectionText(value.key, value.order)),
         });
 
   const items: SortMenuItemType[] = TRACK_SORT_KEYS.map((key) => {
     const active = value.key === key;
-    // 非当前字段显示的是"点它会用的方向"（该字段默认方向），不是当前字段的方向。
-    const direction = key === "stage" ? "" : active ? value.order : TRACK_SORT_DEFAULT_ORDERS[key];
+    // 只有当前项显示方向文案；非当前项不预告"点它会用什么方向"。
+    const direction = active && value.order !== "" ? t(trackDirectionText(key, value.order)) : "";
     return {
       key,
       role: "menuitemradio",
@@ -82,13 +82,13 @@ export default function TrackerSortMenu({ value, onChange }: Props) {
       label: (
         <span className="tracker-sort-option">
           <span>{t(SORT_LABEL_KEYS[key])}</span>
-          {direction === "" ? (
+          {key === "stage" ? (
             <span className="tracker-sort-option-fixed">{t("trackerPage.sort.fixed")}</span>
-          ) : (
+          ) : direction ? (
             <span className="tracker-sort-option-dir" aria-hidden="true">
-              {direction === "asc" ? <ArrowUpOutlined /> : <ArrowDownOutlined />}
+              {direction}
             </span>
-          )}
+          ) : null}
           {/* 选中项打勾：点了之后菜单会关，勾是"现在是这一项"的唯一常驻痕迹。 */}
           <CheckOutlined
             className="tracker-sort-option-check"
@@ -111,6 +111,13 @@ export default function TrackerSortMenu({ value, onChange }: Props) {
         selectable: false,
         onClick: ({ key }) => onChange(nextTrackSort(value, key as TrackSortKey)),
       }}
+      // antd 6 里 `dropdownRender` 已废弃：底部提示走 `popupRender`。
+      popupRender={(menu) => (
+        <>
+          {menu}
+          <div className="tracker-sort-footer">{t("trackerPage.sort.footerHint")}</div>
+        </>
+      )}
     >
       <button
         type="button"
@@ -120,7 +127,11 @@ export default function TrackerSortMenu({ value, onChange }: Props) {
         aria-label={ariaLabel}
       >
         <span className="tracker-sort-trigger-label">{fieldLabel}</span>
-        {value.order === "" ? null : value.order === "asc" ? (
+        {value.order === "" ? null : value.key === "company" ? (
+          <span className="tracker-sort-trigger-dir">
+            {t(trackDirectionText("company", value.order))}
+          </span>
+        ) : value.order === "asc" ? (
           <ArrowUpOutlined className="tracker-sort-trigger-dir" aria-hidden="true" />
         ) : (
           <ArrowDownOutlined className="tracker-sort-trigger-dir" aria-hidden="true" />

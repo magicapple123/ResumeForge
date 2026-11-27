@@ -69,14 +69,14 @@ function renderCard(
 }
 
 /**
- * 岗位深链（整改 #7）：岗位名可点，公司名不承担跳转。
+ * 岗位深链（整改 #7 + #39）：岗位名可点，公司名不承担跳转。
  *
- * 两个来源：已关联的 `job_id`，与后端派生的 `job_link_id`（识别导入的行没有 job_id，
- * 靠"同公司 + 岗位名唯一命中"补出来）。都没有时保持纯文本——不给死链。
+ * 唯一来源是后端派生的 `job_link_id`：已关联且岗位还在、或识别导入的唯一命中。
+ * 裸 `job_id` 在岗位被软删后仍留在库里，不能拿来画链接（#39 的死链就是这样来的）。
  */
 describe("TrackCard 的岗位名深链", () => {
-  it("有 job_id 时岗位名是链接，指向岗位广场的深链", () => {
-    renderCard({ job_id: 7 });
+  it("有 job_link_id 时岗位名是链接，指向岗位广场的深链", () => {
+    renderCard({ job_id: 7, job_link_id: 7 });
 
     const link = screen.getByRole("link", { name: JOB_TITLE });
     expect(link).toHaveAttribute("href", "/jobs?job_id=7");
@@ -92,6 +92,13 @@ describe("TrackCard 的岗位名深链", () => {
       "href",
       "/jobs?job_id=12",
     );
+  });
+
+  it("只有裸 job_id（岗位已软删，后端未派生）时是纯文本：不给死链", () => {
+    renderCard({ job_id: 7, job_link_id: null });
+
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(JOB_TITLE)).toBeInTheDocument();
   });
 
   it("两个 id 都没有时岗位名是纯文本：不给死链", () => {

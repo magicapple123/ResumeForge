@@ -9,89 +9,26 @@
  * （招聘页 / 网申页 / 会议链接），列表行上给一个可点的图标。校验与岗位「投递链接」
  * 同一口径（见 ``./linkValidation.ts``）。选择关联岗位时，**链接还空着且是用户自己改的岗位**，
  * 自动带上该岗位的 ``source_url``——打开旧记录编辑不补，避免把历史记录写脏。
+ *
+ * 字段区在 `TrackFormFields.tsx`：这里只保留取值、提交与草稿这些与字段无关的逻辑。
  */
 import { SaveOutlined } from "@ant-design/icons";
-import { App, Button, DatePicker, Form, Input, Select } from "antd";
+import { App, Form } from "antd";
 import FormModal from "../../components/common/FormModal";
 import { useFormDraft } from "../../hooks/useFormDraft";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import { TRACK_CHANNEL_LABEL_KEYS, TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
 import dayjs from "dayjs";
-import type { Dayjs } from "dayjs";
 import { useEffect, useRef, useState } from "react";
 import { getJob } from "../../api/jobs";
 import { createTrack, getTrack, updateTrack } from "../../api/tracker";
 import { useJobSearchSelect } from "../../hooks/remoteSearchOptions";
-import type { Track, TrackChannel, TrackPayload, TrackStatus } from "../../types";
-import { TRACK_CHANNELS, TRACK_STATUSES, emptyTrack } from "../../types";
-import { HintedTextArea } from "../../components/common/MaxLengthHint";
-import { MAX_TRACK_LINK_CHARS, trackLinkError } from "./linkValidation";
+import type { Track, TrackPayload } from "../../types";
+import { emptyTrack } from "../../types";
+import TrackFormFields, { EMPTY } from "./TrackFormFields";
+import type { FormValues } from "./TrackFormFields";
 import { parseResumeRef, trackResumeRef, useTrackResumeSelect } from "./useTrackResumeSelect";
-
-const STATUS_OPTIONS = TRACK_STATUSES.map((value) => ({
-  value,
-  labelKey: TRACK_STATUS_LABEL_KEYS[value],
-}));
-
-const CHANNEL_OPTIONS = TRACK_CHANNELS.map((value) => ({
-  value,
-  labelKey: TRACK_CHANNEL_LABEL_KEYS[value],
-}));
-
-/**
- * 关联链接的长度上限（与后端列宽一致，见 `linkValidation.ts`）。
- */
-const MAX_LINK_CHARS = MAX_TRACK_LINK_CHARS;
-
-interface FormValues {
-  company: string;
-  title: string;
-  status: TrackStatus;
-  stage_note: string;
-  applied_at: Dayjs | null;
-  status_date: Dayjs | null;
-  next_action: string;
-  next_action_date: Dayjs | null;
-  note: string;
-  job_id: number | null;
-  /**
-   * 「使用的简历」的复合值（T6）：`internal:<id>` / `external:<id>` / `null`。
-   * 表单里只存这一个值，提交时才拆回两个字段（见 `toPayload`）——两张表 id 会撞号，
-   * 用裸数字当表单值会在保存时拆错字段。
-   */
-  resume_ref: string | null;
-  channel: TrackChannel;
-  link: string;
-}
-
-const EMPTY: FormValues = {
-  company: "",
-  title: "",
-  status: "applied",
-  stage_note: "",
-  applied_at: null,
-  status_date: null,
-  next_action: "",
-  next_action_date: null,
-  note: "",
-  job_id: null,
-  resume_ref: null,
-  channel: "unknown",
-  link: "",
-};
-
-/**
- * 关联链接的字段校验（口径实现见 `linkValidation.ts`，与后端同一份规则）。
- *
- * 抽成一层是为了让 antd 的 `rules` 只表达"怎么显示"：校验本身返回一句文案，
- * 这里用 reject 把它交给字段下方显示。
- */
-function linkFieldValidator(_rule: unknown, value: string | undefined): Promise<void> {
-  const error = trackLinkError(value);
-  return error ? Promise.reject(new Error(error)) : Promise.resolve();
-}
 
 function toValues(track: TrackPayload): FormValues {
   return {
@@ -324,171 +261,13 @@ export default function TrackFormModal({ open, track, initial, onClose, onSaved 
       }
       width={720}
     >
-      <Form
+      <TrackFormFields
         form={form}
-        layout="vertical"
-        initialValues={EMPTY}
+        jobSelect={jobSelect}
+        resumeSelect={resumeSelect}
+        onJobChange={handleJobChange}
         onValuesChange={() => setDirty(true)}
-      >
-        {/* 用普通 flex 而不是 antd 的 Space：Space 会给每个子项再包一层，
-            flex 宽度落不到真正的 flex 子项上。 */}
-        <div className="track-form-row">
-          <Form.Item
-            name="company"
-            label={t("trackerForm.field.company")}
-            className="track-form-grow"
-            rules={[{ required: true, message: t("trackerForm.required.company") }]}
-          >
-            <Input placeholder={t("trackerForm.placeholder.company")} maxLength={128} />
-          </Form.Item>
-          <Form.Item
-            name="title"
-            label={t("trackerForm.field.title")}
-            className="track-form-grow"
-            rules={[{ required: true, message: t("trackerForm.required.title") }]}
-          >
-            <Input placeholder={t("trackerForm.placeholder.title")} maxLength={128} />
-          </Form.Item>
-        </div>
-
-        <div className="track-form-row">
-          <Form.Item
-            name="status"
-            label={t("trackerForm.field.status")}
-            className="track-form-grow"
-          >
-            <Select
-              options={STATUS_OPTIONS.map((option) => ({
-                value: option.value,
-                label: t(option.labelKey),
-              }))}
-            />
-          </Form.Item>
-          <Form.Item
-            name="stage_note"
-            label={t("trackerForm.field.stageNote")}
-            className="track-form-grow"
-            extra={t("trackerForm.hint.stageNote")}
-          >
-            <Input maxLength={64} />
-          </Form.Item>
-        </div>
-
-        <div className="track-form-row">
-          <Form.Item
-            name="applied_at"
-            label={t("trackerForm.field.appliedAt")}
-            className="track-form-grow"
-            // 说清留空的代价。此前只写「YYYY-MM-DD」，留空是阻力最小的路径，而后果
-            // （该记录不进投递趋势与周内分布）用户看不到——统计页那张空图就是这么来的。
-            // **刻意不预填今天**：投递台的自动记录知道日期（刚投出去的就是今天），
-            // 手工录入不知道（可能是三周后照着通知补录），预填会把记录钉在错误的月份上，
-            // 在趋势图里造出一个从未发生过的尖峰。给一键填入，让用户自己确认。
-            extra={
-              <>
-                {t("trackerForm.hint.appliedAt")}
-                <Button
-                  type="link"
-                  size="small"
-                  onClick={() => form.setFieldValue("applied_at", dayjs())}
-                >
-                  {t("trackerForm.action.fillToday")}
-                </Button>
-              </>
-            }
-          >
-            <DatePicker style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item
-            name="status_date"
-            label={t("trackerForm.field.statusDate")}
-            className="track-form-grow"
-            extra={t("trackerForm.hint.statusDate")}
-          >
-            <DatePicker style={{ width: "100%" }} />
-          </Form.Item>
-        </div>
-
-        <div className="track-form-row">
-          <Form.Item
-            name="next_action"
-            label={t("trackerForm.field.nextAction")}
-            className="track-form-grow"
-          >
-            <Input placeholder={t("trackerForm.placeholder.nextAction")} maxLength={255} />
-          </Form.Item>
-          <Form.Item
-            name="next_action_date"
-            label={t("trackerForm.field.nextActionDate")}
-            className="track-form-date"
-            extra={t("trackerForm.hint.nextActionDate")}
-          >
-            <DatePicker style={{ width: "100%" }} />
-          </Form.Item>
-        </div>
-
-        {/* 渠道选择（RF-18）：用户自选"这份工作从哪来的"，默认未知。
-            与记录来源（这一行怎么进系统的）是两回事，界面措辞刻意分开。 */}
-        <Form.Item
-          name="channel"
-          label={t("trackerForm.field.channel")}
-          extra={t("trackerForm.hint.channel")}
-        >
-          <Select
-            options={CHANNEL_OPTIONS.map((option) => ({
-              value: option.value,
-              label: t(option.labelKey),
-            }))}
-          />
-        </Form.Item>
-
-        {/* 岗位关联（RF-18）：选填。把这条进度挂到资料库里的一个岗位，
-            岗位详情页的「该岗位的投递进度」会把它收进来。
-            onChange 兼做「关联链接自动带出」的触发点（见 handleJobChange）。 */}
-        <Form.Item
-          name="job_id"
-          label={t("trackerForm.field.job")}
-          extra={t("trackerForm.hint.job")}
-        >
-          <Select
-            allowClear
-            placeholder={t("trackerForm.placeholder.job")}
-            {...jobSelect.selectProps}
-            onChange={(value: number | null | undefined) => handleJobChange(value)}
-          />
-        </Form.Item>
-
-        {/* 关联链接（取代已删除的「状态回读」）：选填。填了之后列表行给出一个
-            新窗口打开的图标；地址只放行 http / https（校验见 linkError）。 */}
-        <Form.Item
-          name="link"
-          label={t("trackerForm.field.link")}
-          extra={t("trackerForm.hint.link")}
-          rules={[{ validator: linkFieldValidator }]}
-        >
-          <Input placeholder={t("trackerForm.placeholder.link")} maxLength={MAX_LINK_CHARS} />
-        </Form.Item>
-
-        {/* 简历选择器（RF-17 / T6）：选填。一个下拉两组（内部 / 外部），值是复合串
-            `internal:<id>` / `external:<id>`；候选随岗位收窄，换岗位不清空已选值。 */}
-        <Form.Item
-          name="resume_ref"
-          label={t("trackerForm.field.resume")}
-          extra={t("trackerForm.hint.resume")}
-        >
-          <Select
-            allowClear
-            placeholder={t("trackerForm.placeholder.resume")}
-            {...resumeSelect.selectProps}
-          />
-        </Form.Item>
-
-        {/* showCount 已移除（统一用 MaxLengthHint 模式）：只有顶到 4000 字上限时，
-            才在输入框下方出现一行小号红字提醒。 */}
-        <Form.Item name="note" label={t("trackerForm.field.note")}>
-          <HintedTextArea rows={3} maxLength={4000} />
-        </Form.Item>
-      </Form>
+      />
     </FormModal>
   );
 }

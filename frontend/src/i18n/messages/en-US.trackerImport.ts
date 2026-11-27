@@ -18,6 +18,12 @@ const trackerImport = {
   "trackerImport.action.confirm": "Save the {count} selected records",
   "trackerImport.engine.ai": "AI recognition",
   "trackerImport.engine.local": "Local keyword match",
+  "trackerImport.modelMissing.title": "Model not configured",
+  "trackerImport.modelMissing.desc":
+    "Without a model only local matching runs, and its results are not kept.",
+  "trackerImport.modelMissing.action": "Configure a model",
+  "trackerImport.degraded.desc":
+    "Could not check model status; local matching results were not kept. Please retry.",
   // I-15: only rendered after a recognition that produced zero rows, so it has to say what
   // to do next instead of stating "no results yet" (which reads as "this feature is broken").
   "trackerImport.empty.noResults":

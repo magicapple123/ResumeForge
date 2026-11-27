@@ -21,7 +21,7 @@ const trackerForm = {
   "trackerForm.field.appliedAt": "Applied on",
   "trackerForm.field.statusDate": "Status updated on",
   "trackerForm.field.nextAction": "Next step",
-  "trackerForm.field.nextActionDate": "Due date",
+  "trackerForm.field.nextActionDate": "Next deadline",
   "trackerForm.field.channel": "Channel",
   "trackerForm.field.job": "Linked job",
   "trackerForm.field.link": "Link",
@@ -32,6 +32,7 @@ const trackerForm = {
   "trackerForm.placeholder.company": "e.g. Example Tech",
   "trackerForm.placeholder.title": "e.g. Backend development intern",
   "trackerForm.placeholder.nextAction": "e.g. Confirm the interview time",
+  "trackerForm.placeholder.stageNote": 'e.g. "second round" / "HR round"',
   "trackerForm.placeholder.job": "Pick the job to link (type keywords to search)",
   "trackerForm.placeholder.link": "e.g. https://jobs.example.com/apply",
   "trackerForm.placeholder.resume":
@@ -40,19 +41,17 @@ const trackerForm = {
   "trackerForm.resume.group.external": "Uploaded resumes",
   "trackerForm.resume.notInJob": " (not for this job)",
   "trackerForm.resume.deleted": " (deleted)",
-  "trackerForm.hint.stageNote": 'Which round and in what form, e.g. "second round", "HR round"',
-  "trackerForm.hint.appliedAt":
-    "Leave it empty if the date is unknown - the record then stays out of the application trend and weekday charts.",
+  "trackerForm.hint.stageNote": "Which round and in what form",
+  "trackerForm.hint.appliedAt": "Leave it empty to keep it out of the application trend",
   "trackerForm.action.fillToday": "Fill in today",
   "trackerForm.hint.statusDate": "The date written on the notification",
   "trackerForm.hint.nextActionDate": "Shown in red once overdue",
-  "trackerForm.hint.channel":
-    "Optional. This is where you applied from, not how the record got into the app; keep Unknown if unsure",
-  "trackerForm.hint.job": "Optional. Once linked, this progress shows on the job details page",
-  "trackerForm.hint.link":
-    "Optional. Job page, application form or meeting link; picking a linked job fills this in while it is still empty",
+  "trackerForm.hint.channel": "Where you saw this role; keep Unknown if unsure",
+  "trackerForm.hint.job": "Once linked, this progress shows on the job details page",
+  "trackerForm.hint.link": "Optional, http / https only",
+  "trackerForm.tooltip.link": "Filled in automatically once you pick a linked job",
   "trackerForm.hint.resume":
-    "Optional. An internal resume keeps an application snapshot; an uploaded one records only the link and file name (the original is the evidence).",
+    "An internal resume keeps an application snapshot; an uploaded one records only the link and file name (the original is the evidence). Changing a resume does not affect existing records.",
   "trackerForm.status.applied": "Applied",
   "trackerForm.status.screening": "Screening",
   "trackerForm.status.assessment": "Assessment / test",
