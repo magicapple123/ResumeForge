@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { markCandidateJobImported } from "../api/candidateJob";
 import { openWebFormUrl } from "../api/webform";
-import { deleteJob, getJob, updateJob } from "../api/jobs";
+import { deleteJob, getJob } from "../api/jobs";
 import GenerateResumeModal from "../features/resume/generate/GenerateResumeModal";
 import JobAnalysisModal from "../features/jobs/JobAnalysisModal";
 import JobDetailDrawer from "../features/jobs/JobDetailDrawer";
@@ -26,6 +26,7 @@ import type { CandidateJobDetail, Job, JobList } from "../types";
 import { BatchToolbar } from "./jobs/BatchToolbar";
 import { buildBulkRowActions } from "./jobs/bulkActionItems";
 import { JobFilterBar } from "./jobs/JobFilterBar";
+import JobPositionNotice from "./jobs/JobPositionNotice";
 import type { BatchAction } from "./jobs/jobFilterOptions";
 import { useJobBulkActions } from "./jobs/useJobBulkActions";
 import BatchConfigModal from "../features/batch/BatchConfigModal";
@@ -34,6 +35,7 @@ import { useJobQueue } from "./jobs/useJobQueue";
 import { useJobsPageState } from "./jobs/useJobsPageState";
 import { useSelectAllJobs } from "./jobs/useSelectAllJobs";
 import { useJobBatchActions } from "./jobs/useJobBatchActions";
+import { useJobFavorite } from "./jobs/useJobFavorite";
 import { useJobsDeepLinkEffects } from "./jobs/useJobsDeepLinkEffects";
 import { useDeleteUndo } from "../features/trash/useDeleteUndo";
 import { registerJobCreateHandler } from "../features/shortcuts/runtimeTargets";
@@ -70,6 +72,10 @@ export default function JobsPage() {
     setDetailJob,
     openDetail,
     closeDetail,
+    patchJob,
+    highlightedJobId,
+    positionMissing,
+    clearFiltersAndLocate,
     collectTaskIdsKey,
     collectTaskIds,
     jobs,
@@ -160,24 +166,13 @@ export default function JobsPage() {
     [deleteUndo, message, reload],
   );
 
-  const toggleFavorite = useCallback(
-    async (job: { id: number; favorite: boolean }) => {
-      if (batchAction !== null || favoriteJobId !== null) return;
-      setFavoriteJobId(job.id);
-      try {
-        const updated = await updateJob(job.id, { favorite: !job.favorite });
-        setDetailJob((current) => (current?.id === job.id ? updated : current));
-        await reload();
-      } catch (err) {
-        message.error(
-          err instanceof Error ? err.message : t("pagesMisc.jobsPage.error.favoriteFailed"),
-        );
-      } finally {
-        setFavoriteJobId(null);
-      }
-    },
-    [batchAction, favoriteJobId, message, reload, setDetailJob],
-  );
+  const toggleFavorite = useJobFavorite({
+    favoriteJobId,
+    setFavoriteJobId,
+    batchAction,
+    patchJob,
+    setDetailJob,
+  });
 
   const { addJobToQueue, queueJobId } = useJobQueue();
 
@@ -360,6 +355,8 @@ export default function JobsPage() {
 
       <BatchConfigModal mode="generation" {...bulk.configModal} />
 
+      {positionMissing && <JobPositionNotice onClear={clearFiltersAndLocate} />}
+
       {error ? (
         <ErrorState description={error} onRetry={() => void reload()} />
       ) : (
@@ -370,6 +367,7 @@ export default function JobsPage() {
           rowSelection={rowSelection}
           batchAction={batchAction}
           favoriteJobId={favoriteJobId}
+          highlightedJobId={highlightedJobId}
           page={page}
           pageSize={pageSize}
           onToggleFavorite={(job) => void toggleFavorite(job)}

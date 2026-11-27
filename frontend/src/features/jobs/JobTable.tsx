@@ -39,6 +39,8 @@ interface Props {
   rowSelection: TableRowSelection<JobList>;
   batchAction: BatchAction;
   favoriteJobId: number | null;
+  /** 深链定位到的行（#38）：临时底色，2 秒后由 hook 清空。 */
+  highlightedJobId?: number | null;
   page: number;
   pageSize: number;
   onToggleFavorite: (job: JobList) => void;
@@ -69,6 +71,7 @@ export default function JobTable({
   rowSelection,
   batchAction,
   favoriteJobId,
+  highlightedJobId = null,
   page,
   pageSize,
   onToggleFavorite,
@@ -109,8 +112,9 @@ export default function JobTable({
             }
             className={`job-favorite-button${job.favorite ? " is-favorite" : ""}`}
             icon={job.favorite ? <StarFilled /> : <StarOutlined />}
-            loading={favoriteJobId === job.id}
-            disabled={batchAction !== null || favoriteJobId !== null}
+            // 收藏改为乐观更新（#41）：不再转圈，只禁用**这一行**防连点；
+            // 其它行的星标保持可点（原来的全表禁用会让翻页外的操作一起卡住）。
+            disabled={batchAction !== null || (favoriteJobId !== null && favoriteJobId !== job.id)}
             onClick={() => onToggleFavorite(job)}
           />
         </Tooltip>
@@ -325,6 +329,8 @@ export default function JobTable({
       <Table
         className="jobs-table"
         rowKey="id"
+        // 深链定位到的行（#38）：临时底色，2 秒后由 useJobPositionDeepLink 摘掉。
+        rowClassName={(job) => (job.id === highlightedJobId ? "job-row-highlight" : "")}
         rowSelection={selectionMode ? rowSelection : undefined}
         columns={columns}
         dataSource={jobs?.items ?? []}
