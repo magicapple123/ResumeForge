@@ -44,6 +44,9 @@ export {
   StreamingStatus,
 } from "../features/assistant/components/AssistantMessageContent";
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["surface", "ask", "conversation", "new"];
+
 export default function AssistantPage({
   autoFocusComposer = false,
   compact = false,

@@ -38,6 +38,9 @@ function relativeDays(iso: string | null): string {
   return t("companyResearch.latest.daysAgo", { days: Math.floor(hours / 24) });
 }
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["company", "role", "job_id", "history"];
+
 export default function CompanyResearchPage() {
   const { message } = App.useApp();
   useLocale();

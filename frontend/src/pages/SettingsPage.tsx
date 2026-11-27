@@ -64,6 +64,9 @@ interface PendingJump {
 const HASH_ANCHOR_RETRIES = 50;
 const HASH_ANCHOR_RETRY_MS = 40;
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["tab"];
+
 export default function SettingsPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();

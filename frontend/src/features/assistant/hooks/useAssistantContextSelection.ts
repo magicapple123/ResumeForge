@@ -40,6 +40,9 @@ function initialResumeRef(params: URLSearchParams): string | undefined {
   return id === undefined ? undefined : encodeResumeRef({ kind: "internal", id });
 }
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["job_id", "resume_ref", "resume_id"];
+
 /** 深链 `?job_id=` / `?resume_ref=` 在首帧就生效，不会先空一下再跳成已选。 */
 export function useAssistantContextSelection(params: URLSearchParams): AssistantContextSelection {
   const navigate = useNavigate();

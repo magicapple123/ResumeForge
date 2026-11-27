@@ -38,6 +38,9 @@ type FavoriteKind = "jobs" | "resumes";
 type FavoritePage =
   { kind: "jobs"; page: Page<FavoriteJob> } | { kind: "resumes"; page: Page<FavoriteResumeItem> };
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["kind"];
+
 export default function FavoritesPage() {
   useLocale();
   const navigate = useNavigate();

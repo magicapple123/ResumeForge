@@ -11,6 +11,9 @@ import type { Job, JobList } from "../../types";
 import { DEFAULT_JOB_SORT_STATE, type JobSortState } from "../../utils/jobSort";
 import { useJobPositionDeepLink } from "./useJobPositionDeepLink";
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["job_id", "collect_task_ids"];
+
 export type JobFavoritePatch = Partial<
   Pick<Job, "favorite" | "favorited_at" | "favorited_at_estimated">
 >;

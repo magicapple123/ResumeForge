@@ -40,6 +40,9 @@ export const TRACKER_DEEP_LINK_KEYS: readonly TrackerDeepLinkKey[] = [
   "track",
 ];
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = TRACKER_DEEP_LINK_KEYS;
+
 /** 正整数才认：其余（缺省 / 非数字 / ≤0）都按"没有这个深链"处理。 */
 export function parseDeepLinkId(raw: string | null): number | null {
   if (!raw) return null;

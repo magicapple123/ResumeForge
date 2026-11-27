@@ -40,6 +40,9 @@ import "../features/apply/applyInformationHierarchy.css";
 /** 投递台的页签 key：URL ?tab= 的合法值域（白名单外回落 queue，不让 Tabs 激活态落空）。 */
 const APPLY_TAB_KEYS = ["queue", "collect", "collect-records", "records", "referrals"];
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["tab"];
+
 export default function ApplyPage() {
   useLocale();
   const { message } = App.useApp();

@@ -15,6 +15,9 @@ import type { Dispatch, SetStateAction } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Job } from "../../types";
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["match_batch", "analysis"];
+
 interface Options {
   /** 当前详情（getJob 的全量那份）；为 null 时 analysis 深链先等等。 */
   detailJob: Job | null;
