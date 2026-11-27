@@ -60,6 +60,8 @@ const resumesPage = {
     "当前筛选下共 {count} 份简历，超出单次批量上限 5000 份；请先用筛选或搜索缩小范围",
   "resumesPage.selectAll.done": "已选中当前筛选下的全部 {count} 份简历（所有页）",
   "resumesPage.batch.actions": "批量操作",
+  "resumesPage.batch.idleHint": "右键任意一行可批量选择",
+  "resumesPage.batch.enter": "批量选择",
   // 计数量词是「份」不是「项」：这里选中的是简历，用户与文档都说"N 份简历"（R1 决策）。
   "resumesPage.batch.selected": "已选 {count} 份",
   "resumesPage.batch.export": "批量导出",

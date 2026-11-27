@@ -50,6 +50,8 @@ const resumesPage = {
   "resumesPage.selectAll.done":
     "Selected all {count} Resumes matching the current filter (all pages)",
   "resumesPage.batch.actions": "Bulk actions",
+  "resumesPage.batch.idleHint": "Right-click any row to select several at once",
+  "resumesPage.batch.enter": "Select several",
   "resumesPage.batch.selected": "{count} selected",
   "resumesPage.batch.export": "Export selected",
   "resumesPage.batchDelete.button": "Delete selected",

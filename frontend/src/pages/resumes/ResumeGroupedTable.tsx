@@ -64,6 +64,7 @@ import { buildGroupedColumns } from "./resumeGroupedColumns";
 import { groupVersionsRegionId } from "./groupExpandContext";
 import GroupExpandProvider from "./GroupExpandProvider";
 import FavoritePendingProvider from "./FavoritePendingProvider";
+import SelectionModeProvider from "./SelectionModeProvider";
 import { GroupRowMenu } from "./groupRowInteraction";
 import "./resumeGroupTable.css";
 
@@ -129,7 +130,7 @@ interface Props {
   resumeCount?: number;
   loading: boolean;
   batch: BatchSelection<number>;
-  favoriteResumeId: number | null;
+  pendingFavoriteIds: ReadonlySet<number>;
   page: number;
   setPage: Dispatch<SetStateAction<number>>;
   pageSize: number;
@@ -161,7 +162,7 @@ export default function ResumeGroupedTable({
   loading,
   batch,
   batchActions = [],
-  favoriteResumeId,
+  pendingFavoriteIds,
   page,
   setPage,
   pageSize,
@@ -310,10 +311,9 @@ export default function ResumeGroupedTable({
         groupSortState,
         onGroupSortChange: onGroupSortChange ?? noopSortChange,
         setPreviewId,
-        selecting: batch.selecting,
         narrow,
       }),
-    [menuCtx, groupSortState, onGroupSortChange, setPreviewId, batch.selecting, narrow],
+    [menuCtx, groupSortState, onGroupSortChange, setPreviewId, narrow],
   );
 
   /**
@@ -335,163 +335,148 @@ export default function ResumeGroupedTable({
   }, [groups, batch.selectedIds]);
 
   /**
-   * 选区摘要（R1 第四条）：批量栏说"已选 N 项"，这张表补一句"其中几个是整组岗位带上来的"
-   * ——用户勾一行却看到计数从 1 跳到 11，这句话就是解释。
-   *
-   * 只数**多版本组**（"整组岗位"= 同一个岗位的每一版都进来了），而且只数当前页：
-   * 别的页的组结构本地拿不到，硬凑一个数字不如不说。没有多版本组时退回纯份数。
+   * 选区摘要已搬到批量栏（#6）：它属于"对所选做什么"，不属于表头。此前放在
+   * `title` 里，勾第一行时表头之上凭空长出一条、取消最后一行又消失，一次多选要跳两下。
+   * 现在页面用 `pageGroups` + `batch.selectedIds` 算同一句话交给 `ResumeBatchToolbar`。
    */
-  const wholeGroupCount = selectionState.full.filter(
-    (key) => (groupByKey.get(key)?.versionCount ?? 0) > 1,
-  ).length;
-  const selectionSummary =
-    wholeGroupCount > 0
-      ? t("resumesPage.list.group.selectionSummary", {
-          count: batch.selectedCount,
-          groups: wholeGroupCount,
-        })
-      : t("resumesPage.list.group.selectionSummaryPlain", { count: batch.selectedCount });
 
   return (
-    <FavoritePendingProvider pendingId={favoriteResumeId} onToggle={toggleFavorite}>
-      <GroupExpandProvider expandedKeys={expandedKeys} toggleGroup={toggleGroup}>
-        <div className="resume-group-table">
-          <Table
-            rowKey="key"
-            /*
-             * `size="large"`（#13）：行内边距、字号与控件高度整体松一档，组行 / 单版本行
-             * 的实测行高从 58/64 提到约 72。原来写死 `height/padding-block !important`
-             * 的覆盖已删（见 `resumeGroupTable.css`），行高交给 antd 的密度档决定。
-             */
-            size="large"
-            /**
-             * 定宽布局：默认的 `auto` 会把每一列撑到它的 min-content，而身份列是
-             * `white-space: nowrap`（要省略号），min-content 就是整串岗位名——940 视口
-             * 实测把身份列撑到 653，四列合计 968 > 容器 834，「操作」列被裁掉半截。
-             * `fixed` 让它严格按 `GROUP_COLUMN_WIDTHS` 分配，身份列独占剩余空间。
-             */
-            tableLayout="fixed"
-            loading={loading}
-            columns={columns}
-            dataSource={groups}
-            /**
-             * 分区标题（R1 第三条）：多版本组行 = 白底 + 上分隔线，蓝底与左竖条**只给
-             * 选满的行**（由 antd 自己的 `ant-table-row-selected` 提供，见 CSS）。
-             */
-            rowClassName={(group) => (group.versionCount > 1 ? "rf-group-row" : "rf-group-single")}
-            /**
-             * 选区摘要（R1 第四条）：批量栏的「N 份」由页面持有，而"其中几个是整组带上来的"
-             * 只有这张表知道。串成一句放在表头上方，与批量栏同一视线。
-             */
-            title={
-              batch.selecting && batch.selectedCount > 0
-                ? () => <div className="rf-group-selection-summary">{selectionSummary}</div>
-                : undefined
-            }
-            components={{
-              body: {
-                /**
-                 * 整行右键：按行 key 分派。多版本组行给组级三项；单版本组行给与平铺行
-                 * 完全一致的一整份清单；选择模式下多版本组行也给批量动作的替代——它现在
-                 * 可以被勾选，右键菜单里放"对所选做什么"不再自相矛盾。
-                 *
-                 * 菜单本体在 `GroupRowMenu` 里：它订阅展开上下文，所以展开/收起只重渲染这一行，
-                 * 不会让 `columns` 换引用（#05）。
-                 */
-                row: (props: HTMLAttributes<HTMLTableRowElement>) => {
-                  const rowKey = String(
-                    (props as { "data-row-key"?: string })["data-row-key"] ?? "",
-                  );
-                  const group = groupByKey.get(rowKey);
-                  if (!group) return <tr {...props} />;
-                  return (
-                    <GroupRowMenu
-                      group={group}
-                      menuCtx={menuCtx}
-                      selecting={batch.selecting}
-                      batchActions={batchActions}
-                    >
-                      <tr {...props} />
-                    </GroupRowMenu>
-                  );
+    <FavoritePendingProvider pendingIds={pendingFavoriteIds} onToggle={toggleFavorite}>
+      <SelectionModeProvider selecting={batch.selecting}>
+        <GroupExpandProvider expandedKeys={expandedKeys} toggleGroup={toggleGroup}>
+          <div className="resume-group-table">
+            <Table
+              rowKey="key"
+              /*
+               * `size="large"`（#13）：行内边距、字号与控件高度整体松一档，组行 / 单版本行
+               * 的实测行高从 58/64 提到约 72。原来写死 `height/padding-block !important`
+               * 的覆盖已删（见 `resumeGroupTable.css`），行高交给 antd 的密度档决定。
+               */
+              size="large"
+              /**
+               * 定宽布局：默认的 `auto` 会把每一列撑到它的 min-content，而身份列是
+               * `white-space: nowrap`（要省略号），min-content 就是整串岗位名——940 视口
+               * 实测把身份列撑到 653，四列合计 968 > 容器 834，「操作」列被裁掉半截。
+               * `fixed` 让它严格按 `GROUP_COLUMN_WIDTHS` 分配，身份列独占剩余空间。
+               */
+              tableLayout="fixed"
+              loading={loading}
+              columns={columns}
+              dataSource={groups}
+              /**
+               * 分区标题（R1 第三条）：多版本组行 = 白底 + 上分隔线，蓝底与左竖条**只给
+               * 选满的行**（由 antd 自己的 `ant-table-row-selected` 提供，见 CSS）。
+               */
+              rowClassName={(group) =>
+                group.versionCount > 1 ? "rf-group-row" : "rf-group-single"
+              }
+              /**
+               * 选区摘要不再挂在表头（#6）：表头会随勾选插入/移除，整表上下跳。
+               * 现在由页面算好交给批量栏，槽位常驻、高度不变。
+               */
+              components={{
+                body: {
+                  /**
+                   * 整行右键：按行 key 分派。多版本组行给组级三项；单版本组行给与平铺行
+                   * 完全一致的一整份清单；选择模式下多版本组行也给批量动作的替代——它现在
+                   * 可以被勾选，右键菜单里放"对所选做什么"不再自相矛盾。
+                   *
+                   * 菜单本体在 `GroupRowMenu` 里：它订阅展开上下文，所以展开/收起只重渲染这一行，
+                   * 不会让 `columns` 换引用（#05）。
+                   */
+                  row: (props: HTMLAttributes<HTMLTableRowElement>) => {
+                    const rowKey = String(
+                      (props as { "data-row-key"?: string })["data-row-key"] ?? "",
+                    );
+                    const group = groupByKey.get(rowKey);
+                    if (!group) return <tr {...props} />;
+                    return (
+                      <GroupRowMenu group={group} menuCtx={menuCtx} batchActions={batchActions}>
+                        <tr {...props} />
+                      </GroupRowMenu>
+                    );
+                  },
                 },
-              },
-            }}
-            expandable={{
-              /** 独立的 44px 箭头列已去掉：它是首列表头那格空槽的来源（R1 第五条）。 */
-              showExpandColumn: false,
-              expandedRowKeys: renderedKeys,
-              expandedRowRender: (group) => (
-                <VersionsRegion
-                  regionId={groupVersionsRegionId(group.key)}
-                  open={expandedSet.has(group.key)}
-                  onClosed={() => finishClosing(group.key)}
-                >
-                  <ResumeVersionList
-                    group={group}
-                    deps={deps}
-                    toast={toast}
-                    menuCtx={menuCtx}
-                    selecting={batch.selecting}
-                    batch={batch}
-                    narrow={narrow}
-                  />
-                </VersionsRegion>
-              ),
-            }}
-            rowSelection={
-              batch.selecting
-                ? {
-                    /**
-                     * 跨页保留（R4）：只要这一条，antd 才不会在勾选本页某行时把别的页的
-                     * key 从内部状态里清掉。`selectedRowKeys` 仍是我们算的"选满的组"。
-                     */
-                    preserveSelectedRowKeys: true,
-                    /** 勾选列宽写死：版本行的栅格要照着它让出一格（见 `ResumeVersionList`）。 */
-                    columnWidth: GROUP_SELECTION_COLUMN_WIDTH,
-                    selectedRowKeys: selectionState.full,
-                    getCheckboxProps: (group) => ({
-                      // 半选只用勾选框自己的半选态，**不加**底色（R1 第六条）。
-                      indeterminate: selectionState.partial.has(group.key),
-                      title: t("resumesPage.list.group.selectWhole", { count: group.versionCount }),
-                    }),
-                    // 增量合并：`onSelect` 告诉我们"哪一组、变勾还是变不勾"，
-                    // `selectPage` 在函数式 setState 里改，不受闭包旧值影响。
-                    onSelect: (group, selected) => {
-                      batch.selectPage(groupResumeIds(group), selected);
-                    },
-                    onSelectAll: (selected, _rows, changeRows) => {
-                      // 取消全选时要清**整页**：半选的组不在 `changeRows` 里，
-                      // 只清 changeRows 会留下一堆"取消全选后还勾着几份"的残局。
-                      const targets = selected ? changeRows : groups;
-                      batch.selectPage(targets.flatMap(groupResumeIds), selected);
-                    },
-                  }
-                : undefined
-            }
-            pagination={{
-              current: page,
-              pageSize,
-              total: totalGroups,
-              showSizeChanger: true,
-              // `total` 是**组数**：只写"共 N 条记录"会与用户认知（22 份简历）对不上。
-              showTotal: (total) =>
-                t("resumesPage.list.totalGroups", { groups: total, resumes: resumeCount }),
-              onChange: (nextPage, nextPageSize) => {
-                setPage(nextPage);
-                setPageSize(nextPageSize);
-              },
-            }}
-            // 列头三态：只把"点了哪一列、什么方向"翻译成组级排序状态；分页走 pagination。
-            onChange={(_pagination, _filters, sorter, extra) => {
-              if (extra.action !== "sort") return;
-              const active = Array.isArray(sorter) ? sorter[0] : sorter;
-              const columnKey = String(active?.columnKey ?? active?.field ?? "");
-              onGroupSortChange?.(nextGroupSortState(columnKey, active?.order as SortOrder | null));
-            }}
-          />
-        </div>
-      </GroupExpandProvider>
+              }}
+              expandable={{
+                /** 独立的 44px 箭头列已去掉：它是首列表头那格空槽的来源（R1 第五条）。 */
+                showExpandColumn: false,
+                expandedRowKeys: renderedKeys,
+                expandedRowRender: (group) => (
+                  <VersionsRegion
+                    regionId={groupVersionsRegionId(group.key)}
+                    open={expandedSet.has(group.key)}
+                    onClosed={() => finishClosing(group.key)}
+                  >
+                    <ResumeVersionList
+                      group={group}
+                      deps={deps}
+                      toast={toast}
+                      menuCtx={menuCtx}
+                      batch={batch}
+                      narrow={narrow}
+                    />
+                  </VersionsRegion>
+                ),
+              }}
+              rowSelection={
+                batch.selecting
+                  ? {
+                      /**
+                       * 跨页保留（R4）：只要这一条，antd 才不会在勾选本页某行时把别的页的
+                       * key 从内部状态里清掉。`selectedRowKeys` 仍是我们算的"选满的组"。
+                       */
+                      preserveSelectedRowKeys: true,
+                      /** 勾选列宽写死：版本行的栅格要照着它让出一格（见 `ResumeVersionList`）。 */
+                      columnWidth: GROUP_SELECTION_COLUMN_WIDTH,
+                      selectedRowKeys: selectionState.full,
+                      getCheckboxProps: (group) => ({
+                        // 半选只用勾选框自己的半选态，**不加**底色（R1 第六条）。
+                        indeterminate: selectionState.partial.has(group.key),
+                        title: t("resumesPage.list.group.selectWhole", {
+                          count: group.versionCount,
+                        }),
+                      }),
+                      // 增量合并：`onSelect` 告诉我们"哪一组、变勾还是变不勾"，
+                      // `selectPage` 在函数式 setState 里改，不受闭包旧值影响。
+                      onSelect: (group, selected) => {
+                        batch.selectPage(groupResumeIds(group), selected);
+                      },
+                      onSelectAll: (selected, _rows, changeRows) => {
+                        // 取消全选时要清**整页**：半选的组不在 `changeRows` 里，
+                        // 只清 changeRows 会留下一堆"取消全选后还勾着几份"的残局。
+                        const targets = selected ? changeRows : groups;
+                        batch.selectPage(targets.flatMap(groupResumeIds), selected);
+                      },
+                    }
+                  : undefined
+              }
+              pagination={{
+                current: page,
+                pageSize,
+                total: totalGroups,
+                showSizeChanger: true,
+                // `total` 是**组数**：只写"共 N 条记录"会与用户认知（22 份简历）对不上。
+                showTotal: (total) =>
+                  t("resumesPage.list.totalGroups", { groups: total, resumes: resumeCount }),
+                onChange: (nextPage, nextPageSize) => {
+                  setPage(nextPage);
+                  setPageSize(nextPageSize);
+                },
+              }}
+              // 列头三态：只把"点了哪一列、什么方向"翻译成组级排序状态；分页走 pagination。
+              onChange={(_pagination, _filters, sorter, extra) => {
+                if (extra.action !== "sort") return;
+                const active = Array.isArray(sorter) ? sorter[0] : sorter;
+                const columnKey = String(active?.columnKey ?? active?.field ?? "");
+                onGroupSortChange?.(
+                  nextGroupSortState(columnKey, active?.order as SortOrder | null),
+                );
+              }}
+            />
+          </div>
+        </GroupExpandProvider>
+      </SelectionModeProvider>
     </FavoritePendingProvider>
   );
 }

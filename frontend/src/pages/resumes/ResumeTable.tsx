@@ -28,6 +28,7 @@ import {
 import { copyMenuFor } from "./resumeRowCopyActions";
 import { buildFavoriteColumn } from "./resumeFavoriteColumn";
 import FavoritePendingProvider from "./FavoritePendingProvider";
+import SelectionModeProvider from "./SelectionModeProvider";
 import {
   batchSelectAction,
   primaryActionsFor,
@@ -40,7 +41,7 @@ interface Props {
   data: Page<ResumeBrief> | undefined;
   loading: boolean;
   batch: BatchSelection<number>;
-  favoriteResumeId: number | null;
+  pendingFavoriteIds: ReadonlySet<number>;
   page: number;
   setPage: Dispatch<SetStateAction<number>>;
   pageSize: number;
@@ -69,7 +70,7 @@ export default function ResumeTable({
   data,
   loading,
   batch,
-  favoriteResumeId,
+  pendingFavoriteIds,
   page,
   setPage,
   pageSize,
@@ -184,7 +185,7 @@ export default function ResumeTable({
 
   const columns: TableColumnsType<ResumeBrief> = [
     // 收藏列走共享定义（#15）：列宽 48、居中、零内边距、按钮本体都与折叠表同一份。
-    buildFavoriteColumn<ResumeBrief>((record) => record, batch.selecting),
+    buildFavoriteColumn<ResumeBrief>((record) => record),
     {
       title: t("resumes.list.column.title"),
       dataIndex: "title",
@@ -352,77 +353,81 @@ export default function ResumeTable({
 
   return (
     <div ref={tableWrapRef}>
-      <FavoritePendingProvider pendingId={favoriteResumeId} onToggle={toggleFavorite}>
-        <Table
-          rowKey="id"
-          // 10 列宽度之和 = 48+220+200+100+150+180+110+160+160+150 = 1478（#15 收藏列 64 → 48）。
-          // 必须写 ≥ 各列之和：写小了会把 220 的标题列与 180 的备注列**压扁**（不是横滚）。
-          scroll={{ x: 1478 }}
-          columns={columns}
-          dataSource={data?.items ?? []}
-          loading={loading}
-          rowSelection={
-            batch.selecting
-              ? {
-                  /**
-                   * 跨页勾选不丢（R4，真 bug）：`onChange` 只回传 dataSource 里存在的 key，
-                   * 用它做 `setSelected(keys)` 会在翻页后把别的页的选区整批扔掉
-                   * （探针：selectedRowKeys=[1,2,3]、本页只有 [1,2]，取消 1 号 → 回传 [2]）。
-                   * `preserveSelectedRowKeys` 保住 antd 内部状态，真正干活的是下面两个
-                   * **增量**回调：它们只说"哪一行、变勾还是变不勾"，合并交给 `selectPage`。
-                   */
-                  preserveSelectedRowKeys: true,
-                  selectedRowKeys: [...batch.selectedIds],
-                  onSelect: (record, selected) => batch.selectPage([record.id], selected),
-                  onSelectAll: (selected, _rows, changeRows) => {
-                    // 取消全选清整页：半选的条目不在 `changeRows` 里，只清它就会留残局。
-                    const targets = selected ? changeRows : (data?.items ?? []);
-                    batch.selectPage(
-                      targets.map((item) => item.id),
-                      selected,
-                    );
-                  },
-                }
-              : undefined
-          }
-          components={{
-            body: {
-              // 整行右键即可重命名、收藏或删除，不必先找到右侧的按钮。
-              // record 用 Map 以 rowKey 查找（列表里逐条 find 是 O(n²)），行组件 memo 化。
-              row: (props: HTMLAttributes<HTMLTableRowElement>) => {
-                const rowKey = String((props as { "data-row-key"?: string })["data-row-key"] ?? "");
-                return (
-                  <ContextMenuRow
-                    {...props}
-                    record={itemsByRowKey.get(rowKey)}
-                    selecting={batch.selecting}
-                    enterSelecting={enterSelectingRow}
-                    batchActions={batchActions}
-                    deps={actionDeps}
-                  />
-                );
+      <FavoritePendingProvider pendingIds={pendingFavoriteIds} onToggle={toggleFavorite}>
+        <SelectionModeProvider selecting={batch.selecting}>
+          <Table
+            rowKey="id"
+            // 10 列宽度之和 = 48+220+200+100+150+180+110+160+160+150 = 1478（#15 收藏列 64 → 48）。
+            // 必须写 ≥ 各列之和：写小了会把 220 的标题列与 180 的备注列**压扁**（不是横滚）。
+            scroll={{ x: 1478 }}
+            columns={columns}
+            dataSource={data?.items ?? []}
+            loading={loading}
+            rowSelection={
+              batch.selecting
+                ? {
+                    /**
+                     * 跨页勾选不丢（R4，真 bug）：`onChange` 只回传 dataSource 里存在的 key，
+                     * 用它做 `setSelected(keys)` 会在翻页后把别的页的选区整批扔掉
+                     * （探针：selectedRowKeys=[1,2,3]、本页只有 [1,2]，取消 1 号 → 回传 [2]）。
+                     * `preserveSelectedRowKeys` 保住 antd 内部状态，真正干活的是下面两个
+                     * **增量**回调：它们只说"哪一行、变勾还是变不勾"，合并交给 `selectPage`。
+                     */
+                    preserveSelectedRowKeys: true,
+                    selectedRowKeys: [...batch.selectedIds],
+                    onSelect: (record, selected) => batch.selectPage([record.id], selected),
+                    onSelectAll: (selected, _rows, changeRows) => {
+                      // 取消全选清整页：半选的条目不在 `changeRows` 里，只清它就会留残局。
+                      const targets = selected ? changeRows : (data?.items ?? []);
+                      batch.selectPage(
+                        targets.map((item) => item.id),
+                        selected,
+                      );
+                    },
+                  }
+                : undefined
+            }
+            components={{
+              body: {
+                // 整行右键即可重命名、收藏或删除，不必先找到右侧的按钮。
+                // record 用 Map 以 rowKey 查找（列表里逐条 find 是 O(n²)），行组件 memo 化。
+                row: (props: HTMLAttributes<HTMLTableRowElement>) => {
+                  const rowKey = String(
+                    (props as { "data-row-key"?: string })["data-row-key"] ?? "",
+                  );
+                  return (
+                    <ContextMenuRow
+                      {...props}
+                      record={itemsByRowKey.get(rowKey)}
+                      selecting={batch.selecting}
+                      enterSelecting={enterSelectingRow}
+                      batchActions={batchActions}
+                      deps={actionDeps}
+                    />
+                  );
+                },
               },
-            },
-          }}
-          pagination={{
-            current: page,
-            pageSize,
-            total: data?.total ?? 0,
-            showSizeChanger: true,
-            showTotal: (total) => t("resumes.list.total", { total }),
-            onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage);
-              setPageSize(nextPageSize);
-            },
-          }}
-          // 排序交给服务端：只把"排序动作"翻译成页面状态，翻页/筛选各走各的。
-          onChange={(_pagination, _filters, sorter, extra) => {
-            if (extra.action !== "sort") return;
-            const active = Array.isArray(sorter) ? sorter[0] : sorter;
-            const columnKey = String(active?.columnKey ?? active?.field ?? "");
-            onSortChange(nextSortState(columnKey, active?.order as SortOrder | null | undefined));
-          }}
-        />
+            }}
+            pagination={{
+              current: page,
+              pageSize,
+              total: data?.total ?? 0,
+              showSizeChanger: true,
+              showTotal: (total) => t("resumes.list.total", { total }),
+              onChange: (nextPage, nextPageSize) => {
+                setPage(nextPage);
+                setPageSize(nextPageSize);
+              },
+            }}
+            // 排序交给服务端：只把"排序动作"翻译成页面状态，翻页/筛选各走各的。
+            onChange={(_pagination, _filters, sorter, extra) => {
+              if (extra.action !== "sort") return;
+              const active = Array.isArray(sorter) ? sorter[0] : sorter;
+              const columnKey = String(active?.columnKey ?? active?.field ?? "");
+              onSortChange(nextSortState(columnKey, active?.order as SortOrder | null | undefined));
+            }}
+          />
+        </SelectionModeProvider>
       </FavoritePendingProvider>
     </div>
   );

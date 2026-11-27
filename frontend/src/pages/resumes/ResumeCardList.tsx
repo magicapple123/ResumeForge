@@ -32,7 +32,7 @@ interface Props {
   data: Page<ResumeBrief> | undefined;
   loading: boolean;
   batch: BatchSelection<number>;
-  favoriteResumeId: number | null;
+  pendingFavoriteIds: ReadonlySet<number>;
   page: number;
   setPage: Dispatch<SetStateAction<number>>;
   pageSize: number;
@@ -77,7 +77,7 @@ export default function ResumeCardList({
   data,
   loading,
   batch,
-  favoriteResumeId,
+  pendingFavoriteIds,
   page,
   setPage,
   pageSize,
@@ -238,7 +238,7 @@ export default function ResumeCardList({
                             : t("responsive.resumes.favorite")
                         }
                         // 选择模式下收藏一并禁用：单条收藏与"对所选批量操作"是两条语义。
-                        disabled={favoriteResumeId === record.id || batch.selecting}
+                        disabled={pendingFavoriteIds.has(record.id) || batch.selecting}
                         icon={record.favorite ? <StarFilled /> : <StarOutlined />}
                         onClick={() => void toggleFavorite(record)}
                       />

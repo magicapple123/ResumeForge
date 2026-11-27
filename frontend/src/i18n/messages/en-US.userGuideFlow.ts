@@ -151,7 +151,7 @@ const userGuideFlow = {
     "Each delivery record can **download its archive**; “Delivery archive” in the Resume center can also find historical records by title, company and source after the original Resume is deleted. Files are regenerated from the frozen content and parameters, so they may differ slightly — the UI says so and shows a historical fingerprint.",
   "userGuideFlow.resume.step1.point44.lead": "Batch selection",
   "userGuideFlow.resume.step1.point44.text":
-    "**Right-click** an item in lists such as the Resume center, Candidate Jobs, assistant conversations or messages, past interviews, deep dives, reminders, question banks, fill records, knowledge base, material library, Fact ledger, interview experiences, referrals and Apply record details, and choose “Batch select” to multi-select; one confirmation deletes them all (they go to Trash and can be restored).",
+    "**Right-click** an item in lists such as the Resume center, Candidate Jobs, assistant conversations or messages, past interviews, deep dives, reminders, question banks, fill records, knowledge base, material library, Fact ledger, interview experiences, referrals and Apply record details, and choose “Batch select” to multi-select; one confirmation deletes them all (they go to Trash and can be restored). The Resume center also keeps a “Select several” button above the list; selecting no longer makes the table jump, and favoriting only disables the star you clicked.",
   "userGuideFlow.resume.step1.actionLabel": "Open the Resume center",
   // ── Step 1 · Job assistant (assistantSteps.ts) ──
   "userGuideFlow.assistant.step1.title": "Job assistant",

@@ -87,7 +87,7 @@ function Harness({ expandedKeys = [] as string[], onNavigate = noop as (p: strin
         resumeCount={4}
         loading={false}
         batch={batch}
-        favoriteResumeId={null}
+        pendingFavoriteIds={new Set()}
         page={page + 1}
         setPage={noop}
         pageSize={2}
@@ -198,18 +198,19 @@ describe("ResumeGroupedTable 跨页勾选（R4）", () => {
     expect((rowCheckbox(container, "job:9") as HTMLInputElement).checked).toBe(true);
   });
 
-  it("选区摘要说清「N 份（含 M 个整组岗位）」", async () => {
+  it("选区摘要不再插进表头（#6：改由页面交给批量栏）", async () => {
     const { container } = render(<Harness />);
     fireEvent.click(screen.getByText("enter-selecting"));
     fireEvent.click(rowCheckbox(container, "job:7"));
+    await waitFor(() => expect(selectedCount()).toBe(2));
 
-    await waitFor(() =>
-      expect(
-        container.textContent?.includes(
-          t("resumesPage.list.group.selectionSummary", { count: 2, groups: 1 }),
-        ),
-      ).toBe(true),
-    );
+    // 表头之上不许再长出这条摘要：它是"一次多选跳两下"的第二下。
+    expect(
+      container.textContent?.includes(
+        t("resumesPage.list.group.selectionSummary", { count: 2, groups: 1 }),
+      ),
+    ).toBe(false);
+    expect(container.querySelector(".rf-group-selection-summary")).toBeNull();
   });
 });
 

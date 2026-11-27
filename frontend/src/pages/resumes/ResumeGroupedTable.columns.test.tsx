@@ -11,16 +11,18 @@
  *
  * 1. 点开第一组的展开箭头 → 版本行出现，列构造函数**没有被再调用**；
  * 2. 再点一次收起 → 依旧只调用过一次；
- * 3. 收藏请求在飞（`favoriteResumeId`）、选中集合变化（`batch.selectedIds`）——
- *    这两个 prop 都只影响行内容，不改变列结构，同样不许触发重建。
+ * 3. 收藏请求在飞（`pendingFavoriteIds`）、选中集合变化（`batch.selectedIds`）、
+ *    切多选（`batch.selecting`）——这些都只影响行内容，不改变列结构，同样不许触发重建。
  *
  * 反证（交付时手工做过一次）：把 `ResumeGroupedTable` 的 `columns` 改成每次渲染直接
- * 调用 `buildGroupedColumns`（去掉 useMemo），本用例立刻变红，报"调用次数 2/3"。
+ * 调用 `buildGroupedColumns`（去掉 useMemo），本用例立刻变红，报"调用次数 2/3"；
+ * 把 `batch.selecting` 放回 `columns` 依赖里，切多选那一步同样变红。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import type { ResumeBrief } from "../../types";
 import { DEFAULT_GROUP_SORT_STATE } from "../../utils/groupSort";
@@ -101,17 +103,23 @@ const toggleFavorite = vi.fn();
 const remove = vi.fn();
 
 interface HarnessProps {
-  /** 收藏请求在飞的那一条（只影响行内按钮的 loading，不影响列结构）。 */
-  favoriteResumeId?: number | null;
+  /** 收藏请求在飞的那些条（只影响行内星标禁用，不影响列结构）。 */
+  pendingFavoriteIds?: ReadonlySet<number>;
   /** 已选集合（只影响组行三态，不影响列结构）。 */
   selectedIds?: ReadonlySet<number>;
+  /** 多选态：只应让动作格/星标停用，不能重建列定义。 */
+  selecting?: boolean;
 }
 
 /** 受控外壳：展开状态由页面持有（这里用 useState 模拟），与真实页面同构。 */
-function Harness({ favoriteResumeId = null, selectedIds = new Set<number>() }: HarnessProps) {
+function Harness({
+  pendingFavoriteIds = new Set<number>(),
+  selectedIds = new Set<number>(),
+  selecting = false,
+}: HarnessProps) {
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const groups = stackedGroups();
-  const batch: BatchSelection<number> = { ...IDLE_BATCH, selectedIds };
+  const batch: BatchSelection<number> = { ...IDLE_BATCH, selectedIds, selecting };
   return (
     <AntdApp>
       <ResumeGroupedTable
@@ -120,7 +128,7 @@ function Harness({ favoriteResumeId = null, selectedIds = new Set<number>() }: H
         resumeCount={4}
         loading={false}
         batch={batch}
-        favoriteResumeId={favoriteResumeId}
+        pendingFavoriteIds={pendingFavoriteIds}
         page={1}
         setPage={noop}
         pageSize={10}
@@ -172,20 +180,48 @@ describe("ResumeGroupedTable 列定义稳定性（#05）", () => {
     expect(buildSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("收藏 loading 与选中集合变化都不重建列定义", () => {
+  it("收藏在飞与切多选都不重建列定义，且只有在飞那一颗星禁用", () => {
     buildSpy.mockClear();
     const { container, rerender } = render(<Harness />);
     expect(buildSpy).toHaveBeenCalledTimes(1);
 
-    // 收藏请求在飞：页面会把 favoriteResumeId 传下来（`#04` 的乐观更新路径）。
-    rerender(<Harness favoriteResumeId={11} />);
+    // 收藏请求在飞：页面把 pendingIds 传下来（`#04` 的乐观更新路径）。
+    rerender(<Harness pendingFavoriteIds={new Set([11])} />);
     expect(buildSpy).toHaveBeenCalledTimes(1);
+    const stars = [...container.querySelectorAll<HTMLButtonElement>(".rf-favorite-cell button")];
+    expect(stars.filter((star) => star.disabled)).toHaveLength(1);
 
     // 勾选集合变化：组行三态要重算，但列结构没变。
-    rerender(<Harness favoriteResumeId={11} selectedIds={new Set([11, 12])} />);
+    rerender(<Harness pendingFavoriteIds={new Set([11])} selectedIds={new Set([11, 12])} />);
     expect(buildSpy).toHaveBeenCalledTimes(1);
+
+    // 切多选：只让动作格/星标停用；列定义必须还是同一份（#6 的整表重建就断在这里）。
+    rerender(
+      <Harness pendingFavoriteIds={new Set([11])} selectedIds={new Set([11, 12])} selecting />,
+    );
+    expect(buildSpy).toHaveBeenCalledTimes(1);
+    const selectingStars = [
+      ...container.querySelectorAll<HTMLButtonElement>(".rf-favorite-cell button"),
+    ];
+    expect(selectingStars.every((star) => star.disabled)).toBe(true);
 
     // 表格仍然正常渲染（不是"因为没重建所以空白"）。
     expect(container.querySelectorAll("tbody tr[data-row-key]").length).toBeGreaterThan(0);
+  });
+
+  it("多选只在最左插一列；数据列顺序不变（收藏仍在身份列之后）", () => {
+    const { container, rerender } = render(<Harness />);
+    const headers = () => [...container.querySelectorAll<HTMLElement>(".ant-table-thead th")];
+    const idleHeaders = headers();
+    expect(idleHeaders[0]?.textContent).toContain(t("resumesPage.list.column.titleJob"));
+    expect(idleHeaders[1]?.textContent).toContain(t("resumes.list.column.favorite"));
+
+    // 切多选：antd 在**最左**插一列勾选框，原有数据列整体右移 40px（已知代价）。
+    // 收藏列在数据列里的位置不变（仍是身份列之后），否则横向对照会整体错位。
+    rerender(<Harness selecting />);
+    const selectingHeaders = headers();
+    expect(selectingHeaders.length).toBe(idleHeaders.length + 1);
+    expect(selectingHeaders[1]?.textContent).toContain(t("resumesPage.list.column.titleJob"));
+    expect(selectingHeaders[2]?.textContent).toContain(t("resumes.list.column.favorite"));
   });
 });

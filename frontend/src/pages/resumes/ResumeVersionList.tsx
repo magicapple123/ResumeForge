@@ -40,6 +40,7 @@ import { GROUP_COLUMN_WIDTHS, versionGridColumns } from "./resumeGroupLayout";
 import { batchSelectFor, versionRowActions, type GroupMenuContext } from "./resumeGroupMenu";
 import { primaryActionsFor, secondaryActionsFor, type RowActionDeps } from "./resumeTableActions";
 import { FavoriteCell } from "./resumeFavoriteColumn";
+import { useSelectionMode } from "./selectionModeContext";
 import "./resumeVersions.css";
 
 /**
@@ -57,24 +58,16 @@ interface Props {
   toast: ToastApi;
   /** 折叠表的行菜单上下文（与组行共用同一份）。 */
   menuCtx: GroupMenuContext;
-  /** 多选态：整行右键与行内操作一并停用（与平铺表的行同口径），勾选框改为可用。 */
-  selecting: boolean;
   /** 多选状态本体：版本行的勾选框直接改它，组行的全选/半选由份数反推。 */
   batch: BatchSelection<number>;
   /** 窄档：收起备注，时间列收窄（列宽仍由 `resumeGroupLayout` 一处给出）。 */
   narrow: boolean;
 }
 
-export default function ResumeVersionList({
-  group,
-  deps,
-  toast,
-  menuCtx,
-  selecting,
-  batch,
-  narrow,
-}: Props) {
+export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, narrow }: Props) {
   useLocale();
+  // 多选态订阅上下文（#6）：切多选只重渲染展开的版本行，不换父表列定义。
+  const selecting = useSelectionMode();
   /**
    * 列宽唯一来源：与父表同一份常量，改一次不会错位。
    * `--rf-group-version-index` 把「第 N 版」的定宽前缀也交给同一份常量——它在首格里，
@@ -147,7 +140,7 @@ export default function ResumeVersionList({
               </div>
               {/* 收藏格（#15）：与父表收藏列同宽同序（48px），星标因此与组行落在同一条竖线。 */}
               <div className="resume-version-favorite">
-                <FavoriteCell record={record} selecting={selecting} />
+                <FavoriteCell record={record} />
               </div>
               <Typography.Text type="secondary" className="resume-version-time rf-group-num">
                 {formatDateTime(record.updated_at ?? record.created_at)}

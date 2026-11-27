@@ -20,6 +20,7 @@ import { registerNewResumeHandler } from "../features/shortcuts/runtimeTargets";
 import { computeFieldDiff } from "../utils/resumeFieldDiff";
 import type { DiffViewData } from "../types/resumeFieldDiff";
 import type { ResumeBrief } from "../types";
+import { groupResumeIds } from "../features/resume/list/resumeGroups";
 import { t } from "../i18n";
 import { useLocale } from "../i18n/i18nContext";
 import ResumeResultList from "./resumes/ResumeResultList";
@@ -94,8 +95,10 @@ export default function ResumesPage() {
   });
   // 新建 → 前往制作台：只作用于**这一次**打开（关掉详情就复位，见 onClose）。
   const [autoWorkbench, setAutoWorkbench] = useState(false);
-  const [favoriteResumeId, setFavoriteResumeId] = useState<number | null>(null);
-  const favoriteResumeIdRef = useRef<number | null>(null);
+  const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
+  const pendingFavoriteIdsRef = useRef<Set<number>>(new Set());
   const [renameTarget, setRenameTarget] = useState<ResumeBrief | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [renaming, setRenaming] = useState(false);
@@ -163,9 +166,10 @@ export default function ResumesPage() {
    */
   const toggleFavorite = useCallback(
     async (record: ResumeBrief) => {
-      if (favoriteResumeIdRef.current !== null) return;
-      favoriteResumeIdRef.current = record.id;
-      setFavoriteResumeId(record.id);
+      // 同一行连点直接忽略；不同行可以并发——不再让整列星标为一条请求一起变灰（#6）。
+      if (pendingFavoriteIdsRef.current.has(record.id)) return;
+      pendingFavoriteIdsRef.current.add(record.id);
+      setPendingFavoriteIds(new Set(pendingFavoriteIdsRef.current));
       const next = !record.favorite;
       patchResume(record.id, { favorite: next });
       try {
@@ -182,8 +186,8 @@ export default function ResumesPage() {
           err instanceof Error ? err.message : t("resumesPage.error.favoriteUpdateFailed"),
         );
       } finally {
-        favoriteResumeIdRef.current = null;
-        setFavoriteResumeId(null);
+        pendingFavoriteIdsRef.current.delete(record.id);
+        setPendingFavoriteIds(new Set(pendingFavoriteIdsRef.current));
       }
     },
     [message, patchResume],
@@ -199,6 +203,25 @@ export default function ResumesPage() {
     batch.selectedCount === 0 || batchActions.exporting,
   );
 
+  /**
+   * 选区摘要（#6）：从折叠表表头搬到批量栏。只数**多版本组**——用户勾一行却看到
+   * 计数从 1 跳到 N，这句话就是解释；别的页的组结构本地拿不到，只统计当前页。
+   * 页面本来就有 `pageGroups` 与 `batch.selectedIds`，不需要表格再把话传回来。
+   */
+  const wholeGroupCount = pageGroups.filter(
+    (group) =>
+      group.versionCount > 1 && groupResumeIds(group).every((id) => batch.selectedIds.has(id)),
+  ).length;
+  const batchSummary =
+    batch.selectedCount > 0
+      ? wholeGroupCount > 0
+        ? t("resumesPage.list.group.selectionSummary", {
+            count: batch.selectedCount,
+            groups: wholeGroupCount,
+          })
+        : t("resumesPage.list.group.selectionSummaryPlain", { count: batch.selectedCount })
+      : undefined;
+
   const confirmRename = async () => {
     if (!renameTarget || renaming) return;
     const title = renameValue.trim();
@@ -211,7 +234,10 @@ export default function ResumesPage() {
       const updated = await renameResume(renameTarget.id, title);
       // 就地写回标题与修改时间（#05）：`reload()` 会把整表打成 loading 态，
       // 而用户改的只是这一行的名字。`updated_at` 变了，分组/排序这里会跟着重算。
-      patchResume(renameTarget.id, { title: updated.title, updated_at: updated.updated_at ?? null });
+      patchResume(renameTarget.id, {
+        title: updated.title,
+        updated_at: updated.updated_at ?? null,
+      });
       message.success(t("resumesPage.rename.done"));
       setRenameTarget(null);
     } catch (err) {
@@ -302,26 +328,27 @@ export default function ResumesPage() {
         onHasJobFilterChange={applyHasJobFilter}
         onSortReset={resetSort}
       />
-      {batch.selecting && (
-        <ResumeBatchToolbar
-          count={batch.selectedCount}
-          total={totalGroups}
-          selectAllLoading={selectAllPagesLoading}
-          exporting={batchActions.exporting}
-          onSelectAll={() => {
-            // CR-33：折叠视图里的「全选所有简历」会选中看不见的版本，且它是唯一一个
-            // 可能被误解为"对整组操作"的入口——明确拒绝，并告诉用户怎么继续。
-            // 平铺视图（没有可折叠的多版本）保持原行为。
-            if (!folded) {
-              void selectAllPages();
-              return;
-            }
-            message.info(t("resumes.list.selectAllFolded"));
-          }}
-          onAction={batchActions.handleBatchAction}
-          onExit={batch.exitSelecting}
-        />
-      )}
+      <ResumeBatchToolbar
+        selecting={batch.selecting}
+        count={batch.selectedCount}
+        total={totalGroups}
+        summary={batchSummary}
+        selectAllLoading={selectAllPagesLoading}
+        exporting={batchActions.exporting}
+        onEnter={batch.enterSelecting}
+        onSelectAll={() => {
+          // CR-33：折叠视图里的「全选所有简历」会选中看不见的版本，且它是唯一一个
+          // 可能被误解为"对整组操作"的入口——明确拒绝，并告诉用户怎么继续。
+          // 平铺视图（没有可折叠的多版本）保持原行为。
+          if (!folded) {
+            void selectAllPages();
+            return;
+          }
+          message.info(t("resumes.list.selectAllFolded"));
+        }}
+        onAction={batchActions.handleBatchAction}
+        onExit={batch.exitSelecting}
+      />
       {/* 导出的「本次参数」弹窗：不随多选态卸载，确认后请求仍在跑时也能正常收起。 */}
       <BatchConfigModal mode="export" {...batchActions.configModal} />
       {error ? (
@@ -331,7 +358,7 @@ export default function ResumesPage() {
           data={{ items: flatPageItems, total: loadedItems.length }}
           loading={loading}
           batch={batch}
-          favoriteResumeId={favoriteResumeId}
+          pendingFavoriteIds={pendingFavoriteIds}
           page={page}
           setPage={setPage}
           pageSize={pageSize}

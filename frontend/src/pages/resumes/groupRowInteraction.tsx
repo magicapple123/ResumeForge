@@ -19,6 +19,7 @@ import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
 import { groupVersionsRegionId, useGroupExpand } from "./groupExpandContext";
+import { useSelectionMode } from "./selectionModeContext";
 import { copyMenuFor } from "./resumeRowCopyActions";
 import {
   batchSelectFor,
@@ -69,13 +70,13 @@ export function GroupExpandButton({ groupKey }: { groupKey: string }) {
 export function GroupRowActions({
   group,
   menuCtx,
-  selecting,
 }: {
   group: ResumeGroup;
   menuCtx: GroupMenuContext;
-  selecting: boolean;
 }) {
   useLocale();
+  // 多选态订阅上下文（#6）：切多选只重渲染动作格，不换列定义。
+  const selecting = useSelectionMode();
   return group.versionCount > 1 ? (
     <StackedGroupActions group={group} menuCtx={menuCtx} selecting={selecting} />
   ) : (
@@ -119,16 +120,15 @@ function StackedGroupActions({
 export function GroupRowMenu({
   group,
   menuCtx,
-  selecting,
   batchActions,
   children,
 }: {
   group: ResumeGroup;
   menuCtx: GroupMenuContext;
-  selecting: boolean;
   batchActions: RowActionItem[];
   children: ReactNode;
 }) {
+  const selecting = useSelectionMode();
   return group.versionCount > 1 ? (
     <StackedGroupMenu
       group={group}

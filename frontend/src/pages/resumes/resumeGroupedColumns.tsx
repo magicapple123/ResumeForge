@@ -32,17 +32,16 @@ import { buildFavoriteColumn } from "./resumeFavoriteColumn";
 /**
  * 列定义入参。
  *
- * **只放会影响列结构的东西**（#05）：`narrow` / `groupSortState` / `selecting`。
+ * **只放会影响列结构的东西**（#05）：`narrow` / `groupSortState`。
  * 展开状态通过 `GroupExpandProvider` 交给 `GroupExpandButton` / `GroupRowActions`
- * 自行订阅——这里放 `isExpanded` 的话，每次展开都会让 `columns` 换引用、整表重建。
+ * 自行订阅；多选态通过 `SelectionModeProvider` 交给动作格与收藏格（#6）——
+ * 这里放 `isExpanded` / `selecting` 的话，每次展开或切多选都会让 `columns` 换引用、整表重建。
  */
 export interface GroupedColumnArgs {
   menuCtx: GroupMenuContext;
   groupSortState: GroupSortState;
   onGroupSortChange: (next: GroupSortState) => void;
   setPreviewId: (id: number) => void;
-  /** 多选态：行内动作停用（与平铺表同口径）。 */
-  selecting: boolean;
   /** 窄档（`mqMax("narrow")`）：收窄时间列，收起「投递」列。 */
   narrow: boolean;
 }
@@ -155,7 +154,7 @@ function groupIdentity(group: ResumeGroup, args: GroupedColumnArgs) {
  * 内部订阅展开上下文（#05），这里不再需要 `isExpanded`。
  */
 function groupActions(group: ResumeGroup, args: GroupedColumnArgs) {
-  return <GroupRowActions group={group} menuCtx={args.menuCtx} selecting={args.selecting} />;
+  return <GroupRowActions group={group} menuCtx={args.menuCtx} />;
 }
 
 /** 五列定义。`narrow` 时**不下发**投递列——见文件头的说明。 */
@@ -193,7 +192,7 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
      * 它不参与排序（`sorter` 缺省）：排序是组级的，按"有没有收藏"排队会把组打散成
      * "收藏过的版本最近更新"这种说不清的次序。
      */
-    buildFavoriteColumn<ResumeGroup>((group) => group.latest, args.selecting),
+    buildFavoriteColumn<ResumeGroup>((group) => group.latest),
     {
       title: t("resumes.list.column.lastUpdated"),
       key: "updated",
