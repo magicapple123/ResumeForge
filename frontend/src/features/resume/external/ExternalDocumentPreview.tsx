@@ -19,7 +19,7 @@
  * 不需要内部简历那套「反色 + img 抵消」。打印时同理：`@media print` 里换成白底黑字。
  */
 import { Alert, Button, Space, Typography } from "antd";
-import { DownloadOutlined } from "@ant-design/icons";
+import { ExportOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -130,12 +130,12 @@ function PreviewFooter({ children }: { children: ReactNode }) {
 function DownloadAction({ record }: { record: ExternalResumeDetail }) {
   return (
     <Button
-      icon={<DownloadOutlined />}
+      icon={<ExportOutlined />}
       href={externalResumeFileUrl(record.id)}
       target="_blank"
       rel="noreferrer"
     >
-      {t("resumesPage.external.downloadOriginal")}
+      {t("resumesPage.external.openInNewWindow")}
     </Button>
   );
 }
