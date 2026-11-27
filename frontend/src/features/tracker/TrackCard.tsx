@@ -99,9 +99,11 @@ export default function TrackCard({
   // 安全判定与助手的 Markdown 外链同一份（`utils/externalUrl`），不为了一个图标再写一套。
   const link = track.link ? safeExternalUrl(track.link) : null;
   const displayName = track.company || track.title || t("trackerUi.card.fallbackName");
-  // 岗位深链（整改 #7）：已关联的走 job_id，识别导入的行走后端派生的 job_link_id。
+  // 岗位深链（整改 #7 + #39）：只用后端派生的 job_link_id。它一个字段同时覆盖
+  // "已关联且岗位还在"与"识别导入的唯一命中"；裸 job_id 在岗位被软删后仍留在库里
+  // （外键 SET NULL 只在硬删时生效），直接用它就会渲染一条点进去是空详情的死链。
   // 只把**岗位名**做成链接——公司名是这一行的身份，不承担跳转（用户原话只要岗位名）。
-  const jobIdValue = track.job_id ?? track.job_link_id ?? null;
+  const jobIdValue = track.job_link_id ?? null;
   const jobTitle = track.title || t("trackerUi.card.emptyTitle");
   // 显示条件把外部关联也算进来：只看 resume_id 会让"外部简历"的行整段消失。
   const hasResume = Boolean(track.resume_id || track.external_resume_id || track.resume_title);

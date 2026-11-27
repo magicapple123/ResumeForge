@@ -16,6 +16,10 @@ const trackerImport = {
   "trackerImport.action.confirm": "确认写入勾选的 {count} 条",
   "trackerImport.engine.ai": "AI 识别",
   "trackerImport.engine.local": "本地关键词匹配",
+  "trackerImport.modelMissing.title": "需要配置模型",
+  "trackerImport.modelMissing.desc": "未配置大模型时只能做本地匹配，识别结果不会保留。",
+  "trackerImport.modelMissing.action": "去设置配置模型",
+  "trackerImport.degraded.desc": "模型状态查询失败，本次本地匹配结果未保留，请重试。",
   // I-15：这条文案只在"识别过且 0 条"时出现，所以它必须说**下一步做什么**，
   // 而不是陈述"还没有识别结果"（那在用户眼里等于"这功能坏了"）。
   "trackerImport.empty.noResults":

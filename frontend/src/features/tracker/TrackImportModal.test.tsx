@@ -7,7 +7,7 @@
  * 初始不画空态 / 主操作与取消在同一个操作区 / 只有"识别过且 0 条"才给可行动提示。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import TrackImportModal from "./TrackImportModal";
@@ -16,12 +16,17 @@ const apiMocks = vi.hoisted(() => ({
   parseTracks: vi.fn(),
   applyTracks: vi.fn(),
 }));
+const settingsMocks = vi.hoisted(() => ({ getLLMConfig: vi.fn() }));
 
 vi.mock("../../api/tracker", () => apiMocks);
+vi.mock("../../api/settings", () => settingsMocks);
 
 beforeEach(() => {
   apiMocks.parseTracks.mockReset();
   apiMocks.applyTracks.mockReset();
+  settingsMocks.getLLMConfig.mockReset();
+  // 默认按已配置处理：未配置 / 查询失败的分支由对应用例显式覆盖。
+  settingsMocks.getLLMConfig.mockResolvedValue({ base_url: "https://example.com", model: "m" });
 });
 
 afterEach(cleanup);
@@ -113,7 +118,7 @@ describe("TrackImportModal 的首屏", () => {
 
 describe("TrackImportModal 的识别结果", () => {
   it("识别出 0 条时给一行可行动的提示，而不是大空态", async () => {
-    apiMocks.parseTracks.mockResolvedValue({ items: [], parse_engine: "local", notes: [] });
+    apiMocks.parseTracks.mockResolvedValue({ items: [], parse_engine: "ai", notes: [] });
     renderModal();
 
     recognizeOnce();
@@ -142,5 +147,47 @@ describe("TrackImportModal 的识别结果", () => {
     ).not.toBeInTheDocument();
     // 有结果时当然不该再出现"没识别出"的提示。
     expect(screen.queryByText(t("trackerImport.empty.noResults"))).not.toBeInTheDocument();
+  });
+});
+
+describe("TrackImportModal 的模型降级（#11）", () => {
+  it("local 引擎返回非空条目时不渲染结果，只提示需要配置模型", async () => {
+    settingsMocks.getLLMConfig.mockResolvedValue({ base_url: "", model: "" });
+    apiMocks.parseTracks.mockResolvedValue({
+      items: [previewItem()],
+      parse_engine: "local",
+      notes: [],
+    });
+    renderModal();
+    recognizeOnce();
+
+    expect(await screen.findByText(t("trackerImport.modelMissing.title"))).toBeInTheDocument();
+    expect(screen.queryByText("Example Corp")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /确认写入/ })).not.toBeInTheDocument();
+  });
+
+  it("确认未配置时识别按钮置灰", async () => {
+    settingsMocks.getLLMConfig.mockResolvedValue({ base_url: "", model: "" });
+    renderModal();
+
+    await waitFor(() =>
+      expect(
+        within(footer()).getByRole("button", { name: t("trackerImport.action.recognize") }),
+      ).toBeDisabled(),
+    );
+  });
+
+  it("配置查询失败时按钮可点，local 结果丢弃并给降级提示", async () => {
+    settingsMocks.getLLMConfig.mockRejectedValue(new Error("backend down"));
+    apiMocks.parseTracks.mockResolvedValue({
+      items: [previewItem()],
+      parse_engine: "local",
+      notes: [],
+    });
+    renderModal();
+    recognizeOnce();
+
+    expect(await screen.findByText(t("trackerImport.degraded.desc"))).toBeInTheDocument();
+    expect(screen.queryByText("Example Corp")).not.toBeInTheDocument();
   });
 });

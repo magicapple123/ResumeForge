@@ -14,6 +14,7 @@
 import { App, Button, Checkbox, Input, Modal, Space, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { applyTracks, parseTracks } from "../../api/tracker";
+import { getLLMConfig } from "../../api/settings";
 import AbortButton from "../../components/common/AbortButton";
 import { errorText, useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { t } from "../../i18n";
@@ -57,6 +58,15 @@ export default function TrackImportModal({ open, onClose, onImported }: Props) {
   // 识别中同样禁用输入：不要让用户在等结果时又改一遍粘贴内容。
   const busy = saving || recognizeRequest.loading;
   const { files, reading, addFiles, removeFile, clear, onPaste } = useRecognitionFiles();
+  // 模型配置三态：true 已配置 / false 确认未配置 / null 查询失败（降级，允许点击但丢弃本地结果）。
+  const [available, setAvailable] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    void getLLMConfig()
+      .then((config) => setAvailable(Boolean(config.base_url && config.model)))
+      .catch(() => setAvailable(null));
+  }, [open]);
 
   // 关闭时清空：否则下次打开会看到上一次的内容和预览，容易误以为已经保存过了。
   // Compiler 规范：状态重置用渲染期守卫；clear() 外部 store 副作用留在 effect。
@@ -101,7 +111,14 @@ export default function TrackImportModal({ open, onClose, onImported }: Props) {
     }
     // 停止：上一次的识别预览原样留着（用户可能只是不想再等了），不弹错误。
     if (outcome.status === "aborted") return;
-    setRows(outcome.data.items.map((preview, index) => ({ key: index, checked: true, preview })));
+    // local 引擎（未配置模型或 AI 调用回退）：本地关键词结果不渲染、不可写入，
+    // 正文只给原因与出路；已配置时后端 notes 已说明 AI 失败回退，这里不重复占位。
+    const isLocal = outcome.data.parse_engine === "local";
+    setRows(
+      isLocal
+        ? []
+        : outcome.data.items.map((preview, index) => ({ key: index, checked: true, preview })),
+    );
     setNotes(outcome.data.notes);
     setEngine(outcome.data.parse_engine);
     setRecognized(true);
@@ -160,7 +177,11 @@ export default function TrackImportModal({ open, onClose, onImported }: Props) {
               {t("trackerImport.action.confirm", { count: checkedCount })}
             </Button>
           ) : (
-            <Button type="primary" onClick={() => void recognize()}>
+            <Button
+              type="primary"
+              disabled={available === false || undefined}
+              onClick={() => void recognize()}
+            >
               {t("trackerImport.action.recognize")}
             </Button>
           )}
@@ -198,6 +219,25 @@ export default function TrackImportModal({ open, onClose, onImported }: Props) {
             · {note}
           </Typography.Text>
         ))}
+
+        {/* local 引擎：本地关键词结果不可写入。确认未配置 → 指路去设置；
+            配置查询失败 → 降级提示，按钮仍可点，但本次结果不保留。 */}
+        {engine === "local" && recognized && available === false && (
+          <div className="track-import-model-missing">
+            <Typography.Text strong>{t("trackerImport.modelMissing.title")}</Typography.Text>
+            <Typography.Text type="secondary">
+              {t("trackerImport.modelMissing.desc")}
+            </Typography.Text>
+            <Button type="primary" size="small" href="/settings?tab=model#conn-llm-api-key">
+              {t("trackerImport.modelMissing.action")}
+            </Button>
+          </div>
+        )}
+        {engine === "local" && recognized && available === null && (
+          <Typography.Text type="secondary" className="track-import-note">
+            {t("trackerImport.degraded.desc")}
+          </Typography.Text>
+        )}
 
         {/* 有结果才画列表；还没识别过时这里什么都不画（不给「还没识别」配空态插图）。 */}
         {rows.length > 0 && (
@@ -238,8 +278,9 @@ export default function TrackImportModal({ open, onClose, onImported }: Props) {
           </div>
         )}
 
-        {/* 识别过但一条也没有：一行可行动的提示，不用大图标空态（占地，且读起来像故障）。 */}
-        {recognized && rows.length === 0 && (
+        {/* 识别过但一条也没有：一行可行动的提示，不用大图标空态（占地，且读起来像故障）。
+            local 分支另有原因说明，不再叠加这句。 */}
+        {recognized && rows.length === 0 && engine !== "local" && (
           <Typography.Text type="secondary" className="track-import-nomatch" role="status">
             {t("trackerImport.empty.noResults")}
           </Typography.Text>

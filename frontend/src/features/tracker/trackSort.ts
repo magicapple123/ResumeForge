@@ -17,6 +17,8 @@
  * 的 URL 时，**界面显示的方向**与**服务端真正用的方向**不会各说一套。
  */
 
+import type { MessageKey } from "../../i18n";
+
 /** 可排序字段：与后端 `TRACK_SORT_KEYS` 一一对应。 */
 export type TrackSortKey = "stage" | "updated" | "next_action_date" | "applied_at" | "company";
 
@@ -102,4 +104,20 @@ export function trackSortParams(state: TrackSortState): {
 } {
   if (state.key === "stage") return {};
   return { sort: state.key, order: state.order === "" ? undefined : state.order };
+}
+
+/**
+ * 字段 + 方向 → 菜单上展示的方向文案 key（整改 #37）。
+ *
+ * 时间类：升序 = 最早在前；`updated` / `applied_at` 降序 = 最新在前，
+ * `next_action_date` 降序 = 最晚在前；公司名：升序 = A→Z，降序 = Z→A。
+ */
+export function trackDirectionText(key: TrackSortKey, order: TrackSortOrder): MessageKey {
+  if (key === "company") {
+    return order === "asc" ? "trackerPage.sort.aToZ" : "trackerPage.sort.zToA";
+  }
+  if (key === "next_action_date") {
+    return order === "asc" ? "trackerPage.sort.earliestFirst" : "trackerPage.sort.latestDueFirst";
+  }
+  return order === "asc" ? "trackerPage.sort.earliestFirst" : "trackerPage.sort.latestFirst";
 }

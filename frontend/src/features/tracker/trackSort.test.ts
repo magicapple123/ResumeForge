@@ -5,6 +5,7 @@ import {
   DEFAULT_TRACK_SORT,
   nextTrackSort,
   parseTrackSort,
+  trackDirectionText,
   TRACK_SORT_DEFAULT_ORDERS,
   trackSortParams,
 } from "./trackSort";
@@ -63,5 +64,21 @@ describe("trackSortParams", () => {
       sort: "company",
       order: "desc",
     });
+  });
+});
+
+describe("trackDirectionText（#37 方向文案映射）", () => {
+  it("时间字段：升序最早在前；updated/applied_at 降序最新在前，下一步截止降序最晚在前", () => {
+    expect(trackDirectionText("updated", "asc")).toBe("trackerPage.sort.earliestFirst");
+    expect(trackDirectionText("updated", "desc")).toBe("trackerPage.sort.latestFirst");
+    expect(trackDirectionText("applied_at", "asc")).toBe("trackerPage.sort.earliestFirst");
+    expect(trackDirectionText("applied_at", "desc")).toBe("trackerPage.sort.latestFirst");
+    expect(trackDirectionText("next_action_date", "asc")).toBe("trackerPage.sort.earliestFirst");
+    expect(trackDirectionText("next_action_date", "desc")).toBe("trackerPage.sort.latestDueFirst");
+  });
+
+  it("公司名：升序 A→Z，降序 Z→A", () => {
+    expect(trackDirectionText("company", "asc")).toBe("trackerPage.sort.aToZ");
+    expect(trackDirectionText("company", "desc")).toBe("trackerPage.sort.zToA");
   });
 });

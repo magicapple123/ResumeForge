@@ -129,6 +129,13 @@
   font-size: 12px;
 }
 
+/* 菜单底部提示：与菜单项同左右留白，次级色小字号。 */
+.tracker-sort-footer {
+  padding: 6px 12px;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
 /* 列表：一张容器 + 分隔线行（13.2-D）。外层负责背景/边框/圆角，行不再自成一张卡。 */
 .tracker-list {
   display: flex;
@@ -403,20 +410,18 @@
 
 /* 岗位名可点（整改 #7）：与简历中心的标题链接同一套"可点"语义（信息蓝）。
    不加粗、不常驻下划线——这页动作密度已经很高，常驻下划线会让整列都在喊"点我"；
-   hover 才出下划线，键盘聚焦给焦点环（色盲/键盘用户不能只靠颜色）。 */
+   hover 用信息色浅底 + 3px 外扩光晕提示，外扩不推挤布局；键盘聚焦给焦点环。 */
 .track-card-job-link {
   /* WCAG 颜色对比：旧的信息色在浅色卡片上约 4.0:1，axe 判 serious。
-     默认就用强化档 --rf-info-strong（4.5:1 以上），hover/focus 靠下划线区分，
-     不靠颜色单独承载状态。 */
+     默认就用强化档 --rf-info-strong（4.5:1 以上），hover/focus 不靠颜色单独承载状态。 */
   color: var(--rf-info-strong);
   text-decoration: none;
   border-radius: 3px;
 }
 
-.track-card-job-link:hover,
-.track-card-job-link:focus-visible {
-  color: var(--rf-info-strong);
-  text-decoration: underline;
+.track-card-job-link:hover {
+  background: var(--rf-info-bg);
+  box-shadow: 0 0 0 3px var(--rf-info-bg);
 }
 
 .track-card-job-link:focus-visible {
