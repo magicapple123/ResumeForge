@@ -288,8 +288,10 @@ describe("ResumeGroupedTable 列宽声明", () => {
     );
     // R1 第五条：44px 的展开列已去掉（箭头挪进身份格），首列就是身份列。
     // 它留一格空槽会在表头形成 40px 白带，而 `fixed` 布局又必须由它独占剩余空间。
+    // #15：收藏列（48px）紧跟身份列，组行与版本行共用同一个宽度常量。
     expect(widths).toEqual([
       "",
+      `${GROUP_COLUMN_WIDTHS.favorite}px`,
       `${GROUP_COLUMN_WIDTHS.updated}px`,
       `${GROUP_COLUMN_WIDTHS.delivery}px`,
       `${GROUP_COLUMN_WIDTHS.actions}px`,
@@ -440,7 +442,7 @@ function expectVersionTracksMatchTable(container: HTMLElement): void {
 
 /** 版本行里每一格的语义标记（按 DOM 顺序），用于核对"格子顺序 == 跟踪列顺序"。 */
 function versionCellMarkers(versionRow: HTMLElement): string[] {
-  const names = ["leading", "time", "delivery", "actions"];
+  const names = ["leading", "favorite", "time", "delivery", "actions"];
   return [...versionRow.children].map((child) => {
     const hit = names.find((name) => child.classList.contains(`resume-version-${name}`));
     return hit ?? "unknown";
@@ -454,7 +456,13 @@ describe("ResumeGroupedTable 版本行与组行逐列对齐", () => {
     expectVersionTracksMatchTable(container);
     const versionRow = container.querySelector<HTMLElement>(".resume-version-row");
     if (!versionRow) throw new Error("expanded group must render version rows");
-    expect(versionCellMarkers(versionRow)).toEqual(["leading", "time", "delivery", "actions"]);
+    expect(versionCellMarkers(versionRow)).toEqual([
+      "leading",
+      "favorite",
+      "time",
+      "delivery",
+      "actions",
+    ]);
   });
 
   it("窄档：投递列在父表与版本行一起消失，不留下 0 宽的跟踪列", () => {

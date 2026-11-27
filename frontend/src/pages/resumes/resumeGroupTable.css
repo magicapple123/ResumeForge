@@ -4,18 +4,19 @@
    行距 58/64、展开过渡 240ms。颜色只用 --rf-* 语义 token（深色模式自动跟随），
    所有规则都以 `.resume-group-table` 限定作用域。 */
 
-/* ## 水平内边距只有一份（2026-11-26 逐列对齐返工的落点）
+/* ## 水平内边距只有一份（2026-11-26 逐列对齐返工的落点；#13 提到 12px）
  *
  * 组行的文字位置由 `td` 的内边距决定，版本行的文字位置由每格自己的内边距决定。
  * 两边各写一个数字时，任何一次改字号/改 antd 密度都会让两边差出半个字符；
  * 上一版更糟：版本行根本不吃 `td` 的内边距，改用 `column-gap` + 列表缩进，
  * 尾随列整体左移 16–32px（940 视口实测「最近更新」列 576 vs 608）。
  *
- * 所以这里把 8px 提成变量：父表 `th`/`td` 的 `padding-inline` 与版本行每一格的
- * `padding-inline`（`resumeVersions.css`）读的是同一个 `--rf-group-cell-pad-x`。
+ * 所以这里把 12px 提成变量（#13 从 8 → 12）：父表 `th`/`td` 的 `padding-inline` 与
+ * 版本行每一格的 `padding-inline`（`resumeVersions.css`）读的是同一个 `--rf-group-cell-pad-x`。
+ * 列宽常量随之内边距同步 +8（`resumeGroupLayout.ts`），内容盒宽度保持不变。
  */
 .resume-group-table {
-  --rf-group-cell-pad-x: 8px;
+  --rf-group-cell-pad-x: 12px;
   /* 展开/收起过渡时长：`ResumeGroupedTable.tsx` 的 EXPAND_DURATION_MS 与它同值，
      收起动画结束后才真正卸载（antd 默认一收就卸载，动画跑不完）。 */
   --rf-group-expand-duration: 240ms;
@@ -47,7 +48,7 @@
 .resume-group-table .ant-table-column-sorters {
   justify-content: flex-start;
   /* 不再额外交 gap：antd 的 `.ant-table-column-sorter` 自带 `margin-inline-start: 4px`，
-     再叠 6px 会把「投递次数」这一列（88px − 16px 内边距 = 72px）挤到换行——
+     再叠 6px 会把「投递次数」这一列（96px − 24px 内边距 = 72px）挤到换行——
      实测表头因此长到 66px，直接违反 44–48px 那一档。 */
   gap: 0;
 }
@@ -86,24 +87,16 @@
   border-top-color: transparent;
 }
 
-/* 行距舒适档（R1）：组行 58 / 单行 64（版本行 36 见 resumeVersions.css）。
+/* ## 行距交给 antd 的密度档（#13，2026-11-27）
  *
- * `td` 的 `height` 只是 min-height：真正决定行高的是"内容 + padding-block"。身份区
- * 两行加起来是 20 + 2 + 16 = 38px（实测单元格内容盒 40px），所以 58 = 40 + 18、64 = 40 + 24——
- * 写死这两个 padding 才能让"58/64"是个可核对的数，而不是"看着差不多"。
+ * 上一版在这里写死 `height: 58px / 64px !important` + `padding-block: 9px / 12px !important`
+ * 来钉住"组行 58 / 单行 64"。用户实测反馈行内边距太窄（文字贴着上下边框），而 `!important`
+ * 又让 antd 的密度档完全失效。
  *
- * `!important` 是必须的：antd 6 的 `.ant-table-medium .ant-table-tbody > tr > td`
- * 权重高于这里（同仓 `.apply-queue-panel` 等表格覆盖也用了同一个做法）。 */
-/* antd-override: 行距（antd 的 medium 密度规则权重更高） */
-.resume-group-table .ant-table-tbody > tr.rf-group-row > td {
-  height: 58px !important;
-  padding-block: 9px !important;
-}
-
-.resume-group-table .ant-table-tbody > tr.rf-group-single > td {
-  height: 64px !important;
-  padding-block: 12px !important;
-}
+ * 现在表格用 `size="large"`（`ResumeGroupedTable.tsx`），内边距与字号由 antd 给，实测
+ * 组行与单版本行都落在 **约 72px**（身份区两行 38px + 上下各 16px + 字号差）。真机读数见
+ * `shots/13/after.png` 与报告里的 `getBoundingClientRect` 实测值。
+ */
 
 .resume-group-table .ant-table-tbody > tr.rf-group-row:hover > td,
 .resume-group-table .ant-table-tbody > tr.rf-group-single:hover > td {
@@ -305,11 +298,6 @@
 .rf-group-dot {
   flex: 0 0 auto;
   color: var(--rf-text-tertiary);
-}
-
-.rf-group-star {
-  color: var(--rf-favorite);
-  font-size: 11px;
 }
 
 .rf-group-count {

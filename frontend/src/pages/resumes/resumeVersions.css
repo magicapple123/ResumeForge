@@ -4,7 +4,7 @@
    以 inline `grid-template-columns` 给出，本文件不重复写数字。
    横向内边距一律取 `--rf-group-cell-pad-x`（定义在 resumeGroupTable.css，与父表
    `th`/`td` 的 `padding-inline` 是同一个变量）：两套排布"能用的宽度"必须一样，
-   各写一个 8px 就会再次跑出 32px 偏差。 */
+   各写一个 12px 就会再次跑出 32px 偏差。 */
 
 .resume-version-list {
   display: flex;
@@ -16,16 +16,16 @@
   padding: 0 0 6px;
 }
 
-/* 列宽由 `versionGridColumns()` 给出（首格 = 父表的身份列，其余三列与父表同宽）。
+/* 列宽由 `versionGridColumns()` 给出（首格 = 父表的身份列，其余四列与父表同宽）。
    这里**没有** `column-gap`：父表列宽是 border-box 宽度，再插间距会把尾随列整体
-   左移（4 个 8px = 32px），而列与列之间的呼吸已由每格的内边距提供。 */
+   左移（5 个 12px = 60px），而列与列之间的呼吸已由每格的内边距提供。 */
 .resume-version-row {
   position: relative;
   display: grid;
   align-items: center;
   column-gap: 0;
-  /* 舒适档版本行 36px（R1：组行 58 / 单行 64 / 版本行 36）。 */
-  min-height: 36px;
+  /* 版本行 40px（#13：组行 / 单版本行约 72，版本行比它们紧一档）。 */
+  min-height: 40px;
   border-bottom: 1px solid var(--rf-border-subtle);
 }
 
@@ -34,7 +34,7 @@
 }
 
 /* 左侧一条 1px 竖向引导线贯穿整组，标明"这些是同一岗位的版本"。
-   与「第 N 版」文字左缘留 9px：首格内边距 8px + 缩进 26px = 34px，减 9px 得 25px。 */
+   与「第 N 版」文字左缘留 9px：首格内边距 12px + 缩进 26px = 38px，减 9px 得 29px。 */
 .resume-version-row::before {
   content: "";
   position: absolute;
@@ -77,6 +77,24 @@
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* 收藏格（#15）：与父表收藏列同宽（48px，`GROUP_COLUMN_WIDTHS.favorite`），横向内边距为 0、
+   内容居中，星标因此与组行那颗落在同一条竖线上。 */
+.resume-version-favorite {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 0;
+}
+
+/* antd-override: 版本行控件高度（24px 与操作列同档；行高放宽不等于把星标放大回去） */
+.resume-version-favorite .ant-btn {
+  height: 24px;
+  min-height: 24px;
+  min-width: 24px;
+  padding-block: 0;
 }
 
 /* 中间列：最新 chip 与标题、备注在同一行，超出部分省略而不是换行把行高顶开。 */
@@ -128,8 +146,8 @@
 }
 
 /* 操作列右对齐：右缘 = 父表「操作」列内容右缘。
-   行高被压到 36px 之后，antd 的默认控件高度会把行顶到 41px（实测收藏按钮 40px）——
-   收到 24px（= small 档）才留得住 36。
+   行高 40px（#13）下，antd 的默认控件高度会把行顶到 41px（实测 40px 按钮）——
+   收到 24px（= small 档）才留得住 40。
    基类规则写在覆盖之前：`resumeVersionRowAlign.test.ts` 按"第一条命中的规则"读这一格的
    内边距，覆盖项排在前面会让它读到 24px 的按钮尺寸而不是这一格的对齐契约。 */
 .resume-version-actions {

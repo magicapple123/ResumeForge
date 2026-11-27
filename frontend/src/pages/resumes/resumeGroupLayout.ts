@@ -34,16 +34,29 @@
  * `resumeGroupedColumns.tsx` 的说明（为什么不是给 `td` 加 `display: none`）。
  */
 export const GROUP_COLUMN_WIDTHS = {
-  /** 最近更新：`2026-11-10 21:40` 的量级，148 够放且不挤。 */
-  updated: 148,
+  /**
+   * 收藏（#15）：星标是行内最小的动作，48 = 24–32px 按钮 + 两侧呼吸，且是 12px 栅格的整数倍。
+   * 平铺表 / 折叠表组行 / 折叠表版本行共用这一个数字，星标才落在同一条竖线上。
+   */
+  favorite: 48,
+  /**
+   * 最近更新：`2026-11-10 21:40` 的量级，148 够放且不挤。
+   *
+   * 2026-11-27（#13）：横向内边距 8 → 12，两侧各多 4px。列宽同步 +8 是为了让**内容盒**
+   * 保持 132px 不变——只放宽内边距不加宽列宽，16 个等宽字符就会被裁掉末尾的分钟
+   * （「按比例缩字号」是被明令禁止的补法，见 AGENTS.md「排版参数即呈现」）。
+   */
+  updated: 156,
   /**
    * 窄档的时间列。
    *
    * `formatDateTime` 恒为 `YYYY-MM-DD HH:mm`（16 字符，等宽数字约 108px），加上单元格
    * 左右各 8px 内边距 ≈ 124px。原来的 118 是"看着差不多"，实际会被裁掉末尾的分钟；
    * 而 `fixed` 布局不会为它让位，文字会直接压到下一列上——所以这里必须写到 128。
+   *
+   * 同 `updated`：#13 把内边距提到 12px 后同步 +8（128 → 136），内容盒仍是 112px。
    */
-  updatedNarrow: 128,
+  updatedNarrow: 136,
   /**
    * 投递次数："12 次" 这种 3–4 个字符。
    *
@@ -52,14 +65,18 @@ export const GROUP_COLUMN_WIDTHS = {
    * 合计 ≈ 85px。原来的 72px 只剩 56px 内容区，标题被压到 40px（3 个字），于是 1440 下
    * 折成「投递次 / 数」两行（实测 `th` 高 63、标题框 40×38）。
    *
-   * 代价是 1440 下身份列少 16px（716 → 700，仍是唯一吸收剩余空间的列，岗位名截断点略微
-   * 前移）。选它而不是改表头文案，是因为文案变更要中英成对 + 同步 user guide/README/CHANGELOG
+   * 代价是 1440 下身份列少 16px（仍是唯一吸收剩余空间的列，岗位名截断点略微前移）。
+   * 选它而不是改表头文案，是因为文案变更要中英成对 + 同步 user guide/README/CHANGELOG
    * 四处，代价远大于 16px；而改列宽只动这一个常量（版本行栅格由 `versionGridColumns()`
    * 同源派生，测试按符号引用，不会有第二处要改）。
+   *
+   * 2026-11-27（#13）：横向内边距 8 → 12（`--rf-group-cell-pad-x`），两侧各多 4px，
+   * 88 → 96；「操作」列同样 +8（186 → 194），因为行高放宽到 large 档后主按钮的字号
+   * 与内边距也跟着松了一档。
    */
-  delivery: 88,
-  /** 操作：两个文字按钮 + 一个「⋯」。 */
-  actions: 186,
+  delivery: 96,
+  /** 操作：两个文字按钮 + 一个「⋯」（#13 随 large 档 +8，见上）。 */
+  actions: 194,
   /** 版本行的「第 N 版」标记（栅格首格里的定宽前缀，不参与列宽分配）。 */
   versionIndex: 44,
   /**
@@ -84,8 +101,10 @@ export function versionGridColumns(narrow: boolean): string {
   const updated = narrow ? GROUP_COLUMN_WIDTHS.updatedNarrow : GROUP_COLUMN_WIDTHS.updated;
   // `minmax(0,1fr)` 不写空格，方便用例按空格切分核对（CSS 不要求空格）。
   const leading = "minmax(0,1fr)";
+  // 收藏列（#15）在组行与版本行都跟在身份列后面，所以它是首格之后的第一个固定跟踪列。
+  const favorite = GROUP_COLUMN_WIDTHS.favorite;
   if (narrow) {
-    return `${leading} ${updated}px ${GROUP_COLUMN_WIDTHS.actions}px`;
+    return `${leading} ${favorite}px ${updated}px ${GROUP_COLUMN_WIDTHS.actions}px`;
   }
-  return `${leading} ${updated}px ${GROUP_COLUMN_WIDTHS.delivery}px ${GROUP_COLUMN_WIDTHS.actions}px`;
+  return `${leading} ${favorite}px ${updated}px ${GROUP_COLUMN_WIDTHS.delivery}px ${GROUP_COLUMN_WIDTHS.actions}px`;
 }

@@ -18,7 +18,11 @@ interface ApiState<T> {
   loading: boolean;
   error: string;
   reload: () => Promise<void>;
-  setData: (updater: T | ((prev: T | undefined) => T)) => void;
+  /**
+   * 就地改写 `data`（不请求）。函数式写法拿到的是上一份 data，可能还是 `undefined`
+   * （首屏未回来 / 上一步失败），返回 `undefined` 表示"保持没有数据"。
+   */
+  setData: (updater: T | ((prev: T | undefined) => T | undefined)) => void;
 }
 
 /** 回到前台重拉的默认最小间隔：来回切窗口不该每次都打一轮请求。 */
@@ -186,14 +190,24 @@ export function useApi<T>(
     });
   }, [focusEnabled, enabled, run]);
 
+  /**
+   * `setData` 必须是**稳定引用**（#05）：调用方（简历列表的乐观收藏、后续 #33/#41）
+   * 把它放进 `useCallback` / `useMemo` 的依赖里，每次渲染换一个新函数会让这些缓存
+   * 全部失效，进而让 antd 的 `columns` 重建整张表。
+   */
+  const setData = useCallback<ApiState<T>["setData"]>((updater) => {
+    setDataState((prev) =>
+      typeof updater === "function"
+        ? (updater as (previous: T | undefined) => T | undefined)(prev)
+        : updater,
+    );
+  }, []);
+
   return {
     data,
     loading,
     error,
     reload,
-    setData: (updater) =>
-      setDataState((prev) =>
-        typeof updater === "function" ? (updater as (p: T | undefined) => T)(prev) : updater,
-      ),
+    setData,
   };
 }

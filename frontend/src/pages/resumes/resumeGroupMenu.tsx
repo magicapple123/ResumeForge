@@ -27,6 +27,7 @@ import { t } from "../../i18n";
 import type { ResumeBrief } from "../../types";
 import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
 import { resumeCopyTexts } from "./resumeRowCopyActions";
+import type { GroupExpandApi } from "./groupExpandContext";
 import { batchSelectAction, resumeRowMenuItems, type RowActionDeps } from "./resumeTableActions";
 
 export interface GroupMenuContext {
@@ -41,9 +42,7 @@ export interface GroupMenuContext {
    * `batch.selecting` 为真且该 id 在 `selectedIds`"）。
    */
   selectResume?: (id: number) => void;
-  toggleGroup: (key: string) => void;
   openJob: (jobId: number) => void;
-  isExpanded: (key: string) => boolean;
 }
 
 /** 「批量选择」的完整语义：进多选 + 把点中的那一行勾上。 */
@@ -93,15 +92,25 @@ export function groupCopyFields(group: ResumeGroup): CopyField[] {
   return fields;
 }
 
-/** 「展开 N 个版本」/「收起版本」：组行右键的第一项，也是行内「⋯」的主按钮。 */
-export function groupToggleAction(group: ResumeGroup, ctx: GroupMenuContext): RowActionItem {
-  const expanded = ctx.isExpanded(group.key);
+/**
+ * 「展开 N 个版本」/「收起版本」：组行右键的第一项，也是行内「⋯」的主按钮。
+ *
+ * `expand` 单独传入而不是塞进 `GroupMenuContext`（#05）：展开状态一变就换引用的上下文
+ * 会被 `columns` 依赖住，整表跟着重建。调用方是**订阅了展开上下文的小组件**
+ * （`groupRowInteraction.tsx`），它重渲染时重新求值这一项即可。
+ */
+export function groupToggleAction(
+  group: ResumeGroup,
+  ctx: GroupMenuContext,
+  expand: GroupExpandApi,
+): RowActionItem {
+  const expanded = expand.isExpanded(group.key);
   return {
     key: "toggle_group",
     label: expanded
       ? t("resumesPage.list.group.collapseVersions")
       : t("resumesPage.list.group.expandVersions", { count: group.versionCount }),
-    onClick: () => ctx.toggleGroup(group.key),
+    onClick: () => expand.toggleGroup(group.key),
   };
 }
 
@@ -127,8 +136,12 @@ export function groupSecondaryActions(group: ResumeGroup, ctx: GroupMenuContext)
 }
 
 /** 多版本组行的整行右键菜单：展开/收起 + 次级动作。 */
-export function groupRowActions(group: ResumeGroup, ctx: GroupMenuContext): RowActionItem[] {
-  return [groupToggleAction(group, ctx), ...groupSecondaryActions(group, ctx)];
+export function groupRowActions(
+  group: ResumeGroup,
+  ctx: GroupMenuContext,
+  expand: GroupExpandApi,
+): RowActionItem[] {
+  return [groupToggleAction(group, ctx, expand), ...groupSecondaryActions(group, ctx)];
 }
 
 /** 单版本组行的菜单：与平铺表格的整行右键完全一致（含「批量选择」）。 */
