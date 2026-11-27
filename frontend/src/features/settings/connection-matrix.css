@@ -123,6 +123,9 @@
   border-collapse: separate;
   border-spacing: 0;
   min-width: 100%;
+  /* #08：固定布局——首列 132px 定宽，其余列等分剩余空间；列内名字两行截断，
+     表格不再被长标签顶出内容区。 */
+  table-layout: fixed;
 }
 
 /* 左上角与首列表头：`sticky` 需要一个不透明的底，否则横向滚动时下面的格子会透出来。 */
@@ -135,8 +138,7 @@
 }
 
 .connection-matrix__corner {
-  width: 22%;
-  min-width: 132px;
+  width: 132px;
   padding: 4px 8px;
   border-bottom: 1px solid var(--rf-border-subtle);
   color: var(--rf-text-tertiary);
@@ -146,11 +148,11 @@
 }
 
 .connection-matrix__col {
-  width: 66px;
-  min-width: 66px;
+  width: auto;
+  min-width: 0;
   padding: 4px 2px;
   border-bottom: 1px solid var(--rf-border-subtle);
-  vertical-align: bottom;
+  vertical-align: top;
   text-align: center;
 }
 
@@ -228,11 +230,12 @@
 }
 
 .connection-matrix__col-name {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 2.5em;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* `#626f7f`（tertiary）本身只比 secondary 浅一点，单靠换色几乎看不出来（实测
@@ -262,7 +265,7 @@
 
 /* ── 数据行 ───────────────────────────────────────────────── */
 .connection-matrix__row-head {
-  min-width: 132px;
+  width: 132px;
   padding: 0 8px;
   border-bottom: 1px solid var(--rf-border-subtle);
   font-weight: 400;
@@ -302,10 +305,11 @@
 }
 
 .connection-matrix__cell {
-  width: 66px;
+  min-width: 0;
   height: 26px;
   padding: 0;
   border-bottom: 1px solid var(--rf-border-subtle);
+  vertical-align: top;
   text-align: center;
 }
 
@@ -438,8 +442,7 @@
 @media (max-width: 1092px) {
   .connection-matrix__corner,
   .connection-matrix__row-head {
-    width: 22%;
-    min-width: 108px;
+    width: 108px;
   }
 
   .connection-matrix__row-btn {

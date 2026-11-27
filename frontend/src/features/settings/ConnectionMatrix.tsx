@@ -74,6 +74,25 @@ function featureGroupLabel(group: string): string {
   return text === key ? group : text;
 }
 
+/**
+ * 列头的**短名**（#08）。
+ *
+ * 后端给的是「名字（一串解释）」：括号里那半句在 66px 的列头里根本读不完，撑开表格还会
+ * 把整张矩阵顶出内容区。这里只做两条**纯字符串**规则，不认任何具体 Key（新增来源自动
+ * 适用，`ConnectionMatrix.test.tsx` 的"前端零清单"用例守着这一条）：
+ *
+ * 1. 丢掉第一个括号起的部分——它是解释，不是名字；
+ * 2. 英文后缀 ` API Key` 收成 ` Key`（中文短名因此等长好排）。
+ *
+ * 全名仍然留在按钮的 `title` 上，悬停可读、读屏可读。
+ */
+function keyShortLabel(label: string): string {
+  // 全角括号写成 \uFF08，免得这行代码本身被 CJK 棘轮当成"新增中文"。
+  const head = (label.split(/[(\uFF08]/)[0] ?? "").trim();
+  if (head === "") return label;
+  return head.replace(/\s*API(\s*Key)$/i, (_match, suffix: string) => " " + suffix);
+}
+
 /** 三档筛选用到的状态名（复用凭据三态那套译文，不另写一份"已保存/未配置"）。 */
 function filterLabel(filter: MatrixStatusFilter): string {
   return t(`connections.status.${filter}` as MessageKey);
@@ -219,12 +238,15 @@ function ConnectionMatrixBody({
                       className="connection-matrix__col-btn"
                       aria-pressed={active}
                       onClick={() => toggleFocus({ kind: "key", id: key.id })}
+                      // 列头只显示短名（#08），全名留在这里。
                       title={key.label}
                     >
                       <span className="connection-matrix__col-dot" aria-hidden="true" />
                       {/* 密钥名单独包一层：R18 要"未配置的列名字降色"，而降色只能落在名字上——
                           直接压整颗按钮会把左边那个**分组色点**一起压暗，分组信息就没了。 */}
-                      <span className="connection-matrix__col-name">{key.label}</span>
+                      <span className="connection-matrix__col-name">
+                        {keyShortLabel(key.label)}
+                      </span>
                     </button>
                     {/* R18：状态标签放在按钮**外面**——按钮的文字必须仍然只是密钥名
                         （列头的可点语义是"聚焦这一列"，不是"切换状态"）。 */}

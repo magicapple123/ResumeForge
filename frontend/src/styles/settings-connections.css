@@ -88,6 +88,9 @@
    `grid` 而不是 flex 三段：动作列要跨全部行并垂直居中，右边缘才能对齐成一条竖线。 */
 .connection-row {
   position: relative;
+  /* #09：深链锚点落点在行顶边留 12px（与 settingsFocus.ts 的 ANCHOR_SCROLL_MARGIN 同值），
+     高亮边框不会被滚动容器上沿切掉。 */
+  scroll-margin-top: 12px;
   display: grid;
   grid-template-areas:
     "head acts"

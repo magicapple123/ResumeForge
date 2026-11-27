@@ -32,7 +32,7 @@
 
 import { Alert, Card } from "antd";
 import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import ErrorState from "../../components/common/ErrorState";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import { t } from "../../i18n";
@@ -44,11 +44,23 @@ import {
   connectionGroupLabel,
   connectionStorageLabel,
 } from "./connectionLabels";
+import { hostSectionOfAnchor } from "./settingsFocus";
 import { useConnections } from "./useConnections";
 
 export default function ConnectionsCard() {
   useLocale();
   const navigate = useNavigate();
+  // #9：深链落点。`hash` 决定「哪一行是这次要配的那一行」——行组件据此**自己**进编辑态
+  // （是否真的进，由行判断：多 profile 行与已保存的 Key 只滚动不高亮后进编辑）。
+  const { hash } = useLocation();
+  const deepLinkAnchor = useMemo(() => {
+    const raw = hash.startsWith("#") ? hash.slice(1) : hash;
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  }, [hash]);
   const { data, loading, error, reload } = useConnections();
   // 只取 A/B 两组（`kind === "credential"`）：C 组是下载源与端口，写语义不同，
   // 由 `SystemSourcesCard` 负责（同一行组件，`variant="value"`）。
@@ -100,8 +112,11 @@ export default function ConnectionsCard() {
         matrix={data?.matrix}
         details={data?.key_map ?? []}
         onConfigure={(section, anchor) => {
-          // 落点带 tab + anchor：`SettingsPage` 会**先切分组再滚动**（隐藏分区滚不到）。
-          navigate(`/settings?tab=${encodeURIComponent(section)}#${anchor}`);
+          // 落点**必须是这一行所在的组**（`?tab=` 决定先切哪一组，切错了整组里没有这个 id，
+          // 滚过去也找不到）。后端给的是「在哪改」的人类路径，不一定是宿主分组——见
+          // `hostSectionOfAnchor`。
+          const host = hostSectionOfAnchor(anchor, section);
+          navigate(`/settings?tab=${encodeURIComponent(host)}#${anchor}`);
         }}
       />
 
@@ -130,6 +145,8 @@ export default function ConnectionsCard() {
                     variant="secret"
                     usedBy={usedByById.get(item.id)}
                     onChanged={reload}
+                    // 只有地址栏点名的这一行才是「这次要配的」；其余行照常。
+                    autoEdit={item.anchor !== "" && item.anchor === deepLinkAnchor}
                   />
                 ))}
               </div>
