@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 简历中心的「外部简历」区块（第 21 条）：只读快照的列表 + 上传 + 行操作。
+ * 简历中心的「外部简历」区块（第 21 条）：外部简历的列表 + 上传 + 行操作。
  *
  * 挂在简历中心顶部（不新增 Tab、不改页面的筛选/分页/批量选择）：
  *
  * - 列表按「文件行」排（整改 #3）：类型徽标 + 文件名 + 状态副行，岗位/时间各自成列，
  *   详见 `ExternalResumeFileTable.tsx`；
- * - 操作区**没有**「编辑 / 导出 / 制作台」，只有「查看文本 / 预览原件 / 文本检查 /
- *   用于面试 / 删除」——用户不会点进去找编辑；
+ * - 行操作有「查看文本 / 预览原件 / 文本检查 / 用于面试 / 收藏 / 备注 / 重命名 /
+ *   删除」；在线改字与历史版本在详情抽屉里，不挂在列表行上；
  * - 扫描件（没提取到文字）标「未提取到文字」，主操作自动换成「预览原件」，
  *   「用于面试」置灰并说明原因；文本检查只说明"没有文字可查"，绝不显示"检查通过"；
  * - 单条删除是软删（进回收站），直接执行 + 5 秒撤销 Toast；**不删物理文件**；
@@ -50,9 +50,11 @@ import type { ExternalSortState } from "./ExternalResumeFileTable";
 import ExternalResumeFiltersBar from "./ExternalResumeFiltersBar";
 import { useExternalResumeDeepLink } from "./useExternalResumeDeepLink";
 import { useBatchSelection } from "../../hooks/useBatchSelection";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { mqMax } from "../../theme/breakpoints";
 
 interface DetailState {
   id: number;
@@ -89,6 +91,13 @@ export default function ExternalResumePanel({
    * `parseExternalSort` 回落默认，不会把 `?sort=xxx` 原样发给后端换 422。
    */
   const sortState = parseExternalSort(searchParams.get("sort"), searchParams.get("order"));
+  // 窄档（#34）：「最近更新」列被隐藏，若当前排序正是 `updated_at`，回落到默认的
+  // `created_at`——隐藏列不该继续在后台决定行序，否则用户不知道自己按什么在排。
+  const narrow = useMediaQuery(mqMax("narrow"));
+  const effectiveSort: ExternalSortState =
+    narrow && sortState.field === "updated_at"
+      ? { field: "created_at", order: "desc", explicit: sortState.explicit }
+      : sortState;
   const {
     items,
     total,
@@ -102,7 +111,8 @@ export default function ExternalResumePanel({
     upload,
     remove,
     removeMany,
-  } = useExternalResumes({ ...filters, sort: sortState.field, order: sortState.order });
+    patchItem,
+  } = useExternalResumes({ ...filters, sort: effectiveSort.field, order: effectiveSort.order });
   const hasFilters = Boolean(filters.keyword?.trim() || filters.jobId != null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [detail, setDetail] = useState<DetailState | null>(null);
@@ -165,17 +175,27 @@ export default function ExternalResumePanel({
   };
 
   /**
-   * 收藏切换（T28）：写服务端唯一入口 → 重取列表。
+   * 收藏切换（#33 / T28）：先乐观补丁本地这一条，再写服务端；失败回滚并提示。
    *
-   * 必须 `reload()` 而不是就地改本地这条：收藏时间戳与排序位置都由服务端决定（收藏
-   * **不**刷新 `updated_at`，所以这一行不会跳），列表那一份才是真相。
+   * 不再 `reload()` 整表：收藏只是标记位，整表重载会把当页滚动位置与正在看的行冲掉。
+   * `favoritePendingId` 只锁"在飞那一条"，其余星标照常可点。
    */
+  const [favoritePendingId, setFavoritePendingId] = useState<number | null>(null);
   const handleToggleFavorite = async (item: ExternalResumeItem): Promise<void> => {
+    const nextFavorite = !item.favorite;
+    patchItem(item.id, {
+      favorite: nextFavorite,
+      favorited_at: nextFavorite ? new Date().toISOString() : null,
+    });
+    setFavoritePendingId(item.id);
     try {
-      await setExternalResumeFavorite(item.id, !item.favorite);
-      await reload();
+      await setExternalResumeFavorite(item.id, nextFavorite);
     } catch {
+      // 回滚到点击前的状态：别让界面显示成"已收藏"而服务端没存上。
+      patchItem(item.id, { favorite: item.favorite, favorited_at: item.favorited_at });
       message.error(t("resumesPage.external.favoriteFailed"));
+    } finally {
+      setFavoritePendingId(null);
     }
   };
 
@@ -231,6 +251,15 @@ export default function ExternalResumePanel({
       params.delete("sort");
       params.delete("order");
     }
+    setSearchParams(params, { replace: true });
+  };
+
+  /** 页码写回 URL（#36，与排序同口径）：刷新 / 分享保持所在页；第 1 页删掉参数。 */
+  const handlePageChange = (next: number): void => {
+    setPage(next);
+    const params = new URLSearchParams(searchParams);
+    if (next <= 1) params.delete("page");
+    else params.set("page", String(next));
     setSearchParams(params, { replace: true });
   };
 
@@ -355,18 +384,22 @@ export default function ExternalResumePanel({
         batch={batch}
         batchActions={batchActions}
         navigate={navigate}
-        sortState={sortState}
+        sortState={effectiveSort}
         onSortChange={handleSortChange}
         page={page}
         pageSize={pageSize}
         total={total}
-        onPageChange={setPage}
+        onPageChange={handlePageChange}
         onOpenText={(item) => openDetail(item, "text")}
         onOpenOriginal={(item) => openDetail(item, "original")}
         onOpenCheck={(item) => openDetail(item, "check")}
         onUseForInterview={handleUseForInterview}
         onDelete={(item) => void handleDelete(item)}
         onToggleFavorite={(item) => void handleToggleFavorite(item)}
+        favoritePendingId={favoritePendingId}
+        // #23：列表行的「重命名 / 关联岗位」都进详情抽屉——动作条在页签上方常驻，
+        // 改名弹窗与岗位选择器都在那里，不在列表侧另起一套弹窗。
+        onRename={(item) => openDetail(item, "original")}
       />
     );
   };
@@ -374,7 +407,12 @@ export default function ExternalResumePanel({
   const content = (
     <Flex vertical gap={12}>
       {onFiltersChange ? (
-        <ExternalResumeFiltersBar filters={filters} onChange={onFiltersChange} total={total} />
+        <ExternalResumeFiltersBar
+          filters={filters}
+          onChange={onFiltersChange}
+          total={total}
+          fallbackToCreated={narrow && sortState.field === "updated_at"}
+        />
       ) : null}
       {/* 批量条只在多选态出现（默认观感与改造前一致：没有任何勾选框与工具条）。 */}
       {batch.selecting ? (

@@ -18,7 +18,7 @@
  * 见 `revisionDiff.ts`：单侧超过 `MAX_DIFF_LINES` 行时不算 DP，直接如实说明"跳过逐行
  * 对比"。宁可少给一张表，也不要给一张被悄悄截断的表——后者看起来像"中间真的没了"。
  */
-import { Alert, Space, Tag, Typography } from "antd";
+import { Alert, Button, Popconfirm, Space, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { getExternalResumeRevisionText } from "../../../api/externalResumes";
 import type { ExternalResumeRevision } from "../../../api/externalResumes";
@@ -37,6 +37,12 @@ export interface ExternalRevisionCompareProps {
   revision: ExternalResumeRevision;
   /** 当前版本的正文（`record.text`）：右列。 */
   currentText: string;
+  /** 对比预览里的恢复入口（#19：先看 diff，再二次确认恢复）。不传则不显示。 */
+  onRestore?: () => void;
+  /** 恢复按钮置灰（当前版本不可恢复）。 */
+  restoreDisabled?: boolean;
+  /** 恢复请求在飞。 */
+  restoring?: boolean;
 }
 
 /** 一列：行号 + 文字。没有这一行时留一条等高的空位，两列才对得齐。 */
@@ -64,6 +70,9 @@ export function ExternalRevisionCompare({
   resumeId,
   revision,
   currentText,
+  onRestore,
+  restoreDisabled = false,
+  restoring = false,
 }: ExternalRevisionCompareProps) {
   useLocale();
   const [text, setText] = useState<string | null>(null);
@@ -108,6 +117,26 @@ export function ExternalRevisionCompare({
         <Typography.Text type="secondary" className="rf-ext-compare-hint">
           {t("externalEdit.compare.restoreHint")}
         </Typography.Text>
+        {onRestore ? (
+          <Popconfirm
+            title={t("externalEdit.revisions.confirmTitle")}
+            description={t("externalEdit.revisions.confirmBody")}
+            okText={t("externalEdit.revisions.confirmOk")}
+            cancelText={t("externalEdit.revisions.confirmCancel")}
+            okButtonProps={{ danger: true }}
+            onConfirm={onRestore}
+          >
+            <Button
+              size="small"
+              danger
+              disabled={restoreDisabled}
+              loading={restoring}
+              data-testid={`external-restore-confirm-${revision.id}`}
+            >
+              {t("externalEdit.revisions.restore")}
+            </Button>
+          </Popconfirm>
+        ) : null}
       </div>
       {error ? (
         <Alert type="error" showIcon title={t("externalEdit.compare.failed")} description={error} />

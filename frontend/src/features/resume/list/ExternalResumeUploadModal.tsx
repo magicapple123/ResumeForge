@@ -10,15 +10,15 @@
  */
 import { InboxOutlined } from "@ant-design/icons";
 import { App, Form, Input, Modal, Select, Typography, Upload } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { useJobSearchSelect } from "../../../hooks/remoteSearchOptions";
 
 /** 与后端 MAX_EXTERNAL_RESUME_BYTES 同一个数；两处不一致时前端会放行一个后端必拒的文件。 */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-/** 与后端 MATERIAL_TEXT_SUFFIXES（第 21 条只收这五种）同一份清单。 */
-const ACCEPT = ".pdf,.txt,.md,.markdown,.docx";
+/** 与后端 EXTERNAL_ACCEPT_SUFFIXES 同一份清单（#30：图片按无正文入库）。 */
+const ACCEPT = ".pdf,.txt,.md,.markdown,.docx,.jpg,.jpeg,.png,.webp";
 
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf(".");
@@ -59,6 +59,18 @@ export function ExternalResumeUploadModal({
   // 预设岗位的 id 就是初值：这样即使有人手快先点了提交，提交的也是那一行岗位。
   const [jobId, setJobId] = useState<number | null>(presetJob?.id ?? null);
   const [dragError, setDragError] = useState("");
+  // 本地预览用的 object URL：只在本弹窗存活期内有效，关闭 / 换文件 / 卸载时必须回收。
+  const [previewUrl, setPreviewUrl] = useState("");
+  const previewUrlRef = useRef("");
+
+  const revokePreview = (): void => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = "";
+    setPreviewUrl("");
+  };
+
+  // 卸载时兜底回收，避免 object URL 泄漏。
+  useEffect(() => () => URL.revokeObjectURL(previewUrlRef.current), []);
 
   // 打开时拉一次岗位候选；hook 的回调引用稳定，只跟随 open。
   // 预设岗位时**一次都不请求**：选择器都不渲染，拉了也没人用。
@@ -78,6 +90,7 @@ export function ExternalResumeUploadModal({
     // 预设岗位：重置回它而不是 null，下次打开仍是同一个岗位。
     setJobId(presetJob?.id ?? null);
     setDragError("");
+    revokePreview();
     onClose();
   };
 
@@ -98,7 +111,10 @@ export function ExternalResumeUploadModal({
       return;
     }
     setDragError("");
+    revokePreview();
     setFile(picked);
+    previewUrlRef.current = URL.createObjectURL(picked);
+    setPreviewUrl(previewUrlRef.current);
     if (!name.trim()) setName(picked.name.slice(0, picked.name.lastIndexOf(".")));
   };
 
@@ -146,6 +162,14 @@ export function ExternalResumeUploadModal({
             </p>
             <p className="ant-upload-text">{t("resumesPage.external.uploadDrop")}</p>
           </Upload.Dragger>
+          {file && previewUrl && file.type.startsWith("image/") ? (
+            <img
+              className="external-upload-preview"
+              src={previewUrl}
+              alt={file.name}
+              style={{ display: "block", marginTop: 8, maxWidth: 240, maxHeight: 160 }}
+            />
+          ) : null}
           {file ? (
             <Typography.Text type="secondary" style={{ display: "block", marginTop: 8 }}>
               {file.name}

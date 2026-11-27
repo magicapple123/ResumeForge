@@ -53,6 +53,10 @@ def _live_job(db: Session, job_id: int | None) -> Job | None:
     return job
 
 
+#: 文件名里禁止出现的字符（Windows 非法文件名字符 + 路径分隔符）。前端改名弹窗同判据。
+INVALID_NAME_CHARS = frozenset('/\\:*?"<>|')
+
+
 def update_external_resume(
     db: Session, row: ExternalResume, payload: ExternalResumeUpdateInput
 ) -> ExternalResume:
@@ -67,6 +71,8 @@ def update_external_resume(
         display = payload.name.strip()[:MAX_NAME_CHARS]
         if not display:
             raise ValueError("名称不能为空")
+        if any(ch in INVALID_NAME_CHARS for ch in display):
+            raise ValueError("名称不能包含 / \\ : * ? \" < > | 这些字符")
         row.name = display
     if "job_id" in payload.model_fields_set:
         job = _live_job(db, payload.job_id)

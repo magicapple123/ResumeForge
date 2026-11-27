@@ -19,6 +19,8 @@ from __future__ import annotations
 import io
 
 import pytest
+from app.models.external_resume import ExternalResume, ExternalResumeRevision
+from app.services import external_resume_versions as versions_service
 from app.services.external_resume_pdf_scan import system_font_path
 from docx import Document
 from fpdf import FPDF
@@ -177,6 +179,35 @@ def test_revision_file_endpoint_serves_that_version(client):
     assert "改后标题" not in text
 
 
+def test_blocks_read_selected_revision_file(client):
+    """#29：`/blocks?revision_id=` 必须读那一版的文件，不给就当前版本；别份简历的版本按 404。"""
+    body = upload(client, "resume.pdf", build_pdf([("原始标题", 18, 780)]), "application/pdf")
+    block_id = client.get(f"/api/external-resumes/{body['id']}/blocks").json()["blocks"][0][
+        "block_id"
+    ]
+    edit(client, body["id"], block_id, "改后标题")
+    items = client.get(f"/api/external-resumes/{body['id']}/revisions").json()["items"]
+    upload_revision = next(item for item in items if item["source"] == "upload")
+
+    current = client.get(f"/api/external-resumes/{body['id']}/blocks").json()
+    current_text = "".join(block["text"] for block in current["blocks"])
+    assert "改后标题" in current_text and "原始标题" not in current_text
+
+    revision = client.get(
+        f"/api/external-resumes/{body['id']}/blocks",
+        params={"revision_id": upload_revision["id"]},
+    )
+    assert revision.status_code == 200, revision.text
+    revision_text = "".join(block["text"] for block in revision.json()["blocks"])
+    assert "原始标题" in revision_text and "改后标题" not in revision_text
+
+    missing = client.get(
+        f"/api/external-resumes/{body['id']}/blocks",
+        params={"revision_id": 999_999},
+    )
+    assert missing.status_code == 404
+
+
 def test_restore_keeps_text_when_display_name_has_no_extension(client):
     """恢复不能把正文弄丢：显示名没有扩展名时仍要按那一版文件的名字去提取。
 
@@ -280,6 +311,38 @@ def test_identical_text_is_rejected(client):
     )
     assert response.status_code == 422
     assert "没有需要保存的修改" in response.json()["detail"]
+
+
+def test_edit_zero_text_result_is_rejected_without_new_revision(
+    client, monkeypatch, db_session
+):
+    """#17 防御：旧版本有正文、新产物提取为空 → 422；不写新版本，原记录与历史不变。
+
+    根因（提取链路在某类文件上返回空）标记 BLOCKED，本用例只守"拦截兜底"这一层。
+    """
+    body = upload(client, "note.txt", "第一版正文，内容足够长".encode(), "text/plain")
+    before_revisions = (
+        db_session.query(ExternalResumeRevision).filter_by(resume_id=body["id"]).count()
+    )
+    row = db_session.query(ExternalResume).filter_by(id=body["id"]).one()
+    before_file_id, before_chars, before_text = row.file_id, row.text_chars, row.text
+
+    monkeypatch.setattr(versions_service, "_extract", lambda *a, **k: ("", []))
+    response = client.post(
+        f"/api/external-resumes/{body['id']}/edit",
+        json={"block_id": "text", "text": "任意新内容"},
+    )
+    assert response.status_code == 422, response.text
+    assert "没有提取到文字" in response.json()["detail"]
+
+    after_revisions = (
+        db_session.query(ExternalResumeRevision).filter_by(resume_id=body["id"]).count()
+    )
+    assert after_revisions == before_revisions, "拦截不能产生新版本"
+    db_session.refresh(row)
+    assert row.file_id == before_file_id
+    assert row.text_chars == before_chars
+    assert row.text == before_text
 
 
 def test_scanned_pdf_is_rejected_with_a_reason(client):

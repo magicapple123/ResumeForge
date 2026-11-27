@@ -9,23 +9,6 @@
 
 /* ── 列表文件格（ExternalResumeFileCell）──────────────────────────── */
 
-/* 星标：只占图标宽度，不参与"文件名被省略号截断"的宽度分配。 */
-.external-resume-star {
-  flex: none;
-  color: var(--rf-text-tertiary, rgb(0 0 0 / 45%));
-  margin-inline-start: 2px;
-}
-
-.external-resume-star:hover {
-  color: var(--rf-warning-text);
-}
-
-/* 已收藏：实心星 + 警示色，扫一眼列表就知道哪几份是自己留过的。 */
-.external-resume-star.is-on,
-.external-resume-star.is-on:hover {
-  color: var(--rf-warning-text);
-}
-
 /* 备注行：比状态副行更弱（它是用户自己写的补充，不是文件的属性）。
    单行省略由 antd 的 `Typography.Text ellipsis` 负责，这里只管上下间距。 */
 .external-resume-note {
@@ -34,6 +17,15 @@
   line-height: 1.5;
   margin-top: 2px;
   opacity: 0.9;
+}
+
+/* 图片型简历的列表缩略图（#30）：固定小尺寸，不撑高文件行。 */
+.external-resume-thumb {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
 }
 
 /* ── 详情动作条（ExternalResumeDetailActions）────────────────────── */

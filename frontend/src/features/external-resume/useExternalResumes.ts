@@ -64,6 +64,8 @@ export interface ExternalResumesApi {
   pageSize: number;
   setPage: (page: number) => void;
   reload: () => Promise<void>;
+  /** 就地补丁某一行（不重取列表）：收藏这类"标记位"切换用，避免整表重载。 */
+  patchItem: (id: number, patch: Partial<ExternalResumeItem>) => void;
   uploading: boolean;
   upload: (file: File, options?: ExternalResumeUploadOptions) => Promise<ExternalResumeDetail>;
   remove: (id: number) => Promise<void>;
@@ -102,7 +104,7 @@ export function useExternalResumes({
       }),
     [keyword, jobId, page, sort, order],
   );
-  const { reload } = listing;
+  const { reload, setData } = listing;
   const [uploading, setUploading] = useState(false);
 
   const total = listing.data?.total ?? 0;
@@ -164,6 +166,24 @@ export function useExternalResumes({
     [reload],
   );
 
+  /**
+   * 就地补丁一行（#33）：收藏切换这类"只改标记位"的动作，乐观更新本地这一条即可，
+   * 不重取整表；失败由调用方再补丁回滚。`setData` 引用稳定（useApi 内 `useCallback`）。
+   */
+  const patchItem = useCallback(
+    (id: number, patch: Partial<ExternalResumeItem>) => {
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+            }
+          : prev,
+      );
+    },
+    [setData],
+  );
+
   return {
     items: listing.data?.items ?? [],
     total,
@@ -173,6 +193,7 @@ export function useExternalResumes({
     pageSize: PAGE_SIZE,
     setPage,
     reload,
+    patchItem,
     uploading,
     upload,
     remove,

@@ -23,6 +23,51 @@
   font-size: 12px;
 }
 
+/* ── 历史版本列表（#19 分组 / 折叠 / 行操作）────────────────── */
+
+.rf-ext-current-banner {
+  padding: 10px 12px;
+  border: 1px solid var(--rf-border);
+  border-radius: 8px;
+  background: var(--rf-surface-alt);
+}
+
+.rf-ext-revision-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rf-ext-revision-group-label {
+  font-size: 12px;
+  margin: 4px 0;
+}
+
+.rf-ext-revision-fold {
+  padding: 8px 12px;
+}
+
+.rf-ext-revision-row {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rf-border);
+}
+
+.rf-ext-revision-actions {
+  margin-inline-start: auto;
+}
+
+/* 行内操作默认收起，悬停显现；触屏（无 hover）常驻可见。 */
+@media (hover: hover) {
+  .rf-ext-revision-actions {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .rf-ext-revision-row:hover .rf-ext-revision-actions {
+    opacity: 1;
+  }
+}
+
 /* ── 原版 / 新版对比（T12）──────────────────────────────────── */
 
 .rf-ext-compare {

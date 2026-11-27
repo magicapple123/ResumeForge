@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 「历史版本」页签（T12）：倒序列出、当前版本不给预览/恢复、恢复要二次确认、
- * 每行给出「比上一版 ±N 字」。
+ * 「历史版本」页签（T12 / #19）：当前版本横幅置顶；历史按日分组、行内只留
+ * 时间 · 动作来源 · 字数；预览 / 对比 / 恢复收进行操作；恢复先看 diff 预览，
+ * 再二次确认。
  *
  * 恢复的语义是"以那版的内容再存一版"，所以断言里只有两件事：调用参数对、
  * 外层拿到了恢复后的详情 —— **不**断言"被恢复的那条变成当前"（历史不改写）。
@@ -11,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalResumeDetail } from "../../../api/externalResumes";
 import { t } from "../../../i18n";
 import { ExternalResumeRevisions } from "./ExternalResumeRevisions";
+import { foldUnchangedRuns, groupRevisionsByDate } from "./revisionGroups";
 
 const apiMocks = vi.hoisted(() => ({
   listExternalResumeRevisions: vi.fn(),
@@ -141,36 +143,23 @@ afterEach(() => {
 });
 
 describe("ExternalResumeRevisions", () => {
-  it("每条版本都写清时间 / 字数 / 有无文字 / 来源，当前版本不给预览与恢复", async () => {
+  it("当前版本进横幅；历史行只留时间 / 动作来源 / 字数，非当前行操作可用", async () => {
     renderTab();
 
-    expect(await screen.findByTestId("external-revision-30")).toBeInTheDocument();
-    const current = screen.getByTestId("external-revision-30");
-    expect(current).toHaveTextContent(t("externalEdit.revisions.current"));
-    expect(current).toHaveTextContent(t("externalEdit.revisions.source.edit"));
-    // R9-6：当前版本就在「原件」页签里，版本行的「预览」对它禁用。
-    expect(screen.getByTestId("external-preview-30")).toBeDisabled();
-    expect(screen.getByTestId("external-restore-30")).toBeDisabled();
+    // 横幅标出当前版本，当前版本不混在历史行里。
+    expect(await screen.findByTestId("external-revision-current")).toHaveTextContent(
+      t("externalEdit.revisions.current"),
+    );
+    expect(screen.queryByTestId("external-revision-30")).toBeNull();
+
+    const older = screen.getByTestId("external-revision-21");
+    expect(older).toHaveTextContent(t("externalEdit.revisions.source.upload"));
+    expect(older).toHaveTextContent(t("externalEdit.revisions.chars", { count: 12 }));
+    expect(screen.getByTestId("external-preview-21")).toBeEnabled();
+    expect(screen.getByTestId("external-restore-21")).toBeEnabled();
 
     const noText = screen.getByTestId("external-revision-11");
-    expect(noText).toHaveTextContent(t("externalEdit.revisions.noText"));
     expect(noText).toHaveTextContent(t("externalEdit.revisions.source.restore"));
-    expect(screen.getByTestId("external-restore-21")).toBeEnabled();
-    expect(screen.getByTestId("external-preview-21")).toBeEnabled();
-  });
-
-  it("「比上一版 ±N 字」：时间倒序与下一条比，最老的一版写「首版」", async () => {
-    renderTab();
-
-    expect(await screen.findByTestId("external-revision-30")).toHaveTextContent(
-      t("externalEdit.revisions.diff", { delta: "+28" }),
-    );
-    expect(screen.getByTestId("external-revision-21")).toHaveTextContent(
-      t("externalEdit.revisions.diff", { delta: "+12" }),
-    );
-    expect(screen.getByTestId("external-revision-11")).toHaveTextContent(
-      t("externalEdit.revisions.first"),
-    );
   });
 
   it("「预览」在行下展开那一版的原件，不请求恢复", async () => {
@@ -186,11 +175,16 @@ describe("ExternalResumeRevisions", () => {
     });
   });
 
-  it("恢复要先确认；确认后才调接口、交回恢复后的详情，并重新拉一次列表", async () => {
+  it("恢复先展开 diff 预览，预览里二次确认后才调接口、交回详情并重拉列表", async () => {
     const { onRestored } = renderTab();
 
+    // 第一步：行内「恢复」只打开对比 diff 预览，不提交。
     fireEvent.click(await screen.findByTestId("external-restore-21"));
-    // 点一下不算数：先出确认框，并说明"会新增一条版本，历史不消失"。
+    expect(await screen.findByTestId("external-compare-pane-21")).toBeInTheDocument();
+    expect(apiMocks.restoreExternalResumeRevision).not.toHaveBeenCalled();
+
+    // 第二步：预览面板里的恢复按钮弹二次确认，仍不提交。
+    fireEvent.click(screen.getByTestId("external-restore-confirm-21"));
     expect(await screen.findByText(t("externalEdit.revisions.confirmBody"))).toBeInTheDocument();
     expect(apiMocks.restoreExternalResumeRevision).not.toHaveBeenCalled();
 
@@ -211,7 +205,7 @@ describe("ExternalResumeRevisions", () => {
     const { rerender } = render(
       <ExternalResumeRevisions resumeId={7} record={RECORD} refreshKey={22} onRestored={vi.fn()} />,
     );
-    await screen.findByTestId("external-revision-30");
+    await screen.findByTestId("external-revision-current");
     expect(apiMocks.listExternalResumeRevisions).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -256,5 +250,37 @@ describe("ExternalResumeRevisions", () => {
     expect(await screen.findByTestId("external-revisions-empty")).toHaveTextContent(
       t("externalEdit.revisions.empty"),
     );
+  });
+});
+
+describe("revisionGroups 纯函数", () => {
+  it("连续字数相同的版本折叠成一行「N 个无变化版本」", () => {
+    const runs = foldUnchangedRuns([
+      { id: 1, text_chars: 10 },
+      { id: 2, text_chars: 10 },
+      { id: 3, text_chars: 12 },
+      { id: 4, text_chars: 12 },
+      { id: 5, text_chars: 3 },
+    ]);
+    expect(runs.map((run) => ({ kind: run.kind, ids: run.revisions.map((r) => r.id) }))).toEqual([
+      { kind: "fold", ids: [1, 2] },
+      { kind: "fold", ids: [3, 4] },
+      { kind: "single", ids: [5] },
+    ]);
+  });
+
+  it("今天 / 昨天 / 更早 分桶，桶内保持原顺序", () => {
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const iso = (date: Date) => date.toISOString();
+    const items = [
+      { id: 1, created_at: iso(today) },
+      { id: 2, created_at: iso(yesterday) },
+      { id: 3, created_at: "2026-01-01T09:00:00" },
+    ];
+    const groups = groupRevisionsByDate(items as never[]);
+    expect(groups.map((group) => group.key)).toEqual(["today", "yesterday", "earlier:2026-01-01"]);
+    expect(groups[0].items.map((item) => item.id)).toEqual([1]);
   });
 });

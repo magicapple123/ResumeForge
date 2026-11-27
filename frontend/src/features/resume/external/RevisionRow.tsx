@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * 历史版本的单行渲染（#19 拆件）：紧凑元信息 + 行内操作 + 行下展开面板。
+ *
+ * 行内只保留「时间 · 动作来源 · 字数」三件事；预览 / 对比 / 恢复收到操作区，
+ * 鼠标悬停才显现，触屏（无 hover）常驻可见。恢复的二次确认在对比预览面板里，
+ * 本组件不直接提交恢复。
+ */
+import { Alert, Button, Space, Tag, Typography } from "antd";
+import { externalResumeFileUrl } from "../../../api/externalResumes";
+import type { ExternalResumeDetail, ExternalResumeRevision } from "../../../api/externalResumes";
+import { fileKindOf } from "../../../utils/fileKind";
+import { formatDateTime } from "../../../utils/format";
+import { t } from "../../../i18n";
+import { useLocale } from "../../../i18n/i18nContext";
+import { revisionSourceKey } from "./blockGeometry";
+import { ExternalOriginalPreview } from "./ExternalOriginalPreview";
+import { ExternalRevisionCompare } from "./ExternalRevisionCompare";
+
+interface RevisionRowProps {
+  revision: ExternalResumeRevision;
+  resumeId: number;
+  record: ExternalResumeDetail;
+  /** 恢复请求在飞（只锁这一行）。 */
+  restoring: boolean;
+  /** 当前展开的行下面板：`preview` / `compare` / `null`。 */
+  pane: "preview" | "compare" | null;
+  onPreview: () => void;
+  onCompare: () => void;
+  onRestoreRequest: () => void;
+  /** 对比预览里的恢复确认回调。 */
+  onRestoreConfirm: () => void;
+}
+
+export function RevisionRow({
+  revision,
+  resumeId,
+  record,
+  restoring,
+  pane,
+  onPreview,
+  onCompare,
+  onRestoreRequest,
+  onRestoreConfirm,
+}: RevisionRowProps) {
+  useLocale();
+  const current = revision.current;
+  const previewable = fileKindOf(record.mime, record.name) === "pdf";
+
+  return (
+    <div data-testid={`external-revision-${revision.id}`} className="rf-ext-revision-row">
+      <Space size={8} wrap style={{ width: "100%" }} align="center">
+        <Typography.Text strong>{formatDateTime(revision.created_at)}</Typography.Text>
+        <Tag>{t(revisionSourceKey(revision.source))}</Tag>
+        <Typography.Text type="secondary">
+          {t("externalEdit.revisions.chars", { count: revision.text_chars })}
+        </Typography.Text>
+        <Space size={4} className="rf-ext-revision-actions">
+          <Button
+            size="small"
+            data-testid={`external-preview-${revision.id}`}
+            disabled={current}
+            title={
+              current
+                ? t("externalEdit.revisions.previewCurrentHint")
+                : t("externalEdit.revisions.previewHint")
+            }
+            onClick={onPreview}
+          >
+            {t("externalEdit.revisions.preview")}
+          </Button>
+          <Button
+            size="small"
+            data-testid={`external-compare-${revision.id}`}
+            disabled={current}
+            title={t("externalEdit.revisions.compareHint")}
+            onClick={onCompare}
+          >
+            {t("externalEdit.revisions.compare")}
+          </Button>
+          <Button
+            size="small"
+            danger
+            data-testid={`external-restore-${revision.id}`}
+            disabled={current}
+            onClick={onRestoreRequest}
+          >
+            {t("externalEdit.revisions.restore")}
+          </Button>
+        </Space>
+      </Space>
+      {pane === "preview" ? (
+        <div
+          className="rf-ext-revision-preview"
+          data-testid={`external-preview-pane-${revision.id}`}
+        >
+          {previewable ? (
+            <ExternalOriginalPreview
+              record={{ ...record, file_id: revision.file_id }}
+              revisionId={revision.id}
+            />
+          ) : (
+            <Space orientation="vertical" size={8} style={{ padding: 12 }}>
+              <Alert type="info" showIcon title={t("externalEdit.revisions.previewUnsupported")} />
+              {/* 第三个参数 `download` = 让后端把 `Content-Disposition` 换成 attachment：
+                  非 PDF 历史文件不做在线预览，点了是要存盘，不是在新标签页再撞一次打不开。 */}
+              <Button
+                size="small"
+                href={externalResumeFileUrl(resumeId, revision.id, true)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("resumesPage.external.downloadOriginal")}
+              </Button>
+            </Space>
+          )}
+        </div>
+      ) : null}
+      {pane === "compare" ? (
+        <ExternalRevisionCompare
+          resumeId={resumeId}
+          revision={revision}
+          currentText={record.text}
+          onRestore={onRestoreConfirm}
+          restoreDisabled={current}
+          restoring={restoring}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export default RevisionRow;

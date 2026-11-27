@@ -20,9 +20,16 @@ interface Props {
   filters: ExternalResumeFilters;
   onChange: (filters: ExternalResumeFilters) => void;
   total: number;
+  /** #34：窄档隐藏「最近更新」列后，排序已回落到上传时间，筛选条说明当前按什么排。 */
+  fallbackToCreated?: boolean;
 }
 
-export default function ExternalResumeFiltersBar({ filters, onChange, total }: Props) {
+export default function ExternalResumeFiltersBar({
+  filters,
+  onChange,
+  total,
+  fallbackToCreated = false,
+}: Props) {
   useLocale();
   const filtered = Boolean(filters.keyword?.trim() || filters.jobId != null);
   return (
@@ -48,6 +55,11 @@ export default function ExternalResumeFiltersBar({ filters, onChange, total }: P
           })}
         </Typography.Text>
       </Flex>
+      {fallbackToCreated ? (
+        <Typography.Text type="secondary">
+          {t("resumesPage.external.sortFallbackCreated")}
+        </Typography.Text>
+      ) : null}
     </Flex>
   );
 }

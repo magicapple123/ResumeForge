@@ -128,6 +128,27 @@ def test_scan_pdf_creates_row_with_empty_text_and_warning(client, db_session):
     assert "inline" in original.headers["content-disposition"]
 
 
+def test_upload_image_stores_without_text_and_warning(client, db_session):
+    """#30：图片后缀（jpg/jpeg/png/webp）按无正文入库，不再被 422；.xlsx 仍拒绝。"""
+    body = _upload(client, b"\x89PNG\r\n\x1a\n", "photo.png", mime="image/png")
+    assert body.status_code == 201, body.text
+    payload = body.json()
+    assert payload["has_text"] is False
+    assert payload["text_chars"] == 0
+    assert payload["text"] == ""
+    assert any("图片型简历" in warning for warning in payload["warnings"])
+    row = _row(db_session, payload["id"])
+    assert db_session.get(UserFile, row.file_id).mime == "image/png"
+
+    rejected = _upload(
+        client,
+        b"PK\x03\x04",
+        "sheet.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    assert rejected.status_code == 422
+
+
 def test_same_content_twice_does_not_duplicate_the_physical_file(client, db_session):
     content = RESUME_TXT.encode("utf-8")
     # 测试数据目录跨用例共享（同一 worker 内），所以比较"新增了几份"而不是总数。
@@ -148,7 +169,7 @@ def test_same_content_twice_does_not_duplicate_the_physical_file(client, db_sess
 
 def test_upload_rejects_bad_input(client):
     assert _upload(client, b"", "empty.txt").status_code == 422
-    unsupported = _upload(client, b"GIF89a", "resume.png", mime="image/png")
+    unsupported = _upload(client, b"PK\x03\x04", "resume.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     assert unsupported.status_code == 422
     assert "不支持导入" in unsupported.json()["detail"]
     legacy = _upload(client, b"old word", "resume.doc")

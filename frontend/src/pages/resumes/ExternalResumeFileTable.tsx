@@ -37,7 +37,7 @@
  *
  * 组件只负责呈现与事件转发：选择态、删除确认、取数、URL 都在 `ExternalResumePanel`。
  */
-import { Button, Pagination, Table, Tag } from "antd";
+import { Pagination, Table } from "antd";
 import type { TableColumnsType } from "antd";
 import type { SortOrder } from "antd/es/table/interface";
 import { memo, useMemo } from "react";
@@ -51,10 +51,12 @@ import { RowActions, RowContextMenu } from "../../components/common/RowActions";
 import type { RowActionItem, RowMenuItem } from "../../components/common/RowActions";
 import { ExternalResumeFileCell } from "../../features/external-resume/ExternalResumeFileCell";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { mqMax } from "../../theme/breakpoints";
 import { formatDateTime } from "../../utils/format";
-import { batchSelectAction } from "./resumeTableActions";
+import { buildPrimaryActions, buildRowMenu, jobCell } from "./externalResumeRowActions";
 import "./externalResumeFiles.css";
 
 /** 当前排序：字段 + 方向 + "用户是否显式点过列头"。 */
@@ -161,6 +163,10 @@ interface Props {
   onDelete: (item: ExternalResumeItem) => void;
   /** 切换收藏（T28）：写作与刷新列表都在面板，表格只报"哪一行被点了"。 */
   onToggleFavorite: (item: ExternalResumeItem) => void;
+  /** 正在等收藏接口返回的那一条（其余星标禁用）。 */
+  favoritePendingId: number | null;
+  /** 打开重命名弹窗（#23）。 */
+  onRename: (item: ExternalResumeItem) => void;
 }
 
 interface RowProps extends HTMLAttributes<HTMLTableRowElement> {
@@ -199,33 +205,6 @@ const ContextMenuRow = memo(function ContextMenuRow({
  * 四段内容，留在表格里会把本文件顶破 500 行，而它又不是"表格结构"的一部分。
  */
 
-/**
- * 第二列：关联岗位。
- *
- * 三条分支各有理由：
- * - `job_id` 为空 → 显示「—」且**不给链接**：外键是 `ON DELETE SET NULL`，所以空
- *   既可能是"从没关联"也可能是"关联的岗位被删了"；两种情况都点不到东西，渲染链接
- *   就只能是死链。
- * - 岗位名为空但 id 有值 → 文案回落到 `#id`，链接照旧（详情抽屉用 id 打开）。
- * - 正常：`Tag` 套 `Button type="link"`（与 `ResumeTable.tsx` 的岗位列同一款），
- *   按钮天然可 Tab 到达，hover 有链接下划线反馈。
- */
-function jobCell(item: ExternalResumeItem, navigate: (path: string) => void) {
-  if (!item.job_id) return <span className="external-resume-empty">—</span>;
-  const title = item.job_title || `#${item.job_id}`;
-  return (
-    <Button
-      type="link"
-      className="table-text-link external-resume-job-link"
-      onClick={() => navigate(`/jobs?job_id=${item.job_id}`)}
-    >
-      <Tag color="blue" className="external-resume-job">
-        {title}
-      </Tag>
-    </Button>
-  );
-}
-
 export default function ExternalResumeFileTable({
   items,
   loading,
@@ -244,8 +223,13 @@ export default function ExternalResumeFileTable({
   onUseForInterview,
   onDelete,
   onToggleFavorite,
+  favoritePendingId,
+  onRename,
 }: Props) {
   useLocale(); // 本组件用模块级 t()，必须订阅语言变化（见 i18n/localeSubscription.test.ts）
+
+  // 窄档（#34）：「最近更新」列收掉，避免表格在窄视口被压成竖条；宽屏照旧并列两列时间。
+  const narrow = useMediaQuery(mqMax("narrow"));
 
   /** rowKey → record：行渲染 O(1) 取值，避免对 items 逐条 find（O(n²)）。 */
   const itemsByRowKey = useMemo(() => {
@@ -258,70 +242,17 @@ export default function ExternalResumeFileTable({
   const openByContent = (item: ExternalResumeItem): void =>
     item.has_text ? onOpenText(item) : onOpenOriginal(item);
 
-  /** 主操作：按内容二选一。 */
-  const mainAction = (item: ExternalResumeItem): RowActionItem =>
-    item.has_text
-      ? {
-          key: "text",
-          label: t("resumesPage.external.viewText"),
-          onClick: () => onOpenText(item),
-        }
-      : {
-          key: "preview",
-          label: t("resumesPage.external.preview"),
-          onClick: () => onOpenOriginal(item),
-        };
-
-  /** 单条动作全集：行尾「⋯」与整行右键共用这一份，两处不会漂。 */
-  const rowMenu = (item: ExternalResumeItem): RowMenuItem[] => [
-    mainAction(item),
-    // 另一个查看入口也留在菜单里：想看原件的人不必先用"有没有文字"判断路径。
-    item.has_text
-      ? {
-          key: "preview",
-          label: t("resumesPage.external.preview"),
-          onClick: () => onOpenOriginal(item),
-        }
-      : {
-          key: "text",
-          label: t("resumesPage.external.viewText"),
-          onClick: () => onOpenText(item),
-        },
-    { key: "check", label: t("resumesPage.external.check"), onClick: () => onOpenCheck(item) },
-    // 收藏（T28）：与文件名旁的星标同一个动作。菜单里也给一条，是因为"收藏/取消收藏"
-    // 是带状态的动词，菜单文字能说清这一次点下去会发生什么（星标只能说"现在是什么"）。
-    {
-      key: "favorite",
-      label: item.favorite
-        ? t("resumesPage.external.unfavorite")
-        : t("resumesPage.external.favorite"),
-      onClick: () => onToggleFavorite(item),
-    },
-    // 多选入口：默认观感不变，点过之后才出现勾选列与批量条。
-    batchSelectAction(batch.enterSelecting),
-    { key: "divider-actions", type: "divider" },
-    {
-      key: "delete",
-      label: t("resumesPage.external.delete"),
-      danger: true,
-      // 软删、不弹确认：撤销入口在 Toast 上（见面板的 handleDelete）。
-      undo: true,
-      onClick: () => onDelete(item),
-    },
-  ];
-
-  /** 平铺在行上的主操作：「查看/预览」+「用于面试」（没有文字时置灰并说明原因）。 */
-  const primaryActions = (item: ExternalResumeItem): RowActionItem[] => [
-    mainAction(item),
-    {
-      key: "interview",
-      label: t("resumesPage.external.useForInterview"),
-      disabled: !item.has_text,
-      // 置灰必须带说明：否则用户只看到一颗点不动的按钮，不知道要先有文字层。
-      tooltip: item.has_text ? undefined : t("resumesPage.external.noTextForInterview"),
-      onClick: () => onUseForInterview(item),
-    },
-  ];
+  /** 动作回调打包：行菜单 / 平铺主操作都从 `externalResumeRowActions` 构造。 */
+  const actionDeps = {
+    onOpenText,
+    onOpenOriginal,
+    onOpenCheck,
+    onUseForInterview,
+    onDelete,
+    onToggleFavorite,
+    onRename,
+    enterSelecting: batch.enterSelecting,
+  };
 
   const columns: TableColumnsType<ExternalResumeItem> = [
     {
@@ -335,6 +266,8 @@ export default function ExternalResumeFileTable({
           item={item}
           onOpen={openByContent}
           onToggleFavorite={onToggleFavorite}
+          pending={favoritePendingId === item.id}
+          disabled={favoritePendingId != null || batch.selecting}
         />
       ),
     },
@@ -384,8 +317,8 @@ export default function ExternalResumeFileTable({
         // 「⋯」= 菜单里除已平铺的主操作之外的部分；选择模式下整列禁用，
         // 避免"勾着这一批、又点了单条动作"的语义冲突。
         <RowActions
-          primary={primaryActions(item)}
-          more={rowMenu(item).filter(
+          primary={buildPrimaryActions(item, actionDeps)}
+          more={buildRowMenu(item, actionDeps).filter(
             (entry) =>
               entry.type === "divider" || (entry.key !== "text" && entry.key !== "preview"),
           )}
@@ -395,13 +328,18 @@ export default function ExternalResumeFileTable({
     },
   ];
 
+  // 窄档隐藏「最近更新」列（#34）：列宽让给文件名与岗位，时间仍可在宽屏排到。
+  const visibleColumns = narrow ? columns.filter((column) => column.key !== "updated") : columns;
+
   return (
     <div className="external-resume-files-wrapper">
       <Table<ExternalResumeItem>
         className={`external-resume-files${batch.selecting ? " is-selecting" : ""}`}
         rowKey="id"
         size="middle"
-        columns={columns}
+        columns={visibleColumns}
+        // 窄视口不压列：内容超出时整表横向滚动（#34），不缩字号、不挤断文件名。
+        scroll={{ x: "max-content" }}
         dataSource={items}
         loading={loading}
         pagination={false}
@@ -447,7 +385,7 @@ export default function ExternalResumeFileTable({
                   record={itemsByRowKey.get(rowKey)}
                   selecting={batch.selecting}
                   batchActions={batchActions}
-                  rowMenu={rowMenu}
+                  rowMenu={(item) => buildRowMenu(item, actionDeps)}
                 />
               );
             },

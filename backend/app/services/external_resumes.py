@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""外部简历（清单 `21）：上传 / 列表 / 改名 / 关联岗位 / 软删 / 原件 / 文本检查。
+"""外部简历（清单 `21）：上传 / 列表 / 改名 / 关联岗位 / 软删 / 原件 / 文本检查 / 在线改字。
 
-**只读快照**：外部简历独立成表（见 `models/external_resume.py`），这里只维护这一张表 +
-`user_file` 的副本登记，**不碰** `resume_record` / 版式 / 导出。文件由既有
+外部简历独立成表（见 `models/external_resume.py`），这里维护这一张表 + `user_file` 的
+副本登记，**不碰** `resume_record` / 内部版式 / 内部导出。文件由既有
 `user_files.save_from_bytes` 落盘（sha256 去重、安全命名、自愈补写），所以备份的资产
 类别不用改——`user_files/` 本来就是按 `user_file` 整表收集的。
 
@@ -63,6 +63,13 @@ SOURCE_TYPE = "external_resume"
 # 没有文字层时的用户警告。措辞刻意说"暂时"：面试材料链路仍可对扫描件做视觉识别，
 # 用户之后可以用那条通道；这里只是**不做**，不是这份文件永久没用。
 NO_TEXT_WARNING = "这份文件没有文字层，暂时无法检查内容"
+# 图片型简历（#30）：按"无正文"入库，不做文字提取；识别文字是 #31 的链路，这里只提示。
+IMAGE_NO_TEXT_WARNING = "图片型简历没有文字层，可用「识别文字」提取"
+#: 外部简历额外接受的图片后缀（#30）。图片**不进** `MATERIAL_TEXT_SUFFIXES`——那是
+#: 正文提取链路的白名单，塞进去会让提取层误判；这里单独维护一份外部简历自己的收档集合。
+EXTERNAL_IMAGE_SUFFIXES = frozenset({"jpg", "jpeg", "png", "webp"})
+#: 外部简历可收后缀 = 文本提取白名单 + 图片后缀。
+EXTERNAL_ACCEPT_SUFFIXES = MATERIAL_TEXT_SUFFIXES | EXTERNAL_IMAGE_SUFFIXES
 # 提取层"没有可提取的文字"的两种文案（pdf/txt 与 docx 各一句）。命中它们表示文件本身
 # 合法、只是没有文字层，按"允许空正文"处理；其余 ValueError（损坏 / 加密 / 不支持）
 # 必须原样抛出去当失败——两种结果对用户是两件事，不能一起静默。
@@ -92,7 +99,7 @@ def validate_upload(original_name: str, content: bytes) -> None:
     suffix = material_suffix(original_name)
     if suffix == ".doc":
         raise ValueError(MATERIAL_LEGACY_DOC)
-    if suffix.lstrip(".") not in MATERIAL_TEXT_SUFFIXES:
+    if suffix.lstrip(".") not in EXTERNAL_ACCEPT_SUFFIXES:
         raise ValueError(MATERIAL_UNSUPPORTED)
     if not content:
         raise ValueError("文件是空的")
@@ -114,6 +121,10 @@ _SUFFIX_MIMES = {
     "txt": "text/plain",
     "md": "text/markdown",
     "markdown": "text/markdown",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
 }
 
 
@@ -150,6 +161,9 @@ def prepare_upload(original_name: str, content: bytes) -> ExtractedUpload:
     """
     validate_upload(original_name, content)
     name = _display_name(original_name)
+    # 图片型简历（#30）：没有文字层可提，直接按"无正文"入库；视觉识别是 #31 的链路。
+    if material_suffix(name).lstrip(".") in EXTERNAL_IMAGE_SUFFIXES:
+        return ExtractedUpload(name=name, text="", warnings=[IMAGE_NO_TEXT_WARNING])
     payload = content
     if material_suffix(name) == ".pdf":
         # fpdf2 2.9 + OTF 导出的 PDF 用内嵌 CMap 做 /Encoding，pdfminer 只按 CMap **名字**
@@ -328,6 +342,7 @@ def list_external_resumes(
         query = query.filter(
             or_(
                 ExternalResume.name.like(pattern),
+                ExternalResume.text.like(pattern),
                 Job.title.like(pattern),
                 Job.company.like(pattern),
             )

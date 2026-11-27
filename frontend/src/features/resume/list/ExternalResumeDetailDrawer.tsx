@@ -257,6 +257,10 @@ export function ExternalResumeDetailDrawer({
 
   const checkView = () => {
     if (!record) return null;
+    // #36：看历史版本时检查结论仍是当前版本的，明确提示而不是沿用旧结果。
+    if (viewing !== null) {
+      return <Alert type="info" showIcon title={t("resumesPage.external.revisionCheckNotice")} />;
+    }
     if (!record.has_text) {
       return (
         <Alert
@@ -290,6 +294,14 @@ export function ExternalResumeDetailDrawer({
       onCancel={onClose}
       footer={null}
       centered
+      // 关闭后把"页签 / 正在看哪一版"清掉：这两个状态属于**这一次打开**，不属于这份简历。
+      // 不清的话，下次从「查看文本」重开同一份会落在上次停的历史版本页，提示条也还挂着。
+      // `detail` 缓存**保留**（重开先见旧内容比先闪 loading 好，id / file_id 会立即校正）。
+      afterOpenChange={(visible) => {
+        if (visible) return;
+        setTabState(null);
+        setViewState(null);
+      }}
       // 1080 × 86vh：页面居中、右侧不再留空白列（R9-4）。
       width={1080}
       className="rf-ext-detail-modal"
@@ -394,6 +406,7 @@ export function ExternalResumeDetailDrawer({
                     record={record}
                     onRecordChange={applyRecord}
                     onGotoTab={goto}
+                    viewingRevision={viewing?.revisionId}
                   />
                 ),
               },
@@ -420,13 +433,7 @@ export function ExternalResumeDetailDrawer({
   );
 }
 
-/**
- * 「文本」页签在**看历史版本**时的内容（T12）。
- *
- * 历史版本表只存 `text_chars`，所以正文按需从那一版的文件提取一次。三种状态都要
- * 说清楚：还没取到 / 取失败 / 这一版本来就没有文字层（扫描件）——最后一种不能写
- * "加载中"，那会让人一直等一个不会来的结果。
- */
+/** 历史版本正文按需提取：未取到 / 失败 / 无文字层三态都要说清（T12）。 */
 function RevisionTextView({ resumeId, revisionId }: { resumeId: number; revisionId: number }) {
   const [state, setState] = useState<{
     id: number;

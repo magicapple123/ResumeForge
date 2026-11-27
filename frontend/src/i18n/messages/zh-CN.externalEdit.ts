@@ -109,6 +109,10 @@ const externalEdit = {
   "externalEdit.revisions.source.edit": "编辑",
   "externalEdit.revisions.source.restore": "恢复",
   "externalEdit.revisions.source.unknown": "其它来源",
+  "externalEdit.revisions.groupToday": "今天",
+  "externalEdit.revisions.groupYesterday": "昨天",
+  "externalEdit.revisions.groupEarlier": "更早",
+  "externalEdit.revisions.unchangedRun": "{count} 个无变化版本",
 
   // ── 详情弹层（T10）────────────────────────────────────────
   "externalEdit.detail.hint": "原件始终保留：改字会另存为新版本，历史版本不会消失。",
@@ -187,6 +191,9 @@ const externalEdit = {
   "externalEdit.versionView.textLoading": "正在读取这一版的正文…",
   "externalEdit.versionView.textFailed": "没能读到这一版的正文",
   "externalEdit.versionView.noText": "这一版没有提取到文字。",
+  // 编辑页签在"看历史版本"时：编辑永远落在当前版本上（块清单也来自当前文件）。
+  "externalEdit.editCurrentVersionHint":
+    "正在查看历史版本。这里的编辑会作用在当前版本上，那一版不会被修改。",
 
   // ── 编辑页「原件」列（T11）─────────────────────────────────
   "externalEdit.blockPreview.title": "原件（当前这一段）",
