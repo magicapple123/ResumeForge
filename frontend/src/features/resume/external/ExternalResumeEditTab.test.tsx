@@ -135,8 +135,15 @@ const EDIT_RESULT = {
 };
 
 function renderTab(onRecordChange = vi.fn()) {
-  render(<ExternalResumeEditTab resumeId={7} record={RECORD} onRecordChange={onRecordChange} />);
-  return { onRecordChange };
+  const view = render(
+    <ExternalResumeEditTab resumeId={7} record={RECORD} onRecordChange={onRecordChange} />,
+  );
+  /** 外层收到新详情后会重渲（`file_id` 变 = 块清单要重取）：测试里手动模拟这一步。 */
+  const applyRecord = (next: ExternalResumeDetail) =>
+    view.rerender(
+      <ExternalResumeEditTab resumeId={7} record={next} onRecordChange={onRecordChange} />,
+    );
+  return { onRecordChange, applyRecord };
 }
 
 beforeEach(() => {
@@ -158,7 +165,7 @@ describe("ExternalResumeEditTab", () => {
       .mockResolvedValue(blocksWith("新标题"));
     apiMocks.editExternalResumeBlock.mockResolvedValue(EDIT_RESULT);
 
-    const { onRecordChange } = renderTab();
+    const { onRecordChange, applyRecord } = renderTab();
     fireEvent.click(await screen.findByTestId("external-block-p1b0"));
 
     const input = screen.getByTestId("external-text-input");
@@ -174,7 +181,8 @@ describe("ExternalResumeEditTab", () => {
       });
     });
     expect(onRecordChange).toHaveBeenCalledWith(EDIT_RESULT.resume);
-    // 应用后重取块：热区与原文都换成服务端的新结果，而不是前端自己算的。
+    // 外层换上服务端返回的详情（`file_id` 变）之后才重取块：热区与原文都换成新结果。
+    applyRecord(EDIT_RESULT.resume);
     await waitFor(() => {
       expect(apiMocks.getExternalResumeBlocks).toHaveBeenCalledTimes(2);
     });
@@ -186,12 +194,17 @@ describe("ExternalResumeEditTab", () => {
       .mockResolvedValue(blocksWith("新标题"));
     apiMocks.editExternalResumeBlock.mockResolvedValue(EDIT_RESULT);
 
-    renderTab();
+    const { applyRecord } = renderTab();
     fireEvent.click(await screen.findByTestId("external-block-p1b0"));
     fireEvent.change(screen.getByTestId("external-text-input"), { target: { value: "新标题" } });
     fireEvent.click(screen.getByTestId("external-apply"));
 
     expect(await screen.findByTestId("external-overflow")).toBeInTheDocument();
+    applyRecord(EDIT_RESULT.resume);
+    // 等重取完成：下移用的一定是「重取后」的原文，不能是前端记着的旧值。
+    await waitFor(() => {
+      expect(apiMocks.getExternalResumeBlocks).toHaveBeenCalledTimes(2);
+    });
     // 只提交了一次（应用），下移必须等用户点。
     expect(apiMocks.editExternalResumeBlock).toHaveBeenCalledTimes(1);
 
@@ -323,5 +336,26 @@ describe("ExternalResumeEditTab", () => {
     expect(await screen.findByTestId("external-blocks-empty")).toHaveTextContent(
       t("externalEdit.blocksEmpty"),
     );
+  });
+
+  // #28 的回归：恢复旧版只换详情（`file_id` 变），页签不会重新挂载。
+  it("新 file_id 到来时重取块，并把不在新清单里的旧选中清掉", async () => {
+    apiMocks.getExternalResumeBlocks.mockResolvedValue(blocksWith("旧标题"));
+    const { applyRecord } = renderTab();
+    fireEvent.click(await screen.findByTestId("external-block-p1b0"));
+    expect(screen.getByTestId("external-text-input")).toHaveValue("旧标题");
+
+    // 恢复上传版：新版本的段落 id 与旧版不同（这里只剩一段，且没有 p1b0）。
+    apiMocks.getExternalResumeBlocks.mockResolvedValue({
+      ...blocksWith("恢复后的标题"),
+      blocks: [{ ...blocksWith("恢复后的标题").blocks[0], block_id: "p1b7" }],
+    });
+    applyRecord({ ...RECORD, file_id: 30, text: "恢复后的正文" });
+
+    await waitFor(() => {
+      expect(apiMocks.getExternalResumeBlocks).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByTestId("external-panel-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("external-text-input")).toBeNull();
   });
 });

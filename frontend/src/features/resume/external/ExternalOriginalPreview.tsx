@@ -27,7 +27,7 @@ import {
   RightOutlined,
 } from "@ant-design/icons";
 import { Alert, Button, Space, Typography } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { externalResumeFileUrl } from "../../../api/externalResumes";
 import type { ExternalResumeDetail } from "../../../api/externalResumes";
 import LoadingBlock from "../../../components/common/LoadingBlock";
@@ -38,6 +38,7 @@ import { fileKindOf } from "../../../utils/fileKind";
 import { ExternalDocumentPreview } from "./ExternalDocumentPreview";
 import { isScannedOriginal, pdfPaintPlan } from "./pdfDark";
 import { drawPdfImagesOver, drawPdfPage, usePdfPages } from "./usePdfPages";
+import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS, zoomIndexForWheel } from "./zoomSteps";
 import "./externalPreview.css";
 
 export interface ExternalOriginalPreviewProps {
@@ -46,10 +47,6 @@ export interface ExternalOriginalPreviewProps {
   /** 预览某一历史版本时给版本 id；不传就是当前版本。 */
   revisionId?: number;
 }
-
-/** 缩放档位：只在几个整数档之间跳，避免出现 83.7% 这种读数。 */
-const ZOOM_STEPS = [0.75, 1, 1.25, 1.5, 2];
-const DEFAULT_ZOOM_INDEX = 1;
 
 /** 原件字节地址：当前版本带 `?v=file_id`（防浏览器缓存旧 PDF），历史版本走 `?revision_id=`。 */
 function originalUrl(record: ExternalResumeDetail, revisionId?: number): string {
@@ -68,10 +65,58 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
   const [page, setPage] = useState(1);
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  /** 灰画布 = 滚动容器，Ctrl+滚轮挂在它身上。 */
+  const canvasAreaRef = useRef<HTMLDivElement | null>(null);
+  /** 缩放前指针在页面里的相对位置：缩放后把这一点留在原处（以指针为锚点）。 */
+  const zoomAnchorRef = useRef<{
+    fx: number;
+    fy: number;
+    dx: number;
+    dy: number;
+  } | null>(null);
 
   const scanned = isScannedOriginal(record.has_text);
   const plan = pdfPaintPlan(dark && !printing, scanned);
   const total = pdf.pages.length;
+
+  /**
+   * Ctrl / Cmd + 滚轮缩放（#16）。
+   *
+   * 用原生监听而不是 React 的 `onWheel`：React 把 wheel 注册为 passive，`preventDefault()`
+   * 会被忽略，浏览器照样缩放整页。这里只在"确实要缩放"时拦，普通滚轮放行——
+   * 长文档里上下翻比缩放常用得多。
+   */
+  useEffect(() => {
+    const area = canvasAreaRef.current;
+    if (area === null) return;
+    const onWheel = (event: WheelEvent) => {
+      const next = zoomIndexForWheel(zoomIndex, event);
+      if (next === zoomIndex) return;
+      event.preventDefault();
+      const rect = area.getBoundingClientRect();
+      const dx = event.clientX - rect.left;
+      const dy = event.clientY - rect.top;
+      zoomAnchorRef.current = {
+        fx: (area.scrollLeft + dx) / Math.max(area.scrollWidth, 1),
+        fy: (area.scrollTop + dy) / Math.max(area.scrollHeight, 1),
+        dx,
+        dy,
+      };
+      setZoomIndex(next);
+    };
+    area.addEventListener("wheel", onWheel, { passive: false });
+    return () => area.removeEventListener("wheel", onWheel);
+  }, [zoomIndex]);
+
+  // 缩放后把指针下的那一点滚回原处，视觉上"从指针处放大"而不是从左上角跳。
+  useLayoutEffect(() => {
+    const area = canvasAreaRef.current;
+    const anchor = zoomAnchorRef.current;
+    if (area === null || anchor === null) return;
+    zoomAnchorRef.current = null;
+    area.scrollLeft = anchor.fx * area.scrollWidth - anchor.dx;
+    area.scrollTop = anchor.fy * area.scrollHeight - anchor.dy;
+  }, [zoomIndex]);
 
   useEffect(() => {
     const onBefore = () => setPrinting(true);
@@ -200,7 +245,10 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
           description={pdf.error}
         />
       ) : null}
-      <div className={`rf-ext-viewer-canvas${dark && !printing ? " is-dark" : ""}`}>
+      <div
+        ref={canvasAreaRef}
+        className={`rf-ext-viewer-canvas${dark && !printing ? " is-dark" : ""}`}
+      >
         {pdf.status === "loading" ? (
           <LoadingBlock tip={t("externalEdit.original.loading")} />
         ) : null}
@@ -225,7 +273,7 @@ export function ExternalOriginalPreview({ record, revisionId }: ExternalOriginal
   useLocale();
   const kind = fileKindOf(record.mime, record.name);
   if (kind === "pdf") return <PdfOriginalViewer record={record} revisionId={revisionId} />;
-  return <ExternalDocumentPreview record={record} kind={kind} />;
+  return <ExternalDocumentPreview record={record} kind={kind} revisionId={revisionId} />;
 }
 
 export default ExternalOriginalPreview;
