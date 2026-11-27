@@ -33,6 +33,14 @@ interface Props {
 const MAX_KEY_POINTS = 20;
 const MAX_KEY_POINT_CHARS = 200;
 
+/** #46 问答卡题型：value 是提交后端的协议值，label 走语言包。 */
+const TEMPLATE_OPTIONS = [
+  { value: "behavioral", labelKey: "knowledgeForm.template.behavioral" },
+  { value: "technical", labelKey: "knowledgeForm.template.technical" },
+  { value: "project", labelKey: "knowledgeForm.template.project" },
+  { value: "followup", labelKey: "knowledgeForm.template.followup" },
+] as const;
+
 export default function KnowledgeFormModal({
   open,
   entry,
@@ -57,6 +65,9 @@ export default function KnowledgeFormModal({
   const [jobId, setJobId] = useState<number | null>(null);
   const [summary, setSummary] = useState("");
   const [keyPoints, setKeyPoints] = useState<string[]>([]);
+  // #46 问答卡：题干 + 题型（模板协议值）；答案复用正文，留空即普通笔记。
+  const [question, setQuestion] = useState("");
+  const [template, setTemplate] = useState("");
   const [jobOptions, setJobOptions] = useState<JobList[]>([]);
   const [jobLoading, setJobLoading] = useState(false);
 
@@ -77,6 +88,8 @@ export default function KnowledgeFormModal({
       setJobId(entry?.job_id ?? null);
       setSummary(entry?.summary ?? "");
       setKeyPoints(entry?.key_points ?? []);
+      setQuestion(entry?.question ?? "");
+      setTemplate(entry?.template ?? "");
     }
   }
 
@@ -154,6 +167,8 @@ export default function KnowledgeFormModal({
       job_id: jobId,
       summary: summary.trim(),
       key_points: cleanedPoints,
+      question: question.trim(),
+      template: template.trim(),
     });
   };
 
@@ -275,6 +290,35 @@ export default function KnowledgeFormModal({
             tokenSeparators={[",", "，"]}
           />
         </Form.Item>
+        <Space size={12} wrap style={{ display: "flex" }}>
+          <Form.Item
+            label={t("knowledgeForm.label.question")}
+            htmlFor={`${fieldId}-question`}
+            style={{ minWidth: 320 }}
+          >
+            <Input
+              id={`${fieldId}-question`}
+              value={question}
+              maxLength={300}
+              showCount
+              placeholder={t("knowledgeForm.placeholder.question")}
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+          </Form.Item>
+          <Form.Item label={t("knowledgeForm.label.template")} htmlFor={`${fieldId}-template`}>
+            <Select
+              id={`${fieldId}-template`}
+              value={template || undefined}
+              allowClear
+              style={{ width: 160 }}
+              options={TEMPLATE_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.labelKey),
+              }))}
+              onChange={(value: string | undefined) => setTemplate(value ?? "")}
+            />
+          </Form.Item>
+        </Space>
         <Form.Item label={t("knowledgeForm.label.summary")} htmlFor={`${fieldId}-summary`}>
           <Input.TextArea
             id={`${fieldId}-summary`}

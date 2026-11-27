@@ -90,6 +90,41 @@ const knowledgePage = {
   "knowledgePage.capture.saved": "已存入知识库「{title}」",
   "knowledgePage.capture.exists": "知识库里已有这条「{title}」，没有重复保存",
   "knowledgePage.capture.failed": "存入知识库失败，请稍后重试",
+
+  // ── #46 面试速览与抽题自测 ───────────────────────────────
+  "knowledgePage.action.overview": "面试速览",
+  "knowledgePage.action.quiz": "抽题自测",
+  "knowledgePage.overview.title": "面试速览",
+  "knowledgePage.overview.subtitle": "按公司汇总调研、面经、问答与反问，一页可打印。",
+  "knowledgePage.overview.print": "打印",
+  "knowledgePage.overview.empty": "还没有可汇总的面试相关知识",
+  "knowledgePage.overview.bucket.company_research": "公司调研",
+  "knowledgePage.overview.bucket.interview_review": "面经",
+  "knowledgePage.overview.bucket.quiz": "问答卡",
+  "knowledgePage.overview.bucket.followup": "反问",
+  "knowledgePage.quiz.title": "抽题自测",
+  "knowledgePage.quiz.empty": "还没有带题干的问答卡",
+  "knowledgePage.quiz.progress": "{current} / {total}",
+  "knowledgePage.quiz.flip": "翻面看答案",
+  "knowledgePage.quiz.answer": "参考答案",
+  "knowledgePage.quiz.prev": "上一张",
+  "knowledgePage.quiz.next": "下一张",
+  "knowledgePage.quiz.template": "题型：{template}",
+
+  // ── #47 证据链与复习队列 ──────────────────────────────────
+  "knowledgePage.evidence.section": "来源",
+  "knowledgePage.evidence.missing": "待补来源",
+  "knowledgePage.evidence.dead": "来源已删除",
+  "knowledgePage.evidence.kind.interview_report": "面试复盘",
+  "knowledgePage.evidence.kind.apply_failure": "投递失败",
+  "knowledgePage.evidence.kind.resume_diagnosis": "简历诊断",
+  "knowledgePage.reviewQueue.title": "复习队列",
+  "knowledgePage.reviewQueue.empty": "没有到期需要复习的知识",
+  "knowledgePage.reviewQueue.remember": "还记得",
+  "knowledgePage.reviewQueue.rewrite": "需要重写",
+  "knowledgePage.reviewQueue.skip": "跳过",
+  "knowledgePage.action.reviewQueue": "复习队列",
+  "knowledgePage.toast.remembered": "已确认记得住，重新计时",
 } as const;
 
 export default knowledgePage;

@@ -33,6 +33,14 @@ const knowledgeForm = {
   "knowledgeForm.action.addKeyPoint": "添加要点",
   "knowledgeForm.action.removeKeyPoint": "删除这条要点",
 
+  "knowledgeForm.label.question": "题干",
+  "knowledgeForm.placeholder.question": "这张卡要自测的问题",
+  "knowledgeForm.label.template": "题型",
+  "knowledgeForm.template.behavioral": "行为面",
+  "knowledgeForm.template.technical": "技术面",
+  "knowledgeForm.template.project": "项目深挖",
+  "knowledgeForm.template.followup": "反问",
+
   "knowledgeForm.label.content": "正文内容",
   "knowledgeForm.error.titleRequired": "请填写标题",
   "knowledgeForm.placeholder.title": "如：STAR 法则 / 自我介绍模板",

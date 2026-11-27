@@ -10,9 +10,17 @@ import { Modal, Space, Tag, Typography } from "antd";
 import { AssistantMessageContent } from "../assistant/components/AssistantMessageContent";
 import { knowledgeCategoryLabel } from "../../i18n/enum/knowledge";
 import { t } from "../../i18n";
+import type { MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { formatDateTime } from "../../utils/format";
 import type { Knowledge } from "../../types";
+
+/** 证据 kind 协议值 → 语言包 key；未登记原样回退。 */
+const EVIDENCE_KIND_LABEL_KEY: Record<string, MessageKey> = {
+  interview_report: "knowledgePage.evidence.kind.interview_report",
+  apply_failure: "knowledgePage.evidence.kind.apply_failure",
+  resume_diagnosis: "knowledgePage.evidence.kind.resume_diagnosis",
+};
 
 interface Props {
   open: boolean;
@@ -24,6 +32,7 @@ interface Props {
 export default function KnowledgeViewerModal({ open, loading, entry, onClose }: Props) {
   useLocale();
   const keyPoints = (entry?.key_points ?? []).filter(Boolean);
+  const evidenceRefs = entry?.evidence ?? [];
   return (
     <Modal
       open={open}
@@ -80,6 +89,30 @@ export default function KnowledgeViewerModal({ open, loading, entry, onClose }: 
               </ul>
             </div>
           ) : null}
+          <div style={{ marginBottom: 8 }}>
+            <Typography.Text strong>{t("knowledgePage.evidence.section")}</Typography.Text>
+            {evidenceRefs.length === 0 ? (
+              <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
+                {t("knowledgePage.evidence.missing")}
+              </Typography.Text>
+            ) : (
+              <Space wrap style={{ marginLeft: 8 }}>
+                {evidenceRefs.map((ref) => {
+                  const labelKey = EVIDENCE_KIND_LABEL_KEY[ref.kind];
+                  const label = labelKey ? t(labelKey) : ref.kind;
+                  return ref.alive ? (
+                    <Tag key={`${ref.kind}-${ref.id}`}>
+                      {label} #{ref.id}
+                    </Tag>
+                  ) : (
+                    <Tag key={`${ref.kind}-${ref.id}`} color="red">
+                      {t("knowledgePage.evidence.dead")}
+                    </Tag>
+                  );
+                })}
+              </Space>
+            )}
+          </div>
           <div className="knowledge-card-content">
             <AssistantMessageContent content={entry.content} />
           </div>

@@ -85,6 +85,42 @@ const knowledgePage = {
   "knowledgePage.capture.exists":
     "“{title}” is already in the knowledge base; nothing was duplicated",
   "knowledgePage.capture.failed": "Could not save to the knowledge base. Please try again.",
+
+  // #46 interview overview and self-quiz
+  "knowledgePage.action.overview": "Interview overview",
+  "knowledgePage.action.quiz": "Quiz yourself",
+  "knowledgePage.overview.title": "Interview overview",
+  "knowledgePage.overview.subtitle":
+    "Research, interview notes, questions and follow-ups grouped by company; printable on one page.",
+  "knowledgePage.overview.print": "Print",
+  "knowledgePage.overview.empty": "No interview-related entries to summarize yet",
+  "knowledgePage.overview.bucket.company_research": "Company research",
+  "knowledgePage.overview.bucket.interview_review": "Interview notes",
+  "knowledgePage.overview.bucket.quiz": "Question cards",
+  "knowledgePage.overview.bucket.followup": "Follow-up questions",
+  "knowledgePage.quiz.title": "Quiz yourself",
+  "knowledgePage.quiz.empty": "No question cards yet",
+  "knowledgePage.quiz.progress": "Card {current} of {total}",
+  "knowledgePage.quiz.flip": "Flip for the answer",
+  "knowledgePage.quiz.answer": "Reference answer",
+  "knowledgePage.quiz.prev": "Previous",
+  "knowledgePage.quiz.next": "Next",
+  "knowledgePage.quiz.template": "Type: {template}",
+
+  // #47 evidence chain and review queue
+  "knowledgePage.evidence.section": "Sources",
+  "knowledgePage.evidence.missing": "Source to add",
+  "knowledgePage.evidence.dead": "Source deleted",
+  "knowledgePage.evidence.kind.interview_report": "Interview review",
+  "knowledgePage.evidence.kind.apply_failure": "Rejection",
+  "knowledgePage.evidence.kind.resume_diagnosis": "Resume diagnosis",
+  "knowledgePage.reviewQueue.title": "Review queue",
+  "knowledgePage.reviewQueue.empty": "No entries due for review",
+  "knowledgePage.reviewQueue.remember": "Remember it",
+  "knowledgePage.reviewQueue.rewrite": "Needs rewrite",
+  "knowledgePage.reviewQueue.skip": "Skip",
+  "knowledgePage.action.reviewQueue": "Review queue",
+  "knowledgePage.toast.remembered": "Marked as remembered; timer reset",
 } as const;
 
 export default knowledgePage;

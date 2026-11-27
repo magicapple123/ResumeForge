@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 知识库条目类型。 */
 
+/** #47 证据引用读取态：原始 kind/id + 存活标记；alive=false 显示「来源已删除」。 */
+export interface KnowledgeEvidenceRef {
+  kind: string;
+  id: number;
+  alive: boolean;
+}
+
 export interface Knowledge {
   id: number;
   title: string;
@@ -16,6 +23,10 @@ export interface Knowledge {
   job_id?: number | null;
   summary?: string;
   key_points?: string[];
+  template?: string;
+  question?: string;
+  evidence?: KnowledgeEvidenceRef[];
+  last_reviewed_at?: string | null;
 }
 
 export interface KnowledgePayload {
@@ -29,6 +40,8 @@ export interface KnowledgePayload {
   job_id?: number | null;
   summary?: string;
   key_points?: string[];
+  template?: string;
+  question?: string;
 }
 
 /**
@@ -52,6 +65,16 @@ export interface KnowledgeSummary {
   job_id?: number | null;
   summary?: string;
   key_points?: string[];
+  question?: string;
+  template?: string;
+  evidence?: KnowledgeEvidenceRef[];
+  last_reviewed_at?: string | null;
+}
+
+/** #47 复习队列：到期未复习的条目（NULL 或超过间隔），摘要视图。 */
+export interface KnowledgeReviewQueue {
+  count: number;
+  items: KnowledgeSummary[];
 }
 
 /** 全库标签聚合（`GET /api/knowledge/tags`）：去重排序，「标签筛选」下拉的数据源。 */
