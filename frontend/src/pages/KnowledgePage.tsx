@@ -7,7 +7,7 @@
  * features/knowledge/ 下——原页面已 440 行贴线，新能力一律拆文件再加。
  */
 import { PlusOutlined } from "@ant-design/icons";
-import { App, Button, Pagination, Typography } from "antd";
+import { App, Button, Pagination, Space, Typography } from "antd";
 import { useEffect, useState } from "react";
 import {
   batchDeleteKnowledge,
@@ -30,6 +30,9 @@ import KnowledgeCardGrid from "../features/knowledge/KnowledgeCardGrid";
 import KnowledgeFilterBar from "../features/knowledge/KnowledgeFilterBar";
 import KnowledgeFormModal from "../features/knowledge/KnowledgeFormModal";
 import KnowledgeViewerModal from "../features/knowledge/KnowledgeViewerModal";
+import InterviewOverviewModal from "../features/knowledge/InterviewOverviewModal";
+import QuizCardsDrawer from "../features/knowledge/QuizCardsDrawer";
+import ReviewQueueDrawer from "../features/knowledge/ReviewQueueDrawer";
 import ReviewPromptBanner from "../features/knowledge/ReviewPromptBanner";
 import SemanticSearchPanel from "../features/knowledge/SemanticSearchPanel";
 import { useKnowledgeFilters } from "../features/knowledge/useKnowledgeFilters";
@@ -53,6 +56,9 @@ export default function KnowledgePage() {
   const [exporting, setExporting] = useState(false);
   const batch = useBatchSelection<number>();
   const [formOpen, setFormOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [reviewQueueOpen, setReviewQueueOpen] = useState(false);
   const [editing, setEditing] = useState<Knowledge | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [viewLoading, setViewLoading] = useState(false);
@@ -225,9 +231,18 @@ export default function KnowledgePage() {
           </Typography.Title>
           <Typography.Text type="secondary">{t("knowledgePage.page.subtitle")}</Typography.Text>
         </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          {t("knowledgePage.action.create")}
-        </Button>
+        <Space size={8}>
+          <Button onClick={() => setOverviewOpen(true)}>
+            {t("knowledgePage.action.overview")}
+          </Button>
+          <Button onClick={() => setQuizOpen(true)}>{t("knowledgePage.action.quiz")}</Button>
+          <Button onClick={() => setReviewQueueOpen(true)}>
+            {t("knowledgePage.action.reviewQueue")}
+          </Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            {t("knowledgePage.action.create")}
+          </Button>
+        </Space>
       </div>
 
       {/* #29F 复习提醒：每周最多一次，失败安静隐藏。 */}
@@ -335,6 +350,21 @@ export default function KnowledgePage() {
         loading={viewLoading}
         entry={viewing}
         onClose={() => setViewOpen(false)}
+      />
+
+      <InterviewOverviewModal
+        open={overviewOpen}
+        company={filters.company}
+        onClose={() => setOverviewOpen(false)}
+      />
+      <QuizCardsDrawer open={quizOpen} onClose={() => setQuizOpen(false)} />
+      <ReviewQueueDrawer
+        open={reviewQueueOpen}
+        onClose={() => setReviewQueueOpen(false)}
+        onRewrite={(entry) => {
+          setReviewQueueOpen(false);
+          void openEdit(entry);
+        }}
       />
     </div>
   );

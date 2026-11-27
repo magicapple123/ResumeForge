@@ -36,6 +36,14 @@ const knowledgeForm = {
   "knowledgeForm.action.addKeyPoint": "Add point",
   "knowledgeForm.action.removeKeyPoint": "Remove this point",
 
+  "knowledgeForm.label.question": "Question",
+  "knowledgeForm.placeholder.question": "The question this card tests",
+  "knowledgeForm.label.template": "Card type",
+  "knowledgeForm.template.behavioral": "Behavioral",
+  "knowledgeForm.template.technical": "Technical",
+  "knowledgeForm.template.project": "Project deep-dive",
+  "knowledgeForm.template.followup": "Follow-up",
+
   "knowledgeForm.label.content": "Content",
   "knowledgeForm.error.titleRequired": "Enter a title",
   "knowledgeForm.placeholder.title": "e.g. STAR method / self-introduction template",

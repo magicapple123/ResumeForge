@@ -188,7 +188,7 @@ def _run_list_knowledge(db: Session, payload: ListKnowledgeInput) -> ActionOutco
 
 def _run_get_knowledge(db: Session, payload: GetKnowledgeInput) -> ActionOutcome:
     from ...assistant_tools.report_tools import _tool_get_knowledge
-    from ...knowledge_service import knowledge_or_none
+    from ...knowledge_service import knowledge_or_none, knowledge_out
 
     entry = knowledge_or_none(db, payload.knowledge_id)
     if entry is None:
@@ -198,7 +198,7 @@ def _run_get_knowledge(db: Session, payload: GetKnowledgeInput) -> ActionOutcome
         summary=legacy.summary,
         text=legacy.text,
         link=legacy.link,
-        data=entry,
+        data=knowledge_out(db, entry),
     )
 
 
@@ -210,7 +210,7 @@ def _preview_create_knowledge(db: Session, payload: CreateKnowledgeInput) -> Wri
 
 
 def _run_create_knowledge(db: Session, payload: CreateKnowledgeInput) -> ActionOutcome:
-    from ...knowledge_service import create_knowledge
+    from ...knowledge_service import create_knowledge, knowledge_out
 
     entry = create_knowledge(db, payload)
     return ActionOutcome(
@@ -218,7 +218,7 @@ def _run_create_knowledge(db: Session, payload: CreateKnowledgeInput) -> ActionO
         text=json.dumps({"id": entry.id, "title": entry.title}, ensure_ascii=False),
         link="/knowledge",
         changed=True,
-        data=entry,
+        data=knowledge_out(db, entry),
     )
 
 
@@ -232,7 +232,7 @@ def _preview_update_knowledge(db: Session, payload: UpdateKnowledgeInput) -> Wri
 
 def _run_update_knowledge(db: Session, payload: UpdateKnowledgeInput) -> ActionOutcome:
     """路由语义：PUT 整份替换（未传字段落回 KnowledgeUpdate 默认值，与迁移前一致）。"""
-    from ...knowledge_service import knowledge_or_none, update_knowledge
+    from ...knowledge_service import knowledge_or_none, knowledge_out, update_knowledge
 
     entry = knowledge_or_none(db, payload.knowledge_id)
     if entry is None:
@@ -250,7 +250,7 @@ def _run_update_knowledge(db: Session, payload: UpdateKnowledgeInput) -> ActionO
         text=json.dumps({"id": updated.id, "updated": []}, ensure_ascii=False),
         link="/knowledge",
         changed=True,
-        data=updated,
+        data=knowledge_out(db, updated),
     )
 
 

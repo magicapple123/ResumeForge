@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+"""#46 面试速览与抽题自测：知识库条目的分桶组装与题库筛选。
+
+与 ``knowledge_service`` 的 CRUD / 列表口径分开：这里只做"按业务视角重组已有条目"，
+不写库；摘要形状仍由 ``knowledge_service.knowledge_entry_summary`` 统一组装，避免两处漂移。
+"""
+
+from sqlalchemy.orm import Session
+
+from ..models.knowledge_entry import KnowledgeEntry
+from . import trash
+
+#: 面试速览分桶：分类 → 桶 key。公司调研 / 面经 / 问答卡各取摘要与要点。
+_OVERVIEW_CATEGORY_BUCKETS: tuple[tuple[str, str], ...] = (
+    ("company_research", "公司信息"),
+    ("interview_review", "面经"),
+    ("quiz", "面试问答"),
+)
+#: 反问条目用标签「反问」识别（不另立分类）。
+_FOLLOWUP_TAG = "反问"
+
+
+def interview_overview(db: Session, *, company: str = "", per_bucket: int = 3) -> list[dict]:
+    """#46 面试速览：按公司聚合，四个桶各取前 ``per_bucket`` 条，只下摘要/要点视图。
+
+    不新增表；桶内排序与列表口径一致（updated_at 倒序、id 倒序）。公司名可空，空串 = 全库。
+    """
+    # 延迟取摘要组装：避免与 knowledge_service 形成模块级循环导入。
+    from .knowledge_service import knowledge_entry_summary
+
+    query = db.query(KnowledgeEntry).filter(trash.live_only(KnowledgeEntry))
+    if company.strip():
+        query = query.filter(KnowledgeEntry.company == company.strip())
+    entries = query.order_by(KnowledgeEntry.updated_at.desc(), KnowledgeEntry.id.desc()).all()
+    groups: list[dict] = []
+    for key, category in _OVERVIEW_CATEGORY_BUCKETS:
+        bucket = [entry for entry in entries if entry.category == category][:per_bucket]
+        groups.append({"key": key, "items": [knowledge_entry_summary(entry) for entry in bucket]})
+    followups = [entry for entry in entries if _FOLLOWUP_TAG in (entry.tags or [])][:per_bucket]
+    groups.append(
+        {"key": "followup", "items": [knowledge_entry_summary(entry) for entry in followups]}
+    )
+    return groups
+
+
+def quiz_cards(db: Session, *, limit: int = 20) -> list[KnowledgeEntry]:
+    """#46 抽题自测：有题干（``question`` 非空）的条目，按更新时间倒序。答案复用正文。"""
+    return (
+        db.query(KnowledgeEntry)
+        .filter(trash.live_only(KnowledgeEntry), KnowledgeEntry.question != "")
+        .order_by(KnowledgeEntry.updated_at.desc(), KnowledgeEntry.id.desc())
+        .limit(max(1, limit))
+        .all()
+    )
+
+
+__all__ = ["interview_overview", "quiz_cards"]

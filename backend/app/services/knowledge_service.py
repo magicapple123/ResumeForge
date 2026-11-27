@@ -27,6 +27,13 @@ from ..schemas.knowledge import (
     KnowledgeUpdate,
 )
 from . import trash
+from .knowledge_briefing import interview_overview, quiz_cards  # noqa: F401
+from .knowledge_review import (  # noqa: F401
+    evidence_refs,
+    knowledge_out,
+    mark_reviewed,
+    review_queue,
+)
 from .search_matching import LIKE_ESCAPE, like_pattern, match_expression, normalized_term
 
 logger = logging.getLogger(__name__)
@@ -321,7 +328,9 @@ def review_candidates(
     )
 
 
-def knowledge_entry_summary(entry: KnowledgeEntry) -> KnowledgeEntrySummary:
+def knowledge_entry_summary(
+    entry: KnowledgeEntry, *, evidence_refs: list[dict] | None = None
+) -> KnowledgeEntrySummary:
     """列表行的摘要视图：``content`` 只带 200 字截断，全文走详情端点。
 
     长度上限由 :data:`KNOWLEDGE_CONTENT_EXCERPT_CHARS` 与 schema 的
@@ -345,6 +354,10 @@ def knowledge_entry_summary(entry: KnowledgeEntry) -> KnowledgeEntrySummary:
         job_id=entry.job_id,
         summary=entry.summary or "",
         key_points=list(entry.key_points or []),
+        question=entry.question or "",
+        template=entry.template or "",
+        evidence=evidence_refs or [],
+        last_reviewed_at=entry.last_reviewed_at,
         created_at=entry.created_at,
         updated_at=entry.updated_at,
     )
@@ -354,10 +367,16 @@ __all__ = [
     "MAX_EXPORT_ENTRIES",
     "create_knowledge",
     "delete_knowledge",
+    "evidence_refs",
     "export_entries",
+    "interview_overview",
     "knowledge_categories",
     "knowledge_entry_summary",
     "knowledge_or_none",
+    "knowledge_out",
+    "mark_reviewed",
+    "quiz_cards",
+    "review_queue",
     "list_knowledge",
     "list_knowledge_page",
     "list_knowledge_tags",

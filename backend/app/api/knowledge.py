@@ -25,8 +25,13 @@ from ..schemas.knowledge import (
     KnowledgeEntrySummary,
     KnowledgeFromSourceOut,
     KnowledgeFromSourceRequest,
+    KnowledgeOut,
+    KnowledgeOverviewOut,
+    KnowledgeQuizCardsOut,
     KnowledgeRelatedOut,
     KnowledgeReviewPromptOut,
+    KnowledgeReviewQueueOut,
+    KnowledgeReviewRequest,
     KnowledgeSearchHit,
     KnowledgeSearchOut,
     KnowledgeTagsOut,
@@ -43,13 +48,20 @@ from ..services.knowledge_rag import (
 )
 from ..services.knowledge_service import (
     delete_knowledge,
+    evidence_refs,
     export_entries,
+    interview_overview,
     knowledge_categories,
     knowledge_companies,
+    knowledge_or_none,
+    knowledge_out,
     list_knowledge_page,
     list_knowledge_tags,
+    mark_reviewed,
+    quiz_cards,
     related_knowledge,
     review_candidates,
+    review_queue,
 )
 from ..services.knowledge_service import (
     knowledge_entry_summary as _knowledge_summary,
@@ -214,9 +226,29 @@ def read_related_knowledge(
     db: Session = Depends(get_db),
 ):
     total, entries = related_knowledge(db, company=company, job_id=job_id, limit=limit)
-    return KnowledgeRelatedOut(
-        total=total, items=[_knowledge_summary(entry) for entry in entries]
-    )
+    return KnowledgeRelatedOut(total=total, items=[_knowledge_summary(entry) for entry in entries])
+
+
+# #46 面试速览：按公司聚合（公司调研 / 面经 / 问答卡 / 反问），每桶限 N 条，只下摘要视图。
+@router.get("/interview-overview", response_model=KnowledgeOverviewOut)
+def read_interview_overview(
+    company: str = Query(default=""),
+    limit: int = Query(default=3, ge=1, le=20),
+    db: Session = Depends(get_db),
+):
+    """一页可打印的面试速览：不新增表，桶内只带 summary/key_points，正文仍走详情端点。"""
+    groups = interview_overview(db, company=company, per_bucket=limit)
+    return KnowledgeOverviewOut(groups=groups)
+
+
+# #46 抽题自测：有题干的问答卡；答案复用正文，翻面在前端完成。
+@router.get("/quiz-cards", response_model=KnowledgeQuizCardsOut)
+def read_quiz_cards(
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    entries = quiz_cards(db, limit=limit)
+    return KnowledgeQuizCardsOut(items=entries)
 
 
 # #29D：按公司筛选的下拉选项（已用过的公司名，字典序）。
@@ -237,6 +269,35 @@ def read_review_prompt(
     return KnowledgeReviewPromptOut(
         count=len(entries), items=[_knowledge_summary(entry) for entry in entries]
     )
+
+
+# #47 复习队列：到期未复习的条目（NULL 或超过间隔），摘要视图；声明在 /{knowledge_id} 之前。
+@router.get("/review-queue", response_model=KnowledgeReviewQueueOut)
+def read_review_queue(
+    limit: int = Query(default=5, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    entries = review_queue(db, limit=limit)
+    items = [
+        _knowledge_summary(entry, evidence_refs=evidence_refs(db, entry.evidence))
+        for entry in entries
+    ]
+    return KnowledgeReviewQueueOut(count=len(entries), items=items)
+
+
+# #47 复习确认：记得住重置计时；需要重写不改时间，前端转去编辑。
+@router.post("/{knowledge_id}/review", response_model=KnowledgeOut)
+def review_knowledge_entry(
+    knowledge_id: int,
+    payload: KnowledgeReviewRequest,
+    db: Session = Depends(get_db),
+):
+    entry = knowledge_or_none(db, knowledge_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="知识库条目不存在或已被删除")
+    mark_reviewed(db, entry, remembered=payload.remembered)
+    return knowledge_out(db, entry)
+
 
 # #29B 知识回流（三个入口共用）：source + source_id，服务端取源数据生成条目。
 # 响应 created=False 表示已有同内容条目（重复点击不重复记录）。
@@ -289,7 +350,6 @@ def read_knowledge_tags(db: Session = Depends(get_db)):
     漂移、字典序稳定可测试。声明在 ``/{knowledge_id}`` 之前（同 ``/categories``）。
     """
     return KnowledgeTagsOut(tags=list_knowledge_tags(db))
-
 
 
 # ===== #29 知识库 Markdown 目录导出（#34C 桌面菜单的数据源之一）=====
@@ -380,6 +440,7 @@ def export_knowledge_markdown(db: Session = Depends(get_db)):
         "X-Knowledge-Exported": str(len(entries)),
     }
     return Response(buffer.getvalue(), media_type="application/zip", headers=headers)
+
 
 # T28 Batch B：POST /api/knowledge 由契约层生成（可逆写，带 preview）。
 add_action_route(router, knowledge_actions()["create_knowledge"])

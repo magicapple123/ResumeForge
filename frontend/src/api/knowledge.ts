@@ -5,6 +5,7 @@ import type {
   KnowledgePayload,
   KnowledgeRelated,
   KnowledgeReviewPrompt,
+  KnowledgeReviewQueue,
   KnowledgeSearchOut,
   KnowledgeSummary,
   KnowledgeTagList,
@@ -120,6 +121,49 @@ export function getKnowledgeReviewPrompt(
   params: { stale_days?: number; limit?: number } = {},
 ): Promise<KnowledgeReviewPrompt> {
   return request(`/knowledge/review-prompt${buildQuery(params)}`);
+}
+
+/** #47 复习队列：到期未复习的条目（NULL 或超过间隔），摘要视图。 */
+export function getKnowledgeReviewQueue(limit = 5): Promise<KnowledgeReviewQueue> {
+  return request(`/knowledge/review-queue${buildQuery({ limit })}`);
+}
+
+/**
+ * #47 复习确认：`remembered=true` 后端重置计时；`false`（需要重写）不改时间，
+ * 前端转去编辑。条目不存在后端 404。
+ */
+export function reviewKnowledgeEntry(id: number, remembered: boolean): Promise<Knowledge> {
+  return request(`/knowledge/${id}/review`, {
+    method: "POST",
+    body: JSON.stringify({ remembered }),
+  });
+}
+
+/** #46 面试速览分桶：公司调研 / 面经 / 问答卡 / 反问，每桶限 N 条。 */
+export interface KnowledgeOverviewGroup {
+  key: string;
+  items: KnowledgeSummary[];
+}
+
+export interface KnowledgeOverviewOut {
+  groups: KnowledgeOverviewGroup[];
+}
+
+/** #46 抽题自测：有题干的问答卡（答案复用正文，条目带全文）。 */
+export interface KnowledgeQuizCardsOut {
+  items: Knowledge[];
+}
+
+/** #46 面试速览：按公司聚合的分桶摘要，一页可打印。 */
+export function getKnowledgeInterviewOverview(
+  params: { company?: string; limit?: number } = {},
+): Promise<KnowledgeOverviewOut> {
+  return request(`/knowledge/interview-overview${buildQuery(params)}`);
+}
+
+/** #46 抽题自测卡片列表。 */
+export function getKnowledgeQuizCards(limit = 20): Promise<KnowledgeQuizCardsOut> {
+  return request(`/knowledge/quiz-cards${buildQuery({ limit })}`);
 }
 
 /** #29B 知识回流来源：前端只传来源与 id，正文由服务端从业务数据生成。 */

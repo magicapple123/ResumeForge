@@ -28,6 +28,10 @@ MAX_KNOWLEDGE_COMPANY_CHARS = 128
 MAX_KNOWLEDGE_SUMMARY_CHARS = 300
 MAX_KNOWLEDGE_KEY_POINTS = 20
 MAX_KNOWLEDGE_KEY_POINT_CHARS = 200
+# #46 问答卡：模板协议值 ≤32、题干 ≤300；证据引用快照 ≤50 条。
+MAX_KNOWLEDGE_TEMPLATE_CHARS = 32
+MAX_KNOWLEDGE_QUESTION_CHARS = 300
+MAX_KNOWLEDGE_EVIDENCE = 50
 
 # 内置分类：**建议而非约束**（#29G）。新建时分类可留空（归「未分类」），自定义分类与
 # 内置同权——调研结论明确反对"追求完美分类"：分类体系一旦复杂就没人维护。
@@ -57,6 +61,18 @@ def _clean_tags(value: list[str]) -> list[str]:
     return cleaned
 
 
+class KnowledgeEvidenceRef(BaseModel):
+    """#47 证据链一条引用的读取态：原始 kind/id + 存活标记。
+
+    ``alive=False`` 表示引用的业务记录已删或查不到；读取侧展示「来源已删除」，
+    不抛 404。形状校验（kind/id 合法）在写入侧 ``KnowledgeCreate`` 完成。
+    """
+
+    kind: str
+    id: int
+    alive: bool = True
+
+
 class KnowledgeCreate(BaseModel):
     """新增一条知识库条目。标题必填，其余字段给合理默认值。"""
 
@@ -75,9 +91,11 @@ class KnowledgeCreate(BaseModel):
     job_id: int | None = Field(default=None, ge=1)
     # 0014（#29E）：蒸馏出的摘要与要点（列表卡片与 RAG 命中优先用它们，省 token）。
     summary: str = Field(default="", max_length=MAX_KNOWLEDGE_SUMMARY_CHARS)
-    key_points: list[str] = Field(
-        default_factory=list, max_length=MAX_KNOWLEDGE_KEY_POINTS
-    )
+    key_points: list[str] = Field(default_factory=list, max_length=MAX_KNOWLEDGE_KEY_POINTS)
+    # #46 问答卡：模板协议值、题干；答案复用 content。evidence 是来源引用快照，存活校验归 #47。
+    template: str = Field(default="", max_length=MAX_KNOWLEDGE_TEMPLATE_CHARS)
+    question: str = Field(default="", max_length=MAX_KNOWLEDGE_QUESTION_CHARS)
+    evidence: list[dict] = Field(default_factory=list, max_length=MAX_KNOWLEDGE_EVIDENCE)
 
     @field_validator("tags")
     @classmethod
@@ -99,6 +117,28 @@ class KnowledgeCreate(BaseModel):
                 cleaned.append(item)
         return cleaned
 
+    @field_validator("evidence")
+    @classmethod
+    def evidence_must_be_pairs(cls, value: list[dict]) -> list[dict]:
+        """证据快照清洗：去重（kind+id），每条必须是 {kind: 非空串, id: ≥1 整数}。
+
+        存活校验（来源是否已删）在读取侧由 #47 做，这里只保证形状可解析。
+        """
+        cleaned: list[dict] = []
+        seen: set[tuple[str, int]] = set()
+        for item in value:
+            if not isinstance(item, dict):
+                raise ValueError("证据条目必须是对象")
+            kind = str(item.get("kind") or "").strip()
+            raw_id = item.get("id")
+            if not kind or not isinstance(raw_id, int) or raw_id < 1:
+                raise ValueError("证据条目需要 kind 与有效的 id")
+            pair = (kind, raw_id)
+            if pair not in seen:
+                seen.add(pair)
+                cleaned.append({"kind": kind, "id": raw_id})
+        return cleaned
+
     @model_validator(mode="after")
     def normalize_and_require_title(self) -> "KnowledgeCreate":
         self.title = self.title.strip()
@@ -109,6 +149,8 @@ class KnowledgeCreate(BaseModel):
         self.reason = self.reason.strip()
         self.company = self.company.strip()
         self.summary = self.summary.strip()
+        self.template = self.template.strip()
+        self.question = self.question.strip()
         if not self.title:
             raise ValueError("请填写标题")
         return self
@@ -122,8 +164,17 @@ class KnowledgeOut(KnowledgeCreate):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    # 读取侧把原始快照附上存活标记；覆盖父类的宽松 list[dict]。
+    evidence: list[KnowledgeEvidenceRef] = Field(default_factory=list)
+    last_reviewed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("evidence")
+    @classmethod
+    def evidence_must_be_pairs(cls, value: list[dict] | list[KnowledgeEvidenceRef]):
+        """读取态证据已是 {kind, id, alive} 引用，覆盖父类写入侧的形状清洗。"""
+        return value
 
 
 # 列表摘要的截断长度（RF-08）：正文最长 20 万字符，随列表下发等于把翻页拖成大响应。
@@ -151,6 +202,12 @@ class KnowledgeEntrySummary(BaseModel):
     job_id: int | None = None
     summary: str = ""
     key_points: list[str] = Field(default_factory=list)
+    # #46 问答卡：题干与模板（列表/自测卡片直接读，不回详情端点）。
+    question: str = ""
+    template: str = ""
+    # #47 证据链存活态 + 复习确认时间（队列/卡片标记用）。
+    evidence: list[KnowledgeEvidenceRef] = Field(default_factory=list)
+    last_reviewed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -218,6 +275,38 @@ class KnowledgeTagsOut(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
 
+class KnowledgeOverviewGroup(BaseModel):
+    """#46 面试速览的一个分桶：桶 key + 桶内摘要行。"""
+
+    key: str
+    items: list[KnowledgeEntrySummary] = Field(default_factory=list)
+
+
+class KnowledgeOverviewOut(BaseModel):
+    """#46 面试速览：按公司聚合的四个分桶（公司调研 / 面经 / 问答卡 / 反问）。"""
+
+    groups: list[KnowledgeOverviewGroup] = Field(default_factory=list)
+
+
+class KnowledgeQuizCardsOut(BaseModel):
+    """#46 抽题自测：有题干的问答卡；答案复用正文，翻面直接展示，不再回详情端点。"""
+
+    items: list[KnowledgeOut] = Field(default_factory=list)
+
+
+class KnowledgeReviewQueueOut(BaseModel):
+    """#47 复习队列：到期未复习的条目（NULL 或超过间隔），摘要视图。"""
+
+    count: int = 0
+    items: list[KnowledgeEntrySummary] = Field(default_factory=list)
+
+
+class KnowledgeReviewRequest(BaseModel):
+    """#47 复习确认：remembered=true 重置计时；false（需要重写）不改时间，前端转编辑。"""
+
+    remembered: bool
+
+
 class KnowledgeBatchRequest(BaseModel):
     """批量删除请求：与 ``schemas.resume.ResumeBatchRequest`` 同款口径（去重 + 上限 500）。"""
 
@@ -251,12 +340,18 @@ __all__ = [
     "MAX_KNOWLEDGE_TITLE_CHARS",
     "KnowledgeCreate",
     "KnowledgeEntrySummary",
+    "KnowledgeEvidenceRef",
+    "KnowledgeOverviewGroup",
+    "KnowledgeOverviewOut",
+    "KnowledgeQuizCardsOut",
     "KnowledgeFromSourceOut",
     "KnowledgeFromSourceRequest",
     "KnowledgeOut",
     "KnowledgeSource",
     "KnowledgeRelatedOut",
     "KnowledgeReviewPromptOut",
+    "KnowledgeReviewQueueOut",
+    "KnowledgeReviewRequest",
     "KnowledgeSearchHit",
     "KnowledgeSearchOut",
     "KnowledgeTagsOut",
