@@ -305,6 +305,35 @@ describe("ResumeSuggestionsModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("超出当前模型上限：采纳按钮禁用，红条标出字数与占用最多的栏目", async () => {
+    mockedGenerate.mockResolvedValue({
+      ...suggestionsPayload(),
+      chars: 15_200,
+      limit: 12_000,
+      can_adopt: false,
+      top_section: "skills",
+    });
+    renderModal();
+
+    await startGeneration();
+    // 等结果列表出现：用采纳按钮定位，不重复断言中文 fixture 文案。
+    await screen.findByRole("button", { name: /采纳并修改/ });
+
+    const adopt = screen.getByRole("button", { name: /采纳并修改/ });
+    expect(adopt).toBeDisabled();
+
+    // i18n-ok: 断言 #20 超限红条的标题文案（语言包 resumeSuggestions.budget.overLimitTitle）
+    expect(await screen.findByText("简历超出当前模型的建议采纳上限")).toBeInTheDocument();
+    const overLimitAlert = screen.getByRole("alert");
+    expect(overLimitAlert).toHaveTextContent("15200");
+    expect(overLimitAlert).toHaveTextContent("12000");
+    // i18n-ok: 断言 #20 红条里映射出的栏目名（skills → editor.section.skills 的界面文案）
+    expect(overLimitAlert).toHaveTextContent("专业技能");
+
+    fireEvent.click(adopt);
+    expect(mockedRevise).not.toHaveBeenCalled();
+  });
+
   it("采纳失败保持弹窗打开并就地报错", async () => {
     mockedGenerate.mockResolvedValue(suggestionsPayload());
     mockedRevise.mockRejectedValue(new Error("修订简历失败"));

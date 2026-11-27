@@ -35,6 +35,7 @@ from ...schemas.resume_append import (
 from ...services import trash
 from ...services.llm import usage_ledger
 from ...services.llm.base import LLMError
+from ...services.model_context_windows import configured_model_window
 from ...services.profile.ai_profile import load_ai_profile
 from ...services.resume import document_io, fact_locks
 from ...services.resume.document_identity import sanitize_document_ids
@@ -51,8 +52,9 @@ from ...services.resume.resume_profile_append import (
     AppendError,
     append_profile_entries,
 )
+from ...services.resume.resume_prompt_budget import derive_resume_prompt_chars
 from ...services.resume.resume_revision import revise_resume
-from ...services.resume.resume_suggestions import generate_suggestions
+from ...services.resume.resume_suggestions import generate_suggestions, measure_resume_prompt_budget
 from ._shared import _to_resume_out
 
 logger = logging.getLogger(__name__)
@@ -74,6 +76,8 @@ class _SuggestionsPrep:
     job_out: JobOut
     profile: Any
     provider: Any
+    # #20：按当前模型窗口推导的简历正文字符上限（保底 12_000 / 封顶 60_000）。
+    char_limit: int
 
 
 def _prepare_suggestions(
@@ -112,6 +116,7 @@ def _prepare_suggestions(
             job_out=job_out,
             profile=profile,
             provider=create_provider(config),
+            char_limit=derive_resume_prompt_chars(configured_model_window(config).tokens),
         )
     finally:
         db.close()
@@ -135,6 +140,7 @@ async def suggest_resume_edits(resume_id: int, db: Session = Depends(get_db)):
             prep.resume,
             prep.job_out,
             prep.profile,
+            max_chars=prep.char_limit,
         )
     except HTTPException:
         # 404/400 是入参或归属问题，不能被下面的"生成失败"兜底改成 502。
@@ -145,11 +151,13 @@ async def suggest_resume_edits(resume_id: int, db: Session = Depends(get_db)):
     except Exception as exc:  # noqa: BLE001 - 为用户提供可理解的失败提示
         logger.exception("简历岗位建议发生内部错误")
         raise HTTPException(status_code=502, detail="生成修改建议失败") from exc
+    budget = measure_resume_prompt_budget(prep.resume, prep.char_limit)
     return ResumeSuggestionsOut(
         job_id=prep.job_id,
         job_title=prep.job_title,
         company=prep.company,
         suggestions=suggestions,
+        **budget,
     )
 
 
@@ -212,6 +220,8 @@ class _RevisionPrep:
     job_out: JobOut | None
     resume: dict
     provider: Any
+    # #20：按当前模型窗口推导的简历正文字符上限（保底 12_000 / 封顶 60_000）。
+    char_limit: int
 
 
 def _prepare_revision(
@@ -243,6 +253,7 @@ def _prepare_revision(
             job_out=JobOut.model_validate(job) if job is not None else None,
             resume=resume,
             provider=create_provider(config),
+            char_limit=derive_resume_prompt_chars(configured_model_window(config).tokens),
         )
     finally:
         db.close()
@@ -338,7 +349,11 @@ async def revise_existing_resume(
     )
     try:
         revised = await revise_resume(
-            prep.provider, prep.resume, prep.job_out, payload.instructions
+            prep.provider,
+            prep.resume,
+            prep.job_out,
+            payload.instructions,
+            max_chars=prep.char_limit,
         )
     except RevisionNotApplied as exc:
         # 模型回了一堆空 updates（或原值不动）——不能再当成"没什么要改的"落库并报成功。

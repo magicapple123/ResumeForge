@@ -13,7 +13,19 @@ import {
   ReloadOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
-import { Alert, App, Button, Listy, Modal, Popconfirm, Space, Tag, Typography, theme } from "antd";
+import {
+  Alert,
+  App,
+  Button,
+  Listy,
+  Modal,
+  Popconfirm,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+  theme,
+} from "antd";
 import PageSkeleton from "../../../components/common/PageSkeleton";
 import EmptyState from "../../../components/common/EmptyState";
 import { ListyItem } from "../../../components/common/ListyItem";
@@ -30,6 +42,7 @@ import type { ResumeDetail, ResumeSuggestion, ResumeSuggestions } from "../../..
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { priorityMeta } from "../../../utils/priorityMeta";
+import { RESUME_SECTION_LABELS } from "../../../utils/resumeSectionOrder";
 
 interface Props {
   open: boolean;
@@ -116,6 +129,8 @@ export default function ResumeSuggestionsModal({
    */
   const adopt = async (item: ResumeSuggestion, index: number) => {
     if (!recordId || adoptingIndex !== null) return;
+    // 超出当前模型建议上限：采纳按钮已禁用，这里再挡一次双击/键盘触发。
+    if (state.data?.can_adopt === false) return;
     setAdoptingIndex(index);
     setAdoptError("");
     try {
@@ -245,6 +260,14 @@ function SuggestionList({
   onAdopt: (item: ResumeSuggestion, index: number) => void;
   onRestart: () => void;
 }) {
+  // #20：can_adopt 缺省按可采纳（旧任务结果没有这几项）；显式 false 才禁用采纳。
+  const blocked = data.can_adopt === false;
+  const topSectionKey = data.top_section ?? "";
+  const topSectionLabel = topSectionKey
+    ? RESUME_SECTION_LABELS[topSectionKey]
+      ? t(RESUME_SECTION_LABELS[topSectionKey])
+      : topSectionKey
+    : "";
   return (
     <div>
       <Space style={{ marginBottom: 12 }} wrap>
@@ -272,6 +295,19 @@ function SuggestionList({
       {adoptError && (
         <Alert type="error" showIcon title={adoptError} style={{ marginBottom: 12 }} />
       )}
+      {blocked && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title={t("resumeSuggestions.budget.overLimitTitle")}
+          description={t("resumeSuggestions.budget.overLimitBody", {
+            chars: data.chars ?? 0,
+            limit: data.limit ?? 0,
+            section: topSectionLabel,
+          })}
+        />
+      )}
       {data.suggestions.length > 0 ? (
         <Listy
           items={data.suggestions}
@@ -291,16 +327,20 @@ function SuggestionList({
             return (
               <ListyItem
                 actions={[
-                  <Button
+                  <Tooltip
                     key="adopt"
-                    size="small"
-                    icon={<CheckOutlined />}
-                    loading={adopting}
-                    disabled={adoptingIndex !== null && !adopting}
-                    onClick={() => onAdopt(item, index)}
+                    title={blocked ? t("resumeSuggestions.budget.adoptDisabledTooltip") : undefined}
                   >
-                    {t("resumeSuggestions.action.adopt")}
-                  </Button>,
+                    <Button
+                      size="small"
+                      icon={<CheckOutlined />}
+                      loading={adopting}
+                      disabled={blocked || (adoptingIndex !== null && !adopting)}
+                      onClick={() => onAdopt(item, index)}
+                    >
+                      {t("resumeSuggestions.action.adopt")}
+                    </Button>
+                  </Tooltip>,
                 ]}
               >
                 <Space orientation="vertical" size={6} style={{ width: "100%" }}>

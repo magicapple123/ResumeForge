@@ -395,6 +395,12 @@ class ResumeSuggestionsOut(BaseModel):
     job_title: str
     company: str
     suggestions: list[ResumeSuggestion] = Field(default_factory=list, max_length=20)
+    # #20：简历正文占提示词的字符数 / 当前模型窗口推导的上限 / 是否还能采纳建议。
+    # 旧任务结果缺这几项时回落成"可采纳"，不阻断既有列表展示。
+    chars: int = Field(default=0, ge=0)
+    limit: int = Field(default=0, ge=0)
+    can_adopt: bool = True
+    top_section: str = Field(default="", max_length=64)
 
 
 class ResumeRenderRequest(BaseModel):
