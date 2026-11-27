@@ -99,11 +99,7 @@ export function groupCopyFields(group: ResumeGroup): CopyField[] {
  * 会被 `columns` 依赖住，整表跟着重建。调用方是**订阅了展开上下文的小组件**
  * （`groupRowInteraction.tsx`），它重渲染时重新求值这一项即可。
  */
-export function groupToggleAction(
-  group: ResumeGroup,
-  ctx: GroupMenuContext,
-  expand: GroupExpandApi,
-): RowActionItem {
+export function groupToggleAction(group: ResumeGroup, expand: GroupExpandApi): RowActionItem {
   const expanded = expand.isExpanded(group.key);
   return {
     key: "toggle_group",
@@ -141,7 +137,7 @@ export function groupRowActions(
   ctx: GroupMenuContext,
   expand: GroupExpandApi,
 ): RowActionItem[] {
-  return [groupToggleAction(group, ctx, expand), ...groupSecondaryActions(group, ctx)];
+  return [groupToggleAction(group, expand), ...groupSecondaryActions(group, ctx)];
 }
 
 /** 单版本组行的菜单：与平铺表格的整行右键完全一致（含「批量选择」）。 */

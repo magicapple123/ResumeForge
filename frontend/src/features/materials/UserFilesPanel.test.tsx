@@ -25,6 +25,7 @@ const ITEMS: UserFileItem[] = [
     size: 2048,
     source_type: "material",
     source_ref: "material:1",
+    refs: 1,
     created_at: "2026-10-01T08:00:00",
   },
 ];
