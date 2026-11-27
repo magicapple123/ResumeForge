@@ -12,7 +12,7 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.title": "制作简历",
   "userGuideFlow.resume.step1.heading": "按岗位生成，或写一份通用的",
   "userGuideFlow.resume.step1.description":
-    "从岗位进入简历流程，预览后可只改点中的那一处，或用「手动调整」通改，再保存历史记录并导出。",
+    "从岗位进入简历流程，预览后可只改点中的那一处，或用「手动调整」通改，再保存历史记录并导出。同一简历中心还收纳在别处生成的外部简历：可查看原件与提取文本、按岗位看改进建议，扫描件能识别文字写入新版本，历史版本区可勾选清理旧版。",
   "userGuideFlow.resume.step1.point1.lead": "三种入口",
   "userGuideFlow.resume.step1.point1.text":
     "本页页头的「AI 生成」不绑定岗位，生成一份通用简历（按当前方案包含的板块取资料，不按方向筛选）；「新建简历」是按当前方案资料预填的手写入口，页签也只显示当前方案有的分区；从岗位详情进入的 AI 生成会按该岗位筛选资料并可选择美化程度。",
@@ -232,6 +232,9 @@ const userGuideFlow = {
   "userGuideFlow.assistant.step2.point9.lead": "找助手做版式",
   "userGuideFlow.assistant.step2.point9.text":
     "版式页有「找求职助手制作」入口，可以让助手新建或修改**版式**，最终仍要在工作台里保存；助手只改你提到的参数，清不掉已经设过的项。",
+  "userGuideFlow.assistant.step2.point10.lead": "速览、自测与复习",
+  "userGuideFlow.assistant.step2.point10.text":
+    "页头「面试速览」按公司一页汇总调研、面经、问答与反问，可打印；「抽题自测」把问答卡翻面看答案。详情弹窗标注来源是否还在（待补来源 / 来源已删除）；「复习队列」按还记得 / 需要重写 / 跳过逐条复核。",
   "userGuideFlow.assistant.step2.actionLabel": "打开资料箱",
   // ── 第 1 步 · 数据备份与更新（dataBackupSteps.ts） ──
   "userGuideFlow.dataBackup.step1.title": "数据备份与更新",

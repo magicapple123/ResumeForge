@@ -13,7 +13,7 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.title": "Build a Resume",
   "userGuideFlow.resume.step1.heading": "Generate for a Job, or write a general one",
   "userGuideFlow.resume.step1.description":
-    "Enter the Resume flow from a Job, preview it, change just the spot you clicked or rewrite broadly with “Manual editing”, then keep a history record and export.",
+    "Enter the Resume flow from a Job, preview it, change just the spot you clicked or rewrite broadly with “Manual editing”, then keep a history record and export. The same center also holds Resumes made elsewhere: open the original or extracted text, read Job-tailored suggestions, recognize text from scanned files into a new version, and clean up old revisions in the history list.",
   "userGuideFlow.resume.step1.point1.lead": "Three ways in",
   "userGuideFlow.resume.step1.point1.text":
     "“AI generate” in this page's header is not tied to a Job and produces a general Resume (it takes the sections in the Current Plan, without filtering by direction); “New Resume” is the hand-written entry pre-filled from the Current Plan, and its tabs show only that Plan's sections; AI generation entered from a Job detail filters the Profile by that Job and lets you choose how much polish to apply.",
@@ -234,6 +234,9 @@ const userGuideFlow = {
   "userGuideFlow.assistant.step2.point9.lead": "Let the assistant build one",
   "userGuideFlow.assistant.step2.point9.text":
     "The layout preset page has “Ask the Job assistant to build one”, so the assistant can create or edit a **preset** — you still save it in the Workbench; the assistant changes only the parameters you mention and cannot clear ones you already set.",
+  "userGuideFlow.assistant.step2.point10.lead": "Overview, quiz, review",
+  "userGuideFlow.assistant.step2.point10.text":
+    "The header's “Interview overview” sums up research, interview reviews, Q&A and follow-ups per company on one printable page; “Quiz yourself” flips through Q&A cards. The detail dialog marks whether the source still exists (Source to add / Source deleted); the “Review queue” reviews entries one by one as Remember it / Needs rewrite / Skip.",
   "userGuideFlow.assistant.step2.actionLabel": "Open the material library",
   // ── Step 1 · Backup and updates (dataBackupSteps.ts) ──
   "userGuideFlow.dataBackup.step1.title": "Backup and updates",
