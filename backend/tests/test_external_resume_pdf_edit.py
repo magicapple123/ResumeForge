@@ -25,6 +25,7 @@ from app.services.external_resume_pdf_scan import (
 from fpdf import FPDF
 from PIL import Image, ImageChops, ImageDraw
 from pypdf import PdfReader
+from pypdf.generic import ContentStream
 
 # 与覆盖层用同一个字体族名不冲突：各建各的 FPDF 实例。
 _FONT = "test-src"
@@ -195,3 +196,99 @@ def test_pdf_without_text_layer_is_rejected():
     with pytest.raises(PdfEditError) as caught:
         analyse(data)
     assert caught.value.code == CODE_NO_TEXT
+
+
+def test_shift_keeps_the_header_that_is_drawn_after_the_body():
+    """P0 回归（#13）：内容流顺序 ≠ 视觉顺序时，下移不能把上方内容一起拖下来。
+
+    这份 PDF 先画正文（视觉在下）、后画页眉（视觉在上）——2026-11-28 的真实事故就是
+    这个形态：旧实现"从第一个低于阈值的算子起全改"把页眉一起下移，行基线被打散、
+    块数 30 → 917。断言：页眉 y 一个点都不动，正文整段下移 delta，块数不变。
+    """
+    data = build_pdf(
+        [("正文保持在下方", 10, 300), ("中间的目标标题", 18, 600), ("页眉标题", 18, 780)]
+    )
+    document = analyse(data)
+    header = next(block for block in document.blocks if "页眉" in block.text)
+    body = next(block for block in document.blocks if "正文" in block.text)
+    target = next(block for block in document.blocks if "目标标题" in block.text)
+    blocks_before = len(document.blocks)
+
+    # 对中间块点「下移下方内容」：阈值取它的底边，正文（视觉在下）整段下移；
+    # 页眉视觉在上、但在内容流里排在最后——旧实现会把它一起拖下来。
+    outcome = replace_block(data, target.block_id, "中间的目标标题", shift_below=30)
+    assert outcome.shifted is True
+
+    after = analyse(outcome.content)
+    header_after = next(block for block in after.blocks if "页眉" in block.text)
+    body_after = next(block for block in after.blocks if "正文" in block.text)
+    assert header_after.y1 == pytest.approx(header.y1, abs=0.01), (
+        "页眉在内容流里排在正文之后，但它视觉在上方，必须一个点都不动"
+    )
+    assert body_after.y1 == pytest.approx(body.y1 - 30, abs=1.5)
+    assert len(after.blocks) == blocks_before, "下移把块结构打散了"
+
+
+def _count_op(data: bytes, wanted: bytes) -> int:
+    """第 0 页内容流里某算子的条数（用来阻止"逐字形插 Tm"这类结构改动）。"""
+    reader = PdfReader(io.BytesIO(data))
+    stream = ContentStream(reader.pages[0].get_contents(), reader)
+    return sum(1 for _operands, operator in stream.operations if operator == wanted)
+
+
+def test_shift_keeps_the_text_layer_in_one_piece():
+    """P0 回归（#13 续）：下移不能让文本层"一字一行"。
+
+    fpdf 这类生成器把一行字写成"一个字形一条 Tj + 一条 Td"；第一版实现给每个字形
+    前后各插一条 Tm，pypdf 的 extract_text 便按"每个字独立成行"输出——真实数据上
+    text_chars 从 2729 涨到 8136（与事故同形，还会让历史版本被误标「可能已损坏」）。
+    断言：`Tm` 条数不增加（只改坐标、不插算子）且目标行仍是一整行。
+    """
+    text = "下方这一行文字必须保持在一行里不能被拆开"
+    data = build_pdf([("页面上方的标题", 18, 780), (text, 10, 700), ("再下面的一行", 10, 680)])
+    document = analyse(data)
+    target = next(block for block in document.blocks if "页面上方" in block.text)
+    before = _text_of(data)
+    tm_before = _count_op(data, b"Tm")
+
+    outcome = replace_block(data, target.block_id, target.text, shift_below=30)
+
+    after = _text_of(outcome.content)
+    assert _count_op(outcome.content, b"Tm") <= tm_before, "下移插入了额外的 Tm（文本层会被拆碎）"
+    assert len(after) < len(before) * 1.2 + 10, "下移后文本层被拆成了碎行"
+    assert text in after, "目标行被拆开或丢了"
+
+
+def _single_char_pdf(count: int) -> bytes:
+    """造一份"每行一个字"的坏版面（文本层被打散的形态）。"""
+    pdf = FPDF(unit="pt", format=(595, 842))
+    pdf.add_font(_FONT, "", str(system_font_path()))
+    pdf.set_auto_page_break(auto=False)
+    pdf.add_page()
+    pdf.set_font(_FONT, size=10)
+    for index in range(count):
+        pdf.text(50, 30 + index * 6, "字")
+    return bytes(pdf.output())
+
+
+def test_geometry_guard_refuses_a_shift_that_shatters_the_text_layer(monkeypatch):
+    """版面守卫（#13）：写入前发现块数暴涨 / 单字行爆炸 → 拒绝，返回固定错误。
+
+    真实位移算法修好之后，正常输入不会再产生这种坏版面；这条守的是**未来**的回归
+    （本次 P0 就是"看起来成功、数据已坏"）。这里把验收阶段替换成一份坏版面的扫描结果，
+    模拟"改写把文本层打散了"，断言 ``replace_block`` 抛 ``pdf_geometry_damaged`` 且
+    没有返回内容可落库。
+    """
+    from app.services import external_resume_pdf as pdf_module
+    from app.services.external_resume_pdf_scan import scan_pdf
+
+    data = build_pdf([("短标题", 18, 780), ("下方正文", 10, 560), ("再下方正文", 10, 520)])
+    document = analyse(data)
+    target = next(block for block in document.blocks if "短标题" in block.text)
+    damaged = scan_pdf(_single_char_pdf(120))
+
+    monkeypatch.setattr(pdf_module, "_verify", lambda *args, **kwargs: damaged)
+    with pytest.raises(PdfEditError) as caught:
+        replace_block(data, target.block_id, "这是一个被写得很长的标题用来验证版面守卫", shift_below=40)
+    assert caught.value.code == "pdf_geometry_damaged"
+    assert "已中止" in str(caught.value)

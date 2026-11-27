@@ -29,6 +29,7 @@ from ..models.external_resume import ExternalResume
 from ..runtime.blocking import run_sync
 from ..schemas.external_resume import (
     ExternalResumeBlockOut,
+    ExternalResumeBlocksHealth,
     ExternalResumeBlocksOut,
     ExternalResumeEditInput,
     ExternalResumeEditOut,
@@ -94,6 +95,7 @@ def read_external_resume_blocks(
             for block in document.blocks
         ],
         warnings=list(document.warnings),
+        health=ExternalResumeBlocksHealth(**document.health) if document.health else None,
     )
 
 

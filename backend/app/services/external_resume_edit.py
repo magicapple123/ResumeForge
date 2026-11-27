@@ -49,6 +49,8 @@ MAX_DOCUMENT_TEXT_CHARS = 200_000
 
 CODE_UNSUPPORTED_KIND = "edit_unsupported_kind"
 CODE_DOCX_PARAGRAPH = "docx_paragraph_not_editable"
+# 单字块占比超过这一档，这一版的文本层很可能已经被打散（正常简历通常 <10%）。
+_SINGLE_BLOCK_RATIO_BAD = 0.5
 
 
 @dataclass(frozen=True)
@@ -79,6 +81,9 @@ class EditableDocument:
     page_width: float = 0.0
     page_height: float = 0.0
     warnings: tuple[str, ...] = ()
+    # 读侧体检（#13 L2）：``{"ok": bool, "single_char_ratio": float, "block_count": int}``。
+    # 只有 PDF 有；DOCX / TXT 不解析版面，恒为 None。
+    health: dict | None = None
 
     @property
     def editable_count(self) -> int:
@@ -139,12 +144,21 @@ def _pdf_document(data: bytes) -> EditableDocument:
         for block in document.blocks
     )
     size = document.page_sizes[0] if document.page_sizes else None
+    single = sum(1 for block in document.blocks if len(block.text.strip()) == 1)
+    ratio = single / len(document.blocks) if document.blocks else 0.0
     return EditableDocument(
         kind=KIND_PDF,
         blocks=blocks,
         page_count=document.page_count,
         page_width=size.width if size is not None else 0.0,
         page_height=size.height if size is not None else 0.0,
+        # 2026-11-28 的事故版本里 30 块 → 917 块、几乎每块一个字：单字块占比是最便宜
+        # 也最稳的信号（不需要重新解析 PDF，块清单本来就已经算过）。
+        health={
+            "ok": ratio <= _SINGLE_BLOCK_RATIO_BAD,
+            "single_char_ratio": round(ratio, 3),
+            "block_count": len(document.blocks),
+        },
     )
 
 

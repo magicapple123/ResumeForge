@@ -54,6 +54,14 @@ const externalEdit = {
   "externalEdit.unchanged": "No change yet",
   "externalEdit.emptyText": "The text cannot be empty. To remove this passage, use a local tool.",
   "externalEdit.applyFailed": "The change was not applied",
+  "externalEdit.timeout.title": "This request timed out",
+  "externalEdit.timeout.hint":
+    "The server may already have saved a new version. Check Version history first: if a new entry appeared, that is the result of this attempt; if not, you can retry.",
+  "externalEdit.timeout.openHistory": "Open version history",
+  "externalEdit.health.damagedTitle": "This version may be damaged",
+  "externalEdit.health.damagedHint":
+    "The text is split into many single-character blocks, which usually means a failed move left the page broken. Restore the previous version from Version history, then continue editing.",
+  "externalEdit.health.restore": "Open version history",
   "externalEdit.keepFormatHint":
     "PDF editing overwrites the text in place: the system Chinese font is used instead of the original one, the block re-wraps to its original width, and the page count and everything else stay the same.",
   "externalEdit.overflow.title": "The new text is taller and overlaps the content below",
@@ -103,6 +111,9 @@ const externalEdit = {
   "externalEdit.revisions.hasText": "Text extracted",
   "externalEdit.revisions.noText": "No text extracted",
   "externalEdit.revisions.current": "Current version",
+  "externalEdit.revisions.suspicious": "May be damaged",
+  "externalEdit.revisions.suspiciousHint":
+    "This version has far more characters than the previous one (or lost its text layer). The layout may be broken; compare it before restoring the previous version.",
   "externalEdit.revisions.sameFile": "Same content as current",
   "externalEdit.revisions.restore": "Restore this version",
   "externalEdit.revisions.restoreFailed": "Restore failed",
