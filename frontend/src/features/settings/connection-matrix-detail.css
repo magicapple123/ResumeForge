@@ -34,20 +34,28 @@
 }
 
 .connection-matrix__detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 6px;
   color: var(--rf-text-body);
   font-size: 13px;
   font-weight: 500;
 }
 
+/* #10：四个字段 2×2 排布，标签在上、值在下；窄于 720px 时退成单列。 */
 .connection-matrix__detail-fields {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  gap: 4px 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
 }
 
 .connection-matrix__field {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .connection-matrix__field-label {
@@ -65,8 +73,8 @@
   overflow-wrap: anywhere;
 }
 
-.connection-matrix__detail-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
+@media (max-width: 720px) {
+  .connection-matrix__detail-fields {
+    grid-template-columns: 1fr;
+  }
 }

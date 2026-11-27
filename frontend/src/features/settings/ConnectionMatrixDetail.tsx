@@ -21,6 +21,7 @@ import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import type { ConnectionKeyMapRow, ConnectionMatrix } from "../../types";
 import { keysOfFeature, type MatrixFocus } from "./connectionMatrixModel";
+import { hostSectionOfAnchor } from "./settingsFocus";
 
 export interface ConnectionMatrixDetailProps {
   matrix: ConnectionMatrix;
@@ -31,7 +32,7 @@ export interface ConnectionMatrixDetailProps {
   onConfigure: (section: string, anchor: string) => void;
 }
 
-/** 一行「字段名 + 值」：详情卡的四个字段共用。 */
+/** 一行「字段名 + 值」：详情卡的四个字段共用。标签在上、值在下（#10 的 2×2 版式）。 */
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="connection-matrix__field">
@@ -85,10 +86,19 @@ export function ConnectionMatrixDetail({
     );
   }
   const detail = detailsById.get(key.id);
+  // 落点分组以**行所在的组**为准（后端说的是"在哪改"的人类路径，不一定是宿主分组），
+  // 与 `ConnectionsCard` 里真正 navigate 的串保持同一份算法。
+  const section = hostSectionOfAnchor(key.anchor, key.section);
 
   return (
     <div className="connection-matrix__detail-body" data-focus="key">
-      <div className="connection-matrix__detail-head">{key.label}</div>
+      {/* #10：「去配置」原来独占一行、吊在右侧留白里；并进标题行后卡片右侧不再空一条。 */}
+      <div className="connection-matrix__detail-head">
+        <span className="connection-matrix__detail-name">{key.label}</span>
+        <Button size="small" type="primary" onClick={() => onConfigure(section, key.anchor)}>
+          {t("settingsUi.connections.matrix.detail.goConfigure")}
+        </Button>
+      </div>
       <div className="connection-matrix__detail-fields">
         {/* 四句整话来自 key_map（与凭据页同一份数据）：矩阵只负责"哪一格"，不负责解释。 */}
         <DetailRow
@@ -105,13 +115,8 @@ export function ConnectionMatrixDetail({
         />
         <DetailRow
           label={t("settingsUi.connections.matrix.detail.anchor")}
-          value={`?tab=${key.section}#${key.anchor}`}
+          value={`?tab=${section}#${key.anchor}`}
         />
-      </div>
-      <div className="connection-matrix__detail-actions">
-        <Button size="small" type="primary" onClick={() => onConfigure(key.section, key.anchor)}>
-          {t("settingsUi.connections.matrix.detail.goConfigure")}
-        </Button>
       </div>
     </div>
   );

@@ -47,7 +47,7 @@
 
 import { MoreOutlined } from "@ant-design/icons";
 import { Alert, Button, Dropdown, Input } from "antd";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { copyConnectionSecret, resetSystemSource, saveSystemSource } from "../../api/connections";
 import { useRowActionMenu } from "../../components/common/rowActionMenu";
 import type { RowActionItem } from "../../components/common/rowActionMenu";
@@ -59,12 +59,18 @@ import type { ConnectionItem, ConnectionsPayload } from "../../types";
 import { clearConnectionSecret, writeConnectionSecret } from "./connectionKeyWrite";
 import { namedFailure } from "./settingsFailure";
 import {
-  connectionItemHint,
   connectionItemLabel,
   connectionMaskedText,
   connectionProtectionLabel,
   connectionStatusLabel,
 } from "./connectionLabels";
+import {
+  emptyValueHint,
+  maskedDisplay,
+  primaryLabel,
+  rowHintText,
+  shouldAutoEdit,
+} from "./connectionRowText";
 
 /** `secret` = 密钥行（A/B 组）；`value` = 系统来源行（C 组）。 */
 export type ConnectionRowVariant = "secret" | "value";
@@ -81,6 +87,11 @@ export interface ConnectionListRowProps {
   onChanged?: () => void | Promise<void>;
   /** 系统来源行改完的动作：只用返回值替换这一行。 */
   onApplied?: (item: ConnectionItem) => void;
+  /**
+   * #9：地址栏的 `#anchor` 正指着这一行（由 `ConnectionsCard` 按 hash 算好）。
+   * 「要不要真的进编辑态」由 `shouldAutoEdit` 判断——多 profile 行与已保存的 Key 只滚动。
+   */
+  autoEdit?: boolean;
 }
 
 /** 从整页快照里挑出刚写的那一项（后端返回的是全量，不是单项）。 */
@@ -92,59 +103,13 @@ function pickItem(payload: ConnectionsPayload, itemId: string): ConnectionItem |
   return undefined;
 }
 
-/** 主按钮文案：未配置 →「设置」；已配置 →「更换」；系统来源 →「修改」。 */
-function primaryLabel(item: ConnectionItem, variant: ConnectionRowVariant): string {
-  if (variant === "value") return t("connections.action.primary.modify");
-  if (item.status === "not_configured") return t("connections.action.primary.set");
-  return t("connections.action.primary.change");
-}
-
-/**
- * 掩码的**展示**字形：`****` → `••••`。
- *
- * 只在这一层替换：`connectionMaskedText` 的输出（协议值 / hint）一个字符都不动，
- * 写路径与断言仍然看到原来的星号。视觉上四颗星在正文字体里像乱码，点号在等宽字体里
- * 是一列整齐的方块。
- */
-function maskedDisplay(text: string): string {
-  return text.replace(/\*+/g, (run) => "•".repeat(run.length));
-}
-
-/**
- * 未配置行的值位：一句"接下来该做什么"。
- *
- * 会话 Key（`protection === "memory_only"`）与其它来源的写语义相反（留空=沿用），
- * 所以它拿另一句；判断依据是**协议值**而不是 id，新增一种内存型来源自动跟上。
- */
-function emptyValueHint(item: ConnectionItem): string {
-  if (item.protection === "memory_only") return t("settingsUi.connections.value.sessionHint");
-  return t("settingsUi.connections.value.emptyHint");
-}
-
-/**
- * 一行连接的全部说明（I-28）：原来是一个 `Popover` + 自绘 `RowDetails`，现在拼成一段
- * 带换行的纯文本交给 `HintDetail`——默认仍是"点开看"，但提示模式下会原地展开。
- * 三段原文一字不改；`pre-line` 让换行符保持换行，视觉上与原来的三行一致。
- */
-function rowHintText(item: ConnectionItem, variant: ConnectionRowVariant): string {
-  const protection = connectionProtectionLabel(item);
-  return [
-    connectionItemHint(item),
-    `${t("connections.hint.storage", { label: protection })}${
-      item.protection_description ? ` · ${item.protection_description}` : ""
-    }`,
-    variant === "value" ? t("connections.system.factoryValue", { value: item.default_value }) : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
 export function ConnectionListRow({
   item,
   variant,
   usedBy,
   onChanged,
   onApplied,
+  autoEdit,
 }: ConnectionListRowProps) {
   useLocale();
   const toast = useToast();
@@ -184,6 +149,27 @@ export function ConnectionListRow({
     setFailure("");
     setEditing(true);
   };
+
+  /**
+   * #9：深链点名到这一行时**自动进编辑态**（用户点了矩阵里的「去配置」，不该还要再点一次
+   * 「设置」）。落在 effect 里而不是直接从 `autoEdit` 推 `editing`：这是一次性的动作，
+   * 用户接着按「取消」必须能退出去——派生写法会把他又推回编辑态。
+   *
+   * 用 `autoEditHandled` 记住"这一次已经处理过"：点完去配置后组件还会重渲染很多次
+   * （数据重取、语言切换），每次都重新打开编辑器就再也关不掉了。
+   */
+  const autoEditHandled = useRef(false);
+  useEffect(() => {
+    if (!autoEdit) {
+      autoEditHandled.current = false;
+      return;
+    }
+    if (autoEditHandled.current || !shouldAutoEdit(item, autoEdit)) return;
+    autoEditHandled.current = true;
+    setDraft(variant === "value" ? item.value : "");
+    setFailure("");
+    setEditing(true);
+  }, [autoEdit, item, variant]);
 
   const cancelEdit = (): void => {
     setEditing(false);
@@ -353,6 +339,12 @@ export function ConnectionListRow({
                 value={draft}
                 autoFocus
                 onChange={(event) => setDraft(event.target.value)}
+                // #9：深链落点进来的编辑态把已有值**全选**——直接输入就是替换，不用先按
+                // Ctrl+A。只在自动进入时全选：手动点「修改」时用户可能只想改中间几个字，
+                // 全选反而会让下一次按键清空整串。
+                onFocus={(event) => {
+                  if (autoEdit) event.currentTarget.select();
+                }}
                 onPressEnter={() => void commit()}
               />
             ) : (
@@ -364,6 +356,9 @@ export function ConnectionListRow({
                 autoComplete="off"
                 autoFocus
                 onChange={(event) => setDraft(event.target.value)}
+                onFocus={(event) => {
+                  if (autoEdit) event.currentTarget.select();
+                }}
                 onPressEnter={() => void commit()}
               />
             )}
