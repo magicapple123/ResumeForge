@@ -118,7 +118,57 @@ export function revisionSourceKey(source: string): MessageKey {
   if (source === "upload") return "externalEdit.revisions.source.upload";
   if (source === "edit") return "externalEdit.revisions.source.edit";
   if (source === "restore") return "externalEdit.revisions.source.restore";
+  if (source === "recognize") return "externalEdit.revisions.source.recognize";
   return "externalEdit.revisions.source.unknown";
+}
+
+/** 归一空白：连续空白压成一个半角空格并去首尾（建议片段定位的匹配口径）。 */
+export function normalizeWhitespace(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** 最长公共子串长度（两行滚动 DP；块清单与片段都很短，O(n·m) 可接受）。 */
+function longestCommonSubstring(a: string, b: string): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  let previous = new Array<number>(b.length + 1).fill(0);
+  let best = 0;
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = new Array<number>(b.length + 1).fill(0);
+    for (let j = 1; j <= b.length; j += 1) {
+      if (a[i - 1] === b[j - 1]) {
+        current[j] = previous[j - 1] + 1;
+        best = Math.max(best, current[j]);
+      }
+    }
+    previous = current;
+  }
+  return best;
+}
+
+/**
+ * 按建议片段定位编辑块（#22「去修改」）。
+ *
+ * 口径：片段与块正文都先归一空白，再做子串包含；同一片段落在多个块里时，取最长公共
+ * 子串更长的那块（更贴近原意）。定位不到返回 `null`，由上层提示无法跳转，不瞎选中。
+ */
+export function matchBlockByFragment(
+  blocks: readonly ExternalResumeBlock[],
+  fragment: string,
+): ExternalResumeBlock | null {
+  const normalized = normalizeWhitespace(fragment);
+  if (normalized.length === 0) return null;
+  let best: ExternalResumeBlock | null = null;
+  let bestScore = -1;
+  for (const block of blocks) {
+    const text = normalizeWhitespace(block.text);
+    if (!text.includes(normalized)) continue;
+    const score = longestCommonSubstring(normalized, text);
+    if (score > bestScore) {
+      bestScore = score;
+      best = block;
+    }
+  }
+  return best;
 }
 
 /** 块的语汇（列表里那个「标题 / 正文 / 锁定」角标）。 */

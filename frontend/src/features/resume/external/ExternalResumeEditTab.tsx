@@ -47,6 +47,7 @@ import { ExternalBlockPreview } from "./ExternalBlockPreview";
 import { ExternalResumeEditor } from "./ExternalResumeEditor";
 import { ExternalResumeEditorPanel } from "./ExternalResumeEditorPanel";
 import type { ExternalResumeEditOutcome } from "./ExternalResumeEditorPanel";
+import { matchBlockByFragment } from "./blockGeometry";
 import "./externalPreview.css";
 import "./externalEditLayout.css";
 
@@ -58,6 +59,11 @@ export interface ExternalResumeEditTabProps {
   onRecordChange: (next: ExternalResumeDetail) => void;
   /** 成功条上的两个入口：切到「原件」/「文本」页签并看到新内容（由外层实现）。 */
   onGotoTab?: (tab: "original" | "text") => void;
+  /**
+   * 建议页签点「去修改」带来的原文片段：块清单到手后定位到对应块、选中并滚到可视区。
+   * 定位不到不瞎选中（`matchBlockByFragment` 返回 `null`）。
+   */
+  locateFragment?: string;
   /**
    * 当前是否在「看某一版历史版本」（外层传 `viewing?.revisionId`）。
    *
@@ -114,6 +120,7 @@ export function ExternalResumeEditTab({
   record,
   onRecordChange,
   onGotoTab,
+  locateFragment,
   viewingRevision,
 }: ExternalResumeEditTabProps) {
   useLocale();
@@ -136,12 +143,15 @@ export function ExternalResumeEditTab({
         if (cancelled) return;
         setBlocks(next);
         setFailure(null);
-        // 新版本可能改了段落顺序 / 数量：旧选中不在清单里就清空，右栏不残留上一版的文字。
-        setSelectedId((current) =>
-          current !== null && next.blocks.some((block) => block.block_id === current)
+        // 建议跳转：片段定位到哪块就选中哪块；定位不到则回落到"旧选中有效则保留"。
+        const matched = locateFragment ? matchBlockByFragment(next.blocks, locateFragment) : null;
+        setSelectedId((current) => {
+          if (matched !== null) return matched.block_id;
+          // 新版本可能改了段落顺序 / 数量：旧选中不在清单里就清空，右栏不残留上一版的文字。
+          return current !== null && next.blocks.some((block) => block.block_id === current)
             ? current
-            : null,
-        );
+            : null;
+        });
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -159,7 +169,18 @@ export function ExternalResumeEditTab({
     };
     // `record.file_id` 必须在依赖里：编辑 / 恢复只换详情（`file_id` 变），本页签不会被
     // 重新挂载。少了它，恢复旧版后左栏还是上一版（甚至已不存在）的块清单。
-  }, [resumeId, record.file_id, refreshToken]);
+    // `locateFragment`：建议页签跳转后改片段定位。
+  }, [resumeId, record.file_id, refreshToken, locateFragment]);
+
+  // 选中块（含建议定位选中）后滚到可视区：列表在左栏，选中项不能落在折叠的滚动区外。
+  useEffect(() => {
+    if (selectedId === null) return;
+    const element = document.querySelector(`[data-testid="external-block-${selectedId}"]`);
+    // `scrollIntoView` 在 jsdom 里不存在（单测环境没有布局），先探一下再做——与
+    // `ExternalBlockPreview.tsx` 同一个口径；任何缺少布局引擎的宿主都会走到这里。
+    if (element === null || typeof element.scrollIntoView !== "function") return;
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [selectedId]);
 
   /** 应用一次改字。`shiftBelow` 只在用户点「下移下方内容」时非 0。 */
   const apply = async (block: ExternalResumeBlock, text: string, shiftBelow = 0): Promise<void> => {
@@ -271,6 +292,18 @@ export function ExternalResumeEditTab({
         </div>
       </div>
       <div className="rf-ext-edit-blocks">
+        {locateFragment !== undefined &&
+        selected === null &&
+        blocks.blocks.length > 0 &&
+        matchBlockByFragment(blocks.blocks, locateFragment) === null ? (
+          <Alert
+            data-testid="external-locate-failed"
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title={t("externalEdit.suggestions.locateFailed")}
+          />
+        ) : null}
         {blocks.warnings.length > 0 ? (
           <Alert
             type="warning"

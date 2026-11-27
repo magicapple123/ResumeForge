@@ -36,12 +36,14 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from ..database import Base
 from .profile import utcnow
 
-# 历史版本的来源：上传 / 编辑 / 恢复到某个旧版本。
+# 历史版本的来源：上传 / 编辑 / 恢复到某个旧版本 / 机器识别。
 # `restore` 也**写新版本**而不是删历史：回溯链因此只增不减，谁在什么时候恢复了哪一版都留痕。
 SOURCE_UPLOAD = "upload"
 SOURCE_EDIT = "edit"
 SOURCE_RESTORE = "restore"
-REVISION_SOURCES = (SOURCE_UPLOAD, SOURCE_EDIT, SOURCE_RESTORE)
+# #31：扫描件 / 图片型简历经 OCR 或视觉模型识别出文字后写出的新版本。
+SOURCE_RECOGNIZE = "recognize"
+REVISION_SOURCES = (SOURCE_UPLOAD, SOURCE_EDIT, SOURCE_RESTORE, SOURCE_RECOGNIZE)
 
 
 class ExternalResume(Base):
@@ -122,6 +124,7 @@ class ExternalResumeRevision(Base):
 __all__ = [
     "REVISION_SOURCES",
     "SOURCE_EDIT",
+    "SOURCE_RECOGNIZE",
     "SOURCE_RESTORE",
     "SOURCE_UPLOAD",
     "ExternalResume",

@@ -104,6 +104,7 @@ $RequiredFiles = @(
     "backend/app/prompts/drill_contract.md",
     "backend/app/prompts/drill_evaluate.md",
     "backend/app/prompts/drill_review.md",
+    "backend/app/prompts/external_resume_suggestions.md",
     "backend/app/prompts/image_extraction_addendum.md",
     "backend/app/prompts/interview_analysis.md",
     "backend/app/prompts/interview_answer.md",

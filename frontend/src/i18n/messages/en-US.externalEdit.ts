@@ -11,6 +11,7 @@ const externalEdit = {
   // ── Tabs ───────────────────────────────────────────────────
   "externalEdit.tab.edit": "Edit",
   "externalEdit.tab.revisions": "Version history",
+  "externalEdit.tab.suggestions": "Suggestions",
 
   // ── Loading the edit units / capability probe ──────────────
   "externalEdit.blocksLoading": "Checking what can be edited in this file…",
@@ -110,11 +111,27 @@ const externalEdit = {
   "externalEdit.revisions.source.upload": "Upload",
   "externalEdit.revisions.source.edit": "Edit",
   "externalEdit.revisions.source.restore": "Restore",
+  "externalEdit.revisions.source.recognize": "Recognized",
   "externalEdit.revisions.source.unknown": "Other",
   "externalEdit.revisions.groupToday": "Today",
   "externalEdit.revisions.groupYesterday": "Yesterday",
   "externalEdit.revisions.groupEarlier": "Earlier",
   "externalEdit.revisions.unchangedRun": "{count} unchanged versions",
+
+  // ── #36: version summary and manual cleanup ──────────────
+  "externalEdit.revisions.summary": "{count} versions · {size} used",
+  "externalEdit.revisions.cleanup": "Clean up",
+  "externalEdit.revisions.cleanupSelected": "{count} selected",
+  "externalEdit.revisions.cleanupConfirmTitle": "Delete these old versions?",
+  "externalEdit.revisions.cleanupConfirmBody":
+    "Delete the {count} selected old versions. The current, original and referenced versions are kept.",
+  "externalEdit.revisions.cleanupOk": "Delete versions",
+  "externalEdit.revisions.cleanupDone": "Deleted {count} old versions",
+  "externalEdit.revisions.cleanupFailed": "Could not clean up old versions",
+  "externalEdit.revisions.blocked.current": "Current version cannot be deleted",
+  "externalEdit.revisions.blocked.original": "Original upload cannot be deleted",
+  "externalEdit.revisions.blocked.referenced": "Used by an application, cannot be deleted",
+  "externalEdit.revisions.refCount": "Referenced by {count} applications",
 
   // ── Detail modal (T10) ───────────────────────────────────
   "externalEdit.detail.hint":
@@ -215,6 +232,31 @@ const externalEdit = {
   "externalEdit.blockPreview.page": "Page {page}",
   "externalEdit.blockPreview.textFoot":
     "This format has no page geometry, so only this passage is outlined here.",
+
+  // ── Role-fit suggestions (#22: advice only, no auto rewrite) ─
+  "externalEdit.suggestions.loading": "Generating suggestions against the role…",
+  "externalEdit.suggestions.failed": "Could not generate suggestions",
+  "externalEdit.suggestions.empty": "No improvements to suggest for now",
+  "externalEdit.suggestions.goEdit": "Edit this",
+  "externalEdit.suggestions.locateFailed":
+    "Could not locate this passage in the current version; find it manually in the list on the left.",
+  "externalEdit.suggestions.priorityHigh": "High",
+  "externalEdit.suggestions.priorityMedium": "Medium",
+  "externalEdit.suggestions.priorityLow": "Low",
+
+  // ── Scanned / image resume text recognition (#31) ──────────
+  "externalEdit.recognize.action": "Recognize text",
+  "externalEdit.recognize.busy": "Recognizing text…",
+  "externalEdit.recognize.hint":
+    "Scanned files and images have no text layer; OCR or a vision model can extract the text, which you should check against the original.",
+  "externalEdit.recognize.disabledHint":
+    "No recognition model is configured yet. Set up a large model or the DeepSeek Key in Settings first.",
+  "externalEdit.recognize.settings": "Go to Settings",
+  "externalEdit.recognize.done":
+    "Recognized {chars} characters and saved a new version; check it against the original.",
+  "externalEdit.recognize.failed": "Text recognition failed",
+  "externalEdit.recognize.caution":
+    "Machine recognition, please verify: the text was extracted by OCR or a vision model and may contain errors or omissions. Check it against the original.",
 };
 
 export default externalEdit;

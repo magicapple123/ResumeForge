@@ -15,9 +15,10 @@
  * - 预览 / 对比 / 恢复收进行内操作（悬停显现、触屏常驻）；
  * - 连续的无变化版本折叠成一行「N 个无变化版本」。
  */
-import { Alert, Space, Tag, Typography } from "antd";
+import { Alert, App, Button, Space, Tag, Typography } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import {
+  cleanupExternalResumeRevisions,
   listExternalResumeRevisions,
   restoreExternalResumeRevision,
 } from "../../../api/externalResumes";
@@ -30,7 +31,7 @@ import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
-import { formatDateTime } from "../../../utils/format";
+import { formatBytes, formatDateTime } from "../../../utils/format";
 import { groupRevisionsByDate, foldUnchangedRuns } from "./revisionGroups";
 import { RevisionRow } from "./RevisionRow";
 import "./externalPreview.css";
@@ -75,6 +76,11 @@ export function ExternalResumeRevisions({
     initialRevisionId === undefined ? null : { kind: "preview", id: initialRevisionId },
   );
   const [refreshToken, setRefreshToken] = useState(0);
+  // #36：手动清理旧版本——勾选可删的历史版本，二次确认后只删版本行。
+  const [cleanupMode, setCleanupMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(new Set());
+  const [cleaning, setCleaning] = useState(false);
+  const { message, modal } = App.useApp();
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +126,53 @@ export function ExternalResumeRevisions({
     [resumeId, onRestored],
   );
 
+  const toggleRevision = useCallback((id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const enterCleanup = useCallback(() => {
+    setSelectedIds(new Set());
+    setCleanupMode(true);
+  }, []);
+
+  const exitCleanup = useCallback(() => {
+    setSelectedIds(new Set());
+    setCleanupMode(false);
+  }, []);
+
+  const confirmCleanup = () => {
+    const ids = [...selectedIds];
+    modal.confirm({
+      title: t("externalEdit.revisions.cleanupConfirmTitle"),
+      content: t("externalEdit.revisions.cleanupConfirmBody", { count: ids.length }),
+      okText: t("externalEdit.revisions.cleanupOk"),
+      cancelText: t("externalEdit.revisions.confirmCancel"),
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setCleaning(true);
+        setActionError("");
+        try {
+          await cleanupExternalResumeRevisions(resumeId, ids);
+          message.success(t("externalEdit.revisions.cleanupDone", { count: ids.length }));
+          exitCleanup();
+          setRefreshToken((value) => value + 1);
+        } catch (caught) {
+          setActionError(
+            caught instanceof Error ? caught.message : t("externalEdit.revisions.cleanupFailed"),
+          );
+          throw caught;
+        } finally {
+          setCleaning(false);
+        }
+      },
+    });
+  };
+
   if (loading && revisions === null)
     return <LoadingBlock tip={t("externalEdit.revisions.loading")} />;
   if (error) {
@@ -146,6 +199,13 @@ export function ExternalResumeRevisions({
   const currentItem = revisions.items.find((item) => item.current) ?? revisions.items[0];
   const history = revisions.items.filter((item) => item.id !== currentItem.id);
   const groups = groupRevisionsByDate(history);
+  const deletableCount = revisions.items.filter((item) => item.deletable !== false).length;
+
+  /** 清理模式下不折叠：每个旧版都要能单独勾选，折叠行会把可勾选项藏起来。 */
+  const runsFor = (items: ExternalResumeRevision[]) =>
+    cleanupMode
+      ? items.map((revision) => ({ kind: "single" as const, revisions: [revision] }))
+      : foldUnchangedRuns(items);
 
   /** 打开行下面板：一次只开一个；点同一行的同一个按钮 = 收起。 */
   const togglePane = (kind: "preview" | "compare", id: number) => {
@@ -191,6 +251,45 @@ export function ExternalResumeRevisions({
         />
       ) : null}
 
+      {/* #36 汇总行：总版数 + 去重占用；右侧进 / 出清理模式。 */}
+      <Space
+        size={8}
+        wrap
+        align="center"
+        style={{ width: "100%", justifyContent: "space-between" }}
+      >
+        <Typography.Text type="secondary" data-testid="external-revisions-summary">
+          {t("externalEdit.revisions.summary", {
+            count: revisions.total,
+            size: formatBytes(revisions.total_bytes ?? 0),
+          })}
+        </Typography.Text>
+        {cleanupMode ? (
+          <Space size={8}>
+            <Typography.Text type="secondary">
+              {t("externalEdit.revisions.cleanupSelected", { count: selectedIds.size })}
+            </Typography.Text>
+            <Button onClick={exitCleanup} disabled={cleaning}>
+              {t("externalEdit.revisions.confirmCancel")}
+            </Button>
+            <Button
+              danger
+              type="primary"
+              loading={cleaning}
+              disabled={selectedIds.size === 0}
+              onClick={confirmCleanup}
+              data-testid="external-cleanup-confirm"
+            >
+              {t("externalEdit.revisions.cleanupOk")}
+            </Button>
+          </Space>
+        ) : deletableCount > 0 ? (
+          <Button onClick={enterCleanup} data-testid="external-cleanup-enter">
+            {t("externalEdit.revisions.cleanup")}
+          </Button>
+        ) : null}
+      </Space>
+
       {/* 当前版本横幅：与历史列表分开，首屏一眼看出最新是哪一版。 */}
       <div className="rf-ext-current-banner" data-testid="external-revision-current">
         <Space size={8} wrap align="center">
@@ -207,7 +306,7 @@ export function ExternalResumeRevisions({
           <Typography.Text type="secondary" className="rf-ext-revision-group-label">
             {group.dateLabel ? `${t(group.labelKey)} · ${group.dateLabel}` : t(group.labelKey)}
           </Typography.Text>
-          {foldUnchangedRuns(group.items).map((run) =>
+          {runsFor(group.items).map((run) =>
             run.kind === "fold" ? (
               <div
                 key={`fold-${run.revisions[0].id}`}
@@ -236,6 +335,9 @@ export function ExternalResumeRevisions({
                 onCompare={() => togglePane("compare", run.revisions[0].id)}
                 onRestoreRequest={() => restoreRequest(run.revisions[0])}
                 onRestoreConfirm={() => void restore(run.revisions[0])}
+                selectable={cleanupMode}
+                checked={selectedIds.has(run.revisions[0].id)}
+                onToggle={() => toggleRevision(run.revisions[0].id)}
               />
             ),
           )}
