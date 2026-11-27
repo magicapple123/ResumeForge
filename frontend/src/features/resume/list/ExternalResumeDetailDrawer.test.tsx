@@ -215,13 +215,13 @@ describe("ExternalResumeDetailDrawer", () => {
     expect(await screen.findByTestId("external-block-p1b0")).toBeInTheDocument();
   });
 
-  it("「历史版本」页签：列出当前版本并标出来，当前版本的「预览」禁用", async () => {
+  it("「历史版本」页签：当前版本进横幅并标出来，历史行不重复列出", async () => {
     renderDrawer(7, "revisions");
 
-    expect(await screen.findByTestId("external-revision-5")).toHaveTextContent(
+    expect(await screen.findByTestId("external-revision-current")).toHaveTextContent(
       t("externalEdit.revisions.current"),
     );
-    expect(screen.getByTestId("external-preview-5")).toBeDisabled();
+    expect(screen.queryByTestId("external-revision-5")).toBeNull();
     expect(apiMocks.listExternalResumeRevisions).toHaveBeenCalledWith(7);
   });
 
@@ -344,6 +344,22 @@ describe("ExternalResumeDetailDrawer", () => {
     expect(await screen.findByTestId("external-text-preview")).toHaveTextContent("第一行");
     expect(screen.queryByText(t("resumesPage.external.originalUnsupported"))).toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("TXT 原件看历史版本：显示那一版的正文，不是当前版本", async () => {
+    apiMocks.getExternalResume.mockResolvedValue({
+      ...RECORD,
+      name: "resume.txt",
+      mime: "text/plain",
+      text: "current text",
+    });
+    renderDrawer(7, "original", undefined, 5);
+
+    // #29：TXT/MD 没有"原件字节"可画，正文必须按 revision 去取那一版自己的。
+    await waitFor(() => {
+      expect(apiMocks.getExternalResumeRevisionText).toHaveBeenCalledWith(7, 5);
+    });
+    expect(await screen.findByTestId("external-text-preview")).toHaveTextContent("Zhang San Past");
   });
 
   it("旧版 .doc：给「另存为 .docx」的引导 + 下载入口", async () => {

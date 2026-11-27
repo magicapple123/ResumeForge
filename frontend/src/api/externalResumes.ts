@@ -307,11 +307,18 @@ export interface ExternalResumeRestoreResult {
 /**
  * 读这份外部简历能改哪些块 / 段落。
  *
+ * 给 `revisionId` 时读**那一版**的文件（DOCX 原件在看历史版本时用它还原那一版段落）；
+ * 不给就是当前版本。历史版本不属于这份简历时后端按 404 处理。
+ *
  * 能力探测失败（扫描件 / 转曲 / 加密 / 表单 / 旋转页 / 不支持的后缀）一律 422，
  * `detail` 是面向用户的完整句子；界面直接展示并引导下载后本地改。
  */
-export function getExternalResumeBlocks(id: number): Promise<ExternalResumeBlocks> {
-  return request(`/external-resumes/${id}/blocks`, { budget: "task" });
+export function getExternalResumeBlocks(
+  id: number,
+  revisionId?: number,
+): Promise<ExternalResumeBlocks> {
+  const query = revisionId == null ? "" : `?revision_id=${revisionId}`;
+  return request(`/external-resumes/${id}/blocks${query}`, { budget: "task" });
 }
 
 /**

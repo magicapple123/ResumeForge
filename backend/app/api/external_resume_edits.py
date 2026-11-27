@@ -21,7 +21,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -42,18 +42,30 @@ router = APIRouter(prefix="/api/external-resumes", tags=["external-resumes"])
 
 
 @router.get("/{resume_id}/blocks", response_model=ExternalResumeBlocksOut)
-def read_external_resume_blocks(resume_id: int, db: Session = Depends(get_db)):
+def read_external_resume_blocks(
+    resume_id: int,
+    revision_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
     """编辑视图：这份文件能改哪些块 / 段落。
+
+    ``revision_id`` 可选：给历史版本时读**那一版**的文件（DOCX 原件的"看这一版"
+    走的就是这条路），不给就是当前版本。版本查找复用 ``versions.get_revision``，
+    别的简历的版本一律当不存在（404）。
 
     能力探测失败（扫描件 / 转曲 / 加密 / 表单 / 旋转页 / 不支持的后缀）一律 422，
     ``detail`` 是面向用户的完整句子（含原因码），前端直接展示并引导下载。
     """
     row = get_or_404(db, resume_id)
-    name, _mime = file_meta(db, row.file_id)
+    file_id = int(row.file_id)
+    if revision_id is not None:
+        revision = versions.get_revision(db, row, revision_id)
+        if revision is None:
+            raise HTTPException(status_code=404, detail="这一版历史版本不存在")
+        file_id = int(revision.file_id)
+    name, _mime = file_meta(db, file_id)
     try:
-        document = edit_service.list_blocks(
-            name, versions.path_of_file(db, row.file_id).read_bytes()
-        )
+        document = edit_service.list_blocks(name, versions.path_of_file(db, file_id).read_bytes())
     except versions.RevisionFileMissing as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (PdfEditError, ValueError) as exc:

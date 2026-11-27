@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * 外部简历列表行的动作项构造（#23 / T28）。
+ *
+ * 从 `ExternalResumeFileTable.tsx` 抽出：表格主文件只保留 `<Table>` 装配与列定义，
+ * 单条动作全集（行尾「⋯」与整行右键共用一份）在这里按记录 + 回调拼出来。
+ */
+import { Button, Tag, Tooltip } from "antd";
+import type { ExternalResumeItem } from "../../api/externalResumes";
+import type { RowActionItem, RowMenuItem } from "../../components/common/RowActions";
+import { t } from "../../i18n";
+import { batchSelectAction } from "./resumeTableActions";
+
+/** 动作回调集合：表格把面板传下来的处理函数打包成一份依赖，传给构造器。 */
+export interface ExternalRowActionDeps {
+  onOpenText: (item: ExternalResumeItem) => void;
+  onOpenOriginal: (item: ExternalResumeItem) => void;
+  onOpenCheck: (item: ExternalResumeItem) => void;
+  onUseForInterview: (item: ExternalResumeItem) => void;
+  onDelete: (item: ExternalResumeItem) => void;
+  onToggleFavorite: (item: ExternalResumeItem) => void;
+  onRename: (item: ExternalResumeItem) => void;
+  enterSelecting: () => void;
+}
+
+/** 主操作：有文字看文本，没文字看原件（没有文字层时"查看文本"必然一片空白）。 */
+export function buildMainAction(
+  item: ExternalResumeItem,
+  deps: ExternalRowActionDeps,
+): RowActionItem {
+  return item.has_text
+    ? {
+        key: "text",
+        label: t("resumesPage.external.viewText"),
+        onClick: () => deps.onOpenText(item),
+      }
+    : {
+        key: "preview",
+        label: t("resumesPage.external.preview"),
+        onClick: () => deps.onOpenOriginal(item),
+      };
+}
+
+/** 单条动作全集：行尾「⋯」与整行右键共用这一份，两处不会漂。 */
+export function buildRowMenu(item: ExternalResumeItem, deps: ExternalRowActionDeps): RowMenuItem[] {
+  return [
+    buildMainAction(item, deps),
+    // 另一个查看入口也留在菜单里：想看原件的人不必先用"有没有文字"判断路径。
+    item.has_text
+      ? {
+          key: "preview",
+          label: t("resumesPage.external.preview"),
+          onClick: () => deps.onOpenOriginal(item),
+        }
+      : {
+          key: "text",
+          label: t("resumesPage.external.viewText"),
+          onClick: () => deps.onOpenText(item),
+        },
+    { key: "check", label: t("resumesPage.external.check"), onClick: () => deps.onOpenCheck(item) },
+    // 收藏（T28）：与文件名旁的星标同一个动作。菜单文字能说清这一次点下去会发生什么。
+    {
+      key: "favorite",
+      label: item.favorite
+        ? t("resumesPage.external.unfavorite")
+        : t("resumesPage.external.favorite"),
+      onClick: () => deps.onToggleFavorite(item),
+    },
+    // 重命名 / 关联岗位（#23）：入口进详情抽屉，动作条上的改名弹窗与岗位选择器在页签上方常驻。
+    {
+      key: "rename",
+      label: t("resumesPage.external.rename.action"),
+      onClick: () => deps.onRename(item),
+    },
+    {
+      key: "job",
+      label: t("resumesPage.external.associateJob"),
+      onClick: () => deps.onOpenOriginal(item),
+    },
+    // 多选入口：默认观感不变，点过之后才出现勾选列与批量条。
+    batchSelectAction(deps.enterSelecting),
+    { key: "divider-actions", type: "divider" },
+    {
+      key: "delete",
+      label: t("resumesPage.external.delete"),
+      danger: true,
+      // 软删、不弹确认：撤销入口在 Toast 上（见面板的 handleDelete）。
+      undo: true,
+      onClick: () => deps.onDelete(item),
+    },
+  ];
+}
+
+/** 平铺在行上的主操作：「查看/预览」+「用于面试」（没有文字时置灰并说明原因）。 */
+export function buildPrimaryActions(
+  item: ExternalResumeItem,
+  deps: ExternalRowActionDeps,
+): RowActionItem[] {
+  return [
+    buildMainAction(item, deps),
+    {
+      key: "interview",
+      label: t("resumesPage.external.useForInterview"),
+      disabled: !item.has_text,
+      // 置灰必须带说明：否则用户只看到一颗点不动的按钮，不知道要先有文字层。
+      tooltip: item.has_text ? undefined : t("resumesPage.external.noTextForInterview"),
+      onClick: () => deps.onUseForInterview(item),
+    },
+  ];
+}
+
+/** 岗位列渲染（#39b / #4）：空 id →「—」；标题空 → 纯文本 `#id` + 说明；正常 → Tag 套 link Button。 */
+export function jobCell(item: ExternalResumeItem, navigate: (path: string) => void) {
+  if (!item.job_id) return <span className="external-resume-empty">—</span>;
+  if (!item.job_title) {
+    return (
+      <Tooltip title={t("resumesPage.external.jobMissing")}>
+        <span className="external-resume-job-missing">#{item.job_id}</span>
+      </Tooltip>
+    );
+  }
+  return (
+    <Button
+      type="link"
+      className="table-text-link external-resume-job-link"
+      onClick={() => navigate(`/jobs?job_id=${item.job_id}`)}
+    >
+      <Tag color="blue" className="external-resume-job">
+        {item.job_title}
+      </Tag>
+    </Button>
+  );
+}

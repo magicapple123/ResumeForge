@@ -67,7 +67,11 @@ describe("ExternalResumeUploadModal", () => {
   it("选到不支持的格式：当场拒绝，不发请求", async () => {
     const { onSubmit } = renderModal();
 
-    chooseFile(new File(["GIF89a"], "resume.png", { type: "image/png" }));
+    chooseFile(
+      new File(["xlsx-bytes"], "resume.xlsx", {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }),
+    );
 
     expect(
       await screen.findByText(t("resumesPage.external.uploadUnsupported")),

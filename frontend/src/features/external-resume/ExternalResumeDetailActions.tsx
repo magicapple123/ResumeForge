@@ -32,7 +32,7 @@
  * （`revisionId` 由抽屉传下来），所以"看哪一版就能导出哪一版"。
  */
 import { DownloadOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
-import { Button, Input, Modal, Space, Typography } from "antd";
+import { Button, Input, Modal, Select, Space, Typography } from "antd";
 import { useCallback, useState } from "react";
 import {
   externalResumeFileUrl,
@@ -41,6 +41,7 @@ import {
   updateExternalResume,
 } from "../../api/externalResumes";
 import type { ExternalResumeDetail } from "../../api/externalResumes";
+import { useJobSearchSelect } from "../../hooks/remoteSearchOptions";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
@@ -50,6 +51,8 @@ import "./externalResumeActions.css";
 export const MAX_EXTERNAL_NAME_CHARS = 256;
 /** 备注上限（与后端 `MAX_EXTERNAL_NOTE_CHARS` 一致）。 */
 export const MAX_EXTERNAL_NOTE_CHARS = 2000;
+/** 文件名禁止字符（与后端 `INVALID_NAME_CHARS` 同判据）。 */
+const INVALID_NAME_CHARS = /[/\\:*?"<>|]/;
 
 export interface ExternalResumeDetailActionsProps {
   record: ExternalResumeDetail;
@@ -79,6 +82,17 @@ export function ExternalResumeDetailActions({
   const [renameDraft, setRenameDraft] = useState("");
   const [renameError, setRenameError] = useState("");
   const [renameBusy, setRenameBusy] = useState(false);
+  const jobSelect = useJobSearchSelect();
+
+  /** 关联岗位（#23）：选岗位即 PATCH；清空 = 取消关联。失败回滚到详情缓存。 */
+  const changeJob = useCallback(
+    (value: number | undefined) => {
+      void updateExternalResume(record.id, { job_id: value ?? null })
+        .then((updated) => onRecordChange(updated))
+        .catch(() => toast.error(t("resumesPage.external.jobLinkFailed")));
+    },
+    [record.id, onRecordChange, toast],
+  );
 
   const toggleFavorite = useCallback(() => {
     setFavoriteBusy(true);
@@ -118,6 +132,10 @@ export function ExternalResumeDetailActions({
       setRenameError(t("resumesPage.external.rename.empty"));
       return;
     }
+    if (INVALID_NAME_CHARS.test(next)) {
+      setRenameError(t("resumesPage.external.rename.invalidChars"));
+      return;
+    }
     if (next.length > MAX_EXTERNAL_NAME_CHARS) {
       setRenameError(t("resumesPage.external.rename.tooLong", { max: MAX_EXTERNAL_NAME_CHARS }));
       return;
@@ -152,6 +170,15 @@ export function ExternalResumeDetailActions({
         <Button size="small" data-testid="external-rename-open" onClick={openRename}>
           {t("resumesPage.external.rename.action")}
         </Button>
+        <Select
+          allowClear
+          className="external-resume-job-select"
+          style={{ minWidth: 180 }}
+          value={record.job_id ?? undefined}
+          placeholder={t("resumesPage.external.uploadJobPlaceholder")}
+          onChange={changeJob}
+          {...jobSelect.selectProps}
+        />
         {/* 导出原件：同一个 `/file` 端点，只是 `download=true`（attachment + 原始文件名）。 */}
         <Button
           size="small"

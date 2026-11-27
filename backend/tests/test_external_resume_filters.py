@@ -48,6 +48,15 @@ def test_search_matches_name_job_title_and_company(client, records, keyword):
     assert {row["id"] for row in body["items"]} == {row["id"] for row in expected}
 
 
+def test_keyword_matches_extracted_body_text(client, records):
+    """#32：关键词命中提取后的正文，而不只搜文件名 / 岗位。"""
+    _, rows = records
+    body = client.get("/api/external-resumes", params={"keyword": "Real resume body"})
+    assert body.status_code == 200
+    assert body.json()["total"] == len(rows)
+    assert {row["id"] for row in body.json()["items"]} == {row["id"] for row in rows}
+
+
 def test_job_filter_combines_with_keyword_and_leaves_unbound_rows_visible(client, records):
     jobs, rows = records
     body = client.get("/api/external-resumes", params={"job_id": jobs[0].id}).json()

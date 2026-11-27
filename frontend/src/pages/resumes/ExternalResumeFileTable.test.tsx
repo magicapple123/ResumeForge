@@ -214,7 +214,7 @@ describe("ExternalResumeFileTable · 收藏与备注（T28）", () => {
     const onToggleFavorite = vi.fn();
     renderTable(table({ onToggleFavorite }));
 
-    fireEvent.click(star(t("resumesPage.external.favorite")));
+    fireEvent.click(star(t("resumes.list.favoriteAdd")));
 
     expect(onToggleFavorite).toHaveBeenCalledTimes(1);
     expect(onToggleFavorite.mock.calls[0][0].id).toBe(1);
@@ -223,7 +223,7 @@ describe("ExternalResumeFileTable · 收藏与备注（T28）", () => {
   it("已收藏的行：星标的无障碍名是「取消收藏」，且 aria-pressed 为真", () => {
     renderTable(table({ items: [item({ favorite: true })] }));
 
-    const button = star(t("resumesPage.external.unfavorite"));
+    const button = star(t("resumes.list.favoriteRemove"));
     expect(button.getAttribute("aria-pressed")).toBe("true");
   });
 

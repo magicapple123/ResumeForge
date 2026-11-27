@@ -111,6 +111,10 @@ const externalEdit = {
   "externalEdit.revisions.source.edit": "Edit",
   "externalEdit.revisions.source.restore": "Restore",
   "externalEdit.revisions.source.unknown": "Other",
+  "externalEdit.revisions.groupToday": "Today",
+  "externalEdit.revisions.groupYesterday": "Yesterday",
+  "externalEdit.revisions.groupEarlier": "Earlier",
+  "externalEdit.revisions.unchangedRun": "{count} unchanged versions",
 
   // ── Detail modal (T10) ───────────────────────────────────
   "externalEdit.detail.hint":
@@ -202,6 +206,9 @@ const externalEdit = {
   "externalEdit.versionView.textLoading": "Loading the text of this version…",
   "externalEdit.versionView.textFailed": "Could not load the text of this version",
   "externalEdit.versionView.noText": "This version has no extracted text.",
+  // Edit tab while viewing a past version: edits always land on the current one.
+  "externalEdit.editCurrentVersionHint":
+    "You are viewing a past version. Edits here apply to the current version; that version stays unchanged.",
 
   // ── Edit page: original column (T11) ──────────────────────
   "externalEdit.blockPreview.title": "Original (current passage)",

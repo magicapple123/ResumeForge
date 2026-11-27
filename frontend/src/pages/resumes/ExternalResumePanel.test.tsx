@@ -392,13 +392,14 @@ describe("ExternalResumePanel · 关联岗位可点（#4）", () => {
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
-  it("岗位名为空但 id 有值：文案回落 #id，仍可点", async () => {
+  it("岗位名为空但 id 有值：纯文本 #id + 已删除提示，不再给死链（#39b）", async () => {
     oneItem({ job_id: 9, job_title: "" });
     renderPanel();
 
-    fireEvent.click(await screen.findByRole("button", { name: "#9" }));
-
-    expect(navigateMock).toHaveBeenCalledWith("/jobs?job_id=9");
+    await screen.findByText("external-a.txt");
+    expect(screen.getByText("#9")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "#9" })).toBeNull();
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 });
 

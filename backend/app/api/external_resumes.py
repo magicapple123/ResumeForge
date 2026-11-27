@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """外部简历接口（前缀 `/api/external-resumes`，清单 `21.4–21.5）。
 
-**只读快照的边界要在接口层就能看出来**：这里没有"编辑正文 / 导出 / 版式 / 制作台"
-任何入口，只有上传、列表、详情、改名与关联岗位、原件、软删、文本检查。外部简历的 id
-永远进不了 `/api/resumes/*`（两张表 id 空间独立，服务层没有任何交叉访问）。
+**边界在接口层就能看出来**：这里有上传、列表、详情、改名与关联岗位、原件、软删、文本检查；
+在线改字 / 历史版本在 `external_resume_edits.py`。外部简历的 id 永远进不了
+`/api/resumes/*`（两张表 id 空间独立，服务层没有任何交叉访问）。
 
 错误形状与其它回收站/材料接口一致：404 = 不存在或已删除（含回收站），422 = 参数或
 文件内容有问题（原因直接可读），413 = 文件超出 10 MB。
@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -258,10 +259,15 @@ def read_external_resume_file(
     except versions.RevisionFileMissing as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     user_file = db.get(UserFile, file_id)
+    # 导出文件名（#23）：展示名 + 原扩展名。扩展名取自上传原件，展示名是用户起的 `name`；
+    # 两者拼起来既保留用户改的名字，又不让浏览器猜错格式。
+    original = (user_file.original_name if user_file is not None else "") or path.name
+    ext = Path(original).suffix
+    download_name = f"{row.name}{ext}"
     return FileResponse(
         path,
         media_type=(user_file.mime if user_file is not None else "") or "application/octet-stream",
-        filename=(user_file.original_name if user_file is not None else "") or path.name,
+        filename=download_name,
         content_disposition_type="attachment" if download else "inline",
     )
 

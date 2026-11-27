@@ -127,6 +127,14 @@ def persist_edit(
     mime: str,
 ) -> tuple[ExternalResumeRevision, list[str]]:
     """把编辑产物写成新版本并刷新正文，返回（新版本, 提取警告）。"""
+    text, warnings = _extract(original_name or row.name, content)
+    # #17 防御：旧版本有正文、新产物却提取不出任何文字，说明解析链路出了问题。
+    # 这时绝不写 0 字新版本——在落盘 / 改 `file_id` / 追加版本之前就抛出去，
+    # 原件、历史版本与当前记录都保持原样；接口层把 `ValueError` 映射成 422。
+    if (row.text_chars or 0) > 0 and not text.strip():
+        raise ValueError(
+            "编辑后的文件没有提取到文字，原件与历史版本均未修改；请重试，或下载原件用本地工具修改"
+        )
     save_from_bytes(
         db,
         content,
@@ -140,7 +148,6 @@ def persist_edit(
     if user_file is None:
         raise ValueError("编辑后的文件保存失败，请重试")
 
-    text, warnings = _extract(original_name or row.name, content)
     revision = _apply_version(db, row, file_id=user_file.id, source=SOURCE_EDIT, text=text)
     db.commit()
     db.refresh(row)
