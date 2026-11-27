@@ -9,6 +9,8 @@ import type { MessageKey } from "../../i18n";
 export const SNAPSHOT_PARAM = "snapshot";
 /** AI 开关也一起记住：重放预览时要用同一个值，否则"读的时候开了 AI、回来却重算成规则版"。 */
 export const AI_PARAM = "ai";
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = [SNAPSHOT_PARAM, AI_PARAM];
 export const WEB_FORM_STATUS_POLL_INTERVAL_MS = 600;
 
 /**

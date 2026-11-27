@@ -32,6 +32,9 @@ import { useLocale } from "../i18n/i18nContext";
 import ProfilePageNotices from "./ProfilePageNotices";
 import ProfilePageOverlays from "./ProfilePageOverlays";
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["section", "entry"];
+
 export default function ProfilePage() {
   const locale = useLocale();
   const { message } = App.useApp();

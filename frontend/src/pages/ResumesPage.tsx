@@ -38,6 +38,9 @@ import BatchConfigModal from "../features/batch/BatchConfigModal";
 import ResumeFilterBar from "./resumes/ResumeFilterBar";
 import { useResumesPageView } from "./resumes/useResumesPageView";
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["resume_id"];
+
 export default function ResumesPage() {
   useLocale();
   const navigate = useNavigate();

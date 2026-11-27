@@ -55,6 +55,9 @@ const SUBTITLE_KEYS: Record<string, MessageKey> = {
   review: "interview.page.subtitle.review",
 };
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["job_id"];
+
 export default function InterviewPage() {
   useLocale();
   const { message, modal } = App.useApp();

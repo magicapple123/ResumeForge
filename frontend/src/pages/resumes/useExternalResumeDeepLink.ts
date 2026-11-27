@@ -37,6 +37,9 @@ import { decodeResumeRef } from "../../types/resumeRef";
 /** URL 参数名（与 T13 的 `reminderResumeLink.ts` 逐字一致，不要另起一个）。 */
 export const EXTERNAL_RESUME_PARAM = "resume";
 
+/** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = [EXTERNAL_RESUME_PARAM];
+
 /**
  * 把参数解析成外部简历 id；不合法一律 `null`。
  *
