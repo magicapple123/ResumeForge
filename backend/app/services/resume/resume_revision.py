@@ -30,10 +30,12 @@ from ...schemas.resume import ResumeContent
 from ..llm.base import BaseLLMProvider, LLMError
 from .document_identity import ENTRY_FIELDS, restore_entry_identity
 from .resume_content import coerce_resume, extract_json, resume_has_content
+from .resume_prompt_budget import RESUME_PROMPT_CHARS_FLOOR
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent.parent / "prompts"
 MAX_INSTRUCTION_CHARS = 2_000
-MAX_RESUME_CHARS = 12_000
+# 旧名保留给既有调用方与测试；预算常量的唯一来源是 ``resume_prompt_budget``。
+MAX_RESUME_CHARS = RESUME_PROMPT_CHARS_FLOOR
 
 # 模型不可见、由代码强制回填的字段：身份与联系方式。与 resume_suggestions 的
 # 提示词排除名单一致——模型侧永远拿不到这些值，泄露与篡改都无从谈起。
@@ -120,11 +122,11 @@ def has_extended_sections(resume: ResumeContent) -> bool:
     )
 
 
-def _resume_prompt_json(resume: ResumeContent) -> str:
+def _resume_prompt_json(resume: ResumeContent, max_chars: int = MAX_RESUME_CHARS) -> str:
     """去掉身份字段后的完整简历 JSON（修订需要全文，不做建议生成那种压缩）。"""
     data = resume.model_dump(exclude=set(_IDENTITY_FIELDS))
     serialized = json.dumps(data, ensure_ascii=False)
-    if len(serialized) > MAX_RESUME_CHARS:
+    if len(serialized) > max_chars:
         # 修订以"保留原文"为第一原则，简历超出预算时只能如实拒绝：
         # 截断再回填会把"逐字保留"变成谎言。
         raise ValueError("简历内容过长，无法在安全预算内完成修订")
@@ -138,12 +140,14 @@ async def revise_resume(
     instructions: str,
     *,
     career_context_block: str = "",
+    max_chars: int | None = None,
 ) -> ResumeContent | dict:
     """按用户指令修订简历；``instructions`` 为空表示整体重新生成。
 
     返回修订后的完整内容：身份字段取自原简历，其余来自模型输出（解析失败抛
     :class:`LLMError` 或 ``ValueError``，由 API 层转成用户可读的提示）。
     """
+    effective_max_chars = max_chars or MAX_RESUME_CHARS
     if isinstance(resume, dict):
         from .document_revision import revise_document
 
@@ -153,7 +157,7 @@ async def revise_resume(
             job,
             instructions,
             career_context_block=career_context_block,
-            max_chars=MAX_RESUME_CHARS,
+            max_chars=effective_max_chars,
         )
     trimmed = instructions.strip()[:MAX_INSTRUCTION_CHARS]
     full_regenerate = not instructions.strip()
@@ -163,7 +167,7 @@ async def revise_resume(
             job=job,
             job_title=job.title if job else "",
             company=(job.company or "-") if job else "",
-            resume_json=_resume_prompt_json(resume),
+            resume_json=_resume_prompt_json(resume, effective_max_chars),
             locked_entries=locked_entry_locators(resume),
             has_extended_sections=has_extended_sections(resume),
             # A5：按职业场景派生变体时注入受限表达指南；缺省空串时模板整块不渲染，

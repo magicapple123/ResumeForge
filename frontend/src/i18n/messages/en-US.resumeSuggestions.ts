@@ -41,6 +41,13 @@ const resumeSuggestions = {
 
   "resumeSuggestions.empty":
     "This resume already matches the job requirements well; nothing has to change",
+
+  "resumeSuggestions.budget.overLimitTitle":
+    "This resume exceeds the adoption limit for the current model",
+  "resumeSuggestions.budget.overLimitBody":
+    "The resume is {chars} characters against a limit of {limit}; the largest section is {section}. Trim the resume or switch to a model with a larger context window before applying.",
+  "resumeSuggestions.budget.adoptDisabledTooltip":
+    "The resume exceeds the current model limit; suggestions cannot be applied yet",
 } as const;
 
 export default resumeSuggestions;

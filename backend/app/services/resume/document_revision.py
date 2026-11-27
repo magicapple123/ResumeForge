@@ -11,6 +11,7 @@ from ..llm.base import BaseLLMProvider, LLMError
 from .document_paths import item_value, resolve_document_path, write_document_value
 from .document_view import header_items, iter_entries
 from .resume_content import extract_json
+from .resume_prompt_budget import RESUME_PROMPT_CHARS_FLOOR
 
 
 def editable_document_values(document: dict) -> list[dict]:
@@ -238,7 +239,7 @@ async def revise_document(
     instructions: str,
     *,
     career_context_block: str = "",
-    max_chars: int = 12_000,
+    max_chars: int = RESUME_PROMPT_CHARS_FLOOR,
 ) -> dict:
     values = editable_document_values(document)
     serialized = json.dumps(values, ensure_ascii=False, separators=(",", ":"))

@@ -156,6 +156,34 @@ def test_resume_suggestions_use_saved_resume_and_job(monkeypatch, client, db_ses
     assert "简历项目" in provider.messages[0][1]["content"]
 
 
+def test_resume_prompt_budget_clamps_floor_and_ceiling():
+    from app.services.resume.resume_prompt_budget import derive_resume_prompt_chars
+
+    # 小窗口触保底：12_000 // 4 = 3_000，抬到保底 12_000。
+    assert derive_resume_prompt_chars(12_000) == 12_000
+    # 中档窗口按四分之一推导：128_000 // 4 = 32_000，不触区间边界。
+    assert derive_resume_prompt_chars(128_000) == 32_000
+    # 大窗口触封顶：1M // 4 = 250_000，压到 60_000。
+    assert derive_resume_prompt_chars(1_000_000) == 60_000
+
+
+def test_suggestions_endpoint_reports_budget_fields(monkeypatch, client, db_session):
+    job, record = _create_job_and_resume(db_session)
+    provider = SuggestionProvider()
+    monkeypatch.setattr("app.api.resumes.get_llm_config", lambda _db: provider.config)
+    monkeypatch.setattr("app.api.resumes.create_provider", lambda _config: provider)
+
+    response = client.post(f"/api/resumes/{record.id}/suggestions")
+
+    assert response.status_code == 200
+    body = response.json()
+    # fake-model 未命中参考表，回落保守窗口 128_000 → 上限 32_000。
+    assert body["limit"] == 32_000
+    assert body["chars"] >= 0
+    assert body["can_adopt"] is True
+    assert isinstance(body["top_section"], str)
+
+
 def test_resume_suggestions_reject_unrelated_record(client, db_session):
     record = ResumeRecord(
         title="未关联简历",

@@ -18,9 +18,11 @@ from ..profile.profile_relevance import (
     build_profile_prompt_data,
     serialize_profile_prompt_data,
 )
+from .resume_prompt_budget import RESUME_PROMPT_CHARS_FLOOR
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent.parent / "prompts"
-MAX_RESUME_CHARS = 12_000
+# 旧名保留给既有调用方与测试；预算常量的唯一来源是 ``resume_prompt_budget``。
+MAX_RESUME_CHARS = RESUME_PROMPT_CHARS_FLOOR
 MAX_PROFILE_CHARS = 24_000
 MAX_JD_CHARS = 6_000
 MAX_SUGGESTIONS = 8
@@ -230,6 +232,47 @@ def serialize_resume_prompt_data(
     return serialized
 
 
+def measure_resume_prompt_budget(
+    resume: ResumeContent | dict, limit: int
+) -> dict[str, object]:
+    """测量简历正文占提示词的字符数与占用最多的栏目。
+
+    ``chars`` 是**未压缩**的自然序列化长度——压缩后必然 ≤ 预算，测不出超限；
+    ``top_section`` 返回栏目协议键（``experience`` / ``projects`` …），显示名由前端
+    按栏目映射翻译，不在这里写中文。
+    """
+    if isinstance(resume, dict):
+        from .document_revision import editable_document_values
+
+        values = editable_document_values(resume)
+        serialized = json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+        section_sizes: dict[str, int] = {}
+        for value in values:
+            section = str(value.get("path", "")).split(".", 1)[0]
+            section_sizes[section] = section_sizes.get(section, 0) + len(
+                json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+            )
+        top_section = max(section_sizes, key=section_sizes.get, default="")
+        chars = len(serialized)
+    else:
+        data = _resume_prompt_data(resume)
+        serialized = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        section_sizes = {
+            section: len(
+                json.dumps(data.get(section) or [], ensure_ascii=False, separators=(",", ":"))
+            )
+            for section in _RESUME_SECTION_FIELDS
+        }
+        top_section = max(section_sizes, key=section_sizes.get, default="")
+        chars = len(serialized)
+    return {
+        "chars": chars,
+        "limit": int(limit),
+        "can_adopt": chars <= limit,
+        "top_section": top_section,
+    }
+
+
 def _protect_existing_project_facts(
     suggestions: list[ResumeSuggestion], profile: ProfileOut
 ) -> list[ResumeSuggestion]:
@@ -260,9 +303,11 @@ async def generate_suggestions(
     resume: ResumeContent | dict,
     job: JobOut,
     profile: ProfileOut,
+    *,
+    max_chars: int = MAX_RESUME_CHARS,
 ) -> list[ResumeSuggestion]:
     """调用一次非流式模型，生成仅基于已有事实的岗位适配建议。"""
-    resume_json = serialize_resume_prompt_data(resume)
+    resume_json = serialize_resume_prompt_data(resume, max_chars=max_chars)
     profile_data = build_llm_profile_prompt_data(build_profile_prompt_data(profile))
     profile_json = serialize_profile_prompt_data(profile_data, MAX_PROFILE_CHARS)
     prompt = (

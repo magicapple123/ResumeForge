@@ -74,6 +74,14 @@ const resumeSuggestions = {
 
   /** 一条建议都没有时的空态。 */
   "resumeSuggestions.empty": "当前简历与岗位要求匹配度较好，暂未发现必须修改项",
+
+  /** #20：超出当前模型建议采纳上限的红条标题。 */
+  "resumeSuggestions.budget.overLimitTitle": "简历超出当前模型的建议采纳上限",
+  /** #20：红条正文：{chars} 正文字数、{limit} 上限、{section} 占用最多的栏目。 */
+  "resumeSuggestions.budget.overLimitBody":
+    "正文 {chars} 字，上限 {limit} 字；占用最多的栏目：{section}。请精简简历或更换上下文窗口更大的模型后再采纳。",
+  /** #20：超限后采纳按钮的悬停提示。 */
+  "resumeSuggestions.budget.adoptDisabledTooltip": "简历超出当前模型上限，暂不能采纳建议",
 } as const;
 
 export default resumeSuggestions;
