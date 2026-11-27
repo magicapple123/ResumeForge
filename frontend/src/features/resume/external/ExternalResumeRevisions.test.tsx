@@ -297,4 +297,23 @@ describe("revisionGroups 纯函数", () => {
     expect(groups.map((group) => group.key)).toEqual(["today", "yesterday", "earlier:2026-01-01"]);
     expect(groups[0].items.map((item) => item.id)).toEqual([1]);
   });
+
+  // #13 L1：体检标记是提示，不是判定——只在被怀疑的那一行出标签。
+  it("可疑版本行出「可能已损坏」，其它行不出", async () => {
+    apiMocks.listExternalResumeRevisions.mockResolvedValue({
+      resume_id: 7,
+      total: 3,
+      items: [
+        REVISIONS.items[0],
+        { ...REVISIONS.items[1], suspicious: true },
+        { ...REVISIONS.items[2], suspicious: false },
+      ],
+    });
+
+    renderTab();
+    expect(await screen.findByTestId("external-revision-suspicious-21")).toHaveTextContent(
+      t("externalEdit.revisions.suspicious"),
+    );
+    expect(screen.queryByTestId("external-revision-suspicious-11")).toBeNull();
+  });
 });

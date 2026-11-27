@@ -13,7 +13,7 @@
  * 外部简历就是这样），此时不许说"原件不受影响"、也不给重试与下载（两个都不可能成功）；
  * 非 404 的临时错误才保留"重试"与"原件不受影响"。两个分支各有用例钉住文案 key。
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/client";
 import type { ExternalResumeBlocks, ExternalResumeDetail } from "../../../api/externalResumes";
@@ -357,5 +357,73 @@ describe("ExternalResumeEditTab", () => {
     });
     expect(await screen.findByTestId("external-panel-empty")).toBeInTheDocument();
     expect(screen.queryByTestId("external-text-input")).toBeNull();
+  });
+
+  // #13 L2：块清单体检不通过时不装作正常，给一条能直接去恢复的提示。
+  it("块清单体检不通过（#13 L2）：出「可能已损坏」并给「去历史版本」入口", async () => {
+    apiMocks.getExternalResumeBlocks.mockResolvedValue({
+      ...blocksWith("旧标题"),
+      health: { ok: false, single_char_ratio: 0.92, block_count: 917 },
+    });
+    const onGotoTab = vi.fn();
+
+    render(
+      <ExternalResumeEditTab
+        resumeId={7}
+        record={RECORD}
+        onRecordChange={vi.fn()}
+        onGotoTab={onGotoTab}
+      />,
+    );
+
+    const alert = await screen.findByTestId("external-health-damaged");
+    expect(alert).toHaveTextContent(t("externalEdit.health.damagedTitle"));
+    fireEvent.click(within(alert).getByRole("button", { name: t("externalEdit.health.restore") }));
+    expect(onGotoTab).toHaveBeenCalledWith("revisions");
+  });
+
+  it("块清单体检通过时不出这条提示（正常简历不被误报）", async () => {
+    apiMocks.getExternalResumeBlocks.mockResolvedValue({
+      ...blocksWith("旧标题"),
+      health: { ok: true, single_char_ratio: 0.04, block_count: 25 },
+    });
+
+    renderTab();
+    await screen.findByTestId("external-block-p1b0");
+    expect(screen.queryByTestId("external-health-damaged")).toBeNull();
+  });
+
+  // #13：超时 ≠ 失败——后端可能已经写完；界面必须重取块并引导去看历史版本。
+  it("改字超时（#13）：重取块清单，并提示去历史版本确认是否已生成新版本", async () => {
+    apiMocks.getExternalResumeBlocks
+      .mockResolvedValueOnce(blocksWith("旧标题"))
+      .mockResolvedValue(blocksWith("旧标题"));
+    apiMocks.editExternalResumeBlock.mockRejectedValue(
+      new ApiError("请求超时，请重试", undefined, { code: "timeout", retryable: false }),
+    );
+    const onGotoTab = vi.fn();
+
+    render(
+      <ExternalResumeEditTab
+        resumeId={7}
+        record={RECORD}
+        onRecordChange={vi.fn()}
+        onGotoTab={onGotoTab}
+      />,
+    );
+    fireEvent.click(await screen.findByTestId("external-block-p1b0"));
+    fireEvent.change(screen.getByTestId("external-text-input"), { target: { value: "新标题" } });
+    fireEvent.click(screen.getByTestId("external-apply"));
+
+    const alert = await screen.findByTestId("external-edit-timeout");
+    expect(alert).toHaveTextContent(t("externalEdit.timeout.title"));
+    // 超时之后必须重新读块清单：不能停在"界面说失败、数据已变"。
+    await waitFor(() => {
+      expect(apiMocks.getExternalResumeBlocks).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.click(
+      within(alert).getByRole("button", { name: t("externalEdit.timeout.openHistory") }),
+    );
+    expect(onGotoTab).toHaveBeenCalledWith("revisions");
   });
 });

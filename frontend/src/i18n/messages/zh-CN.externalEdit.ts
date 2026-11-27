@@ -63,6 +63,16 @@ const externalEdit = {
   "externalEdit.unchanged": "文字没有变化",
   "externalEdit.emptyText": "内容不能为空；要删掉这一段请用本地工具处理",
   "externalEdit.applyFailed": "这次没有改成",
+  // #13：超时 ≠ 失败——后端可能已经写完，只是响应没回来。
+  "externalEdit.timeout.title": "这次请求超时了",
+  "externalEdit.timeout.hint":
+    "服务端可能已经生成了新版本。请先到「历史版本」确认：如果多了一条，那一版就是这次的结果；如果没有，可以重试。",
+  "externalEdit.timeout.openHistory": "去历史版本",
+  // #13 读侧体检（L2）：块清单的单字块占比异常时提示，不阻止继续编辑。
+  "externalEdit.health.damagedTitle": "这一版可能已损坏",
+  "externalEdit.health.damagedHint":
+    "这版的文字被拆成了很多单字块，多半是一次失败的下移留下的。建议从「历史版本」恢复到上一版，再继续编辑。",
+  "externalEdit.health.restore": "去历史版本",
   "externalEdit.keepFormatHint":
     "PDF 只能覆盖式改字：字体用系统的中文字体（不是原字体），块内会按原宽度重新断行，页数与其它内容不动。",
   "externalEdit.overflow.title": "新文字比原来高，压到了下方内容",
@@ -102,6 +112,10 @@ const externalEdit = {
   "externalEdit.revisions.hasText": "有文字",
   "externalEdit.revisions.noText": "未提取到文字",
   "externalEdit.revisions.current": "当前版本",
+  // #13 L1：只读相邻版本的 text_chars 推断出来的提示，不是判定。
+  "externalEdit.revisions.suspicious": "可能已损坏",
+  "externalEdit.revisions.suspiciousHint":
+    "这一版比上一版多出很多字（或从有文字变成没文字），版面可能已被打散。建议看一眼对比再决定是否恢复上一版。",
   "externalEdit.revisions.sameFile": "内容同当前版本",
   "externalEdit.revisions.restore": "恢复此版本",
   "externalEdit.revisions.restoreFailed": "恢复失败",

@@ -58,7 +58,7 @@ export interface ExternalResumeEditTabProps {
   /** 这次改字产生了新版本：外层用它替换详情（不动别的 tab 的状态）。 */
   onRecordChange: (next: ExternalResumeDetail) => void;
   /** 成功条上的两个入口：切到「原件」/「文本」页签并看到新内容（由外层实现）。 */
-  onGotoTab?: (tab: "original" | "text") => void;
+  onGotoTab?: (tab: "original" | "text" | "revisions") => void;
   /**
    * 建议页签点「去修改」带来的原文片段：块清单到手后定位到对应块、选中并滚到可视区。
    * 定位不到不瞎选中（`matchBlockByFragment` 返回 `null`）。
@@ -132,6 +132,8 @@ export function ExternalResumeEditTab({
   const [applyError, setApplyError] = useState("");
   const [outcome, setOutcome] = useState<ExternalResumeEditOutcome | null>(null);
   const [success, setSuccess] = useState<ApplySuccess | null>(null);
+  /** 上一次改字**超时**（不是明确失败）：后端可能已经写成了新版本（#13）。 */
+  const [timedOut, setTimedOut] = useState(false);
   /** 每次「重试」+1：只服务于加载失败后的重取。改字成功后**不再**靠它刷新。 */
   const [refreshToken, setRefreshToken] = useState(0);
 
@@ -186,6 +188,7 @@ export function ExternalResumeEditTab({
   const apply = async (block: ExternalResumeBlock, text: string, shiftBelow = 0): Promise<void> => {
     setSubmitting(true);
     setApplyError("");
+    setTimedOut(false);
     try {
       const result = await editExternalResumeBlock(resumeId, {
         block_id: block.block_id,
@@ -215,7 +218,14 @@ export function ExternalResumeEditTab({
           // 版本号只是锦上添花：拿不到就沿用「已生成新版本」那句，不影响去哪看结果。
         });
     } catch (error: unknown) {
+      const isTimeout = error instanceof ApiError && error.code === "timeout";
       setApplyError(error instanceof Error ? error.message : t("externalEdit.applyFailed"));
+      if (isTimeout) {
+        // 超时 ≠ 失败：后端可能已经写完，只是响应没回来。必须重读块清单与历史版本，
+        // 不能停在"界面说失败、数据已变"（2026-11-28 的事故就是这个形态）。
+        setTimedOut(true);
+        setRefreshToken((value) => value + 1);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -313,6 +323,21 @@ export function ExternalResumeEditTab({
             description={blocks.warnings.join(" ")}
           />
         ) : null}
+        {blocks.health !== undefined && blocks.health !== null && blocks.health.ok === false ? (
+          <Alert
+            data-testid="external-health-damaged"
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title={t("externalEdit.health.damagedTitle")}
+            description={t("externalEdit.health.damagedHint")}
+            action={
+              <Button size="small" onClick={() => onGotoTab?.("revisions")}>
+                {t("externalEdit.health.restore")}
+              </Button>
+            }
+          />
+        ) : null}
         <ExternalResumeEditor
           blocks={blocks}
           selectedId={selectedId}
@@ -324,6 +349,21 @@ export function ExternalResumeEditTab({
         />
       </div>
       <div className="rf-ext-edit-panel">
+        {timedOut ? (
+          <Alert
+            data-testid="external-edit-timeout"
+            type="warning"
+            showIcon
+            style={{ marginBottom: 8 }}
+            title={t("externalEdit.timeout.title")}
+            description={t("externalEdit.timeout.hint")}
+            action={
+              <Button size="small" onClick={() => onGotoTab?.("revisions")}>
+                {t("externalEdit.timeout.openHistory")}
+              </Button>
+            }
+          />
+        ) : null}
         {viewingRevision === undefined ? null : (
           <Alert
             data-testid="external-edit-current-version-hint"

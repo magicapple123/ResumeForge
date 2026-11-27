@@ -224,6 +224,18 @@ class ExternalResumeBlockOut(BaseModel):
     align: str = ""
 
 
+class ExternalResumeBlocksHealth(BaseModel):
+    """读侧体检（#13 L2）：这一版的文本层是否可能已经被打散。
+
+    ``ok=False`` 时前端显示「这一版可能已损坏」+「恢复到上一版」；它只是**提示**，
+    不阻止继续编辑（正常简历也可能有若干单字块）。
+    """
+
+    ok: bool = True
+    single_char_ratio: float = 0.0
+    block_count: int = 0
+
+
 class ExternalResumeBlocksOut(BaseModel):
     """一份外部简历的编辑视图：格式 + 编辑单元 + 页面尺寸（PDF 才有）。"""
 
@@ -234,6 +246,8 @@ class ExternalResumeBlocksOut(BaseModel):
     page_height: float = 0.0
     blocks: list[ExternalResumeBlockOut] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    # #13：PDF 的读侧体检；DOCX / TXT 不解析版面，为 None。
+    health: ExternalResumeBlocksHealth | None = None
 
 
 class ExternalResumeEditInput(BaseModel):
@@ -271,6 +285,9 @@ class ExternalResumeRevisionOut(BaseModel):
     blocked_reason: str = ""
     # #36：这份简历被多少条投递记录引用（队列行 + 已执行条目；简历级计数，不是版本级）。
     ref_count: int = 0
+    # #13 L1：相邻两版都是编辑、字数却暴涨 >50%（或从有文字变成没文字）时，标这一版
+    # 「可能已损坏」。只读已存字段，不解析 PDF。
+    suspicious: bool = False
 
 
 class ExternalResumeRevisionsOut(BaseModel):

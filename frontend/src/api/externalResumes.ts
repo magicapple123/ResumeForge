@@ -240,6 +240,13 @@ export interface ExternalResumeBlock {
   align: string;
 }
 
+/** 读侧体检（#13 L2）：这一版的文本层是否可能已经被打散。 */
+export interface ExternalResumeBlocksHealth {
+  ok: boolean;
+  single_char_ratio: number;
+  block_count: number;
+}
+
 /** 一份外部简历的编辑视图：格式 + 页面尺寸 + 编辑单元 + 警告。 */
 export interface ExternalResumeBlocks {
   resume_id: number;
@@ -250,6 +257,8 @@ export interface ExternalResumeBlocks {
   page_height: number;
   blocks: ExternalResumeBlock[];
   warnings: string[];
+  /** #13：PDF 的读侧体检；DOCX / TXT 不解析版面，为 null。 */
+  health?: ExternalResumeBlocksHealth | null;
 }
 
 /** 一次改字的入参。`shift_below` 只在用户点「下移下方内容」时传。 */
@@ -279,6 +288,8 @@ export interface ExternalResumeRevision {
   blocked_reason?: string;
   /** #36：这份简历被多少条投递记录引用（简历级，不是版本级）。 */
   ref_count?: number;
+  /** #13 L1：相邻两版都是编辑、字数暴涨 >50% 时标「可能已损坏」（提示，不是判定）。 */
+  suspicious?: boolean;
 }
 
 export interface ExternalResumeRevisions {
@@ -337,14 +348,17 @@ export function getExternalResumeBlocks(
   revisionId?: number,
 ): Promise<ExternalResumeBlocks> {
   const query = revisionId == null ? "" : `?revision_id=${revisionId}`;
-  return request(`/external-resumes/${id}/blocks${query}`, { budget: "task" });
+  // #13：损坏版本的块分析实测要 15s 量级（正常文件 <1s）。用 `task`（30s）会在慢机器上
+  // 先报超时，连"这一版可能已损坏"的体检横幅都来不及显示——而那正是最需要它的场景。
+  return request(`/external-resumes/${id}/blocks${query}`, { budget: "pdfEdit" });
 }
 
 /**
  * 把某一块改成新文字，**另存为新版本**（绝不覆盖原件）。
  *
  * 422 = 这一块不能改 / 块已不存在 / 新文字放不下；404 = 简历或它当前的文件已不存在。
- * 预算用 `task`：服务端要解析 content stream、删旧算子、重排覆盖层，15s 会误超时。
+ * 预算用 `pdfEdit`（120s）：服务端要解析 content stream、删旧算子、重排覆盖层、再做
+ * 写后验收与版面守卫，旧的 30s `task` 档会在长简历上先报超时、后端随后仍写成功。
  */
 export function editExternalResumeBlock(
   id: number,
@@ -353,7 +367,7 @@ export function editExternalResumeBlock(
   return request(`/external-resumes/${id}/edit`, {
     method: "POST",
     body: JSON.stringify(input),
-    budget: "task",
+    budget: "pdfEdit",
   });
 }
 

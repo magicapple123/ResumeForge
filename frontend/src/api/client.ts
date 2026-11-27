@@ -18,13 +18,27 @@ export type { ApiErrorCode } from "./apiError";
  * AI 解读/翻译候选 180s，stream 不限时（SSE 流式路径不走 request()，此档供显式豁免的调用方使用）。
  */
 export type RequestBudgetKind =
-  "default" | "upload" | "export" | "task" | "recognition" | "analysis" | "translate" | "stream";
+  | "default"
+  | "upload"
+  | "export"
+  | "task"
+  | "pdfEdit"
+  | "recognition"
+  | "analysis"
+  | "translate"
+  | "stream";
 
 export const BUDGETS_MS: Record<RequestBudgetKind, number> = {
   default: 15_000,
   upload: 600_000,
   export: 600_000,
   task: 30_000,
+  // PDF 改字（#13）：服务端要解析 content stream、删算子、重排覆盖层、再做写后验收。
+  // 正常几秒，但一份长简历（30 块）的解析 + 两次扫描实测可到 20s 量级；旧的 30s
+  // `task` 档在长尾上先报超时、后端随后仍写成功（"界面说失败、数据已变"）。
+  // 120s 给足余量：超时被当成失败时，这一次操作已经明显异常了。
+  pdfEdit: 120_000,
+
   // AI 识别（岗位/资料解析）：非流式等完整 JSON，大文本 30s 不够——90s 兜底，
   // 正常在几秒到十几秒返回，超时才报错（此前 default 15s 会让大文本直接超时）。
   // 提到 200s（Q20）：扫描件 PDF 会走 DeepSeek OCR，服务端上限 180 秒；仍按 90s 卡

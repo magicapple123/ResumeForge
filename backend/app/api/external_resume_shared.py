@@ -82,6 +82,7 @@ def revision_out(
     deletable: bool = True,
     blocked_reason: str = "",
     ref_count: int = 0,
+    suspicious: bool = False,
 ) -> ExternalResumeRevisionOut:
     """版本回显；``current`` 用"指向的仍是简历当前文件"判定，不另存标记。
 
@@ -100,4 +101,5 @@ def revision_out(
         deletable=deletable,
         blocked_reason=blocked_reason,
         ref_count=ref_count,
+        suspicious=suspicious,
     )

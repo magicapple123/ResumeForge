@@ -21,9 +21,22 @@ PDF）。这条分工是本模块与 ``external_resume_pdf`` 之间最重要的�
 
 ## 下移
 
-`shift_content_below` 用 `q 1 0 0 1 0 -delta cm … Q` 包住**阈值以下**的全部算子，比逐个
-改坐标稳（也顺带带上线条与图片）。`cm` 在 `BT/ET` 内部是非法算子，所以插入点一律选在
-文本对象之外（最近一个 `ET` 之后）。
+**按每段文字自己的视觉位置判断，而不是按它在内容流里的位置**（2026-11-28 的 P0 事故：
+页眉在流里排在正文之后，旧实现"从第一个低于阈值的算子起全改"把页眉一起下移、行基线
+打散，块数 30 → 917）。每条"定位算子管辖的连续显示文字"（一个 `Tm` / `Td` / `T*` 之后
+的若干 `Tj/TJ/'/"`）作为一段：段内首个显示文字的 `origin.y` 低于阈值就整段移动，同一段
+跨阈值两侧时按首个为准并记 `ambiguous_shift`。
+
+移动方式是**改定位算子自己的坐标**，不新增算子：`Tm` 改 f、`Td` / `TD` 改 ty
+（差值补上"已写出的基线偏移"`carry`，让相对定位继续接在正确的基线上）；`T*` 没有
+可改的操作数，换成一条等价的 `Tm`；`'` / `"` 自带 `T*`，需要改变基线时插一条 `Tm`
+并改写为 `Tj` / `Tw Tc Tj`。这样上下两段互不牵连，段与段的相对位置一个字节不变。
+
+**为什么不能"每个显示文字前插一条 Tm"**（第一版实现踩过的坑）：fpdf 这类生成器把
+一行字按"一个字形一条 `Tj` + 一条 `Td`"写出来，逐字形插 `Tm` 会让每个字都带独立
+文本矩阵——pypdf 的 `extract_text` 据此把每个字判成独立一行，`text_chars` 从 2729
+涨到 8136（正文层看起来"碎成一字一行"，与 2026-11-28 事故同形）。改坐标而不是插
+算子时，内容流里 `Tm/Td` 的条数与改写前完全一致，文本层提取结果不变。
 """
 
 from __future__ import annotations
@@ -108,8 +121,8 @@ def _rewrite(
     ``erase_boxes`` 是**逐行**的 bbox 列表（不是整块的合并 bbox）：块长高以后，两个块
     在竖直方向可能交错，用合并 bbox 删字会顺手把邻块的字删掉。按行带判定就不会。
 
-    ``shift_below`` 是 ``(y 阈值, delta)``：y **小于**该阈值（PDF 坐标里更靠下）的算子
-    整体下移 ``delta`` pt。
+    ``shift_below`` 是 ``(y 阈值, delta)``：**视觉上** y 小于该阈值（PDF 坐标里更靠下）
+    的文字段整体下移 ``delta`` pt，见模块注释「下移」。
     """
     reader = PdfReader(BytesIO(pdf_bytes), strict=False)
     writer = PdfWriter(clone_from=reader)
@@ -128,57 +141,161 @@ def _rewrite(
     tm: tuple = _IDENTITY
     tlm: tuple = _IDENTITY
     leading = 0.0
-    shift_after: int | None = None
-    # 最近一个"定位类"算子在 kept 里的下标：文字算子的位置是由它决定的，
-    # 下移必须从它开始改（只改 Tj 是没有坐标可改的）。
-    position_at: int | None = None
-    shift_armed = shift_below is not None
     threshold = shift_below[0] if shift_below else 0.0
+    wanted_delta = shift_below[1] if shift_below else 0.0
+    shifting = shift_below is not None and wanted_delta > 0
+    shifted = False
+    ambiguous = 0
+    unshiftable = 0
+    # 已写出的文本行矩阵相对逻辑矩阵的 f 偏移（文本空间单位）：相对定位算子要补上它。
+    carry = 0.0
+    # 最近一条还没被任何显示文字用掉的定位算子：要不要改它的坐标，等看到首个文字再定。
+    pending: tuple[int, bytes, list, float] | None = None
+    # 当前这一段（一条定位算子管辖的连续显示文字）在阈值哪一侧；None = 还没遇到文字。
+    run_below: bool | None = None
+
+    def local_shift() -> float | None:
+        """屏幕上"下移 ``delta``"换算成本地文本矩阵的 f 偏移；不支持纯竖直位移时 None。"""
+        d = ctm[3]
+        if abs(d) < 1e-6 or abs(ctm[1]) > 1e-6:
+            return None
+        return -wanted_delta / d
+
+    def shifted_matrix(matrix: tuple, offset: float) -> list:
+        return [
+            FloatObject(matrix[0]),
+            FloatObject(matrix[1]),
+            FloatObject(matrix[2]),
+            FloatObject(matrix[3]),
+            FloatObject(matrix[4]),
+            FloatObject(matrix[5] + offset),
+        ]
+
+    def apply_shift(below: bool) -> None:
+        """把这一段的"移 / 不移"落到待定那条定位算子上（只改坐标，不新增算子）。"""
+        nonlocal pending, carry, shifted, unshiftable
+        need = local_shift() if below else 0.0
+        if need is None:
+            unshiftable += 1
+            pending = None
+            return
+        if pending is None:
+            # 文字直接跟在 BT 后面，或跟在上一笔文字后面：矩阵没被定位算子改过。
+            if need != carry:
+                kept.append((shifted_matrix(tm, need), b"Tm"))
+                carry = need
+        else:
+            index, position_op = pending[0], pending[1]
+            carried = pending[3]
+            if position_op == b"Tm":
+                kept[index] = (shifted_matrix(_as_matrix(kept[index][0]), need), b"Tm")
+            elif position_op in (b"Td", b"TD"):
+                kept[index][0][1] = FloatObject(float(kept[index][0][1]) + need - carried)
+            else:  # T* 没有可改的操作数：换成一条等价的绝对 Tm
+                kept[index] = (shifted_matrix(tm, need), b"Tm")
+            carry = need
+            pending = None
+        if need:
+            shifted = True
 
     for operands, operator in stream.operations:
         op = operator if isinstance(operator, bytes) else str(operator).encode()
-        if op == b"q":
-            stack.append(ctm)
-        elif op == b"Q":
-            ctm = stack.pop() if stack else _IDENTITY
-        elif op == b"cm":
-            ctm = _mult(_as_matrix(operands), ctm)
+        if op in (b"q", b"Q", b"cm"):
+            if op == b"q":
+                stack.append(ctm)
+            elif op == b"Q":
+                ctm = stack.pop() if stack else _IDENTITY
+            else:
+                ctm = _mult(_as_matrix(operands), ctm)
+            kept.append((list(operands), op))
         elif op == b"BT":
             tm = tlm = _IDENTITY
+            carry = 0.0
+            pending = None
+            run_below = None
+            kept.append((list(operands), op))
+        elif op == b"ET":
+            pending = None
+            run_below = None
+            kept.append((list(operands), op))
         elif op == b"TL":
             leading = _num(operands[0]) if operands else 0.0
-        elif op == b"Td":
-            tlm = _mult(_translate(_num(operands[0]), _num(operands[1])), tlm)
-            tm = tlm
-        elif op == b"TD":
-            leading = -_num(operands[1])
-            tlm = _mult(_translate(_num(operands[0]), _num(operands[1])), tlm)
-            tm = tlm
-        elif op == b"Tm":
-            tlm = tm = _as_matrix(operands)
-        elif op == b"T*":
-            tlm = _mult(_translate(0.0, -leading), tlm)
-            tm = tlm
-        elif op in SHOW_TEXT_OPS:
-            if op in (b"'", b'"'):
+            kept.append((list(operands), op))
+        elif op in (b"Td", b"TD", b"T*", b"Tm"):
+            run_below = None
+            if op == b"Td":
+                tlm = _mult(_translate(_num(operands[0]), _num(operands[1])), tlm)
+                tm = tlm
+            elif op == b"TD":
+                leading = -_num(operands[1])
+                tlm = _mult(_translate(_num(operands[0]), _num(operands[1])), tlm)
+                tm = tlm
+            elif op == b"T*":
                 tlm = _mult(_translate(0.0, -leading), tlm)
                 tm = tlm
+            else:
+                tlm = tm = _as_matrix(operands)
+            kept.append((list(operands), op))
+            pending = (len(kept) - 1, op, kept[-1][0], carry)
+        elif op in SHOW_TEXT_OPS:
+            if op in (b"'", b'"'):
+                # `'` / `"` 自带换行（T*）：先把逻辑基线挪到下一行，再决定这一行要不要动。
+                tlm = _mult(_translate(0.0, -leading), tlm)
+                tm = tlm
+                origin = _mult(_translate(tm[4], tm[5]), ctm)
+                if erase_boxes and any(
+                    _inside_point((origin[4], origin[5]), box, BBOX_PADDING)
+                    for box in erase_boxes
+                ):
+                    removed += 1
+                    pending = None
+                    continue
+                below = origin[5] < threshold if shifting else False
+                need = local_shift() if below else 0.0
+                if need is None:
+                    unshiftable += 1
+                    need = 0.0
+                moved = need != carry
+                if moved:
+                    kept.append((shifted_matrix(tm, need), b"Tm"))
+                    carry = need
+                if op == b"'" and moved:
+                    # `'` = T* + Tj；T* 已经折进上面那条 Tm 的坐标里。
+                    kept.append((list(operands), b"Tj"))
+                elif op == b'"' and moved:
+                    # `"` = aw Tw ac Tc T* Tj，同样把 T* 折进 Tm。
+                    kept.append(([operands[0]], b"Tw"))
+                    kept.append(([operands[1]], b"Tc"))
+                    kept.append(([operands[2]], b"Tj"))
+                else:
+                    kept.append((list(operands), op))
+                if need:
+                    shifted = True
+                run_below = below
+                pending = None
+                continue
             origin = _mult(_translate(tm[4], tm[5]), ctm)
             if erase_boxes and any(
                 _inside_point((origin[4], origin[5]), box, BBOX_PADDING) for box in erase_boxes
             ):
                 removed += 1
                 continue
-            if shift_armed and origin[5] < threshold:
-                shift_after = position_at if position_at is not None else len(kept)
-                shift_armed = False
-        kept.append((list(operands), op))
-        if op in _POSITION_OPS:
-            position_at = len(kept) - 1
+            if shifting:
+                below = origin[5] < threshold
+                if run_below is None:
+                    run_below = below
+                    apply_shift(below)
+                elif run_below != below:
+                    # 同一段横跨阈值两侧：只能整段移或整段不动，按首个为准（记日志）。
+                    ambiguous += 1
+            kept.append((list(operands), op))
+        else:
+            kept.append((list(operands), op))
 
-    shifted = False
-    if shift_below is not None and shift_after is not None and shift_below[1] > 0:
-        shifted = _shift_positions(kept, shift_after, shift_below[1]) > 0
+    if unshiftable:
+        raise ValueError("这一页的文字坐标系不支持整体下移（旋转或斜切页面），本次未改动")
+    if ambiguous:
+        logger.warning("ambiguous_shift page=%s runs=%s（同一段文字横跨下移阈值）", page_index, ambiguous)
 
     if removed == 0 and not shifted:
         return ContentRewrite(content=pdf_bytes, removed_ops=0, shifted=False)
@@ -189,38 +306,6 @@ def _rewrite(
     writer.write(buffer)
     logger.info("页面内容流已改写：page=%s removed=%s shifted=%s", page_index, removed, shifted)
     return ContentRewrite(content=buffer.getvalue(), removed_ops=removed, shifted=shifted)
-
-
-# 决定"下一笔文字画在哪"的算子：下移从它们改起。
-_POSITION_OPS = (b"BT", b"Td", b"TD", b"Tm", b"T*")
-
-# 需要下移 y 位置的算子（ISO 32000-1 §8/§9）：文本定位、图形状态、路径与矩形。
-# 只改数值、不插入 `q/cm`——插 `cm` 要落在 BT/ET 之外，而生成器常把整页文字包在
-# 一个大文本对象里（fpdf2 就是这样），那时根本找不到合法的插入点。
-_Y_SINGLE = {b"Tm": 5, b"Td": 1, b"TD": 1, b"cm": 5, b"re": 1, b"m": 1, b"l": 1}
-_Y_PAIRS = {b"c": (1, 3, 5), b"v": (1, 3), b"y": (1, 3)}
-
-
-def _shift_positions(ops: list[tuple[list, bytes]], start: int, delta: float) -> int:
-    """把第 ``start`` 个算子之后的全部 y 坐标下移 ``delta``（pt，正数向下）。
-
-    返回被改动的算子数（0 = 后面没有可移动的内容）。**图片（``Do``）不会被移动**：
-    它靠 CTM 定位，改不了；简历 PDF 里正文下方放整张图的情形极少，真遇到也只是
-    "图没跟着动"，不会压坏别的内容。
-    """
-    adjusted = 0
-    for operands, op in ops[start:]:
-        index = _Y_SINGLE.get(op)
-        if index is not None and len(operands) > index:
-            operands[index] = FloatObject(float(operands[index]) - delta)
-            adjusted += 1
-            continue
-        indexes = _Y_PAIRS.get(op)
-        if indexes is not None and len(operands) > max(indexes):
-            for position in indexes:
-                operands[position] = FloatObject(float(operands[position]) - delta)
-            adjusted += 1
-    return adjusted
 
 
 def erase_block_text(

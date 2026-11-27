@@ -82,6 +82,13 @@ export function RevisionRow({
         ) : null}
         <Typography.Text strong>{formatDateTime(revision.created_at)}</Typography.Text>
         <Tag>{t(revisionSourceKey(revision.source))}</Tag>
+        {revision.suspicious ? (
+          <Tooltip title={t("externalEdit.revisions.suspiciousHint")}>
+            <Tag color="warning" data-testid={`external-revision-suspicious-${revision.id}`}>
+              {t("externalEdit.revisions.suspicious")}
+            </Tag>
+          </Tooltip>
+        ) : null}
         <Typography.Text type="secondary">
           {t("externalEdit.revisions.chars", { count: revision.text_chars })}
         </Typography.Text>

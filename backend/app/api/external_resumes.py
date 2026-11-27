@@ -282,6 +282,7 @@ def list_external_resume_revisions(resume_id: int, db: Session = Depends(get_db)
     """
     row = get_or_404(db, resume_id)
     summaries, total, total_bytes = versions.revision_summaries(db, row)
+    suspicious = versions.suspicious_ids(summaries)
     return ExternalResumeRevisionsOut(
         resume_id=int(row.id),
         items=[
@@ -292,6 +293,7 @@ def list_external_resume_revisions(resume_id: int, db: Session = Depends(get_db)
                 deletable=summary["deletable"],
                 blocked_reason=summary["blocked_reason"],
                 ref_count=summary["ref_count"],
+                suspicious=int(summary["revision"].id) in suspicious,
             )
             for summary in summaries
         ],

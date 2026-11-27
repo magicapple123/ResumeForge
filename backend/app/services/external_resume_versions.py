@@ -40,6 +40,9 @@ from .user_files import save_from_bytes, user_files_dir
 
 logger = logging.getLogger(__name__)
 
+# 相邻两版都是编辑时，字数涨过这个倍数就标"可能已损坏"（#13 L1）。
+_SUSPICIOUS_TEXT_GROWTH = 1.5
+
 
 class RevisionFileMissing(Exception):
     """历史版本的文件在磁盘上缺失 / 路径越界（对外 404）。"""
@@ -273,6 +276,32 @@ def _block_reason(row: ExternalResume, revision: ExternalResumeRevision, ref_cou
     if ref_count > 0:
         return BLOCK_REFERENCED
     return ""
+
+
+def suspicious_ids(summaries: list[dict[str, Any]]) -> set[int]:
+    """L1 体检（#13）：相邻两版都是 ``edit``，却出现"字数暴涨 >50%"或"从有字到没字"。
+
+    2026-11-28 的事故版本正是这个形态（2,729 → 4,465 字，+63.6%）。只读已存字段，
+    不解析 PDF——详情页每次打开都重解析会把坏文件（一次 14 s）拖成卡死。
+    **这是提示不是判定**：正常编辑也可能一次补很多字，措辞用「可能已损坏」。
+    """
+    ordered = sorted(
+        summaries,
+        key=lambda item: (item["revision"].created_at, int(item["revision"].id)),
+    )
+    flagged: set[int] = set()
+    previous = None
+    for summary in ordered:
+        revision = summary["revision"]
+        if previous is not None and previous.source == "edit" and revision.source == "edit":
+            lost_text = bool(previous.has_text) and not bool(revision.has_text)
+            grew_text = int(previous.text_chars or 0) > 0 and int(
+                revision.text_chars or 0
+            ) > int(previous.text_chars) * _SUSPICIOUS_TEXT_GROWTH
+            if lost_text or grew_text:
+                flagged.add(int(revision.id))
+        previous = revision
+    return flagged
 
 
 def revision_summaries(db: Session, row: ExternalResume) -> tuple[list[dict[str, Any]], int, int]:
