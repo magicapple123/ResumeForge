@@ -299,3 +299,15 @@
   border-radius: 8px;
   text-align: center;
 }
+
+/* 深链定位条（#38）：目标岗位被当前筛选排除时显示，紧贴表格上方。 */
+.job-position-notice {
+  margin-bottom: 12px;
+}
+
+/* `?job_id=` 深链定位到的那一行：**临时底色**（2 秒后由 JS 摘掉 class），与投递进度的
+   `?track=` 深链同一视觉语言；只动背景、不动排版，行高不变。 */
+.jobs-table .job-row-highlight > td {
+  background: color-mix(in srgb, var(--rf-brand) 10%, transparent) !important;
+  transition: background 240ms ease-out;
+}

@@ -3,11 +3,17 @@
 import { App } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { ApiError } from "../../api/client";
 import { getJob, listJobs } from "../../api/jobs";
 import { useApi } from "../../hooks/useApi";
 import { t } from "../../i18n";
 import type { Job, JobList } from "../../types";
 import { DEFAULT_JOB_SORT_STATE, type JobSortState } from "../../utils/jobSort";
+import { useJobPositionDeepLink } from "./useJobPositionDeepLink";
+
+export type JobFavoritePatch = Partial<
+  Pick<Job, "favorite" | "favorited_at" | "favorited_at_estimated">
+>;
 
 export function useJobsPageState() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -51,6 +57,9 @@ export function useJobsPageState() {
   const [detailRequestTick, setDetailRequestTick] = useState(0);
 
   const linkedJobId = Number(searchParams.get("job_id")) || null;
+  // 进入页面时 URL 里就带着的 job_id（挂载时冻结）：只有深链到达才自动翻页定位，
+  // 页内点开一行不重复请求 position、也不闪高亮（那一行本来就在眼前）。
+  const [entryJobId] = useState<number | null>(linkedJobId);
   const collectTaskIdsKey = searchParams.get("collect_task_ids") ?? "";
   const collectTaskIds = useMemo(
     () => [
@@ -69,6 +78,7 @@ export function useJobsPageState() {
     loading,
     reload,
     error,
+    setData,
   } = useApi(
     () =>
       listJobs({
@@ -168,11 +178,59 @@ export function useJobsPageState() {
       })
       .catch((err) => {
         if (seq !== detailRequestSeq.current) return;
+        if (err instanceof ApiError && err.status === 404) {
+          // 岗位已被软删：toast 一次并把 job_id 从 URL 去掉。否则每个 jobs 重载都
+          // 会重新拉一次、再报一次（锁存在失败分支被清空正是为了"再点一次可重试"）。
+          openedLinkedJobId.current = null;
+          message.error(t("jobsPage.position.gone"));
+          setSearchParams(
+            (previous) => {
+              const next = new URLSearchParams(previous);
+              next.delete("job_id");
+              return next;
+            },
+            { replace: true },
+          );
+          return;
+        }
         // 失败不锁死：清空锁存，用户再点一次这一行（或重新点开）就会重新拉取。
         openedLinkedJobId.current = null;
         message.error(err instanceof Error ? err.message : t("jobsPage.detail.loadFailed"));
       });
-  }, [detailRequestTick, jobs, linkedJobId, loading, message]);
+  }, [detailRequestTick, jobs, linkedJobId, loading, message, setSearchParams]);
+
+  /** 只合并收藏相关字段（列表项是瘦身版 JobList：整对象替换会丢掉 has_description）。 */
+  const patchJob = useCallback(
+    (jobId: number, patch: JobFavoritePatch) => {
+      setData((previous) => {
+        if (!previous) return { items: [], total: 0 };
+        return {
+          ...previous,
+          items: previous.items.map((item) => (item.id === jobId ? { ...item, ...patch } : item)),
+        };
+      });
+    },
+    [setData],
+  );
+
+  /** 顶部定位条的「清除筛选并定位」：清空全部筛选并回到第 1 页。 */
+  const clearFilters = useCallback(() => {
+    setKeyword("");
+    setJobType("");
+    setStatus("");
+    setSourceKind("");
+    setIncomplete(false);
+    setPage(1);
+  }, []);
+
+  const { highlightedJobId, positionMissing, clearFiltersAndLocate } = useJobPositionDeepLink({
+    entryJobId,
+    detailJobId: detailJob?.id ?? null,
+    filters: { keyword, jobType, status, sourceKind, incomplete, sortState, pageSize },
+    jobs,
+    setPage,
+    clearFilters,
+  });
 
   return {
     keyword,
@@ -195,6 +253,10 @@ export function useJobsPageState() {
     setDetailJob,
     openDetail,
     closeDetail,
+    patchJob,
+    highlightedJobId,
+    positionMissing,
+    clearFiltersAndLocate,
     collectTaskIdsKey,
     collectTaskIds,
     jobs,

@@ -28,6 +28,7 @@ from ..services.attachments import (
 )
 from ..services.document_text import extract_documents_text
 from ..services.job.job_multi_parser import extract_multiple_jobs, local_multi_drafts
+from ..services.job.job_position import JobPositionOut, locate_job
 from ..services.job.job_queries import filtered_query as _filtered_query
 from ..services.job.job_sorting import JobSort, JobSortOrder, job_order_by
 from ..services.job_text_parser import parse_job_text
@@ -119,6 +120,41 @@ def list_job_ids(
 
 
 add_action_route(router, job_actions()["create_job"])
+
+
+@router.get("/{job_id}/position", response_model=JobPositionOut | None)
+def job_position(
+    job_id: int,
+    db: Session = Depends(get_db),
+    keyword: str = Query(default=""),
+    job_type: str = Query(default=""),
+    status: str = Query(default=""),
+    favorite: bool | None = Query(default=None),
+    source_kind: str = Query(default=""),
+    incomplete_only: bool = Query(default=False),
+    sort: JobSort = Query(default="created_desc"),
+    order: JobSortOrder | None = Query(default=None),
+    page_size: int = Query(default=10, ge=1, le=100),
+):
+    """深链定位（#38）：``job_id`` 在当前筛选/排序下排第几、在第几页。
+
+    入参与 ``/jobs`` 逐字同源（同一份 ``filtered_query`` 与 ``job_order_by``），
+    前端拿到页码后再翻页、滚到目标行。被筛选排除或已被软删 → ``null``（不是 404）：
+    前端据此显示「清除筛选并定位」，与「详情 404」是两种不同的处置。
+    """
+    return locate_job(
+        db,
+        job_id,
+        keyword=keyword,
+        job_type=job_type,
+        status=status,
+        favorite=favorite,
+        source_kind=source_kind,
+        incomplete_only=incomplete_only,
+        sort=sort,
+        order=order,
+        page_size=page_size,
+    )
 
 
 def _prepare_parse_llm(db: Session) -> RecognitionSetup:
