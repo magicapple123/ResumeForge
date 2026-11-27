@@ -119,6 +119,10 @@ const applySettings = {
     "默认关闭。图片单独发一条消息，招聘方会看到；发不出去不影响投递结果（照常记一条「已投递」）。",
   "applySettings.image.pickLabel": "默认图片",
   "applySettings.image.pickPlaceholder": "选择一张图片",
+  "applySettings.image.slotEmpty": "选默认图",
+  "applySettings.image.clearAria": "取消默认图 {name}",
+  "applySettings.image.libraryHint":
+    "这里就是图片库：只有没被引用的图能删，仍被引用的会标成「使用中」。",
   "applySettings.image.pickExtra":
     "只对没有单独选图的岗位生效。队列里可以逐条覆盖，覆盖后这条就不再附带默认图。",
   "applySettings.image.limits": "单张不超过 {single}，最多 {count} 张；超出的会在发图前被拒。",

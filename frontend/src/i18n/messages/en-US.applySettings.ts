@@ -111,6 +111,10 @@ const applySettings = {
     "Off by default. The image is a separate message the recruiter will see; if it fails, the application still counts as delivered.",
   "applySettings.image.pickLabel": "Default image",
   "applySettings.image.pickPlaceholder": "Pick an image",
+  "applySettings.image.slotEmpty": "Pick default",
+  "applySettings.image.clearAria": "Clear the default image {name}",
+  "applySettings.image.libraryHint":
+    "This is the image library: only images nothing references can be deleted; the rest are marked as in use.",
   "applySettings.image.pickExtra":
     "Applies only to jobs without their own images. Any job can override it in the queue, and then the default is not attached.",
   "applySettings.image.limits":
