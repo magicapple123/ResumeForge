@@ -103,24 +103,41 @@ describe("ResumesPage column hints", () => {
 });
 
 describe("ResumesPage favorites", () => {
-  it("favorites a resume and blocks duplicate submissions while the update is pending", async () => {
-    let resolveUpdate!: () => void;
+  it("flips the star optimistically and blocks duplicate submissions while pending", async () => {
+    let resolveUpdate!: (value: { favorite: boolean; favorited_at: string }) => void;
     apiMocks.updateResumeFavorite.mockImplementation(
-      () => new Promise<void>((resolve) => (resolveUpdate = resolve)),
+      () => new Promise((resolve) => (resolveUpdate = resolve)),
     );
     renderResumesPage();
     await screen.findByText(RESUME.title);
-    const favoriteButton = screen.getByRole("button", { name: "收藏简历" });
+    fireEvent.click(screen.getByRole("button", { name: "收藏简历" }));
 
-    fireEvent.click(favoriteButton);
-    fireEvent.click(favoriteButton);
+    // #04：乐观改写 —— 星标立刻翻成已收藏，按钮文案跟着变，不用等接口回来。
+    await screen.findByRole("button", { name: "取消收藏简历" });
+    // 悬停提示会在状态变化时重挂子节点，抓在手里的旧引用会变成游离节点——重新查一次。
+    const pending = screen.getByRole("button", { name: "取消收藏简历" });
+    expect(pending).toBeDisabled();
+    fireEvent.click(pending);
 
     expect(apiMocks.updateResumeFavorite).toHaveBeenCalledWith(RESUME.id, true);
     expect(apiMocks.updateResumeFavorite).toHaveBeenCalledOnce();
-    // 悬停提示会在状态变化时重挂子节点，抓在手里的旧引用会变成游离节点——重新查一次。
-    expect(screen.getByRole("button", { name: "收藏简历" })).toBeDisabled();
-    resolveUpdate();
-    await waitFor(() => expect(apiMocks.listResumes).toHaveBeenCalledTimes(2));
+
+    const listCalls = apiMocks.listResumes.mock.calls.length;
+    resolveUpdate({ favorite: true, favorited_at: "2026-11-27T12:00:00Z" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "取消收藏简历" })).toBeEnabled());
+    // #04：PATCH 成功不再整表重拉（列表请求次数不变）。
+    expect(apiMocks.listResumes.mock.calls.length).toBe(listCalls);
+  });
+
+  it("rolls the star back when the update fails", async () => {
+    apiMocks.updateResumeFavorite.mockRejectedValue(new Error("boom"));
+    renderResumesPage();
+    await screen.findByText(RESUME.title);
+
+    fireEvent.click(screen.getByRole("button", { name: "收藏简历" }));
+    await screen.findByRole("button", { name: "取消收藏简历" });
+    // 失败按原值回滚：星标回到未收藏，按钮重新可用（回滚后可以再点）。
+    await waitFor(() => expect(screen.getByRole("button", { name: "收藏简历" })).toBeEnabled());
   });
 
   it("uses the same control to remove an existing favorite", async () => {

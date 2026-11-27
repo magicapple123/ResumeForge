@@ -76,6 +76,9 @@ export interface Reminder {
    */
   urgency?: ReminderUrgency;
   days_until?: number;
+  /** 逾期分钟数（未逾期为 0）：与 `days_until` 同一个 `now` 计算；刚逾期几十分钟时
+   *  天数口径只会说「已逾期 1 天」，这颗数字让界面能说「已逾期 N 分钟 / N 小时」（#06）。 */
+  overdue_minutes?: number;
 }
 
 /** 首页待办提醒：在 Reminder 之外补紧急度与展示标签（由后端 /upcoming 计算）。 */

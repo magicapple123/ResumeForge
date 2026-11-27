@@ -86,6 +86,10 @@ const jobsPage = {
 
   "jobsPage.detail.loadFailed": "This job no longer exists or has been deleted",
 
+  "jobsPage.position.missing": "The job in this link is not in the current filter results",
+  "jobsPage.position.clearAndLocate": "Clear filters and locate",
+  "jobsPage.position.gone": "The job in this link has been deleted; showing the job list",
+
   "jobsPage.selectAll.empty": "No jobs match the current filters",
   "jobsPage.selectAll.overLimit":
     "The current filters match {count} jobs, over the {limit}-job per-batch limit. Narrow the range with filters or search first.",

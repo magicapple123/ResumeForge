@@ -56,10 +56,12 @@ from ..services.job.job_analysis import generate_job_analysis
 from ..services.job_analysis_cache import read_cached_analysis, store_analysis
 from ..services.llm import create_provider
 from ..services.llm.client_pool import aclose_clients_for_current_loop
+from ..services.model_context_windows import configured_model_window
 from ..services.profile.ai_profile import load_ai_profile
 from ..services.resume import document_io
+from ..services.resume.resume_prompt_budget import derive_resume_prompt_chars
 from ..services.resume.resume_risk import scan_resume_risks
-from ..services.resume.resume_suggestions import generate_suggestions
+from ..services.resume.resume_suggestions import generate_suggestions, measure_resume_prompt_budget
 from ..services.settings_service import get_llm_config, get_webform_relaxed_mode
 from .ai_task_registry import (
     AiTaskHandlerError,
@@ -289,6 +291,8 @@ def handle_resume_rewrite(ctx: Any) -> None:
 
     ctx.check_canceled()
     ctx.set_progress(95, "正在整理修改建议")
+    char_limit = derive_resume_prompt_chars(configured_model_window(config).tokens)
+    budget = measure_resume_prompt_budget(resume, char_limit)
     ctx.set_result(
         {
             "resume_id": resume_id,
@@ -296,6 +300,7 @@ def handle_resume_rewrite(ctx: Any) -> None:
             "job_title": job.title,
             "company": job.company,
             "suggestions": [item.model_dump(mode="json") for item in suggestions],
+            **budget,
         }
     )
 

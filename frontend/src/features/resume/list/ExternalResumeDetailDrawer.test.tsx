@@ -200,7 +200,7 @@ describe("ExternalResumeDetailDrawer", () => {
       t("externalEdit.original.zoom", { percent: 100 }),
     );
     expect(
-      screen.getByRole("link", { name: new RegExp(t("resumesPage.external.downloadOriginal")) }),
+      screen.getByRole("link", { name: new RegExp(t("resumesPage.external.openInNewWindow")) }),
     ).toHaveAttribute("href", "/api/external-resumes/7/file?v=21");
   });
 
@@ -264,7 +264,7 @@ describe("ExternalResumeDetailDrawer", () => {
     // 新 `file_id` 进 URL：原件页拿到的是刚存下的那一版，不是缓存里的旧 PDF。
     expect(
       await screen.findByRole("link", {
-        name: new RegExp(t("resumesPage.external.downloadOriginal")),
+        name: new RegExp(t("resumesPage.external.openInNewWindow")),
       }),
     ).toHaveAttribute("href", "/api/external-resumes/7/file?v=22");
 
@@ -287,7 +287,7 @@ describe("ExternalResumeDetailDrawer", () => {
     fireEvent.click(screen.getByRole("tab", { name: t("resumesPage.external.tabOriginal") }));
     expect(
       await screen.findByRole("link", {
-        name: new RegExp(t("resumesPage.external.downloadOriginal")),
+        name: new RegExp(t("resumesPage.external.openInNewWindow")),
       }),
     ).toHaveAttribute("href", "/api/external-resumes/7/file?revision_id=5");
 

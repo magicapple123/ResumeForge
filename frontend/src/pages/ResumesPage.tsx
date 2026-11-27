@@ -69,6 +69,7 @@ export default function ResumesPage() {
     grouped,
     loading,
     reload,
+    patchResume,
     error,
     setPage,
     setPageSize,
@@ -147,15 +148,33 @@ export default function ResumesPage() {
     [message, reload],
   );
 
+  /**
+   * 收藏：**乐观改写 + 单条合并**，不再 `await reload()`（#04）。
+   *
+   * 原来的做法是收藏成功就整表重拉（`useGroupedResumes` 每次最多补 20 页 2000 条），
+   * 列表被重新请求一遍、所有行拿到新引用，整表闪一次 loading。现在：
+   * 1. 立刻把这一条的 `favorite` 翻过来（星标即时反馈）；
+   * 2. 请求回来后**只合并** `favorite / favorited_at`（PATCH 返回的是 `ResumeOut`，
+   *    字段比列表项多，整对象替换会丢列表侧字段）；
+   * 3. 失败按原值回滚 + toast。
+   */
   const toggleFavorite = useCallback(
     async (record: ResumeBrief) => {
       if (favoriteResumeIdRef.current !== null) return;
       favoriteResumeIdRef.current = record.id;
       setFavoriteResumeId(record.id);
+      const next = !record.favorite;
+      patchResume(record.id, { favorite: next });
       try {
-        await updateResumeFavorite(record.id, !record.favorite);
-        await reload();
+        const updated = await updateResumeFavorite(record.id, next);
+        // 服务端返回的是 `ResumeOut`：列表侧类型没声明 `favorited_at`，但接口确实返回它。
+        const merged = updated as { favorite: boolean; favorited_at?: string | null };
+        patchResume(record.id, {
+          favorite: merged.favorite,
+          favorited_at: merged.favorited_at ?? null,
+        });
       } catch (err) {
+        patchResume(record.id, { favorite: record.favorite });
         message.error(
           err instanceof Error ? err.message : t("resumesPage.error.favoriteUpdateFailed"),
         );
@@ -164,7 +183,7 @@ export default function ResumesPage() {
         setFavoriteResumeId(null);
       }
     },
-    [message, reload],
+    [message, patchResume],
   );
 
   const batchActions = useResumeBatchActions({
@@ -186,10 +205,12 @@ export default function ResumesPage() {
     }
     setRenaming(true);
     try {
-      await renameResume(renameTarget.id, title);
+      const updated = await renameResume(renameTarget.id, title);
+      // 就地写回标题与修改时间（#05）：`reload()` 会把整表打成 loading 态，
+      // 而用户改的只是这一行的名字。`updated_at` 变了，分组/排序这里会跟着重算。
+      patchResume(renameTarget.id, { title: updated.title, updated_at: updated.updated_at ?? null });
       message.success(t("resumesPage.rename.done"));
       setRenameTarget(null);
-      void reload();
     } catch (err) {
       message.error(err instanceof Error ? err.message : t("resumesPage.rename.failed"));
     } finally {
@@ -221,10 +242,11 @@ export default function ResumesPage() {
     if (!noteTarget || savingNote) return;
     setSavingNote(true);
     try {
-      await updateResumeNote(noteTarget.id, noteValue);
+      const updated = await updateResumeNote(noteTarget.id, noteValue);
+      // 就地写回备注（#05）：与重命名同一条理由——不为了一个字段重拉整张列表。
+      patchResume(noteTarget.id, { note: updated.note, updated_at: updated.updated_at ?? null });
       message.success(t("resumesPage.note.saved"));
       setNoteTarget(null);
-      void reload();
     } catch (err) {
       message.error(err instanceof Error ? err.message : t("resumesPage.note.saveFailed"));
     } finally {

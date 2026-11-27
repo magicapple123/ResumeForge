@@ -14,6 +14,8 @@ const resume = {
   "resume.detail.titleFallback": "Resume preview",
   "resume.detail.loadFailed": "Could not load the Resume",
   "resume.detail.relayoutFailed": "Could not re-layout with the new settings",
+  "resume.detail.revisionPreviewRefreshFailed":
+    "Saved, but the preview could not refresh. Reopen the resume to see the latest content",
   "resume.detail.link.job": "View linked Job",
   "resume.detail.link.progress": "Application progress for this Job",
   "resume.detail.link.interview": "Mock interview",

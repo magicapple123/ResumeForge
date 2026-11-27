@@ -27,6 +27,8 @@ const resume = {
   "resume.detail.loadFailed": "加载失败",
   /** 换版式后重新排版失败（后端报错优先）。 */
   "resume.detail.relayoutFailed": "按新设置重新排版失败",
+  /** #21：修订已落库但本地预览重渲染失败；不能把已保存说成整体失败。 */
+  "resume.detail.revisionPreviewRefreshFailed": "已保存，预览刷新失败，可重新打开简历查看最新内容",
   /** 关联岗位链接行：跳到岗位列表。 */
   "resume.detail.link.job": "查看关联岗位",
   /** 关联岗位链接行：跳到该岗位的投递进度。 */
