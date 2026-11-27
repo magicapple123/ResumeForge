@@ -168,6 +168,17 @@ const assistantUi = {
   "assistantUi.tasks.failedReason": "失败原因：{error}",
   "assistantUi.tasks.actionFailed": "任务操作失败",
   "assistantUi.tasks.waitingHint": "助手在等你确认后继续",
+  // #27 写前闸门：任务停在审批步骤时，给逐条 diff 与两个动作（确认才写入 / 放弃不改简历）。
+  "assistantUi.tasks.approval.hint": "确认后才会写入简历，放弃不改动",
+  "assistantUi.tasks.approval.title": "改了什么",
+  "assistantUi.tasks.approval.more": "还有 {count} 条",
+  "assistantUi.tasks.approval.approve": "确认写入",
+  "assistantUi.tasks.approval.abandon": "放弃任务",
+  "assistantUi.tasks.cost": "约 {calls} 次模型调用 / 约 {chars} 字输出",
+  "assistantUi.tasks.panel.title": "会诊结论",
+  "assistantUi.tasks.panel.average": "平均 {score} 分（{roles} 个视角）",
+  "assistantUi.tasks.panel.missing": "缺少视角：{roles}",
+  "assistantUi.tasks.panel.conflicts": "分歧 {count} 处",
   "assistantUi.tasks.steps": "步骤",
   /** 展开步骤后标在「当前这步」后面的小标签（全部完成时不出现）。 */
   "assistantUi.tasks.current": "当前",

@@ -88,6 +88,7 @@ export function TasksCard() {
             onStart={(taskId) => void controller.start(taskId)}
             onResume={(taskId) => void controller.resume(taskId)}
             onCancel={(taskId) => void controller.cancel(taskId)}
+            onApprove={(taskId, step) => void controller.approve(taskId, step)}
           />
         </Card>
       ) : null}
@@ -106,6 +107,7 @@ export function TasksCard() {
             onStart={(taskId) => void controller.start(taskId)}
             onResume={(taskId) => void controller.resume(taskId)}
             onCancel={(taskId) => void controller.cancel(taskId)}
+            onApprove={(taskId, step) => void controller.approve(taskId, step)}
           />
         </Card>
       ) : null}

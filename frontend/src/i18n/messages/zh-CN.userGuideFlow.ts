@@ -199,6 +199,9 @@ const userGuideFlow = {
   "userGuideFlow.assistant.step1.point14.lead": "思考过程",
   "userGuideFlow.assistant.step1.point14.text":
     "有思考模式的模型可以在输入框右侧调「思考强度」，开启后回复下方会出现默认折叠的「思考过程」。发送键左边还会显示**当前模型名（只读）**：鼠标悬停能看到记录名与「在顶部切换」；切模型请用页头下拉，切完这里会跟着更新。",
+  "userGuideFlow.assistant.step1.point15.lead": "多步任务",
+  "userGuideFlow.assistant.step1.point15.text":
+    "让它批量改简历或评估岗位时，会先列步骤和预计模型调用次数；写入前停在「待你确认」，逐条给出改前改后，确认后才落笔且只写一次。三视角会诊跑完后，结论留在助手页「已结束」里，随时回看。",
   "userGuideFlow.assistant.step1.actionLabel": "打开求职助手",
   // ── 第 2 步 · 资料箱、知识库与工作台（assistantSteps.ts） ──
   "userGuideFlow.assistant.step2.title": "资料箱、知识库与工作台",

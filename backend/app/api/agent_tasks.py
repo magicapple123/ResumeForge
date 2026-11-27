@@ -215,28 +215,12 @@ def _task_out(db: Session, task: AgentTask) -> AgentTaskOut:
 def _notify_waiting_approval(db: Session, task: AgentTask, step_index: int) -> None:
     """「需要你确认」通知（CR-29）：任务卡在 waiting_approval 时写一条 inbox 行。
 
-    通道呈现（toast / 桌面通知）由前端按同一份开关决定；这里只负责**事件落库**，
-    这样"当时有没有提醒过"可回看。关掉开关时不写（决策类默认开）。
-    ``dedupe_key`` 带 step_index：同一步重复调用幂等，换一步再提醒一次。
+    实现在 `services/agent_task_notify.py`：执行器自动停在审批步骤时也走同一个出口，
+    两处共用一份 dedupe_key 与开关判断。
     """
-    from ..services.notification_settings import notify_allowed
-    from ..services.notifications import emit
+    from ..services.agent_task_notify import notify_waiting_approval
 
-    if not notify_allowed(db, "task_waiting"):
-        return
-    title = task.title.strip() or "助手任务"
-    context = _reminder_contexts(db, [task]).get(task.id)
-    body = context.title if context is not None else "有一步需要你确认后才能继续"
-    emit(
-        db,
-        type="agent_task",
-        severity="warning",
-        title=f"「{title}」等你确认",
-        body=body,
-        deep_link="/",
-        dedupe_key=f"agent-task-waiting:{task.id}:{step_index}",
-    )
-    db.commit()
+    notify_waiting_approval(db, task, step_index)
 
 
 def _task_out_many(db: Session, tasks: Sequence[AgentTask]) -> list[AgentTaskOut]:

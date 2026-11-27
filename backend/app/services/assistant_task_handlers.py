@@ -22,16 +22,20 @@ from .assistant_task_handler_common import (
 )
 from .assistant_task_handler_job_import import JOB_IMPORT_HANDLERS
 from .assistant_task_handler_match_greeting import GREETING_HANDLERS, MATCH_HANDLERS
+from .assistant_task_handler_panel import PANEL_HANDLERS
+from .assistant_task_handler_pipeline import RESUME_PIPELINE_HANDLERS
 from .assistant_task_handler_resume import RESUME_HANDLERS
 
 Handler = Callable[[Session, AgentTask, AgentTaskStep], StepResult]
 
-#: (task.kind, step.kind) → handler。四种 kind 的每个步骤都必须在这里有真实实现；
+#: (task.kind, step.kind) → handler。六种 kind 的每个步骤都必须在这里有真实实现；
 #: 未知组合由 execute_step 转成可读失败（老任务/脏数据不会让执行器崩溃）。
 HANDLERS: dict[tuple[str, str], Handler] = {}
 HANDLERS.update(RESUME_HANDLERS)
+HANDLERS.update(RESUME_PIPELINE_HANDLERS)
 HANDLERS.update(JOB_IMPORT_HANDLERS)
 HANDLERS.update(MATCH_HANDLERS)
+HANDLERS.update(PANEL_HANDLERS)
 HANDLERS.update(GREETING_HANDLERS)
 
 

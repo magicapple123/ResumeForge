@@ -46,6 +46,7 @@ from .agent_task_core import (
     AgentTaskError,
     cas_task,
     current_step,
+    find_step,
     load_task,
 )
 
@@ -115,6 +116,33 @@ def resume(db: Session, task_id: int) -> AgentTask:
         values={"status": target_status, "updated_at": utcnow()},
         idempotent_status=target_status,
     )
+
+
+def stage_step_output(
+    db: Session, task_id: int, step_index: int, output_ref: dict[str, Any]
+) -> AgentTask:
+    """把"待确认的预览"写进当前步骤的 ``output_ref``，但**不完成**这一步（#27）。
+
+    与 :func:`advance_step` 的关键区别：状态不动、游标不推。审批闸门需要让 UI 先看到
+    逐条 diff，而这个 diff 还不能算"已写入"的证据——用户确认后才由 ``advance_step``
+    推进，拒绝则 ``cancel``。同一瞥览重复写入是幂等覆盖（重试/双击不会长出新步骤）。
+    """
+    task = load_task(db, task_id)
+    if step_index != task.resume_cursor:
+        raise AgentTaskError(f"只能写当前步骤的预览（当前是第 {task.resume_cursor} 步），不能跳步")
+    if task.status not in PROGRESS_STATUSES:
+        raise AgentTaskError(f"任务当前状态为「{task.status}」，不能写步骤预览")
+    step = find_step(db, task_id, step_index)
+    if step.status in (AGENT_TASK_STEP_STATUS_DONE, AGENT_TASK_STEP_STATUS_SKIPPED):
+        raise AgentTaskError("这一步已完成或已跳过，不能再写预览")
+    db.execute(
+        update(AgentTaskStep)
+        .where(AgentTaskStep.id == step.id)
+        .values(output_ref=dict(output_ref))
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    return load_task(db, task_id)
 
 
 def mark_waiting_approval(db: Session, task_id: int) -> AgentTask:
@@ -247,6 +275,7 @@ __all__ = [
     "mark_waiting_approval",
     "pause",
     "resume",
+    "stage_step_output",
     "start",
     "wait_approval_for_step",
 ]

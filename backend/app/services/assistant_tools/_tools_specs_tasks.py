@@ -29,7 +29,10 @@ _TASK_KIND_HINT = (
     "match_batch（job_ids 岗位 id 数组，最多 "
     f"{MAX_JOB_BATCH} 个）；"
     "greeting_batch（job_ids 岗位 id 数组，最多 "
-    f"{MAX_JOB_BATCH} 个、template 可选话术模板）。"
+    f"{MAX_JOB_BATCH} 个、template 可选话术模板）；"
+    "resume_pipeline（resume_id、instruction 改写要求、section 可选板块、job_id 可选岗位、"
+    "with_greeting 可选是否加招呼语；改简历的**默认选择**：改写→事实核查→ATS→等你确认→写入）；"
+    "panel_review（resume_id、focus 可选关注点；三视角独立会诊后合并分歧，只读、不写简历）。"
 )
 
 TASK_TOOLS: tuple[Tool, ...] = (
@@ -50,6 +53,8 @@ TASK_TOOLS: tuple[Tool, ...] = (
                     "type": "string",
                     "enum": [
                         "resume_batch_edit",
+                        "resume_pipeline",
+                        "panel_review",
                         "job_import",
                         "match_batch",
                         "greeting_batch",
