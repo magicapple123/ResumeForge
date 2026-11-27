@@ -244,6 +244,9 @@ class ReminderUpcomingOut(ReminderOut):
     urgency: ReminderUrgency = "later"
     # 结构化倒计时（负数=逾期天数，0=今天，1=明天，N=N 天后）；前端按界面语言自行组合文案。
     days_until: int = 0
+    # 逾期分钟数（未逾期为 0）：与 ``days_until`` 同一个 ``now`` 计算。刚逾期几十分钟时
+    # 天数口径只会说「已逾期 1 天」，这颗数字让界面能说「已逾期 10 分钟」（#06）。
+    overdue_minutes: int = 0
     # 后端拼好的中文标签：保留给旧前端/其它调用方，新界面用 days_until。
     due_label: str = ""
 
@@ -261,6 +264,8 @@ class ReminderListItemOut(ReminderOut):
 
     urgency: ReminderUrgency
     days_until: int
+    # 逾期分钟数（未逾期为 0）：列表红标与首页胶囊共用同一口径（#06）。
+    overdue_minutes: int = 0
 
 
 __all__ = [

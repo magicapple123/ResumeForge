@@ -12,10 +12,13 @@ const notifications = {
   "notifications.group.earlier": "Earlier",
   "notifications.empty": "All caught up",
   "notifications.action.readAll": "Mark all read",
+  /** Clear read: physically deletes read notifications only; unread stay untouched (#02). */
+  "notifications.action.clearRead": "Clear read",
   "notifications.action.retry": "Retry",
   "notifications.unread.mark": "Mark as read",
   "notifications.error.load": "Couldn't load notifications. Try again later.",
   "notifications.error.read": "Couldn't mark as read. Try again later.",
+  "notifications.error.clearRead": "Couldn't clear read notifications. Try again later.",
 };
 
 export default notifications;

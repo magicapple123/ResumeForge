@@ -17,7 +17,7 @@ CR-28 起"一条提醒"与"一次到期"分开（见 ``models/reminder.py``）�
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -40,9 +40,20 @@ from ..schemas.reminder import (
     ReminderOut,
     ReminderUpcomingOut,
     ReminderUpdate,
-    ReminderUrgency,
 )
 from . import trash
+from .reminder_labels import (
+    _URGENCY_RANK,
+    REMINDER_URGENCIES,
+    REMINDER_URGENCY_LATER,
+    REMINDER_URGENCY_OVERDUE,
+    REMINDER_URGENCY_SOON,
+    REMINDER_URGENCY_UPCOMING,
+    _naive_utc,
+    reminder_days_until,
+    reminder_overdue_minutes,
+    reminder_urgency,
+)
 from .reminder_links import (
     assert_single_resume_link as _assert_single_resume_link,
 )
@@ -51,7 +62,6 @@ from .reminder_links import (
 )
 from .reminder_occurrences import (
     archive_reminder,
-    as_naive_utc,
     ensure_open_occurrence,
     open_due_subquery,
     open_occurrence,
@@ -71,85 +81,6 @@ _LEGACY_STATUS_FILTERS = {
     "done": REMINDER_STATUS_ARCHIVED,
     "dismissed": REMINDER_STATUS_ARCHIVED,
 }
-
-# ===== 首页紧急度（前后端共用一份取值）=====
-# 四档同时是 `ReminderUpcomingOut.urgency` 的取值域：这里标成 `ReminderUrgency`，
-# `reminder_urgency()` 的返回值才能直接赋给那个 Literal 字段（否则每个赋值点都要 cast）。
-REMINDER_URGENCY_OVERDUE: ReminderUrgency = "overdue"
-REMINDER_URGENCY_SOON: ReminderUrgency = "soon"
-REMINDER_URGENCY_UPCOMING: ReminderUrgency = "upcoming"
-REMINDER_URGENCY_LATER: ReminderUrgency = "later"
-REMINDER_URGENCIES = (
-    REMINDER_URGENCY_OVERDUE,
-    REMINDER_URGENCY_SOON,
-    REMINDER_URGENCY_UPCOMING,
-    REMINDER_URGENCY_LATER,
-)
-
-# 排序优先级：逾期最靠前，其次 24 小时内，再是 3 天内，最后更远。
-_URGENCY_RANK = {
-    REMINDER_URGENCY_OVERDUE: 0,
-    REMINDER_URGENCY_SOON: 1,
-    REMINDER_URGENCY_UPCOMING: 2,
-    REMINDER_URGENCY_LATER: 3,
-}
-
-
-def _naive_utc(value: datetime) -> datetime:
-    """统一成无时区 UTC，避免带时区与无时区比较抛 TypeError。"""
-    return as_naive_utc(value)
-
-
-def reminder_days_until(remind_at: datetime, now: datetime) -> int:
-    """结构化倒计时：负数=逾期天数，0=今天，1=明天，``N``=N 天后。
-
-    这是"离开提醒时间还有多久"的**唯一口径**：后端只给这个整数（以及兼容用的中文
-    ``due_label``），展示文案由前端按界面语言自己组合——把中文成品串下发给英文界面，
-    就会出现"同一行里 Tag 是中文、其余都是英文"的割裂。
-
-    口径必须与历史标签**逐字一致**（``reminder_urgency`` 的中文标签就是照它拼的）：
-
-    - 逾期：``-max(1, (now - remind_at).days)``——刚过 2 小时也算"已逾期 1 天"，
-      那个 ``max(1, …)`` 不能丢，否则不足一天会被显示成"今天"。
-    - 未逾期：``max(0, (remind_at.date() - now.date()).days)``——按**日历日**差，
-      所以"今天稍后"是 0 而不是按小时取整。
-    """
-    remind_at = _naive_utc(remind_at)
-    now = _naive_utc(now)
-    if remind_at < now:
-        return -max(1, (now - remind_at).days)
-    return max(0, (remind_at.date() - now.date()).days)
-
-
-def _due_label(remind_at: datetime, now: datetime) -> str:
-    """非逾期提醒的展示标签：今天 / 明天 / N 天后。"""
-    days_until = reminder_days_until(remind_at, now)
-    if days_until <= 0:
-        return "今天"
-    if days_until == 1:
-        return "明天"
-    return f"{days_until} 天后"
-
-
-def reminder_urgency(remind_at: datetime, now: datetime) -> tuple[ReminderUrgency, str]:
-    """计算紧急度与展示标签。**紧急度口径只在这里实现一处**。
-
-    口径：overdue=``remind_at < now``；soon≤24h；upcoming≤3 天；later 更远。
-    """
-    remind_at = _naive_utc(remind_at)
-    now = _naive_utc(now)
-    delta = remind_at - now
-    if delta < timedelta(0):
-        # 天数不在这里再算一遍：``reminder_days_until`` 是唯一口径，取负即逾期天数。
-        days = -reminder_days_until(remind_at, now)
-        return REMINDER_URGENCY_OVERDUE, f"已逾期 {days} 天"
-    label = _due_label(remind_at, now)
-    if delta <= timedelta(hours=24):
-        return REMINDER_URGENCY_SOON, label
-    if delta <= timedelta(days=3):
-        return REMINDER_URGENCY_UPCOMING, label
-    return REMINDER_URGENCY_LATER, label
-
 
 def _filter_status(value: str) -> str:
     """列表筛选的状态：空 = 只看启用中的；旧二态映射到新取值。"""
@@ -229,6 +160,7 @@ def upcoming_reminder_out(reminder: Reminder, now: datetime) -> ReminderUpcoming
     out = ReminderUpcomingOut.model_validate(reminder)
     out.urgency, out.due_label = reminder_urgency(reminder.remind_at, now)
     out.days_until = reminder_days_until(reminder.remind_at, now)
+    out.overdue_minutes = reminder_overdue_minutes(reminder.remind_at, now)
     return out
 
 
@@ -247,6 +179,7 @@ def reminder_list_item_out(reminder: Reminder, now: datetime) -> ReminderListIte
         **base,
         urgency=urgency,
         days_until=reminder_days_until(reminder.remind_at, now),
+        overdue_minutes=reminder_overdue_minutes(reminder.remind_at, now),
     )
 
 
@@ -487,6 +420,7 @@ __all__ = [
     "reminder_list_items_out",
     "reminder_urgency",
     "reminder_urgency_counts",
+    "reminder_overdue_minutes",
     "snooze_reminder",
     "to_naive_utc",
     "upcoming_reminder_out",

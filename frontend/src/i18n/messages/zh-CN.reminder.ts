@@ -17,6 +17,10 @@ const reminder = {
   "reminder.toast.deletedPartial": "已删除 {ok} 条，{failed} 条失败，请重试",
   "reminder.toast.deletedOne": "已删除这条提醒",
   "reminder.toast.deleteFailed": "删除失败",
+  /** 归档计划恢复为启用后的提示（#02）。 */
+  "reminder.toast.restored": "已恢复这条提醒",
+  /** 归档行的行内动作：把这条计划重新启用（#02）。 */
+  "reminder.action.restore": "恢复",
 
   "reminder.confirm.deleteTitle": "删除选中的提醒？",
   "reminder.confirm.deleteBody": "这 {count} 条提醒会移入回收站，之后可以在「回收站」里恢复。",
@@ -28,6 +32,9 @@ const reminder = {
   "reminder.filter.placeholder": "按类型筛选",
   /** 时间范围筛选（T06）：全部 / 已逾期 / 今天 / 以后。 */
   "reminder.filter.range.placeholder": "时间范围",
+  /** 计划状态筛选（#02）：启用中 = 有待办；已归档 = 完成 / 放弃 / 跳过结束。 */
+  "reminder.filter.status.active": "启用中",
+  "reminder.filter.status.archived": "已归档",
   "reminder.filter.range.all": "全部",
   "reminder.filter.range.overdue": "已逾期",
   "reminder.filter.range.today": "今天",

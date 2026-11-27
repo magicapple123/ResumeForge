@@ -84,6 +84,10 @@ const homePage = {
    * Kept compact ("3d overdue") so a single-day count never reads "1 days".
    */
   "homePage.reminders.due.overdue": "{days}d overdue",
+  /** Countdown tag: overdue under an hour; `{minutes}` is the overdue minutes. */
+  "homePage.reminders.due.overdueMinutes": "{minutes} min overdue",
+  /** Countdown tag: overdue between 1 and 24 hours; `{hours}` is the overdue hours. */
+  "homePage.reminders.due.overdueHours": "{hours}h overdue",
   /** Countdown tag: the reminder is due today. */
   "homePage.reminders.due.today": "Today",
   /** Countdown tag: the reminder is due tomorrow. */

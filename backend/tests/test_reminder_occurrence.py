@@ -224,9 +224,11 @@ def test_expire_after_seven_days_skips_and_notifies(client, db_session):
     assert "已过期" in notes[0].title
     assert "逾期 7 天未处理" in notes[0].body
 
-    # 单次提醒过期后没有下一次：计划仍在（跳过不结束计划），但不再出现在待办里。
+    # 单次提醒过期后没有下一次：这一次算放弃，计划随之归档（#02：否则两个筛选都查不到它）。
     assert client.get("/api/reminders/upcoming").json() == []
-    assert db_session.get(Reminder, created["id"]).status == REMINDER_STATUS_ACTIVE
+    assert db_session.get(Reminder, created["id"]).status == REMINDER_STATUS_ARCHIVED
+    archived = client.get("/api/reminders?status=archived").json()
+    assert [item["id"] for item in archived] == [created["id"]]
 
 
 def test_expire_recurring_generates_next_occurrence(client, db_session):

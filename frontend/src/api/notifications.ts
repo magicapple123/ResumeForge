@@ -51,6 +51,11 @@ export function markAllNotificationsRead(): Promise<{ updated: number }> {
   return request("/notifications/read-all", { method: "POST" });
 }
 
+/** 清空已读：只物理删除已读通知，未读一条不动（#02）。 */
+export function clearReadNotifications(): Promise<{ deleted: number }> {
+  return request("/notifications/read", { method: "DELETE" });
+}
+
 export function recordNotification(payload: NotificationIngestPayload): Promise<AppNotification> {
   return request("/notifications/ingest", { method: "POST", body: JSON.stringify(payload) });
 }

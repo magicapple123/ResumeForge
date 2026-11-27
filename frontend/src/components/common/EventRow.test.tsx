@@ -52,7 +52,7 @@ describe("EventRow 的行结构", () => {
     expect(document.querySelector(".rf-event-overdue")).toBeNull();
   });
 
-  it("动作落在副行右端（与相对时间同一行），不占标题宽度", () => {
+  it("动作落在行级操作列（主内容的兄弟），不占副行宽度", () => {
     const { container } = render(
       <EventRow
         title="投递 A 司"
@@ -61,9 +61,29 @@ describe("EventRow 的行结构", () => {
       />,
     );
 
-    const subline = container.querySelector(".rf-event-subline");
-    expect(subline?.querySelector(".rf-event-actions button")).not.toBeNull();
-    expect(subline?.textContent).toContain("今天 14:12");
+    const actions = container.querySelector(".rf-event-actions");
+    expect(actions?.querySelector("button")).not.toBeNull();
+    // 动作列是行级兄弟节点：既不在副行里，也不缩进主内容列。
+    expect(container.querySelector(".rf-event-subline .rf-event-actions")).toBeNull();
+    expect(container.querySelector(".rf-event-main .rf-event-actions")).toBeNull();
+    expect(container.querySelector(".rf-event-meta")?.textContent).toContain("今天 14:12");
+  });
+
+  it("有动作时箭头排在操作列末位，不进标题行", () => {
+    const { container } = render(
+      <EventRow
+        title="投递 A 司"
+        onOpen={() => undefined}
+        actions={<button type="button">完成</button>}
+      />,
+    );
+    const row = container.querySelector(".rf-event-row") as HTMLElement;
+    const arrow = container.querySelector(".rf-event-arrow") as HTMLElement;
+
+    expect(arrow).not.toBeNull();
+    // 操作列末位 = 整行最后一个子节点；标题行内不再挂箭头。
+    expect(row.lastElementChild).toBe(arrow);
+    expect(container.querySelector(".rf-event-title")?.contains(arrow)).toBe(false);
   });
 });
 

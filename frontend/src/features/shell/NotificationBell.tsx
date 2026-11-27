@@ -15,13 +15,14 @@
  * 3. **全部已读之后原地变空态**：不关面板、不弹 toast——角标消失本身就是反馈。
  */
 import { BellOutlined } from "@ant-design/icons";
-import { Button, Popover, Spin, Typography } from "antd";
+import { Button, Popover, Space, Spin, Typography } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CountBadge from "../../components/common/CountBadge";
 import EmptyState from "../../components/common/EmptyState";
 import EventRow from "../../components/common/EventRow";
 import {
+  clearReadNotifications,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -177,19 +178,40 @@ export default function NotificationBell() {
     await Promise.all([refreshList(), refreshUnread()]);
   };
 
+  /** 清空已读：只删已读行，未读不动（#02）；完成后原地刷新列表与角标。 */
+  const handleClearRead = async () => {
+    try {
+      await clearReadNotifications();
+    } catch {
+      setError(t("notifications.error.clearRead"));
+      return;
+    }
+    await Promise.all([refreshList(), refreshUnread()]);
+  };
+
   const groups = splitByDay(items);
   const panel = (
     <div className="notification-panel">
       <div className="notification-panel-head">
         <Typography.Text strong>{t("notifications.title")}</Typography.Text>
-        <Button
-          size="small"
-          type="link"
-          onClick={() => void handleReadAll()}
-          disabled={unread === 0}
-        >
-          {t("notifications.action.readAll")}
-        </Button>
+        <Space size={0}>
+          <Button
+            size="small"
+            type="link"
+            onClick={() => void handleReadAll()}
+            disabled={unread === 0}
+          >
+            {t("notifications.action.readAll")}
+          </Button>
+          <Button
+            size="small"
+            type="link"
+            onClick={() => void handleClearRead()}
+            disabled={items.length === 0}
+          >
+            {t("notifications.action.clearRead")}
+          </Button>
+        </Space>
       </div>
       {loading ? (
         <div className="notification-panel-state">
