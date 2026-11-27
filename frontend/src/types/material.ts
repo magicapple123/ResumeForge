@@ -1,6 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 资料箱条目类型。 */
 
+/** #42 附件溯源：这份资料是从哪份业务材料收进资料箱的快照（协议值，不翻译）。 */
+export interface MaterialOrigin {
+  kind: "external_resume" | "apply_greeting_image";
+  id: number;
+  file_id?: number | null;
+  saved_at?: string;
+}
+
+/** #42 读取侧派生状态：来源存活 / 已有新版本 / 已删除。 */
+export interface MaterialOriginState {
+  state: "current" | "stale" | "missing";
+  latest_file_id: number | null;
+}
+
 /** 资料附件：本机提取出的文字、一张图片的缩略图，或一份已存原件的引用。 */
 export interface MaterialFile {
   name: string;
@@ -13,6 +27,12 @@ export interface MaterialFile {
    * 后端 material.files 是 JSON 列，老数据没有这个字段。
    */
   file_id?: number | null;
+  /** #42 溯源快照；null/缺省 = 手动添加或历史数据。 */
+  origin?: MaterialOrigin | null;
+  /** #42 详情读取侧派生状态（只在详情响应里出现）。 */
+  origin_state?: MaterialOriginState | null;
+  /** #42 来源展示名（如外部简历标题）。 */
+  origin_title?: string;
 }
 
 /** POST /api/materials/attachments 的响应：上传并提取完成的单个附件。 */
@@ -55,6 +75,10 @@ export interface MaterialFileSummary {
   size_bytes: number;
   has_image: boolean;
   text_length: number;
+  /** #44 封面：首件原件 file_id（可回原件预览），不带 data_url。 */
+  file_id?: number | null;
+  /** #42 溯源快照（卡片标「来自…」用）。 */
+  origin?: MaterialOrigin | null;
 }
 
 /** 列表视图（GET /api/materials）：files 是摘要，图片预览与附件全文按需取详情。 */
@@ -70,7 +94,7 @@ export interface MaterialSummary {
   updated_at: string;
 }
 
-/** 内置分类，与后端 MATERIAL_CATEGORIES 一致；接口还会返回用户用过的自定义分类。 */
+/** 内置分类全量（含历史「笔记」）：只用于展示名查表，新表单不再提供「笔记」。 */
 export const MATERIAL_CATEGORIES = [
   "证书",
   "作品",
@@ -80,3 +104,9 @@ export const MATERIAL_CATEGORIES = [
   "校园材料",
   "其他",
 ] as const;
+
+/** #45 新建资料表单提供的内置分类：不再提供「笔记」（历史条目保留、仍可编辑）。 */
+export const MATERIAL_FORM_CATEGORIES = MATERIAL_CATEGORIES.filter(
+  // i18n-ok: 「笔记」是后端分类协议值，这里只做相等比较过滤，不翻译显示名
+  (category) => category !== "笔记",
+) as readonly string[];

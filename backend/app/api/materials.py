@@ -12,16 +12,18 @@ from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models.material import MATERIAL_CATEGORIES, Material
+from ..models.material import MATERIAL_FORM_CATEGORIES, Material
 from ..runtime.blocking import run_sync
 from ..schemas.common import Page
 from ..schemas.material import (
     MaterialAttachmentOut,
     MaterialBatchDeleteResult,
     MaterialBatchRequest,
+    MaterialOut,
     MaterialSummary,
 )
 from ..services import trash
@@ -40,9 +42,12 @@ from ..services.document_text import (
 )
 from ..services.material_attachment_text import extract_attachment_text
 from ..services.materials import (
+    create_material_from_external_resume,
     delete_material,
     list_materials_page,
     material_categories,
+    material_or_none,
+    refresh_origin,
 )
 from ..services.ocr.policy import OcrContext, load_ocr_context
 from ..services.user_files import save_from_bytes
@@ -235,13 +240,14 @@ add_action_route(router, material_actions()["list_materials"])
 def read_categories(db: Session = Depends(get_db)):
     """候选分类：内置分类在前，用户已用过的自定义分类在后。"""
     used = material_categories(db)
-    return list(dict.fromkeys([*MATERIAL_CATEGORIES, *used]))
+    return list(dict.fromkeys([*MATERIAL_FORM_CATEGORIES, *used]))
 
 
 @router.get("/page", response_model=Page[MaterialSummary])
 def read_materials_page(
     keyword: str = Query(default=""),
     category: str = Query(default=""),
+    sort: str = Query(default="updated", description="排序：updated 最近更新（默认）/ created 最近创建 / title 标题 A→Z"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=18, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -254,7 +260,7 @@ def read_materials_page(
     `/{material_id}` 之前**（字面量段排在参数段前面，同 `/categories`）。
     """
     rows, total = list_materials_page(
-        db, keyword=keyword, category=category, page=page, page_size=page_size
+        db, keyword=keyword, category=category, sort=sort, page=page, page_size=page_size
     )
     return Page(items=rows, total=total)
 
@@ -288,6 +294,38 @@ def batch_delete_materials(payload: MaterialBatchRequest, db: Session = Depends(
         trash.soft_delete(db, "material", material)
     db.commit()
     return MaterialBatchDeleteResult(deleted=len(materials))
+
+
+class _FromExternalRequest(BaseModel):
+    """#42 把一份外部简历收进资料箱的入参。"""
+
+    external_resume_id: int
+
+
+@router.post("/from-external-resume", response_model=MaterialOut, status_code=201)
+def create_from_external_resume(payload: _FromExternalRequest, db: Session = Depends(get_db)):
+    """把一份外部简历快照收进资料箱：复用原件副本，附件带溯源（origin）快照。
+
+    入口按钮在外部简历详情抽屉（B2 链路）；本端点是资料箱侧的落库能力，两边复用
+    同一份附件与溯源格式。来源已删除 / 不存在时 404。
+    """
+    try:
+        material = create_material_from_external_resume(db, payload.external_resume_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return MaterialOut.model_validate(material)
+
+
+@router.post("/{material_id}/files/{index}/refresh-origin")
+def refresh_material_origin(material_id: int, index: int, db: Session = Depends(get_db)):
+    """#42 把某条资料附件更新到来源的最新版本（只换原件 file_id，不覆盖资料自身文案）。"""
+    material = material_or_none(db, material_id)
+    if material is None:
+        raise HTTPException(status_code=404, detail="资料不存在或已被删除")
+    try:
+        return refresh_origin(db, material, index)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 # T28 Batch B：GET /api/materials/{material_id} 由契约层生成（原 read_material 位置）。

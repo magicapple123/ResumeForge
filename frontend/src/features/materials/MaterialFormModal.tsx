@@ -6,7 +6,7 @@ import { Alert, App, Button, Form, Image, Input, Select, Space, Typography, Uplo
 import { useEffect, useId, useRef, useState } from "react";
 import { handleEditorSaveKey } from "../../utils/formKeyboard";
 import type { Material, MaterialFile, MaterialPayload } from "../../types";
-import { MATERIAL_CATEGORIES } from "../../types";
+import { MATERIAL_FORM_CATEGORIES } from "../../types";
 import FileDropZone from "../../components/common/FileDropZone";
 import FormModal from "../../components/common/FormModal";
 import {
@@ -103,7 +103,14 @@ export default function MaterialFormModal({
     }
   }
 
-  const options = Array.from(new Set([...categories, ...MATERIAL_CATEGORIES]));
+  // #45：新建表单不再提供「笔记」这个历史分类；编辑历史条目时保留原值，仍可改可编辑。
+  const options = Array.from(
+    new Set([
+      // i18n-ok: 「笔记」是后端分类协议值，只做相等比较过滤，不翻译显示名
+      ...categories.filter((category) => material !== null || category !== "笔记"),
+      ...MATERIAL_FORM_CATEGORIES,
+    ]),
+  );
 
   /** 单个附件：本地先判类型与上限，再交给后端存原件 + 提取内容。 */
   const addAttachment = async (file: File) => {

@@ -102,7 +102,7 @@ describe("MaterialsPage", () => {
 
     expect(await screen.findByText("正文")).toBeInTheDocument();
     expect(screen.getByText("备注")).toBeInTheDocument();
-    expect(screen.getByText("入职时要带原件")).toBeInTheDocument();
+    expect(screen.getAllByText("入职时要带原件").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/2024 年通过考试/).length).toBeGreaterThan(0);
   });
 
@@ -208,7 +208,7 @@ describe("MaterialsPage", () => {
 
     await waitFor(() => {
       expect(apiMocks.listMaterialsPage).toHaveBeenLastCalledWith(
-        { keyword: "", category: "" },
+        { keyword: "", category: "", sort: "updated" },
         2,
         18,
       );
@@ -239,13 +239,13 @@ describe("MaterialsPage", () => {
     fireEvent.click(screen.getAllByTitle("2")[0]);
     await screen.findByText("护士执业资格证");
 
-    const searchInput = screen.getByPlaceholderText("搜索标题、正文或备注");
+    const searchInput = screen.getByPlaceholderText("搜索标题、正文、备注或附件内容");
     fireEvent.change(searchInput, { target: { value: "证书" } });
     fireEvent.keyDown(searchInput, { key: "Enter", code: "Enter", keyCode: 13 });
 
     await waitFor(() => {
       expect(apiMocks.listMaterialsPage).toHaveBeenLastCalledWith(
-        { keyword: "证书", category: "" },
+        { keyword: "证书", category: "", sort: "updated" },
         1,
         18,
       );

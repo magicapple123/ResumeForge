@@ -22,17 +22,20 @@ import {
   type UserFileListResult,
 } from "../../api/userFiles";
 import { canPreviewImage } from "../../utils/attachments";
+import { fileKindBadge, fileKindOf } from "../../utils/fileKind";
 import { formatDateTime } from "../../utils/format";
 import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 
-/** 来源标注 → 界面文案 key（与后端 user_files 服务的 source_type 一致）。 */
+/** 来源标注 → 界面文案 key（与后端 user_files 服务的 USER_FILE_SOURCE_TYPES 一致）。 */
 const SOURCE_LABEL_KEYS: Record<string, MessageKey> = {
   material: "materials.files.source.material",
   photo: "materials.files.source.photo",
   job_note: "materials.files.source.jobNote",
   candidate_image: "materials.files.source.candidateImage",
   chat_attachment: "materials.files.source.chatAttachment",
+  external_resume: "materials.files.source.externalResume",
+  apply_greeting_image: "materials.files.source.greetingImage",
 };
 
 const PAGE_SIZE = 20;
@@ -199,12 +202,17 @@ export default function UserFilesPanel() {
     {
       title: t("materials.files.column.type"),
       dataIndex: "mime",
-      width: 180,
-      render: (mime: string) => (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {mime}
-        </Typography.Text>
-      ),
+      width: 120,
+      render: (_: unknown, item: UserFileItem) => {
+        const badge = fileKindBadge(fileKindOf(item.mime, item.original_name));
+        return badge ? (
+          <Tag>{badge}</Tag>
+        ) : (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {item.mime || "—"}
+          </Typography.Text>
+        );
+      },
     },
     {
       title: t("materials.files.column.size"),
@@ -215,8 +223,17 @@ export default function UserFilesPanel() {
     {
       title: t("materials.files.column.source"),
       dataIndex: "source_type",
-      width: 150,
-      render: (_: unknown, item: UserFileItem) => <Tag color="blue">{sourceLabel(item)}</Tag>,
+      width: 170,
+      render: (_: unknown, item: UserFileItem) => (
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <Tag color="blue">{sourceLabel(item)}</Tag>
+          {item.refs > 0 && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {t("materials.files.refsCount", { count: item.refs })}
+            </Typography.Text>
+          )}
+        </div>
+      ),
     },
     {
       title: t("materials.files.column.savedAt"),

@@ -63,6 +63,17 @@ def enrich_material_file_ids(db: Session, material: Material) -> MaterialOut:
             if found is not None:
                 payload["file_id"] = found.id
                 changed = True
+        # #42 溯源状态：来源存活 / 有新版本 / 已删除。describe_origin 不写库。
+        from .materials import describe_origin
+
+        origin_desc = describe_origin(db, item)
+        if origin_desc is not None:
+            payload["origin_state"] = {
+                "state": origin_desc["state"],
+                "latest_file_id": origin_desc["latest_file_id"],
+            }
+            payload["origin_title"] = origin_desc["title"]
+            changed = True
         files.append(payload)
     if not changed:
         return base

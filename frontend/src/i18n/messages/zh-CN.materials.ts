@@ -8,7 +8,7 @@
 const materials = {
   "materials.page.title": "资料箱",
   "materials.page.subtitle1":
-    "这里放与找工作、面试相关的资料：证书、作品、面经、公司信息、面试复盘、实习材料、链接与笔记。",
+    "这里放与找工作、面试相关的原始材料：证书、作品、面经、公司信息、面试复盘、实习材料、链接等。",
   "materials.page.subtitle2":
     "助手可以读它们、帮你归类整理、总结某一条，或把某条内容整理进个人资料。",
   "materials.action.create": "放入资料",
@@ -17,9 +17,13 @@ const materials = {
   "materials.selectMode": "批量选择",
   "materials.tab.materials": "资料",
   "materials.tab.files": "我的文件",
-  "materials.search.placeholder": "搜索标题、正文或备注",
+  "materials.search.placeholder": "搜索标题、正文、备注或附件内容",
   "materials.filters.aria": "资料分类筛选",
   "materials.filter.all": "全部分类",
+  "materials.sort.aria": "资料排序",
+  "materials.sort.updated": "最近更新",
+  "materials.sort.created": "最近创建",
+  "materials.sort.title": "标题 A→Z",
   "materials.noun": "份资料",
   "materials.untitled": "（未命名资料）",
   "materials.link": "链接",
@@ -50,6 +54,13 @@ const materials = {
   "materials.file.image": "图片 · {size} KB",
   "materials.file.text": "文字 {count} 字",
   "materials.file.originalOnly": "原件已保存",
+
+  /** #42 溯源：附件从哪份业务材料收进资料箱。 */
+  "materials.origin.from": "来自《{title}》",
+  "materials.origin.stale": "来源已有新版本",
+  "materials.origin.refresh": "更新为最新版",
+  "materials.origin.missing": "来源已删除",
+  "materials.origin.savedAt": "存于 {time}",
 
   /** 附件预览（0066 补）：文档只存了提取出的文本，弹层要如实说明这一点。 */
   "materials.attachments.previewAction": "点击预览",
@@ -87,7 +98,10 @@ const materials = {
   "materials.files.source.jobNote": "岗位备注图",
   "materials.files.source.candidateImage": "备选岗位截图",
   "materials.files.source.chatAttachment": "助手附件",
+  "materials.files.source.externalResume": "外部简历",
+  "materials.files.source.greetingImage": "投递问候图",
   "materials.files.source.unknown": "未知来源",
+  "materials.files.refsCount": "被 {count} 条引用",
   "materials.files.pdfPreviewTitle": "PDF 预览",
   "materials.files.toast.loadFailed": "加载文件列表失败",
   "materials.files.toast.revealed": "已打开所在文件夹",

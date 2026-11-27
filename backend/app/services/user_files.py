@@ -27,6 +27,10 @@ from sqlalchemy.orm import Session
 
 from ..config import DATA_DIR
 from ..models.user_file import UserFile
+from .user_file_refs import (
+    USER_FILE_SOURCE_TYPES,  # noqa: F401 - 再导出，守卫测试从本模块取常量
+    count_material_refs,
+)
 from .user_file_repair import ensure_copies, ensure_copy  # noqa: F401 - ensure_copies 对外门面
 
 logger = logging.getLogger(__name__)
@@ -247,7 +251,7 @@ def find_material_file(db: Session, material_id: int, name: str) -> UserFile | N
             return row
     return rows[0] if len(rows) == 1 else None
 
-def _file_out(row: UserFile) -> dict:
+def _file_out(row: UserFile, refs: int = 0) -> dict:
     """回显结构：刻意不含 sha256 与 disk_name——它们是实现细节，不是给界面的。"""
     return {
         "id": row.id,
@@ -256,8 +260,15 @@ def _file_out(row: UserFile) -> dict:
         "size": row.size,
         "source_type": row.source_type,
         "source_ref": row.source_ref,
+        # #43 引用计数：这份原件被多少条未删除资料引用；删除/清理前必须先看它。
+        "refs": refs,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
+
+
+def file_copy_refs(db: Session, file_id: int) -> int:
+    """#43 副本被资料箱引用的条数（引用计数闸门的单一实现，删除前必须先调它）。"""
+    return count_material_refs(db, file_id)
 
 
 def list_file_copies(
@@ -282,7 +293,8 @@ def list_file_copies(
     rows = (
         query.order_by(UserFile.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
     )
-    return {"items": [_file_out(row) for row in rows], "total": total}
+    items = [_file_out(row, refs=file_copy_refs(db, int(row.id))) for row in rows]
+    return {"items": items, "total": total}
 
 
 def lookup_file_copies(

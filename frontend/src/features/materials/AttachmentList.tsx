@@ -28,6 +28,7 @@ import { copyText } from "../../utils/clipboard";
 import { userFileRawUrl } from "../../api/userFiles";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { formatDateTime } from "../../utils/format";
 
 /**
  * 图片转码失败（仅内部兜底用）。
@@ -71,10 +72,13 @@ async function pngBlobOf(dataUrl: string): Promise<Blob> {
 export function AttachmentList({
   files,
   onPreview,
+  onRefreshOrigin,
 }: {
   files: MaterialFile[];
   /** 点击某一行的打开区时把该附件交给父组件（由父组件打开预览弹层）。 */
   onPreview: (file: MaterialFile) => void;
+  /** #42 来源有新版本时，点「更新为最新版」回调附件下标。 */
+  onRefreshOrigin?: (index: number) => void;
 }) {
   useLocale();
   const { message } = App.useApp();
@@ -129,6 +133,8 @@ export function AttachmentList({
           : hasText
             ? t("materials.file.text", { count: file.text.length })
             : t("materials.file.originalOnly");
+        const originState = file.origin_state?.state;
+        const originTitle = file.origin_title || "";
         return (
           <div key={file.file_id ?? file.name + index} className="material-file-item">
             <Button
@@ -147,11 +153,34 @@ export function AttachmentList({
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {metaText}
                 </Typography.Text>
+                {originState ? (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {originState === "missing"
+                      ? t("materials.origin.missing")
+                      : t("materials.origin.from", { title: originTitle })}
+                    {originState !== "missing" && file.origin?.saved_at
+                      ? ` · ${t("materials.origin.savedAt", { time: formatDateTime(file.origin.saved_at) })}`
+                      : ""}
+                    {originState === "stale" ? ` · ${t("materials.origin.stale")}` : ""}
+                  </Typography.Text>
+                ) : null}
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   <EyeOutlined /> {t("materials.attachments.previewAction")}
                 </Typography.Text>
               </span>
             </Button>
+            {originState === "stale" && onRefreshOrigin ? (
+              <Tooltip title={t("materials.origin.refresh")}>
+                <Button
+                  type="text"
+                  size="small"
+                  className="material-file-action"
+                  onClick={() => onRefreshOrigin(index)}
+                >
+                  {t("materials.origin.refresh")}
+                </Button>
+              </Tooltip>
+            ) : null}
             <Tooltip title={t("materials.attachments.copyAction")}>
               <Button
                 type="text"
