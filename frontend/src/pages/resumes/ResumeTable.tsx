@@ -4,7 +4,6 @@
  * 受控组件——数据、批量选择、收藏防连点与各入口的打开动作全部由 ResumesPage 经 props
  * 传入（navigate 留页面）；行操作清单（primary/secondary/context）随表格一起下沉。
  */
-import { StarFilled, StarOutlined } from "@ant-design/icons";
 import { Button, Space, Table, Tag, Tooltip, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 import type { SortOrder } from "antd/es/table/interface";
@@ -27,6 +26,8 @@ import {
   type ResumeSortState,
 } from "../../utils/resumeSort";
 import { copyMenuFor } from "./resumeRowCopyActions";
+import { buildFavoriteColumn } from "./resumeFavoriteColumn";
+import FavoritePendingProvider from "./FavoritePendingProvider";
 import {
   batchSelectAction,
   primaryActionsFor,
@@ -182,44 +183,8 @@ export default function ResumeTable({
   const sortTooltip = (label: string) => ({ title: t("resumes.list.sort", { label }) });
 
   const columns: TableColumnsType<ResumeBrief> = [
-    {
-      title: t("resumes.list.column.favorite"),
-      key: "favorite",
-      width: 64,
-      align: "center",
-      render: (_, record) => (
-        <Tooltip
-          title={record.favorite ? t("resumes.list.unfavorite") : t("resumes.list.favoriteAdd")}
-        >
-          <Button
-            type="text"
-            aria-label={
-              record.favorite ? t("resumes.list.favoriteRemove") : t("resumes.list.favoriteAdd")
-            }
-            loading={favoriteResumeId === record.id}
-            // 选择模式下星标一并禁用（条目 01）：单条收藏与"对所选批量操作"是两条语义，
-            // 勾选态下还能点星标，用户会以为收藏作用于选中的那一批。
-            disabled={favoriteResumeId !== null || batch.selecting}
-            icon={
-              record.favorite ? (
-                <StarFilled
-                  style={{
-                    // 禁用态不保留强调色：按钮变灰、星还是金黄色，看着仍然像可以点。
-                    color:
-                      favoriteResumeId !== null || batch.selecting
-                        ? undefined
-                        : "var(--rf-favorite)",
-                  }}
-                />
-              ) : (
-                <StarOutlined />
-              )
-            }
-            onClick={() => void toggleFavorite(record)}
-          />
-        </Tooltip>
-      ),
-    },
+    // 收藏列走共享定义（#15）：列宽 48、居中、零内边距、按钮本体都与折叠表同一份。
+    buildFavoriteColumn<ResumeBrief>((record) => record, batch.selecting),
     {
       title: t("resumes.list.column.title"),
       dataIndex: "title",
@@ -387,76 +352,78 @@ export default function ResumeTable({
 
   return (
     <div ref={tableWrapRef}>
-      <Table
-        rowKey="id"
-        // 10 列宽度之和 = 64+220+200+100+150+180+110+160+160+150 = 1494。
-        // 必须写 ≥ 各列之和：写小了会把 220 的标题列与 180 的备注列**压扁**（不是横滚）。
-        scroll={{ x: 1494 }}
-        columns={columns}
-        dataSource={data?.items ?? []}
-        loading={loading}
-        rowSelection={
-          batch.selecting
-            ? {
-                /**
-                 * 跨页勾选不丢（R4，真 bug）：`onChange` 只回传 dataSource 里存在的 key，
-                 * 用它做 `setSelected(keys)` 会在翻页后把别的页的选区整批扔掉
-                 * （探针：selectedRowKeys=[1,2,3]、本页只有 [1,2]，取消 1 号 → 回传 [2]）。
-                 * `preserveSelectedRowKeys` 保住 antd 内部状态，真正干活的是下面两个
-                 * **增量**回调：它们只说"哪一行、变勾还是变不勾"，合并交给 `selectPage`。
-                 */
-                preserveSelectedRowKeys: true,
-                selectedRowKeys: [...batch.selectedIds],
-                onSelect: (record, selected) => batch.selectPage([record.id], selected),
-                onSelectAll: (selected, _rows, changeRows) => {
-                  // 取消全选清整页：半选的条目不在 `changeRows` 里，只清它就会留残局。
-                  const targets = selected ? changeRows : (data?.items ?? []);
-                  batch.selectPage(
-                    targets.map((item) => item.id),
-                    selected,
-                  );
-                },
-              }
-            : undefined
-        }
-        components={{
-          body: {
-            // 整行右键即可重命名、收藏或删除，不必先找到右侧的按钮。
-            // record 用 Map 以 rowKey 查找（列表里逐条 find 是 O(n²)），行组件 memo 化。
-            row: (props: HTMLAttributes<HTMLTableRowElement>) => {
-              const rowKey = String((props as { "data-row-key"?: string })["data-row-key"] ?? "");
-              return (
-                <ContextMenuRow
-                  {...props}
-                  record={itemsByRowKey.get(rowKey)}
-                  selecting={batch.selecting}
-                  enterSelecting={enterSelectingRow}
-                  batchActions={batchActions}
-                  deps={actionDeps}
-                />
-              );
+      <FavoritePendingProvider pendingId={favoriteResumeId} onToggle={toggleFavorite}>
+        <Table
+          rowKey="id"
+          // 10 列宽度之和 = 48+220+200+100+150+180+110+160+160+150 = 1478（#15 收藏列 64 → 48）。
+          // 必须写 ≥ 各列之和：写小了会把 220 的标题列与 180 的备注列**压扁**（不是横滚）。
+          scroll={{ x: 1478 }}
+          columns={columns}
+          dataSource={data?.items ?? []}
+          loading={loading}
+          rowSelection={
+            batch.selecting
+              ? {
+                  /**
+                   * 跨页勾选不丢（R4，真 bug）：`onChange` 只回传 dataSource 里存在的 key，
+                   * 用它做 `setSelected(keys)` 会在翻页后把别的页的选区整批扔掉
+                   * （探针：selectedRowKeys=[1,2,3]、本页只有 [1,2]，取消 1 号 → 回传 [2]）。
+                   * `preserveSelectedRowKeys` 保住 antd 内部状态，真正干活的是下面两个
+                   * **增量**回调：它们只说"哪一行、变勾还是变不勾"，合并交给 `selectPage`。
+                   */
+                  preserveSelectedRowKeys: true,
+                  selectedRowKeys: [...batch.selectedIds],
+                  onSelect: (record, selected) => batch.selectPage([record.id], selected),
+                  onSelectAll: (selected, _rows, changeRows) => {
+                    // 取消全选清整页：半选的条目不在 `changeRows` 里，只清它就会留残局。
+                    const targets = selected ? changeRows : (data?.items ?? []);
+                    batch.selectPage(
+                      targets.map((item) => item.id),
+                      selected,
+                    );
+                  },
+                }
+              : undefined
+          }
+          components={{
+            body: {
+              // 整行右键即可重命名、收藏或删除，不必先找到右侧的按钮。
+              // record 用 Map 以 rowKey 查找（列表里逐条 find 是 O(n²)），行组件 memo 化。
+              row: (props: HTMLAttributes<HTMLTableRowElement>) => {
+                const rowKey = String((props as { "data-row-key"?: string })["data-row-key"] ?? "");
+                return (
+                  <ContextMenuRow
+                    {...props}
+                    record={itemsByRowKey.get(rowKey)}
+                    selecting={batch.selecting}
+                    enterSelecting={enterSelectingRow}
+                    batchActions={batchActions}
+                    deps={actionDeps}
+                  />
+                );
+              },
             },
-          },
-        }}
-        pagination={{
-          current: page,
-          pageSize,
-          total: data?.total ?? 0,
-          showSizeChanger: true,
-          showTotal: (total) => t("resumes.list.total", { total }),
-          onChange: (nextPage, nextPageSize) => {
-            setPage(nextPage);
-            setPageSize(nextPageSize);
-          },
-        }}
-        // 排序交给服务端：只把"排序动作"翻译成页面状态，翻页/筛选各走各的。
-        onChange={(_pagination, _filters, sorter, extra) => {
-          if (extra.action !== "sort") return;
-          const active = Array.isArray(sorter) ? sorter[0] : sorter;
-          const columnKey = String(active?.columnKey ?? active?.field ?? "");
-          onSortChange(nextSortState(columnKey, active?.order as SortOrder | null | undefined));
-        }}
-      />
+          }}
+          pagination={{
+            current: page,
+            pageSize,
+            total: data?.total ?? 0,
+            showSizeChanger: true,
+            showTotal: (total) => t("resumes.list.total", { total }),
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPage);
+              setPageSize(nextPageSize);
+            },
+          }}
+          // 排序交给服务端：只把"排序动作"翻译成页面状态，翻页/筛选各走各的。
+          onChange={(_pagination, _filters, sorter, extra) => {
+            if (extra.action !== "sort") return;
+            const active = Array.isArray(sorter) ? sorter[0] : sorter;
+            const columnKey = String(active?.columnKey ?? active?.field ?? "");
+            onSortChange(nextSortState(columnKey, active?.order as SortOrder | null | undefined));
+          }}
+        />
+      </FavoritePendingProvider>
     </div>
   );
 }

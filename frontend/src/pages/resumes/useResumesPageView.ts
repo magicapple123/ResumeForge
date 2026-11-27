@@ -30,6 +30,7 @@ import type { ResumeBrief } from "../../types";
 import { useGroupedResumes } from "../../features/resume/list/useGroupedResumes";
 import type { GroupedResumeData } from "../../features/resume/list/useGroupedResumes";
 import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
+import { groupResumes } from "../../features/resume/list/resumeGroups";
 import { useResumeListVersion } from "../../features/resume/resumeListEvents";
 import {
   DEFAULT_GROUP_SORT_STATE,
@@ -79,6 +80,23 @@ function readPageSizeParam(raw: string | null): number {
   return value;
 }
 
+/**
+ * 就地改写一份简历的列表字段（不重拉列表）。
+ *
+ * 只允许这里列出的字段：`ResumeBrief` 与 PATCH 返回的 `ResumeOut` 形状并不完全一致
+ * （后者多出 content 等），整对象替换会把列表侧字段丢掉。`favorited_at` 在类型里没有
+ * 声明但列表接口确实返回，收藏乐观更新要把它一起合并。
+ *
+ * 用途（#04 / #05）：收藏、重命名、备注改完后不再 `reload()`——重拉会把整表打成
+ * loading 态（模糊 + 遮罩），也会因为新数据引用让所有行重渲染。这里只改受影响的那一行，
+ * 再重算分组（组内顺序、组级星标都跟着更新）。
+ */
+export type ResumeListPatch = Partial<
+  Pick<ResumeBrief, "favorite" | "title" | "note" | "updated_at">
+> & {
+  favorited_at?: string | null;
+};
+
 export interface ResumesPageView {
   keyword: string;
   jobId: number | undefined;
@@ -104,6 +122,8 @@ export interface ResumesPageView {
   loading: boolean;
   error: string;
   reload: () => Promise<void>;
+  /** 就地把一份简历的列表字段写回（收藏 / 重命名 / 备注），不触发重拉。 */
+  patchResume: (id: number, patch: ResumeListPatch) => void;
   setPage: Dispatch<SetStateAction<number>>;
   setPageSize: Dispatch<SetStateAction<number>>;
   applyKeyword: (value: string) => void;
@@ -204,6 +224,7 @@ export function useResumesPageView(): ResumesPageView {
     loading,
     reload,
     error,
+    setData,
   } = useGroupedResumes(
     {
       keyword,
@@ -213,6 +234,29 @@ export function useResumesPageView(): ResumesPageView {
       sort: toResumeSort(sortState),
     },
     [keyword, jobId, hasJobFilter, sortState, resumeListVersion],
+  );
+
+  /**
+   * 就地把一条记录写回（#04 / #05）：`setData` 是 `useApi` 暴露的稳定引用，
+   * 这里再 `useCallback` 一层，让页面上的 `toggleFavorite` / `confirmRename`
+   * 保持稳定——它们会进 `columns` 的依赖链，引用一变就会重建整张表。
+   */
+  const patchResume = useCallback(
+    (id: number, patch: ResumeListPatch) => {
+      setData((previous) => {
+        if (!previous) return previous;
+        let hit = false;
+        const items = previous.items.map((item) => {
+          if (item.id !== id) return item;
+          hit = true;
+          return { ...item, ...patch };
+        });
+        // 不在已加载窗口里的条目（例如翻到别的页）不必重算分组。
+        if (!hit) return previous;
+        return { ...previous, items, groups: groupResumes(items) };
+      });
+    },
+    [setData],
   );
 
   const allGroups = useMemo(() => grouped?.groups ?? [], [grouped]);
@@ -317,6 +361,7 @@ export function useResumesPageView(): ResumesPageView {
     loading,
     error,
     reload,
+    patchResume,
     setPage,
     setPageSize,
     applyKeyword,

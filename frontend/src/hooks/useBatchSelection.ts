@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 批量选择的纯状态逻辑：入口/退出、勾选、全选本页（跨页保留已选）。 */
-import { useCallback, useState } from "react";
+/**
+ * 批量选择的纯状态逻辑：入口/退出、勾选、全选本页（跨页保留已选）。
+ *
+ * ## 返回值必须是稳定对象（#05，2026-11-27）
+ *
+ * 这里曾经每次渲染都返回一个新的字面量。调用方把它塞进 antd 的 `columns` 依赖里，
+ * 于是**任何一次页面重渲染**（打开详情、展开另一组、改个弹窗 state）都会让 `columns`
+ * 换引用，antd 收到新列定义就重建整张表——表现是整页抽动、横向滚动位置被重置。
+ *
+ * 所以返回值用 `useMemo` 固定：只有 `selecting` / `selectedIds` 或回调本身变化时才换新
+ * 对象。回调全部是 `useCallback([])`（或只依赖 `selectedIds`），引用跨渲染稳定。
+ */
+import { useCallback, useMemo, useState } from "react";
 
 export interface BatchSelection<TId extends string | number> {
   selecting: boolean;
@@ -75,16 +86,29 @@ export function useBatchSelection<TId extends string | number>(): BatchSelection
     setSelectedIds(new Set());
   }, []);
 
-  return {
-    selecting,
-    selectedIds,
-    selectedCount: selectedIds.size,
-    isSelected,
-    toggle,
-    toggleAll,
-    setSelected,
-    selectPage,
-    enterSelecting,
-    exitSelecting,
-  };
+  return useMemo<BatchSelection<TId>>(
+    () => ({
+      selecting,
+      selectedIds,
+      selectedCount: selectedIds.size,
+      isSelected,
+      toggle,
+      toggleAll,
+      setSelected,
+      selectPage,
+      enterSelecting,
+      exitSelecting,
+    }),
+    [
+      selecting,
+      selectedIds,
+      isSelected,
+      toggle,
+      toggleAll,
+      setSelected,
+      selectPage,
+      enterSelecting,
+      exitSelecting,
+    ],
+  );
 }

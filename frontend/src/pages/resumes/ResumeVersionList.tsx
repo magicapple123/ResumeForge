@@ -33,14 +33,13 @@ import type { BatchSelection } from "../../hooks/useBatchSelection";
 import type { ToastApi } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import type { ResumeBrief } from "../../types";
 import { formatDateTime } from "../../utils/format";
 import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
-import ResumeFavoriteButton from "./ResumeFavoriteButton";
 import { copyMenuFor } from "./resumeRowCopyActions";
 import { GROUP_COLUMN_WIDTHS, versionGridColumns } from "./resumeGroupLayout";
 import { batchSelectFor, versionRowActions, type GroupMenuContext } from "./resumeGroupMenu";
 import { primaryActionsFor, secondaryActionsFor, type RowActionDeps } from "./resumeTableActions";
+import { FavoriteCell } from "./resumeFavoriteColumn";
 import "./resumeVersions.css";
 
 /**
@@ -64,8 +63,6 @@ interface Props {
   batch: BatchSelection<number>;
   /** 窄档：收起备注，时间列收窄（列宽仍由 `resumeGroupLayout` 一处给出）。 */
   narrow: boolean;
-  favoriteResumeId: number | null;
-  toggleFavorite: (record: ResumeBrief) => Promise<void>;
 }
 
 export default function ResumeVersionList({
@@ -76,8 +73,6 @@ export default function ResumeVersionList({
   selecting,
   batch,
   narrow,
-  favoriteResumeId,
-  toggleFavorite,
 }: Props) {
   useLocale();
   /**
@@ -150,6 +145,10 @@ export default function ResumeVersionList({
                   )}
                 </div>
               </div>
+              {/* 收藏格（#15）：与父表收藏列同宽同序（48px），星标因此与组行落在同一条竖线。 */}
+              <div className="resume-version-favorite">
+                <FavoriteCell record={record} />
+              </div>
               <Typography.Text type="secondary" className="resume-version-time rf-group-num">
                 {formatDateTime(record.updated_at ?? record.created_at)}
               </Typography.Text>
@@ -158,12 +157,6 @@ export default function ResumeVersionList({
                   跟踪列上，操作列就整体左移（与 `versionGridColumns` 同一条理由）。 */}
               {!narrow && <span className="resume-version-delivery" aria-hidden="true" />}
               <span className="resume-version-actions">
-                <ResumeFavoriteButton
-                  record={record}
-                  loading={favoriteResumeId === record.id}
-                  disabled={favoriteResumeId !== null || selecting}
-                  onToggle={(target) => void toggleFavorite(target)}
-                />
                 <RowActions
                   primary={primaryActionsFor(record, deps)}
                   more={[
