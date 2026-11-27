@@ -36,7 +36,7 @@ export function AttachmentPreviewModal({
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后弹层文案不重渲染。
   useLocale();
   const isImage = Boolean(file?.data_url) && canPreviewImage(file?.mime_type ?? "");
-  const isPdf = Boolean(file) && suffixOf(file.name) === "pdf";
+  const isPdf = file !== null && suffixOf(file.name) === "pdf";
   // #44 预览优先原件：有 file_id 时回原始文件直链；只有缩略图/提取文字时才回落。
   const rawUrl = file?.file_id ? userFileRawUrl(file.file_id) : "";
   const imageSrc = rawUrl || file?.data_url || "";

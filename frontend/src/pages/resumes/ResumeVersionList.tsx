@@ -147,7 +147,7 @@ export default function ResumeVersionList({
               </div>
               {/* 收藏格（#15）：与父表收藏列同宽同序（48px），星标因此与组行落在同一条竖线。 */}
               <div className="resume-version-favorite">
-                <FavoriteCell record={record} />
+                <FavoriteCell record={record} selecting={selecting} />
               </div>
               <Typography.Text type="secondary" className="resume-version-time rf-group-num">
                 {formatDateTime(record.updated_at ?? record.created_at)}

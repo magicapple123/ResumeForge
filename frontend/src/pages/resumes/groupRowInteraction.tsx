@@ -105,7 +105,7 @@ function StackedGroupActions({
   const expand = useGroupExpand();
   return (
     <RowActions
-      primary={[groupToggleAction(group, menuCtx, expand)]}
+      primary={[groupToggleAction(group, expand)]}
       more={groupSecondaryActions(group, menuCtx)}
       disabled={selecting}
     />

@@ -27,7 +27,7 @@ import { t } from "../../i18n";
 import { REMINDER_KIND_LABEL_KEYS } from "../../i18n/enum/reminder";
 import { useLocale } from "../../i18n/i18nContext";
 import { REMINDER_KINDS, REMINDER_RECURRENCES } from "../../types";
-import type { Reminder, ReminderKind, ReminderRecurrence } from "../../types";
+import type { ReminderKind, ReminderRecurrence } from "../../types";
 import { defaultRemindAt } from "./reminderFormDefaults";
 
 /** 重复规则的显示名：键是协议值（与后端逐字对应）。 */
@@ -60,8 +60,8 @@ export interface ReminderForm {
 
 interface Props {
   form: FormInstance<ReminderForm>;
-  /** 非空 = 编辑态：过去时间放行（见 field.time 的 validator）。 */
-  editing: Reminder | null;
+  /** true = 编辑态：过去时间放行（见 field.time 的 validator）。只当布尔用，不读记录内容。 */
+  editing: boolean;
   /** 任务卡总开关：null = 还没读到（先不提示，避免闪一条错文案）；false = 关闭。 */
   taskCardsEnabled: boolean | null;
   trackSelect: ReturnType<typeof useTrackSearchSelect>;

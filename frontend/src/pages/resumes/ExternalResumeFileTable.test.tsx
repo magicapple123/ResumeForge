@@ -86,6 +86,8 @@ function table(overrides: Record<string, unknown> = {}) {
       onUseForInterview={noop}
       onDelete={noop}
       onToggleFavorite={noop}
+      favoritePendingId={null}
+      onRename={noop}
       {...overrides}
     />
   );
