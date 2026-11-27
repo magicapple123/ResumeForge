@@ -193,6 +193,43 @@ describe("GreetingImagePicker（R21）", () => {
     expect(screen.queryByText(t("applyQueue.image.deleted"))).toBeNull();
   });
 
+  it("多选：缩略图槽 / 图片库 / 灯箱三层都没有删库图标", async () => {
+    const { container } = renderPicker({ value: [11] });
+
+    // 槽区（未展开库）就没有垃圾桶图标。
+    expect(container.querySelector(".anticon-delete")).toBeNull();
+
+    // 展开图片库后，库里的候选也只提供勾选。
+    fireEvent.click(screen.getByRole("button", { name: addTileLabel(1) }));
+    expect(container.querySelector(".anticon-delete")).toBeNull();
+
+    // 预览层（灯箱）里同样只有关闭，没有删除入口。
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("applyQueue.image.previewAria", { name: "shot-a.png" }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.querySelector(".anticon-delete")).toBeNull();
+  });
+
+  it("多选选中态：边框高亮 + 勾选角标都在库里那张缩略图上", () => {
+    const { container } = renderPicker({ value: [11] });
+    fireEvent.click(screen.getByRole("button", { name: addTileLabel(1) }));
+
+    const selected = container.querySelector(".rf-greeting-thumb.is-selected");
+    expect(selected).not.toBeNull();
+    expect(selected?.querySelector(".rf-greeting-thumb-check")).not.toBeNull();
+  });
+
+  it("单选选中态：与多选共用同一套边框 / 角标类", () => {
+    renderPicker({ mode: "single", value: 11, options: [OPTIONS[0]] });
+
+    const selected = document.querySelector(".rf-greeting-thumb.is-selected");
+    expect(selected).not.toBeNull();
+    expect(selected?.querySelector(".rf-greeting-thumb-check")).not.toBeNull();
+  });
+
   it("点缩略图开灯箱，Esc 关闭，焦点回到那张缩略图", async () => {
     renderPicker({ value: [11] });
 

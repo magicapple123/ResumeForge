@@ -283,25 +283,15 @@
   background: var(--rf-scrim-strong);
 }
 
-/* ===== 设置页的库清单（可删；队列编辑里没有这段） ===== */
-
-.rf-greeting-image-manage {
-  max-height: 160px;
-  overflow-y: auto;
-}
-
-.rf-greeting-image-manage-row {
-  display: flex;
+/* 一张缩略图 + 它的管理动作（只在设置页出现）。动作放在图外侧，不压在图角：
+   压在图上会和选中勾、文件名抢同一块 64px，也会让人分不清"删这张图"还是"取消这次选择"。 */
+.rf-greeting-thumb-item {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 2px;
 }
 
-.rf-greeting-image-manage-name {
-  font-size: 12px;
-}
-
-.rf-greeting-image-manage-inuse {
+.rf-greeting-thumb-inuse {
   font-size: 12px;
   white-space: nowrap;
 }
