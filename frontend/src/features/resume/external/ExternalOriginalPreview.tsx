@@ -20,7 +20,7 @@
  * `beforeprint` / `afterprint` 重新画一遍不带滤镜的页面 —— `Ctrl+P` 打出来是白纸黑字。
  */
 import {
-  DownloadOutlined,
+  ExportOutlined,
   LeftOutlined,
   MinusOutlined,
   PlusOutlined,
@@ -228,12 +228,12 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
           </Typography.Text>
           <Button
             size="small"
-            icon={<DownloadOutlined />}
+            icon={<ExportOutlined />}
             href={url}
             target="_blank"
             rel="noreferrer"
           >
-            {t("resumesPage.external.downloadOriginal")}
+            {t("resumesPage.external.openInNewWindow")}
           </Button>
         </Space>
       </div>
