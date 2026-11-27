@@ -22,7 +22,11 @@ import { Alert, Button, Space, Typography } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { externalResumeFileUrl, getExternalResumeBlocks } from "../../../api/externalResumes";
+import {
+  externalResumeFileUrl,
+  getExternalResumeBlocks,
+  getExternalResumeRevisionText,
+} from "../../../api/externalResumes";
 import type { ExternalResumeDetail } from "../../../api/externalResumes";
 import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
@@ -33,6 +37,8 @@ import type { ExternalFileKind } from "../../../utils/fileKind";
 export interface ExternalDocumentPreviewProps {
   record: ExternalResumeDetail;
   kind: ExternalFileKind;
+  /** 预览某一历史版本时给版本 id；不传就是当前版本（DOCX 读那一版段落，TXT/MD 读那一版正文）。 */
+  revisionId?: number;
 }
 
 /**
@@ -135,13 +141,21 @@ function DownloadAction({ record }: { record: ExternalResumeDetail }) {
 }
 
 /** DOCX：借 `/blocks` 的段落还原成一页"文档"。 */
-function DocxPreview({ record }: { record: ExternalResumeDetail }) {
+function DocxPreview({
+  record,
+  revisionId,
+}: {
+  record: ExternalResumeDetail;
+  revisionId?: number;
+}) {
   const [paragraphs, setParagraphs] = useState<string[] | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    void getExternalResumeBlocks(record.id)
+    // `file_id` / `revisionId` 都要在依赖里：编辑存出新版本后预览必须换内容（否则还在
+    // 显示改之前那段），看历史版本时也必须换成那一版的段落。
+    void getExternalResumeBlocks(record.id, revisionId)
       .then((next) => {
         if (cancelled) return;
         setParagraphs(
@@ -156,7 +170,7 @@ function DocxPreview({ record }: { record: ExternalResumeDetail }) {
     return () => {
       cancelled = true;
     };
-  }, [record.id]);
+  }, [record.id, record.file_id, revisionId]);
 
   if (error) {
     return <ErrorState description={error} />;
@@ -182,8 +196,16 @@ function DocxPreview({ record }: { record: ExternalResumeDetail }) {
 }
 
 /** TXT：等宽原文，保留换行与空格（`<pre>` 天然如此）。 */
-function TextPreview({ record }: { record: ExternalResumeDetail }) {
-  if (!record.has_text) {
+function TextPreview({
+  record,
+  text,
+  hasText,
+}: {
+  record: ExternalResumeDetail;
+  text: string;
+  hasText: boolean;
+}) {
+  if (!hasText) {
     return (
       <Alert
         type="warning"
@@ -196,7 +218,7 @@ function TextPreview({ record }: { record: ExternalResumeDetail }) {
   return (
     <div className="rf-ext-doc" data-testid="external-text-preview">
       <div className="rf-ext-doc-paper">
-        <pre className="rf-ext-doc-plain">{record.text}</pre>
+        <pre className="rf-ext-doc-plain">{text}</pre>
         <PreviewFooter>{t("externalEdit.preview.textFooter")}</PreviewFooter>
       </div>
     </div>
@@ -204,8 +226,16 @@ function TextPreview({ record }: { record: ExternalResumeDetail }) {
 }
 
 /** MD：轻量渲染。正文取提取到的文本（与「文本」页签同源，不另取一次）。 */
-function MarkdownPreview({ record }: { record: ExternalResumeDetail }) {
-  if (!record.has_text) {
+function MarkdownPreview({
+  record,
+  text,
+  hasText,
+}: {
+  record: ExternalResumeDetail;
+  text: string;
+  hasText: boolean;
+}) {
+  if (!hasText) {
     return (
       <Alert
         type="warning"
@@ -218,18 +248,78 @@ function MarkdownPreview({ record }: { record: ExternalResumeDetail }) {
   return (
     <div className="rf-ext-doc" data-testid="external-markdown-preview">
       <div className="rf-ext-doc-paper rf-ext-md">
-        {renderMarkdown(record.text)}
+        {renderMarkdown(text)}
         <PreviewFooter>{t("externalEdit.preview.markdownFooter")}</PreviewFooter>
       </div>
     </div>
   );
 }
 
-export function ExternalDocumentPreview({ record, kind }: ExternalDocumentPreviewProps) {
+/**
+ * 历史版本的 TXT / MD：正文从**那一版自己的文件**提取（与「文本」页签的
+ * `RevisionTextView` 同一口径）。不这样做的话，"看历史版本"只换了标题条，
+ * 下面还是当前版本的字——比不提示更容易误导。
+ */
+function RevisionTextPreview({
+  record,
+  kind,
+  revisionId,
+}: {
+  record: ExternalResumeDetail;
+  kind: ExternalFileKind;
+  revisionId: number;
+}) {
+  const [state, setState] = useState<{ text: string; hasText: boolean } | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void getExternalResumeRevisionText(record.id, revisionId)
+      .then((next) => {
+        if (cancelled) return;
+        setState({ text: next.text, hasText: next.has_text });
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return;
+        setError(
+          caught instanceof Error ? caught.message : t("externalEdit.versionView.textFailed"),
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [record.id, revisionId]);
+
+  if (error) return <ErrorState description={error} />;
+  if (state === null) {
+    return <LoadingBlock tip={t("externalEdit.versionView.textLoading")} />;
+  }
+  return kind === "markdown" ? (
+    <MarkdownPreview record={record} text={state.text} hasText={state.hasText} />
+  ) : (
+    <TextPreview record={record} text={state.text} hasText={state.hasText} />
+  );
+}
+
+export function ExternalDocumentPreview({
+  record,
+  kind,
+  revisionId,
+}: ExternalDocumentPreviewProps) {
   useLocale();
-  if (kind === "docx") return <DocxPreview record={record} />;
-  if (kind === "markdown") return <MarkdownPreview record={record} />;
-  if (kind === "text") return <TextPreview record={record} />;
+  if (kind === "docx") return <DocxPreview record={record} revisionId={revisionId} />;
+  if (revisionId != null) {
+    // `key` 让换一版时重建：加载态与正文都从干净状态开始，不会先闪上一版的字。
+    return (
+      <RevisionTextPreview key={revisionId} record={record} kind={kind} revisionId={revisionId} />
+    );
+  }
+  if (kind === "markdown") {
+    return <MarkdownPreview record={record} text={record.text} hasText={record.has_text} />;
+  }
+  if (kind === "text") {
+    return <TextPreview record={record} text={record.text} hasText={record.has_text} />;
+  }
   // `.doc` 与其它不认识的格式：只有"另存为 .docx"这一条路走得通。
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>

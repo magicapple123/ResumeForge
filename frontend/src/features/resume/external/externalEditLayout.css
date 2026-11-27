@@ -17,8 +17,14 @@
  *
  * 三栏各自滚动：`.rf-ext-edit` 只负责排布，`overflow` 落在每个子栏上（见下面各自的
  * `overflow: auto`），所以点清单里的一段不会把右栏滚回顶部，也不会带着页面一起跳。
+ *
+ * `box-sizing: border-box` 是 #18 的根因修正：这里没有全局 reset，默认 `content-box`
+ * 下 `height: 100%` + 上下 `12px` 内边距 = 比页签容器高 24px，于是
+ * `.ant-tabs-content`（`overflow: auto`）多出一条整页滚动条。
+ * 不能用 `overflow: hidden` 盖住——那会把"三栏自己滚"之外的一切都裁掉。
  */
 .rf-ext-edit {
+  box-sizing: border-box;
   display: flex;
   gap: 12px;
   align-items: stretch;

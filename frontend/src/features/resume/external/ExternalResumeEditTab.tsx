@@ -58,6 +58,13 @@ export interface ExternalResumeEditTabProps {
   onRecordChange: (next: ExternalResumeDetail) => void;
   /** 成功条上的两个入口：切到「原件」/「文本」页签并看到新内容（由外层实现）。 */
   onGotoTab?: (tab: "original" | "text") => void;
+  /**
+   * 当前是否在「看某一版历史版本」（外层传 `viewing?.revisionId`）。
+   *
+   * 编辑永远作用在**当前版本**上（块清单也来自当前文件），所以这里只给一条提示，
+   * 不让用户把"我改的是那一版"当成本来就成立的事。
+   */
+  viewingRevision?: number;
 }
 
 /** 成功条里的那点信息：第几版（拿不到时留空）+ 当前总字数。 */
@@ -107,6 +114,7 @@ export function ExternalResumeEditTab({
   record,
   onRecordChange,
   onGotoTab,
+  viewingRevision,
 }: ExternalResumeEditTabProps) {
   useLocale();
   const [blocks, setBlocks] = useState<ExternalResumeBlocks | null>(null);
@@ -117,7 +125,7 @@ export function ExternalResumeEditTab({
   const [applyError, setApplyError] = useState("");
   const [outcome, setOutcome] = useState<ExternalResumeEditOutcome | null>(null);
   const [success, setSuccess] = useState<ApplySuccess | null>(null);
-  /** 每次应用成功 +1：既触发重新拉 blocks，也用来重建右栏表单（初值换成服务端的新文字）。 */
+  /** 每次「重试」+1：只服务于加载失败后的重取。改字成功后**不再**靠它刷新。 */
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
@@ -128,6 +136,12 @@ export function ExternalResumeEditTab({
         if (cancelled) return;
         setBlocks(next);
         setFailure(null);
+        // 新版本可能改了段落顺序 / 数量：旧选中不在清单里就清空，右栏不残留上一版的文字。
+        setSelectedId((current) =>
+          current !== null && next.blocks.some((block) => block.block_id === current)
+            ? current
+            : null,
+        );
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -143,7 +157,9 @@ export function ExternalResumeEditTab({
     return () => {
       cancelled = true;
     };
-  }, [resumeId, refreshToken]);
+    // `record.file_id` 必须在依赖里：编辑 / 恢复只换详情（`file_id` 变），本页签不会被
+    // 重新挂载。少了它，恢复旧版后左栏还是上一版（甚至已不存在）的块清单。
+  }, [resumeId, record.file_id, refreshToken]);
 
   /** 应用一次改字。`shiftBelow` 只在用户点「下移下方内容」时非 0。 */
   const apply = async (block: ExternalResumeBlock, text: string, shiftBelow = 0): Promise<void> => {
@@ -164,7 +180,8 @@ export function ExternalResumeEditTab({
         linesAfter: result.lines_after,
       });
       onRecordChange(result.resume);
-      setRefreshToken((value) => value + 1);
+      // 不在这里 bump `refreshToken`：`record.file_id` 一变就会重取 blocks（见上面的依赖）。
+      // 两处都触发会多打一次 `/blocks`，而且第二次回来时选中状态已经被清过一轮。
       // 先出条（版本号未知就先不写第几版），拿到版本总数后再补上「第 N 版」。
       setSuccess({ version: null, chars: result.resume.text_chars });
       void listExternalResumeRevisions(resumeId)
@@ -274,10 +291,20 @@ export function ExternalResumeEditTab({
         />
       </div>
       <div className="rf-ext-edit-panel">
+        {viewingRevision === undefined ? null : (
+          <Alert
+            data-testid="external-edit-current-version-hint"
+            type="info"
+            showIcon
+            style={{ marginBottom: 8 }}
+            title={t("externalEdit.editCurrentVersionHint")}
+          />
+        )}
         {/* 表单自己滚，成功条钉在右下角：改完"怎么去看结果"永远看得见（R11）。 */}
         <div className="rf-ext-edit-form">
           <ExternalResumeEditorPanel
-            key={`${selectedId ?? "none"}-${refreshToken}`}
+            // 换块 / 换版本（`file_id` 变）都要重建：初值必须是**这一版**的原文。
+            key={`${selectedId ?? "none"}-${record.file_id}`}
             block={selected}
             blockLabel={selected === null ? "" : labelOf(blocks.blocks, selected)}
             submitting={submitting}
