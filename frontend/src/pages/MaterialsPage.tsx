@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 资料箱：集中管理找工作和面试相关的资料（证书、作品、面经、复盘、链接、笔记）。 */
-import {
-  CheckSquareOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  LinkOutlined,
-  PaperClipOutlined,
-  PlusOutlined,
-} from "@ant-design/icons";
+import { EditOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   App,
   Button,
-  Card,
-  Checkbox,
   Input,
   Pagination,
   Segmented,
@@ -31,14 +22,16 @@ import {
   getMaterial,
   listMaterialCategories,
   listMaterialsPage,
+  refreshMaterialOrigin,
   updateMaterial,
 } from "../api/material";
+import type { MaterialSort } from "../api/material";
 import AttachmentList from "../features/materials/AttachmentList";
 import AttachmentPreviewModal from "../features/materials/AttachmentPreviewModal";
+import MaterialCard from "../features/materials/MaterialCard";
 import MaterialFormModal from "../features/materials/MaterialFormModal";
 import UserFilesPanel from "../features/materials/UserFilesPanel";
-import { DetailTrigger, RecordDetailDrawer } from "../components/common/RecordDetail";
-import { RowActions, RowContextMenu } from "../components/common/RowActions";
+import { RecordDetailDrawer } from "../components/common/RecordDetail";
 import BatchActionBar from "../components/common/BatchActionBar";
 import BatchDeleteButton from "../components/common/BatchDeleteButton";
 import { useBatchSelection } from "../hooks/useBatchSelection";
@@ -64,6 +57,7 @@ export default function MaterialsPage() {
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState<string>("");
+  const [sort, setSort] = useState<MaterialSort>("updated");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Material | null>(null);
   const [detail, setDetail] = useState<Material | null>(null);
@@ -81,11 +75,11 @@ export default function MaterialsPage() {
     reload: load,
   } = useApi(async () => {
     const [pageData, categoryList] = await Promise.all([
-      listMaterialsPage({ keyword, category }, page, MATERIALS_PAGE_SIZE),
+      listMaterialsPage({ keyword, category, sort }, page, MATERIALS_PAGE_SIZE),
       listMaterialCategories(),
     ]);
     return { ...pageData, categories: categoryList };
-  }, [category, keyword, page]);
+  }, [category, keyword, page, sort]);
   const materials = data?.items ?? [];
   const total = data?.total ?? 0;
   const categories = useMemo(() => data?.categories ?? [], [data]);
@@ -175,6 +169,18 @@ export default function MaterialsPage() {
     }
   };
 
+  /** #42 把某条附件更新到来源最新版，成功后重拉详情。 */
+  const refreshOrigin = async (index: number) => {
+    if (!detail) return;
+    try {
+      await refreshMaterialOrigin(detail.id, index);
+      setDetail(await getMaterial(detail.id));
+      message.success(t("materials.toast.updated"));
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : t("materials.toast.saveFailed"));
+    }
+  };
+
   const openEdit = async (summary: MaterialSummary) => {
     try {
       setEditing(await getMaterial(summary.id));
@@ -182,38 +188,6 @@ export default function MaterialsPage() {
     } catch (error) {
       message.error(error instanceof Error ? error.message : t("materials.toast.loadFailed"));
     }
-  };
-
-  // 右键菜单：批量选择（顶部入口）+ 编辑 + 单条删除；多选模式下收起。
-  const actionsFor = (summary: MaterialSummary) => {
-    const items = [
-      {
-        key: "edit",
-        label: t("materials.action.edit"),
-        icon: <EditOutlined />,
-        onClick: () => void openEdit(summary),
-      },
-      {
-        key: "delete",
-        label: t("materials.action.delete"),
-        danger: true,
-        icon: <DeleteOutlined />,
-        // 软删由本页的 useDeleteUndo 兜：这里不再问，撤销入口在 Toast 上。
-        undo: true,
-        onClick: () => void remove(summary),
-      },
-    ];
-    return batch.selecting
-      ? []
-      : [
-          {
-            key: "batch_select",
-            label: t("materials.selectMode"),
-            icon: <CheckSquareOutlined />,
-            onClick: batch.enterSelecting,
-          },
-          ...items,
-        ];
   };
 
   return (
@@ -260,6 +234,17 @@ export default function MaterialsPage() {
               options={categoryOptions}
               style={{ width: 160 }}
               onChange={setCategory}
+            />
+            <Select
+              aria-label={t("materials.sort.aria")}
+              value={sort}
+              style={{ width: 140 }}
+              onChange={(value: MaterialSort) => setSort(value)}
+              options={[
+                { value: "updated", label: t("materials.sort.updated") },
+                { value: "created", label: t("materials.sort.created") },
+                { value: "title", label: t("materials.sort.title") },
+              ]}
             />
           </Space>
 
@@ -310,66 +295,17 @@ export default function MaterialsPage() {
             <>
               <div className="materials-grid">
                 {materials.map((material) => (
-                  // 右键菜单挂在 DOM 元素上（DetailTrigger 不透传 ref/事件，直接包它会失效）。
-                  <RowContextMenu key={material.id} items={actionsFor(material)}>
-                    <div>
-                      <DetailTrigger
-                        label={t("materials.aria.open", {
-                          title: material.title || materialCategoryLabel(material.category),
-                        })}
-                        onOpen={() => void openDetail(material)}
-                      >
-                        <Card size="small" className="material-card">
-                          <div className="material-card-head">
-                            {batch.selecting && (
-                              <Checkbox
-                                aria-label={t("materials.aria.select", {
-                                  title: material.title || materialCategoryLabel(material.category),
-                                })}
-                                checked={batch.isSelected(material.id)}
-                                onClick={(event) => event.stopPropagation()}
-                                onChange={() => batch.toggle(material.id)}
-                              />
-                            )}
-                            <Tag color="blue">{materialCategoryLabel(material.category)}</Tag>
-                            <RowActions more={actionsFor(material)} disabled={batch.selecting} />
-                          </div>
-                          <Typography.Title level={5} ellipsis={{ tooltip: material.title }}>
-                            {material.title || t("materials.untitled")}
-                          </Typography.Title>
-                          {material.content && (
-                            <Typography.Paragraph
-                              type="secondary"
-                              ellipsis={{ rows: 3 }}
-                              className="material-card-content"
-                            >
-                              {material.content}
-                            </Typography.Paragraph>
-                          )}
-                          <div className="material-card-meta">
-                            {material.files.length > 0 && (
-                              <Typography.Text type="secondary">
-                                <PaperClipOutlined />{" "}
-                                {t("materials.attachments", { count: material.files.length })}
-                              </Typography.Text>
-                            )}
-                            {material.url && (
-                              <Typography.Link
-                                href={material.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                <LinkOutlined /> {t("materials.link")}
-                              </Typography.Link>
-                            )}
-                            <Typography.Text type="secondary">
-                              {formatDateTime(material.updated_at)}
-                            </Typography.Text>
-                          </div>
-                        </Card>
-                      </DetailTrigger>
-                    </div>
-                  </RowContextMenu>
+                  <MaterialCard
+                    key={material.id}
+                    material={material}
+                    selecting={batch.selecting}
+                    checked={batch.isSelected(material.id)}
+                    onToggleSelect={() => batch.toggle(material.id)}
+                    onOpen={() => void openDetail(material)}
+                    onEdit={() => void openEdit(material)}
+                    onDelete={() => void remove(material)}
+                    onEnterSelecting={batch.enterSelecting}
+                  />
                 ))}
               </div>
               <div style={{ textAlign: "right", marginTop: 12 }}>
@@ -426,7 +362,13 @@ export default function MaterialsPage() {
                         title: t("materials.detail.attachmentsTitle", {
                           count: detail.files.length,
                         }),
-                        content: <AttachmentList files={detail.files} onPreview={setPreviewFile} />,
+                        content: (
+                          <AttachmentList
+                            files={detail.files}
+                            onPreview={setPreviewFile}
+                            onRefreshOrigin={refreshOrigin}
+                          />
+                        ),
                       },
                     ]
                   : []),

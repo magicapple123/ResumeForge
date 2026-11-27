@@ -143,7 +143,7 @@ def test_list_pagination_and_fields(client, db_session):
     data = first.json()
     assert data["total"] == 3
     assert len(data["items"]) == 2
-    # 回显不含 sha256 / disk_name。
+    # 回显不含 sha256 / disk_name；refs 是 #43 引用计数（删除闸门用）。
     assert set(data["items"][0]) == {
         "id",
         "original_name",
@@ -151,6 +151,7 @@ def test_list_pagination_and_fields(client, db_session):
         "size",
         "source_type",
         "source_ref",
+        "refs",
         "created_at",
     }
     second = client.get("/api/user-files", params={"page": 2, "page_size": 2})

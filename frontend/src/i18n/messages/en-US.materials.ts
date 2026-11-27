@@ -3,7 +3,7 @@
 const materials = {
   "materials.page.title": "Material library",
   "materials.page.subtitle1":
-    "Keep job-search and interview material here: certificates, work samples, interview notes, company research, interview retrospectives, internship documents, links and notes.",
+    "Keep job-search and interview material here: certificates, work samples, interview notes, company research, interview retrospectives, internship documents, links and originals.",
   "materials.page.subtitle2":
     "The assistant can read them, sort them, summarize a single item, or turn one into Profile content.",
   "materials.action.create": "Add material",
@@ -12,9 +12,13 @@ const materials = {
   "materials.selectMode": "Select",
   "materials.tab.materials": "Materials",
   "materials.tab.files": "My files",
-  "materials.search.placeholder": "Search titles, content or notes",
+  "materials.search.placeholder": "Search titles, content, notes or attachment text",
   "materials.filters.aria": "Material category filter",
   "materials.filter.all": "All categories",
+  "materials.sort.aria": "Material sort",
+  "materials.sort.updated": "Recently updated",
+  "materials.sort.created": "Recently created",
+  "materials.sort.title": "Title A–Z",
   "materials.noun": "materials",
   "materials.untitled": "(Untitled material)",
   "materials.link": "Link",
@@ -45,6 +49,13 @@ const materials = {
   "materials.file.image": "Image · {size} KB",
   "materials.file.text": "{count} characters",
   "materials.file.originalOnly": "Original file kept",
+
+  /** #42 Origin trace: where this attachment was captured from. */
+  "materials.origin.from": "From “{title}”",
+  "materials.origin.stale": "A newer version exists",
+  "materials.origin.refresh": "Update to latest",
+  "materials.origin.missing": "Source deleted",
+  "materials.origin.savedAt": "Saved {time}",
 
   // Attachment preview: documents only keep the extracted text, so say so.
   "materials.attachments.previewAction": "Click to preview",
@@ -82,7 +93,10 @@ const materials = {
   "materials.files.source.jobNote": "Job note image",
   "materials.files.source.candidateImage": "Candidate job screenshot",
   "materials.files.source.chatAttachment": "Assistant attachment",
+  "materials.files.source.externalResume": "External resume",
+  "materials.files.source.greetingImage": "Greeting image",
   "materials.files.source.unknown": "Unknown source",
+  "materials.files.refsCount": "Referenced by {count}",
   "materials.files.pdfPreviewTitle": "PDF preview",
   "materials.files.toast.loadFailed": "Could not load the file list",
   "materials.files.toast.revealed": "Opened the containing folder",

@@ -11,9 +11,12 @@ export function listMaterials(
   return request(`/materials${buildQuery(params)}`);
 }
 
+/** #44 列表排序三档：最近更新（默认）/ 最近创建 / 标题 A→Z。 */
+export type MaterialSort = "updated" | "created" | "title";
+
 /** 分页列出资料（RF-08 续）：行结构与旧列表一致，一页默认 16 张（网格口径）。 */
 export function listMaterialsPage(
-  params: { keyword?: string; category?: string } = {},
+  params: { keyword?: string; category?: string; sort?: MaterialSort } = {},
   page: number,
   pageSize: number,
 ): Promise<Page<MaterialSummary>> {
@@ -27,6 +30,19 @@ export function listMaterialCategories(): Promise<string[]> {
 
 export function getMaterial(id: number): Promise<Material> {
   return request(`/materials/${id}`);
+}
+
+/** #42 把某条资料附件更新到来源的最新版本（只换原件，不覆盖资料自身文案）。 */
+export function refreshMaterialOrigin(id: number, index: number) {
+  return request(`/materials/${id}/files/${index}/refresh-origin`, { method: "POST" });
+}
+
+/** #42 把一份外部简历快照收进资料箱（复用原件副本，附件带溯源）。 */
+export function saveExternalResumeToMaterial(externalResumeId: number): Promise<Material> {
+  return request("/materials/from-external-resume", {
+    method: "POST",
+    body: JSON.stringify({ external_resume_id: externalResumeId }),
+  });
 }
 
 /**

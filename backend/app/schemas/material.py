@@ -2,7 +2,7 @@
 """资料箱与备选岗位 Schema。"""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -30,6 +30,32 @@ MAX_CANDIDATE_JOB_TEXT_CHARS = 50_000
 # 都要能一次过；仍保留一个规模上限给单次请求兜底。
 MAX_CANDIDATE_IMPORT_BATCH = 5000
 
+#: #42 资料附件溯源：附件从哪份业务材料收进资料箱。origin 存在 files[] 的 JSON dict
+# 里（files 本就是 JSON 列，加字段不需要数据库迁移）；kind 是协议值，不翻译。
+ORIGIN_KIND_EXTERNAL_RESUME = "external_resume"
+ORIGIN_KIND_APPLY_GREETING_IMAGE = "apply_greeting_image"
+ORIGIN_KINDS = (ORIGIN_KIND_EXTERNAL_RESUME, ORIGIN_KIND_APPLY_GREETING_IMAGE)
+
+
+class MaterialOrigin(BaseModel):
+    """#42 附件溯源：这份资料是从哪份业务材料收进来的快照。
+
+    - ``kind``：来源类型（协议值，见 :data:`ORIGIN_KINDS`）；
+    - ``id``：来源业务行 id（外部简历行 id 等）；
+    - ``file_id``：收进来那一刻指向的 user_file id；
+    - ``saved_at``：收进资料箱的时间（ISO 字符串，只读展示用）。
+
+    来源被删除 / 出了新版本时，详情读取侧据此降级或提示；这里只做宽松形态校验。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal[ORIGIN_KIND_EXTERNAL_RESUME, ORIGIN_KIND_APPLY_GREETING_IMAGE]
+    id: int = Field(ge=1)
+    file_id: int | None = Field(default=None, ge=1)
+    saved_at: str = Field(default="", max_length=64)
+
+
 
 class MaterialFileInput(BaseModel):
     """资料附件：本机提取出的文字、一张图片的缩略图，或一份已存原件的引用。
@@ -54,6 +80,12 @@ class MaterialFileInput(BaseModel):
     data_url: str = Field(default="", max_length=4 * 1024 * 1024)
     # 已保存原件的 user_file id；None = 历史附件（没有原件可另存为）。
     file_id: int | None = Field(default=None, ge=1)
+    # #42 溯源：附件从哪份业务材料收进资料箱；None = 手动添加 / 历史数据。
+    origin: MaterialOrigin | None = Field(default=None)
+    # #42 读取侧派生状态（只在详情响应里出现，创建/更新时忽略）：
+    # current / stale / missing；origin_title 是来源的展示名。
+    origin_state: dict[str, Any] | None = Field(default=None)
+    origin_title: str = Field(default="")
 
     @field_validator("data_url")
     @classmethod
@@ -141,18 +173,25 @@ class MaterialFileSummary(BaseModel):
     size_bytes: int = 0
     has_image: bool = False
     text_length: int = 0
+    # #44 封面：列表只回传首图/首件的原件 file_id，不带 data_url 与提取文字。
+    file_id: int | None = None
+    # #42 溯源快照（只读展示用，列表行也带，便于卡片标「来自…」）。
+    origin: dict[str, Any] | None = None
 
     @model_validator(mode="before")
     @classmethod
     def from_stored_dict(cls, data: object) -> object:
         """数据库里 files 是原始 dict 列表：在这里摘出元信息、丢掉大字段。"""
         if isinstance(data, dict):
+            origin = data.get("origin")
             return {
                 "name": data.get("name", ""),
                 "mime_type": data.get("mime_type", ""),
                 "size_bytes": data.get("size_bytes", 0) or 0,
                 "has_image": bool(data.get("data_url")),
                 "text_length": len(str(data.get("text") or "")),
+                "file_id": data.get("file_id"),
+                "origin": origin if isinstance(origin, dict) else None,
             }
         return data
 

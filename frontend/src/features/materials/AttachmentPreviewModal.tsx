@@ -14,11 +14,16 @@ import { FileTextOutlined } from "@ant-design/icons";
 import { Alert, Image, Modal, Typography } from "antd";
 import type { MaterialFile } from "../../types";
 import { canPreviewImage } from "../../utils/attachments";
+import { userFileRawUrl } from "../../api/userFiles";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 
 /** 图片预览的最大高度：60vh 让宽图/长图都能完整落在视口里，不必滚动整页。 */
 const IMAGE_MAX_HEIGHT = "60vh";
+
+function suffixOf(name: string): string {
+  return name.split(".").pop()?.toLowerCase() ?? "";
+}
 
 export function AttachmentPreviewModal({
   file,
@@ -31,6 +36,10 @@ export function AttachmentPreviewModal({
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后弹层文案不重渲染。
   useLocale();
   const isImage = Boolean(file?.data_url) && canPreviewImage(file?.mime_type ?? "");
+  const isPdf = Boolean(file) && suffixOf(file.name) === "pdf";
+  // #44 预览优先原件：有 file_id 时回原始文件直链；只有缩略图/提取文字时才回落。
+  const rawUrl = file?.file_id ? userFileRawUrl(file.file_id) : "";
+  const imageSrc = rawUrl || file?.data_url || "";
   const text = (file?.text ?? "").trim();
 
   return (
@@ -42,10 +51,16 @@ export function AttachmentPreviewModal({
       width={880}
       destroyOnHidden
     >
-      {isImage && file ? (
+      {isPdf && rawUrl ? (
+        <iframe
+          title={file?.name}
+          src={rawUrl}
+          style={{ width: "100%", height: "60vh", border: "none" }}
+        />
+      ) : isImage && file ? (
         <div className="material-preview-image">
           <Image
-            src={file.data_url}
+            src={imageSrc}
             alt={file.name}
             style={{ maxHeight: IMAGE_MAX_HEIGHT, objectFit: "contain" }}
           />

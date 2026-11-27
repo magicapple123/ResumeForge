@@ -34,6 +34,10 @@ MATERIAL_CATEGORIES = (
     "其他",
 )
 
+#: #45 新建资料表单里提供的内置分类：不再提供「笔记」（笔记属于知识库表达，资料箱只存原始材料）。
+# 历史条目已存的「笔记」分类保留、仍可编辑，这里只收窄新表单的候选，不改存量数据。
+MATERIAL_FORM_CATEGORIES = tuple(category for category in MATERIAL_CATEGORIES if category != "笔记")
+
 
 class Material(Base):
     __tablename__ = "material"
