@@ -200,6 +200,9 @@ const userGuideFlow = {
   "userGuideFlow.assistant.step1.point14.lead": "Thinking",
   "userGuideFlow.assistant.step1.point14.text":
     "Models with a thinking mode let you set “Thinking effort” on the right of the input; when it is on, a collapsed “Thinking process” appears below the reply. The current **model name (read-only)** is also shown left of the send button: hover it to see the record name and “switch at the top”; use the header dropdown to change models and this label follows.",
+  "userGuideFlow.assistant.step1.point15.lead": "Multi-step tasks",
+  "userGuideFlow.assistant.step1.point15.text":
+    "When it batch-rewrites a resume or reviews a job, it first lists the steps and estimated model calls; before writing it stops at “Waiting for you”, shows each before/after pair, and writes only once after you confirm. Panel reviews stay under “Finished” on the assistant page so you can reopen the report anytime.",
   "userGuideFlow.assistant.step1.actionLabel": "Open the Job assistant",
   // ── Step 2 · Material library, knowledge base and Workbench (assistantSteps.ts) ──
   "userGuideFlow.assistant.step2.title": "Material library, knowledge base and Workbench",

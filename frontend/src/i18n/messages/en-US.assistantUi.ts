@@ -174,6 +174,17 @@ const assistantUi = {
   "assistantUi.tasks.failedReason": "Failed: {error}",
   "assistantUi.tasks.actionFailed": "Couldn't update the task",
   "assistantUi.tasks.waitingHint": "The assistant is waiting for your approval",
+  // #27 write gate: show the per-item diff and two actions (approve writes / abandon changes nothing).
+  "assistantUi.tasks.approval.hint": "Nothing is written until you approve",
+  "assistantUi.tasks.approval.title": "What changes",
+  "assistantUi.tasks.approval.more": "{count} more",
+  "assistantUi.tasks.approval.approve": "Write changes",
+  "assistantUi.tasks.approval.abandon": "Abandon task",
+  "assistantUi.tasks.cost": "~{calls} model calls / ~{chars} chars",
+  "assistantUi.tasks.panel.title": "Panel result",
+  "assistantUi.tasks.panel.average": "Average {score} ({roles} views)",
+  "assistantUi.tasks.panel.missing": "Missing views: {roles}",
+  "assistantUi.tasks.panel.conflicts": "{count} disagreements",
   "assistantUi.tasks.steps": "Steps",
   /** Tag after the step currently in progress (absent when every step is done). */
   "assistantUi.tasks.current": "Current",

@@ -19,19 +19,23 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy.orm import Session
 
-from ...models.job import Job
 from ...models.resume import ResumeRecord
 from .. import agent_task_service, trash
 from ..resume import document_io
 from ._shared import int_argument
 from ._types import ToolResult
 from .authorization import FieldChange, WritePreview
+from .task_planner_base import (
+    TaskPlan,
+    int_list_argument,
+    require_live_jobs,
+    text_argument,
+)
+from .task_planner_resume import plan_panel_review, plan_resume_pipeline
 
 #: 助手建的任务的来源标签（与 models/agent_task 的开放来源标签同一约定：1–32 字）。
 ASSISTANT_TASK_SOURCE = "assistant"
@@ -42,67 +46,8 @@ MAX_TASK_ITEMS = 200
 #: 批量匹配 / 批量打招呼一次最多几个岗位（与既有批量匹配的入口上限同一量级）。
 MAX_JOB_BATCH = 50
 #: 任务步骤上限（服务层 MAX_AGENT_TASK_STEPS = 50，这里只声明自己生成的上限）。
-MAX_PLAN_STEPS = 6
-
-
-@dataclass(frozen=True)
-class TaskPlan:
-    """一次任务规划：预览卡与建任务共用同一份（两处各算一遍必然漂移）。"""
-
-    kind: str
-    label: str
-    item_count: int
-    items_label: str
-    steps: tuple[tuple[str, str], ...]
-    title: str
-    goal: str
-
-
-def _text_argument(arguments: dict[str, Any], key: str, error: str, *, max_chars: int) -> str:
-    value = str(arguments.get(key) or "").strip()
-    if not value:
-        raise ValueError(error)
-    if len(value) > max_chars:
-        raise ValueError(f"{error}（不能超过 {max_chars} 字）")
-    return value
-
-
-def _int_list_argument(
-    arguments: dict[str, Any], key: str, error: str, *, maximum: int
-) -> list[int]:
-    """把 id 列表收成"去重、保序"的正整数；空列表/非法项都显式报错。"""
-    raw = arguments.get(key)
-    if not isinstance(raw, (list, tuple)) or not raw:
-        raise ValueError(error)
-    cleaned: list[int] = []
-    for item in raw:
-        try:
-            value = int(item)
-        except (TypeError, ValueError):
-            raise ValueError(error) from None
-        if value < 1:
-            raise ValueError(error)
-        if value not in cleaned:
-            cleaned.append(value)
-    if len(cleaned) > maximum:
-        raise ValueError(f"{error}（一次最多 {maximum} 个）")
-    return cleaned
-
-
-def _live_job_ids(db: Session, job_ids: Iterable[int]) -> list[int]:
-    ids = sorted(set(job_ids))
-    rows = db.query(Job.id).filter(Job.id.in_(ids), trash.live_only(Job)).all()
-    return sorted(int(row[0]) for row in rows)
-
-
-def _require_live_jobs(db: Session, job_ids: list[int]) -> list[int]:
-    """核对岗位 id：不存在的如实点名，不把 N 算成模型给的数量。"""
-    live = set(_live_job_ids(db, job_ids))
-    missing = [job_id for job_id in job_ids if job_id not in live]
-    if missing:
-        names = "、".join(str(job_id) for job_id in missing[:10])
-        raise ValueError(f"这些岗位不存在或已被删除：{names}（可以先用 list_jobs 查）")
-    return job_ids
+#: 流水线带招呼语时 7 步，留一格余量。
+MAX_PLAN_STEPS = 8
 
 
 def _entry_count(db: Session, record: ResumeRecord, section: str) -> tuple[int, str]:
@@ -140,7 +85,7 @@ def _plan_resume_batch_edit(db: Session, params: dict[str, Any]) -> TaskPlan:
     record = trash.get_live(db, ResumeRecord, resume_id)
     if record is None:
         raise ValueError(f"简历 {resume_id} 不存在或已被删除")
-    instruction = _text_argument(
+    instruction = text_argument(
         params, "instruction", "resume_batch_edit 需要提供改写要求", max_chars=500
     )
     section = str(params.get("section") or "").strip()
@@ -165,7 +110,7 @@ def _plan_resume_batch_edit(db: Session, params: dict[str, Any]) -> TaskPlan:
 
 
 def _plan_job_import(_db: Session, params: dict[str, Any]) -> TaskPlan:
-    url = _text_argument(params, "url", "job_import 需要提供要抓取的链接", max_chars=2_000)
+    url = text_argument(params, "url", "job_import 需要提供要抓取的链接", max_chars=2_000)
     if not url.startswith(("http://", "https://")):
         raise ValueError("job_import 的 url 必须是 http(s) 开头的网页链接")
     limit = int_argument(params, "limit", "job_import 需要提供最多抓取几条（1–200）")
@@ -187,10 +132,10 @@ def _plan_job_import(_db: Session, params: dict[str, Any]) -> TaskPlan:
 
 
 def _plan_match_batch(db: Session, params: dict[str, Any]) -> TaskPlan:
-    job_ids = _int_list_argument(
+    job_ids = int_list_argument(
         params, "job_ids", "match_batch 需要提供 job_ids（至少 1 个岗位）", maximum=MAX_JOB_BATCH
     )
-    _require_live_jobs(db, job_ids)
+    require_live_jobs(db, job_ids)
     count = len(job_ids)
     return TaskPlan(
         kind="match_batch",
@@ -208,13 +153,13 @@ def _plan_match_batch(db: Session, params: dict[str, Any]) -> TaskPlan:
 
 
 def _plan_greeting_batch(db: Session, params: dict[str, Any]) -> TaskPlan:
-    job_ids = _int_list_argument(
+    job_ids = int_list_argument(
         params,
         "job_ids",
         "greeting_batch 需要提供 job_ids（至少 1 个岗位）",
         maximum=MAX_JOB_BATCH,
     )
-    _require_live_jobs(db, job_ids)
+    require_live_jobs(db, job_ids)
     template = str(params.get("template") or "").strip()
     if len(template) > 500:
         raise ValueError("greeting_batch 的 template 不能超过 500 字")
@@ -236,6 +181,8 @@ def _plan_greeting_batch(db: Session, params: dict[str, Any]) -> TaskPlan:
 
 _PLANNERS = {
     "resume_batch_edit": _plan_resume_batch_edit,
+    "resume_pipeline": plan_resume_pipeline,
+    "panel_review": plan_panel_review,
     "job_import": _plan_job_import,
     "match_batch": _plan_match_batch,
     "greeting_batch": _plan_greeting_batch,
@@ -254,14 +201,18 @@ def build_task_plan(db: Session, kind: str | None, params: dict[str, Any] | None
         allowed = " / ".join(TASK_KINDS)
         raise ValueError(f"未知的任务类型：{kind}；可用类型：{allowed}")
     payload = params if isinstance(params, dict) else {}
-    return planner(db, payload)
+    plan = planner(db, payload)
+    if len(plan.steps) > MAX_PLAN_STEPS:
+        raise ValueError(f"这个任务规划出 {len(plan.steps)} 步，超过上限 {MAX_PLAN_STEPS} 步")
+    return plan
 
 
-def _execution_params(kind: str, raw: Any) -> dict[str, Any]:
+def _execution_params(kind: str, raw: Any, plan: TaskPlan | None = None) -> dict[str, Any]:
     """把 planner 已校验的参数裁成执行器要的最小输入（写进 agent_task.params）。
 
     只落白名单键：正文/隐私/长文本不进任务行；种类本身也写进 params.kind，
     执行器据此查 HANDLERS（AgentTask 没有单独的 kind 列，工单只加 params 一列）。
+    ``cost`` 是**规划期的估算**（批准前给用户看），不是实际账单。
     """
     payload = raw if isinstance(raw, dict) else {}
     params: dict[str, Any] = {"kind": kind}
@@ -269,6 +220,15 @@ def _execution_params(kind: str, raw: Any) -> dict[str, Any]:
         params["resume_id"] = int(payload.get("resume_id") or 0)
         params["section"] = str(payload.get("section") or "").strip()[:64]
         params["instruction"] = str(payload.get("instruction") or "").strip()[:500]
+    elif kind == "resume_pipeline":
+        params["resume_id"] = int(payload.get("resume_id") or 0)
+        params["section"] = str(payload.get("section") or "").strip()[:64]
+        params["instruction"] = str(payload.get("instruction") or "").strip()[:500]
+        params["job_id"] = int(payload.get("job_id") or 0)
+        params["with_greeting"] = bool(payload.get("with_greeting")) and bool(params["job_id"])
+    elif kind == "panel_review":
+        params["resume_id"] = int(payload.get("resume_id") or 0)
+        params["focus"] = str(payload.get("focus") or "").strip()[:300]
     elif kind == "job_import":
         params["url"] = str(payload.get("url") or "").strip()[:2000]
         params["limit"] = int(payload.get("limit") or 0)
@@ -277,6 +237,8 @@ def _execution_params(kind: str, raw: Any) -> dict[str, Any]:
         params["job_ids"] = [int(item) for item in raw_ids][:MAX_JOB_BATCH]
         if kind == "greeting_batch":
             params["template"] = str(payload.get("template") or "").strip()[:500]
+    if plan is not None and plan.model_calls:
+        params["cost"] = {"model_calls": plan.model_calls, "est_chars": plan.est_chars}
     return params
 
 
@@ -303,7 +265,7 @@ def _tool_task_create(db: Session, arguments: dict[str, Any]) -> ToolResult:
         steps=[{"title": title, "kind": step_kind} for title, step_kind in plan.steps],
         goal=plan.goal,
         source=ASSISTANT_TASK_SOURCE,
-        params=_execution_params(plan.kind, arguments.get("params")),
+        params=_execution_params(plan.kind, arguments.get("params"), plan),
     )
     summary = f"创建任务「{plan.title}」（{plan.item_count} 条 / {len(plan.steps)} 步）"
     return ToolResult(
@@ -383,6 +345,14 @@ def _preview_task_create(db: Session, arguments: dict[str, Any]) -> WritePreview
         ),
         FieldChange(field="预计步骤", before=None, after=f"{len(plan.steps)} 步"),
     ]
+    if plan.model_calls:
+        changes.append(
+            FieldChange(
+                field="预计成本",
+                before=None,
+                after=f"约 {plan.model_calls} 次模型调用 / 约 {plan.est_chars} 字输出",
+            )
+        )
     for index, (title, _kind) in enumerate(plan.steps, start=1):
         changes.append(FieldChange(field=f"步骤 {index}", before=None, after=title))
     return WritePreview(

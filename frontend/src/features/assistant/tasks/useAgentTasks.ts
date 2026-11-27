@@ -16,6 +16,7 @@ import { App } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cancelAgentTask,
+  completeAgentTaskStep,
   listAgentTasks,
   pauseAgentTask,
   resumeAgentTask,
@@ -36,6 +37,12 @@ export interface AgentTaskController {
   resume: (taskId: number) => Promise<void>;
   pause: (taskId: number) => Promise<void>;
   cancel: (taskId: number) => Promise<void>;
+  /**
+   * #27 审批：完成当前审批步骤 → 重新拉起执行器。
+   * `complete` 本身幂等（同一步重复调用不会二次写入），`start` 对 running 也幂等，
+   * 所以连点两次的后果仍是一份版本。
+   */
+  approve: (taskId: number, stepIndex: number) => Promise<void>;
 }
 
 export interface AgentTaskQuery {
@@ -111,6 +118,19 @@ export function useAgentTasks({
   const resume = useCallback((id: number) => runAction(id, resumeAgentTask), [runAction]);
   const pause = useCallback((id: number) => runAction(id, pauseAgentTask), [runAction]);
   const cancel = useCallback((id: number) => runAction(id, cancelAgentTask), [runAction]);
+  const approve = useCallback(
+    async (taskId: number, stepIndex: number) => {
+      try {
+        await completeAgentTaskStep(taskId, stepIndex);
+        // complete 之后任务通常是 running 但执行器没被拉起；start 幂等且会 kick。
+        await startAgentTask(taskId);
+        await load(conversationId);
+      } catch {
+        message.error(t("assistantUi.tasks.actionFailed"));
+      }
+    },
+    [conversationId, load, message],
+  );
 
-  return { tasks, loading, error, start, resume, pause, cancel };
+  return { tasks, loading, error, start, resume, pause, cancel, approve };
 }

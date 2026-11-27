@@ -60,6 +60,7 @@ from .agent_task_transitions import (
     mark_waiting_approval,
     pause,
     resume,
+    stage_step_output,
     start,
     wait_approval_for_step,
 )
@@ -344,6 +345,7 @@ __all__ = [
     "pause",
     "recover_running_tasks",
     "resume",
+    "stage_step_output",
     "start",
     "wait_approval_for_step",
 ]

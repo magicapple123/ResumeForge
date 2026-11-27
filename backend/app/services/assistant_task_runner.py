@@ -92,6 +92,25 @@ def run_task_once(
             agent_task_service.fail(db, task_id, message[:MAX_TASK_ERROR_CHARS])
             task = agent_task_service.get_task(db, task_id)
             break
+        if result.pause == "approval":
+            # #27 写前闸门：**先落预览、再标等待审批，绝不 advance_step**。
+            # 旧实现把 waiting_approval 当可推进状态，handler 标了也会被立刻推成 done，
+            # 于是"先审阅再写入"根本不存在。
+            staged = dict(result.output_ref)
+            if result.preview:
+                staged["preview"] = result.preview
+            if staged:
+                agent_task_service.stage_step_output(db, task_id, cursor, staged)
+            agent_task_service.mark_waiting_approval(db, task_id)
+            snapshot = agent_task_service.get_task(db, task_id)
+            try:
+                from .agent_task_notify import notify_waiting_approval
+
+                notify_waiting_approval(db, snapshot, cursor)
+            except Exception:  # noqa: BLE001 - 通知是旁路，不能拖垮任务
+                logger.warning("审批等待通知写入失败 task_id=%s", task_id, exc_info=True)
+            task = agent_task_service.get_task(db, task_id)
+            break
         agent_task_service.advance_step(db, task_id, cursor, output_ref=result.output_ref)
     final = agent_task_service.get_task(db, task_id)
     if final.status in TERMINAL_STATUSES:

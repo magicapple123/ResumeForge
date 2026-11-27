@@ -17,6 +17,7 @@ const taskApiMocks = vi.hoisted(() => ({
   resumeAgentTask: vi.fn(),
   pauseAgentTask: vi.fn(),
   cancelAgentTask: vi.fn(),
+  completeAgentTaskStep: vi.fn(),
 }));
 
 vi.mock("../../../api/agentTasks", () => taskApiMocks);
@@ -100,5 +101,20 @@ describe("useAgentTasks", () => {
       await Promise.resolve();
     });
     expect(taskApiMocks.listAgentTasks).toHaveBeenCalledTimes(3);
+  });
+
+  it("approve：先完成当前审批步骤，再 start 拉起执行器（顺序固定）", async () => {
+    taskApiMocks.completeAgentTaskStep.mockResolvedValue({});
+    taskApiMocks.startAgentTask.mockResolvedValue({});
+    const { result } = renderHook(() => useAgentTasks({ enabled: true }), { wrapper });
+    await act(async () => {
+      await result.current.approve(7, 4);
+    });
+    expect(taskApiMocks.completeAgentTaskStep).toHaveBeenCalledWith(7, 4);
+    expect(taskApiMocks.startAgentTask).toHaveBeenCalledWith(7);
+    // complete 必须早于 start：start 会 kick 执行器，先 start 会把未完成的审批步跑掉。
+    const completeOrder = taskApiMocks.completeAgentTaskStep.mock.invocationCallOrder[0];
+    const startOrder = taskApiMocks.startAgentTask.mock.invocationCallOrder[0];
+    expect(completeOrder).toBeLessThan(startOrder);
   });
 });

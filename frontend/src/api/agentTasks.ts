@@ -74,6 +74,8 @@ export interface AgentTask {
   finished_at: string | null;
   error: string;
   steps: AgentTaskStep[];
+  /** 执行参数（只白名单键，不含正文）。#27 起 `cost` 在批准前展示预计模型调用。 */
+  params?: { cost?: { model_calls: number; est_chars: number } } & Record<string, unknown> | null;
   /** 仅 `source === "reminder"` 时下发；其它来源为 `null`（或旧后端缺省）。 */
   reminder?: AgentTaskReminderContext | null;
 }

@@ -26,6 +26,8 @@ interface Props {
   onStart: (taskId: number) => void;
   onResume: (taskId: number) => void;
   onCancel: (taskId: number) => void;
+  /** #27 审批：确认写入后由调用方推进这一步。 */
+  onApprove?: (taskId: number, stepIndex: number) => void;
   /** 可选：传了才给「进行中」的任务显示暂停（助手页任务条用）。 */
   onPause?: (taskId: number) => void;
   /** 组顺序，默认 `BUCKET_ORDER`；首页拆卡后每张卡只传自己那一个分区（CR-19）。 */
@@ -47,6 +49,7 @@ export default function AgentTaskPanel({
   onStart,
   onResume,
   onCancel,
+  onApprove,
   onPause,
   bucketOrder = BUCKET_ORDER,
   activeLimit,
@@ -99,6 +102,7 @@ export default function AgentTaskPanel({
       onStart={onStart}
       onResume={onResume}
       onCancel={onCancel}
+      onApprove={onApprove}
       onPause={onPause}
     />
   );

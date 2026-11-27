@@ -31,11 +31,22 @@ MAX_BATCH_JOBS = 50
 
 @dataclass
 class StepResult:
-    """一步的执行结果：ok=False 由 runner 转成 step failed + task failed。"""
+    """一步的执行结果：ok=False 由 runner 转成 step failed + task failed。
+
+    ``pause="approval"`` 是 #27 的写前闸门：handler 声明"这一步只能准备到预览为止"，
+    runner 会把 ``output_ref`` 写进当前步骤并停在 ``waiting_approval``，**不推进游标**。
+    之前 runner 无条件 ``advance_step``，handler 里调 ``mark_waiting_approval`` 会被
+    立刻越过——闸门形同不存在。
+    """
 
     ok: bool
     output_ref: dict[str, Any] = field(default_factory=dict)
     error: str = ""
+    #: 仅支持 ``"approval"``（其它值视为普通步骤，避免 handler 自造状态机）。
+    pause: str | None = None
+    #: 结构化 diff（逐条 before/after 摘要）。审批步骤把它写进 ``output_ref.preview``，
+    #: 前端据此展示「改了什么」，而不是让用户盲点确认。
+    preview: dict[str, Any] | None = None
 
 
 #: 步骤间的进程内缓存（task_id → 抓取/改写中间结果）。缓存丢时对应步骤自行重取。
