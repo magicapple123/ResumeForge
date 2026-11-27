@@ -23,6 +23,7 @@ const externalEdit = {
   // ── 页签 ───────────────────────────────────────────────────
   "externalEdit.tab.edit": "编辑",
   "externalEdit.tab.revisions": "历史版本",
+  "externalEdit.tab.suggestions": "建议",
 
   // ── 取块 / 能力探测 ────────────────────────────────────────
   "externalEdit.blocksLoading": "正在分析这份文件能改哪些地方…",
@@ -108,11 +109,26 @@ const externalEdit = {
   "externalEdit.revisions.source.upload": "上传",
   "externalEdit.revisions.source.edit": "编辑",
   "externalEdit.revisions.source.restore": "恢复",
+  "externalEdit.revisions.source.recognize": "机器识别",
   "externalEdit.revisions.source.unknown": "其它来源",
   "externalEdit.revisions.groupToday": "今天",
   "externalEdit.revisions.groupYesterday": "昨天",
   "externalEdit.revisions.groupEarlier": "更早",
   "externalEdit.revisions.unchangedRun": "{count} 个无变化版本",
+  // ── #36：版本汇总与手动清理 ────────────────────────────────
+  "externalEdit.revisions.summary": "共 {count} 版 · 占用 {size}",
+  "externalEdit.revisions.cleanup": "清理旧版",
+  "externalEdit.revisions.cleanupSelected": "已选 {count} 版",
+  "externalEdit.revisions.cleanupConfirmTitle": "删除这些旧版？",
+  "externalEdit.revisions.cleanupConfirmBody":
+    "删除勾选的 {count} 个旧版本；当前版、原件与被引用版本保留",
+  "externalEdit.revisions.cleanupOk": "删除旧版",
+  "externalEdit.revisions.cleanupDone": "已删除 {count} 个旧版本",
+  "externalEdit.revisions.cleanupFailed": "清理旧版本失败",
+  "externalEdit.revisions.blocked.current": "当前版本不能删除",
+  "externalEdit.revisions.blocked.original": "上传原件不能删除",
+  "externalEdit.revisions.blocked.referenced": "已被投递引用，不能删除",
+  "externalEdit.revisions.refCount": "被 {count} 条投递引用",
 
   // ── 详情弹层（T10）────────────────────────────────────────
   "externalEdit.detail.hint": "原件始终保留：改字会另存为新版本，历史版本不会消失。",
@@ -199,6 +215,29 @@ const externalEdit = {
   "externalEdit.blockPreview.title": "原件（当前这一段）",
   "externalEdit.blockPreview.page": "第 {page} 页",
   "externalEdit.blockPreview.textFoot": "该格式没有纸面坐标，这里只框出这一段原文。",
+
+  // ── 岗位化建议（#22，只给建议不改字）────────────────────────
+  "externalEdit.suggestions.loading": "正在对照岗位生成建议…",
+  "externalEdit.suggestions.failed": "生成建议失败",
+  "externalEdit.suggestions.empty": "暂时没有可改进的建议",
+  "externalEdit.suggestions.goEdit": "去修改",
+  "externalEdit.suggestions.locateFailed": "没能在当前版本里定位到这段原文，可在左侧清单手动查找。",
+  "externalEdit.suggestions.priorityHigh": "高优先",
+  "externalEdit.suggestions.priorityMedium": "中优先",
+  "externalEdit.suggestions.priorityLow": "低优先",
+
+  // ── 扫描件 / 图片识别文字（#31）─────────────────────────────
+  "externalEdit.recognize.action": "识别文字",
+  "externalEdit.recognize.busy": "正在识别文字…",
+  "externalEdit.recognize.hint":
+    "扫描件、图片没有文字层，可由 OCR 或视觉模型识别成文字；识别结果需对照原件核对。",
+  "externalEdit.recognize.disabledHint":
+    "尚未配置识别模型，请先到设置页配置大模型或 DeepSeek Key。",
+  "externalEdit.recognize.settings": "前往设置",
+  "externalEdit.recognize.done": "已识别 {chars} 字，新版本已保存，请对照原件核对。",
+  "externalEdit.recognize.failed": "识别文字失败",
+  "externalEdit.recognize.caution":
+    "机器识别，需核对：文字由 OCR 或视觉模型提取，可能有误漏，请对照原件核对。",
 };
 
 export default externalEdit;

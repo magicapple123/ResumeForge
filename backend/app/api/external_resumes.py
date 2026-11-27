@@ -33,6 +33,8 @@ from ..schemas.external_resume import (
     ExternalResumeListOut,
     ExternalResumeNoteInput,
     ExternalResumeRestoreOut,
+    ExternalResumeRevisionsCleanupOut,
+    ExternalResumeRevisionsCleanupRequest,
     ExternalResumeRevisionsOut,
     ExternalResumeRevisionTextOut,
     ExternalResumeUpdateInput,
@@ -274,14 +276,44 @@ def read_external_resume_file(
 
 @router.get("/{resume_id}/revisions", response_model=ExternalResumeRevisionsOut)
 def list_external_resume_revisions(resume_id: int, db: Session = Depends(get_db)):
-    """历史版本（时间倒序）：时间、字数、有无文字、来源，当前版本标 ``current``。"""
+    """历史版本（时间倒序）：时间、字数、有无文字、来源，当前版本标 ``current``。
+
+    #36：每行附带占用字节、可删性与原因码；汇总行给总版数与去重占用。
+    """
     row = get_or_404(db, resume_id)
-    rows = versions.list_revisions(db, row)
+    summaries, total, total_bytes = versions.revision_summaries(db, row)
     return ExternalResumeRevisionsOut(
         resume_id=int(row.id),
-        items=[revision_out(revision, row) for revision in rows],
-        total=len(rows),
+        items=[
+            revision_out(
+                summary["revision"],
+                row,
+                size_bytes=summary["size_bytes"],
+                deletable=summary["deletable"],
+                blocked_reason=summary["blocked_reason"],
+                ref_count=summary["ref_count"],
+            )
+            for summary in summaries
+        ],
+        total=total,
+        total_bytes=total_bytes,
     )
+
+
+@router.post("/{resume_id}/revisions/cleanup", response_model=ExternalResumeRevisionsCleanupOut)
+def cleanup_external_resume_revisions(
+    resume_id: int,
+    payload: ExternalResumeRevisionsCleanupRequest,
+    db: Session = Depends(get_db),
+):
+    """#36 手动清理勾选的旧版本；当前 / 原件 / 被投递引用的版本由后端守卫拒绝（409）。"""
+    row = get_or_404(db, resume_id)
+    try:
+        deleted = versions.cleanup_revisions(db, row, payload.revision_ids)
+    except versions.RevisionDeleteBlocked as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    _summaries, total, total_bytes = versions.revision_summaries(db, row)
+    return ExternalResumeRevisionsCleanupOut(deleted=deleted, total=total, total_bytes=total_bytes)
 
 
 @router.get(

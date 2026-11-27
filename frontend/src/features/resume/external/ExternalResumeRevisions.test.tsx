@@ -9,7 +9,7 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExternalResumeDetail } from "../../../api/externalResumes";
+import type { ExternalResumeDetail, ExternalResumeRevision } from "../../../api/externalResumes";
 import { t } from "../../../i18n";
 import { ExternalResumeRevisions } from "./ExternalResumeRevisions";
 import { foldUnchangedRuns, groupRevisionsByDate } from "./revisionGroups";
@@ -106,6 +106,20 @@ const REVISIONS = {
     },
   ],
 };
+
+/** 纯函数测试用的最小版本 fixture：补齐接口必填字段，用例只覆盖关心的项。 */
+function makeRevision(overrides: Partial<ExternalResumeRevision>): ExternalResumeRevision {
+  return {
+    id: 0,
+    file_id: 0,
+    text_chars: 0,
+    has_text: false,
+    source: "upload",
+    created_at: "2026-01-01T09:00:00",
+    current: false,
+    ...overrides,
+  };
+}
 
 function renderTab(onRestored = vi.fn(), onViewVersion?: (id: number) => void) {
   render(
@@ -256,11 +270,11 @@ describe("ExternalResumeRevisions", () => {
 describe("revisionGroups 纯函数", () => {
   it("连续字数相同的版本折叠成一行「N 个无变化版本」", () => {
     const runs = foldUnchangedRuns([
-      { id: 1, text_chars: 10 },
-      { id: 2, text_chars: 10 },
-      { id: 3, text_chars: 12 },
-      { id: 4, text_chars: 12 },
-      { id: 5, text_chars: 3 },
+      makeRevision({ id: 1, text_chars: 10 }),
+      makeRevision({ id: 2, text_chars: 10 }),
+      makeRevision({ id: 3, text_chars: 12 }),
+      makeRevision({ id: 4, text_chars: 12 }),
+      makeRevision({ id: 5, text_chars: 3 }),
     ]);
     expect(runs.map((run) => ({ kind: run.kind, ids: run.revisions.map((r) => r.id) }))).toEqual([
       { kind: "fold", ids: [1, 2] },
@@ -275,11 +289,11 @@ describe("revisionGroups 纯函数", () => {
     yesterday.setDate(yesterday.getDate() - 1);
     const iso = (date: Date) => date.toISOString();
     const items = [
-      { id: 1, created_at: iso(today) },
-      { id: 2, created_at: iso(yesterday) },
-      { id: 3, created_at: "2026-01-01T09:00:00" },
+      makeRevision({ id: 1, created_at: iso(today) }),
+      makeRevision({ id: 2, created_at: iso(yesterday) }),
+      makeRevision({ id: 3, created_at: "2026-01-01T09:00:00" }),
     ];
-    const groups = groupRevisionsByDate(items as never[]);
+    const groups = groupRevisionsByDate(items);
     expect(groups.map((group) => group.key)).toEqual(["today", "yesterday", "earlier:2026-01-01"]);
     expect(groups[0].items.map((item) => item.id)).toEqual([1]);
   });

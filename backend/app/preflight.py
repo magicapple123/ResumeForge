@@ -36,6 +36,7 @@ _REQUIRED_FILES: Final[tuple[tuple[str, str], ...]] = (
     ("app/prompts/drill_contract.md", "面试深挖的评分契约生成提示词"),
     ("app/prompts/drill_evaluate.md", "面试深挖的逐轮判定提示词"),
     ("app/prompts/drill_review.md", "面试深挖的复盘与复练提示词"),
+    ("app/prompts/external_resume_suggestions.md", "外部简历岗位化建议提示词"),
     ("app/prompts/image_extraction_addendum.md", "图片识别补充提示词"),
     ("app/prompts/interview_analysis.md", "面试答题思路分析提示词"),
     ("app/prompts/interview_answer.md", "面试单题参考答案提示词"),

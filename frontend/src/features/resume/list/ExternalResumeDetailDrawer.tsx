@@ -26,11 +26,7 @@
  */
 import { Alert, Button, Modal, Space, Tabs, Tag, Typography } from "antd";
 import { useCallback, useEffect, useState } from "react";
-import {
-  getExternalResume,
-  getExternalResumeAnalysis,
-  getExternalResumeRevisionText,
-} from "../../../api/externalResumes";
+import { getExternalResume, getExternalResumeAnalysis } from "../../../api/externalResumes";
 import type {
   ExternalResumeAnalysis,
   ExternalResumeDetail,
@@ -43,13 +39,17 @@ import { fileKindBadge, fileKindOf } from "../../../utils/fileKind";
 import { formatDateTime } from "../../../utils/format";
 import { ExternalResumeCheckList } from "../external/ExternalResumeCheckList";
 import { ExternalResumeEditTab } from "../external/ExternalResumeEditTab";
+import { ExternalResumeRecognizeEmptyState } from "../external/ExternalResumeRecognizeEmptyState";
+import { ExternalResumeRevisionTextView } from "../external/ExternalResumeRevisionTextView";
+import { ExternalResumeSuggestionsTab } from "../external/ExternalResumeSuggestionsTab";
 import { ExternalOriginalPreview } from "../external/ExternalOriginalPreview";
 import { ExternalResumeRevisions } from "../external/ExternalResumeRevisions";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import "../external/externalPreview.css";
 
-export type ExternalResumeDetailTab = "original" | "text" | "check" | "edit" | "revisions";
+export type ExternalResumeDetailTab =
+  "original" | "text" | "check" | "suggestions" | "edit" | "revisions";
 
 /*
  * 「文本检查」的呈现（六类结论、标签、占比文案）已搬到
@@ -112,6 +112,11 @@ export function ExternalResumeDetailDrawer({
     tab: ExternalResumeDetailTab;
   } | null>(null);
   /**
+   * 建议页签点「去修改」带来的原文片段（#22）：随记录 id 缓存，换简历天然失效。
+   * 切到编辑页签后由 `ExternalResumeEditTab` 匹配定位；匹配不到不瞎选中。
+   */
+  const [locateState, setLocateState] = useState<{ id: number; fragment: string } | null>(null);
+  /**
    * 当前是否在"看某一版历史版本"（T12）。
    *
    * 与 `detail` / `tabState` 同一套缓存口径：带上 `resumeId`，换一份简历时天然失效，
@@ -130,6 +135,8 @@ export function ExternalResumeDetailDrawer({
   const detailError = detail !== null && detail.id === resumeId ? detail.error : "";
   const tab = tabState !== null && tabState.id === resumeId ? tabState.tab : initialTab;
   const viewing = viewState !== null && viewState.id === resumeId ? viewState : null;
+  const locateFragment =
+    locateState !== null && locateState.id === resumeId ? locateState.fragment : null;
 
   /**
    * 编辑 / 恢复之后换掉本弹层里的记录，并把文本检查的缓存作废。
@@ -230,28 +237,50 @@ export function ExternalResumeDetailDrawer({
     [resumeId, record, loadAnalysis],
   );
 
+  /** 建议页签「去修改」：记下待定位片段并切到编辑页签。 */
+  const gotoEditWithFragment = useCallback(
+    (fragment: string) => {
+      if (resumeId === null) return;
+      setLocateState({ id: resumeId, fragment });
+      setTabState({ id: resumeId, tab: "edit" });
+    },
+    [resumeId],
+  );
+
   const textView = () => {
     if (!record) return null;
     // 在看历史版本时，正文来自那一版自己的文件（历史表不存正文，按需提取）。
     if (viewing !== null) {
-      return <RevisionTextView resumeId={record.id} revisionId={viewing.revisionId} />;
+      return (
+        <ExternalResumeRevisionTextView resumeId={record.id} revisionId={viewing.revisionId} />
+      );
     }
     if (!record.has_text) {
-      return <Alert type="warning" showIcon title={t("resumesPage.external.textEmpty")} />;
+      return <ExternalResumeRecognizeEmptyState record={record} onRecordChange={applyRecord} />;
     }
     return (
-      <pre
-        style={{
-          whiteSpace: "pre-wrap",
-          wordBreak: "break-word",
-          margin: 0,
-          fontFamily: "inherit",
-          fontSize: 13,
-          lineHeight: 1.7,
-        }}
-      >
-        {record.text}
-      </pre>
+      <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+        {record.current_source === "recognize" ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={t("externalEdit.recognize.caution")}
+            data-testid="external-recognize-caution"
+          />
+        ) : null}
+        <pre
+          style={{
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
+            margin: 0,
+            fontFamily: "inherit",
+            fontSize: 13,
+            lineHeight: 1.7,
+          }}
+        >
+          {record.text}
+        </pre>
+      </Space>
     );
   };
 
@@ -301,6 +330,7 @@ export function ExternalResumeDetailDrawer({
         if (visible) return;
         setTabState(null);
         setViewState(null);
+        setLocateState(null);
       }}
       // 1080 × 86vh：页面居中、右侧不再留空白列（R9-4）。
       width={1080}
@@ -397,6 +427,17 @@ export function ExternalResumeDetailDrawer({
                 children: <div style={{ padding: "12px 16px" }}>{checkView()}</div>,
               },
               {
+                key: "suggestions",
+                label: t("externalEdit.tab.suggestions"),
+                // 建议只在有正文、且不在看历史版本时有意义；空态由后端 422 / 空数组兜底，
+                // 这里仍按需挂载，切到这一页才付模型调用成本。
+                children: (
+                  <div style={{ padding: "12px 16px" }}>
+                    <ExternalResumeSuggestionsTab record={record} onLocate={gotoEditWithFragment} />
+                  </div>
+                ),
+              },
+              {
                 key: "edit",
                 label: t("externalEdit.tab.edit"),
                 // 页签内容按需挂载：`blocks` 要读整份文件并解析，切到这一页才值得付这个成本。
@@ -406,6 +447,7 @@ export function ExternalResumeDetailDrawer({
                     record={record}
                     onRecordChange={applyRecord}
                     onGotoTab={goto}
+                    locateFragment={locateFragment ?? undefined}
                     viewingRevision={viewing?.revisionId}
                   />
                 ),
@@ -430,63 +472,6 @@ export function ExternalResumeDetailDrawer({
         </>
       )}
     </Modal>
-  );
-}
-
-/** 历史版本正文按需提取：未取到 / 失败 / 无文字层三态都要说清（T12）。 */
-function RevisionTextView({ resumeId, revisionId }: { resumeId: number; revisionId: number }) {
-  const [state, setState] = useState<{
-    id: number;
-    text: string;
-    error: string;
-    loading: boolean;
-  }>({ id: revisionId, text: "", error: "", loading: true });
-
-  useEffect(() => {
-    let cancelled = false;
-    setState({ id: revisionId, text: "", error: "", loading: true });
-    void getExternalResumeRevisionText(resumeId, revisionId)
-      .then((next) => {
-        if (cancelled) return;
-        setState({ id: revisionId, text: next.text, error: "", loading: false });
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        setState({
-          id: revisionId,
-          text: "",
-          error: error instanceof Error ? error.message : t("externalEdit.versionView.textFailed"),
-          loading: false,
-        });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [resumeId, revisionId]);
-
-  if (state.error) {
-    return <ErrorState description={state.error} />;
-  }
-  if (state.loading) {
-    return <LoadingBlock tip={t("externalEdit.versionView.textLoading")} />;
-  }
-  if (state.text.trim().length === 0) {
-    return <Alert type="warning" showIcon title={t("externalEdit.versionView.noText")} />;
-  }
-  return (
-    <pre
-      data-testid="external-revision-text"
-      style={{
-        whiteSpace: "pre-wrap",
-        wordBreak: "break-word",
-        margin: 0,
-        fontFamily: "inherit",
-        fontSize: 13,
-        lineHeight: 1.7,
-      }}
-    >
-      {state.text}
-    </pre>
   );
 }
 

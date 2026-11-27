@@ -13,8 +13,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # 单份外部简历文件上限：与面试材料链路同一个数（10 MB）。一份简历远用不到这个量级，
 # 它只是"别把整本手册传上来"的闸。
@@ -67,6 +68,9 @@ class ExternalResumeDetail(ExternalResumeBrief):
     """详情：在列表字段之上带提取到的正文（界面「查看文本」直接用）。"""
 
     text: str = ""
+    # 当前版本的来源协议值（``upload`` / ``edit`` / ``restore`` / ``recognize``）；
+    # 历史遗留行取不到时为空串，前端按"无标记"处理。``recognize`` = 机器识别，需核对。
+    current_source: str = ""
 
 
 class ExternalResumeListOut(BaseModel):
@@ -166,6 +170,30 @@ class ExternalResumeAnalysisOut(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class ExternalResumeSuggestion(BaseModel):
+    """一条岗位化建议：问题 + 改法 + 可在简历正文里逐字定位的原文片段。
+
+    ``fragment`` 必须是简历正文中**逐字出现**的一段（后端校验不通过就不下发）；
+    前端据此定位到对应编辑块，定位不到的片段不会出现在列表里。
+    """
+
+    priority: Literal["high", "medium", "low"] = "medium"
+    issue: str
+    suggestion: str
+    fragment: str = ""
+
+
+class ExternalResumeSuggestionsOut(BaseModel):
+    """岗位化建议结果：不改动简历，只给条目化建议与提示性警告。"""
+
+    resume_id: int
+    job_id: int | None = None
+    job_title: str = ""
+    company: str = ""
+    items: list[ExternalResumeSuggestion] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
 # 单块 / 单段的新文字上限：够改一整段，也挡得住"手滑把整份简历粘进一个块"。
 MAX_EDIT_TEXT_CHARS = 4000
 # 编辑单元类型（协议值，永不翻译）：PDF 文本块 / Word 段落 / 整篇纯文本。
@@ -235,12 +263,45 @@ class ExternalResumeRevisionOut(BaseModel):
     created_at: datetime
     # 是否当前版本（`file_id` 与简历当前 file_id 相同）。
     current: bool = False
+    # #36：这一版文件占用字节（来自 `user_file.size`，文件缺失按 0）。
+    size_bytes: int = 0
+    # #36：是否可手动清理。False 时 ``blocked_reason`` 给原因码（current / original /
+    # referenced），前端据此把勾选框置灰并说明原因。
+    deletable: bool = True
+    blocked_reason: str = ""
+    # #36：这份简历被多少条投递记录引用（队列行 + 已执行条目；简历级计数，不是版本级）。
+    ref_count: int = 0
 
 
 class ExternalResumeRevisionsOut(BaseModel):
     resume_id: int
     items: list[ExternalResumeRevisionOut] = Field(default_factory=list)
     total: int = 0
+    # #36：全部版本去重后的文件占用字节（同一 file_id 只计一次）。
+    total_bytes: int = 0
+
+
+class ExternalResumeRevisionsCleanupRequest(BaseModel):
+    """#36 手动清理旧版本：勾选要删除的版本 id 清单（去重、上限 500）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    revision_ids: list[int] = Field(max_length=500)
+
+    @field_validator("revision_ids")
+    @classmethod
+    def _dedupe(cls, value: list[int]) -> list[int]:
+        if not value:
+            raise ValueError("请至少选择一个版本")
+        return list(dict.fromkeys(value))
+
+
+class ExternalResumeRevisionsCleanupOut(BaseModel):
+    """清理结果：实际删除条数 + 清理后剩余版数与占用（前端据此刷新汇总行）。"""
+
+    deleted: int
+    total: int
+    total_bytes: int
 
 
 class ExternalResumeRevisionTextOut(BaseModel):
@@ -284,6 +345,19 @@ class ExternalResumeRestoreOut(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class ExternalResumeRecognizeOut(BaseModel):
+    """扫描件 / 图片识别出文字后的结果：新版本（``source=recognize``）+ 识别链路来源。
+
+    ``parser`` 与面试材料链路同口径：``ocr`` DeepSeek OCR、``vision`` 视觉模型；
+    界面据此说明"原件发给了谁"。识别结果必须人工核对，警告里带这条提示。
+    """
+
+    resume: ExternalResumeDetail
+    revision: ExternalResumeRevisionOut
+    parser: str = "vision"
+    warnings: list[str] = Field(default_factory=list)
+
+
 __all__ = [
     "ANALYSIS_CHECK_KEYS",
     "EDIT_KINDS",
@@ -303,10 +377,15 @@ __all__ = [
     "ExternalResumeFavoriteInput",
     "ExternalResumeListOut",
     "ExternalResumeNoteInput",
+    "ExternalResumeRecognizeOut",
     "ExternalResumeRestoreOut",
     "ExternalResumeRevisionOut",
     "ExternalResumeRevisionTextOut",
+    "ExternalResumeRevisionsCleanupOut",
+    "ExternalResumeRevisionsCleanupRequest",
     "ExternalResumeRevisionsOut",
+    "ExternalResumeSuggestion",
+    "ExternalResumeSuggestionsOut",
     "ExternalResumeUpdateInput",
     "KeywordCoverage",
 ]

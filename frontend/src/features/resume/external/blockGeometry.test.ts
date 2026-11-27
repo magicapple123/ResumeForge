@@ -15,8 +15,10 @@ import {
   blocksOfPage,
   exceedsBlockWidth,
   formatCharDelta,
+  matchBlockByFragment,
   maxBlockSize,
   MAX_SHIFT_PT,
+  normalizeWhitespace,
   reasonKey,
   revisionDiffChars,
   revisionSourceKey,
@@ -119,10 +121,11 @@ describe("协议值到文案 key", () => {
     expect(reasonKey("brand_new_code")).toBe("externalEdit.reason.unknown");
   });
 
-  it("版本来源三档 + 未知", () => {
+  it("版本来源四档 + 未知", () => {
     expect(revisionSourceKey("upload")).toBe("externalEdit.revisions.source.upload");
     expect(revisionSourceKey("edit")).toBe("externalEdit.revisions.source.edit");
     expect(revisionSourceKey("restore")).toBe("externalEdit.revisions.source.restore");
+    expect(revisionSourceKey("recognize")).toBe("externalEdit.revisions.source.recognize");
     expect(revisionSourceKey("mystery")).toBe("externalEdit.revisions.source.unknown");
   });
 });
@@ -169,5 +172,31 @@ describe("历史版本的字数差（T12）", () => {
     expect(formatCharDelta(13)).toBe("+13");
     expect(formatCharDelta(-5)).toBe("-5");
     expect(formatCharDelta(0)).toBe("±0");
+  });
+});
+
+describe("建议片段定位（#22）", () => {
+  it("归一空白后做子串匹配：换行 / 多空格不影响命中", () => {
+    const blocks = [block({ block_id: "b1", text: "负责 后端\n接口开发" })];
+    const matched = matchBlockByFragment(blocks, "后端\n接口");
+    expect(matched).not.toBeNull();
+    expect(matched?.block_id).toBe("b1");
+    expect(normalizeWhitespace("  多个   空格\t换行\n")).toBe("多个 空格 换行");
+  });
+
+  it("片段落在多个块时取公共子串更长的那块", () => {
+    const blocks = [
+      block({ block_id: "short", text: "后端" }),
+      block({ block_id: "long", text: "后端开发工程师负责接口设计与落地" }),
+    ];
+    const matched = matchBlockByFragment(blocks, "后端开发");
+    expect(matched).not.toBeNull();
+    expect(matched?.block_id).toBe("long");
+  });
+
+  it("定位不到返回 null，不瞎选中", () => {
+    const blocks = [block({ text: "完全不同的一段" })];
+    expect(matchBlockByFragment(blocks, "查无此段")).toBeNull();
+    expect(matchBlockByFragment(blocks, "  ")).toBeNull();
   });
 });

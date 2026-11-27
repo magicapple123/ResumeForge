@@ -54,6 +54,13 @@ export interface ExternalResumeFilters {
   order?: ExternalResumeSortOrder;
 }
 
+/** #36 分页种子：URL `?page=N` 刷新 / 分享后落在原页；非法值回落第 1 页。 */
+function pageSeedFromUrl(): number {
+  if (typeof window === "undefined") return 1;
+  const parsed = Number(new URLSearchParams(window.location.search).get("page"));
+  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
+}
+
 export interface ExternalResumesApi {
   items: ExternalResumeItem[];
   total: number;
@@ -79,7 +86,7 @@ export function useExternalResumes({
   sort = DEFAULT_SORT_KEY,
   order = DEFAULT_SORT_ORDER,
 }: ExternalResumeFilters = {}): ExternalResumesApi {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(pageSeedFromUrl);
 
   /**
    * 筛选或排序一变就回第一页。

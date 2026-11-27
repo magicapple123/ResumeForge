@@ -37,6 +37,8 @@ from .api import (
     datasets,
     drill,
     external_resume_edits,
+    external_resume_recognize,
+    external_resume_suggestions,
     external_resumes,
     favorites,
     followups,
@@ -147,6 +149,8 @@ ROUTERS = (
     # 外部简历的**在线改字**（`/blocks` 与 `/edit`）：与上一条同前缀、路径互不重叠。
     # 单独一个模块是因为上一条已经贴着 500 行硬闸门，见该模块的 docstring。
     external_resume_edits.router,
+    external_resume_recognize.router,
+    external_resume_suggestions.router,
     resume_writing.router,
     # A1：职业场景（独立前缀，不与 /api/resumes、/api/profile 抢路径）。
     career_scenarios.router,

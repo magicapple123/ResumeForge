@@ -19,12 +19,15 @@ import logging
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 from pypdf import PdfReader
 from sqlalchemy.orm import Session
 
+from ..models.apply import ApplyQueueItem, ApplyTaskItem
 from ..models.external_resume import (
     SOURCE_EDIT,
+    SOURCE_RECOGNIZE,
     SOURCE_RESTORE,
     SOURCE_UPLOAD,
     ExternalResume,
@@ -158,6 +161,45 @@ def persist_edit(
     return revision, warnings
 
 
+def persist_recognize(
+    db: Session, row: ExternalResume, *, text: str
+) -> tuple[ExternalResumeRevision, list[str]]:
+    """把机器识别出的文字写成 ``source=recognize`` 的新版本（#31）。
+
+    识别产物是纯文本：落一份 ``.txt`` 副本，版本链的"按文件重新提取正文"才不会断
+    （对比 / 自愈链路都从那一版自己的文件取字）。**空结果绝不落库**——在改 `file_id` /
+    追加版本之前就抛出去，原件与历史版本保持原样；接口层把 ``ValueError`` 映射成 422。
+    """
+    body = (text or "").strip()
+    if not body:
+        raise ValueError("识别结果为空，原件与历史版本均未修改；请重试或换更清晰的原件")
+    stem = (row.name or "外部简历").rsplit(".", 1)[0] or "外部简历"
+    save_from_bytes(
+        db,
+        body.encode("utf-8"),
+        original_name=f"{stem}-recognized.txt",
+        mime="text/plain",
+        source_type=SOURCE_TYPE,
+        source_ref=f"recognize:{row.id}",
+    )
+    digest = sha256(body.encode("utf-8")).hexdigest()
+    user_file = db.query(UserFile).filter(UserFile.sha256 == digest).one_or_none()
+    if user_file is None:
+        raise ValueError("识别结果保存失败，请重试")
+
+    revision = _apply_version(db, row, file_id=user_file.id, source=SOURCE_RECOGNIZE, text=body)
+    db.commit()
+    db.refresh(row)
+    db.refresh(revision)
+    logger.info(
+        "外部简历识别文字已存新版本 id=%s revision=%s chars=%s",
+        row.id,
+        revision.id,
+        revision.text_chars,
+    )
+    return revision, []
+
+
 def restore(
     db: Session, row: ExternalResume, revision: ExternalResumeRevision
 ) -> tuple[ExternalResumeRevision, list[str]]:
@@ -187,6 +229,117 @@ def revision_text(db: Session, row: ExternalResume, revision: ExternalResumeRevi
     path = path_of_file(db, revision.file_id)
     text, _warnings = _extract(_extract_name(db, row, revision.file_id), path.read_bytes())
     return text
+
+
+# ── #36：版本汇总与手动清理 ──────────────────────────────────────────────
+
+#: 不可删原因码（协议值，前端按它取译文）：当前版本 / 原件版本 / 被投递引用。
+BLOCK_CURRENT = "current"
+BLOCK_ORIGINAL = "original"
+BLOCK_REFERENCED = "referenced"
+
+
+class RevisionDeleteBlocked(Exception):
+    """清理旧版本时存在不可删的版本：对外 409，``detail`` 面向用户。"""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.status_code = 409
+
+
+def reference_count(db: Session, resume_id: int) -> int:
+    """这份简历被多少条投递记录引用（队列行 + 未软删的已执行条目）。
+
+    投递快照只记简历 id、不记版本号，所以这是**简历级**计数：一旦这份简历进过投递，
+    旧版本链整体按被引用处理（见 ``_block_reason``）。
+    """
+    queued = db.query(ApplyQueueItem).filter(ApplyQueueItem.external_resume_id == resume_id).count()
+    tasks = (
+        db.query(ApplyTaskItem)
+        .filter(ApplyTaskItem.external_resume_id == resume_id)
+        .filter(ApplyTaskItem.deleted_at.is_(None))
+        .count()
+    )
+    return queued + tasks
+
+
+def _block_reason(row: ExternalResume, revision: ExternalResumeRevision, ref_count: int) -> str:
+    """这一版为什么不可删；空串表示可删。判定顺序：当前 > 原件 > 被引用。"""
+    if int(revision.file_id) == int(row.file_id):
+        return BLOCK_CURRENT
+    if row.original_file_id is not None and int(revision.file_id) == int(row.original_file_id):
+        return BLOCK_ORIGINAL
+    if ref_count > 0:
+        return BLOCK_REFERENCED
+    return ""
+
+
+def revision_summaries(db: Session, row: ExternalResume) -> tuple[list[dict[str, Any]], int, int]:
+    """版本汇总：每行带占用字节 / 可删性 / 原因码 / 引用计数；外加总版数与去重占用。
+
+    字节按 ``file_id`` 去重求和——恢复会让两条版本指向同一个文件，重复计会把占用
+    翻倍。文件行缺失（磁盘镜像被清）时大小按 0，不影响列表。
+    """
+    revisions = list_revisions(db, row)
+    refs = reference_count(db, row.id)
+    file_ids = {int(rev.file_id) for rev in revisions}
+    size_by_file: dict[int, int] = {}
+    if file_ids:
+        files = db.query(UserFile).filter(UserFile.id.in_(file_ids)).all()
+        size_by_file = {int(f.id): int(f.size or 0) for f in files}
+
+    items: list[dict[str, Any]] = []
+    seen_files: set[int] = set()
+    total_bytes = 0
+    for revision in revisions:
+        size = size_by_file.get(int(revision.file_id), 0)
+        if int(revision.file_id) not in seen_files:
+            total_bytes += size
+            seen_files.add(int(revision.file_id))
+        reason = _block_reason(row, revision, refs)
+        items.append(
+            {
+                "revision": revision,
+                "size_bytes": size,
+                "deletable": reason == "",
+                "blocked_reason": reason,
+                "ref_count": refs,
+            }
+        )
+    return items, len(revisions), total_bytes
+
+
+def cleanup_revisions(db: Session, row: ExternalResume, revision_ids: list[int]) -> int:
+    """删除勾选的旧版本行；当前 / 原件 / 被引用的版本一律拒绝（409）。
+
+    只删 ``external_resume_revision`` 行，**不动** `user_file` 磁盘镜像：文件可能被
+    其它版本或资料引用，物理回收走资料箱自己的链路。
+    """
+    revisions = {rev.id: rev for rev in list_revisions(db, row)}
+    refs = reference_count(db, row.id)
+
+    blocked: list[str] = []
+    targets: list[ExternalResumeRevision] = []
+    for revision_id in dict.fromkeys(revision_ids):
+        revision = revisions.get(revision_id)
+        if revision is None:
+            raise RevisionDeleteBlocked(f"版本 {revision_id} 不存在，刷新后再试。")
+        reason = _block_reason(row, revision, refs)
+        if reason:
+            blocked.append(str(revision_id))
+        else:
+            targets.append(revision)
+
+    if blocked:
+        raise RevisionDeleteBlocked(
+            f"选中的版本里有当前版本、原件或被投递引用的版本，不能删除：版本 {', '.join(blocked)}。"
+        )
+
+    for revision in targets:
+        db.delete(revision)
+    db.commit()
+    return len(targets)
 
 
 def _extract_name(db: Session, row: ExternalResume, file_id: int) -> str:
@@ -246,13 +399,21 @@ def _pdf_text_without_scan_heuristics(content: bytes) -> str:
 
 
 __all__ = [
+    "BLOCK_CURRENT",
+    "BLOCK_ORIGINAL",
+    "BLOCK_REFERENCED",
+    "RevisionDeleteBlocked",
     "RevisionFileMissing",
+    "cleanup_revisions",
     "get_revision",
     "list_revisions",
     "path_of_file",
     "persist_edit",
+    "persist_recognize",
     "record_upload",
+    "reference_count",
     "restore",
     "revision_of",
+    "revision_summaries",
     "revision_text",
 ]

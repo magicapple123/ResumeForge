@@ -6,9 +6,10 @@
  * 鼠标悬停才显现，触屏（无 hover）常驻可见。恢复的二次确认在对比预览面板里，
  * 本组件不直接提交恢复。
  */
-import { Alert, Button, Space, Tag, Typography } from "antd";
+import { Alert, Button, Checkbox, Space, Tag, Tooltip, Typography } from "antd";
 import { externalResumeFileUrl } from "../../../api/externalResumes";
 import type { ExternalResumeDetail, ExternalResumeRevision } from "../../../api/externalResumes";
+import type { MessageKey } from "../../../i18n";
 import { fileKindOf } from "../../../utils/fileKind";
 import { formatDateTime } from "../../../utils/format";
 import { t } from "../../../i18n";
@@ -16,6 +17,13 @@ import { useLocale } from "../../../i18n/i18nContext";
 import { revisionSourceKey } from "./blockGeometry";
 import { ExternalOriginalPreview } from "./ExternalOriginalPreview";
 import { ExternalRevisionCompare } from "./ExternalRevisionCompare";
+
+/** #36 不可删原因码 → 译文 key（原因码是协议值，不随语言变）。 */
+const BLOCKED_REASON_KEYS: Record<string, MessageKey> = {
+  current: "externalEdit.revisions.blocked.current",
+  original: "externalEdit.revisions.blocked.original",
+  referenced: "externalEdit.revisions.blocked.referenced",
+};
 
 interface RevisionRowProps {
   revision: ExternalResumeRevision;
@@ -30,6 +38,10 @@ interface RevisionRowProps {
   onRestoreRequest: () => void;
   /** 对比预览里的恢复确认回调。 */
   onRestoreConfirm: () => void;
+  /** #36 清理模式：行首出勾选框；不可删的版本置灰并给原因 Tooltip。 */
+  selectable?: boolean;
+  checked?: boolean;
+  onToggle?: () => void;
 }
 
 export function RevisionRow({
@@ -42,19 +54,40 @@ export function RevisionRow({
   onCompare,
   onRestoreRequest,
   onRestoreConfirm,
+  selectable = false,
+  checked = false,
+  onToggle,
 }: RevisionRowProps) {
   useLocale();
   const current = revision.current;
   const previewable = fileKindOf(record.mime, record.name) === "pdf";
+  const deletable = revision.deletable !== false;
+  const blockedReason = revision.blocked_reason || "";
+  const blockedReasonKey = BLOCKED_REASON_KEYS[blockedReason];
+  const blockedLabel = blockedReasonKey ? t(blockedReasonKey) : "";
 
   return (
     <div data-testid={`external-revision-${revision.id}`} className="rf-ext-revision-row">
       <Space size={8} wrap style={{ width: "100%" }} align="center">
+        {selectable ? (
+          <Tooltip title={deletable ? undefined : blockedLabel}>
+            <Checkbox
+              checked={checked}
+              disabled={!deletable}
+              onChange={onToggle}
+              data-testid={`external-cleanup-check-${revision.id}`}
+              aria-label={blockedLabel || t("externalEdit.revisions.cleanup")}
+            />
+          </Tooltip>
+        ) : null}
         <Typography.Text strong>{formatDateTime(revision.created_at)}</Typography.Text>
         <Tag>{t(revisionSourceKey(revision.source))}</Tag>
         <Typography.Text type="secondary">
           {t("externalEdit.revisions.chars", { count: revision.text_chars })}
         </Typography.Text>
+        {(revision.ref_count ?? 0) > 0 ? (
+          <Tag>{t("externalEdit.revisions.refCount", { count: revision.ref_count ?? 0 })}</Tag>
+        ) : null}
         <Space size={4} className="rf-ext-revision-actions">
           <Button
             size="small"

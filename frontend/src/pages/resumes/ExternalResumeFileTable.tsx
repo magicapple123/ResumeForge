@@ -40,7 +40,7 @@
 import { Pagination, Table } from "antd";
 import type { TableColumnsType } from "antd";
 import type { SortOrder } from "antd/es/table/interface";
-import { memo, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 import type {
   ExternalResumeItem,
@@ -253,6 +253,31 @@ export default function ExternalResumeFileTable({
     onRename,
     enterSelecting: batch.enterSelecting,
   };
+  // #36 memo 稳定化：面板每次渲染都会换新的回调对象/菜单数组，直接传给 memo 化的
+  // `ContextMenuRow` 会打掉浅比较。这里把最新动作收进 ref，对外只暴露跨渲染稳定的
+  // `rowMenu` 与批量动作数组；点击时再经 ref 取到当次回调，闭包不留旧状态。
+  const actionDepsRef = useRef(actionDeps);
+  const batchActionsRef = useRef(batchActions);
+  useEffect(() => {
+    actionDepsRef.current = actionDeps;
+    batchActionsRef.current = batchActions;
+  });
+  const rowMenu = useCallback(
+    (item: ExternalResumeItem) => buildRowMenu(item, actionDepsRef.current),
+    [],
+  );
+  const stableBatchActions = useMemo(
+    () =>
+      batchActions.map((entry) => ({
+        ...entry,
+        onClick: () => {
+          batchActionsRef.current.find((latest) => latest.key === entry.key)?.onClick?.();
+        },
+      })),
+    // 数组内容经 ref 取最新，memo 本身只需建一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   const columns: TableColumnsType<ExternalResumeItem> = [
     {
@@ -384,8 +409,8 @@ export default function ExternalResumeFileTable({
                   {...props}
                   record={itemsByRowKey.get(rowKey)}
                   selecting={batch.selecting}
-                  batchActions={batchActions}
-                  rowMenu={(item) => buildRowMenu(item, actionDeps)}
+                  batchActions={stableBatchActions}
+                  rowMenu={rowMenu}
                 />
               );
             },
