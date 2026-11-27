@@ -111,6 +111,10 @@ export const ASSISTANT_STEPS: GuideStep[] = [
         leadKey: "userGuideFlow.assistant.step2.point9.lead",
         textKey: "userGuideFlow.assistant.step2.point9.text",
       },
+      {
+        leadKey: "userGuideFlow.assistant.step2.point10.lead",
+        textKey: "userGuideFlow.assistant.step2.point10.text",
+      },
     ],
     path: "/materials",
     actionLabelKey: "userGuideFlow.assistant.step2.actionLabel",
