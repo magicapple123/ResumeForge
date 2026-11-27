@@ -14,10 +14,13 @@ const notifications = {
   "notifications.group.earlier": "更早",
   "notifications.empty": "都处理完了",
   "notifications.action.readAll": "全部已读",
+  /** 清空已读：只物理删除已读通知，未读一条不动（#02）。 */
+  "notifications.action.clearRead": "清空已读",
   "notifications.action.retry": "重试",
   "notifications.unread.mark": "标记为已读",
   "notifications.error.load": "通知加载失败，请稍后重试",
   "notifications.error.read": "标记已读失败，请稍后重试",
+  "notifications.error.clearRead": "清空已读失败，请稍后重试",
 };
 
 export default notifications;

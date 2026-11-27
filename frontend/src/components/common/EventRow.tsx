@@ -9,17 +9,18 @@
  * 六条「提醒已过期」长得完全一样、也看不出能点。同一种信息在两个地方用两种排法，
  * 用户每次都要重新学一遍——所以只留这一份结构。
  *
- * ## 行结构（2026-11-26 用户第二次拍板后的**纯文字**版）
+ * ## 行结构（2026-11-27 整改 #01：动作提到行级操作列）
  *
  * ```
- * [未读点] 标题                                   ›
- * 副行（相对时间 · 说明）   [逾期 N 天]      [动作…]
+ * [未读点] 标题                                   [动作…] ›
+ * 副行（相对时间 · 说明）
  * ```
  *
- * 箭头 `›` 在**标题行**里，不在行尾当兄弟（T25 / R24）：原先它是 `.rf-event-main`
- * 之外的第二个 flex 子项，动作组因此被它挤掉 `箭头宽 + gap` 的宽度——弹窗里
- * 「动作右缘」比「箭头右缘」内缩 13px，分隔线又是第三个坐标。挪进标题行后，
- * 主内容占满整行，动作组与箭头共用同一条右缘（弹窗实测三条右缘完全重合）。
+ * - **动作组是行级操作列**：从副行挪到主内容右侧，与标题行同高对齐；副行只留
+ *   相对时间 / 说明 / 逾期红字。原先动作挤在副行右端，标题被压出第二行。
+ * - **箭头按条件放**：有动作时箭头排在操作列末位；没有动作（通知中心行）时箭头回到
+ *   标题行内。隐藏规则只挂在 `.has-actions` 下——通知中心没有操作列，箭头是唯一可点
+ *   提示，绝不能跟着动作一起被藏掉。
  *
  * 拍板时明确去掉的两样东西，**不要加回来**：
  *
@@ -51,12 +52,14 @@ export interface EventRowProps {
   title: string;
   /** 副行左侧内容：通常是相对时间与一句说明（`今天 14:12 · 已自动跳过`）。 */
   meta?: ReactNode;
-  /** 副行右端的动作槽（仅弹窗用）。调用方负责 `stopPropagation`。 */
+  /** 行级操作列（仅弹窗用）。调用方负责 `stopPropagation`。 */
   actions?: ReactNode;
   /** 未读：字重 600 + 圆点。**已读不靠颜色区分**，靠字重。 */
   unread?: boolean;
   /** 逾期天数；> 0 才在副行渲染红字，0 / 负数 / 缺省都不渲染。 */
   overdueDays?: number;
+  /** 逾期文案覆盖：调用方已有结构化文案（分钟/小时/天三档）时传入；缺省用 `overdueDays`。 */
+  overdueLabel?: ReactNode;
   /** 整行点击/回车。缺省时这一行不带"可点"承诺（不渲染箭头）。 */
   onOpen?: () => void;
 }
@@ -67,13 +70,20 @@ export default function EventRow({
   actions,
   unread = false,
   overdueDays,
+  overdueLabel,
   onOpen,
 }: EventRowProps) {
   // 本组件用模块级 t()：必须订阅语言变化，否则副行文案停在旧语言。
   useLocale();
   const overdue = typeof overdueDays === "number" && overdueDays > 0;
-  const hasSubLine = Boolean(meta) || overdue || Boolean(actions);
-  const className = ["rf-event-row", unread ? "is-unread" : "", onOpen ? "is-clickable" : ""]
+  const hasActions = Boolean(actions);
+  const hasSubLine = Boolean(meta) || overdue;
+  const className = [
+    "rf-event-row",
+    unread ? "is-unread" : "",
+    onOpen ? "is-clickable" : "",
+    hasActions ? "has-actions" : "",
+  ]
     .filter(Boolean)
     .join(" ");
 
@@ -81,8 +91,8 @@ export default function EventRow({
     <>
       {unread && <span className="rf-event-dot" aria-hidden="true" />}
       <span className="rf-event-title-text">{title}</span>
-      {/* 箭头在标题行内（T25）：行的右端只留这一条右缘，副行动作组因此能贴到同一条线。 */}
-      {onOpen && (
+      {/* 无动作行：箭头留在标题行内（通知中心唯一可点提示）；有动作行的箭头挪到操作列末位。 */}
+      {!hasActions && onOpen && (
         <span className="rf-event-arrow" aria-hidden="true">
           ›
         </span>
@@ -107,13 +117,19 @@ export default function EventRow({
             {meta && <span className="rf-event-meta">{meta}</span>}
             {overdue && (
               <span className="rf-event-overdue">
-                {t("trackerUi.card.overdueDays", { days: overdueDays })}
+                {overdueLabel ?? t("trackerUi.card.overdueDays", { days: overdueDays })}
               </span>
             )}
-            {actions && <span className="rf-event-actions">{actions}</span>}
           </span>
         )}
       </div>
+      {hasActions && <span className="rf-event-actions">{actions}</span>}
+      {/* 有动作行：箭头排在操作列末位，与动作组共用同一条右缘。 */}
+      {hasActions && onOpen && (
+        <span className="rf-event-arrow" aria-hidden="true">
+          ›
+        </span>
+      )}
     </div>
   );
 }

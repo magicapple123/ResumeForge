@@ -12,6 +12,10 @@ const reminder = {
   "reminder.toast.deletedPartial": "Deleted {ok}; {failed} failed — try again",
   "reminder.toast.deletedOne": "Reminder deleted",
   "reminder.toast.deleteFailed": "Could not delete",
+  /** Toast after an archived plan is restored to active (#02). */
+  "reminder.toast.restored": "This reminder is restored",
+  /** Row action on an archived row: reactivate the plan (#02). */
+  "reminder.action.restore": "Restore",
 
   "reminder.confirm.deleteTitle": "Delete the selected reminders?",
   "reminder.confirm.deleteBody":
@@ -25,6 +29,9 @@ const reminder = {
   "reminder.filter.placeholder": "Filter by type",
   /** Time-range filter (T06): All / Overdue / Today / Later. */
   "reminder.filter.range.placeholder": "Time range",
+  /** Plan status filter (#02): active = has a pending occurrence; archived = finished/dismissed. */
+  "reminder.filter.status.active": "Active",
+  "reminder.filter.status.archived": "Archived",
   "reminder.filter.range.all": "All",
   "reminder.filter.range.overdue": "Overdue",
   "reminder.filter.range.today": "Today",

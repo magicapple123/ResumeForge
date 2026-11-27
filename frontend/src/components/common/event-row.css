@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* 「事件行」（整改 #13）：页头通知中心与启动提醒弹窗共用的一行。
  *
+ * 2026-11-27 整改 #01：动作组从副行提到行级操作列；箭头按条件放（有动作 → 操作列末位，
+ * 无动作 → 标题行内）。
+ *
  * 2026-11-26 用户第二次拍板后是**纯文字行**：
  * - 没有左缘色条（任何状态下都不出现）：这里没有 ::before / border-left / inset 阴影；
  * - 没有图标槽：类型靠标题文字区分；
@@ -10,8 +13,8 @@
 .rf-event-row {
   display: flex;
   gap: 8px;
-  align-items: flex-start;
-  padding: 8px 4px;
+  align-items: center;
+  padding: 6px 4px;
   color: inherit;
   border-bottom: 1px solid var(--rf-border-subtle);
   border-radius: 6px;
@@ -60,8 +63,8 @@
   min-width: 0;
 }
 
-/* 标题行：未读圆点 + 单行省略的标题 + 行尾箭头（T25：箭头挪进来了）。
-   标题文字吃掉剩余宽度，箭头因此贴在标题行（= 行内容）右缘——副行动作组也在同一条线上。 */
+/* 标题行：未读圆点 + 单行省略的标题 + 行尾箭头（无动作行时）。
+   标题文字吃掉剩余宽度，箭头因此贴在标题行（= 行内容）右缘。 */
 .rf-event-title {
   display: flex;
   gap: 6px;
@@ -93,8 +96,8 @@
   border-radius: 50%;
 }
 
-/* 副行：相对时间 / 说明在左，动作在右。12px 三级灰——「已自动跳过」是信息不是错误，
-   红色语义只留给「逾期 N 天」。 */
+/* 副行：相对时间 / 说明在左，逾期红字在右。12px 三级灰——「已自动跳过」是信息不是错误，
+   红色语义只留给「逾期 N 天」。动作组已提到行级操作列，不再占副行宽度。 */
 .rf-event-subline {
   display: flex;
   gap: 8px;
@@ -118,16 +121,36 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 行级操作列：与标题行同高对齐，按钮间距 4px。
+   默认收起（opacity 0）：hover / 键盘聚焦到行内 / 触屏（无 hover）时常驻可见。
+   这条收起规则只挂在 `.has-actions` 下——通知中心行没有操作列，箭头是唯一可点提示，
+   不能被动作的隐藏规则连带藏掉。 */
 .rf-event-actions {
-  display: flex;
   flex: 0 0 auto;
+  display: flex;
   gap: 4px;
   align-items: center;
 }
 
+.rf-event-row.has-actions .rf-event-actions {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.rf-event-row.has-actions:hover .rf-event-actions,
+.rf-event-row.has-actions:focus-within .rf-event-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .rf-event-actions {
+    opacity: 1;
+  }
+}
+
 /* 右缘箭头：低对比常驻，hover 变深——这是"能点"的唯一视觉承诺。
    不用品牌色：这一页有六条一样的行，箭头亮起来会抢标题。
-   T25：从「行的兄弟」挪进标题行，右缘因此与副行动作组、分隔线完全重合。 */
+   有动作行时箭头排在操作列末位；无动作行时在标题行内。 */
 .rf-event-arrow {
   flex: 0 0 auto;
   align-self: center;

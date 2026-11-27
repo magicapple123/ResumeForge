@@ -273,7 +273,8 @@ describe("ReminderPanel", () => {
     renderPanel();
 
     const tag = await screen.findByTestId("reminder-overdue-1");
-    expect(tag.textContent).toBe(t("reminderItem.tag.overdue", { days: 1 }));
+    // 逾期文案走共享的 reminderDueLabel（分钟/小时/天三档，#06）；无 overdue_minutes 时回落天档。
+    expect(tag.textContent).toBe(t("homePage.reminders.due.overdue", { days: 1 }));
     expect(screen.queryByTestId("reminder-overdue-2")).toBeNull();
   });
 

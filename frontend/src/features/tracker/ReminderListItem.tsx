@@ -11,6 +11,7 @@ import { CheckOutlined, StopOutlined } from "@ant-design/icons";
 import { Button, Checkbox, Space, Tag, Typography } from "antd";
 import type { Reminder, ReminderSnoozePayload } from "../../types";
 import { formatDateTime } from "../../utils/format";
+import { reminderDueLabel } from "../../utils/reminderDueLabel";
 import { ListyItem, ListyMeta } from "../../components/common/ListyItem";
 import { isFromInnerControl } from "../../components/common/recordDetailCore";
 import { RowActions, RowContextMenu } from "../../components/common/RowActions";
@@ -35,6 +36,8 @@ interface Props {
   onEdit: (item: Reminder) => void;
   /** 删除（宿主内走软删除）。 */
   onRemove: (item: Reminder) => void;
+  /** 归档计划恢复启用（#02）。 */
+  onRestore: (item: Reminder) => void;
   /** 完成 / 跳过这一次。 */
   onStatus: (item: Reminder, status: "done" | "dismissed") => void;
   /** 稍后：推后"这一次"的到期时刻（CR-28）。 */
@@ -53,6 +56,7 @@ export default function ReminderListItem({
   onRemove,
   onStatus,
   onSnooze,
+  onRestore,
   contextActions,
 }: Props) {
   useLocale();
@@ -125,6 +129,15 @@ export default function ReminderListItem({
     <RowActions
       key="more"
       more={[
+        ...(item.status === "archived"
+          ? [
+              {
+                key: "restore",
+                label: t("reminder.action.restore"),
+                onClick: () => onRestore(item),
+              },
+            ]
+          : []),
         {
           key: "edit",
           label: t("reminderItem.action.edit"),
@@ -169,7 +182,7 @@ export default function ReminderListItem({
               typeof item.days_until === "number" &&
               item.days_until < 0 ? (
                 <Tag color="red" data-testid={`reminder-overdue-${item.id}`}>
-                  {t("reminderItem.tag.overdue", { days: -item.days_until })}
+                  {reminderDueLabel(item.days_until, "", item.overdue_minutes)}
                 </Tag>
               ) : null}
             </Space>

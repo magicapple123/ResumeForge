@@ -164,6 +164,21 @@ def mark_all_read(db: Session, *, now: datetime | None = None) -> int:
     return int(updated or 0)
 
 
+def delete_read(db: Session, *, now: datetime | None = None) -> int:
+    """「清空已读」：物理删除当前数据集窗口内**已读**的行，返回删除条数。
+
+    只删 ``read_at IS NOT NULL``：未读是"还没看到这件事"，清空它们等于替用户丢掉信息。
+    窗口口径与读侧一致（``_live_query``），所以列表里看得见的已读行一定能被清掉。
+    """
+    removed = (
+        _live_query(db, now=now)
+        .filter(Notification.read_at.is_not(None))
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return int(removed or 0)
+
+
 def purge_expired(db: Session, *, now: datetime | None = None) -> int:
     """物理删除窗口外的行（只删当前数据集），返回删掉的行数。
 
@@ -216,6 +231,7 @@ __all__ = [
     "MAX_NOTIFICATION_LIST",
     "NOTIFICATION_RETENTION",
     "cleanup_if_due",
+    "delete_read",
     "emit",
     "list_notifications",
     "mark_all_read",

@@ -86,6 +86,10 @@ const homePage = {
    * 文案与后端历史 `due_label` 逐字相同——同一颗胶囊在两种语言下只说同一件事。
    */
   "homePage.reminders.due.overdue": "已逾期 {days} 天",
+  /** 倒计时胶囊：逾期不到 1 小时；`{minutes}` 是逾期分钟数。 */
+  "homePage.reminders.due.overdueMinutes": "已逾期 {minutes} 分钟",
+  /** 倒计时胶囊：逾期 1 到 24 小时；`{hours}` 是逾期小时数。 */
+  "homePage.reminders.due.overdueHours": "已逾期 {hours} 小时",
   /** 倒计时胶囊：提醒时间就是今天。 */
   "homePage.reminders.due.today": "今天",
   /** 倒计时胶囊：提醒时间是明天。 */

@@ -191,6 +191,44 @@
   background: var(--rf-brand-fill);
 }
 
+/* 近期提醒卡行（#03）：标题吃掉剩余宽度并省略，行尾日期胶囊右对齐。
+   胶囊文字/底色只走语义 token：逾期用错误色，24 小时内用警示色；圆点仍由 RemindersCard
+   内联的 --rf-accent-amber 承担，文字不用琥珀色（浅色下对比度不足）。 */
+.rf-home-reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rf-home-reminder-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rf-home-reminder-when {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rf-home-reminder-when.is-overdue {
+  color: var(--rf-error-text);
+  background: var(--rf-error-bg);
+}
+
+.rf-home-reminder-when.is-soon {
+  color: var(--rf-warning-text);
+  background: var(--rf-warning-bg);
+}
+
 /* 全局搜索扩域后，结果区与"更多结果"分组要收紧，避免首页搜索区越拉越长。 */
 .home-search-results {
   margin-top: 12px;

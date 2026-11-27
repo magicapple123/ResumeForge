@@ -145,7 +145,8 @@ function ReminderRows({ reminders, onChanged, onEmptied, onOpenReminder }: RowsP
             <EventRow
               title={item.title}
               overdueDays={overdueDays}
-              // 副行：逾期时红字已说清"逾期 N 天"，不再重复倒计时文案；
+              overdueLabel={reminderDueLabel(item.days_until, item.due_label, item.overdue_minutes)}
+              // 副行：逾期时红字已说清"逾期 N 分钟 / 小时 / 天"，不再重复倒计时文案；
               // 未逾期时保留倒计时（「6 天后」「明天」）与具体时刻。
               meta={
                 <>

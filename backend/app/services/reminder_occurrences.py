@@ -6,11 +6,13 @@
 
 - 生成：``ensure_open_occurrence`` 保证"active 的计划总有一个待办 occurrence"；
 - 完成/跳过：``settle_occurrence`` 把这一次置终态，并按 ``recurrence`` 生成下一次
-  （done 且没有下一次 → 归档；skipped 从不让计划结束）；
+  （没有下一次 → 归档，**done 与 skipped 一样**：一次性提醒被忽略同样是"这件事不做了"）；
 - 稍后：``snooze_occurrence`` 把 ``due_at`` 推到未来，``snoozed_from`` 记住原始时刻
   （只在第一次推迟时写入，之后保持最早的那个）；
 - 过期：``expire_stale_occurrences`` 把 ``due_at + 7 天`` 仍未处理的这一次自动置 skipped，
-  并发一条「已过期」通知；重复规则下同样生成下一次。
+  并发一条「已过期」通知；重复规则下同样生成下一次，单次提醒则归档（``close_plan_if_finished``）。
+  同一轮还会做一次**幂等历史修复**：所有 occurrence 都已终态却仍 active 的计划统一归档
+  （#02 现场：一次性提醒过期后从两个筛选里同时消失）。
 
 时间口径与全库一致：**naive UTC**。稍后预设（今晚 20:00 / 明早 9:00）按**本机时区**的
 墙钟解释，再经 :func:`to_naive_utc` 归一——用户说"今晚 8 点"指的是他自己的 8 点。
@@ -23,7 +25,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session
 
 from ..models.notification import (
@@ -172,6 +174,61 @@ def sync_projection(db: Session, reminder: Reminder) -> None:
         reminder.remind_at = as_naive_utc(next_due)
 
 
+def close_plan_if_finished(db: Session, reminder: Reminder) -> bool:
+    """没有待办那一次、且计划仍 active → 归档。返回是否改了状态。
+
+    这是"一次性的这件事结束了"的唯一收口（#02）：写完最后一次（done）与放弃最后一次
+    （skipped / 过期体检）都必须走它，否则计划停在 active 却没有任何 pending occurrence
+    ——``?status=active``（要求 join 到 pending）与 ``?status=archived`` 都查不到，用户在
+    两个筛选里都看不见它，也删不掉。
+
+    重复规则不会误伤：结算/过期时已经生成了下一次（pending 存在），这里直接返回 False。
+    """
+    if reminder.status != REMINDER_STATUS_ACTIVE:
+        return False
+    pending = db.scalar(
+        select(ReminderOccurrence.id)
+        .where(
+            ReminderOccurrence.reminder_id == reminder.id,
+            ReminderOccurrence.status == REMINDER_OCCURRENCE_STATUS_PENDING,
+        )
+        .limit(1)
+    )
+    if pending is not None:
+        return False
+    reminder.status = REMINDER_STATUS_ARCHIVED
+    return True
+
+
+def archive_finished_plans(db: Session) -> int:
+    """历史幂等修复（#02）：全部 occurrence 已终态、却仍 active 的计划 → archived。
+
+    口径与任务书给的修复 SQL 逐条对应：只动未软删的 active 行；``EXISTS(occurrence)``
+    防止误伤"刚建好、occurrence 还没落库"的行；``NOT EXISTS(pending)`` 才是判据。
+    放在过期体检里每轮跑一次：稳态下 rowcount 为 0，代价只有一条带索引的 UPDATE。
+    """
+    has_any = exists().where(ReminderOccurrence.reminder_id == Reminder.id)
+    has_pending = exists().where(
+        ReminderOccurrence.reminder_id == Reminder.id,
+        ReminderOccurrence.status == REMINDER_OCCURRENCE_STATUS_PENDING,
+    )
+    result = db.execute(
+        update(Reminder)
+        .where(
+            Reminder.status == REMINDER_STATUS_ACTIVE,
+            Reminder.deleted_at.is_(None),
+            has_any,
+            ~has_pending,
+        )
+        .values(status=REMINDER_STATUS_ARCHIVED)
+        .execution_options(synchronize_session=False)
+    )
+    repaired = int(result.rowcount or 0)
+    if repaired:
+        logger.info("提醒历史修复：%s 条已结束但仍在启用的计划归档", repaired)
+    return repaired
+
+
 def settle_occurrence(
     db: Session, reminder: Reminder, *, status: str, moment: datetime | None = None
 ) -> dict[str, Any]:
@@ -197,9 +254,11 @@ def settle_occurrence(
     # skipped 同样生成下一次（跳过这一次不等于取消计划）。
     if next_due is not None and reminder.status == REMINDER_STATUS_ACTIVE:
         db.add(ReminderOccurrence(reminder_id=reminder.id, due_at=next_due))
-    elif next_due is None and status == REMINDER_OCCURRENCE_STATUS_DONE:
-        # 单次或已到结束条件：这一次做完，计划自然结束。
-        reminder.status = REMINDER_STATUS_ARCHIVED
+    # 先 flush：下面按 DB 里的 pending 判定"计划是否还有下一次"（会话 autoflush=False）。
+    db.flush()
+    if status in (REMINDER_OCCURRENCE_STATUS_DONE, REMINDER_OCCURRENCE_STATUS_SKIPPED):
+        # 单次或已到结束条件：这一次处理完（完成或跳过），计划自然结束（#02）。
+        close_plan_if_finished(db, reminder)
     db.flush()
     sync_projection(db, reminder)
     return {
@@ -215,14 +274,18 @@ def archive_reminder(db: Session, reminder: Reminder, *, archived: bool) -> bool
     """归档 / 恢复一条计划。返回是否发生了变化（供调用方决定要不要回收任务卡）。
 
     恢复时补一条待办：否则"恢复"后列表里看不到它，用户会以为没生效。补的时刻沿用
-    投影列（上一次的到期时刻），过期体检会把太旧的自动跳过，不会立刻轰炸。
+    投影列（上一次的到期时刻）；但**已经旧到会被体检直接跳过的时刻改从当下重新计时**
+    ——否则刚恢复的这条会在下一轮扫描里被再次归档，用户看到的是"恢复没生效"。
     """
     target = REMINDER_STATUS_ARCHIVED if archived else REMINDER_STATUS_ACTIVE
     if reminder.status == target:
         return False
     reminder.status = target
     if not archived:
-        ensure_open_occurrence(db, reminder)
+        moment = as_naive_utc(utcnow())
+        due_at = as_naive_utc(reminder.remind_at)
+        fresh = due_at if due_at > moment - EXPIRE_AFTER else moment
+        ensure_open_occurrence(db, reminder, due_at=fresh)
     db.flush()
     return True
 
@@ -285,11 +348,14 @@ def snooze_occurrence(
 def expire_stale_occurrences(db: Session, *, now: datetime | None = None) -> dict[str, Any]:
     """逾期 7 天仍未处理 → 自动 skipped，并留一条「已过期」通知。
 
-    - 重复规则下同样生成下一次（这一次过期不代表计划结束）；
+    - 重复规则下同样生成下一次（这一次过期不代表计划结束）；单次提醒则归档；
     - 已被软删的提醒只把 occurrence 收尾，不发通知（用户已经不要它了）；
     - 通知 ``dedupe_key`` 用 occurrence id：同一次过期只提醒一次，重复扫描不叠加。
     """
     from .notifications import emit
+
+    # #02 历史修复放在体检最前面：先把"已结束却还 active"的行捞回归档，再处理新的过期。
+    repaired = archive_finished_plans(db)
 
     moment = as_naive_utc(now or utcnow())
     threshold = moment - EXPIRE_AFTER
@@ -326,18 +392,23 @@ def expire_stale_occurrences(db: Session, *, now: datetime | None = None) -> dic
             next_due = next_due_at(reminder, occurrence.due_at)
             if next_due is not None:
                 db.add(ReminderOccurrence(reminder_id=reminder.id, due_at=next_due))
+            # 一次性提醒过期 = 这件事不做了：没有下一次就归档（否则两个筛选都查不到它）。
+            db.flush()
+            close_plan_if_finished(db, reminder)
         sync_projection(db, reminder)
-    if expired:
+    if expired or repaired:
         db.commit()
         logger.info("提醒过期体检：%s 条自动跳过（%s 条通知）", expired, len(notification_ids))
-    return {"expired": expired, "notification_ids": notification_ids}
+    return {"expired": expired, "repaired": repaired, "notification_ids": notification_ids}
 
 
 __all__ = [
     "EXPIRE_AFTER",
     "SNOOZE_ONE_HOUR",
+    "archive_finished_plans",
     "archive_reminder",
     "as_naive_utc",
+    "close_plan_if_finished",
     "ensure_open_occurrence",
     "expire_stale_occurrences",
     "next_due_at",

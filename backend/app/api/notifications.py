@@ -55,6 +55,10 @@ class ReadAllOut(BaseModel):
     updated: int
 
 
+class ReadClearedOut(BaseModel):
+    deleted: int
+
+
 class NotificationIngest(BaseModel):
     """客户端上报的一条任务终态通知。
 
@@ -104,6 +108,16 @@ def read_unread_count(db: Session = Depends(get_db)):
 @router.post("/read-all", response_model=ReadAllOut)
 def mark_all_read(db: Session = Depends(get_db)):
     return ReadAllOut(updated=notifications.mark_all_read(db))
+
+
+@router.delete("/read", response_model=ReadClearedOut)
+def clear_read(db: Session = Depends(get_db)):
+    """「清空已读」：只删已读行，未读一条都不动（#02）。
+
+    路由放在 ``/read-all`` 之后、``/{notification_id}/read`` 之前：``DELETE`` 与后面
+    那条 ``POST`` 方法不同，但路径段 ``read`` 必须先被静态匹配到，别让路径参数抢走。
+    """
+    return ReadClearedOut(deleted=notifications.delete_read(db))
 
 
 @router.post("/ingest", response_model=NotificationOut, status_code=status.HTTP_201_CREATED)

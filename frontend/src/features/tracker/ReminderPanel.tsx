@@ -10,9 +10,8 @@
  * 详情抽屉与表单字段分别拆在 `tracker/ReminderDetailDrawer` / `tracker/ReminderFormFields`
  * （单文件 500 行硬预算；本文件只保留数据、弹层开关与列表交互）。
  */
-import { CheckSquareOutlined, PlusOutlined } from "@ant-design/icons";
-import { App, Button, Card, Form, Listy, Pagination, Segmented, Select, Space } from "antd";
-import FormModal from "../../components/common/FormModal";
+import { CheckSquareOutlined } from "@ant-design/icons";
+import { App, Button, Form, Listy, Pagination, Space } from "antd";
 import EmptyState from "../../components/common/EmptyState";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import { useClientPagination } from "../../hooks/useClientPagination";
@@ -35,7 +34,6 @@ import {
   reminderResumeLabel,
   reminderResumeValue,
 } from "./reminderResumeLink";
-import { REMINDER_KINDS } from "../../types";
 import type { Reminder, ReminderKind, ReminderPayload, ReminderSnoozePayload } from "../../types";
 import { LISTY_ITEM_PADDING_DEFAULT } from "../../components/common/listyPadding";
 import type { RowActionItem } from "../../components/common/RowActions";
@@ -43,18 +41,15 @@ import BatchActionBar from "../../components/common/BatchActionBar";
 import { useBatchSelection } from "../../hooks/useBatchSelection";
 import CalendarView from "./CalendarView";
 import ReminderDetailDrawer from "./ReminderDetailDrawer";
-import ReminderFormFields, { type ReminderForm } from "./ReminderFormFields";
+import type { ReminderForm } from "./ReminderFormFields";
 import { defaultRemindAt } from "./reminderFormDefaults";
 import ReminderListItem from "./ReminderListItem";
+import ReminderPanelForm from "./ReminderPanelForm";
+import ReminderPanelToolbar from "./ReminderPanelToolbar";
 import { useReminderDeepLink } from "./useReminderDeepLink";
-import {
-  REMINDER_TIME_RANGES,
-  REMINDER_TIME_RANGE_LABEL_KEYS,
-  filterByTimeRange,
-} from "./reminderTimeRange";
+import { filterByTimeRange } from "./reminderTimeRange";
 import type { ReminderTimeRange } from "./reminderTimeRange";
 import { t } from "../../i18n";
-import { REMINDER_KIND_LABEL_KEYS } from "../../i18n/enum/reminder";
 import { useLocale } from "../../i18n/i18nContext";
 import { formatDateTime } from "../../utils/format";
 
@@ -75,6 +70,8 @@ export default function ReminderPanel({
   // R14：关联简历改为"内部 / 外部两组"的统一选择器（值域是 `internal:12` / `external:7`）。
   const resumeSelect = useResumeRefSelect();
   const [items, setItems] = useState<Reminder[]>([]);
+  // #02：计划状态筛选——启用中 / 已归档。归档行没有待办，旧筛选里两个入口都查不到它。
+  const [planStatus, setPlanStatus] = useState<"active" | "archived">("active");
   const [kind, setKind] = useState<string | undefined>();
   // T06 时间范围：客户端筛选（列表本来就是客户端分页），不影响服务端的类型筛选。
   const [range, setRange] = useState<ReminderTimeRange>("all");
@@ -86,7 +83,7 @@ export default function ReminderPanel({
     setPage,
     paged: pagedReminders,
     total: reminderTotal,
-  } = useClientPagination(rangedItems, 10, `${kind ?? ""}|${range}`);
+  } = useClientPagination(rangedItems, 10, `${kind ?? ""}|${range}|${planStatus}`);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"list" | "calendar">("list");
   const [modalOpen, setModalOpen] = useState(false);
@@ -114,16 +111,16 @@ export default function ReminderPanel({
 
   const fetchList = useCallback(async () => {
     try {
-      return await listReminders({ kind: kind || undefined });
+      return await listReminders({ kind: kind || undefined, status: planStatus });
     } catch (error) {
       message.error(error instanceof Error ? error.message : t("reminder.toast.loadFailed"));
       return null;
     }
-  }, [kind, message]);
+  }, [kind, planStatus, message]);
 
   // deps 变化的 loading 置位用渲染期守卫；应用状态放在 .then 回调。
   const [prevListKey, setPrevListKey] = useState<string | null>(null);
-  const listKey = kind ?? "";
+  const listKey = `${kind ?? ""}|${planStatus}`;
   if (prevListKey !== listKey) {
     setPrevListKey(listKey);
     setLoading(true);
@@ -271,11 +268,25 @@ export default function ReminderPanel({
    * 找不到就回报），这里只接两个回调。
    */
   const openDeepLinkReminder = useCallback((item: Reminder) => setDetail(item), []);
-  const reportDeepLinkMissing = useCallback(() => {
-    // 已软删 / 不在当前筛选：说清原因并留在列表，不开一个空抽屉。
+  const reportDeepLinkMissing = useCallback(async () => {
+    // #02 兜底：active 列表里找不到（已归档 / 不在当前筛选）→ 先查归档；命中就展开详情，
+    // 旧通知的深链接过去才不会落到「查无此条」。归档也没有再提示。
+    if (initialReminderId !== null) {
+      try {
+        const archived = await listReminders({ status: "archived" });
+        const target = archived.find((row) => row.id === initialReminderId);
+        if (target) {
+          setDetail(target);
+          return;
+        }
+      } catch {
+        // 查询失败落到下面的提示，不吞掉兜底路径。
+      }
+    }
+    // 已软删 / 确实不存在：说清原因并留在列表，不开一个空抽屉。
     message.warning(t("trackerPage.reminder.notFound"));
     onInitialReminderDone?.();
-  }, [message, onInitialReminderDone]);
+  }, [message, onInitialReminderDone, initialReminderId]);
   useReminderDeepLink({
     initialReminderId,
     loading,
@@ -329,8 +340,28 @@ export default function ReminderPanel({
     }
   };
 
+  /** 归档计划恢复启用（#02）：后端补回一条待办，成功后刷新列表。 */
+  const restore = async (item: Reminder) => {
+    try {
+      await updateReminder(item.id, { status: "active" });
+      message.success(t("reminder.toast.restored"));
+      await loadList();
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : t("reminder.toast.updateFailed"));
+    }
+  };
+
   /** 提醒条目的右键菜单：批量选择（工具栏按钮已收进这里，R8）+ 删除（二次确认）。 */
   const contextActions = (item: Reminder): RowActionItem[] => [
+    ...(item.status === "archived"
+      ? [
+          {
+            key: "restore",
+            label: t("reminder.action.restore"),
+            onClick: () => void restore(item),
+          },
+        ]
+      : []),
     {
       key: "batch_select",
       label: t("reminder.selectMode"),
@@ -354,43 +385,17 @@ export default function ReminderPanel({
 
   return (
     <Space orientation="vertical" style={{ width: "100%" }} size="middle">
-      <Card size="small" title={t("reminder.card.title")}>
-        <Space wrap>
-          <Select
-            allowClear
-            placeholder={t("reminder.filter.placeholder")}
-            style={{ minWidth: 150 }}
-            value={kind}
-            onChange={setKind}
-            options={REMINDER_KINDS.map((value) => ({
-              value,
-              label: t(REMINDER_KIND_LABEL_KEYS[value]),
-            }))}
-          />
-          <Select
-            aria-label={t("reminder.filter.range.placeholder")}
-            style={{ minWidth: 120 }}
-            value={range}
-            onChange={(value) => setRange(value)}
-            options={REMINDER_TIME_RANGES.map((value) => ({
-              value,
-              label: t(REMINDER_TIME_RANGE_LABEL_KEYS[value]),
-            }))}
-          />
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            {t("reminder.action.create")}
-          </Button>
-          {/* 批量选择入口已收进提醒条目的右键菜单（R8）。 */}
-          <Segmented
-            value={view}
-            onChange={(value) => setView(value as "list" | "calendar")}
-            options={[
-              { label: t("reminder.view.list"), value: "list" },
-              { label: t("reminder.view.calendar"), value: "calendar" },
-            ]}
-          />
-        </Space>
-      </Card>
+      <ReminderPanelToolbar
+        planStatus={planStatus}
+        onPlanStatusChange={setPlanStatus}
+        kind={kind}
+        onKindChange={setKind}
+        range={range}
+        onRangeChange={setRange}
+        view={view}
+        onViewChange={setView}
+        onCreate={openCreate}
+      />
 
       {view === "calendar" ? (
         <CalendarView reminders={rangedItems} loading={loading} />
@@ -437,6 +442,7 @@ export default function ReminderPanel({
                 onDetail={(target) => setDetail(target)}
                 onEdit={openEdit}
                 onRemove={(target) => void remove(target)}
+                onRestore={(target) => void restore(target)}
                 onStatus={(target, status) => void setStatus(target, status)}
                 onSnooze={(target, payload) => snooze(target, payload)}
                 contextActions={contextActions}
@@ -457,24 +463,18 @@ export default function ReminderPanel({
         </>
       )}
 
-      <FormModal
-        title={editing ? t("reminder.modal.edit") : t("reminder.action.create")}
+      <ReminderPanelForm
         open={modalOpen}
+        editing={Boolean(editing)}
+        saving={saving}
+        taskCardsEnabled={taskCardsEnabled}
+        form={form}
+        trackSelect={trackSelect}
+        jobSelect={jobSelect}
+        resumeSelect={resumeSelect}
         onCancel={() => setModalOpen(false)}
         onSubmit={() => void save()}
-        submitting={saving}
-        okText={t("reminder.modal.save")}
-        width={520}
-      >
-        <ReminderFormFields
-          form={form}
-          editing={editing}
-          taskCardsEnabled={taskCardsEnabled}
-          trackSelect={trackSelect}
-          jobSelect={jobSelect}
-          resumeSelect={resumeSelect}
-        />
-      </FormModal>
+      />
 
       <ReminderDetailDrawer
         detail={detail}
