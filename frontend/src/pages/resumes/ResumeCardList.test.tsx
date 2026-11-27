@@ -77,7 +77,7 @@ function Harness({
         data={{ items: [RESUME], total: 1 }}
         loading={false}
         batch={activeBatch}
-        favoriteResumeId={null}
+        pendingFavoriteIds={new Set()}
         page={1}
         setPage={() => {}}
         pageSize={20}

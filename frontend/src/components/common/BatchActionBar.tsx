@@ -22,6 +22,11 @@ interface Props {
    * 指定 key，而不是在这里按 count 猜一个量词。
    */
   countKey?: MessageKey;
+  /**
+   * 覆盖计数那一句（#6）。默认按 `countKey` + `count` 渲染；简历中心在折叠视图里要显示
+   * 「N 份（含 M 个整组岗位）」，这句话只有页面知道，所以由调用方直接给节点。
+   */
+  countText?: ReactNode;
   /** 「全选本页」：卡片网格类列表传这个（表格类自带表头全选，不用传）。 */
   pageSelectAll?: PageSelectAll;
   /** 勾选框不带「全选本页」文字（hover 由 title 提示含义）；简历中心等窄操作条用。 */
@@ -34,6 +39,7 @@ interface Props {
 export default function BatchActionBar({
   count,
   countKey = "common.batchBar.selected",
+  countText,
   pageSelectAll,
   pageSelectAllLabelHidden = false,
   children,
@@ -48,7 +54,7 @@ export default function BatchActionBar({
       style={{ marginBottom: 12 }}
     >
       <Space size={12} wrap>
-        <Typography.Text type="secondary">{t(countKey, { count })}</Typography.Text>
+        <Typography.Text type="secondary">{countText ?? t(countKey, { count })}</Typography.Text>
         {pageSelectAll && (
           <Checkbox
             checked={pageSelectAll.allSelected}

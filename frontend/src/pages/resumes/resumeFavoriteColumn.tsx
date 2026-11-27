@@ -17,8 +17,9 @@
  *
  * ## 为什么列定义只拿 `recordOf`
  *
- * `pendingId` / `selecting` / `toggle` 走 `FavoritePendingProvider`（见
- * `favoritePendingContext.ts`）：把它们放进列定义会让 `columns` 跟着换引用、整表重建（#05）。
+ * `pendingIds` / `toggle` 走 `FavoritePendingProvider`，`selecting` 走
+ * `SelectionModeProvider`（见 `favoritePendingContext.ts` / `selectionModeContext.ts`）：
+ * 把它们放进列定义会让 `columns` 跟着换引用、整表重建（#05）。
  * 折叠表的组行没有"自己这一份简历"，传 `group.latest` 即可。
  */
 import type { TableColumnType } from "antd";
@@ -26,19 +27,21 @@ import { t } from "../../i18n";
 import type { ResumeBrief } from "../../types";
 import ResumeFavoriteButton from "./ResumeFavoriteButton";
 import { useFavoritePending } from "./favoritePendingContext";
+import { useSelectionMode } from "./selectionModeContext";
 import "./resumeFavoriteColumn.css";
 
 /** 收藏列宽：三张表同一份。 */
 export const FAVORITE_COLUMN_WIDTH = 48;
 
-/** 一个收藏格：订阅在飞那一条，按钮本体仍是 `ResumeFavoriteButton`。 */
-export function FavoriteCell({ record, selecting }: { record: ResumeBrief; selecting: boolean }) {
-  const { pendingId, toggle } = useFavoritePending();
+/** 一个收藏格：订阅在飞集合与多选态，按钮本体仍是 `ResumeFavoriteButton`。 */
+export function FavoriteCell({ record }: { record: ResumeBrief }) {
+  const { pendingIds, toggle } = useFavoritePending();
+  const selecting = useSelectionMode();
   return (
     <ResumeFavoriteButton
       favorite={record.favorite}
-      loading={pendingId === record.id}
-      disabled={pendingId !== null || selecting}
+      // 乐观翻转已经即时反馈，不再用 spinner 换图标；只有这一条在飞时禁用。
+      disabled={pendingIds.has(record.id) || selecting}
       onToggle={() => toggle(record)}
     />
   );
@@ -47,12 +50,9 @@ export function FavoriteCell({ record, selecting }: { record: ResumeBrief; selec
 /**
  * 收藏列定义。`recordOf` 把"这一行"翻译成一份简历：
  * 平铺表/版本行就是它本身，折叠表的组行取 `group.latest`（组行代表最新那一版）。
- * `selecting` 是"多选态下星标停用"，它属于列结构级别的入参（与其它列一致）。
+ * 多选态不在入参里：`FavoriteCell` 自己订阅 `SelectionModeContext`（#6）。
  */
-export function buildFavoriteColumn<T>(
-  recordOf: (record: T) => ResumeBrief,
-  selecting: boolean,
-): TableColumnType<T> {
+export function buildFavoriteColumn<T>(recordOf: (record: T) => ResumeBrief): TableColumnType<T> {
   return {
     title: t("resumes.list.column.favorite"),
     key: "favorite",
@@ -61,6 +61,6 @@ export function buildFavoriteColumn<T>(
     // 表头与表体都要吃同一条零内边距规则，否则表头的「收藏」会比星标偏一格。
     className: "rf-favorite-cell",
     onHeaderCell: () => ({ className: "rf-favorite-cell" }),
-    render: (_value, record) => <FavoriteCell record={recordOf(record)} selecting={selecting} />,
+    render: (_value, record) => <FavoriteCell record={recordOf(record)} />,
   };
 }

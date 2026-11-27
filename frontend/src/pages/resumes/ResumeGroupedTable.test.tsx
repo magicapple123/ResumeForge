@@ -146,7 +146,7 @@ function Harness({ options }: { options: RenderOptions }) {
         resumeCount={4}
         loading={false}
         batch={IDLE_BATCH}
-        favoriteResumeId={null}
+        pendingFavoriteIds={new Set()}
         page={1}
         setPage={noop}
         pageSize={10}

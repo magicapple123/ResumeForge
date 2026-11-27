@@ -225,29 +225,31 @@ describe("ResumesPage 批量选择", () => {
     expect(toast.textContent).toContain(t("resumesPage.batchDelete.done", { count: 1 }));
   });
 
-  it("空选时「批量操作」不可用；退出选择清空选区", async () => {
+  it("空闲批量栏常驻：点「批量选择」进入多选；空选时批量操作不可用；退出清空", async () => {
     apiMocks.listResumes.mockResolvedValue({ items: [RESUME], total: 1 });
     renderResumesPage();
 
-    // 必须先等数据加载完成：右键菜单要挂在数据行上，行没渲染出来右键是空操作。
-    // 顺带钉住 R8 口径：工具栏不再有直接的「批量选择」按钮。
-    expect(screen.queryByRole("button", { name: /批量选择/ })).not.toBeInTheDocument();
-    await enterSelectingViaContextMenu();
+    // 新可见入口（#6）：工具栏不再只在选择态出现，空闲态就有「批量选择」。
+    const enterBtn = await screen.findByRole("button", {
+      name: t("resumesPage.batch.enter"),
+    });
+    fireEvent.click(enterBtn);
     const actionsBtn = await screen.findByRole("button", { name: "批量操作" }, { timeout: 5000 });
-    // R4 起右键进入多选就顺手勾上了那一行，所以"空选"要先把它取消掉再断言。
-    expect(checkedRowCount()).toBe(1);
-    const rowCheckbox = () => screen.getAllByRole("checkbox") as HTMLInputElement[];
-    fireEvent.click(rowCheckbox()[1]!);
-    expect(checkedRowCount()).toBe(0);
+    // 从空闲入口进来时一份都没勾：计数 0、批量操作禁用。
     expect(screen.getByText(t("resumesPage.batch.selected", { count: 0 }))).toBeInTheDocument();
     expect(actionsBtn).toBeDisabled();
 
+    // 勾一份 → 计数 1、按钮可用。
+    const rowCheckbox = () => screen.getAllByRole("checkbox") as HTMLInputElement[];
     fireEvent.click(rowCheckbox()[1]!);
+    expect(checkedRowCount()).toBe(1);
     expect(screen.getByText(t("resumesPage.batch.selected", { count: 1 }))).toBeInTheDocument();
-    // 重新查一次按钮：勾选会重渲操作条，别对旧节点断言。
     expect(screen.getByRole("button", { name: "批量操作" })).not.toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "退出选择" }));
+
+    fireEvent.click(screen.getByRole("button", { name: t("common.batchBar.exit") }));
     expect(screen.queryByText(t("resumesPage.batch.selected", { count: 1 }))).toBeNull();
+    // 退出后回到空闲槽位：按钮回来、计数消失，表格没有被整段抽走。
+    expect(screen.getByRole("button", { name: t("resumesPage.batch.enter") })).toBeInTheDocument();
     expect(apiMocks.deleteResume).not.toHaveBeenCalled();
     expect(apiMocks.batchDeleteResumes).not.toHaveBeenCalled();
   });
