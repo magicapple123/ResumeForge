@@ -26,7 +26,6 @@ from app.models.job import Job
 from app.models.reminder import (
     REMINDER_OCCURRENCE_STATUS_DONE,
     REMINDER_OCCURRENCE_STATUS_SKIPPED,
-    REMINDER_STATUS_ACTIVE,
     REMINDER_STATUS_ARCHIVED,
     ReminderOccurrence,
 )
@@ -205,9 +204,10 @@ def _reminder(db_session, title: str):
     ("status", "occurrence_status", "plan_status"),
     [
         ("done", REMINDER_OCCURRENCE_STATUS_DONE, REMINDER_STATUS_ARCHIVED),
-        # 跳过不结束计划（CR-28）：这一次置 skipped，但计划仍 active；单次规则下没有
-        # 下一次，所以它自然从列表/待办里消失，而不是被归档。
-        ("dismissed", REMINDER_OCCURRENCE_STATUS_SKIPPED, REMINDER_STATUS_ACTIVE),
+        # #02 新契约：跳过（dismissed/skipped）同样视为收尾——一次性提醒被忽略等于
+        # "这件事不做了"，没有下一次 occurrence 后计划归档；旧 CR-28 的
+        # "skipped 仍 active"口径已废弃（见 AUDIT §5 归档判定）。
+        ("dismissed", REMINDER_OCCURRENCE_STATUS_SKIPPED, REMINDER_STATUS_ARCHIVED),
     ],
 )
 def test_update_reminder_marks_done_or_dismissed(
@@ -215,8 +215,8 @@ def test_update_reminder_marks_done_or_dismissed(
 ):
     """CR-28：旧二态动作落在「这一次」（occurrence）上，计划本身只有 active/archived。
 
-    单次提醒做完（done）且没有下一次 → 计划归档；跳过（dismissed）不判死计划，所以
-    计划仍 active，只是那一次已 skipped、没有待办留下。
+    单次提醒做完（done）或跳过（dismissed）且没有下一次 → 计划归档；那一次分别置
+    done / skipped，没有待办留下。
     """
     reminder = _reminder(db_session, f"参加二面-{status}")
 

@@ -59,6 +59,42 @@
   flex: 0 0 160px;
 }
 
+/* 字段说明行：恒定 15px 高（含空态），超长省略，完整解释挂 Tooltip。 */
+.track-form-hint {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 15px;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--rf-text-secondary);
+  white-space: nowrap;
+}
+
+.track-form-hint-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-form-hint-icon {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+/* #11 未配置模型提示块：说明 + 去设置动作，纵向紧凑排布。 */
+.track-import-model-missing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1px solid var(--rf-border);
+  border-radius: 8px;
+}
+
 /* 真实月历（E11）：自绘 grid。周一起始，单元格按 7 列铺开。 */
 .calendar-view-head {
   display: flex;

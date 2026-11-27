@@ -48,4 +48,19 @@ describe("reminderDueLabel", () => {
     // 不足一天且已逾期（-0.5 天）显示「今天」而不是「已逾期 0 天」。
     expect(reminderDueLabel(-0.5, "已逾期 1 天")).toBe("今天");
   });
+
+  it("逾期三档：分钟 / 小时 / 天（#06）", () => {
+    applyServerLocale("zh-CN");
+    // 10 分钟 → 分钟档；90 分钟 → 小时档；25 小时（1500 分钟）→ 天档。
+    expect(reminderDueLabel(-1, "已逾期 1 天", 10)).toBe("已逾期 10 分钟");
+    expect(reminderDueLabel(-1, "已逾期 1 天", 90)).toBe("已逾期 1 小时");
+    expect(reminderDueLabel(-2, "已逾期 2 天", 1500)).toBe("已逾期 2 天");
+    // 拿不到分钟数时退回天数档，不猜分钟/小时。
+    expect(reminderDueLabel(-1, "已逾期 1 天")).toBe("已逾期 1 天");
+
+    applyServerLocale("en-US");
+    expect(reminderDueLabel(-1, "已逾期 1 天", 10)).toBe("10 min overdue");
+    expect(reminderDueLabel(-1, "已逾期 1 天", 90)).toBe("1h overdue");
+    expect(reminderDueLabel(-2, "已逾期 2 天", 1500)).toBe("2d overdue");
+  });
 });

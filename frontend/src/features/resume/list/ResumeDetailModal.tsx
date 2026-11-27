@@ -309,15 +309,23 @@ export default function ResumeDetailModal({ recordId, onClose, autoOpenWorkbench
   /**
    * AI 修订（AI 修改 / 采纳建议）成功后的刷新：修订接口已在服务端落库，这里只需
    * 按新内容重渲染预览。旧建议基于修订前的正文，一并重置。
+   *
+   * 两步分开 catch（#21）：先把已落库的结果提交到本地状态，预览刷新是独立第二步；
+   * 刷新失败只提示"预览没更新"，不能把已经保存成功的修订说成整体失败。
    */
   const applyRevisedDetail = async (updated: ResumeDetail) => {
     const requestAtStart = requestVersion.current;
-    const rendered = await renderResume(updated.content, layout);
-    if (requestAtStart !== requestVersion.current) return;
     commitDetail(updated);
-    setHtml(rendered);
     setSuggestionsGenerated(false);
     setSuggestionsResetKey((value) => value + 1);
+    try {
+      const rendered = await renderResume(updated.content, layout);
+      if (requestAtStart !== requestVersion.current) return;
+      setHtml(rendered);
+    } catch {
+      if (requestAtStart !== requestVersion.current) return;
+      message.warning(t("resume.detail.revisionPreviewRefreshFailed"));
+    }
   };
 
   const cancelLayout = () => {

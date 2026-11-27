@@ -159,11 +159,15 @@ export function generateResumeSuggestions(
  *
  * `instructions` 为空表示整体重新生成（事实不变、表达重写）；非空表示只修改
  * 提出的内容——「只改提出的内容」这条约束由后端提示词强制，前端无法绕过。
+ *
+ * 预算走 ``analysis``（180s）：修订要等完整 JSON，``default`` 的 15s 在长简历 +
+ * 慢模型下会误超时（#21）。
  */
 export function reviseResume(id: number, instructions: string): Promise<ResumeDetail> {
   return request(`/resumes/${id}/revise`, {
     method: "POST",
     body: JSON.stringify({ instructions }),
+    budget: "analysis",
   });
 }
 

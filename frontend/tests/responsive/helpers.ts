@@ -31,6 +31,7 @@ export const ROUTES = [
   { name: "home", path: "/" },
   { name: "jobs", path: "/jobs" },
   { name: "resumes", path: "/resumes" },
+  { name: "resumes-external", path: "/resumes/external" },
   { name: "apply", path: "/apply" },
   { name: "webform", path: "/webform" },
   { name: "tracker", path: "/tracker" },

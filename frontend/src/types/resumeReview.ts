@@ -62,4 +62,12 @@ export interface ResumeSuggestions {
   job_title: string;
   company: string;
   suggestions: ResumeSuggestion[];
+  /** #20：简历正文占提示词的字符数（未压缩自然长度）。 */
+  chars?: number;
+  /** #20：按当前模型窗口推导的正文字符上限（保底 12_000 / 封顶 60_000）。 */
+  limit?: number;
+  /** #20：当前简历是否还能采纳建议；缺省按可采纳，兼容旧任务结果。 */
+  can_adopt?: boolean;
+  /** #20：占用字符最多的栏目协议键，显示名由前端映射翻译。 */
+  top_section?: string;
 }

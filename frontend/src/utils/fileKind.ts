@@ -20,7 +20,7 @@
  * - `markdown` / `text`：纯文本，天然保格式；
  * - `other`：都不认识——徽标照样出现，只是写「其他」，不假装知道是什么。
  */
-export type ExternalFileKind = "pdf" | "docx" | "doc" | "markdown" | "text" | "other";
+export type ExternalFileKind = "pdf" | "docx" | "doc" | "markdown" | "text" | "image" | "other";
 
 /** 扩展名 → 类型。键都是小写，比较前统一转小写。 */
 const SUFFIX_KINDS: Record<string, ExternalFileKind> = {
@@ -31,6 +31,10 @@ const SUFFIX_KINDS: Record<string, ExternalFileKind> = {
   markdown: "markdown",
   txt: "text",
   text: "text",
+  jpg: "image",
+  jpeg: "image",
+  png: "image",
+  webp: "image",
 };
 
 /** MIME → 类型（只列本项目上传链路会真正遇到的几个）。 */
@@ -67,6 +71,8 @@ export function fileKindOf(mime: string, name: string): ExternalFileKind {
   if (bySuffix) return bySuffix;
   const byMime = MIME_KINDS[bareMime(mime ?? "")];
   if (byMime) return byMime;
+  // 图片 MIME（image/jpeg、image/png、image/webp…）兜底归到 image。
+  if (bareMime(mime ?? "").startsWith("image/")) return "image";
   // 兜底再看一层前缀：`text/csv`、`text/html` 这类虽然不在白名单里，但确实是文本，
   // 显示「TXT」比显示「其他」更接近事实。
   if (bareMime(mime ?? "").startsWith("text/")) return "text";
@@ -90,6 +96,8 @@ export function fileKindBadge(kind: ExternalFileKind): string | null {
       return "MD";
     case "text":
       return "TXT";
+    case "image":
+      return "IMG";
     default:
       return null;
   }

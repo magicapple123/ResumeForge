@@ -317,9 +317,12 @@ describe("HomePage", () => {
     const today = t("homePage.reminders.due.today");
     const tomorrow = t("homePage.reminders.due.tomorrow");
     const overdue = t("trackerUi.card.overdueDays", { days: 2 });
-    expect(screen.getByText(tomorrow)).toBeInTheDocument();
-    expect(screen.getByText(overdue)).toBeInTheDocument();
-    expect(screen.queryByText(today)).toBeNull();
+    // 断言收进弹窗根节点：首页卡片行也会渲染同一条倒计时（#03 行尾胶囊），
+    // 全局 getByText 会命中两处；这里只校验弹窗副行/红字。
+    const popup = document.querySelector(".rf-reminder-modal") as HTMLElement;
+    expect(popup.textContent).toContain(tomorrow);
+    expect(popup.textContent).toContain(overdue);
+    expect(popup.textContent).not.toContain(today);
   });
 
   it("toggles the reminder card between list and calendar, persisting the choice", async () => {

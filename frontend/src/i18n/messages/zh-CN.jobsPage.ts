@@ -93,6 +93,11 @@ const jobsPage = {
   // ── 详情打开失败（useJobsPageState） ────────────────────
   "jobsPage.detail.loadFailed": "岗位不存在或已被删除",
 
+  // ── 深链定位（useJobPositionDeepLink，整改 #38） ────────
+  "jobsPage.position.missing": "链接里的岗位不在当前筛选结果中",
+  "jobsPage.position.clearAndLocate": "清除筛选并定位",
+  "jobsPage.position.gone": "链接里的岗位已被删除，已返回岗位列表",
+
   // ── 跨页全选（useSelectAllJobs） ────────────────────────
   "jobsPage.selectAll.empty": "当前筛选下没有岗位",
   "jobsPage.selectAll.overLimit":

@@ -9,6 +9,8 @@ export interface UserFileItem {
   size: number;
   source_type: string;
   source_ref: string;
+  /** #43 引用计数：被多少条未删除资料引用；删除/清理前必须先看它。 */
+  refs: number;
   created_at: string | null;
 }
 
