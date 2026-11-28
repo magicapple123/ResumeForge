@@ -8,10 +8,12 @@ import type { ManualBackups } from "../../api/storage";
 const apiMocks = vi.hoisted(() => ({
   listManualBackups: vi.fn(),
   trashManualBackup: vi.fn(),
+  revealBackupDirectory: vi.fn(),
 }));
 
 vi.mock("../../api/storage", () => apiMocks);
 
+import { t } from "../../i18n";
 import ManualBackupsCard from "./ManualBackupsCard";
 
 const LISTED: ManualBackups = {
@@ -38,6 +40,7 @@ function renderCard() {
 beforeEach(() => {
   apiMocks.listManualBackups.mockReset().mockResolvedValue(LISTED);
   apiMocks.trashManualBackup.mockReset().mockResolvedValue({ name: "x", trash_path: "y" });
+  apiMocks.revealBackupDirectory.mockReset().mockResolvedValue({ ok: true, directory: "D:/x" });
 });
 
 afterEach(() => {
@@ -46,12 +49,38 @@ afterEach(() => {
 });
 
 describe("ManualBackupsCard", () => {
-  it("列出快照、体积与时间，并提示回收目录里还有几份", async () => {
+  it("行主文本是时间，文件名退到等宽灰字；标题带份数与总大小", async () => {
     renderCard();
-    expect(await screen.findByText("resume_forge-20261001-000000.db")).toBeTruthy();
-    expect(screen.getByText("resume_forge-20260901-000000.db")).toBeTruthy();
-    expect(screen.getByText(/5.0 MB/)).toBeTruthy();
+    expect((await screen.findAllByTestId("manual-backup-row-title"))[0]).toHaveTextContent(
+      /2025-10-/,
+    );
+    expect(
+      screen.getByText(t("manualBackups.countChip", { count: 2, size: "5.0 MB" })),
+    ).toBeTruthy();
+    expect(screen.getByText("resume_forge-20261001-000000.db")).toBeTruthy();
     expect(screen.getByText(/回收目录里还有 2 份/)).toBeTruthy();
+  });
+
+  it("「怎么用」打开四步恢复引导，警告与替换文件步骤都在", async () => {
+    renderCard();
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: t("manualBackups.action.howToUse") }))[0],
+    );
+    expect(await screen.findByText(t("backupStatus.restore.title"))).toBeTruthy();
+    expect(screen.getByText(t("backupStatus.restore.warning.noOneClick"))).toBeTruthy();
+    expect(screen.getByText(t("backupStatus.restore.warning.loseNew"))).toBeTruthy();
+    for (const step of [
+      t("backupStatus.restore.step1.title"),
+      t("backupStatus.restore.step2.title"),
+      t("backupStatus.restore.step3.title"),
+      t("backupStatus.restore.step4.title"),
+    ]) {
+      expect(screen.getAllByText(new RegExp(step)).length).toBeGreaterThan(0);
+    }
+    fireEvent.click(screen.getByRole("button", { name: t("backupStatus.restore.openBackups") }));
+    await waitFor(() => {
+      expect(apiMocks.revealBackupDirectory).toHaveBeenCalledWith("backups");
+    });
   });
 
   it("快照超过 5 份：默认只展示 5 份，点「显示全部」展开其余", async () => {

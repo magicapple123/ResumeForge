@@ -13,6 +13,7 @@ vi.mock("../../api/settings", () => ({
   saveAutoBackupInterval: (...args: unknown[]) => saveAutoBackupInterval(...args),
 }));
 
+import { t } from "../../i18n";
 import BackupStatusCard from "./BackupStatusCard";
 
 function status(overrides: Partial<BackupStatus>): BackupStatus {
@@ -53,17 +54,28 @@ afterEach(() => {
 });
 
 describe("BackupStatusCard", () => {
-  it("受保护：显示标签、最近成功时间与快照清单", async () => {
+  it("受保护：显示标签、三个指标与折叠的快照清单", async () => {
     getBackupStatus.mockResolvedValue(status({}));
     renderCard();
     await waitFor(() => {
       expect(screen.getByText("受保护")).toBeTruthy();
     });
-    expect(screen.getByText(/resume_forge-20261010-a\.db/)).toBeTruthy();
+    expect(screen.getByText(t("backupStatus.metric.last"))).toBeTruthy();
+    expect(screen.getByText(t("backupStatus.metric.count"))).toBeTruthy();
+    expect(screen.getByText(t("backupStatus.metric.size"))).toBeTruthy();
+    expect(screen.getByText(t("backupStatus.scope.onlyDatabase"))).toBeTruthy();
     expect(screen.getByText(/每/)).toBeTruthy();
     expect(screen.getByLabelText("自动备份间隔（天）")).toBeTruthy();
     // 「受保护」必须注明范围：仅数据库快照，不含附件（PR-15 审计项）。
     expect(screen.getByText(/仅数据库快照/)).toBeTruthy();
+    // 默认不渲染文件名，点开才渲染。
+    expect(screen.queryByText(/resume_forge-20261010-a\.db/)).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("backupStatus.snapshots.toggle", { count: 2 }) }),
+    );
+    expect(await screen.findByText(/resume_forge-20261010-a\.db/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t("backupStatus.snapshots.hide") }));
+    expect(screen.queryByText(/resume_forge-20261010-a\.db/)).toBeNull();
   });
 
   it("修改间隔：调用保存接口并刷新状态", async () => {
@@ -116,7 +128,9 @@ describe("BackupStatusCard", () => {
     await waitFor(() => {
       expect(screen.getByText("尚无备份")).toBeTruthy();
     });
-    expect(screen.getByText("还没有成功过的自动备份。")).toBeTruthy();
+    // 指标块的最近成功显示「还没有」，不再单独铺一行旧文案。
+    expect(screen.getAllByText(t("backupStatus.metric.none")).length).toBeGreaterThan(0);
+    expect(screen.getByText(t("backupStatus.snapshots.empty"))).toBeTruthy();
   });
 
   it("coverage=database_only：说明自动备份不含附件与字体，并指向手动导出", async () => {

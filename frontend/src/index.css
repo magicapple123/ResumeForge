@@ -37,6 +37,7 @@
 @import "./styles/settings-memory.css";
 /* F38 设置页外壳（左侧九组导航）：与上面的设置分片同批，独立成片以便按需增长。 */
 @import "./styles/settings-shell.css";
+@import "./styles/settings-backup.css";
 @import "./styles/responsive-narrow.css";
 @import "./styles/responsive.css";
 @import "./styles/foundation.css";

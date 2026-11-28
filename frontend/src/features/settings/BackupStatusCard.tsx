@@ -12,13 +12,13 @@
  * 等于"所有数据都不会丢"。
  */
 
-import { ReloadOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Card, Listy, Select, Space, Tag, Typography } from "antd";
+import { DownOutlined, ReloadOutlined, UpOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Card, Flex, Listy, Select, Space, Tag, Typography } from "antd";
 import { useState } from "react";
 import { getBackupStatus, saveAutoBackupInterval } from "../../api/settings";
 import { useApi } from "../../hooks/useApi";
 import type { BackupStatus } from "../../types";
-import { formatDateTime } from "../../utils/format";
+import { formatBytes, formatDateTime } from "../../utils/format";
 import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import LoadingBlock from "../../components/common/LoadingBlock";
@@ -109,10 +109,15 @@ export default function BackupStatusCard() {
   const { message } = App.useApp();
   const { data: status, loading, error, reload } = useApi(getBackupStatus);
   const [savingInterval, setSavingInterval] = useState(false);
+  // 快照清单默认折叠（#5）：先看状态与三个指标，想看文件名再展开。
+  const [showSnapshots, setShowSnapshots] = useState(false);
 
   const meta = status ? statusMeta(status) : null;
   const state = status ? resolveSnapshotState(status) : null;
   const disabled = status ? isAutoBackupDisabled(status) : false;
+  const snapshotBytes = status
+    ? status.snapshots.reduce((sum, item) => sum + item.size_bytes, 0)
+    : 0;
 
   // I-10：恢复默认后重取状态（间隔就在这份响应里，不另开接口）。
   useSettingsResetListener(() => void reload());
@@ -150,8 +155,15 @@ export default function BackupStatusCard() {
 
   return (
     <Card
-      title={t("backupStatus.title")}
-      className="settings-card"
+      title={
+        <Space size={8}>
+          {t("backupStatus.title")}
+          <Tag color="default" variant="filled">
+            {t("backupStatus.scope.onlyDatabase")}
+          </Tag>
+        </Space>
+      }
+      className="settings-card backup-status-card"
       extra={
         <Space size={4}>
           {/* I-10：卡片级恢复默认（自动备份间隔回到部署默认）。 */}
@@ -194,15 +206,24 @@ export default function BackupStatusCard() {
           {disabled ? (
             <Alert type="info" showIcon title={t("backupStatus.state.disabled.hint")} />
           ) : null}
-          {status.last_success ? (
-            <Typography.Text>
-              {t("backupStatus.lastSuccess", {
-                time: formatDateTime(new Date(status.last_success * 1000).toISOString()),
-              })}
-            </Typography.Text>
-          ) : (
-            <Typography.Text type="warning">{t("backupStatus.lastSuccess.never")}</Typography.Text>
-          )}
+          <div className="backup-status-metrics">
+            <div className="backup-status-metric">
+              <Typography.Text type="secondary">{t("backupStatus.metric.last")}</Typography.Text>
+              <Typography.Text strong>
+                {status.last_success
+                  ? formatDateTime(new Date(status.last_success * 1000).toISOString())
+                  : t("backupStatus.metric.none")}
+              </Typography.Text>
+            </div>
+            <div className="backup-status-metric">
+              <Typography.Text type="secondary">{t("backupStatus.metric.count")}</Typography.Text>
+              <Typography.Text strong>{status.snapshot_count}</Typography.Text>
+            </div>
+            <div className="backup-status-metric">
+              <Typography.Text type="secondary">{t("backupStatus.metric.size")}</Typography.Text>
+              <Typography.Text strong>{formatBytes(snapshotBytes)}</Typography.Text>
+            </div>
+          </div>
           {/* H3：后端把覆盖范围显式写进 status（coverage=database_only）。不写出来，用户会
               把「受保护」读成"所有东西都不会丢"，而自动快照里根本没有附件与字体。 */}
           {status.coverage === "database_only" && (
@@ -227,17 +248,39 @@ export default function BackupStatusCard() {
             <Alert type="warning" showIcon title={t("backupStatus.state.empty.hint")} />
           )}
           {state !== "unreadable" && status.snapshot_count > 0 && (
+            <Flex justify="flex-start">
+              <Button
+                type="link"
+                size="small"
+                icon={showSnapshots ? <UpOutlined /> : <DownOutlined />}
+                aria-label={
+                  showSnapshots
+                    ? t("backupStatus.snapshots.hide")
+                    : t("backupStatus.snapshots.toggle", { count: status.snapshot_count })
+                }
+                onClick={() => setShowSnapshots((current) => !current)}
+              >
+                {showSnapshots
+                  ? t("backupStatus.snapshots.hide")
+                  : t("backupStatus.snapshots.toggle", { count: status.snapshot_count })}
+              </Button>
+            </Flex>
+          )}
+          {showSnapshots && state !== "unreadable" && status.snapshot_count > 0 && (
             <Listy
               items={status.snapshots}
               rowKey={(item) => item.name}
               itemRender={(item) => (
                 <ListyItem>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                    <Typography.Text ellipsis style={{ maxWidth: "70%" }}>
+                  <div className="backup-status-snapshot">
+                    <Typography.Text type="secondary">
+                      {formatDateTime(new Date(item.modified_at * 1000).toISOString())}
+                    </Typography.Text>
+                    <Typography.Text className="backup-status-filename" title={item.name}>
                       {item.name}
                     </Typography.Text>
                     <Typography.Text type="secondary">
-                      {formatDateTime(new Date(item.modified_at * 1000).toISOString())}
+                      {formatBytes(item.size_bytes)}
                     </Typography.Text>
                   </div>
                 </ListyItem>

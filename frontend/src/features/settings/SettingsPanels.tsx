@@ -45,6 +45,7 @@ import ExportSaveCard from "./ExportSaveCard";
 import StorageStatsCard from "./StorageStatsCard";
 import BackupStatusCard from "./BackupStatusCard";
 import ManualBackupsCard from "./ManualBackupsCard";
+import BackupUsageGuide from "./BackupUsageGuide";
 import PrivacyCard from "./PrivacyCard";
 import UpdateCard from "./UpdateCard";
 import HelpDiagnosticsCard from "./HelpDiagnosticsCard";
@@ -233,6 +234,8 @@ export function BackupPanel() {
   useLocale();
   return (
     <>
+      {/* 备份用途引导（#5）：先讲三种备份的分工，再进具体卡。 */}
+      <BackupUsageGuide />
       {/* 自动备份保护状态（RF-05）：是否被保护、最近成功、快照清单。 */}
       <BackupStatusCard />
       {/* 手动备份（RF-25）：backups/ 目录的快照清单与逐份可恢复清理。 */}

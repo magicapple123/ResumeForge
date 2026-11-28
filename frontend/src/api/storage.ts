@@ -41,6 +41,16 @@ export function trashManualBackup(name: string): Promise<{ name: string; trash_p
   return request(`/backups/manual/${encodeURIComponent(name)}`, { method: "DELETE" });
 }
 
+/** 在文件管理器里打开备份目录或数据目录；只接受这两个固定目标。 */
+export function revealBackupDirectory(
+  target: "backups" | "data",
+): Promise<{ ok: boolean; directory: string }> {
+  return request("/backups/manual/reveal", {
+    method: "POST",
+    body: JSON.stringify({ target }),
+  });
+}
+
 /** 清理类别（R19）：后端 `cleanup.CATEGORY_KEYS` 的镜像，用作 `categories` 参数取值。
  *
  * 日志只有一类 `logs`：曾与 `old-logs` 并存（后者指向无人写入的 `runtime/logs`，

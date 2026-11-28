@@ -17,9 +17,53 @@
  */
 const backupStatus = {
   /** 卡片标题。 */
-  "backupStatus.title": "自动备份状态",
+  "backupStatus.title": "自动备份",
+  /** 标题旁的覆盖范围 pill：这四个字必须一直可见，不能只藏在正文里。 */
+  "backupStatus.scope.onlyDatabase": "仅数据库",
   /** 右上角刷新按钮的无障碍名。 */
   "backupStatus.refresh.aria": "刷新备份状态",
+
+  /** 三个指标块的标题。 */
+  "backupStatus.metric.last": "最近成功",
+  "backupStatus.metric.count": "快照",
+  "backupStatus.metric.size": "占用",
+  /** 从未成功过时指标块里的占位。 */
+  "backupStatus.metric.none": "还没有",
+
+  /** 快照清单默认折叠：这一行是展开入口。 */
+  "backupStatus.snapshots.toggle": "查看 {count} 份快照",
+  /** 已展开时的收起入口。 */
+  "backupStatus.snapshots.hide": "收起快照",
+
+  /** 三种备份的用途引导（#5）。 */
+  "backupStatus.guide.title": "三种备份，什么时候用",
+  "backupStatus.guide.export.title": "换电脑 / 长期存档",
+  "backupStatus.guide.export.body":
+    "用「数据集」里的导出，含附件、字体与配置；换电脑后在新机器导入。",
+  "backupStatus.guide.export.action": "打开「数据集」",
+  "backupStatus.guide.snapshot.title": "升级出问题要回滚",
+  "backupStatus.guide.snapshot.body": "用下面的数据库快照；只含主库，不含附件与字体。",
+  "backupStatus.guide.trash.title": "只是误删了内容",
+  "backupStatus.guide.trash.body": "去回收站，应用内直接恢复，不必动文件。",
+
+  /** 手动恢复引导弹层（#5）：只教步骤，不提供一键恢复。 */
+  "backupStatus.restore.title": "怎么用这份快照恢复",
+  "backupStatus.restore.warning.noOneClick": "应用内暂不支持一键恢复，需要你手动替换数据库文件。",
+  "backupStatus.restore.warning.loseNew":
+    "恢复会丢掉这份快照之后新增的内容；替换前先把当前库改名留档。",
+  "backupStatus.restore.step1.title": "退出应用",
+  "backupStatus.restore.step1": "退出应用（含托盘图标），确认后台进程已经结束。",
+  "backupStatus.restore.step2.title": "改名留档",
+  "backupStatus.restore.step2":
+    "打开数据目录，把当前的 resume_forge.db 连同 -wal / -shm 改名留档。",
+  "backupStatus.restore.step3.title": "替换文件",
+  "backupStatus.restore.step3": "把这份快照复制到同一目录，并改名为 resume_forge.db。",
+  "backupStatus.restore.step4.title": "重新打开",
+  "backupStatus.restore.step4": "重新打开应用，确认数据无误后再删除留档文件。",
+  "backupStatus.restore.footerHint": "只替换数据库文件；附件与字体仍在数据目录里，不要动别的文件。",
+  "backupStatus.restore.openBackups": "打开备份目录",
+  "backupStatus.restore.openDocs": "查看完整文档",
+  "backupStatus.restore.openFailed": "无法打开文件管理器",
 
   /** 部署配置禁用自动备份时的标签（此时不能显示「受保护/保护中断」）。 */
   "backupStatus.state.disabled.label": "自动备份已禁用",

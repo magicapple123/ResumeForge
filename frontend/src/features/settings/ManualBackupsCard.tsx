@@ -10,23 +10,30 @@
  * 可进入批量选择模式（勾选多份 → 移除所选），与备选岗位的批量模式同一套交互。
  */
 import { DeleteOutlined, MoreOutlined, ReloadOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Card, Checkbox, Dropdown, Flex, Listy, Space, Typography } from "antd";
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Flex,
+  Listy,
+  Space,
+  Tag,
+  Typography,
+} from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { listManualBackups, trashManualBackup } from "../../api/storage";
 import type { ManualBackupItem } from "../../api/storage";
-import { formatDateTime } from "../../utils/format";
+import { formatBytes, formatDateTime } from "../../utils/format";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import { useCollapsedList } from "../../components/common/useCollapsedList";
 import { ListyItem, ListyMeta } from "../../components/common/ListyItem";
 import { RowContextMenu, type RowMenuItem } from "../../components/common/RowActions";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-
-function formatSize(bytes: number): string {
-  if (bytes <= 0) return "0 B";
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+import RestoreGuideModal from "./RestoreGuideModal";
 
 export default function ManualBackupsCard() {
   // 本组件（含模块级的 `trashed_count_note`）用模块级 t()：必须订阅语言变化才会重渲染。
@@ -39,8 +46,10 @@ export default function ManualBackupsCard() {
   const [selecting, setSelecting] = useState(false);
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
   const [batchRemoving, setBatchRemoving] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   // 快照多了会刷屏：默认只展示前 5 份，其余收进「显示全部」（展示层折叠）。
   const { visibleItems: visibleItems, toggleNode: itemsToggleNode } = useCollapsedList(items);
+  const totalBytes = items.reduce((sum, item) => sum + item.size_bytes, 0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,7 +98,7 @@ export default function ManualBackupsCard() {
         <div>
           <p>
             {t("manualBackups.confirm.size", {
-              size: formatSize(item.size_bytes),
+              size: formatBytes(item.size_bytes),
               time: formatDateTime(new Date(item.modified_at * 1000).toISOString()),
             })}
           </p>
@@ -166,7 +175,19 @@ export default function ManualBackupsCard() {
 
   return (
     <Card
-      title={t("manualBackups.title")}
+      title={
+        <Space size={8} wrap>
+          {t("manualBackups.title")}
+          {items.length > 0 ? (
+            <Tag className="manual-backups-count">
+              {t("manualBackups.countChip", {
+                count: items.length,
+                size: formatBytes(totalBytes),
+              })}
+            </Tag>
+          ) : null}
+        </Space>
+      }
       className="settings-card manual-backups-card"
       extra={
         <Button
@@ -215,6 +236,14 @@ export default function ManualBackupsCard() {
                         selecting
                           ? []
                           : [
+                              <Button
+                                key="how"
+                                type="link"
+                                size="small"
+                                onClick={() => setGuideOpen(true)}
+                              >
+                                {t("manualBackups.action.howToUse")}
+                              </Button>,
                               <Dropdown
                                 key="more"
                                 trigger={["click"]}
@@ -253,13 +282,28 @@ export default function ManualBackupsCard() {
                           ) : undefined
                         }
                         title={
-                          <Typography.Text ellipsis style={{ maxWidth: 360 }}>
-                            {item.name}
+                          <Typography.Text
+                            strong
+                            className="manual-backups-time"
+                            data-testid="manual-backup-row-title"
+                          >
+                            {formatDateTime(new Date(item.modified_at * 1000).toISOString())}
                           </Typography.Text>
                         }
-                        description={`${formatSize(item.size_bytes)} · ${formatDateTime(
-                          new Date(item.modified_at * 1000).toISOString(),
-                        )}`}
+                        description={
+                          <div className="manual-backups-meta">
+                            <Typography.Text type="secondary">
+                              {formatBytes(item.size_bytes)}
+                            </Typography.Text>
+                            <Typography.Text
+                              type="secondary"
+                              className="manual-backups-filename"
+                              title={item.name}
+                            >
+                              {item.name}
+                            </Typography.Text>
+                          </div>
+                        }
                       />
                     </ListyItem>
                   );
@@ -268,7 +312,15 @@ export default function ManualBackupsCard() {
             </RowContextMenu>
           )}
           {itemsToggleNode}
+          {items.length > 0 ? (
+            <Flex justify="flex-end" style={{ marginTop: 4 }}>
+              <Button type="link" size="small" onClick={() => setGuideOpen(true)}>
+                {t("manualBackups.action.restoreGuide")}
+              </Button>
+            </Flex>
+          ) : null}
           {trashed_count_note(trashedCount)}
+          <RestoreGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
         </>
       )}
     </Card>

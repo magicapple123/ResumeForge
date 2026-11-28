@@ -49,4 +49,24 @@ def reveal_path(path: Path) -> None:
     subprocess.Popen(reveal_command(path))  # noqa: S603 - 本机文件管理器语义，参数来自服务端自身
 
 
-__all__ = ["reveal_command", "reveal_path"]
+def open_directory_command(path: Path) -> list[str]:
+    """返回「在当前平台打开这个目录」的命令行。
+
+    ``reveal_command`` 的 Windows 参数 ``/select,<path>`` 会把目录当成"要选中的对象"，
+    结果文件管理器停在**父目录**并选中它——用来打开 ``backups/`` 会看起来像没打开。
+    目录语义必须单独走这一条：直接让文件管理器进入目标目录。
+    """
+    target = Path(path)
+    if sys.platform == "win32":
+        return ["explorer", str(target)]
+    if sys.platform == "darwin":
+        return ["open", str(target)]
+    return ["xdg-open", str(target)]
+
+
+def open_directory(path: Path) -> None:
+    """在系统文件管理器里打开 ``path`` 目录本身（发起即成功）。"""
+    subprocess.Popen(open_directory_command(path))  # noqa: S603 - 本机文件管理器语义，参数来自服务端自身
+
+
+__all__ = ["open_directory", "open_directory_command", "reveal_command", "reveal_path"]
