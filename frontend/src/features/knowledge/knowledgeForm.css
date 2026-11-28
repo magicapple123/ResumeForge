@@ -12,6 +12,15 @@
   margin-bottom: 14px;
 }
 
+/* 两列字段的稳定缩：长公司名/岗位名不能把 flex 子项撑出父容器（antd Col 自己不带 min-width）。 */
+.rf-form-grid-row {
+  row-gap: 0;
+}
+
+.rf-form-grid-col {
+  min-width: 0;
+}
+
 .rf-form-shortcut {
   color: var(--rf-text-tertiary);
 }
