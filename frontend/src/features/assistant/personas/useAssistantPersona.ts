@@ -35,38 +35,54 @@ export function useAssistantPersona(
   surface: AssistantSurface = "page",
   onChanged?: () => void,
 ): AssistantPersonaController {
+  // 下列状态都成对记着"属于哪个会话"：切会话后派生值自动回到初始态，不在 effect 里
+  // 同步重置（react-hooks/set-state-in-effect）。
+  const [storedFor, setStoredFor] = useState<number | null>(null);
   const [storedPersonaId, setStoredPersonaId] = useState<PersonaSelection>("");
-  const [loading, setLoading] = useState(false);
+  const [loadingFor, setLoadingFor] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failedFor, setFailedFor] = useState<number | null>(null);
   const seqRef = useRef(0);
   const draftPersonaId = usePersonaDraft(surface);
-  // 草稿态直接读 store（选了立刻生效）；有会话时读接口回来的值。
-  const personaId: PersonaSelection = conversationId === null ? draftPersonaId : storedPersonaId;
+  // 草稿态直接读 store（选了立刻生效）；有会话时读接口回来的值（会话不匹配 = 还没加载）。
+  const personaId: PersonaSelection =
+    conversationId === null
+      ? draftPersonaId
+      : storedFor === conversationId
+        ? storedPersonaId
+        : "";
+  const loading = conversationId !== null && loadingFor === conversationId;
+  const failed = conversationId !== null && failedFor === conversationId;
 
-  useEffect(() => {
-    seqRef.current += 1;
-    setFailed(false);
-    if (conversationId === null) {
-      // 草稿态不清空草稿：用户可能刚选完视角，正要发第一句话。
-      setStoredPersonaId("");
-      setLoading(false);
-      return;
-    }
-    const seq = seqRef.current;
-    setLoading(true);
-    void readConversationPersona(conversationId)
+  // 取数放在回调里（与 useApi 同一口径）：effect 体只调用回调与注册清理，不同步写状态，
+  // 避免 react-hooks/set-state-in-effect 的级联渲染告警。
+  const load = useCallback((targetId: number) => {
+    const seq = ++seqRef.current;
+    setLoadingFor(targetId);
+    void readConversationPersona(targetId)
       .then((payload) => {
         if (seq !== seqRef.current) return;
+        setFailedFor(null);
+        setStoredFor(targetId);
         setStoredPersonaId(isPersonaSelection(payload.persona_id) ? payload.persona_id : "");
       })
       .catch(() => {
-        if (seq === seqRef.current) setFailed(true);
+        if (seq === seqRef.current) setFailedFor(targetId);
       })
       .finally(() => {
-        if (seq === seqRef.current) setLoading(false);
+        if (seq === seqRef.current) setLoadingFor(null);
       });
-  }, [conversationId]);
+  }, []);
+
+  useEffect(() => {
+    if (conversationId === null) return;
+    // microtask 起首读：effect 体不同步触发 setState（react-hooks/set-state-in-effect），
+    // 与 usePhraseLibrary 同一口径；状态成对记会话 id，切会话后派生值自动复位。
+    queueMicrotask(() => load(conversationId));
+    return () => {
+      seqRef.current += 1;
+    };
+  }, [conversationId, load]);
 
   // 单向镜像给只读消费方（空态的起步提问按视角换一版）。
   useEffect(() => {
@@ -82,15 +98,16 @@ export function useAssistantPersona(
       }
       const seq = ++seqRef.current;
       setSaving(true);
-      setFailed(false);
       try {
         const payload = await saveConversationPersona(conversationId, next);
         if (seq !== seqRef.current) return;
+        setFailedFor(null);
+        setStoredFor(conversationId);
         setStoredPersonaId(isPersonaSelection(payload.persona_id) ? payload.persona_id : next);
         // 视角是"内置技能"，切换后技能芯片要跟着刷新，否则输入区显示的还是旧的。
         onChanged?.();
       } catch {
-        if (seq === seqRef.current) setFailed(true);
+        if (seq === seqRef.current) setFailedFor(conversationId);
       } finally {
         if (seq === seqRef.current) setSaving(false);
       }
