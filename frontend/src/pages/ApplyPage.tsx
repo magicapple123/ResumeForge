@@ -35,13 +35,11 @@ import { formatErrorGuidance } from "../api/errorGuidance";
 import type { ApplyTask } from "../types";
 import { t } from "../i18n";
 import { useLocale } from "../i18n/i18nContext";
+import { applyDeepLink } from "./applyDeepLink";
 import "../features/apply/applyInformationHierarchy.css";
 
-/** 投递台的页签 key：URL ?tab= 的合法值域（白名单外回落 queue，不让 Tabs 激活态落空）。 */
-const APPLY_TAB_KEYS = ["queue", "collect", "collect-records", "records", "referrals"];
-
 /** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
-export const DEEP_LINK_PARAMS: readonly string[] = ["tab"];
+export const DEEP_LINK_PARAMS: readonly string[] = ["tab", "record"];
 
 export default function ApplyPage() {
   useLocale();
@@ -57,8 +55,12 @@ export default function ApplyPage() {
   // 从采集结果点过去毫无反应。无 query 默认 queue（保持既有 URL 形态）；切页签用
   // replace 写回且只动 tab 参数，不把每次切换压进历史栈、也不误伤其它 query。
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get("tab");
-  const tab = tabParam && APPLY_TAB_KEYS.includes(tabParam) ? tabParam : "queue";
+  // #36：首页「最近投出去的」深链 ?record=N —— 命中就强制切到记录页签；
+  // 解析与优先级在 applyDeepLink.ts（纯函数，单测钉住），页面不再各写一份。
+  const { tab, initialRecordId } = applyDeepLink({
+    tab: searchParams.get("tab"),
+    record: searchParams.get("record"),
+  });
   const setTab = useCallback(
     (next: string) => {
       setSearchParams(
@@ -66,6 +68,8 @@ export default function ApplyPage() {
           const nextParams = new URLSearchParams(prev);
           if (next === "queue") nextParams.delete("tab");
           else nextParams.set("tab", next);
+          // 手动切页签就不再停在深链那一条上：record 参数一并清掉。
+          nextParams.delete("record");
           return nextParams;
         },
         { replace: true },
@@ -73,6 +77,17 @@ export default function ApplyPage() {
     },
     [setSearchParams],
   );
+  // 深链那一条已删 / 抽屉关闭：replace 掉 record 参数，其余 query 原样保留。
+  const clearRecordParam = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const nextParams = new URLSearchParams(prev);
+        nextParams.delete("record");
+        return nextParams;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
 
   // 首屏恢复：应用重启或切页回来时，若仍有进行中的投递任务，直接接着显示进度。
   useEffect(() => {
@@ -276,6 +291,8 @@ export default function ApplyPage() {
                 onRetried={adoptTask}
                 presetResult={recordsPreset.result}
                 presetNonce={recordsPreset.nonce}
+                initialRecordId={initialRecordId}
+                onInitialRecordDone={clearRecordParam}
               />
             ),
           },

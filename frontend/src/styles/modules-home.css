@@ -244,3 +244,18 @@
 }
 
 /* 求职统计页：缩小字号让一屏装下更多指标，避免四张卡 + 两张图被撑得太高。 */
+
+/* #36 首页「最近」三卡：整行就是一个 <a>，标题不再单独套链接（避免 <a> 嵌套）。
+   默认链接色会把公司名/时间一起染蓝，所以整行继承正文色，hover 由 Listy 行背景承担。 */
+.latest-row {
+  display: block;
+  color: inherit;
+}
+
+.latest-row:hover {
+  color: inherit;
+}
+
+.latest-row-title {
+  font-weight: 500;
+}

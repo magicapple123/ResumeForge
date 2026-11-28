@@ -30,6 +30,9 @@ const applyRecords = {
   "applyRecords.error.retryFailedBatch": "批量重投失败",
   "applyRecords.error.deleteFailed": "删除失败",
   "applyRecords.error.batchDeleteFailed": "批量删除失败，请重试",
+  // #36：首页「最近投出去的」深链打不开那一条时（已被删）。
+  "applyRecords.error.recordMissing": "这条投递记录已不存在",
+  "applyRecords.error.recordLoadFailed": "投递记录加载失败，请重试",
 
   // #14C 跟进闭环：静默提醒条与行内「更新进度」。
   "applyRecords.stale.title": "7 天以上没有回音的有 {count} 条",

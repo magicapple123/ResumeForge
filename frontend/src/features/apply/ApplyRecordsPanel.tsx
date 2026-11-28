@@ -16,7 +16,7 @@
 import { App, Pagination, Typography } from "antd";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import EmptyState from "../../components/common/EmptyState";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ApplyRecordDetailDrawer from "./ApplyRecordDetailDrawer";
 import ApplyRecordsToolbar from "./ApplyRecordsToolbar";
 import ApplyStaleBanner from "./ApplyStaleBanner";
@@ -27,10 +27,12 @@ import {
   batchDeleteRecords,
   deleteRecord,
   deleteRecordBatch,
+  getApplyRecord,
   listRecordBatches,
   retryFailedRecords,
   retryRecord,
 } from "../../api/apply";
+import { ApiError } from "../../api/client";
 import { useApi } from "../../hooks/useApi";
 import { useApplyBatchItems } from "../../hooks/useApplyBatchItems";
 import BatchActionBar from "../../components/common/BatchActionBar";
@@ -49,6 +51,13 @@ interface Props {
   presetResult?: string;
   /** 每次下钻自增；不传表示没有下钻来源。 */
   presetNonce?: number;
+  /**
+   * #36：深链 `?record=N` —— 挂载后按 id 取单条并直接打开抽屉（null = 没有深链）。
+   * 取不到（已删）时 toast 并把 URL 参数清掉，停在列表。
+   */
+  initialRecordId?: number | null;
+  /** 深链那一条已删 / 抽屉关闭时调用：由页面把 URL 上的 record 参数 replace 掉。 */
+  onInitialRecordDone?: () => void;
 }
 
 const BATCH_PAGE_SIZE = 10;
@@ -58,6 +67,8 @@ export default function ApplyRecordsPanel({
   onRetried,
   presetResult,
   presetNonce,
+  initialRecordId = null,
+  onInitialRecordDone,
 }: Props) {
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后这一块不重渲染。
   useLocale();
@@ -80,6 +91,42 @@ export default function ApplyRecordsPanel({
   // #39：「只重试这 N 条」进行中的批次 id（按钮 loading 用）。
   const [retryingFailed, setRetryingFailed] = useState<number | null>(null);
   const [detail, setDetail] = useState<ApplyRecord | null>(null);
+
+  // #36：深链 `?record=N` 只取这一条。依赖只有 id：宿主重渲染（inline 回调换引用）不会
+  // 重复请求。**不要**在 effect 开头用 ref 标记"已处理"——StrictMode 会 cleanup 掉第一次、
+  // 再跑第二次，ref 相同就让第二次直接 return，结果抽屉永远打不开（#18 踩过同一个坑）。
+  // `message` 同理走 ref：App.useApp() 的实例换引用不该让已发出的请求作废。
+  const doneRef = useRef(onInitialRecordDone);
+  const messageRef = useRef(message);
+  // React 19 禁止在渲染期写 ref；放到 effect 里，且声明在取数 effect 之前（effect 按序执行）。
+  useEffect(() => {
+    doneRef.current = onInitialRecordDone;
+    messageRef.current = message;
+  });
+  useEffect(() => {
+    if (initialRecordId == null) return;
+    let cancelled = false;
+    void getApplyRecord(initialRecordId)
+      .then((record) => {
+        if (!cancelled) setDetail(record);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const missing = err instanceof ApiError && err.status === 404;
+        messageRef.current.error(
+          missing
+            ? t("applyRecords.error.recordMissing")
+            : err instanceof Error
+              ? err.message
+              : t("applyRecords.error.recordLoadFailed"),
+        );
+        // 取不到就把参数清掉，停在列表（照 useTrackerTrackFocus 的 404 分支）。
+        doneRef.current?.();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialRecordId]);
   // 当前展开的批次 id 集合（分组展示：点击组头展开/收起）。
   const [expanded, setExpanded] = useState<number[]>([]);
   // 批内明细的多选：多选范围＝展开批次的明细表，按批次各存一份选区。
@@ -346,7 +393,14 @@ export default function ApplyRecordsPanel({
         />
       </div>
 
-      <ApplyRecordDetailDrawer record={detail} onClose={() => setDetail(null)} />
+      <ApplyRecordDetailDrawer
+        record={detail}
+        onClose={() => {
+          setDetail(null);
+          // 深链打开的那一条：关闭时把 URL 上的 record 参数 replace 掉（照搬 resume_id 的模式）。
+          if (initialRecordId != null) doneRef.current?.();
+        }}
+      />
     </div>
   );
 }

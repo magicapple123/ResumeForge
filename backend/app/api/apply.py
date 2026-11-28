@@ -57,6 +57,7 @@ from ._disconnect import client_gone, run_until_disconnect
 from .apply_browser_routes import router as apply_browser_router
 from .apply_extra import register_apply_extra_routes
 from .apply_queue import router as apply_queue_router
+from .apply_record_detail import register_apply_record_detail_routes
 from .apply_record_items import router as apply_record_items_router
 from .apply_tasks_page import router as apply_tasks_page_router
 from .webform.records_page import router as webform_records_page_router
@@ -388,6 +389,9 @@ def list_records(
 
 
 add_action_route(router, registered_action("list_apply_records"), route_path="/records/grouped")
+
+# #36：单条记录端点必须排在 /records/grouped 与 /records/stale 之后（否则被 /{record_id} 的 int 转换抢走）。
+register_apply_record_detail_routes(router)
 
 
 def list_record_batches(

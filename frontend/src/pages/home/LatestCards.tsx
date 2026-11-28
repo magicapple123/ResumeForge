@@ -31,13 +31,16 @@ export function LatestCards({ stats }: { stats: Stats | undefined }) {
                 rowKey={(job) => job.id}
                 itemRender={(job) => (
                   <ListyItem>
-                    <Space>
-                      <Link to="/jobs">{job.title}</Link>
-                      <Tag>{job.company}</Tag>
-                      <Typography.Text type="secondary">
-                        {formatDateTime(job.created_at)}
-                      </Typography.Text>
-                    </Space>
+                    {/* #36：整行就是一个链接（标题不再单独套 <a>，避免嵌套），点公司/时间也导航。 */}
+                    <Link className="latest-row" to={`/jobs?job_id=${job.id}`}>
+                      <Space>
+                        <span className="latest-row-title">{job.title}</span>
+                        <Tag>{job.company}</Tag>
+                        <Typography.Text type="secondary">
+                          {formatDateTime(job.created_at)}
+                        </Typography.Text>
+                      </Space>
+                    </Link>
                   </ListyItem>
                 )}
               />
@@ -57,12 +60,14 @@ export function LatestCards({ stats }: { stats: Stats | undefined }) {
                 rowKey={(resume) => resume.id}
                 itemRender={(resume) => (
                   <ListyItem>
-                    <Space>
-                      <Link to="/resumes">{resume.title}</Link>
-                      <Typography.Text type="secondary">
-                        {formatDateTime(resume.created_at)}
-                      </Typography.Text>
-                    </Space>
+                    <Link className="latest-row" to={`/resumes?resume_id=${resume.id}`}>
+                      <Space>
+                        <span className="latest-row-title">{resume.title}</span>
+                        <Typography.Text type="secondary">
+                          {formatDateTime(resume.created_at)}
+                        </Typography.Text>
+                      </Space>
+                    </Link>
                   </ListyItem>
                 )}
               />
@@ -82,13 +87,18 @@ export function LatestCards({ stats }: { stats: Stats | undefined }) {
             rowKey={(item) => item.id}
             itemRender={(item) => (
               <ListyItem>
-                <Space>
-                  <Link to="/tracker">{item.job_title || t("homePage.latest.untitledJob")}</Link>
-                  <Tag>{item.company}</Tag>
-                  <Typography.Text type="secondary">
-                    {formatDateTime(item.updated_at)}
-                  </Typography.Text>
-                </Space>
+                {/* 投递记录页新建了单条读取端点，所以这里带 record= 精确打开抽屉。 */}
+                <Link className="latest-row" to={`/apply?tab=records&record=${item.id}`}>
+                  <Space>
+                    <span className="latest-row-title">
+                      {item.job_title || t("homePage.latest.untitledJob")}
+                    </span>
+                    <Tag>{item.company}</Tag>
+                    <Typography.Text type="secondary">
+                      {formatDateTime(item.updated_at)}
+                    </Typography.Text>
+                  </Space>
+                </Link>
               </ListyItem>
             )}
           />
