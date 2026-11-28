@@ -19,7 +19,7 @@
  */
 import { Button, Popconfirm, Space, Tag, Typography } from "antd";
 import type { AgentTask } from "../../../api/agentTasks";
-import { t } from "../../../i18n";
+import { t, type MessageKey } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import FollowupCard from "../../followup/FollowupCard";
 import { isFollowupTask } from "../../followup/followupDecisions";
@@ -33,6 +33,8 @@ import {
   currentStepIndex,
   progressOf,
   sourceBadgeKey,
+  taskLanding,
+  type TaskLandingKind,
 } from "./agentTaskView";
 
 interface Props {
@@ -60,6 +62,19 @@ interface PanelReport {
   missing: string[];
   conflicts: Array<{ topic?: string }>;
 }
+
+/** 落点文案：产物落在哪个模块（L-02c）。报告面板无跨页链接，只给标签。 */
+const LANDING_LABEL_KEYS: Record<TaskLandingKind, MessageKey> = {
+  knowledge: "assistantBreadth.tasks.landing.knowledge",
+  review: "assistantBreadth.tasks.landing.review",
+  panel: "assistantBreadth.tasks.landing.panel",
+};
+
+/** 有跨页链接的落点才配动作文案；报告面板的产物就在行内，没有出口链接。 */
+const LANDING_ACTION_KEYS: Partial<Record<TaskLandingKind, MessageKey>> = {
+  knowledge: "assistantBreadth.tasks.landing.knowledgeAction",
+  review: "assistantBreadth.tasks.landing.reviewAction",
+};
 
 /** `panel_review` 的合并步骤产物（`output_ref.summary/conflicts/missing_roles`）。 */
 function panelReport(task: AgentTask): PanelReport | null {
@@ -136,6 +151,8 @@ export default function AgentTaskRow({
   const waiting = task.status === "waiting_approval";
   const preview = waiting ? approvalPreview(task) : null;
   const report = panelReport(task);
+  const landing = taskLanding(task);
+  const landingActionKey = landing ? LANDING_ACTION_KEYS[landing.kind] : undefined;
   const approvalStepIndex = currentStepIndex(task);
   const cost = task.params?.cost;
   const sourceKey = sourceBadgeKey(task);
@@ -244,6 +261,24 @@ export default function AgentTaskRow({
         <Typography.Text type="secondary" data-testid={`agent-task-cost-${task.id}`}>
           {t("assistantUi.tasks.cost", { calls: cost.model_calls, chars: cost.est_chars })}
         </Typography.Text>
+      ) : null}
+      {landing ? (
+        <div
+          data-testid={`agent-task-landing-${task.id}`}
+          style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
+        >
+          <Typography.Text type="secondary">{t(LANDING_LABEL_KEYS[landing.kind])}</Typography.Text>
+          {landing.href && landingActionKey ? (
+            <Typography.Link
+              href={landing.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid={`agent-task-landing-link-${task.id}`}
+            >
+              {t(landingActionKey)}
+            </Typography.Link>
+          ) : null}
+        </div>
       ) : null}
       {report ? (
         <div data-testid={`agent-task-report-${task.id}`} style={{ display: "grid", gap: 2 }}>

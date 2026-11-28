@@ -13,6 +13,11 @@ const assistantBreadth = {
   "assistantBreadth.tasks.hide": "收起任务",
   "assistantBreadth.tasks.pause": "暂停",
   "assistantBreadth.tasks.aria": "助手创建的任务",
+  "assistantBreadth.tasks.landing.knowledge": "已存入知识库",
+  "assistantBreadth.tasks.landing.knowledgeAction": "查看条目",
+  "assistantBreadth.tasks.landing.review": "已存入复盘历史",
+  "assistantBreadth.tasks.landing.reviewAction": "查看记录",
+  "assistantBreadth.tasks.landing.panel": "报告面板",
 
   "assistantBreadth.digest.title": "今日简报",
   "assistantBreadth.digest.summary.empty": "暂无新变化",

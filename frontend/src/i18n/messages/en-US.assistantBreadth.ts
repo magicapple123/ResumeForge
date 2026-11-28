@@ -8,6 +8,11 @@ const assistantBreadth = {
   "assistantBreadth.tasks.hide": "Hide tasks",
   "assistantBreadth.tasks.pause": "Pause",
   "assistantBreadth.tasks.aria": "Tasks created by the assistant",
+  "assistantBreadth.tasks.landing.knowledge": "Saved to knowledge base",
+  "assistantBreadth.tasks.landing.knowledgeAction": "Open entry",
+  "assistantBreadth.tasks.landing.review": "Saved to review history",
+  "assistantBreadth.tasks.landing.reviewAction": "Open record",
+  "assistantBreadth.tasks.landing.panel": "Review panel",
 
   "assistantBreadth.digest.title": "Today's brief",
   "assistantBreadth.digest.summary.empty": "No new changes",
