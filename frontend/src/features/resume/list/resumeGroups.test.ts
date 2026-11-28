@@ -97,13 +97,17 @@ describe("groupResumes 分组口径", () => {
     expect(groups[0].deliveryCount).toBe(3);
   });
 
-  it("任一版本收藏过就标记整组有收藏（组行只读展示，不提供组级收藏动作）", () => {
+  it("组行聚合已收藏版本数：0 / 部分 / 全部三档（组行只读，版本行是唯一写入口）", () => {
     const groups = groupResumes([
       resume({ id: 1, job_id: 5, favorite: false }),
       resume({ id: 2, job_id: 5, favorite: true }),
+      resume({ id: 3, job_id: 6, favorite: false }),
+      resume({ id: 4, job_id: 6, favorite: false }),
+      resume({ id: 5, job_id: 7, favorite: true }),
+      resume({ id: 6, job_id: 7, favorite: true }),
     ]);
 
-    expect(groups[0].hasFavorite).toBe(true);
+    expect(groups.map((group) => group.favoriteCount)).toEqual([1, 0, 2]);
   });
 
   it("22 条按岗位折成 7 组", () => {
