@@ -180,7 +180,7 @@ describe("ResumeGroupedTable 列定义稳定性（#05）", () => {
     expect(buildSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("收藏在飞与切多选都不重建列定义，且只有在飞那一颗星禁用", () => {
+  it("收藏在飞与切多选都不重建列定义；在飞那一颗标 aria-busy，多选态星标禁用", () => {
     buildSpy.mockClear();
     const { container, rerender } = render(<Harness />);
     expect(buildSpy).toHaveBeenCalledTimes(1);
@@ -189,7 +189,11 @@ describe("ResumeGroupedTable 列定义稳定性（#05）", () => {
     rerender(<Harness pendingFavoriteIds={new Set([11])} />);
     expect(buildSpy).toHaveBeenCalledTimes(1);
     const stars = [...container.querySelectorAll<HTMLButtonElement>(".rf-favorite-cell button")];
-    expect(stars.filter((star) => star.disabled)).toHaveLength(1);
+    // L-03：在飞只标 aria-busy、不禁用（重复点击由在飞集合拦截）；金星不再金→灰→金。
+    expect(
+      stars.filter((star) => star.getAttribute("aria-busy") === "true"),
+    ).toHaveLength(1);
+    expect(stars.every((star) => !star.disabled)).toBe(true);
 
     // 勾选集合变化：组行三态要重算，但列结构没变。
     rerender(<Harness pendingFavoriteIds={new Set([11])} selectedIds={new Set([11, 12])} />);

@@ -14,15 +14,18 @@ import { useLocale } from "../../i18n/i18nContext";
 interface Props {
   /** 这一条当前是否已收藏（乐观更新后的值）。 */
   favorite: boolean;
+  /** 这一条的收藏请求在飞：只标 `aria-busy`，不禁用（重复点击由在飞集合拦截，L-03）。 */
+  busy?: boolean;
   /** 这一条的收藏请求在飞（按钮转圈）。 */
   loading?: boolean;
-  /** 有别的收藏请求在飞，或处于批量选择态：本按钮一并禁用。 */
+  /** 批量选择态：本按钮禁用。 */
   disabled?: boolean;
   onToggle: () => void;
 }
 
 export default function ResumeFavoriteButton({
   favorite,
+  busy = false,
   loading = false,
   disabled = false,
   onToggle,
@@ -36,6 +39,7 @@ export default function ResumeFavoriteButton({
         type="text"
         aria-label={label}
         aria-pressed={favorite}
+        aria-busy={busy || undefined}
         loading={loading}
         disabled={disabled || undefined}
         icon={
