@@ -43,7 +43,7 @@
 import { Table } from "antd";
 import type { TableColumnsType } from "antd";
 import type { SortOrder } from "antd/es/table/interface";
-import type { Dispatch, HTMLAttributes, ReactNode, SetStateAction } from "react";
+import type { Dispatch, HTMLAttributes, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RowActionItem } from "../../components/common/RowActions";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
@@ -58,6 +58,7 @@ import { nextGroupSortState, type GroupSortState } from "../../utils/groupSort";
 import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
 import { groupResumeIds } from "../../features/resume/list/resumeGroups";
 import ResumeVersionList, { GROUP_SELECTION_COLUMN_WIDTH } from "./ResumeVersionList";
+import VersionsRegion, { type VersionsRegionState } from "./VersionsRegion";
 import type { GroupMenuContext } from "./resumeGroupMenu";
 import type { RowActionDeps } from "./resumeTableActions";
 import { buildGroupedColumns } from "./resumeGroupedColumns";
@@ -74,49 +75,6 @@ const EXPAND_DURATION_MS = 240;
 const EXPAND_FALLBACK_MS = EXPAND_DURATION_MS + 60;
 /** 没有传排序回调时的占位：模块常量，避免每次渲染产生新引用（#05）。 */
 const noopSortChange = () => undefined;
-
-/**
- * 展开区域的裁剪容器（R1 第六条）。
- *
- * ## 为什么用 `animation` 而不是 `transition`
- *
- * antd 在 `expandedRowKeys` 变化时会重建展开行（节点是新的），于是"把 `data-state`
- * 从 open 改成 closed、让 transition 跑 1fr → 0fr"在**收起**方向永远做不到：新节点
- * 一出生就是 closed，没有前一帧可比（实测高度 402 → 0 只用一帧）。改成两条 keyframes
- * （进场 0fr→1fr、出场 1fr→0fr，`both` 保持终值）就与"节点是否重建"无关了——这也是
- * 实机采样能拿到中间值的原因（0 → 21 → 65 → 126 … → 402）。
- *
- * 卸载时机由父组件的 `closingKeys` 接管：`animationend` 到了才摘 key，另有一个定时器
- * 兜底（`animationend` 在 jsdom、或元素被裁剪/动画被禁用时都不保证派发）。
- */
-function VersionsRegion({
-  regionId,
-  open,
-  onClosed,
-  children,
-}: {
-  regionId: string;
-  open: boolean;
-  onClosed: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      id={regionId}
-      className="rf-group-versions-clip"
-      data-state={open ? "open" : "closed"}
-      // 收起动画期间内容仍在 DOM 里：读屏不该再读它。
-      aria-hidden={open ? undefined : true}
-      onAnimationEnd={(event) => {
-        // 只认自己那条：内层子元素的动画会冒泡上来。
-        if (event.target !== event.currentTarget) return;
-        if (!open) onClosed();
-      }}
-    >
-      <div className="rf-group-versions-inner">{children}</div>
-    </div>
-  );
-}
 
 interface Props {
   /** 平铺视图的入参，由 ResumeResultList 原样透传；折叠视图按组渲染，用不到。 */
@@ -237,6 +195,14 @@ export default function ResumeGroupedTable({
     return [...union];
   }, [expandedKeys, closingKeys]);
 
+  /**
+   * 刚点开、入场动画还没跑完的组 key（L-03）。
+   * 只在用户点开时写入，`EXPAND_FALLBACK_MS` 后清除；清掉后区域进入 settled 静态态。
+   * 首屏从 localStorage 恢复的展开组不在里面——直接 settled，不会集体播一次入场。
+   */
+  const [enteringKeys, setEnteringKeys] = useState<string[]>([]);
+  const enteringSet = useMemo(() => new Set(enteringKeys), [enteringKeys]);
+
   // 兜底卸载：`animationend` 不派发（jsdom、动画被禁用、`prefers-reduced-motion`）时
   // 也不能让一行隐藏的内容永久挂在 DOM 里——那会让键盘 Tab 走进收起的内容。
   //
@@ -246,6 +212,17 @@ export default function ResumeGroupedTable({
   const scheduleClosing = useCallback((key: string) => {
     window.setTimeout(() => {
       setClosingKeys((current) => current.filter((item) => item !== key));
+    }, EXPAND_FALLBACK_MS);
+  }, []);
+
+  /**
+   * 入场动画跑完后把该组从 `enteringKeys` 摘掉，区域转 settled。
+   * 定时器同样在点击处登记（理由同 `scheduleClosing`：effect 的清理函数会把未到期的
+   * 定时器一并取消）。
+   */
+  const scheduleEnteringSettle = useCallback((key: string) => {
+    window.setTimeout(() => {
+      setEnteringKeys((current) => current.filter((item) => item !== key));
     }, EXPAND_FALLBACK_MS);
   }, []);
 
@@ -265,18 +242,31 @@ export default function ResumeGroupedTable({
       const current = expandedKeysRef.current;
       if (current.includes(key)) {
         setClosingKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
+        // 收起时若入场还没跑完，先摘掉入场标记，避免残留到下一次展开。
+        setEnteringKeys((keys) => keys.filter((item) => item !== key));
         setExpandedKeys(current.filter((item) => item !== key));
         scheduleClosing(key);
         return;
       }
+      setEnteringKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
+      scheduleEnteringSettle(key);
       setExpandedKeys([...current, key]);
     },
-    [setExpandedKeys, scheduleClosing],
+    [setExpandedKeys, scheduleClosing, scheduleEnteringSettle],
   );
 
   const finishClosing = useCallback((key: string) => {
     setClosingKeys((current) => current.filter((item) => item !== key));
   }, []);
+
+  /**
+   * 展开区三态（L-03）：`closed` 正在收起；`open` 刚点开跑入场；`settled` 早已展开、
+   * 静态钉在 1fr——收藏乐观更新重渲染时不重播入场动画。
+   */
+  const regionState = (key: string): VersionsRegionState => {
+    if (!expandedSet.has(key)) return "closed";
+    return enteringSet.has(key) ? "open" : "settled";
+  };
 
   /**
    * 行菜单上下文：组行 / 单版本行 / 版本行三处共用同一份（`resumeGroupMenu` 按行类型
@@ -405,7 +395,7 @@ export default function ResumeGroupedTable({
                 expandedRowRender: (group) => (
                   <VersionsRegion
                     regionId={groupVersionsRegionId(group.key)}
-                    open={expandedSet.has(group.key)}
+                    state={regionState(group.key)}
                     onClosed={() => finishClosing(group.key)}
                   >
                     <ResumeVersionList

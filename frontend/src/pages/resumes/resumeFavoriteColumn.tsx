@@ -40,8 +40,10 @@ export function FavoriteCell({ record }: { record: ResumeBrief }) {
   return (
     <ResumeFavoriteButton
       favorite={record.favorite}
-      // 乐观翻转已经即时反馈，不再用 spinner 换图标；只有这一条在飞时禁用。
-      disabled={pendingIds.has(record.id) || selecting}
+      // 乐观翻转已经即时反馈：在飞只标 aria-busy，不禁用（重复点击由在飞集合拦截，L-03）；
+      // 多选态下星标仍停用。
+      busy={pendingIds.has(record.id)}
+      disabled={selecting}
       onToggle={() => toggle(record)}
     />
   );

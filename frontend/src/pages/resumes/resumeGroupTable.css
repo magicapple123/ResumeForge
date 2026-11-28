@@ -193,6 +193,12 @@
   animation: rf-group-versions-in var(--rf-group-expand-duration) ease both;
 }
 
+/* settled：早已展开的组（含首屏从 localStorage 恢复的）。不挂动画，高度静态钉在 1fr——
+   否则收藏乐观更新让 antd 重建展开行节点时，入场动画会从 0fr 重播（L-03 塌陷回弹）。 */
+.rf-group-versions-clip[data-state="settled"] {
+  grid-template-rows: 1fr;
+}
+
 .rf-group-versions-clip[data-state="closed"] {
   animation: rf-group-versions-out var(--rf-group-expand-duration) ease both;
 }
