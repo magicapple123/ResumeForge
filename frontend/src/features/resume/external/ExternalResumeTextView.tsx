@@ -21,7 +21,8 @@ import type { ExternalResumeDetail } from "../../../api/externalResumes";
 import { reflowParagraphs } from "./reflowText";
 
 export interface ReflowedTextProps {
-  text: string;
+  /** 正文；`null` / `undefined` = 还没抽到文字（画空文档，不抛错）。 */
+  text: string | null | undefined;
   testId?: string;
 }
 
