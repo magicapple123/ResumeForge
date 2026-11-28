@@ -208,6 +208,16 @@ def reminder_or_none(db: Session, reminder_id: int) -> Reminder | None:
     return trash.get_live(db, Reminder, reminder_id)
 
 
+def reminder_out(db: Session, reminder: Reminder) -> ReminderOut:
+    """单条提醒回显（``GET /api/reminders/{id}``，深链详情用）。
+
+    与写操作的回显同口径：带上外部简历名，前端才能显示「外部 · …」。
+    **归档的提醒也取得到**（:func:`reminder_or_none` 只排除回收站）——旧通知点进来要能看。
+    """
+    _attach_external_resume_names(db, [reminder])
+    return ReminderOut.model_validate(reminder)
+
+
 def _resolve_bindings(db: Session, values: dict) -> dict:
     """校验四个绑定对象：不存在或已软删则置空（SET NULL 语义）。"""
     if (

@@ -16,10 +16,11 @@ import EmptyState from "../../components/common/EmptyState";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import { useClientPagination } from "../../hooks/useClientPagination";
 import dayjs from "dayjs";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createReminder,
   deleteReminder,
+  getReminder,
   listReminders,
   snoozeReminder,
   updateReminder,
@@ -46,7 +47,6 @@ import { defaultRemindAt } from "./reminderFormDefaults";
 import ReminderListItem from "./ReminderListItem";
 import ReminderPanelForm from "./ReminderPanelForm";
 import ReminderPanelToolbar from "./ReminderPanelToolbar";
-import { useReminderDeepLink } from "./useReminderDeepLink";
 import { filterByTimeRange } from "./reminderTimeRange";
 import type { ReminderTimeRange } from "./reminderTimeRange";
 import { t } from "../../i18n";
@@ -54,13 +54,13 @@ import { useLocale } from "../../i18n/i18nContext";
 import { formatDateTime } from "../../utils/format";
 
 export default function ReminderPanel({
-  initialReminderId = null,
-  onInitialReminderDone,
+  initialEditId = null,
+  onInitialEditDone,
 }: {
-  /** 深链 `?reminder=N`（整改 #13）：列表加载完之后展开这一条；`null` = 没有深链。 */
-  initialReminderId?: number | null;
-  /** 深链那条处理完（抽屉关闭 / 查无此条）：宿主据此把 URL 参数清掉。 */
-  onInitialReminderDone?: () => void;
+  /** 深链详情里点「编辑」（整改 #18）：列表就绪后直接进入这一条的编辑态；只消费一次。 */
+  initialEditId?: number | null;
+  /** 编辑那条处理完（已打开编辑 / 查无此条）：宿主据此把状态清掉。 */
+  onInitialEditDone?: () => void;
 } = {}) {
   useLocale();
   const { message, modal } = App.useApp();
@@ -183,6 +183,27 @@ export default function ReminderPanel({
     setModalOpen(true);
   };
 
+  // 深链详情点「编辑」（整改 #18）：按 id 取一条再进入编辑态；同一个 id 只消费一次。
+  // 用 ref 而不是 state 记"已消费"：state 会触发一次额外渲染，让 effect 在组件挂载间隙
+  // 再跑一遍（实测会重复发 GET /api/reminders/{id}）。
+  const editHandledRef = useRef<number | null>(null);
+  // 宿主的回调每次渲染都是新引用：放进 ref，避免它把取数 effect 连带取消掉
+  // （取消后 then 永远不执行，编辑弹层就打不开了）。
+  const editDoneRef = useRef(onInitialEditDone);
+  useEffect(() => {
+    editDoneRef.current = onInitialEditDone;
+  });
+  useEffect(() => {
+    if (initialEditId === null || editHandledRef.current === initialEditId) return;
+    editHandledRef.current = initialEditId;
+    void getReminder(initialEditId)
+      .then((row) => openEdit(row))
+      .catch(() => message.warning(t("trackerPage.reminder.notFound")))
+      .finally(() => editDoneRef.current?.());
+    // openEdit 依赖表单与三个选择器实例，按 id 只跑一次即可。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialEditId, message]);
+
   const save = async () => {
     // 关联三字段默认收起（T05）：折叠时 Form.Item 可能从未挂载，validateFields 只返回
     // 已注册字段。getFieldsValue(true) 读完整 store，保证"收起状态下保存不丢已有关联"。
@@ -264,48 +285,12 @@ export default function ReminderPanel({
   }, [detail]);
 
   /**
-   * 深链 `?reminder=N`（整改 #13）：状态机在 `useReminderDeepLink`（等就绪 / 只消费一次 /
-   * 找不到就回报），这里只接两个回调。
-   */
-  const openDeepLinkReminder = useCallback((item: Reminder) => setDetail(item), []);
-  const reportDeepLinkMissing = useCallback(async () => {
-    // #02 兜底：active 列表里找不到（已归档 / 不在当前筛选）→ 先查归档；命中就展开详情，
-    // 旧通知的深链接过去才不会落到「查无此条」。归档也没有再提示。
-    if (initialReminderId !== null) {
-      try {
-        const archived = await listReminders({ status: "archived" });
-        const target = archived.find((row) => row.id === initialReminderId);
-        if (target) {
-          setDetail(target);
-          return;
-        }
-      } catch {
-        // 查询失败落到下面的提示，不吞掉兜底路径。
-      }
-    }
-    // 已软删 / 确实不存在：说清原因并留在列表，不开一个空抽屉。
-    message.warning(t("trackerPage.reminder.notFound"));
-    onInitialReminderDone?.();
-  }, [message, onInitialReminderDone, initialReminderId]);
-  useReminderDeepLink({
-    initialReminderId,
-    loading,
-    items,
-    onOpen: openDeepLinkReminder,
-    onNotFound: reportDeepLinkMissing,
-  });
-
-  /**
-   * 关闭详情抽屉的统一出口：深链进来的那一条一旦关闭（关闭 / 完成 / 转编辑都算走过一遍），
-   * URL 里的 `reminder` 就该去掉——否则刷新会再展开一次、转发也会带着别人的提醒 id。
+   * 关闭详情抽屉的统一出口：清空详情。深链的 URL 参数由页面级
+   * `ReminderDeepLinkDetail` 管（整改 #18），这里不再碰 `reminder` 参数。
    */
   const closeDetail = useCallback(() => {
-    const closing = detail;
     setDetail(null);
-    if (closing && initialReminderId !== null && closing.id === initialReminderId) {
-      onInitialReminderDone?.();
-    }
-  }, [detail, initialReminderId, onInitialReminderDone]);
+  }, []);
 
   /** 批量删除：确认后逐条走同一个软删除接口，全部完成再刷新一次。 */
   const removeSelected = () => {

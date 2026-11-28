@@ -37,6 +37,7 @@ import { useSearchParams } from "react-router-dom";
 import { getJob } from "../api/jobs";
 import { deleteTrack, exportTracks, listTrackStats, listTracksPage } from "../api/tracker";
 import ReminderPanel from "../features/tracker/ReminderPanel";
+import ReminderDeepLinkDetail from "../features/tracker/ReminderDeepLinkDetail";
 import TrackCard from "../features/tracker/TrackCard";
 import TrackFormModal from "../features/tracker/TrackFormModal";
 import TrackImportModal from "../features/tracker/TrackImportModal";
@@ -84,18 +85,15 @@ export default function TrackerPage() {
   const [editing, setEditing] = useState<Track | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
+  // 深链详情里点「编辑」时把 id 带进面板（整改 #18）：面板自己取这一条并进入编辑态。
+  const [reminderEditId, setReminderEditId] = useState<number | null>(null);
 
-  // 深链 `?reminder=N`（提醒通知的精确链）直接打开提醒弹窗，并由 ReminderPanel
-  // 展开那一条的详情。弹窗是否打开 = 手动打开 **或** URL 里带着 reminder——
-  // 这样"关闭抽屉后参数被 replace 掉"不会顺手把弹窗也关掉（那会像"点了被踢出来"）。
-  const reminderModalOpen = reminderOpen || links.reminderId !== null;
+  // 深链 `?reminder=N`（提醒通知的精确链）：页面级详情抽屉，**不打开面板**（整改 #18）。
+  // 面板只在用户主动点「提醒」或详情里的「编辑 / 查看全部提醒」时打开。
+  const reminderModalOpen = reminderOpen;
   const closeReminders = useCallback(() => {
     setReminderOpen(false);
-    clearDeepLink("reminder");
-  }, [clearDeepLink]);
-  /** 深链那条提醒处理完（详情关闭 / 找不到）：留在列表，但把参数清掉。 */
-  const handleInitialReminderDone = useCallback(() => {
-    setReminderOpen(true);
+    setReminderEditId(null);
     clearDeepLink("reminder");
   }, [clearDeepLink]);
 
@@ -414,12 +412,30 @@ export default function TrackerPage() {
         width={720}
       >
         {/* 绑定目标下拉由 ReminderPanel 内部远程搜索（P0-1），页面不再预拉选项。
-            深链 `?reminder=N` 交给它展开详情：列表还没加载完时不能判断"这条在不在"。 */}
+            深链详情在页面级处理（#18），面板只在用户主动打开时出现。 */}
         <ReminderPanel
-          initialReminderId={links.reminderId}
-          onInitialReminderDone={handleInitialReminderDone}
+          initialEditId={reminderEditId}
+          onInitialEditDone={() => setReminderEditId(null)}
         />
       </Modal>
+
+      {/* 深链 `?reminder=N`：只开这一条的详情抽屉，不弹面板（整改 #18）。 */}
+      {links.reminderId !== null && (
+        <ReminderDeepLinkDetail
+          reminderId={links.reminderId}
+          onClose={() => clearDeepLink("reminder")}
+          onEdit={(id) => {
+            // 用户主动点编辑：参数清掉，换成面板内的编辑态（这是唯一会弹面板的路径）。
+            clearDeepLink("reminder");
+            setReminderEditId(id);
+            setReminderOpen(true);
+          }}
+          onViewAll={() => {
+            clearDeepLink("reminder");
+            setReminderOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 }

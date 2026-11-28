@@ -437,3 +437,60 @@ def test_external_resume_link_to_missing_or_deleted_row_is_cleared(client, db_se
     listed = {row["id"]: row for row in client.get("/api/reminders").json()}
     assert listed[linked["id"]]["external_resume_id"] == external_id
     assert listed[linked["id"]]["external_resume_name"] == ""
+
+
+def test_get_single_reminder_by_id(client):
+    """#18：深链只取一条，不必为了看详情拉整张列表。
+
+    回显结构与写操作完全一致（``ReminderOut``），前端详情抽屉可以直接复用。
+    """
+    created = client.post(
+        "/api/reminders",
+        json={"title": "单条详情", "remind_at": "2026-12-06T10:00:00"},
+    )
+    assert created.status_code == 201, created.text
+    body_in = created.json()
+
+    got = client.get(f"/api/reminders/{body_in['id']}")
+    assert got.status_code == 200, got.text
+    body = got.json()
+    assert body["id"] == body_in["id"]
+    assert body["title"] == "单条详情"
+    assert set(body) == set(body_in)
+
+
+def test_get_single_reminder_reads_archived_and_keeps_external_name(client):
+    """已归档的计划也能取到（旧通知点进来还要能看），外部简历名照样回显。"""
+    external_id = _external_resume(client, "旧通知里的简历.pdf")
+    created = client.post(
+        "/api/reminders",
+        json={
+            "title": "归档后仍可查看",
+            "remind_at": "2026-12-07T10:00:00",
+            "external_resume_id": external_id,
+        },
+    ).json()
+
+    done = client.patch(f"/api/reminders/{created['id']}", json={"status": "done"})
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "archived"
+
+    got = client.get(f"/api/reminders/{created['id']}")
+    assert got.status_code == 200, got.text
+    body = got.json()
+    assert body["status"] == "archived"
+    assert body["external_resume_id"] == external_id
+    assert body["external_resume_name"] == "旧通知里的简历.pdf"
+
+
+def test_get_single_reminder_404_when_missing_or_trashed(client, db_session):
+    """不存在与已进回收站都走同一条 404（软删 = 对读接口不可见）。"""
+    assert client.get("/api/reminders/999999").status_code == 404
+
+    created = client.post(
+        "/api/reminders",
+        json={"title": "删掉后就查不到", "remind_at": "2026-12-08T10:00:00"},
+    ).json()
+    assert client.delete(f"/api/reminders/{created['id']}").status_code == 204
+    db_session.expire_all()
+    assert client.get(f"/api/reminders/{created['id']}").status_code == 404

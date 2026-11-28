@@ -85,6 +85,8 @@ const reminder = {
   "reminder.detail.updatedAt": "更新时间",
   "reminder.action.markDone": "标记完成",
   "reminder.action.edit": "编辑",
+  /** #18：深链详情里唯一主动打开面板的入口。 */
+  "reminder.action.viewAll": "查看全部提醒",
 
   /** 计划状态（CR-28）：`status` 收窄为 active/archived 后列表与月历的短名。 */
   "reminder.status.active": "待办",
