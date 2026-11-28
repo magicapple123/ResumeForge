@@ -33,6 +33,9 @@ const applyRecords = {
   "applyRecords.error.retryFailedBatch": "Batch retry failed",
   "applyRecords.error.deleteFailed": "Delete failed",
   "applyRecords.error.batchDeleteFailed": "Batch delete failed, try again",
+  // #36：the record behind the home-page deep link has been deleted.
+  "applyRecords.error.recordMissing": "This application record no longer exists",
+  "applyRecords.error.recordLoadFailed": "Failed to load the application record. Please try again.",
 
   "applyRecords.stale.title": "{count} applications without a reply for 7+ days",
   "applyRecords.stale.body":

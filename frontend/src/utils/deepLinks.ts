@@ -211,6 +211,14 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
     source: "pages/ApplyPage.tsx",
     note: "Switch to the requested queue tab.",
   },
+  {
+    // #36：首页「最近投出去的」带具体记录 id，进页直接打开那一条的详情抽屉。
+    route: "/apply",
+    param: "record",
+    kind: "open-entity",
+    source: "pages/ApplyPage.tsx",
+    note: "Open this application record's detail drawer.",
+  },
 
   // ── 模拟面试 /interview ─────────────────────────────────────────────────
   {

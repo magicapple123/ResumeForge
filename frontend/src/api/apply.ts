@@ -228,6 +228,14 @@ export interface ApplyRecordParams {
 }
 
 /**
+ * #36：单条投递记录——首页「最近投出去的」深链只取这一条，
+ * 不必为了看一条而拉整页批次。不存在 / 已进回收站时后端 404。
+ */
+export function getApplyRecord(recordId: number): Promise<ApplyRecord> {
+  return request(`/apply/records/${recordId}`);
+}
+
+/**
  * 投递记录按批次分组：一页返回若干批次（默认 5 组），每组带自己的记录。
  * 筛选作用在记录上；分页按批次计。
  */

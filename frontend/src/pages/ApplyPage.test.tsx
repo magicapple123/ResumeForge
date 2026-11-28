@@ -25,6 +25,7 @@ const apiMocks = vi.hoisted(() => ({
   resumeTask: vi.fn(),
   stopTask: vi.fn(),
   listRecords: vi.fn(),
+  getApplyRecord: vi.fn(),
   retryRecord: vi.fn(),
   getApplyConfig: vi.fn(),
   updateApplyConfig: vi.fn(),
