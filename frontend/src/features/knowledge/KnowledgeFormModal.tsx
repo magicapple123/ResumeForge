@@ -7,7 +7,7 @@
  * 伪装成"用户选了其他"会让「未分类」筛选永远为空。
  */
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
-import { Button, Form, Input, Select, Space, Typography } from "antd";
+import { Button, Col, Form, Input, Row, Select, Space, Typography } from "antd";
 import FormModal from "../../components/common/FormModal";
 import type { InputRef } from "antd";
 import { useEffect, useId, useRef, useState } from "react";
@@ -18,6 +18,7 @@ import { KNOWLEDGE_CATEGORIES } from "../../types";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { knowledgeCategoryLabel } from "../../i18n/enum/knowledge";
+import "./knowledgeForm.css";
 
 interface Props {
   open: boolean;
@@ -182,14 +183,13 @@ export default function KnowledgeFormModal({
       onSubmit={submit}
       okText={t("knowledgeForm.action.save")}
     >
-      <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
-        {t("knowledgeForm.intro")}
-      </Typography.Paragraph>
-      <Typography.Paragraph type="secondary">
-        {t("knowledgeForm.hint.shortcut")}
+      <Typography.Paragraph type="secondary" className="rf-form-intro">
+        {t("knowledgeForm.intro")}{" "}
+        <span className="rf-form-shortcut">{t("knowledgeForm.hint.shortcut")}</span>
       </Typography.Paragraph>
       <Form
         layout="vertical"
+        className="rf-knowledge-form"
         disabled={submitting}
         onKeyDown={(event) => handleEditorSaveKey(event, submit)}
       >
@@ -218,9 +218,13 @@ export default function KnowledgeFormModal({
           />
         </Form.Item>
         <Form.Item
-          label={t("knowledgeForm.label.reason")}
+          label={
+            <span>
+              {t("knowledgeForm.label.reason")}{" "}
+              <span className="rf-form-label-aside">{t("knowledgeForm.reasonShort")}</span>
+            </span>
+          }
           htmlFor={`${fieldId}-reason`}
-          extra={t("knowledgeForm.hint.reason")}
         >
           <Input
             id={`${fieldId}-reason`}
@@ -245,40 +249,35 @@ export default function KnowledgeFormModal({
             placeholder={t("knowledgeForm.placeholder.category")}
           />
         </Form.Item>
-        <Space size={12} wrap style={{ display: "flex" }}>
-          <Form.Item
-            label={t("knowledgeForm.label.company")}
-            htmlFor={`${fieldId}-company`}
-            style={{ minWidth: 240 }}
-          >
-            <Input
-              id={`${fieldId}-company`}
-              value={company}
-              maxLength={128}
-              placeholder={t("knowledgeForm.placeholder.company")}
-              onChange={(event) => setCompany(event.target.value)}
-            />
-          </Form.Item>
-          <Form.Item
-            label={t("knowledgeForm.label.job")}
-            htmlFor={`${fieldId}-job`}
-            style={{ minWidth: 280 }}
-          >
-            <Select
-              id={`${fieldId}-job`}
-              value={jobId ?? undefined}
-              allowClear
-              showSearch
-              filterOption={false}
-              loading={jobLoading}
-              options={jobSelectOptions}
-              placeholder={t("knowledgeForm.placeholder.job")}
-              style={{ width: 280 }}
-              onSearch={searchJobs}
-              onChange={(value: number | undefined) => setJobId(value ?? null)}
-            />
-          </Form.Item>
-        </Space>
+        <Row gutter={12} className="rf-form-grid-row">
+          <Col flex="1" className="rf-form-grid-col">
+            <Form.Item label={t("knowledgeForm.label.company")} htmlFor={`${fieldId}-company`}>
+              <Input
+                id={`${fieldId}-company`}
+                value={company}
+                maxLength={128}
+                placeholder={t("knowledgeForm.placeholder.company")}
+                onChange={(event) => setCompany(event.target.value)}
+              />
+            </Form.Item>
+          </Col>
+          <Col flex="1" className="rf-form-grid-col">
+            <Form.Item label={t("knowledgeForm.label.job")} htmlFor={`${fieldId}-job`}>
+              <Select
+                id={`${fieldId}-job`}
+                value={jobId ?? undefined}
+                allowClear
+                showSearch
+                filterOption={false}
+                loading={jobLoading}
+                options={jobSelectOptions}
+                placeholder={t("knowledgeForm.placeholder.job")}
+                onSearch={searchJobs}
+                onChange={(value: number | undefined) => setJobId(value ?? null)}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
         <Form.Item label={t("knowledgeForm.label.tags")} htmlFor={`${fieldId}-tags`}>
           <Select
             id={`${fieldId}-tags`}
@@ -290,35 +289,34 @@ export default function KnowledgeFormModal({
             tokenSeparators={[",", "，"]}
           />
         </Form.Item>
-        <Space size={12} wrap style={{ display: "flex" }}>
-          <Form.Item
-            label={t("knowledgeForm.label.question")}
-            htmlFor={`${fieldId}-question`}
-            style={{ minWidth: 320 }}
-          >
-            <Input
-              id={`${fieldId}-question`}
-              value={question}
-              maxLength={300}
-              showCount
-              placeholder={t("knowledgeForm.placeholder.question")}
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-          </Form.Item>
-          <Form.Item label={t("knowledgeForm.label.template")} htmlFor={`${fieldId}-template`}>
-            <Select
-              id={`${fieldId}-template`}
-              value={template || undefined}
-              allowClear
-              style={{ width: 160 }}
-              options={TEMPLATE_OPTIONS.map((option) => ({
-                value: option.value,
-                label: t(option.labelKey),
-              }))}
-              onChange={(value: string | undefined) => setTemplate(value ?? "")}
-            />
-          </Form.Item>
-        </Space>
+        <Row gutter={12} className="rf-form-grid-row">
+          <Col flex="2" className="rf-form-grid-col">
+            <Form.Item label={t("knowledgeForm.label.question")} htmlFor={`${fieldId}-question`}>
+              <Input
+                id={`${fieldId}-question`}
+                value={question}
+                maxLength={300}
+                showCount
+                placeholder={t("knowledgeForm.placeholder.question")}
+                onChange={(event) => setQuestion(event.target.value)}
+              />
+            </Form.Item>
+          </Col>
+          <Col flex="1" className="rf-form-grid-col">
+            <Form.Item label={t("knowledgeForm.label.template")} htmlFor={`${fieldId}-template`}>
+              <Select
+                id={`${fieldId}-template`}
+                value={template || undefined}
+                allowClear
+                options={TEMPLATE_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: t(option.labelKey),
+                }))}
+                onChange={(value: string | undefined) => setTemplate(value ?? "")}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
         <Form.Item label={t("knowledgeForm.label.summary")} htmlFor={`${fieldId}-summary`}>
           <Input.TextArea
             id={`${fieldId}-summary`}
@@ -330,11 +328,7 @@ export default function KnowledgeFormModal({
             onChange={(event) => setSummary(event.target.value)}
           />
         </Form.Item>
-        <Form.Item
-          label={t("knowledgeForm.label.keyPoints")}
-          extra={t("knowledgeForm.hint.keyPoints")}
-          style={{ marginBottom: 8 }}
-        >
+        <Form.Item label={t("knowledgeForm.label.keyPoints")} style={{ marginBottom: 8 }}>
           <Space direction="vertical" style={{ width: "100%" }} size={6}>
             {keyPoints.map((point, index) => (
               <Space key={index} style={{ width: "100%" }}>
@@ -364,6 +358,8 @@ export default function KnowledgeFormModal({
                 />
               </Space>
             ))}
+          </Space>
+          <div className="rf-form-keypoints-footer">
             <Button
               type="dashed"
               icon={<PlusOutlined />}
@@ -372,7 +368,8 @@ export default function KnowledgeFormModal({
             >
               {t("knowledgeForm.action.addKeyPoint")}
             </Button>
-          </Space>
+            <span className="rf-form-keypoints-hint">{t("knowledgeForm.hint.keyPoints")}</span>
+          </div>
         </Form.Item>
         <Form.Item label={t("knowledgeForm.label.source")} htmlFor={`${fieldId}-source`}>
           <Input
