@@ -31,10 +31,13 @@ const manualBackups = {
     "Moved {count} backups to the trash folder inside the local data directory",
 
   "manualBackups.intro":
-    "These are the database snapshots that migrations and manual backups left in the backups/ folder. Nothing is cleaned up automatically; once you confirm, they are moved to the trash folder inside the local data directory and can still be recovered.",
+    "Database snapshots left in backups/ by migrations or manual copies. Nothing is cleaned up automatically; removing one only moves it to the trash folder, where you can still get it back.",
+  "manualBackups.countChip": "{count} snapshots · {size}",
+  "manualBackups.action.howToUse": "How to use",
+  "manualBackups.action.restoreGuide": "Restore steps",
   "manualBackups.action.removeSelected": "Remove selected",
   "manualBackups.empty":
-    "No manual backup snapshots yet. One is saved here automatically before a database upgrade.",
+    "No manual snapshots yet. One is saved here before a database upgrade; you can also copy your own .db file into the backups/ folder.",
 
   "manualBackups.action.remove": "Remove",
   "manualBackups.more.aria": "More actions for the backup {name}",

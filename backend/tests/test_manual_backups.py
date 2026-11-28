@@ -74,3 +74,41 @@ def test_trash_manual_backup_same_name_gets_timestamped_copy(client):
     # 已有的 .trash 同名文件不被覆盖：用户上次移除的还找得回来。
     assert (trash / SNAPSHOT_NAME).read_bytes() == b"old"
     assert len(list(trash.iterdir())) == 2
+
+
+def test_reveal_accepts_only_backups_or_data(client, monkeypatch):
+    """只允许打开两个固定目录；请求体里的任意路径必须 400。"""
+    backups = _make_backups_dir()
+    calls: list[Path] = []
+    monkeypatch.setattr("app.api.manual_backups.open_directory", lambda path: calls.append(path))
+
+    resp = client.post("/api/backups/manual/reveal", json={"target": "backups"})
+    assert resp.status_code == 200
+    assert Path(resp.json()["directory"]) == backups
+    assert calls == [backups]
+
+    # 数据目录本身也允许（用户要手动替换 resume_forge.db）。
+    data_dir = Path(engine.url.database).parent
+    resp = client.post("/api/backups/manual/reveal", json={"target": "data"})
+    assert resp.status_code == 200
+    assert Path(resp.json()["directory"]) == data_dir
+    assert calls[-1] == data_dir
+
+
+def test_reveal_rejects_path_traversal_and_absolute_paths(client, monkeypatch):
+    monkeypatch.setattr("app.api.manual_backups.open_directory", lambda path: None)
+    for target in ["../", "/etc", "C:\\Windows", "backups/../..", ""]:
+        resp = client.post("/api/backups/manual/reveal", json={"target": target})
+        assert resp.status_code == 400, target
+
+
+def test_reveal_creates_empty_backups_directory(client, monkeypatch):
+    """从未备份过时按钮也要有反应：空目录先建出来再打开。"""
+    backups = Path(engine.url.database).parent / "backups"
+    shutil.rmtree(backups, ignore_errors=True)
+    calls: list[Path] = []
+    monkeypatch.setattr("app.api.manual_backups.open_directory", lambda path: calls.append(path))
+    resp = client.post("/api/backups/manual/reveal", json={"target": "backups"})
+    assert resp.status_code == 200
+    assert backups.is_dir()
+    assert calls == [backups]

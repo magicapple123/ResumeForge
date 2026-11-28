@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 备份与隐私三张卡（#5）：用途引导、自动备份指标/折叠清单、手动备份行主次反转。 */
+
+.backup-usage-guide__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 10px;
+  background: var(--rf-fill-secondary);
+}
+
+.backup-usage-guide__item > a {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.backup-status-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.backup-status-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 8px;
+  background: var(--rf-fill-secondary);
+}
+
+.backup-status-snapshot {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.backup-status-filename,
+.manual-backups-filename {
+  min-width: 0;
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manual-backups-time {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.manual-backups-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.manual-backups-count {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .backup-status-snapshot {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+
+  .backup-status-snapshot .backup-status-filename {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .manual-backups-meta {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+}

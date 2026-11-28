@@ -13,8 +13,52 @@
  * instead of a separate fragment.
  */
 const backupStatus = {
-  "backupStatus.title": "Automatic backup status",
+  "backupStatus.title": "Automatic backups",
+  "backupStatus.scope.onlyDatabase": "Database only",
   "backupStatus.refresh.aria": "Refresh the backup status",
+
+  "backupStatus.metric.last": "Last success",
+  "backupStatus.metric.count": "Snapshots",
+  "backupStatus.metric.size": "Size",
+  "backupStatus.metric.none": "None yet",
+
+  "backupStatus.snapshots.toggle": "View {count} snapshots",
+  "backupStatus.snapshots.hide": "Hide snapshots",
+
+  "backupStatus.guide.title": "Which backup to use, and when",
+  "backupStatus.guide.export.title": "New computer / long-term archive",
+  "backupStatus.guide.export.body":
+    "Use the Datasets export; it includes attachments, fonts and settings. Import it on the new machine.",
+  "backupStatus.guide.export.action": "Open Datasets",
+  "backupStatus.guide.snapshot.title": "Roll back a failed upgrade",
+  "backupStatus.guide.snapshot.body":
+    "Use the database snapshots below; they contain the main database only, not attachments or fonts.",
+  "backupStatus.guide.trash.title": "You deleted something by mistake",
+  "backupStatus.guide.trash.body":
+    "Open the trash and restore it inside the app; no file work needed.",
+
+  "backupStatus.restore.title": "How to restore from this snapshot",
+  "backupStatus.restore.warning.noOneClick":
+    "One-click restore is not available inside the app; you replace the database file yourself.",
+  "backupStatus.restore.warning.loseNew":
+    "Restoring loses everything added after this snapshot was taken. Rename the current database first and keep it as a backup.",
+  "backupStatus.restore.step1.title": "Quit the app",
+  "backupStatus.restore.step1":
+    "Quit the app (including the tray icon) and make sure no background process is left.",
+  "backupStatus.restore.step2.title": "Rename and keep",
+  "backupStatus.restore.step2":
+    "Open the data directory and rename the current resume_forge.db together with its -wal / -shm files.",
+  "backupStatus.restore.step3.title": "Replace the file",
+  "backupStatus.restore.step3":
+    "Copy this snapshot into the same directory and rename it to resume_forge.db.",
+  "backupStatus.restore.step4.title": "Reopen the app",
+  "backupStatus.restore.step4":
+    "Reopen the app; once the data looks right, delete the renamed copy.",
+  "backupStatus.restore.footerHint":
+    "Replace the database file only; attachments and fonts stay in the data directory. Do not touch anything else.",
+  "backupStatus.restore.openBackups": "Open backup folder",
+  "backupStatus.restore.openDocs": "Read the full guide",
+  "backupStatus.restore.openFailed": "Could not open the file manager",
 
   "backupStatus.state.disabled.label": "Automatic backups disabled",
   "backupStatus.state.disabled.hint":

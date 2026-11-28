@@ -52,11 +52,18 @@ const manualBackups = {
 
   /** 卡片顶部的说明（与批量操作同一行）。 */
   "manualBackups.intro":
-    "这里是迁移或手工备份留在 backups/ 目录里的数据库快照。不会自动清理；确认后移除到本地数据目录下的回收目录，需要时还能找回。",
+    "迁移或手工留在 backups/ 里的数据库快照。不会自动清理；移除只是移进回收目录，还能找回。",
+  /** 标题右侧的份数与总大小。 */
+  "manualBackups.countChip": "{count} 份 · {size}",
+  /** 每行的「怎么用」入口。 */
+  "manualBackups.action.howToUse": "怎么用",
+  /** 列表底部的恢复步骤入口。 */
+  "manualBackups.action.restoreGuide": "看恢复步骤",
   /** 批量模式下的主按钮。 */
   "manualBackups.action.removeSelected": "移除所选",
   /** 一条都没有时的空态：顺带说清快照是怎么来的。 */
-  "manualBackups.empty": "暂无手动备份快照。数据库升级前会自动在这里留一份快照。",
+  "manualBackups.empty":
+    "暂无手动备份快照。升级前会自动在这里留一份；也可以把自己的 .db 文件放进 backups/ 目录。",
 
   /** 每行「···」菜单里的移除项。 */
   "manualBackups.action.remove": "移除",
