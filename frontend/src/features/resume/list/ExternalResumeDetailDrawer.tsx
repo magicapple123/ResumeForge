@@ -24,19 +24,14 @@
  * 弱表述 / 关键词），每条带行号与原文片段；未提取到文字时只给一条说明，绝不显示
  * "检查通过"。
  */
-import { Alert, Button, Modal, Space, Tabs, Tag, Typography } from "antd";
+import { Alert, Modal, Space, Tabs, Tag, Typography } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { getExternalResume, getExternalResumeAnalysis } from "../../../api/externalResumes";
-import type {
-  ExternalResumeAnalysis,
-  ExternalResumeDetail,
-  ExternalResumeRevision,
-} from "../../../api/externalResumes";
+import type { ExternalResumeAnalysis, ExternalResumeDetail } from "../../../api/externalResumes";
 import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
 import { ExternalResumeDetailActions } from "../../external-resume/ExternalResumeDetailActions";
 import { fileKindBadge, fileKindOf } from "../../../utils/fileKind";
-import { formatDateTime } from "../../../utils/format";
 import { ExternalResumeCheckList } from "../external/ExternalResumeCheckList";
 import { ExternalResumeEditTab } from "../external/ExternalResumeEditTab";
 import { ExternalResumeRecognizeEmptyState } from "../external/ExternalResumeRecognizeEmptyState";
@@ -45,6 +40,9 @@ import { ExternalResumeRevisionTextView } from "../external/ExternalResumeRevisi
 import { ExternalResumeSuggestionsTab } from "../external/ExternalResumeSuggestionsTab";
 import { ExternalOriginalPreview } from "../external/ExternalOriginalPreview";
 import { ExternalResumeRevisions } from "../external/ExternalResumeRevisions";
+import { ExternalRevisionNotice } from "../external/ExternalRevisionNotice";
+import { ExternalVersionBar } from "../external/ExternalVersionBar";
+import type { VersionPick } from "../external/revisionLabels";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import "../external/externalPreview.css";
@@ -134,8 +132,12 @@ export function ExternalResumeDetailDrawer({
     id: number;
     revisionId: number;
     at: string;
+    /** 那一版的来源协议值（#15：提示条与版本条共用一套标签）；深链取不到时为 ""。 */
+    source: string;
   } | null>(
-    revisionId === undefined || resumeId === null ? null : { id: resumeId, revisionId, at: "" },
+    revisionId === undefined || resumeId === null
+      ? null
+      : { id: resumeId, revisionId, at: "", source: "" },
   );
   const open = openProp ?? resumeId !== null;
   const record = detail !== null && detail.id === resumeId ? detail.record : null;
@@ -166,11 +168,21 @@ export function ExternalResumeDetailDrawer({
     [onChanged],
   );
 
-  /** 历史版本列表里点「预览」：把原件、文本与提示条一起切到那一版（T12）。 */
+  /**
+   * 历史版本行点「预览」与版本条点「查看最初上传的版本」共用这一条（#15）。
+   *
+   * 参数只要 `VersionPick`（id / 时刻 / 来源），历史版本那边照旧传完整行——它是
+   * `ExternalResumeRevision` 的子集，两处不必各写一份 setViewState。
+   */
   const showRevision = useCallback(
-    (revision: ExternalResumeRevision) => {
+    (revision: VersionPick) => {
       if (resumeId === null) return;
-      setViewState({ id: resumeId, revisionId: revision.id, at: revision.created_at });
+      setViewState({
+        id: resumeId,
+        revisionId: revision.id,
+        at: revision.created_at,
+        source: revision.source,
+      });
     },
     [resumeId],
   );
@@ -260,7 +272,6 @@ export function ExternalResumeDetailDrawer({
     if (viewing !== null) {
       return (
         <ExternalResumeTextView
-          resumeId={record.id}
           record={record}
           revisionId={viewing.revisionId}
           fallback={
@@ -282,7 +293,7 @@ export function ExternalResumeDetailDrawer({
             data-testid="external-recognize-caution"
           />
         ) : null}
-        <ExternalResumeTextView resumeId={record.id} record={record} />
+        <ExternalResumeTextView record={record} />
       </Space>
     );
   };
@@ -372,26 +383,7 @@ export function ExternalResumeDetailDrawer({
           {viewing === null ? null : (
             // 三条一起切（原件 / 文本 / 这条提示）才算"在看那一版"：只切预览不切正文时，
             // 用户会在「文本」页签里读到当前版本的字，以为那一版就是这个内容。
-            <Alert
-              data-testid="external-viewing-revision"
-              type="info"
-              showIcon
-              className="rf-ext-version-notice"
-              title={
-                viewing.at.length > 0
-                  ? t("externalEdit.versionView.notice", { time: formatDateTime(viewing.at) })
-                  : t("externalEdit.versionView.noticeNoTime")
-              }
-              action={
-                <Button
-                  size="small"
-                  data-testid="external-view-current"
-                  onClick={() => setViewState(null)}
-                >
-                  {t("externalEdit.versionView.back")}
-                </Button>
-              }
-            />
+            <ExternalRevisionNotice viewing={viewing} onBack={() => setViewState(null)} />
           )}
           {/* P0 四项（T28）：收藏 / 备注 / 重命名 / 导出原件。挂在页签上方，切页签不丢；
             `revisionId` 传当前在看的那一版，所以"看哪一版就导出哪一版"。 */}
@@ -418,7 +410,14 @@ export function ExternalResumeDetailDrawer({
                 // 原件页自己铺满（工具栏 + 灰画布），不加内边距。
                 // 在看历史版本时画那一版的文件（后端 `GET /file?revision_id=` 早就支持）。
                 children: (
-                  <ExternalOriginalPreview record={record} revisionId={viewing?.revisionId} />
+                  <div className="rf-ext-original-tab">
+                    {/* #15：先回答"这一页是哪一版"。看历史版本时不显示——提示条已经在说
+                      这件事了，两条并排会让人以为"当前版本"指的是正在看的那一版。 */}
+                    {viewing === null ? (
+                      <ExternalVersionBar record={record} onViewRevision={showRevision} />
+                    ) : null}
+                    <ExternalOriginalPreview record={record} revisionId={viewing?.revisionId} />
+                  </div>
                 ),
               },
               {

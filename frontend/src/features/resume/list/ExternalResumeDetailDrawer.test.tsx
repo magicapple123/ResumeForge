@@ -8,8 +8,10 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
+import { formatDateTime } from "../../../utils/format";
 import ExternalResumeDetailDrawer from "./ExternalResumeDetailDrawer";
 
 const apiMocks = vi.hoisted(() => ({
@@ -101,15 +103,19 @@ function renderDrawer(
 ) {
   const onClose = vi.fn();
   render(
-    <AntdApp>
-      <ExternalResumeDetailDrawer
-        resumeId={resumeId}
-        initialTab={initialTab}
-        onClose={onClose}
-        onChanged={onChanged}
-        revisionId={revisionId}
-      />
-    </AntdApp>,
+    // 弹层的动作条里挂着 `ExternalResumeJobLink`（它现在用 `useNavigate` 去岗位页），
+    // 所以宿主要给一个 Router —— 和 `<AntdApp>` 一样属于**测试宿主**，不是被测行为。
+    <MemoryRouter>
+      <AntdApp>
+        <ExternalResumeDetailDrawer
+          resumeId={resumeId}
+          initialTab={initialTab}
+          onClose={onClose}
+          onChanged={onChanged}
+          revisionId={revisionId}
+        />
+      </AntdApp>
+    </MemoryRouter>,
   );
   return { onClose };
 }
@@ -192,6 +198,10 @@ describe("ExternalResumeDetailDrawer", () => {
     expect(dialog).toHaveClass("rf-ext-detail-modal");
     // 说明从"右侧大片空白里的一句"改成标题下一行（R9-4）。
     expect(screen.getByText(t("externalEdit.detail.hint"))).toBeInTheDocument();
+    // #15：这句话必须说清「原件」页显示的是**当前版本**，否则又回到"这页是最初那份"的误读。
+    expect(screen.getByText(t("externalEdit.detail.hint"))).toHaveTextContent(
+      t("externalEdit.versionBar.current"),
+    );
     // Drawer 的壳不该再出现。
     expect(document.querySelector(".ant-drawer")).toBeNull();
   });
@@ -389,5 +399,65 @@ describe("ExternalResumeDetailDrawer", () => {
     expect(await screen.findByTestId("external-doc-fallback")).toHaveTextContent(
       t("externalEdit.preview.docHint"),
     );
+  });
+
+  it("原件页版本条（#15）：改过字时标明当前版本，点一次才取历史版本并落到最初上传的那一版", async () => {
+    apiMocks.getExternalResume.mockResolvedValue({ ...RECORD, current_source: "edit" });
+    apiMocks.listExternalResumeRevisions.mockResolvedValue({
+      resume_id: 7,
+      total: 2,
+      items: [
+        {
+          id: 6,
+          file_id: 22,
+          text_chars: 20,
+          has_text: true,
+          source: "edit",
+          created_at: "2026-11-10T11:00:00",
+          current: true,
+        },
+        {
+          id: 5,
+          file_id: 21,
+          text_chars: 12,
+          has_text: true,
+          source: "upload",
+          created_at: "2026-11-10T10:00:00",
+          current: false,
+        },
+      ],
+    });
+    renderDrawer(7);
+
+    expect(await screen.findByTestId("external-version-label")).toHaveTextContent(
+      t("externalEdit.versionBar.currentEdited"),
+    );
+    // 懒加载：没进「历史版本」页签，就不该为版本条多打一次请求。
+    expect(apiMocks.listExternalResumeRevisions).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("external-version-view-uploaded"));
+
+    // 提示条同时带来源与时刻（#15），原件地址也切到那一版。
+    expect(await screen.findByTestId("external-viewing-revision")).toHaveTextContent(
+      t("externalEdit.versionView.noticeWithSource", {
+        source: t("externalEdit.revisions.source.upload"),
+        time: formatDateTime("2026-11-10T10:00:00"),
+      }),
+    );
+    expect(
+      screen.getByRole("link", { name: new RegExp(t("resumesPage.external.openInNewWindow")) }),
+    ).toHaveAttribute("href", "/api/external-resumes/7/file?revision_id=5");
+    // 看历史版本时版本条收起：两条并排会让人以为"当前版本"指的是正在看的那一版。
+    expect(screen.queryByTestId("external-version-bar")).toBeNull();
+  });
+
+  it("原件页版本条：当前就是最初上传那一版时，不给「查看最初上传的版本」", async () => {
+    apiMocks.getExternalResume.mockResolvedValue({ ...RECORD, current_source: "upload" });
+    renderDrawer(7);
+
+    expect(await screen.findByTestId("external-version-label")).toHaveTextContent(
+      t("externalEdit.versionBar.uploaded"),
+    );
+    expect(screen.queryByTestId("external-version-view-uploaded")).toBeNull();
   });
 });
