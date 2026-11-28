@@ -6,6 +6,11 @@
 - evidence 快照形状校验（存活校验归 #47）：坏形状 422，合法去重入库。
 """
 
+from datetime import datetime, timedelta
+
+from app.models.knowledge_entry import KnowledgeEntry
+from app.services.knowledge_briefing import quiz_cards
+
 VALID = {
     "title": "通用条目",
     "category": "其他",
@@ -99,6 +104,36 @@ def test_card_fields_persist_on_create_and_update(client):
     assert body["question"] == "新题干"
     assert body["template"] == "project"
     assert body["evidence"] == []
+
+
+def test_quiz_cards_non_shuffled_follows_updated_at_desc(db_session, client):
+    created = [_create(client, title=f"序-{i}", question=f"题 {i}") for i in range(3)]
+    # 人为拉开更新时间，避免同秒创建导致排序只落到 id 兜底。
+    base = datetime(2026, 1, 1, 12, 0, 0)
+    by_id = {
+        entry.id: entry
+        for entry in db_session.query(KnowledgeEntry).filter(
+            KnowledgeEntry.id.in_([item["id"] for item in created])
+        )
+    }
+    for index, item in enumerate(created):
+        by_id[item["id"]].updated_at = base + timedelta(minutes=index)
+    db_session.commit()
+
+    ordered = quiz_cards(db_session, shuffle=False)
+    assert [entry.id for entry in ordered] == [item["id"] for item in reversed(created)]
+
+
+def test_quiz_cards_shuffle_keeps_set_and_count(db_session, client):
+    for index in range(5):
+        _create(client, title=f"卡 {index}", question=f"题 {index}")
+
+    ordered = quiz_cards(db_session, shuffle=False)
+    shuffled = quiz_cards(db_session, shuffle=True)
+
+    # 不测随机性本身：只断言条数不变、集合相同。
+    assert len(shuffled) == len(ordered) == 5
+    assert {entry.id for entry in shuffled} == {entry.id for entry in ordered}
 
 
 def test_evidence_rejects_bad_shape(client):
