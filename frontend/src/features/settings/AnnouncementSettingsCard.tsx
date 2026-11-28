@@ -20,7 +20,7 @@
  * 顶部黄条当场消失；恢复时同一次重算把它放回来。**不依赖刷新页面**——否则这个开关
  * 看起来像"下次启动才生效"。
  */
-import { Switch, Typography } from "antd";
+import { Switch } from "antd";
 import { useState } from "react";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
@@ -29,6 +29,7 @@ import type { AnnouncementCode } from "../announcements/announcementCodes";
 import { ANNOUNCEMENT_CODES } from "../announcements/announcementCodes";
 import { isMuted, muteAnnouncement, unmuteAnnouncement } from "../announcements/announcementMute";
 import { notifyAnnouncements } from "../announcements/announcementStore";
+import UpdateOptionRow from "./UpdateOptionRow";
 
 /**
  * 开关读的那一条 code。
@@ -60,18 +61,17 @@ export default function AnnouncementReminderRow() {
   };
 
   return (
-    <label className="update-reminder-row">
-      <Switch
-        size="small"
-        checked={!muted}
-        // 读屏用户需要一个名字：`Switch` 自身的可访问名不来自旁边的 `<span>`。
-        aria-label={t("announcement.settings.title")}
-        onChange={(checked) => apply(checked)}
-      />
-      <span className="update-reminder-row__label">{t("announcement.settings.title")}</span>
-      <Typography.Text type="secondary" className="update-reminder-row__hint">
-        {t("announcement.settings.hint")}
-      </Typography.Text>
-    </label>
+    <UpdateOptionRow
+      label={t("announcement.settings.title")}
+      hint={t("announcement.settings.hint")}
+      control={
+        <Switch
+          checked={!muted}
+          // 读屏用户需要一个名字：`Switch` 自身的可访问名不来自旁边的文字。
+          aria-label={t("announcement.settings.title")}
+          onChange={(checked) => apply(checked)}
+        />
+      }
+    />
   );
 }
