@@ -283,6 +283,8 @@ export default function ResumeGroupedTable({
       enterSelecting,
       // 右键「批量选择」= 进多选 + 把这一行勾上（R3 的验收口径）。
       selectResume: (id: number) => selectPage([id], true),
+      // 多版本组行「批量选择」= 进多选 + 勾上整组全部版本（L-10-C）。
+      selectGroup: (ids: number[]) => selectPage(ids, true),
       openJob: (jobId: number) => navigate(`/jobs?job_id=${jobId}`),
     }),
     [deps, toast, enterSelecting, selectPage, navigate],

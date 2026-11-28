@@ -335,7 +335,6 @@ export default function ResumesPage() {
         summary={batchSummary}
         selectAllLoading={selectAllPagesLoading}
         exporting={batchActions.exporting}
-        onEnter={batch.enterSelecting}
         onSelectAll={() => {
           // CR-33：折叠视图里的「全选所有简历」会选中看不见的版本，且它是唯一一个
           // 可能被误解为"对整组操作"的入口——明确拒绝，并告诉用户怎么继续。

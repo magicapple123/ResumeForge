@@ -217,7 +217,7 @@ afterEach(() => {
 });
 
 describe("ResumeGroupedTable 多版本组行右键", () => {
-  it("出现组级菜单：展开 / 去岗位广场 / 复制，且不含删除与批量选择", async () => {
+  it("出现组级菜单：展开 / 批量选择 / 去岗位广场 / 复制；删除仍是组级禁区", async () => {
     const { container } = renderTable();
     const group = stackedGroups().find((item) => item.versionCount > 1);
     if (!group) throw new Error("fixture must contain a stacked group");
@@ -231,9 +231,9 @@ describe("ResumeGroupedTable 多版本组行右键", () => {
     ).toBeInTheDocument();
     expect(within(menu).getByText(t("resumesPage.list.group.openJob"))).toBeInTheDocument();
     expect(within(menu).getByText(t("resumes.copy.job"))).toBeInTheDocument();
-    // CR-33：组级禁区——删除与批量选择都不能出现。
+    // L-10-C：多版本组行也给「批量选择」（勾整组）；删除仍是组级禁区。
+    expect(within(menu).getByText(t("common.action.batchSelect"))).toBeInTheDocument();
     expect(within(menu).queryByText(t("common.action.delete"))).toBeNull();
-    expect(within(menu).queryByText(t("common.action.batchSelect"))).toBeNull();
   });
 });
 

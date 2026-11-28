@@ -249,3 +249,43 @@ describe("ResumeGroupedTable 版本行入口（R3 / R25）", () => {
     expect(onNavigate).toHaveBeenCalledWith("/jobs?job_id=7");
   });
 });
+
+describe("ResumeGroupedTable 组行批量选择（L-10-C）", () => {
+  function rowOf(container: HTMLElement, rowKey: string): HTMLElement {
+    const row = container.querySelector<HTMLElement>(`tbody tr[data-row-key="${rowKey}"]`);
+    if (!row) throw new Error(`row not found: ${rowKey}`);
+    return row;
+  }
+
+  it("右键组行「批量选择」进入多选并勾上整组全部版本", async () => {
+    const { container } = render(<Harness />);
+    fireEvent.contextMenu(rowOf(container, "job:7"));
+    const menu = await waitFor(() => {
+      const menus = document.querySelectorAll<HTMLElement>(".ant-dropdown");
+      const found = menus[menus.length - 1];
+      if (!found) throw new Error("context menu did not open");
+      return found;
+    });
+
+    fireEvent.click(within(menu).getByText(t("common.action.batchSelect")));
+
+    // 岗位 7 有 2 个版本：整组勾选进来 2 份，组行勾选框为选中态。
+    await waitFor(() => expect(selectedCount()).toBe(2));
+    expect((rowCheckbox(container, "job:7") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("行尾「⋯」与右键共用同一份动作：⋯ 菜单同样有「批量选择」", async () => {
+    const { container } = render(<Harness />);
+    const more = rowOf(container, "job:7").querySelector(".row-actions-more");
+    if (!more) throw new Error("more button not found");
+    fireEvent.click(more);
+    const menu = await waitFor(() => {
+      const menus = document.querySelectorAll<HTMLElement>(".ant-dropdown");
+      const found = menus[menus.length - 1];
+      if (!found) throw new Error("dropdown did not open");
+      return found;
+    });
+
+    expect(within(menu).getByText(t("common.action.batchSelect"))).toBeInTheDocument();
+  });
+});

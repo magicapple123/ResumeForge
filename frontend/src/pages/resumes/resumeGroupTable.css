@@ -15,7 +15,7 @@
  * 版本行每一格的 `padding-inline`（`resumeVersions.css`）读的是同一个 `--rf-group-cell-pad-x`。
  * 列宽常量随之内边距同步 +8（`resumeGroupLayout.ts`），内容盒宽度保持不变。
  */
-/* 批量栏常驻槽位（#6）：高度钉成 40px，空闲/选择两态切换时表格不会上下抽动。
+/* 批量栏槽位（L-10-A）：只在选择态渲染（空闲态整条返回 null）。
    #17 保留这个类名，截图脚本与旧度量仍按它取槽高。 */
 .resume-batch-slot {
   min-height: 40px;
@@ -80,7 +80,7 @@
  * `brandTint`（`theme/appTheme.ts` 的 `rowSelectedBg`）——两者几乎同色，于是每个多版本
  * 岗位都像被选中了。现在：
  * - 分区标题：白底 + 上分隔线，靠**结构**分区，不靠底色；
- * - 选满的行：`brandTint` 底 + 品牌色左竖条（antd 自己给的 `ant-table-row-selected`）；
+ * - 选满的行：`brandTint` 底（L-10-B 去掉了原来的品牌色左竖条，只留底色）；
  * - 半选的行：只有勾选框的半选态，**不加底色**。 */
 .resume-group-table .ant-table-tbody > tr.rf-group-row > td,
 .resume-group-table .ant-table-tbody > tr.rf-group-single > td {
@@ -109,13 +109,9 @@
   background: var(--rf-fill-quaternary);
 }
 
-/* 选满的行：底色 + 左侧品牌竖条（只此一处给底色）。 */
+/* 选满的行：只留 brand-tint 底色（L-10-B：原先的左侧品牌竖条已去掉）。 */
 .resume-group-table .ant-table-tbody > tr.ant-table-row-selected > td {
   background: var(--rf-brand-tint);
-}
-
-.resume-group-table .ant-table-tbody > tr.ant-table-row-selected > td:first-child {
-  box-shadow: inset 3px 0 0 var(--rf-brand);
 }
 
 .resume-group-table .ant-table-tbody > tr.ant-table-row-selected:hover > td {
