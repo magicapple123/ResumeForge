@@ -127,6 +127,13 @@ const externalEdit = {
   "externalEdit.revisions.restoreRequest": "恢复…",
   "externalEdit.revisions.restoreFailed": "恢复失败",
   "externalEdit.revisions.restored": "已恢复到这个版本的内容（写成了一条新版本，历史不会被删除）",
+  "externalEdit.revisions.restoreInitial": "恢复初版",
+  "externalEdit.revisions.restoreInitialCurrent": "当前就是最初上传的版本",
+  "externalEdit.revisions.restoreInitialMissing": "最初上传的版本已不在历史里",
+  "externalEdit.revisions.restoreInitialConfirmTitle": "恢复初版？",
+  "externalEdit.revisions.restoreInitialConfirmBody":
+    "会用最初上传的文件再存一条新版本，当前版本切换为这一版；历史不会消失，之后仍可回到刚才那一版。",
+  "externalEdit.revisions.restoreInitialOk": "恢复初版",
   "externalEdit.revisions.source.upload": "上传",
   "externalEdit.revisions.source.edit": "编辑",
   "externalEdit.revisions.source.restore": "恢复",

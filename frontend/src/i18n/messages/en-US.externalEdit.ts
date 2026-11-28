@@ -125,6 +125,14 @@ const externalEdit = {
   "externalEdit.revisions.restoreFailed": "Restore failed",
   "externalEdit.revisions.restored":
     "This version has been restored as a new version. Older versions are never deleted.",
+  "externalEdit.revisions.restoreInitial": "Restore original",
+  "externalEdit.revisions.restoreInitialCurrent": "This is the originally uploaded version",
+  "externalEdit.revisions.restoreInitialMissing":
+    "The originally uploaded version is no longer in history",
+  "externalEdit.revisions.restoreInitialConfirmTitle": "Restore the original?",
+  "externalEdit.revisions.restoreInitialConfirmBody":
+    "The originally uploaded file will be saved as a new version and become the current one. History stays intact; you can go back to this version later.",
+  "externalEdit.revisions.restoreInitialOk": "Restore original",
   "externalEdit.revisions.source.upload": "Upload",
   "externalEdit.revisions.source.edit": "Edit",
   "externalEdit.revisions.source.restore": "Restore",

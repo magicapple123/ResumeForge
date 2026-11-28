@@ -33,6 +33,7 @@ import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { formatBytes, formatDateTime } from "../../../utils/format";
 import { groupRevisionsByDate, foldUnchangedRuns } from "./revisionGroups";
+import { pickFirstUploaded } from "./revisionLabels";
 import { RevisionRow } from "./RevisionRow";
 import "./externalPreview.css";
 import "./externalRevisionDiff.css";
@@ -211,6 +212,36 @@ export function ExternalResumeRevisions({
   const groups = groupRevisionsByDate(history);
   const deletableCount = revisions.items.filter((item) => item.deletable !== false).length;
 
+  /**
+   * 「恢复初版」目标：复用 `pickFirstUploaded` 从尾部找 `source=upload`，
+   * 不按 `created_at` 取最早一条；最初那份被清理（回落到最早可用版）时按钮禁用。
+   */
+  const initialPick = pickFirstUploaded(revisions.items);
+  const initialRevision = initialPick.revision;
+  const initialMissing = initialRevision === null || initialPick.fellBack;
+  const initialIsCurrent =
+    initialRevision !== null && initialRevision.file_id === record.file_id;
+  const initialDisabled =
+    initialMissing || initialIsCurrent || restoringId !== null || cleaning;
+  const initialTitle = initialMissing
+    ? t("externalEdit.revisions.restoreInitialMissing")
+    : initialIsCurrent
+      ? t("externalEdit.revisions.restoreInitialCurrent")
+      : undefined;
+
+  const confirmRestoreInitial = () => {
+    if (!initialRevision || initialPick.fellBack) return;
+    modal.confirm({
+      title: t("externalEdit.revisions.restoreInitialConfirmTitle"),
+      content: t("externalEdit.revisions.restoreInitialConfirmBody"),
+      okText: t("externalEdit.revisions.restoreInitialOk"),
+      cancelText: t("externalEdit.revisions.confirmCancel"),
+      onOk: async () => {
+        await restore(initialRevision);
+      },
+    });
+  };
+
   /** 清理模式下不折叠：每个旧版都要能单独勾选，折叠行会把可勾选项藏起来。 */
   const runsFor = (items: ExternalResumeRevision[]) =>
     cleanupMode
@@ -291,11 +322,23 @@ export function ExternalResumeRevisions({
               {t("externalEdit.revisions.cleanupOk")}
             </Button>
           </Space>
-        ) : deletableCount > 0 ? (
-          <Button onClick={enterCleanup} data-testid="external-cleanup-enter">
-            {t("externalEdit.revisions.cleanup")}
-          </Button>
-        ) : null}
+        ) : (
+          <Space size={8}>
+            <Button
+              data-testid="external-restore-initial"
+              disabled={initialDisabled}
+              title={initialTitle}
+              onClick={confirmRestoreInitial}
+            >
+              {t("externalEdit.revisions.restoreInitial")}
+            </Button>
+            {deletableCount > 0 ? (
+              <Button onClick={enterCleanup} data-testid="external-cleanup-enter">
+                {t("externalEdit.revisions.cleanup")}
+              </Button>
+            ) : null}
+          </Space>
+        )}
       </div>
 
       {/* 当前版本：独立卡片，不混在历史列表里。 */}
