@@ -221,6 +221,9 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             session_used_writes=False,
             relaxed=relaxed_now,
         )
+        # L-15b：被字符预算挡下的 MCP 工具数；只在 >0 时随用量回传，旧客户端/旧断言
+        # 不多出一个 0 字段。面板在 tools 桶旁据此如实提示。
+        mcp_omitted_tools = int(mcp_dispatch.mcp_tool_report(run.factory)["omitted"])
         # #6：本轮上下文用量（估算）。`messages` 与 `tools` 都定下来了才计量——
         # 每轮算一次，绝不在每个 delta 里重算（工具 schema 是最大的静态块）。
         context_usage = turn_usage(
@@ -232,6 +235,8 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             window_tokens=window_tokens,
             usage_actual=run.budget.last_prompt_tokens,
         )
+        if mcp_omitted_tools > 0:
+            context_usage["mcp_omitted_tools"] = mcp_omitted_tools
         messages, compaction_flags, context_usage = await compact_turn_context(
             messages,
             usage=context_usage,

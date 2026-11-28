@@ -192,20 +192,30 @@ export default function ContextUsagePopover({
             />
           </div>
           <ul className="assistant-context-usage-legend">
-            {visibleBuckets.map((bucket) => (
-              <li key={bucket.key} className="assistant-context-usage-legend-row">
-                <span
-                  className={`assistant-context-usage-dot assistant-context-usage-seg-${bucketColor(bucket.key)}`}
-                  aria-hidden="true"
-                />
-                <span className="assistant-context-usage-legend-name">
-                  {t(BUCKET_LABEL_KEYS[bucket.key] ?? "contextUsage.bucket.system")}
-                </span>
-                <span className="assistant-context-usage-legend-percent">
-                  {formatPercent(bucket.percent)}
-                </span>
-              </li>
-            ))}
+            {visibleBuckets.map((bucket) => {
+              const mcpOmitted = bucket.key === "tools" ? (usage?.mcp_omitted_tools ?? 0) : 0;
+              return (
+                <li key={bucket.key} className="assistant-context-usage-legend-row">
+                  <span
+                    className={`assistant-context-usage-dot assistant-context-usage-seg-${bucketColor(bucket.key)}`}
+                    aria-hidden="true"
+                  />
+                  <span className="assistant-context-usage-legend-name-cell">
+                    <span className="assistant-context-usage-legend-name">
+                      {t(BUCKET_LABEL_KEYS[bucket.key] ?? "contextUsage.bucket.system")}
+                    </span>
+                    {mcpOmitted > 0 ? (
+                      <span className="assistant-context-usage-legend-hint">
+                        {t("assistantTools.mcpOmitted", { count: mcpOmitted })}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="assistant-context-usage-legend-percent">
+                    {formatPercent(bucket.percent)}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
           {/* 说明行只在"读数不全"时出现：它为被藏起来的行提供解释。 */}
           {empty ? (

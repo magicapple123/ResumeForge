@@ -271,6 +271,14 @@ def _definitions_from(source: Any) -> list[dict[str, Any]]:
         return tool_definitions(db)
 
 
+def mcp_tool_report(source: Any) -> dict[str, Any]:
+    """预算报告，``source`` 口径与 :func:`merge_into` 一致（Session 或会话工厂，L-15b）。"""
+    if isinstance(source, Session):
+        return tool_definition_report(source)
+    with source() as db:
+        return tool_definition_report(db)
+
+
 def merge_into(source: Any, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """把 MCP 工具声明并进本轮工具清单（助手每轮组装 tools 之后调用）。
 
@@ -373,6 +381,7 @@ __all__ = [
     "UNTRUSTED_NOTICE",
     "call_tool",
     "is_mcp_tool",
+    "mcp_tool_report",
     "merge_into",
     "run_mcp_tool_call",
     "tool_definition_report",

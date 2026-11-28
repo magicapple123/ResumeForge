@@ -448,3 +448,48 @@ def test_mcp_schema_budget_omits_oversized_tools_and_warns(db_session, caplog):
     assert any("demo" in item.message for item in caplog.records)
     # 下发的仍是 MCP 声明，没有并进内置工具清单。
     assert all(name.startswith("mcp__") for name in _names(definitions))
+
+
+def test_stream_usage_carries_mcp_omitted_count(client, db_session, monkeypatch, caplog):
+    """超预算的 MCP 工具：声明 ≤12,000，被丢数量随 context_usage 回传，warning 留痕（L-15b）。"""
+    from test_assistant import _configure_llm, _create_conversation, _events, _successful_provider
+
+    big_schema = {
+        "type": "object",
+        "properties": {"blob": {"type": "string", "description": "说明" * 200}},
+    }
+    payloads = [
+        {
+            "name": f"get_tool_{i}",
+            "description": "x",
+            "input_schema": big_schema,
+            "read_only": True,
+        }
+        for i in range(100)
+    ]
+    with serve() as (url, _recorder):
+        server = registry.create_server(db_session, _http_draft(url))
+        server.allowed_tools_json = json.dumps(payloads, ensure_ascii=False)
+        db_session.commit()
+
+        _configure_llm(client)
+        _successful_provider(monkeypatch)
+        conversation = _create_conversation(client)
+        with caplog.at_level(logging.WARNING, logger="app.services.mcp.dispatch"):
+            sent = client.post(
+                f"/api/assistant/conversations/{conversation['id']}/messages",
+                json={"content": "你好"},
+            )
+        report = dispatch.tool_definition_report(db_session)
+        definitions = dispatch.tool_definitions(db_session)
+
+    dumped = json.dumps(definitions, ensure_ascii=False, separators=(",", ":"))
+    assert len(dumped) <= dispatch.MCP_TOOL_CHAR_BUDGET
+    usage_events = [event["usage"] for event in _events(sent) if event["type"] == "context_usage"]
+    assert usage_events
+    # 回传的数量必须等于报告里被预算挡下的工具数。
+    assert usage_events[0]["mcp_omitted_tools"] == report["omitted"]
+    assert report["omitted"] > 0
+    # 被挡工具不静默丢：warning 带服务器名与数量，不含 schema / 参数。
+    assert any("demo" in item.message for item in caplog.records)
+    assert any(str(report["omitted"]) in item.message for item in caplog.records)

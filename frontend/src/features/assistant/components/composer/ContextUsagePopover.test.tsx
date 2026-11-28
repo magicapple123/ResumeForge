@@ -137,6 +137,21 @@ describe("口径与结构", () => {
     expect(rows[0]).toHaveTextContent(formatPercent(12));
   });
 
+  it("tools 桶旁提示被预算挡下的 MCP 工具数；为 0 / 缺省时不显示", () => {
+    const { unmount } = renderPopover({ ...USAGE, mcp_omitted_tools: 3 });
+    const hint = screen.getByText(t("assistantTools.mcpOmitted", { count: 3 }));
+    expect(hint).toBeInTheDocument();
+    // 提示只挂在 tools 那一行，其余四行不带副文本。
+    const toolsRow = [...legendRows()].find((row) =>
+      row.textContent?.includes(t("contextUsage.bucket.tools")),
+    );
+    expect(toolsRow).toContainElement(hint);
+    unmount();
+
+    renderPopover(USAGE);
+    expect(screen.queryByText(t("assistantTools.mcpOmitted", { count: 3 }))).toBeNull();
+  });
+
   it("头部大号占比与「已使用 x / y」用的是同一份数值", () => {
     renderPopover(USAGE);
     expect(screen.getByText(formatPercent(25.5))).toBeInTheDocument();

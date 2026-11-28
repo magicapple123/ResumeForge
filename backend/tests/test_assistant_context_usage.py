@@ -122,6 +122,17 @@ def test_bucket_text_builders_split_by_construction():
     assert connectors_text("", [], None) == ""
 
 
+def test_context_usage_out_carries_mcp_omitted_count():
+    """L-15b：被预算挡下的 MCP 工具数随用量载荷透传；旧消息缺省为 0。"""
+    from app.schemas.assistant import ContextUsageOut
+
+    assert ContextUsageOut.model_validate({"buckets": []}).mcp_omitted_tools == 0
+    assert (
+        ContextUsageOut.model_validate({"buckets": [], "mcp_omitted_tools": 4}).mcp_omitted_tools
+        == 4
+    )
+
+
 def test_context_usage_endpoint_returns_stored_usage(client, monkeypatch):
     """有落库的用量：原样返回（五桶齐全、窗口来自当前配置、partial 为假）。"""
     _configure_llm_with_window(client)
@@ -190,6 +201,8 @@ def test_stream_emits_context_usage_event(client, monkeypatch):
     events = _events(sent)
     usage_events = [event for event in events if event["type"] == "context_usage"]
     assert len(usage_events) == 1
+    # L-15b：没有被预算挡下的 MCP 工具时，不多出这个 0 字段。
+    assert "mcp_omitted_tools" not in usage_events[0]["usage"]
     assert [bucket["key"] for bucket in usage_events[0]["usage"]["buckets"]] == list(BUCKET_KEYS)
     assert usage_events[0]["usage"]["window"] == WINDOW
     # 事件在正文之前下发（第一轮拼装完就发），前端因此能立刻显示。

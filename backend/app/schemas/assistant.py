@@ -481,5 +481,7 @@ class ContextUsageOut(BaseModel):
     # true = 旧消息没有落过用量，这里只有 system / conversation 两桶是估算出来的。
     partial: bool = False
     usage_actual: int | None = None
+    # L-15b：本轮被 MCP 工具声明字符预算挡下、未下发给模型的工具数；0 = 没有被挡。
+    mcp_omitted_tools: int = 0
     # 压缩状态（#10）：null = 这个会话从来没压缩过。
     compaction: ContextCompactionStateOut | None = None
