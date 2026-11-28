@@ -159,6 +159,56 @@ export function currentStepIndex(task: AgentTask): number | null {
   return step ? step.step_index : null;
 }
 
+/**
+ * 终态编排产物（L-02c）：最后一步带着结构化 `output_ref` 的任务才算"有产物"。
+ *
+ * 早期任务 / 失败取消的卡 `output_ref` 为 null 或空对象，不应当成可打开的产物列进任务条；
+ * 只读最后一步——分支步骤的中间 preview 不算交付物。
+ */
+export function taskArtifactRef(task: AgentTask): Record<string, unknown> | null {
+  const last = task.steps[task.steps.length - 1];
+  const raw = last?.output_ref;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  return Object.keys(record).length > 0 ? record : null;
+}
+
+/** 编排产物的落点：知识库 / 复盘历史 / 报告面板。未知 kind 不给落点链接。 */
+export type TaskLandingKind = "knowledge" | "review" | "panel";
+
+export interface TaskLanding {
+  kind: TaskLandingKind;
+  /** 落点链接；`panel_review` 的产物就在行内报告卡，没有跨页链接。 */
+  href: string | null;
+}
+
+const TASK_KIND_COMPANY_RESEARCH = "company_research";
+const TASK_KIND_INTERVIEW_REVIEW = "interview_review";
+const TASK_KIND_PANEL_REVIEW = "panel_review";
+
+/** 按 `params.kind` 判定产物落点；没有产物或未知 kind 返回 `null`。 */
+export function taskLanding(task: AgentTask): TaskLanding | null {
+  const ref = taskArtifactRef(task);
+  if (!ref) return null;
+  const kind = String(task.params?.kind ?? "").trim();
+  if (kind === TASK_KIND_COMPANY_RESEARCH) {
+    const company = String(ref.company ?? "").trim();
+    return {
+      kind: "knowledge",
+      href: company
+        ? `/knowledge?company=${encodeURIComponent(company)}`
+        : "/knowledge",
+    };
+  }
+  if (kind === TASK_KIND_INTERVIEW_REVIEW) {
+    return { kind: "review", href: "/interview" };
+  }
+  if (kind === TASK_KIND_PANEL_REVIEW) {
+    return { kind: "panel", href: null };
+  }
+  return null;
+}
+
 export function groupTasks(tasks: AgentTask[]): Record<AgentTaskBucket, AgentTask[]> {
   const grouped: Record<AgentTaskBucket, AgentTask[]> = {
     active: [],

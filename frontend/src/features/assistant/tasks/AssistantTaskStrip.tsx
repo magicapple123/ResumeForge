@@ -13,7 +13,7 @@ import { useState } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import AgentTaskPanel from "./AgentTaskPanel";
-import { bucketOf, visibleCardTasks } from "./agentTaskView";
+import { bucketOf, taskArtifactRef, visibleCardTasks } from "./agentTaskView";
 import { useAgentTasks } from "./useAgentTasks";
 
 /** 与后端 task_tools.ASSISTANT_TASK_SOURCE 逐字一致。 */
@@ -28,12 +28,13 @@ export default function AssistantTaskStrip({ enabled = true }: { enabled?: boole
   );
   if (!enabled) return null;
   // 没有进行中/待确认的助手任务时整条不渲染：完成的卡在首页任务区看，助手页保持干净。
-  // 例外是 #27 的会诊报告：它是只读产物，完成后仍要能被用户打开；只保留最近 3 条。
+  // 例外是带产物的终态任务（会诊报告 / 调研简报 / 面试复盘）：只读产物完成后仍要能被
+  // 用户打开；只保留最近 3 条。
   const activeTasks = assistantTasks.filter((task) => bucketOf(task.status) !== "finished");
-  const panelReports = assistantTasks
-    .filter((task) => task.params?.kind === "panel_review" && bucketOf(task.status) === "finished")
+  const finishedArtifacts = assistantTasks
+    .filter((task) => bucketOf(task.status) === "finished" && taskArtifactRef(task) !== null)
     .slice(0, 3);
-  const shownTasks = [...activeTasks, ...panelReports];
+  const shownTasks = [...activeTasks, ...finishedArtifacts];
   if (shownTasks.length === 0) return null;
 
   return (
@@ -62,7 +63,7 @@ export default function AssistantTaskStrip({ enabled = true }: { enabled?: boole
             tasks={shownTasks}
             error={error}
             activeLimit={3}
-            finishedPreviewLimit={panelReports.length > 0 ? 3 : 0}
+            finishedPreviewLimit={finishedArtifacts.length > 0 ? 3 : 0}
             onStart={(id) => void start(id)}
             onResume={(id) => void resume(id)}
             onCancel={(id) => void cancel(id)}
