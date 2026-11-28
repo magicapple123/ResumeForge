@@ -73,6 +73,15 @@ def edit(client, resume_id: int, block_id: str, text: str, **extra) -> dict:
     return response.json()
 
 
+def measure(client, resume_id: int, block_id: str, text: str) -> dict:
+    response = client.post(
+        f"/api/external-resumes/{resume_id}/blocks/{block_id}/measure",
+        json={"text": text},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 def file_text(client, resume_id: int, revision_id: int | None = None) -> str:
     params = {"revision_id": revision_id} if revision_id is not None else None
     response = client.get(f"/api/external-resumes/{resume_id}/file", params=params)
@@ -119,6 +128,29 @@ def test_edit_pdf_removes_old_text_and_saves_new_version(client):
     text = file_text(client, body["id"])
     assert "新标题文字" in text
     assert "旧标题" not in text, "旧文字还在文本层：ATS / 复制 / 搜索都会读到它"
+
+
+def test_measure_pdf_block_does_not_write_a_version(client):
+    """#11 保存前预算必须只读：不建版本、不换 file_id，但结论与保存共用。"""
+    data = build_pdf(
+        [
+            *(("一二三四五六七八", 12, baseline) for baseline in (780, 766, 752, 738)),
+            ("下方正文内容", 10, 714),
+        ]
+    )
+    body = upload(client, "resume.pdf", data, "application/pdf")
+    blocks = client.get(f"/api/external-resumes/{body['id']}/blocks").json()["blocks"]
+    target = next(block for block in blocks if block["text"].startswith("一二三四"))
+    revisions_before = client.get(f"/api/external-resumes/{body['id']}/revisions").json()
+
+    budget = measure(client, body["id"], target["block_id"], "一二三四五六七八" * 5)
+
+    assert budget["lines"] == 5
+    assert budget["delta_pt"] <= budget["available_pt"] + 0.01
+    assert budget["scale"] < 1.0
+    revisions_after = client.get(f"/api/external-resumes/{body['id']}/revisions").json()
+    assert revisions_after["total"] == revisions_before["total"], "预算偷偷写了一个版本"
+    assert revisions_after["items"][0]["file_id"] == revisions_before["items"][0]["file_id"]
 
 
 def test_edit_pdf_keeps_the_neighbours_text(client):
@@ -252,7 +284,9 @@ def test_revision_text_endpoint_returns_that_versions_text(client):
     payload = response.json()
     assert payload["revision_id"] == upload_revision["id"]
     assert "原始标题" in payload["text"]
-    assert "改后标题" not in payload["text"], "历史版本的正文必须来自那一版的文件，不能拿当前正文冒充"
+    assert "改后标题" not in payload["text"], (
+        "历史版本的正文必须来自那一版的文件，不能拿当前正文冒充"
+    )
     # `has_text` 是**落库时**那个数（版本行上就是这么写的），不在这里重算：
     # 小样张（整页不足 30 字）在上传时会被"扫描页"口径判成无文字层，正文却是能读出来的。
     assert payload["has_text"] == upload_revision["has_text"]
@@ -313,9 +347,7 @@ def test_identical_text_is_rejected(client):
     assert "没有需要保存的修改" in response.json()["detail"]
 
 
-def test_edit_zero_text_result_is_rejected_without_new_revision(
-    client, monkeypatch, db_session
-):
+def test_edit_zero_text_result_is_rejected_without_new_revision(client, monkeypatch, db_session):
     """#17 防御：旧版本有正文、新产物提取为空 → 422；不写新版本，原记录与历史不变。
 
     根因（提取链路在某类文件上返回空）标记 BLOCKED，本用例只守"拦截兜底"这一层。

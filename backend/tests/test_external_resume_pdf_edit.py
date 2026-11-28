@@ -16,7 +16,7 @@ import io
 
 import pypdfium2 as pdfium
 import pytest
-from app.services.external_resume_pdf import analyse, replace_block
+from app.services.external_resume_pdf import analyse, measure_block, replace_block
 from app.services.external_resume_pdf_scan import (
     CODE_NO_TEXT,
     PdfEditError,
@@ -259,6 +259,72 @@ def test_shift_keeps_the_text_layer_in_one_piece():
     assert text in after, "目标行被拆开或丢了"
 
 
+def _build_pdf_at(blocks: list[tuple[str, float, float, float]]) -> bytes:
+    """按 ``(文字, 字号, 基线 y, x)`` 造一份单页 PDF（用于横向不交叠的用例）。"""
+    pdf = FPDF(unit="pt", format=(595, 842))
+    pdf.add_font(_FONT, "", str(system_font_path()))
+    pdf.set_auto_page_break(auto=False)
+    pdf.add_page()
+    for text, size, baseline, x in blocks:
+        pdf.set_font(_FONT, size=size)
+        pdf.text(x, 842 - baseline, text)
+    return bytes(pdf.output())
+
+
+def _four_line_title() -> list[tuple[str, float, float]]:
+    return [("一二三四五六七八", 12, baseline) for baseline in (780, 766, 752, 738)]
+
+
+def test_vertical_scale_makes_one_more_line_fit_between_two_blocks():
+    """#11：4 行→5 行 时先缩字号找档位，而不是一上来就报溢出。"""
+    data = build_pdf([*_four_line_title(), ("下方正文内容", 10, 714)])
+    document = analyse(data)
+    target = next(block for block in document.blocks if block.text.startswith("一二三四"))
+    new_text = "一二三四五六七八" * 4 + "九"
+
+    budget = measure_block(data, target.block_id, new_text)
+    assert budget.lines == 5
+    assert budget.overflow is False
+    assert budget.delta_pt <= budget.available_pt + 0.01
+    assert 0.85 <= budget.scale < 1.0, "5 行放得下必须通过缩字号，而不是硬压"
+
+    outcome = replace_block(data, target.block_id, new_text)
+    assert outcome.lines_after == 5
+    assert outcome.scaled is True
+    assert outcome.overflow is False
+    assert outcome.scale < 1.0
+
+
+def test_vertical_scale_falls_back_to_original_when_even_85_percent_does_not_fit():
+    """#11：所有档位都放不下时回到 1.0 并如实报溢出，不能拿 0.85 硬缩成又小又溢出。"""
+    data = build_pdf([*(("一二三四五六七八", 12, baseline) for baseline in (60, 46, 32, 18))])
+    document = analyse(data)
+    target = next(block for block in document.blocks if block.text.startswith("一二三四"))
+    new_text = "一二三四五六七八" * 5
+
+    budget = measure_block(data, target.block_id, new_text)
+    assert budget.overflow is True
+    assert budget.scale == 1.0
+    assert budget.delta_pt > budget.available_pt
+
+    outcome = replace_block(data, target.block_id, new_text)
+    assert outcome.overflow is True
+    assert outcome.scaled is False
+
+
+def test_available_space_ignores_blocks_that_do_not_overlap_horizontally():
+    """#11：只有横向交叠的块才算"下方内容"，右边另一栏不能把可用空间压成 0。"""
+    data = _build_pdf_at([("短标题", 18, 780, 50), ("右边一栏", 10, 700, 300)])
+    document = analyse(data)
+    target = next(block for block in document.blocks if "短标题" in block.text)
+    long_text = "这是一个被写得很长的标题用来验证块内回流与溢出提示"
+
+    budget = measure_block(data, target.block_id, long_text)
+    assert budget.overflow is False
+    assert budget.scale == 1.0
+    assert budget.available_pt > 300, "右边不交叠的块被误当成下方内容"
+
+
 def _single_char_pdf(count: int) -> bytes:
     """造一份"每行一个字"的坏版面（文本层被打散的形态）。"""
     pdf = FPDF(unit="pt", format=(595, 842))
@@ -289,6 +355,8 @@ def test_geometry_guard_refuses_a_shift_that_shatters_the_text_layer(monkeypatch
 
     monkeypatch.setattr(pdf_module, "_verify", lambda *args, **kwargs: damaged)
     with pytest.raises(PdfEditError) as caught:
-        replace_block(data, target.block_id, "这是一个被写得很长的标题用来验证版面守卫", shift_below=40)
+        replace_block(
+            data, target.block_id, "这是一个被写得很长的标题用来验证版面守卫", shift_below=40
+        )
     assert caught.value.code == "pdf_geometry_damaged"
     assert "已中止" in str(caught.value)

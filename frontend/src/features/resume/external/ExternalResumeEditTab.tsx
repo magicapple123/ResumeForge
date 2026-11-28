@@ -46,7 +46,6 @@ import { useLocale } from "../../../i18n/i18nContext";
 import { ExternalBlockPreview } from "./ExternalBlockPreview";
 import { ExternalResumeEditor } from "./ExternalResumeEditor";
 import { ExternalResumeEditorPanel } from "./ExternalResumeEditorPanel";
-import type { ExternalResumeEditOutcome } from "./ExternalResumeEditorPanel";
 import { matchBlockByFragment } from "./blockGeometry";
 import "./externalPreview.css";
 import "./externalEditLayout.css";
@@ -73,10 +72,11 @@ export interface ExternalResumeEditTabProps {
   viewingRevision?: number;
 }
 
-/** 成功条里的那点信息：第几版（拿不到时留空）+ 当前总字数。 */
+/** 成功条里的那点信息：第几版（拿不到时留空）+ 当前总字数 + 这次顺带发生了什么。 */
 interface ApplySuccess {
   version: number | null;
   chars: number;
+  warnings: string[];
 }
 
 /** 加载失败要分三种：不支持（422）、原件文件没了（404）、临时读不到（其它状态 / 网络）。 */
@@ -126,11 +126,9 @@ export function ExternalResumeEditTab({
   useLocale();
   const [blocks, setBlocks] = useState<ExternalResumeBlocks | null>(null);
   const [failure, setFailure] = useState<LoadFailure | null>(null);
-  const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [applyError, setApplyError] = useState("");
-  const [outcome, setOutcome] = useState<ExternalResumeEditOutcome | null>(null);
   const [success, setSuccess] = useState<ApplySuccess | null>(null);
   /** 上一次改字**超时**（不是明确失败）：后端可能已经写成了新版本（#13）。 */
   const [timedOut, setTimedOut] = useState(false);
@@ -139,7 +137,6 @@ export function ExternalResumeEditTab({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     void getExternalResumeBlocks(resumeId)
       .then((next) => {
         if (cancelled) return;
@@ -162,9 +159,6 @@ export function ExternalResumeEditTab({
           message: error instanceof Error ? error.message : t("externalEdit.blocksFailed"),
           status: error instanceof ApiError ? error.status : undefined,
         });
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -184,7 +178,7 @@ export function ExternalResumeEditTab({
     element.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [selectedId]);
 
-  /** 应用一次改字。`shiftBelow` 只在用户点「下移下方内容」时非 0。 */
+  /** 应用一次改字。`shiftBelow` 只在用户在溢出确认里选「下移并保存」时非 0。 */
   const apply = async (block: ExternalResumeBlock, text: string, shiftBelow = 0): Promise<void> => {
     setSubmitting(true);
     setApplyError("");
@@ -195,19 +189,13 @@ export function ExternalResumeEditTab({
         text,
         shift_below: shiftBelow,
       });
-      setOutcome({
-        deltaPt: result.delta_pt,
-        overflow: result.overflow,
-        scaled: result.scaled,
-        shifted: result.shifted,
-        linesBefore: result.lines_before,
-        linesAfter: result.lines_after,
-      });
+      // 不再保留"编辑结果"态：刷新后的 `block.text` 已是新文字，缩放 / 下移的说明
+      // 改由成功条展示（`warnings`），避免历史提示跟当前输入状态混在一起（#11）。
       onRecordChange(result.resume);
       // 不在这里 bump `refreshToken`：`record.file_id` 一变就会重取 blocks（见上面的依赖）。
       // 两处都触发会多打一次 `/blocks`，而且第二次回来时选中状态已经被清过一轮。
       // 先出条（版本号未知就先不写第几版），拿到版本总数后再补上「第 N 版」。
-      setSuccess({ version: null, chars: result.resume.text_chars });
+      setSuccess({ version: null, chars: result.resume.text_chars, warnings: result.warnings });
       void listExternalResumeRevisions(resumeId)
         .then((list) => {
           setSuccess((current) =>
@@ -231,6 +219,10 @@ export function ExternalResumeEditTab({
     }
   };
 
+  // 加载态由数据本身表达：既没有块、也没有失败原因 = 第一次请求还在飞。
+  // 不在 effect 里同步 `setLoading(true)`（那会触发级联渲染，eslint 的
+  // `set-state-in-effect` 会红）；重试时旧失败原因还在，失败提示持续可见。
+  const loading = blocks === null && failure === null;
   const fileUrl = `${externalResumeFileUrl(record.id)}?v=${record.file_id}`;
 
   if (loading) return <LoadingBlock tip={t("externalEdit.blocksLoading")} />;
@@ -343,7 +335,6 @@ export function ExternalResumeEditTab({
           selectedId={selectedId}
           onSelect={(blockId) => {
             setSelectedId(blockId);
-            setOutcome(null);
             setApplyError("");
           }}
         />
@@ -378,16 +369,14 @@ export function ExternalResumeEditTab({
           <ExternalResumeEditorPanel
             // 换块 / 换版本（`file_id` 变）都要重建：初值必须是**这一版**的原文。
             key={`${selectedId ?? "none"}-${record.file_id}`}
+            resumeId={resumeId}
             block={selected}
             blockLabel={selected === null ? "" : labelOf(blocks.blocks, selected)}
+            budgetEnabled={blocks.kind === "pdf"}
             submitting={submitting}
-            outcome={outcome}
             error={applyError}
-            onApply={(text) => {
-              if (selected !== null) void apply(selected, text);
-            }}
-            onShiftBelow={(delta) => {
-              if (selected !== null) void apply(selected, selected.text, delta);
+            onApply={(text, shiftBelow = 0) => {
+              if (selected !== null) void apply(selected, text, shiftBelow);
             }}
           />
         </div>
@@ -402,6 +391,11 @@ export function ExternalResumeEditTab({
                   })}
             </Typography.Text>
             <Typography.Text type="secondary">{t("externalEdit.success.hint")}</Typography.Text>
+            {success.warnings.length > 0 ? (
+              <Typography.Text type="secondary" data-testid="external-success-warnings">
+                {success.warnings.join(" ")}
+              </Typography.Text>
+            ) : null}
             <Space size={8} wrap>
               <Button
                 size="small"

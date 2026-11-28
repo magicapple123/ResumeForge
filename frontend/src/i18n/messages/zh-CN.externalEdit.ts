@@ -63,6 +63,17 @@ const externalEdit = {
   "externalEdit.unchanged": "文字没有变化",
   "externalEdit.emptyText": "内容不能为空；要删掉这一段请用本地工具处理",
   "externalEdit.applyFailed": "这次没有改成",
+  // #11 保存前预算：输入停下 300ms 后由服务端给出三态之一。
+  "externalEdit.budget.checking": "正在算这段占多少空间…",
+  "externalEdit.budget.unknown": "暂时估不出来，仍可直接保存",
+  "externalEdit.budget.fits": "按原字号放得下",
+  "externalEdit.budget.fitsLines": "按原字号放得下 · 还可写约 {lines} 行",
+  "externalEdit.budget.scaled": "字号将缩到 {percent}% 才能放下",
+  "externalEdit.budget.overflow": "超出 {delta} pt · 保存时可下移下方内容",
+  "externalEdit.budget.confirmTitle": "这段放不下",
+  "externalEdit.budget.confirmBody": "需要下移下方内容 {delta} pt",
+  "externalEdit.budget.confirmOk": "下移并保存",
+  "externalEdit.budget.confirmCancel": "返回修改",
   // #13：超时 ≠ 失败——后端可能已经写完，只是响应没回来。
   "externalEdit.timeout.title": "这次请求超时了",
   "externalEdit.timeout.hint":
@@ -75,12 +86,6 @@ const externalEdit = {
   "externalEdit.health.restore": "去历史版本",
   "externalEdit.keepFormatHint":
     "PDF 只能覆盖式改字：字体用系统的中文字体（不是原字体），块内会按原宽度重新断行，页数与其它内容不动。",
-  "externalEdit.overflow.title": "新文字比原来高，压到了下方内容",
-  "externalEdit.overflow.body":
-    "这一段从 {before} 行变成 {after} 行，超出 {delta} pt。可以先改短一些，或把下面的内容整体下移。",
-  "externalEdit.shift.action": "下移下方内容 {delta} pt",
-  "externalEdit.scaled": "新文字超出原块宽度，已自动缩小字号。",
-  "externalEdit.shifted": "已把下方内容整体下移。",
 
   // ── 不可编辑的原因（后缀 = 后端原因码）──────────────────────
   "externalEdit.reason.pdf_block_not_found": "这一块已经不存在了，刷新后再试。",

@@ -5,7 +5,7 @@
  * 守三件事：
  * 1. 应用时带上正确的 `block_id` / `text`，并把服务端返回的 `resume` 交回外层（`file_id` 变了）；
  * 2. 应用后重新拉一次 `blocks`（几何可能变了，不能拿旧的继续画）；
- * 3. 溢出时不动任何东西，点「下移下方内容」才用 `shift_below` 再提交一次。
+ * 3. 预算溢出时先弹一次确认，确认后**一次**写入就带 `shift_below`，不再有第二次下移提交。
  *
  * 422（扫描件 / 转曲 / 加密）不走这页的逻辑，只给原因与下载引导 —— 这是"宁可拒绝"那条。
  *
@@ -14,6 +14,7 @@
  * 非 404 的临时错误才保留"重试"与"原件不受影响"。两个分支各有用例钉住文案 key。
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { App as AntdApp } from "antd";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/client";
 import type { ExternalResumeBlocks, ExternalResumeDetail } from "../../../api/externalResumes";
@@ -23,6 +24,7 @@ import { ExternalResumeEditTab } from "./ExternalResumeEditTab";
 const apiMocks = vi.hoisted(() => ({
   getExternalResumeBlocks: vi.fn(),
   editExternalResumeBlock: vi.fn(),
+  measureExternalResumeBlock: vi.fn(),
   listExternalResumeRevisions: vi.fn(),
   externalResumeFileUrl: (id: number) => `/api/external-resumes/${id}/file`,
 }));
@@ -134,21 +136,38 @@ const EDIT_RESULT = {
   warnings: [],
 };
 
-function renderTab(onRecordChange = vi.fn()) {
-  const view = render(
-    <ExternalResumeEditTab resumeId={7} record={RECORD} onRecordChange={onRecordChange} />,
+function tab(record: ExternalResumeDetail, onRecordChange = vi.fn()) {
+  return (
+    <AntdApp>
+      <ExternalResumeEditTab resumeId={7} record={record} onRecordChange={onRecordChange} />
+    </AntdApp>
   );
+}
+
+function renderTab(onRecordChange = vi.fn()) {
+  const view = render(tab(RECORD, onRecordChange));
   /** 外层收到新详情后会重渲（`file_id` 变 = 块清单要重取）：测试里手动模拟这一步。 */
-  const applyRecord = (next: ExternalResumeDetail) =>
-    view.rerender(
-      <ExternalResumeEditTab resumeId={7} record={next} onRecordChange={onRecordChange} />,
-    );
+  const applyRecord = (next: ExternalResumeDetail) => view.rerender(tab(next, onRecordChange));
   return { onRecordChange, applyRecord };
 }
 
 beforeEach(() => {
   apiMocks.getExternalResumeBlocks.mockReset();
   apiMocks.editExternalResumeBlock.mockReset();
+  apiMocks.measureExternalResumeBlock.mockReset();
+  apiMocks.measureExternalResumeBlock.mockResolvedValue({
+    block_id: "p1b0",
+    page: 1,
+    lines_before: 1,
+    lines: 1,
+    delta_pt: 0,
+    overflow: false,
+    scale: 1,
+    font_size: 18,
+    scaled: false,
+    available_pt: 100,
+    spare_lines: 3,
+  });
   apiMocks.listExternalResumeRevisions
     .mockReset()
     .mockResolvedValue({ resume_id: 7, total: 4, items: [] });
@@ -171,6 +190,14 @@ describe("ExternalResumeEditTab", () => {
     const input = screen.getByTestId("external-text-input");
     expect(input).toHaveValue("旧标题");
     fireEvent.change(input, { target: { value: "新标题" } });
+    // 输入停下后先出预算，预算回来「应用」才可点（#11：不在预算未知时盲写）。
+    await waitFor(() => expect(screen.getByTestId("external-apply")).toBeEnabled());
+    expect(apiMocks.measureExternalResumeBlock).toHaveBeenCalledWith(
+      7,
+      "p1b0",
+      "新标题",
+      expect.any(AbortSignal),
+    );
     fireEvent.click(screen.getByTestId("external-apply"));
 
     await waitFor(() => {
@@ -188,35 +215,49 @@ describe("ExternalResumeEditTab", () => {
     });
   });
 
-  it("溢出时先不动下方内容；点「下移下方内容」才用 shift_below 再提交一次", async () => {
+  it("预算溢出：点「应用」只弹一次确认，确认后一次写入带 shift_below", async () => {
     apiMocks.getExternalResumeBlocks
       .mockResolvedValueOnce(blocksWith("旧标题"))
       .mockResolvedValue(blocksWith("新标题"));
+    apiMocks.measureExternalResumeBlock.mockResolvedValueOnce({
+      block_id: "p1b0",
+      page: 1,
+      lines_before: 1,
+      lines: 3,
+      delta_pt: 23.4,
+      overflow: true,
+      scale: 1,
+      font_size: 18,
+      scaled: false,
+      available_pt: 10,
+      spare_lines: 0,
+    });
     apiMocks.editExternalResumeBlock.mockResolvedValue(EDIT_RESULT);
 
     const { applyRecord } = renderTab();
     fireEvent.click(await screen.findByTestId("external-block-p1b0"));
     fireEvent.change(screen.getByTestId("external-text-input"), { target: { value: "新标题" } });
+    await waitFor(() => expect(screen.getByTestId("external-apply")).toBeEnabled());
+
     fireEvent.click(screen.getByTestId("external-apply"));
+    expect(apiMocks.editExternalResumeBlock).not.toHaveBeenCalled();
+    expect(await screen.findByText(t("externalEdit.budget.confirmOk"))).toBeInTheDocument();
+    fireEvent.click(screen.getByText(t("externalEdit.budget.confirmOk")));
 
-    expect(await screen.findByTestId("external-overflow")).toBeInTheDocument();
-    applyRecord(EDIT_RESULT.resume);
-    // 等重取完成：下移用的一定是「重取后」的原文，不能是前端记着的旧值。
     await waitFor(() => {
-      expect(apiMocks.getExternalResumeBlocks).toHaveBeenCalledTimes(2);
-    });
-    // 只提交了一次（应用），下移必须等用户点。
-    expect(apiMocks.editExternalResumeBlock).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByTestId("external-shift"));
-    await waitFor(() => {
-      expect(apiMocks.editExternalResumeBlock).toHaveBeenLastCalledWith(7, {
+      expect(apiMocks.editExternalResumeBlock).toHaveBeenCalledTimes(1);
+      expect(apiMocks.editExternalResumeBlock).toHaveBeenCalledWith(7, {
         block_id: "p1b0",
-        // 重取后这一块的原文就是刚存下的新文字：下移不改字，只移动下方内容。
         text: "新标题",
         shift_below: 24,
       });
     });
+    applyRecord(EDIT_RESULT.resume);
+    // 一次写入就已经是新版本；重取块只是为了换预览，不再有第二次「下移」提交。
+    await waitFor(() => {
+      expect(apiMocks.getExternalResumeBlocks).toHaveBeenCalledTimes(2);
+    });
+    expect(apiMocks.editExternalResumeBlock).toHaveBeenCalledTimes(1);
   });
 
   it("能力探测失败（422）：说清原因、给下载引导，不画编辑器", async () => {
@@ -274,15 +315,18 @@ describe("ExternalResumeEditTab", () => {
     const onGotoTab = vi.fn();
 
     render(
-      <ExternalResumeEditTab
-        resumeId={7}
-        record={RECORD}
-        onRecordChange={vi.fn()}
-        onGotoTab={onGotoTab}
-      />,
+      <AntdApp>
+        <ExternalResumeEditTab
+          resumeId={7}
+          record={RECORD}
+          onRecordChange={vi.fn()}
+          onGotoTab={onGotoTab}
+        />
+      </AntdApp>,
     );
     fireEvent.click(await screen.findByTestId("external-block-p1b0"));
     fireEvent.change(screen.getByTestId("external-text-input"), { target: { value: "新标题" } });
+    await waitFor(() => expect(screen.getByTestId("external-apply")).toBeEnabled());
     fireEvent.click(screen.getByTestId("external-apply"));
 
     // 成功条是 R11 的核心：「改完看不到结果」= 没有入口指向新版本。
@@ -404,15 +448,18 @@ describe("ExternalResumeEditTab", () => {
     const onGotoTab = vi.fn();
 
     render(
-      <ExternalResumeEditTab
-        resumeId={7}
-        record={RECORD}
-        onRecordChange={vi.fn()}
-        onGotoTab={onGotoTab}
-      />,
+      <AntdApp>
+        <ExternalResumeEditTab
+          resumeId={7}
+          record={RECORD}
+          onRecordChange={vi.fn()}
+          onGotoTab={onGotoTab}
+        />
+      </AntdApp>,
     );
     fireEvent.click(await screen.findByTestId("external-block-p1b0"));
     fireEvent.change(screen.getByTestId("external-text-input"), { target: { value: "新标题" } });
+    await waitFor(() => expect(screen.getByTestId("external-apply")).toBeEnabled());
     fireEvent.click(screen.getByTestId("external-apply"));
 
     const alert = await screen.findByTestId("external-edit-timeout");

@@ -33,6 +33,7 @@ from .external_resume_pdf import (
     CODE_BLOCK_NOT_FOUND,
     BlockDocument,
     analyse,
+    measure_block,
     replace_block,
 )
 from .external_resume_pdf_overlay import MAX_BLOCK_TEXT_CHARS
@@ -104,7 +105,28 @@ class EditOutcome:
     shifted: bool = False
     lines_before: int = 0
     lines_after: int = 0
+    # #11：实际字号比例与下方可用空间（DOCX / 文本为默认值）。
+    scale: float = 1.0
+    available_pt: float = 0.0
     warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class BlockBudgetOutcome:
+    """保存前预算（只读）：与 :class:`EditOutcome` 同口径，但没有文件字节。"""
+
+    kind: str
+    block_id: str
+    page: int = 0
+    lines: int = 0
+    lines_before: int = 0
+    delta_pt: float = 0.0
+    overflow: bool = False
+    scale: float = 1.0
+    font_size: float = 0.0
+    scaled: bool = False
+    available_pt: float = 0.0
+    spare_lines: int = 0
 
 
 def kind_of(original_name: str) -> str:
@@ -327,12 +349,17 @@ def replace(
             shifted=outcome.shifted,
             lines_before=outcome.lines_before,
             lines_after=outcome.lines_after,
-            warnings=(["新文字较长，字号已按块宽缩小"] if outcome.scaled else [])
+            scale=outcome.scale,
+            available_pt=outcome.available_pt,
+            warnings=(
+                [f"字号已缩到 {round(outcome.scale * 100)}% 以放下这段"] if outcome.scaled else []
+            )
             + (
-                ["新文字压到了下方内容；可点「下移下方内容」把下面整体下移"]
+                ["新文字压到了下方内容；点「应用」后会询问是否下移下方内容"]
                 if outcome.overflow and not outcome.shifted
                 else []
-            ),
+            )
+            + (["已把下方内容整体下移"] if outcome.shifted else []),
         )
     if kind == KIND_DOCX:
         if shift_below > 0:
@@ -341,6 +368,35 @@ def replace(
         return _replace_docx(data, block_id, new_text)
     _check_text_size(new_text, MAX_DOCUMENT_TEXT_CHARS)
     return _replace_text(data, new_text)
+
+
+def measure(
+    original_name: str,
+    data: bytes,
+    *,
+    block_id: str,
+    new_text: str,
+) -> BlockBudgetOutcome:
+    """PDF 改字的保存前预算：只排版、不写文件、不建版本。"""
+    kind = kind_of(original_name)
+    if kind != KIND_PDF:
+        raise ValueError("只有 PDF 支持保存前预算；Word / 文本会自行重排")
+    _check_text_size(new_text, MAX_BLOCK_TEXT_CHARS)
+    budget = measure_block(data, block_id, new_text)
+    return BlockBudgetOutcome(
+        kind=KIND_PDF,
+        block_id=budget.block_id,
+        page=budget.page,
+        lines=budget.lines,
+        lines_before=budget.lines_before,
+        delta_pt=budget.delta_pt,
+        overflow=budget.overflow,
+        scale=budget.scale,
+        font_size=budget.font_size,
+        scaled=budget.scaled,
+        available_pt=budget.available_pt,
+        spare_lines=budget.spare_lines,
+    )
 
 
 __all__ = [
@@ -353,11 +409,13 @@ __all__ = [
     "CODE_BLOCK_GLYPHS",
     "CODE_BLOCK_NOT_EDITABLE",
     "CODE_BLOCK_NOT_FOUND",
+    "BlockBudgetOutcome",
     "EditOutcome",
     "EditableBlock",
     "EditableDocument",
     "decode_text",
     "kind_of",
     "list_blocks",
+    "measure",
     "replace",
 ]

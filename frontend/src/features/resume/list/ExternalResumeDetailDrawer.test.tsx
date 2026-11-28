@@ -16,6 +16,7 @@ const apiMocks = vi.hoisted(() => ({
   getExternalResume: vi.fn(),
   getExternalResumeAnalysis: vi.fn(),
   getExternalResumeBlocks: vi.fn(),
+  measureExternalResumeBlock: vi.fn(),
   editExternalResumeBlock: vi.fn(),
   listExternalResumeRevisions: vi.fn(),
   restoreExternalResumeRevision: vi.fn(),
@@ -140,6 +141,19 @@ beforeEach(() => {
     ],
     warnings: [],
   });
+  apiMocks.measureExternalResumeBlock.mockReset().mockResolvedValue({
+    block_id: "p1b0",
+    page: 1,
+    lines_before: 1,
+    lines: 1,
+    delta_pt: 0,
+    overflow: false,
+    scale: 1,
+    font_size: 18,
+    scaled: false,
+    available_pt: 40,
+    spare_lines: 2,
+  });
   apiMocks.editExternalResumeBlock.mockReset();
   apiMocks.listExternalResumeRevisions.mockReset().mockResolvedValue({
     resume_id: 7,
@@ -253,6 +267,8 @@ describe("ExternalResumeDetailDrawer", () => {
 
     fireEvent.click(await screen.findByTestId("external-block-p1b0"));
     fireEvent.change(screen.getByTestId("external-text-input"), { target: { value: EDITED_TEXT } });
+    // #11：输入后要等预算回来，「应用」才从禁用转可点。
+    await waitFor(() => expect(screen.getByTestId("external-apply")).toBeEnabled());
     fireEvent.click(screen.getByTestId("external-apply"));
 
     const bar = await screen.findByTestId("external-apply-success");
