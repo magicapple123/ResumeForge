@@ -56,7 +56,7 @@
 | [ResumeForge 技术债核实与治理计划](tech-debt-plan-2026-11-14.md) | 技术债施工记录；数字是 2026-11-14 快照 | 2027-06-30 |
 | [ResumeForge 多分辨率 / 系统缩放适配方案（2026-10-23）](verification/responsive-20261023/PLAN.md) | 多分辨率适配方案；已落地，留作验收记录 | 2027-06-30 |
 
-## 不可变记录（ADR / 实测档案）· 8 篇
+## 不可变记录（ADR / 实测档案）· 9 篇
 
 只增不改：被推翻的决策在原处留「后续修订」，不重写历史；实测档案重测时新增一节，不改旧数字。
 
@@ -67,6 +67,7 @@
 | [ADR-0003：备份包资产清单（per-dataset asset manifest）与存储统计作用域](adr/ADR-0003-backup-asset-manifest-and-storage-scope.md) | 决策记录 |
 | [ADR-0004: 桌面端五类路径的固定策略（程序目录 / 用户数据 / 日志 / 运行时 / 缓存）](adr/ADR-0004-desktop-data-directory-policy.md) | 决策记录 |
 | [ADR-0005：备份恢复「先验后发布」与附件防覆盖](adr/ADR-0005-backup-restore-verify-before-publish.md) | 决策记录 |
+| [PDF 外部简历「可重排副本」技术验证（#12）](pdf-to-docx-spike-2026-11-28.md) | 一次性技术验证：blocks→DOCX 的文本/版面/性能结论与产品契约建议；不承诺保留原版式 |
 | [标签 PDF 能力研究（D12）](quality/tagged-pdf-research-d12.md) | 标签 PDF 调研；2026-11-17 复测结论不变 |
 | [模板质量档案（ResumeForge 内置模板）](quality/template-quality-archive.md) | 逐模板质量档案；评分与截图是 1.0.2 快照，页数已按 2.1.0 复核 |
 | [制作台本地性能基线（W21 / plan §11）](quality/workbench-performance-baseline.md) | 单机性能实测快照；重测就新增一节，不改旧数字 |
