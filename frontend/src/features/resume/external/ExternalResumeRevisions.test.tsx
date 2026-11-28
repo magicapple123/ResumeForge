@@ -7,7 +7,8 @@
  * 恢复的语义是"以那版的内容再存一版"，所以断言里只有两件事：调用参数对、
  * 外层拿到了恢复后的详情 —— **不**断言"被恢复的那条变成当前"（历史不改写）。
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { App as AntdApp } from "antd";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
@@ -125,6 +126,15 @@ function makeRevision(overrides: Partial<ExternalResumeRevision>): ExternalResum
     current: false,
     ...overrides,
   };
+}
+
+/** 走 `App.useApp()` 的 modal.confirm 必须包 `<AntdApp>`，否则拿到静态兜底。 */
+function renderWrapped(onRestored: (next: ExternalResumeDetail) => void) {
+  render(
+    <AntdApp>
+      <ExternalResumeRevisions resumeId={7} record={RECORD} onRestored={onRestored} />
+    </AntdApp>,
+  );
 }
 
 function renderTab(onRestored = vi.fn(), onViewVersion?: (id: number) => void) {
@@ -296,6 +306,121 @@ describe("ExternalResumeRevisions", () => {
     expect(await screen.findByTestId("external-revisions-empty")).toHaveTextContent(
       t("externalEdit.revisions.empty"),
     );
+  });
+});
+
+describe("ExternalResumeRevisions · 恢复初版（L-07）", () => {
+  it("初版非当前：确认后恢复到 upload 版，交回详情并重拉列表", async () => {
+    const onRestored = vi.fn();
+    renderWrapped(onRestored);
+
+    const button = await screen.findByTestId("external-restore-initial");
+    expect(button).toBeEnabled();
+
+    fireEvent.click(button);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(t("externalEdit.revisions.restoreInitialConfirmBody"));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("externalEdit.revisions.restoreInitialOk") }),
+    );
+
+    await waitFor(() => {
+      expect(apiMocks.restoreExternalResumeRevision).toHaveBeenCalledWith(7, 21);
+    });
+    expect(onRestored).toHaveBeenCalledWith(RESTORED_RESUME);
+    await waitFor(() => {
+      expect(apiMocks.listExternalResumeRevisions).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("当前就是初版：按钮禁用并提示当前已是最初上传的版本", async () => {
+    apiMocks.listExternalResumeRevisions.mockResolvedValue({
+      resume_id: 7,
+      total: 2,
+      items: [
+        {
+          id: 30,
+          file_id: 22,
+          text_chars: 40,
+          has_text: true,
+          source: "upload",
+          created_at: "2026-11-10T11:00:00",
+          current: true,
+        },
+        {
+          id: 11,
+          file_id: 20,
+          text_chars: 0,
+          has_text: false,
+          source: "restore",
+          created_at: "2026-11-09T09:00:00",
+          current: false,
+        },
+      ],
+    });
+
+    renderWrapped(vi.fn());
+    const button = await screen.findByTestId("external-restore-initial");
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute(
+      "title",
+      t("externalEdit.revisions.restoreInitialCurrent"),
+    );
+  });
+
+  it("历史里没有 upload（初版已被清理）：禁用并提示初版不在历史里", async () => {
+    apiMocks.listExternalResumeRevisions.mockResolvedValue({
+      resume_id: 7,
+      total: 2,
+      items: [
+        {
+          id: 30,
+          file_id: 22,
+          text_chars: 40,
+          has_text: true,
+          source: "edit",
+          created_at: "2026-11-10T11:00:00",
+          current: true,
+        },
+        {
+          id: 11,
+          file_id: 20,
+          text_chars: 0,
+          has_text: false,
+          source: "restore",
+          created_at: "2026-11-09T09:00:00",
+          current: false,
+        },
+      ],
+    });
+
+    renderWrapped(vi.fn());
+    const button = await screen.findByTestId("external-restore-initial");
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute(
+      "title",
+      t("externalEdit.revisions.restoreInitialMissing"),
+    );
+  });
+
+  it("清理旧版模式下不渲染「恢复初版」", async () => {
+    renderWrapped(vi.fn());
+    fireEvent.click(await screen.findByTestId("external-cleanup-enter"));
+    expect(screen.queryByTestId("external-restore-initial")).toBeNull();
+  });
+
+  it("恢复失败：错误条出现，按钮恢复可用", async () => {
+    apiMocks.restoreExternalResumeRevision.mockRejectedValue(new Error("network"));
+    renderWrapped(vi.fn());
+
+    fireEvent.click(await screen.findByTestId("external-restore-initial"));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("externalEdit.revisions.restoreInitialOk") }),
+    );
+
+    expect(await screen.findByTestId("external-restore-error")).toBeInTheDocument();
+    expect(screen.getByTestId("external-restore-initial")).toBeEnabled();
   });
 });
 
