@@ -13,6 +13,19 @@ import type { MessageKey } from "../../i18n";
 import { SHELL_GESTURE_LABEL_KEYS } from "../shell/shellGestureMessages";
 import { hasSelectedText } from "../tou-tou/touTouSelection";
 
+/**
+ * 当前是否在助手页（整页或投投浮窗所在的路由）。
+ *
+ * 台账 #33 把 `Cmd/Ctrl+K` 定给助手输入框，而全站搜索（W15）也用这一组——
+ * 两处都注册时全局搜索先命中（它监听在 window 捕获阶段），助手那条永远收不到。
+ * 取舍：**助手页内让位给输入框**（用户此刻就在对话里），其余页面仍是全站搜索。
+ * 只判 pathname，不做路由订阅：这个判断每次按键时读一次最新值。
+ */
+export function isAssistantRoute(path?: string): boolean {
+  const current = path ?? (typeof window === "undefined" ? "" : window.location.pathname);
+  return current === "/assistant" || current.startsWith("/assistant/");
+}
+
 /** 动作的作用域：只用于设置页展示与代码阅读，拦截判断由"有没有注册 handler"决定。 */
 export type ShortcutScope = "form" | "page" | "global" | "jobs";
 
@@ -72,7 +85,8 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     labelKey: "shortcutSettings.action.search",
     defaultKeys: ["mod+k"],
     scope: "global",
-    when: () => !hasSelectedText(),
+    // 助手页让位（见 `isAssistantRoute` 的说明）：那里 ⌘K 归输入框。
+    when: () => !hasSelectedText() && !isAssistantRoute(),
   },
   {
     id: "selectionPanel",
