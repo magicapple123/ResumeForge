@@ -274,6 +274,11 @@ export async function sendAssistantStreamMessage(
       });
     }
     if (event.type === "start") void options.reloadConversations();
+    if (event.type === "title") {
+      // #1：首轮标题被模型总结替换（`title` 早于 `done`）。后端只在真改了才发，
+      // 这里直接重拉列表就能拿到新标题——不需要再起轮询或额外请求。
+      void options.reloadConversations();
+    }
   };
   try {
     if (regenerate) {

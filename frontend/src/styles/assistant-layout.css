@@ -428,12 +428,30 @@
   font-size: 12px;
 }
 
-/* 弹层：每项两行（名字 + 一句说明）。名字行左侧不留空，打勾在右端。 */
+/* 弹层：按用途分三组，每项两行（名字 + 一句说明）。八项约 500px，必须限高加滚动（#23）。 */
 .assistant-persona-menu {
   display: grid;
   gap: 2px;
   width: 300px;
   max-width: 78vw;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+}
+
+.assistant-persona-group {
+  display: grid;
+  gap: 2px;
+}
+
+.assistant-persona-group + .assistant-persona-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rf-border-subtle);
+}
+
+.assistant-persona-group-title {
+  padding: 6px 8px 2px;
+  font-size: 11px;
 }
 
 .assistant-persona-menu-hint {

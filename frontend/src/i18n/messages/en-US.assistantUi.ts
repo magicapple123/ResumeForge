@@ -3,8 +3,9 @@
  * Assistant message area, empty state, conversation sidebar, write-proposal card and
  * group dialog (migrated 2026-10-28).
  *
- * Covers the display copy under features/assistant/: starter-prompt labels (the prompt
- * bodies themselves are instructions sent to the model and stay in assistantTypes.ts),
+ * Covers the display copy under features/assistant/: starter-prompt labels and bodies
+ * (since #23 the bodies live here too — eight perspectives with three questions each;
+ * inline Chinese would otherwise be flagged as new product copy by cjkRatchet),
  * the time-based greeting, the skill-name summary, reasoning and sources panels,
  * message context menus and the multi-select bar, sidebar filters/actions/confirms/toasts,
  * and the write-proposal statuses and buttons.
@@ -18,6 +19,77 @@ const assistantUi = {
   "assistantUi.starter.polishProjects": "Improve project experience",
   "assistantUi.starter.interviewRound": "Prepare for an interview",
   "assistantUi.starter.findJobs": "Find job postings",
+  "assistantUi.starter.match.prompt":
+    "Analyze my fit for the job I selected using my profile, and suggest how to prepare.",
+  "assistantUi.starter.polish.prompt":
+    "Rewrite my project experience so it fits the target job better, keeping every fact true.",
+  "assistantUi.starter.interview.prompt":
+    "Run one mock interview round for the target job and explain how to answer each question.",
+  "assistantUi.starter.findJobs.prompt":
+    "Find job postings related to my target direction and prefer official links.",
+  "assistantUi.starter.hrScan.one.label": "Will it pass the screen",
+  "assistantUi.starter.hrScan.one.prompt":
+    "Read this resume like an HR six-second scan: which keywords land in the first third, and does it pass the screen?",
+  "assistantUi.starter.hrScan.two.label": "Hits and gaps",
+  "assistantUi.starter.hrScan.two.prompt":
+    "Compare the resume with the target JD: list the requirements it hits and the ones it misses, quoting the source text.",
+  "assistantUi.starter.hrScan.three.label": "Top one to fix",
+  "assistantUi.starter.hrScan.three.prompt":
+    "What is the single most important gap in this resume? Tell me which section to change and what to add.",
+  "assistantUi.starter.interviewer.one.label": "Run a mock round",
+  "assistantUi.starter.interviewer.one.prompt":
+    "Run one mock interview round from the target JD and my resume, with what each question probes and where it may lead.",
+  "assistantUi.starter.interviewer.two.label": "Most likely follow-ups",
+  "assistantUi.starter.interviewer.two.prompt":
+    "Which parts of this resume will an interviewer most likely dig into? Point out the weak evidence.",
+  "assistantUi.starter.interviewer.three.label": "Where it sounds inflated",
+  "assistantUi.starter.interviewer.three.prompt":
+    "Where could my description of this experience be judged as inflated? Quote the resume text to explain.",
+  "assistantUi.starter.headhunter.one.label": "Worth applying",
+  "assistantUi.starter.headhunter.one.prompt":
+    "Judge this job as a headhunter: should I apply, what is the effort versus payoff, and what is the top thing to fill?",
+  "assistantUi.starter.headhunter.two.label": "Best thing to fill",
+  "assistantUi.starter.headhunter.two.prompt":
+    "Given my current resume, which skill or experience would improve my applications the most? Explain why.",
+  "assistantUi.starter.headhunter.three.label": "Which offer to pick",
+  "assistantUi.starter.headhunter.three.prompt":
+    "Compare the two opportunities I have and recommend one, based on effort versus payoff and long-term value.",
+  "assistantUi.starter.offerNegotiate.one.label": "Review this offer",
+  "assistantUi.starter.offerNegotiate.one.prompt":
+    "Review this offer: first tell me which numbers you need from me, then give a floor, a target and an anchor.",
+  "assistantUi.starter.offerNegotiate.two.label": "How to ask for more",
+  "assistantUi.starter.offerNegotiate.two.prompt":
+    "I want a higher base. Draft a script I can say out loud, plus the responses I may get.",
+  "assistantUi.starter.offerNegotiate.three.label": "What else is negotiable",
+  "assistantUi.starter.offerNegotiate.three.prompt":
+    "Besides base, what else is negotiable (level, signing bonus, remote, equity)? Rank them and explain the trade-offs.",
+  "assistantUi.starter.pipelineCoach.one.label": "Three things this week",
+  "assistantUi.starter.pipelineCoach.one.prompt":
+    "Look at my application records and reminders and pick the three most useful things this week, each tied to a specific job.",
+  "assistantUi.starter.pipelineCoach.two.label": "What to follow up",
+  "assistantUi.starter.pipelineCoach.two.prompt":
+    "Which applications need a follow-up? Sort them by days without a reply and give one action each.",
+  "assistantUi.starter.pipelineCoach.three.label": "Weakest funnel step",
+  "assistantUi.starter.pipelineCoach.three.prompt":
+    "From this week's application stats, point out the weakest funnel step and where exactly it leaks.",
+  "assistantUi.starter.overseas.one.label": "English resume check",
+  "assistantUi.starter.overseas.one.prompt":
+    "Check my resume against English resume conventions: start with verbs, quantify results, drop what should not be there, and point out each location.",
+  "assistantUi.starter.overseas.two.label": "JD keyword coverage",
+  "assistantUi.starter.overseas.two.prompt":
+    "Compare the keywords in this English JD with my resume: which terms are missing and how should I add them?",
+  "assistantUi.starter.overseas.three.label": "Rewrite in English style",
+  "assistantUi.starter.overseas.three.prompt":
+    "Rewrite this experience the way an English resume would: original, rewrite, reasons and word-count change.",
+  "assistantUi.starter.reword.one.label": "Rewrite one section",
+  "assistantUi.starter.reword.one.prompt":
+    "Help me rewrite one work experience: confirm which section first, then give the original, the rewrite and the reasons.",
+  "assistantUi.starter.reword.two.label": "Result-oriented project",
+  "assistantUi.starter.reword.two.prompt":
+    "Turn this project description into a result-oriented one, keeping the original facts and numbers, and explain the changes.",
+  "assistantUi.starter.reword.three.label": "Tighter self summary",
+  "assistantUi.starter.reword.three.prompt":
+    "Make my self summary more concrete, remove empty phrases, and add no facts I never wrote.",
   "assistantUi.greeting.headline": "Hi, I'm Toutou",
   "assistantUi.greeting.lateNight": "It's late. Finish this one and get some rest",
   "assistantUi.skillNames.separator": ", ",
@@ -83,6 +155,11 @@ const assistantUi = {
   "assistantUi.messageEdit.aria.input": "Edit this message",
   "assistantUi.messageEdit.deleteFailed": "Old messages were not deleted; the edit was not sent",
   "assistantUi.messageList.memory.used": "{count} memories used",
+  "assistantUi.messageList.roundStats.toolCalls": "{count} tool calls",
+  "assistantUi.messageList.roundStats.seconds": "{count}s",
+  "assistantUi.messageList.roundStats.underSecond": "<1s",
+  "assistantUi.messageList.roundStats.minutesSeconds": "{minutes}m {seconds}s",
+  "assistantUi.messageList.roundStats.minutes": "{count} min",
   "assistantUi.selectBar.selected": "{count} selected",
   "assistantUi.selectBar.confirm.title": "Delete the selected messages?",
   "assistantUi.selectBar.confirm.content":

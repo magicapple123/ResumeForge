@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AssistantMessageReferences } from "../../../types";
 import { t } from "../../../i18n";
+import { stripSlashTokens } from "../components/composer/slashCommands";
 import {
   ASSISTANT_QUEUE_LIMIT,
   enqueueAssistantMessage,
@@ -71,7 +72,11 @@ export function useAssistantQueuedSend({
 
   const submit = useCallback(
     (refs?: AssistantMessageReferences) => {
-      const text = content.trim();
+      // #26：`/技能名` 是"从面板选过它"的提示 token，不是用户要说的话——发送前剔掉
+      // **行首那一个**（正文其余部分逐字保留）。技能是否生效看 selectedSkillIds，
+      // 与这段文字无关：用户删掉 token 不会静默取消技能，留着也不会重复注入。
+      const body = stripSlashTokens(content);
+      const text = body.trim();
       if (sending) {
         if (!text) {
           if (attachmentsCount > 0) notify(t("assistantComposer.queue.textOnly"));
@@ -85,14 +90,15 @@ export function useAssistantQueuedSend({
         return;
       }
       if (!text && attachmentsCount === 0) return;
-      send(content, clearContent, refs);
+      send(body, clearContent, refs);
     },
     [sending, content, attachmentsCount, conversationId, send, clearContent, notify],
   );
 
   const interruptAndSend = useCallback(
     (refs?: AssistantMessageReferences) => {
-      const text = content.trim();
+      // 打断并发送走同一条剔除规则（#26），否则"排队版"与"直接发版"的正文会不一样。
+      const text = stripSlashTokens(content).trim();
       if (!text) return;
       if (enqueueAssistantMessage({ conversationId, text, refs }, true) === "full") {
         notify(t("assistantComposer.queue.full", { count: ASSISTANT_QUEUE_LIMIT }));

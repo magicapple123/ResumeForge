@@ -3,13 +3,18 @@
 
 import { Button, Empty, Typography } from "antd";
 import promoPlane from "../../../assets/toutou/promo-plane.webp";
-import { STARTER_PROMPTS, type StarterPrompt } from "../assistantTypes";
+import type { StarterPrompt } from "../assistantTypes";
+import { starterPromptsFor } from "../starterPrompts";
+import { useShownPersona } from "../personas/personaDraft";
 import { greetingForHour } from "../greetingText";
+import type { AssistantSurface } from "../../../types";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 
 interface Props {
   variant?: "page" | "floating";
+  /** 页面 / 浮窗各自的视角草稿（#22/#23 的 store 按 surface 分键）。 */
+  surface?: AssistantSurface;
   onChoosePrompt: (prompt: StarterPrompt) => void;
   /** 已启用的技能数量，用于判断要不要提示"还有技能这个功能"。 */
   enabledSkillCount: number;
@@ -20,6 +25,7 @@ interface Props {
 
 export default function AssistantEmptyState({
   variant = "page",
+  surface = "page",
   onChoosePrompt,
   enabledSkillCount,
   skillsLoaded,
@@ -31,6 +37,9 @@ export default function AssistantEmptyState({
   // 时间感知：深夜/凌晨补一句休息提醒（本地单用户，浏览器时间即用户时间）。
   const greeting = greetingForHour(new Date().getHours());
   const showSkillDiscovery = !floating && skillsLoaded && enabledSkillCount === 0;
+  // 起步提问跟着当前视角换（#23）：通用 4 条，其余视角各 3 条。
+  const personaId = useShownPersona(surface);
+  const starterPrompts = starterPromptsFor(personaId);
   return (
     <div className="assistant-empty-state">
       <Empty
@@ -58,11 +67,12 @@ export default function AssistantEmptyState({
           className="assistant-starter-prompts"
           aria-label={t("assistantUi.empty.starterPromptsAria")}
         >
-          {STARTER_PROMPTS.map((prompt) => (
+          {starterPrompts.map((prompt) => (
             <Button
               key={prompt.labelKey}
               size="small"
               className="assistant-starter-prompt"
+              data-persona-starter={personaId || "default"}
               onClick={() => onChoosePrompt(prompt)}
             >
               {t(prompt.labelKey)}

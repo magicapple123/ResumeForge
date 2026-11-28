@@ -52,10 +52,16 @@ const assistantBreadth = {
   "assistantBreadth.persona.hr_scan": "HR 六秒扫描",
   "assistantBreadth.persona.interviewer": "面试官追问",
   "assistantBreadth.persona.headhunter": "猎头判断",
+  "assistantBreadth.persona.offer_negotiate": "谈薪 / Offer 评估",
+  "assistantBreadth.persona.pipeline_coach": "投递节奏教练",
+  "assistantBreadth.persona.overseas": "英文 / 海外申请",
+  "assistantBreadth.persona.reword": "简历改稿",
+  "assistantBreadth.persona.group.resume": "看简历",
+  "assistantBreadth.persona.group.interview": "面试准备",
+  "assistantBreadth.persona.group.decide": "决策与节奏",
   "assistantBreadth.persona.hint": "视角只改变助手的看问题方式与输出结构，工具与权限不变。",
   "assistantBreadth.persona.switched": "已切换视角：{name}",
   "assistantBreadth.persona.error": "切换视角失败，请稍后重试",
-  "assistantBreadth.persona.needsConversation": "发送第一条消息后才能切换视角",
   "assistantBreadth.persona.aria": "助手视角",
   "assistantBreadth.persona.trigger": "视角 · {name}",
   "assistantBreadth.persona.desc.default": "不预设立场，按你问的答；需要判断时会先问清目标。",
@@ -65,6 +71,14 @@ const assistantBreadth = {
     "按 JD 与简历出 10 个必问 + 3 个大概率答不上来 + 每题考察点。",
   "assistantBreadth.persona.desc.headhunter":
     "该投/别投 + 投入产出（补什么、优先级），不复述匹配分。",
+  "assistantBreadth.persona.desc.offer_negotiate":
+    "三档数字（底线/目标/锚点）+ 可谈项排序 + 能直接说的话术，不编市场分位。",
+  "assistantBreadth.persona.desc.pipeline_coach":
+    "本周 3 件事挂到具体记录 + 该跟进的条目 + 漏斗最差一环，没数据就说没数据。",
+  "assistantBreadth.persona.desc.overseas":
+    "英文惯例自检 + JD 关键词映射 + 逐条改写，不改事实与数字。",
+  "assistantBreadth.persona.desc.reword":
+    "一次只改一段：原文→改写→引用 JD 原词→字数变化，问你是否继续。",
 } as const;
 
 export default assistantBreadth;

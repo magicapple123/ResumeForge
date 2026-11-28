@@ -39,7 +39,9 @@ MAX_PROFILE_CONTEXT_CHARS = 10_000
 MAX_RESUME_CONTEXT_CHARS = 12_000
 # 引用写错 / 指向已删记录时的固定文案（`AssistantInputError.detail` 必须是字面量：
 # 异常文本会外发，不能把它变成"把用户输入拼进响应"的通道）。
-RESUME_REF_INVALID_DETAIL = "简历引用写法不对：应为 internal:12（内部简历）或 external:7（外部简历）"
+RESUME_REF_INVALID_DETAIL = (
+    "简历引用写法不对：应为 internal:12（内部简历）或 external:7（外部简历）"
+)
 RESUME_REF_MISSING_DETAIL = "选择的简历不存在或已被删除"
 # 本地上下文的**总预算**：单块上限相加（6k+12k+10k）在"岗位+简历+资料"全选时会把
 # 单轮 prompt 推高到 4 万字符量级（实测助手单轮 prompt 约 5.8 万 token，主因之一）。

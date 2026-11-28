@@ -23,9 +23,10 @@ from ..assistant_limits import truncate_tool_result as truncate_tool_result
 from ..llm.base import BaseLLMProvider, LLMError
 from ..llm.usage import FINISH_BUDGET_EXHAUSTED
 from .assistant_context_policy import model_error_event
-from .assistant_persistence import cancel_pending_assistant_message
+from .assistant_persistence import cancel_pending_assistant_message, format_sse
 from .assistant_stream_run import MAX_REASONING_CONTEXT_CHARS as MAX_REASONING_CONTEXT_CHARS
 from .assistant_stream_run import _finalize_run, _finish_success, _open_stream_run, _run_rounds
+from .assistant_title import TITLE_WAIT_SECONDS, start_title_task, wait_title
 from .assistant_tool_exec import close_run_trace
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ async def _stream_message_events(
     system_prompt: str,
     quoted: dict[str, Any] | None = None,
     conversation_id: int | None = None,
+    title_job: Any = None,
 ) -> AsyncGenerator[str, None]:
     run = _open_stream_run(
         factory=factory,
@@ -76,10 +78,19 @@ async def _stream_message_events(
         quoted=quoted,
         conversation_id=conversation_id,
     )
+    # #1：标题与答案流**并发**——独立 provider 实例、8s 硬超时，失败只回落占位。
+    # 任务在 try 之前起，finally 里才能无条件回收它。
+    title_task = start_title_task(title_job, run.factory)
     try:
         async with aclosing(_run_rounds(run)) as rounds:
             async for event in rounds:
                 yield event
+        # `title` 必须早于 `done`（前端收到就重拉会话列表）。`done` 在 `_finish_success`
+        # 里下发，所以在这里先等标题：常见答案 ≥3s，任务早已完成，实际零等待；极快回答
+        # 最坏多等 TITLE_WAIT_SECONDS。放在成功收尾之前，也避免改 493 行的 run 模块。
+        title = await wait_title(title_task, TITLE_WAIT_SECONDS)
+        if title:
+            yield format_sse({"type": "title", "title": title})
         async with aclosing(_finish_success(run)) as success:
             async for event in success:
                 yield event
@@ -107,6 +118,10 @@ async def _stream_message_events(
         async for event in _finalize_run(run, "error", error_event=INTERNAL_ERROR_EVENT):
             yield event
     finally:
+        # 断流/异常路径不补发标题事件：任务可能已回填也可能没有，两条都不影响占位语义。
+        # 取消只是回收，避免任务在响应结束后还在跑（CAS 写已被打断就整笔回滚）。
+        if title_task is not None and not title_task.done():
+            title_task.cancel()
         settings_service.reset_runtime_relaxed_override(run.override_token)  # 覆盖不能跨请求泄漏
         # 活预算接线复位（防御性纪律，provider 实例不复用）；GeneratorExit（浏览器
         # 断开）也可能走这里，cancel_pending 在任何路径上都要把 pending 消息收尾。

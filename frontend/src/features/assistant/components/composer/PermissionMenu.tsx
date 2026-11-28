@@ -12,8 +12,10 @@
  */
 import { Button, Dropdown, Tooltip } from "antd";
 import { CheckOutlined, DownOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
+import { useEffect, useState } from "react";
 import { t } from "../../../../i18n";
 import { useLocale } from "../../../../i18n/i18nContext";
+import { onAssistantCommand } from "../../assistantCommandBus";
 import {
   ASSISTANT_PERMISSION_DESC_KEYS,
   ASSISTANT_PERMISSION_LABEL_KEYS,
@@ -53,6 +55,17 @@ export default function PermissionMenu({
   // 本组件不再自己做安全判定——两套判据迟早会不一致。
   const choose = (next: AssistantPermissionChoice) => onChange(next);
 
+  // `/权限`（#26）：命令面板不复制一遍四档菜单，只是把这一颗"打开"。所以下拉改成受控，
+  // 点触发器仍走 antd 的 click，命令则通过总线把 open 置真。
+  const [open, setOpen] = useState(false);
+  useEffect(
+    () =>
+      onAssistantCommand((detail) => {
+        if (detail.action === "permission-menu") setOpen(true);
+      }),
+    [],
+  );
+
   if (!editable) {
     // 没有会话 id：覆盖值无处可存，只能跟随全局。Tooltip 需要一层可接收事件的包裹
     // （disabled 的 antd Button 不冒泡鼠标事件，直接套 Tooltip 不会弹）。
@@ -78,6 +91,8 @@ export default function PermissionMenu({
     <Dropdown
       trigger={["click"]}
       placement="topLeft"
+      open={open}
+      onOpenChange={setOpen}
       menu={{
         items: [
           // 说明放菜单里而不是触发区的悬停 Tooltip：Tooltip 会盖在菜单上挡住第一项

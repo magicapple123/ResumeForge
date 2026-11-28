@@ -47,12 +47,17 @@ const assistantBreadth = {
   "assistantBreadth.persona.hr_scan": "HR 6-second scan",
   "assistantBreadth.persona.interviewer": "Interviewer follow-ups",
   "assistantBreadth.persona.headhunter": "Headhunter call",
+  "assistantBreadth.persona.offer_negotiate": "Pay / offer review",
+  "assistantBreadth.persona.pipeline_coach": "Application pacing coach",
+  "assistantBreadth.persona.overseas": "English / overseas",
+  "assistantBreadth.persona.reword": "Resume rewrite",
+  "assistantBreadth.persona.group.resume": "Read the resume",
+  "assistantBreadth.persona.group.interview": "Interview prep",
+  "assistantBreadth.persona.group.decide": "Decisions and pacing",
   "assistantBreadth.persona.hint":
     "A perspective only changes how the assistant reads the problem and structures its answer; tools and permissions stay the same.",
   "assistantBreadth.persona.switched": "Perspective switched to {name}",
   "assistantBreadth.persona.error": "Could not switch the perspective. Please try again.",
-  "assistantBreadth.persona.needsConversation":
-    "Send the first message before switching perspectives",
   "assistantBreadth.persona.aria": "Assistant perspective",
   "assistantBreadth.persona.trigger": "Perspective · {name}",
   "assistantBreadth.persona.desc.default":
@@ -63,6 +68,14 @@ const assistantBreadth = {
     "10 must-ask questions from the JD and resume, 3 you probably cannot answer, and what each one probes.",
   "assistantBreadth.persona.desc.headhunter":
     "Apply or skip, plus effort versus payoff (what to fill, in what order); does not restate match scores.",
+  "assistantBreadth.persona.desc.offer_negotiate":
+    "Three numbers (floor, target, anchor), negotiable items ranked, and a script you can say out loud; no invented market percentiles.",
+  "assistantBreadth.persona.desc.pipeline_coach":
+    "Three things this week tied to specific records, what to follow up, and the weakest funnel step; says so when data is missing.",
+  "assistantBreadth.persona.desc.overseas":
+    "English resume conventions, JD keyword mapping, and line-by-line rewrites without changing facts or numbers.",
+  "assistantBreadth.persona.desc.reword":
+    "One section at a time: original, rewrite, the JD words behind it, word-count change, then asks whether to continue.",
 } as const;
 
 export default assistantBreadth;

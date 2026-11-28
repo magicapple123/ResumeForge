@@ -1,16 +1,19 @@
 /**
- * 视角切换器（T26）：页头下拉形态。
+ * 视角切换器（T26 / #22 / #23）：页头下拉形态。
  *
  * 与 18C 的旧测试的差别（旧断言已不成立，属于预期变红）：
  * - 选项**不再**平铺在输入区上方，而是点开 Popover 才出现；
  * - 触发按钮文案是「视角 · {当前名}」，不是裸的「视角」；
- * - 切换后仍要回调（技能芯片刷新保留），但芯片里不会再出现「视角 · X」。
+ * - 八项按用途分三组渲染（#23），每组带组标题；
+ * - 草稿态（还没有会话）**照样可选**（#22）：不发请求，只写本地草稿 store。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import PersonaSwitcher from "./PersonaSwitcher";
+import { PERSONA_IDS } from "./personaApi";
+import { resetPersonaDraft, takeDraftPersona } from "./personaDraft";
 
 const apiMocks = vi.hoisted(() => ({
   readConversationPersona: vi.fn(),
@@ -40,8 +43,32 @@ function triggerName(personaLabel: string) {
   return `${t("assistantBreadth.persona.label")} · ${personaLabel}`;
 }
 
+/** 八个选项的显示名 key（空串 = 通用，单独一条 key）。 */
+const LABEL_KEYS = {
+  "": "assistantBreadth.persona.default",
+  hr_scan: "assistantBreadth.persona.hr_scan",
+  interviewer: "assistantBreadth.persona.interviewer",
+  headhunter: "assistantBreadth.persona.headhunter",
+  offer_negotiate: "assistantBreadth.persona.offer_negotiate",
+  pipeline_coach: "assistantBreadth.persona.pipeline_coach",
+  overseas: "assistantBreadth.persona.overseas",
+  reword: "assistantBreadth.persona.reword",
+} as const;
+
+const DESC_KEYS = {
+  "": "assistantBreadth.persona.desc.default",
+  hr_scan: "assistantBreadth.persona.desc.hr_scan",
+  interviewer: "assistantBreadth.persona.desc.interviewer",
+  headhunter: "assistantBreadth.persona.desc.headhunter",
+  offer_negotiate: "assistantBreadth.persona.desc.offer_negotiate",
+  pipeline_coach: "assistantBreadth.persona.desc.pipeline_coach",
+  overseas: "assistantBreadth.persona.desc.overseas",
+  reword: "assistantBreadth.persona.desc.reword",
+} as const;
+
 afterEach(() => cleanup());
 beforeEach(() => {
+  resetPersonaDraft();
   apiMocks.readConversationPersona.mockReset();
   apiMocks.saveConversationPersona.mockReset();
   apiMocks.readConversationPersona.mockResolvedValue({ persona_id: "" });
@@ -49,7 +76,7 @@ beforeEach(() => {
 });
 
 describe("PersonaSwitcher", () => {
-  it("页头默认态：按钮写「视角 · 通用」，展开后四项各带一句说明", async () => {
+  it("页头默认态：按钮写「视角 · 通用」，展开后八项各带一句说明、按三组分渲染", async () => {
     renderSwitcher(7);
     await waitFor(() => expect(apiMocks.readConversationPersona).toHaveBeenCalledWith(7));
 
@@ -59,20 +86,19 @@ describe("PersonaSwitcher", () => {
     fireEvent.click(trigger);
 
     await waitFor(() => expect(screen.getByRole("menu")).toBeTruthy());
-    for (const key of [
-      "assistantBreadth.persona.default",
-      "assistantBreadth.persona.hr_scan",
-      "assistantBreadth.persona.interviewer",
-      "assistantBreadth.persona.headhunter",
-    ] as const) {
-      expect(screen.getByText(t(key))).toBeTruthy();
+    // 每个视角都必须在菜单里出现一次，并且有名称与说明（#23：八项不能漏项）。
+    for (const personaId of ["", ...PERSONA_IDS] as const) {
+      const option = document.querySelector(`[data-persona="${personaId || "default"}"]`);
+      expect(option).not.toBeNull();
+      expect(option?.textContent).toContain(t(LABEL_KEYS[personaId]));
+      expect(option?.textContent).toContain(t(DESC_KEYS[personaId]));
     }
-    // 四项说明各一句（不带说明的裸列表就是"AI 味"的那一版）。
+    // 三组：看简历 / 面试准备 / 决策与节奏。
+    expect(screen.getAllByRole("group")).toHaveLength(3);
     for (const key of [
-      "assistantBreadth.persona.desc.default",
-      "assistantBreadth.persona.desc.hr_scan",
-      "assistantBreadth.persona.desc.interviewer",
-      "assistantBreadth.persona.desc.headhunter",
+      "assistantBreadth.persona.group.resume",
+      "assistantBreadth.persona.group.interview",
+      "assistantBreadth.persona.group.decide",
     ] as const) {
       expect(screen.getByText(t(key))).toBeTruthy();
     }
@@ -80,6 +106,21 @@ describe("PersonaSwitcher", () => {
     expect(screen.getByRole("menuitemradio", { checked: true }).textContent).toContain(
       t("assistantBreadth.persona.default"),
     );
+  });
+
+  it("八个视角各自只出现一次（分组漏项 / 重复都会变红）", async () => {
+    renderSwitcher(7);
+    await waitFor(() => expect(apiMocks.readConversationPersona).toHaveBeenCalled());
+    fireEvent.click(
+      screen.getByRole("button", { name: triggerName(t("assistantBreadth.persona.default")) }),
+    );
+    await waitFor(() => expect(screen.getByRole("menu")).toBeTruthy());
+
+    const options = screen.getAllByRole("menuitemradio");
+    expect(options).toHaveLength(PERSONA_IDS.length + 1);
+    const ids = options.map((option) => option.getAttribute("data-persona"));
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const personaId of PERSONA_IDS) expect(ids).toContain(personaId);
   });
 
   it("点击一次后菜单保持打开，且能选中其中的选项（I-31 回归）", async () => {
@@ -125,13 +166,27 @@ describe("PersonaSwitcher", () => {
     );
   });
 
-  it("草稿态（还没有会话）禁用且不查接口", () => {
+  it("草稿态（还没有会话）可选：不发请求，只写本地草稿", async () => {
     renderSwitcher(null);
+    // 草稿态没有会话可读，不该打接口。
     expect(apiMocks.readConversationPersona).not.toHaveBeenCalled();
     const trigger = screen.getByRole("button", {
       name: triggerName(t("assistantBreadth.persona.default")),
     });
-    expect(trigger).toBeDisabled();
+    expect(trigger).not.toBeDisabled();
+
+    fireEvent.click(trigger);
+    await waitFor(() => expect(screen.getByRole("menu")).toBeTruthy());
+    fireEvent.click(screen.getByText(t("assistantBreadth.persona.reword")));
+
+    // 立刻生效（按钮改成新视角），但一条 PUT 都不该发。
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: triggerName(t("assistantBreadth.persona.reword")) }),
+      ).toBeTruthy(),
+    );
+    expect(apiMocks.saveConversationPersona).not.toHaveBeenCalled();
+    expect(takeDraftPersona("page")).toBe("reword");
   });
 
   it("切换失败：提示但不假装成功", async () => {

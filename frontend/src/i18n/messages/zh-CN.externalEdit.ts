@@ -153,7 +153,11 @@ const externalEdit = {
   "externalEdit.revisions.refCount": "被 {count} 条投递引用",
 
   // ── 详情弹层（T10）────────────────────────────────────────
-  "externalEdit.detail.hint": "原件始终保留：改字会另存为新版本，历史版本不会消失。",
+  // #15：旧文案是「原件始终保留：改字会另存为新版本，历史版本不会消失。」，它紧挨着
+  // 「原件」页签，读起来像"这一页是最初的那份"。实际默认显示的是**改过的当前版本**，
+  // 所以这里要先说清「原件」页显示的是哪一版，再讲历史去哪找。
+  "externalEdit.detail.hint":
+    "改字会另存为新版本；最初上传的那一版一直保留在「历史版本」里，「原件」页显示的是当前版本。",
 
   // ── 原件预览工具栏（T10：pdf.js canvas + 自建工具栏）──────
   "externalEdit.original.loading": "正在渲染原件页面…",
@@ -225,6 +229,11 @@ const externalEdit = {
   // ── 查看历史版本（T12：内容与预览一起切到那一版）────────────
   "externalEdit.versionView.notice": "正在查看历史版本（{time}），当前版本没有改变。",
   "externalEdit.versionView.noticeNoTime": "正在查看历史版本，当前版本没有改变。",
+  // #15：提示条补上来源，与原件页版本条同一套标签（`revisions.source.*`），
+  // 两处口径不一致时用户会以为说的是两个东西。来源未知（深链只给了版本 id）时仍用上面两条。
+  "externalEdit.versionView.noticeWithSource":
+    "正在查看历史版本（{source} · {time}），当前版本没有改变。",
+  "externalEdit.versionView.noticeSourceNoTime": "正在查看历史版本（{source}），当前版本没有改变。",
   "externalEdit.versionView.back": "回到当前版本",
   "externalEdit.versionView.textLoading": "正在读取这一版的正文…",
   "externalEdit.versionView.textFailed": "没能读到这一版的正文",
@@ -232,6 +241,24 @@ const externalEdit = {
   // 编辑页签在"看历史版本"时：编辑永远落在当前版本上（块清单也来自当前文件）。
   "externalEdit.editCurrentVersionHint":
     "正在查看历史版本。这里的编辑会作用在当前版本上，那一版不会被修改。",
+
+  // ── 原件页版本条（#15：这一页到底是哪一版）──────────────────
+  /*
+   * 页签仍叫「原件」（与「导出原件」一致），靠这条消歧：左边说"这一页是哪一版"，
+   * 右边给一个到最初上传版的入口。来源协议值与 `revisions.source.*` 同源，
+   * 所以 chip 复用 `revisionSourceKey()`，不另立一套名字。
+   */
+  "externalEdit.versionBar.current": "当前版本",
+  "externalEdit.versionBar.currentEdited": "当前版本 · 经过改字",
+  "externalEdit.versionBar.currentRestored": "当前版本 · 从历史版本恢复",
+  "externalEdit.versionBar.currentRecognized": "当前版本 · 识别文字后生成",
+  // upload 这一支**不写"当前"**：这一页就是最初上传的那份，写了反而又绕回歧义。
+  "externalEdit.versionBar.uploaded": "最初上传的版本",
+  "externalEdit.versionBar.savedAt": "保存于 {time}",
+  "externalEdit.versionBar.viewUploaded": "查看最初上传的版本",
+  // 最初那一版已被清理（#36）时的如实措辞：不假装还能跳到"最初"。
+  "externalEdit.versionBar.viewEarliest": "查看最早版本",
+  "externalEdit.versionBar.viewFailed": "没能读到历史版本，请稍后重试。",
 
   // ── 编辑页「原件」列（T11）─────────────────────────────────
   "externalEdit.blockPreview.title": "原件（当前这一段）",

@@ -11,6 +11,7 @@ import { HistoryOutlined } from "@ant-design/icons";
 import { Button, Space, Switch, Tooltip, Typography } from "antd";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import type { AssistantSurface } from "../../../types";
 import PersonaSwitcher from "../personas/PersonaSwitcher";
 import AssistantSelectBar from "./AssistantSelectBar";
 
@@ -33,6 +34,8 @@ interface Props {
    * 所以页头必须拿到它——这是 T26 新增的唯一入参。
    */
   conversationId?: number | null;
+  /** 页面 / 浮窗：草稿视角各存一份（#22），所以视角下拉要按 surface 分键。 */
+  surface?: AssistantSurface;
   /**
    * 临时对话（F34）：会话标题区的「本次不记忆」开关。
    * `undefined` = 草稿态（还没有会话），此时不渲染开关——没有可切换的对象。
@@ -52,6 +55,7 @@ export default function AssistantWorkspaceHeader({
   exitSelecting,
   title,
   conversationId = null,
+  surface = "page",
   memoryOff,
   onMemoryOffChange,
 }: Props) {
@@ -66,8 +70,8 @@ export default function AssistantWorkspaceHeader({
         {/* 多选入口已收进消息右键菜单（R8）；浮窗这里只剩历史按钮。
             header 是 space-between 布局，只剩两个子元素时操作全部靠右。 */}
         <Space size={4} className="assistant-header-actions">
-          {/* 视角：整段会话的模式，放在标题右侧；草稿态禁用并给 tooltip。 */}
-          <PersonaSwitcher conversationId={conversationId} />
+          {/* 视角：整段会话的模式，放在标题右侧；草稿态也可选（#22）。 */}
+          <PersonaSwitcher conversationId={conversationId} surface={surface} />
           {memoryOff !== undefined && onMemoryOffChange ? (
             <Tooltip title={t("assistantUi.memory.offTooltip")} placement="bottom">
               <span className="assistant-memory-toggle">

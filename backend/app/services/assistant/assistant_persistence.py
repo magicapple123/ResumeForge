@@ -86,6 +86,22 @@ def latest_assistant_message(db: Session, conversation_id: int) -> ChatMessage |
     )
 
 
+def elapsed_ms_since(start: Any) -> int | None:
+    """从 ``start`` 到现在的毫秒数（#33）；``start`` 不是时间就是 ``None``。
+
+    单独提出来是为了让"负时长按 0 收口"这条规则只写一次：调用方（收尾落库）只关心
+    "有没有这个数"，不该重复一遍时钟回拨的兜底。
+    """
+    if start is None:
+        return None
+    try:
+        delta = utcnow() - start
+    except TypeError:
+        # 手工造的脏数据（字符串 / 带时区）：算不出来就当没有，不让收尾失败。
+        return None
+    return max(0, int(delta.total_seconds() * 1000))
+
+
 def update_message_context(
     message_id: int, context: dict[str, Any], *, factory: Any = None
 ) -> None:
@@ -109,7 +125,16 @@ def finish_assistant_message(
 ) -> ChatMessageOut | None:
     """收尾落库。``usage`` 是本次回答的用量总口径（RF-14 §2.2-5，可选）：写进
     ``ChatMessage.context``（JSON 列，零迁移）。``context`` 是整体替换语义，
-    所以这里**就地合并**到已存的 context 上再写回，绝不冲掉思考/工具记录。"""
+    所以这里**就地合并**到已存的 context 上再写回，绝不冲掉思考/工具记录。
+
+    同时补两个"这一轮花了多少"的字段（#33）：``duration_ms`` 与 ``tool_calls_count``。
+    两者都在**这里**算而不是让前端计时：
+    - ``duration_ms`` 从消息创建时间到本次收尾，刷新页面后读历史消息仍然正确；
+    - ``tool_calls_count`` 取 ``context.tool_calls`` 的长度，与界面回看的记录同源，
+      不需要新增列，也不会与真实调用条数漂移。
+
+    三个字段都是可选写入：``usage`` 缺省（老调用方）时只是不更新用量，不影响时长与计数。
+    """
     with (factory or SessionLocal)() as db:
         message = db.get(ChatMessage, message_id)
         if message is None:
@@ -117,10 +142,17 @@ def finish_assistant_message(
         message.content = content
         message.status = status
         message.error = error
+        context = dict(message.context or {})
         if usage is not None:
-            context = dict(message.context or {})
             context["usage"] = usage
-            message.context = context
+        # 时间戳是无时区的 UTC（见 `models.profile.utcnow`），相减不会踩时区的坑；
+        # 极端情况下（时钟回拨 / 手工造的旧数据）算成负数就按 0 收口，不写负时长。
+        duration_ms = elapsed_ms_since(message.created_at)
+        if duration_ms is not None:
+            context["duration_ms"] = duration_ms
+        tool_calls = context.get("tool_calls")
+        context["tool_calls_count"] = len(tool_calls) if isinstance(tool_calls, list) else 0
+        message.context = context
         conversation = db.get(ChatConversation, message.conversation_id)
         if conversation is not None:
             conversation.updated_at = utcnow()
@@ -148,6 +180,7 @@ __all__ = [
     "MAX_HISTORY_CHARS",
     "MAX_HISTORY_MESSAGES",
     "cancel_pending_assistant_message",
+    "elapsed_ms_since",
     "finish_assistant_message",
     "format_sse",
     "history_snapshot",

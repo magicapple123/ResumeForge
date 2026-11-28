@@ -164,7 +164,12 @@ describe("待发送技能（T24）", () => {
     fireEvent.click(screen.getByRole("button", { name: /发送/ }));
 
     await waitFor(() =>
-      expect(apiMocks.createAssistantConversation).toHaveBeenCalledWith("", { skillIds: [] }),
+      // #22 起建会话会一并带上草稿视角（空串 = 通用），所以这里按"包含"断言，
+      // 不再钉死整个 options 对象——以后再加建会话参数不必改这条用例。
+      expect(apiMocks.createAssistantConversation).toHaveBeenCalledWith(
+        "",
+        expect.objectContaining({ skillIds: [], personaId: "" }),
+      ),
     );
     const payload = apiMocks.sendAssistantMessage.mock.calls[0][1];
     expect(payload.skill_ids).toEqual([1]);

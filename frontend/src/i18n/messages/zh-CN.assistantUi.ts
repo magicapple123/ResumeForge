@@ -2,8 +2,9 @@
 /**
  * 求职助手：消息气泡、空态、会话侧栏、写入提案卡与分组弹窗（2026-10-28 迁移）。
  *
- * 覆盖 `features/assistant/` 下的展示文案：启动提问的**标签**（提示词正文是发给模型的
- * 指令，仍留在 `assistantTypes.ts`）、分时段问候、技能名摘要、消息正文的思考过程与来源、
+ * 覆盖 `features/assistant/` 下的展示文案：启动提问的标签与正文（#23 起正文也进本包：
+ * 8 个视角各 3 条，内联中文会被 cjkRatchet 的 product-copy 扫描判成新增界面文案）、
+ * 分时段问候、技能名摘要、消息正文的思考过程与来源、
  * 消息右键菜单与多选工具条、会话侧栏的筛选/操作/确认/Toast、写入提案卡的状态与按钮。
  *
  * 模块级常量表只存 key（`labelKey`），渲染处再 `t()`；本包不含任何协议值。
@@ -14,6 +15,74 @@ const assistantUi = {
   "assistantUi.starter.polishProjects": "优化项目经历",
   "assistantUi.starter.interviewRound": "准备一轮面试",
   "assistantUi.starter.findJobs": "查找招聘信息",
+  "assistantUi.starter.match.prompt": "请结合我选择的岗位和资料，分析我的匹配度，并给出准备建议。",
+  "assistantUi.starter.polish.prompt": "请帮我把我的项目经历改写得更贴合目标岗位，并保留真实事实。",
+  "assistantUi.starter.interview.prompt": "请根据目标岗位模拟一轮面试，并逐题给出回答思路。",
+  "assistantUi.starter.findJobs.prompt":
+    "请帮我查找与目标方向相关的招聘信息，并优先给出官网链接。",
+  "assistantUi.starter.hrScan.one.label": "扫一眼能不能过",
+  "assistantUi.starter.hrScan.one.prompt":
+    "用 HR 六秒扫描的视角看这份简历：前 1/3 能读到哪些关键词，能不能过初筛？",
+  "assistantUi.starter.hrScan.two.label": "命中与缺失",
+  "assistantUi.starter.hrScan.two.prompt":
+    "对照目标岗位 JD，指出简历命中了哪些要求、缺了哪些，逐条引用原文。",
+  "assistantUi.starter.hrScan.three.label": "最该补的一条",
+  "assistantUi.starter.hrScan.three.prompt":
+    "这份简历最该补的是哪一条？给出改哪一段、补什么内容的具体建议。",
+  "assistantUi.starter.interviewer.one.label": "模拟一轮面试",
+  "assistantUi.starter.interviewer.one.prompt":
+    "按目标岗位的 JD 和我的简历模拟一轮面试，逐题给考察点和追问方向。",
+  "assistantUi.starter.interviewer.two.label": "最可能被追问",
+  "assistantUi.starter.interviewer.two.prompt":
+    "这份简历里哪几段最容易被面试官追问？指出证据薄弱的地方。",
+  "assistantUi.starter.interviewer.three.label": "回答哪里虚",
+  "assistantUi.starter.interviewer.three.prompt":
+    "我描述这段经历时最容易被判定为夸大的地方是哪些？引用简历原文说明。",
+  "assistantUi.starter.headhunter.one.label": "这个岗位值得投吗",
+  "assistantUi.starter.headhunter.one.prompt":
+    "用猎头视角判断这个岗位该不该投，给出投入产出和最该补的一项。",
+  "assistantUi.starter.headhunter.two.label": "先补什么最值",
+  "assistantUi.starter.headhunter.two.prompt":
+    "以我现在的简历，补哪一项技能或经历对投递回报最大？请说明依据。",
+  "assistantUi.starter.headhunter.three.label": "两个机会怎么选",
+  "assistantUi.starter.headhunter.three.prompt":
+    "帮我比较手上的两个机会，从投入产出和长期价值给出取舍建议。",
+  "assistantUi.starter.offerNegotiate.one.label": "评估这个 Offer",
+  "assistantUi.starter.offerNegotiate.one.prompt":
+    "帮我评估这个 Offer：先说清需要我补哪些数字，再给底线、目标、锚点三档。",
+  "assistantUi.starter.offerNegotiate.two.label": "怎么开口谈涨",
+  "assistantUi.starter.offerNegotiate.two.prompt":
+    "我想争取更高的 base，帮我准备一段可以直接说出口的话术和可能的回应。",
+  "assistantUi.starter.offerNegotiate.three.label": "哪些可谈项能换",
+  "assistantUi.starter.offerNegotiate.three.prompt":
+    "除了 base，还有哪些可谈项（职级、签字费、远程、期权）？按可谈性排序并说明怎么换。",
+  "assistantUi.starter.pipelineCoach.one.label": "这周做哪三件事",
+  "assistantUi.starter.pipelineCoach.one.prompt":
+    "看我的投递记录和提醒，排出这周最该做的三件事，每件挂到具体岗位。",
+  "assistantUi.starter.pipelineCoach.two.label": "哪些投递该跟进",
+  "assistantUi.starter.pipelineCoach.two.prompt":
+    "哪些投递该跟进了？按无回音天数排序，逐条给跟进动作。",
+  "assistantUi.starter.pipelineCoach.three.label": "漏斗最差哪一环",
+  "assistantUi.starter.pipelineCoach.three.prompt":
+    "看本周投递统计，指出漏斗最差的一环，并说明差在哪一步。",
+  "assistantUi.starter.overseas.one.label": "英文简历自检",
+  "assistantUi.starter.overseas.one.prompt":
+    "按英文简历的惯例检查我的简历：动词开头、量化、不该出现的信息，逐项指出位置。",
+  "assistantUi.starter.overseas.two.label": "JD 关键词对上了吗",
+  "assistantUi.starter.overseas.two.prompt":
+    "把这份英文 JD 里的关键词和我的简历对照，指出哪些词没出现、怎么补。",
+  "assistantUi.starter.overseas.three.label": "改成英文惯例",
+  "assistantUi.starter.overseas.three.prompt":
+    "把这条经历改成英文简历的写法：给原文、改写、理由和字数变化。",
+  "assistantUi.starter.reword.one.label": "帮我改一段经历",
+  "assistantUi.starter.reword.one.prompt":
+    "帮我改一段工作经历：先确认改哪一段，再给原文、改写和理由。",
+  "assistantUi.starter.reword.two.label": "项目描述改结果导向",
+  "assistantUi.starter.reword.two.prompt":
+    "把这段项目描述改成结果导向，保留原有事实和数字，并说明改动理由。",
+  "assistantUi.starter.reword.three.label": "自我评价压得更实",
+  "assistantUi.starter.reword.three.prompt":
+    "把我的自我评价压得更实在，去掉空话，不要加我没写过的事实。",
   "assistantUi.greeting.headline": "你好，我是投投",
   "assistantUi.greeting.lateNight": "夜已经深了，改完这一份就早点休息吧",
   "assistantUi.skillNames.separator": "、",
@@ -76,6 +145,13 @@ const assistantUi = {
   "assistantUi.messageEdit.deleteFailed": "没删掉旧消息，这次修改没有发送",
   /** T23：助手消息下方那一行可展开的记忆引用。 */
   "assistantUi.messageList.memory.used": "参考了 {count} 条记忆",
+  "assistantUi.messageList.roundStats.toolCalls": "{count} 次工具调用",
+  // 单位是记号不是散文（登记在 equalityExemptions）：一行紧凑的元信息里写「34 秒」会把
+  // 行宽撑开，也读不出「12 次工具调用 · 34s」这种一眼扫过的节奏。
+  "assistantUi.messageList.roundStats.seconds": "{count}s",
+  "assistantUi.messageList.roundStats.underSecond": "<1s",
+  "assistantUi.messageList.roundStats.minutesSeconds": "{minutes}m {seconds}s",
+  "assistantUi.messageList.roundStats.minutes": "{count} 分钟",
   "assistantUi.selectBar.selected": "已选 {count} 条",
   "assistantUi.selectBar.confirm.title": "删除选中的消息？",
   "assistantUi.selectBar.confirm.content":

@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: Apache-2.0
+/** `/` 命令面板（#26）：输入触发、过滤、键盘选中、空结果与两条"不要发送"的闸门。 */
+import { App as AntdApp } from "antd";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../../i18n";
+import type { AssistantSkill } from "../../../types";
+import AssistantComposer from "./AssistantComposer";
+import { onAssistantCommand } from "../assistantCommandBus";
+
+function skill(id: number, name: string): AssistantSkill {
+  return {
+    id,
+    name,
+    description: "",
+    enabled: true,
+    source_name: "",
+    prompt_chars: 10,
+    files: [],
+    updated_at: "2026-11-28T00:00:00",
+  };
+}
+
+type ComposerProps = Parameters<typeof AssistantComposer>[0];
+
+function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
+  return {
+    content: "",
+    attachments: [],
+    sending: false,
+    attachmentReads: 0,
+    jobId: undefined,
+    resumeRef: undefined,
+    webSearch: false,
+    reasoningEffort: "" as const,
+    skillCatalog: [],
+    selectedSkills: [],
+    skillBudget: null,
+    skillsLoaded: true,
+    togglingSkillId: null,
+    onContentChange: vi.fn(),
+    onJobChange: vi.fn(),
+    onResumeRefChange: vi.fn(),
+    onWebSearchChange: vi.fn(),
+    onReasoningEffortChange: vi.fn(),
+    onToggleSkill: vi.fn(),
+    onManageSkills: vi.fn(),
+    onAddAttachment: vi.fn(),
+    onRemoveAttachment: vi.fn(),
+    quoted: null,
+    onClearQuote: vi.fn(),
+    onSend: vi.fn(),
+    onStop: vi.fn(),
+    ...overrides,
+  };
+}
+
+/**
+ * 受控输入框的真实用法：`content` 由外部 state 持有。
+ * 直接把 props 写死的话，"输入 `/` 之后面板打开"这件事根本不会发生（value 没变）。
+ */
+function renderComposer(overrides: Partial<ComposerProps> = {}) {
+  const props = baseProps(overrides);
+  function Harness() {
+    const [content, setContent] = useState(props.content);
+    return (
+      <AntdApp>
+        <AssistantComposer
+          {...props}
+          content={content}
+          onContentChange={(value) => {
+            setContent(value);
+            props.onContentChange(value);
+          }}
+        />
+      </AntdApp>
+    );
+  }
+  return { props, ...render(<Harness />) };
+}
+
+const textarea = () => document.querySelector<HTMLTextAreaElement>(".assistant-composer textarea")!;
+
+/** 模拟"用户敲进这段文字，光标在末尾"。 */
+function type(value: string) {
+  const node = textarea();
+  node.focus();
+  fireEvent.change(node, { target: { value } });
+}
+
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = "";
+});
+
+describe("AssistantComposer 斜杠面板：打开与过滤", () => {
+  it("输入 / 弹出面板，列出全部七条命令", () => {
+    renderComposer();
+    expect(screen.queryByTestId("slash-menu")).toBeNull();
+
+    type("/");
+
+    const panel = screen.getByTestId("slash-menu");
+    expect(panel).toBeInTheDocument();
+    expect(within(panel).getAllByRole("option")).toHaveLength(7);
+    expect(textarea().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("继续输入即过滤；只留命中的那条命令", () => {
+    renderComposer();
+    type("/清");
+
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(1);
+    expect(options[0].textContent).toContain(t("assistantComposer.slash.command.clear"));
+  });
+
+  it("没有匹配时给空结果文案，不是一块空白面板", () => {
+    renderComposer();
+    type("/zzz");
+
+    expect(screen.getByTestId("slash-empty")).toHaveTextContent(
+      t("assistantComposer.slash.empty"),
+    );
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+  });
+
+  it("URL 里的斜杠不弹面板（触发必须在行首或空白之后）", () => {
+    renderComposer();
+    type("https://a/b");
+    expect(screen.queryByTestId("slash-menu")).toBeNull();
+  });
+
+  it("技能也进面板，排在内置命令之后", () => {
+    renderComposer({ skillCatalog: [skill(3, "简历诊断")] });
+    type("/");
+
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(8);
+    expect(options[7].textContent).toContain("简历诊断");
+  });
+});
+
+describe("AssistantComposer 斜杠面板：键盘", () => {
+  it("↓ / ↑ 移动高亮，aria-activedescendant 跟着走（只有一项高亮）", () => {
+    renderComposer();
+    type("/");
+
+    const first = screen.getAllByRole("option")[0];
+    expect(textarea().getAttribute("aria-activedescendant")).toBe(first.id);
+    expect(first).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(textarea(), { key: "ArrowDown" });
+
+    const second = screen.getAllByRole("option")[1];
+    expect(textarea().getAttribute("aria-activedescendant")).toBe(second.id);
+    expect(screen.getAllByRole("option").filter((node) => node.getAttribute("aria-selected") === "true")).toHaveLength(1);
+  });
+
+  it("面板打开时 Enter 只选中，不发送消息", () => {
+    const onSend = vi.fn();
+    const onWebSearchChange = vi.fn();
+    // `/联` 只剩「联网」一条：Enter 的落点确定。
+    renderComposer({ onSend, onWebSearchChange, webSearch: false });
+    type("/联");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onWebSearchChange).toHaveBeenCalledWith(true);
+    // 开关类命令不留文字：正文里的 `/联` 被清掉。
+    expect(textarea().value).toBe("");
+    expect(screen.queryByTestId("slash-menu")).toBeNull();
+  });
+
+  it("Esc 只关面板，不停生成", () => {
+    const onStop = vi.fn();
+    renderComposer({ sending: true, onStop });
+    type("/");
+
+    fireEvent.keyDown(textarea(), { key: "Escape" });
+
+    expect(screen.queryByTestId("slash-menu")).toBeNull();
+    expect(onStop).not.toHaveBeenCalled();
+  });
+
+  it("输入法合成期间回车不发送，面板也不弹", () => {
+    const onSend = vi.fn();
+    renderComposer({ onSend });
+
+    fireEvent.compositionStart(textarea());
+    type("/");
+    expect(screen.queryByTestId("slash-menu")).toBeNull();
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+    expect(onSend).not.toHaveBeenCalled();
+
+    // 合成结束后回到正常语义：再敲 / 面板照旧出现。
+    fireEvent.compositionEnd(textarea());
+    type("/新");
+    expect(screen.getByTestId("slash-menu")).toBeInTheDocument();
+  });
+});
+
+describe("AssistantComposer 斜杠面板：选中技能", () => {
+  it("选中技能把 /关键词 换成 /技能名 并启用它一次", () => {
+    const onToggleSkill = vi.fn();
+    const onSend = vi.fn();
+    renderComposer({
+      skillCatalog: [skill(9, "简历诊断")],
+      onToggleSkill,
+      onSend,
+    });
+    type("/简历");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+
+    expect(onToggleSkill).toHaveBeenCalledTimes(1);
+    expect(onToggleSkill.mock.calls[0][0]).toMatchObject({ id: 9 });
+    expect(onToggleSkill.mock.calls[0][1]).toBe(true);
+    expect(textarea().value).toBe("/简历诊断 ");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("已经启用的技能再选一次是取消（面板上带勾号）", () => {
+    const onToggleSkill = vi.fn();
+    renderComposer({
+      skillCatalog: [skill(9, "简历诊断")],
+      selectedSkills: [{ id: 9, name: "简历诊断", description: "" }],
+      onToggleSkill,
+    });
+    type("/简历");
+
+    // 勾号标记：`aria-selected` 表示"当前键盘高亮"，勾选状态用 check 图标表达。
+    expect(document.querySelector(".assistant-slash-option-check")).not.toBeNull();
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+
+    expect(onToggleSkill).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }), false);
+    expect(textarea().value).toBe("");
+  });
+});
+
+describe("AssistantComposer 斜杠面板：命令", () => {
+  it("清空命令清掉正文与已选附件", () => {
+    const onRemoveAttachment = vi.fn();
+    renderComposer({
+      onRemoveAttachment,
+      attachments: [
+        { id: 4, name: "a.png", mime_type: "image/png", data: "data:,", size: 1, kind: "image" },
+      ],
+    });
+    type("/清空");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+
+    expect(textarea().value).toBe("");
+    expect(onRemoveAttachment).toHaveBeenCalledWith(4);
+  });
+
+  it("新对话命令走广播（动作是 new-conversation）", () => {
+    const seen: string[] = [];
+    const unsubscribe = onAssistantCommand((detail) => seen.push(detail.action));
+    renderComposer();
+    type("/新");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+    unsubscribe();
+
+    expect(seen).toEqual(["new-conversation"]);
+  });
+
+  it("英文别名命中同一条命令（/new）", () => {
+    const seen: string[] = [];
+    const unsubscribe = onAssistantCommand((detail) => seen.push(detail.action));
+    renderComposer();
+    type("/new");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+    unsubscribe();
+
+    expect(seen).toEqual(["new-conversation"]);
+  });
+
+  it("思考命令沿档位表推进一档", () => {
+    const onReasoningEffortChange = vi.fn();
+    renderComposer({ onReasoningEffortChange, reasoningEffort: "" });
+    type("/思考");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+
+    expect(onReasoningEffortChange).toHaveBeenCalledWith("none");
+  });
+
+  it("点击面板里的一条与键盘选中等价", () => {
+    const onManageSkills = vi.fn();
+    renderComposer({ onManageSkills });
+    type("/技");
+    const option = screen.getAllByRole("option")[0];
+    act(() => {
+      fireEvent.click(option);
+    });
+
+    expect(onManageSkills).toHaveBeenCalledTimes(1);
+  });
+});

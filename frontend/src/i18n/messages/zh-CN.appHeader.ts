@@ -29,6 +29,26 @@ const appHeader = {
   "appHeader.avatar.altWithName": "{name}的头像",
   "appHeader.avatar.altFallback": "用户头像",
   /**
+   * 悬停信息卡（台账 §35）：身份 / 计数 / 环境 / 隐私与入口四层。
+   *
+   * 卡片里的文案几乎全是"名词 + 数字"，不写句子——宽度只有 332px，多一个字就会换行。
+   */
+  "appHeader.card.emptyName": "还没有填写资料",
+  "appHeader.card.datasetTag": "数据集：{name}",
+  "appHeader.card.metricResume": "简历",
+  "appHeader.card.metricJob": "岗位",
+  "appHeader.card.metricStalled": "待跟进",
+  "appHeader.card.version": "版本 v{version}",
+  "appHeader.card.model": "当前模型",
+  "appHeader.card.modelMissing": "未配置",
+  /** 计数 / 模型项缺值时的占位（请求失败，不是"零"）。 */
+  "appHeader.card.valueUnknown": "—",
+  "appHeader.card.privacy": "头像与资料只存在本机，不会发给任何模型",
+  "appHeader.card.actionProfile": "我的资料",
+  "appHeader.card.actionSettings": "设置",
+  "appHeader.card.actionBackup": "数据备份",
+  "appHeader.card.actionSwitchDataset": "切换数据集",
+  /**
    * 桌面自绘标题栏（问题清单 §19）：六个菜单、各自的菜单项与「关于」弹窗。
    * 桌面壳才渲染（浏览器版没有系统窗口控件可替换），文案仍走 i18n 以支持英文界面。
    */

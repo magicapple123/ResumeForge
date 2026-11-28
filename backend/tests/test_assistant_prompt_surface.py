@@ -66,8 +66,11 @@ def test_a_custom_reasoning_effort_reaches_the_provider(client, monkeypatch):
             yield "好的"
 
     def fake_create_provider(_config):
-        captured["provider"] = Provider()
-        return captured["provider"]
+        # #1：首轮除了答案 provider，还会为"会话标题总结"另建一个实例（并发跑、不能
+        # 共用实例写坏用量）。这里只关心**答案**那一个，所以取第一个。
+        provider = Provider()
+        captured.setdefault("provider", provider)
+        return provider
 
     monkeypatch.setattr("app.api.assistant.create_provider", fake_create_provider)
     conversation = _create_conversation(client)

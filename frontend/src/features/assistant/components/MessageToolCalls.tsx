@@ -15,6 +15,7 @@ import type { MessageKey } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import ActionProposalCard from "./ActionProposalCard";
 import MessageToolCallDetails from "./MessageToolCallDetails";
+import RoundChangesCard from "./RoundChangesCard";
 
 /**
  * 工具名的中文说法；没列到的直接显示原名。
@@ -145,6 +146,9 @@ export function MessageToolCalls({ calls }: { calls: AssistantToolCall[] }) {
   const pendingProposals = proposals.filter((call) => call.proposal?.status === "pending").length;
   return (
     <>
+      {/* #31「本轮改动（N 处）」：以**这一条消息**为界汇总本轮的写入（默认折叠）。
+          放在折叠面板外：用户要先知道"它动了我的数据"，再决定要不要逐条看。 */}
+      <RoundChangesCard calls={calls} />
       {proposals.length > 0 && (
         <div className="assistant-write-proposals">
           {pendingProposals > 0 && (

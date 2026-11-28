@@ -247,6 +247,7 @@ def test_revise_endpoint_records_provider_usage(client, monkeypatch, db_session)
     assert rows[0].resume_id == resume_id
     assert rows[0].total_tokens == 150
 
+
 # ===== R04 补全：端点级守卫——真实 provider 每调用一次，账本必须 +1 =====
 #
 # 上一轮验收发现 27 次真实 AI 调用只落了 1 条账（只有 /revise 手工记账）。这里守的是
@@ -297,7 +298,9 @@ def test_writing_endpoint_records_usage(client, db_session, monkeypatch):
     db_session.add(record)
     db_session.commit()
     db_session.refresh(record)
-    provider = _UsageRecordingProvider(json.dumps({"result": "负责后端服务开发"}, ensure_ascii=False))
+    provider = _UsageRecordingProvider(
+        json.dumps({"result": "负责后端服务开发"}, ensure_ascii=False)
+    )
     monkeypatch.setattr("app.api.resume_writing.get_llm_config", lambda _db: provider.config)
     monkeypatch.setattr("app.api.resume_writing.create_provider", lambda _config: provider)
 
@@ -336,10 +339,20 @@ def test_job_match_endpoint_records_usage(client, db_session, monkeypatch):
     db_session.commit()
     result = {
         "hard_conditions": [
-            {"label": "本科及以上", "jd_quote": "本科及以上", "status": "matched", "evidence": "本科"}
+            {
+                "label": "本科及以上",
+                "jd_quote": "本科及以上",
+                "status": "matched",
+                "evidence": "本科",
+            }
         ],
         "core_abilities": [
-            {"label": "熟悉 Python", "jd_quote": "熟悉 Python", "status": "matched", "evidence": "Python"}
+            {
+                "label": "熟悉 Python",
+                "jd_quote": "熟悉 Python",
+                "status": "matched",
+                "evidence": "Python",
+            }
         ],
         "bonus_items": [],
         "hard_gate": "met",
@@ -376,8 +389,10 @@ def test_assistant_endpoint_records_usage(client, db_session, monkeypatch):
         response.read()
 
     rows = _usage_rows(db_session, usage_ledger.TASK_ASSISTANT)
-    assert len(rows) == 1
-    assert rows[0].total_tokens == 15
+    # 首轮有**两次**调用：答案流 + #1 的会话标题总结（独立 provider，但同一本账、
+    # 同一个任务标签）。两次都必须是 15 token（假 provider 每次记 10+5）。
+    assert len(rows) == 2
+    assert {row.total_tokens for row in rows} == {15}
 
 
 class _RecordingSuccessfulProvider(SuccessfulProvider):

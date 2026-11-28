@@ -152,8 +152,10 @@ const externalEdit = {
   "externalEdit.revisions.refCount": "Referenced by {count} applications",
 
   // ── Detail modal (T10) ───────────────────────────────────
+  // #15: the old copy ("The original is always kept…") sat right next to the
+  // Original tab and read as "this page is the untouched upload". It is not.
   "externalEdit.detail.hint":
-    "The original is always kept: editing saves a new version and never removes an older one.",
+    "Editing saves a new version; the first uploaded version stays in Version history, and the Original tab shows the current version.",
 
   // ── Original viewer toolbar (T10: pdf.js canvas + own toolbar) ─
   "externalEdit.original.loading": "Rendering the original pages…",
@@ -237,6 +239,12 @@ const externalEdit = {
     "Viewing a past version ({time}). The current version is unchanged.",
   "externalEdit.versionView.noticeNoTime":
     "Viewing a past version. The current version is unchanged.",
+  // #15: the notice names the source with the same `revisions.source.*` labels as the
+  // version bar, so the two places cannot describe the same version differently.
+  "externalEdit.versionView.noticeWithSource":
+    "Viewing a past version ({source} · {time}). The current version is unchanged.",
+  "externalEdit.versionView.noticeSourceNoTime":
+    "Viewing a past version ({source}). The current version is unchanged.",
   "externalEdit.versionView.back": "Back to current version",
   "externalEdit.versionView.textLoading": "Loading the text of this version…",
   "externalEdit.versionView.textFailed": "Could not load the text of this version",
@@ -244,6 +252,19 @@ const externalEdit = {
   // Edit tab while viewing a past version: edits always land on the current one.
   "externalEdit.editCurrentVersionHint":
     "You are viewing a past version. Edits here apply to the current version; that version stays unchanged.",
+
+  // ── Version bar on the Original tab (#15: which version is this?) ─
+  "externalEdit.versionBar.current": "Current version",
+  "externalEdit.versionBar.currentEdited": "Current version · after text edits",
+  "externalEdit.versionBar.currentRestored": "Current version · restored from history",
+  "externalEdit.versionBar.currentRecognized": "Current version · created by text recognition",
+  // The upload branch never says "current": this page *is* the uploaded file.
+  "externalEdit.versionBar.uploaded": "The version you uploaded",
+  "externalEdit.versionBar.savedAt": "Saved {time}",
+  "externalEdit.versionBar.viewUploaded": "View the first uploaded version",
+  // Honest wording for when the first upload has already been cleaned up (#36).
+  "externalEdit.versionBar.viewEarliest": "View the earliest version",
+  "externalEdit.versionBar.viewFailed": "Could not read the version history. Please try again.",
 
   // ── Edit page: original column (T11) ──────────────────────
   "externalEdit.blockPreview.title": "Original (current passage)",
