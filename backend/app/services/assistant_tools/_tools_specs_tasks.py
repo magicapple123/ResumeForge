@@ -8,10 +8,10 @@ _registry.py 用 *TASK_TOOLS 追加到注册表末尾（顺序即发给模型的
 
 from __future__ import annotations
 
+from ..assistant_task_templates import render_kind_hint
 from ._types import Tool, ToolPermission
 from .task_tools import (
-    MAX_JOB_BATCH,
-    MAX_TASK_ITEMS,
+    TASK_KINDS,
     _preview_task_cancel,
     _preview_task_create,
     _tool_task_cancel,
@@ -19,46 +19,27 @@ from .task_tools import (
     _tool_task_status,
 )
 
-#: 任务类型 → 参数形状。写进工具描述（模型据此知道 params 该给什么），
-#: 也与 task_tools._PLANNERS 的键一一对应（守卫测试钉住两处一致）。
-_TASK_KIND_HINT = (
-    "可选类型与参数："
-    "resume_batch_edit（resume_id 简历 id、instruction 改写要求、section 板块 key——"
-    "助手侧**必须指定**，一次只改一个板块；不带 section 等于整篇重写，会被策略拒绝）；"
-    "job_import（url 网页链接、limit 最多抓取条数 1–200）；"
-    "match_batch（job_ids 岗位 id 数组，最多 "
-    f"{MAX_JOB_BATCH} 个）；"
-    "greeting_batch（job_ids 岗位 id 数组，最多 "
-    f"{MAX_JOB_BATCH} 个、template 可选话术模板）；"
-    "resume_pipeline（resume_id、instruction 改写要求、section 可选板块、job_id 可选岗位、"
-    "with_greeting 可选是否加招呼语；改简历的**默认选择**：改写→事实核查→ATS→等你确认→写入）；"
-    "panel_review（resume_id、focus 可选关注点；三视角独立会诊后合并分歧，只读、不写简历）。"
-)
+#: 任务类型 → 参数形状。写进工具描述（模型据此知道 params 该给什么）。
+#: 文案由模板目录 `assistant_task_templates.TEMPLATES` 渲染，与 enum、规划器注册表
+#: 同源（#29 之前这里是三段各写一份，加模板必漏一处）。
+_TASK_KIND_HINT = render_kind_hint()
 
 TASK_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="task_create",
         description=(
-            "把一个**跨轮批量**的活创建成 Agent 任务卡（多步计划，可在任务卡开始/暂停/取消，"
-            "重启后进度仍在）。只用于单轮做不完、预计工具调用超过 20 次的批量操作；"
-            "一轮内能完成的事直接做，只改一个字段不要建任务。"
-            "创建前先把条数算清楚：提案卡会写明将处理 N 条、预计 M 步。"
-            + _TASK_KIND_HINT
-            + f"单次任务最多 {MAX_TASK_ITEMS} 条。"
+            "把跨轮批量活建成 Agent 任务卡（多步、可暂停/取消、重启后进度仍在）："
+            "只用于预计工具调用超过 20 次的活，单轮能做完的直接做，只改一个字段不要建任务。"
+            "提案卡会写明将处理 N 条、预计 M 步。" + _TASK_KIND_HINT
         ),
         parameters={
             "type": "object",
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": [
-                        "resume_batch_edit",
-                        "resume_pipeline",
-                        "panel_review",
-                        "job_import",
-                        "match_batch",
-                        "greeting_batch",
-                    ],
+                    # enum 与模板目录同源：目录里没有的 kind 模型选不到，
+                    # 也不会出现"选得到但规划器没实现"的落差。
+                    "enum": list(TASK_KINDS),
                     "description": "任务类型（决定 params 的形状与步骤计划）",
                 },
                 "params": {
@@ -75,10 +56,7 @@ TASK_TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         name="task_status",
-        description=(
-            "查一个 Agent 任务的进度：整体状态、已完成/总步数、当前这一步。"
-            "用户问「那个批量任务跑到哪了」时用它；不要凭记忆编进度。"
-        ),
+        description="查 Agent 任务进度：状态、已完成/总步数、当前步；不要凭记忆编进度。",
         parameters={
             "type": "object",
             "properties": {
@@ -93,8 +71,8 @@ TASK_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="task_cancel",
         description=(
-            "取消一个还没结束的 Agent 任务：已完成的步骤保留，未完成的步骤不再执行。"
-            "取消是终态、不能恢复为进行中（要接着做就重新建任务）。用户明确要求取消时才用。"
+            "取消未结束的任务：已完成步骤保留，未完成不再执行；取消不可恢复。"
+            "用户明确要求取消时才用。"
         ),
         parameters={
             "type": "object",

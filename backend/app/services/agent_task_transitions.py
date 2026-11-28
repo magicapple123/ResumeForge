@@ -223,13 +223,19 @@ def fail(db: Session, task_id: int, error: str = "任务执行失败") -> AgentT
         "finished_at": now,
         "updated_at": now,
     }
-    return cas_task(
+    failed = cas_task(
         db,
         task_id,
         allowed=AGENT_TASK_ACTIVE_STATUSES,
         values=values,
         idempotent_status=AGENT_TASK_STATUS_FAILED,
     )
+    # #32：失败是终态，写一条 inbox 行（dedupe_key 带状态，重复推进只留第一行）。
+    # 局部导入：notify 模块不在状态机内核的依赖方向上，且它是旁路。
+    from .agent_task_notify import notify_task_terminal_safely
+
+    notify_task_terminal_safely(db, failed)
+    return failed
 
 
 def cancel(db: Session, task_id: int) -> AgentTask:

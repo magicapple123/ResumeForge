@@ -23,10 +23,8 @@ FORMAT_TEMPLATE_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="update_format_template",
         description=(
-            "修改一个**自制版式**的排版参数（只传要改的项）。用 template_id 或 template_name "
-            "指明目标；只改一项时不会清空其它已设参数。内置版式不能改（它不在自制清单里）；"
-            "模板（外观骨架、完整 HTML）也不能改，只能由用户到「工作台」页修改。"
-            "但版式这一层的参数是可以新建和修改的，别因为模板改不了就说版式也改不了。"
+            "改自制版式参数（只传要改的项，不清空其它）：template_id 或 template_name "
+            "定位。内置版式与模板骨架不能改。"
         ),
         parameters={
             "type": "object",
@@ -54,4 +52,3 @@ FORMAT_TEMPLATE_TOOLS: tuple[Tool, ...] = (
 )
 
 __all__ = ["FORMAT_TEMPLATE_TOOLS"]
-
