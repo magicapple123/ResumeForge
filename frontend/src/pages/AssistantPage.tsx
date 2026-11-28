@@ -7,7 +7,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import AssistantBreadthPanel from "../features/assistant/AssistantBreadthPanel";
 import AssistantComposer from "../features/assistant/components/AssistantComposer";
 import AssistantContinueBar from "../features/assistant/components/AssistantContinueBar";
-import AssistantGroupModal from "../features/assistant/components/AssistantGroupModal";
+import AssistantGroupDialog from "../features/assistant/components/AssistantGroupDialog";
 import AssistantMessageList from "../features/assistant/components/AssistantMessageList";
 import AssistantWorkspaceHeader from "../features/assistant/components/AssistantWorkspaceHeader";
 import { t } from "../i18n";
@@ -27,7 +27,10 @@ import {
 import { useAssistantMessageEditing } from "../features/assistant/hooks/useAssistantMessageEditing";
 import { useAssistantQueuedSend } from "../features/assistant/hooks/useAssistantQueuedSend";
 import { useAssistantMessageSelection } from "../features/assistant/hooks/useAssistantMessageSelection";
-import { useAssistantSidebarActions } from "../features/assistant/hooks/useAssistantSidebarActions";
+import {
+  useAssistantSidebarActions,
+  type GroupEditorMode,
+} from "../features/assistant/hooks/useAssistantSidebarActions";
 import { useConversationSkills } from "../features/assistant/hooks/useConversationSkills";
 import { useAssistantStream } from "../features/assistant/hooks/useAssistantStream";
 import { useAssistantContextSelection } from "../features/assistant/hooks/useAssistantContextSelection";
@@ -72,6 +75,8 @@ export default function AssistantPage({
     useState<ReasoningEffort>(readStoredReasoningEffort);
   const [groupTarget, setGroupTarget] = useState<AssistantConversationBrief | null>(null);
   const [groupValue, setGroupValue] = useState("");
+  const [groupMode, setGroupMode] = useState<GroupEditorMode>("move");
+  const [groupFrom, setGroupFrom] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const mountedRef = useRef(true);
   const messageEndRef = useRef<HTMLDivElement>(null);
@@ -284,14 +289,20 @@ export default function AssistantPage({
     conversations: conversationsState,
     groupTarget,
     groupValue,
+    groupMode,
+    groupFrom,
     message,
+    modal,
     reloadSkills,
     setGroupTarget,
     setGroupValue,
+    setGroupMode,
+    setGroupFrom,
     setHistoryOpen,
     toggleSkill,
   });
-  const { confirmGroup, handleMemoryOffChange, handleToggleSkill } = sidebarActions;
+  const { closeGroupEditor, confirmGroup, handleMemoryOffChange, handleToggleSkill } =
+    sidebarActions;
 
   // ===== 滚动域（问题 A）：吸底跟随、定位到底部与「加载更早」跳过 =====
   // 整域下沉到 useAssistantAutoScroll；页面只消费回调与「回到底部」显隐。
@@ -468,12 +479,13 @@ export default function AssistantPage({
           onStop={queuedSend.stopKeepingQueue}
         />
       </section>
-      <AssistantGroupModal
-        open={groupTarget !== null}
-        onClose={() => setGroupTarget(null)}
-        onConfirm={() => void confirmGroup()}
+      <AssistantGroupDialog
+        mode={groupMode}
+        open={groupMode === "rename" || groupTarget !== null}
         value={groupValue}
         onChange={setGroupValue}
+        onClose={closeGroupEditor}
+        onConfirm={() => void confirmGroup()}
       />
     </div>
   );

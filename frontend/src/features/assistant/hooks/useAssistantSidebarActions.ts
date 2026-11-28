@@ -8,16 +8,24 @@
 import { App } from "antd";
 import { useCallback, type Dispatch, type SetStateAction } from "react";
 import { t } from "../../../i18n";
+import {
+  dissolveAssistantConversationGroup,
+  renameAssistantConversationGroup,
+} from "../../../api/assistant";
 import type { AssistantConversationBrief, AssistantSkill } from "../../../types";
 import type { useAssistantConversations } from "./useAssistantConversations";
+import type { ConversationGroup } from "../components/conversationGroups";
 
 type MessageApi = ReturnType<typeof App.useApp>["message"];
+type ModalApi = ReturnType<typeof App.useApp>["modal"];
+export type GroupEditorMode = "move" | "create" | "rename";
 
 /** 会话域的对外接口：入参签名直接取自 `useAssistantConversations` 的返回值，改一处即可同步。 */
 type ConversationsApi = ReturnType<typeof useAssistantConversations>;
 
 interface Options {
   message: MessageApi;
+  modal: ModalApi;
   /** 会话域整体传入：本 hook 只排布它的返回值，不再逐项转手 8 个函数签名。 */
   conversations: ConversationsApi;
   reloadSkills: () => Promise<void>;
@@ -26,23 +34,33 @@ interface Options {
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   setGroupTarget: Dispatch<SetStateAction<AssistantConversationBrief | null>>;
   setGroupValue: Dispatch<SetStateAction<string>>;
+  setGroupMode: Dispatch<SetStateAction<GroupEditorMode>>;
+  setGroupFrom: Dispatch<SetStateAction<string>>;
   groupTarget: AssistantConversationBrief | null;
   groupValue: string;
+  groupMode: GroupEditorMode;
+  groupFrom: string;
 }
 
 export function useAssistantSidebarActions({
   message,
+  modal,
   conversations,
   reloadSkills,
   toggleSkill,
   setHistoryOpen,
   setGroupTarget,
   setGroupValue,
+  setGroupMode,
+  setGroupFrom,
   groupTarget,
   groupValue,
+  groupMode,
+  groupFrom,
 }: Options) {
   const {
     activeId,
+    conversations: conversationList,
     detail,
     startDraft,
     forkConversation,
@@ -166,22 +184,138 @@ export function useAssistantSidebarActions({
 
   const openGroupModal = useCallback(
     (conversation: AssistantConversationBrief) => {
+      setGroupMode("move");
       setGroupTarget(conversation);
       setGroupValue(conversation.group_name);
+      setGroupFrom("");
     },
-    [setGroupTarget, setGroupValue],
+    [setGroupFrom, setGroupMode, setGroupTarget, setGroupValue],
+  );
+
+  const closeGroupEditor = () => {
+    setGroupTarget(null);
+    setGroupValue("");
+    setGroupFrom("");
+    setGroupMode("move");
+  };
+
+  /** 新建组：组从会话派生，所以必须有当前打开的会话可移入。 */
+  const openCreateGroup = useCallback(() => {
+    const active = (conversationList ?? []).find((item) => item.id === activeId);
+    if (!active) {
+      message.info(t("assistantUi.group.needActive"));
+      return;
+    }
+    setGroupMode("create");
+    setGroupTarget(active);
+    setGroupValue("");
+    setGroupFrom("");
+  }, [
+    activeId,
+    conversationList,
+    message,
+    setGroupFrom,
+    setGroupMode,
+    setGroupTarget,
+    setGroupValue,
+  ]);
+
+  const openRenameGroup = useCallback(
+    (name: string) => {
+      setGroupMode("rename");
+      setGroupTarget(null);
+      setGroupFrom(name);
+      setGroupValue(name);
+    },
+    [setGroupFrom, setGroupMode, setGroupTarget, setGroupValue],
+  );
+
+  /** 一条组级 UPDATE；重名 = 合并，调用前由 confirmGroup 先确认。 */
+  const doRenameGroup = async (from: string, to: string) => {
+    try {
+      const result = await renameAssistantConversationGroup(from, to);
+      await reloadConversations();
+      message.success(
+        t("assistantHooks.sidebar.success.groupRenamed", {
+          from,
+          to,
+          count: result.affected,
+        }),
+      );
+      closeGroupEditor();
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : t("assistantHooks.sidebar.error.renameGroup"),
+      );
+    }
+  };
+
+  const handleDissolveGroup = useCallback(
+    (group: ConversationGroup) => {
+      modal.confirm({
+        title: t("assistantUi.group.dissolveTitle", { name: group.name }),
+        content: t("assistantUi.group.dissolveContent", { count: group.items.length }),
+        okText: t("assistantUi.group.dissolve"),
+        okButtonProps: { danger: true },
+        onOk: async () => {
+          try {
+            const result = await dissolveAssistantConversationGroup(group.name);
+            await reloadConversations();
+            message.success(
+              t("assistantHooks.sidebar.success.groupDissolved", {
+                name: group.name,
+                count: result.affected,
+              }),
+            );
+          } catch (error) {
+            message.error(
+              error instanceof Error
+                ? error.message
+                : t("assistantHooks.sidebar.error.dissolveGroup"),
+            );
+          }
+        },
+      });
+    },
+    [message, modal, reloadConversations],
   );
 
   const confirmGroup = async () => {
+    const value = groupValue.trim();
+    if (!value) return;
+
+    if (groupMode === "rename") {
+      if (value === groupFrom) {
+        closeGroupEditor();
+        return;
+      }
+      const merges = (conversationList ?? []).some(
+        (item) => item.group_name === value && item.group_name !== groupFrom,
+      );
+      if (merges) {
+        modal.confirm({
+          title: t("assistantUi.group.mergeTitle", { name: value }),
+          content: t("assistantUi.group.mergeContent"),
+          okText: t("assistantUi.group.mergeAction"),
+          onOk: () => doRenameGroup(groupFrom, value),
+        });
+        return;
+      }
+      await doRenameGroup(groupFrom, value);
+      return;
+    }
+
     if (!groupTarget) return;
-    const updated = await updateConversation(groupTarget.id, { group_name: groupValue.trim() });
+    const updated = await updateConversation(groupTarget.id, { group_name: value });
     if (updated) {
       message.success(
-        groupValue.trim()
-          ? t("assistantHooks.sidebar.success.movedToGroup", { name: groupValue.trim() })
-          : t("assistantHooks.sidebar.success.removedFromGroup"),
+        groupMode === "create"
+          ? t("assistantHooks.sidebar.success.createdGroup", { name: value })
+          : value
+            ? t("assistantHooks.sidebar.success.movedToGroup", { name: value })
+            : t("assistantHooks.sidebar.success.removedFromGroup"),
       );
-      setGroupTarget(null);
+      closeGroupEditor();
     }
   };
 
@@ -198,6 +332,10 @@ export function useAssistantSidebarActions({
     handleSidebarFork,
     handleMemoryOffChange,
     openGroupModal,
+    openCreateGroup,
+    openRenameGroup,
+    handleDissolveGroup,
     confirmGroup,
+    closeGroupEditor,
   };
 }

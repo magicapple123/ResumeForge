@@ -61,6 +61,9 @@ export default function AssistantSidebarSlot({
     handleSidebarArchive,
     handleSidebarFork,
     openGroupModal,
+    openCreateGroup,
+    openRenameGroup,
+    handleDissolveGroup,
   } = sidebarActions;
   // F36：新建 / 切换会话都要丢掉上一段对话的岗位/简历关联，否则对话 A 的岗位会跟着
   // 对话 B 的下一条消息发出去。
@@ -83,6 +86,9 @@ export default function AssistantSidebarSlot({
       onArchive={handleSidebarArchive}
       onFork={handleSidebarFork}
       onMoveToGroup={openGroupModal}
+      onCreateGroup={openCreateGroup}
+      onRenameGroup={openRenameGroup}
+      onDissolveGroup={handleDissolveGroup}
       // 会话搜索（P0-2）：输入防抖后走服务端 keyword 过滤。
       search={conversationSearch}
       onSearchChange={handleConversationSearch}

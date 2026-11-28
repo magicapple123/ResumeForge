@@ -290,10 +290,39 @@
 }
 
 .assistant-conversation-item {
+  min-width: 0;
+}
+
+/* 单行会话（条目 34）：标题占满、时间贴右；窄侧栏下标题省略而不是换行。 */
+.assistant-conversation-line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.assistant-conversation-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.assistant-conversation-time {
+  flex: 0 0 auto;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.assistant-conversation-info {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  gap: 2px;
+  max-width: 260px;
+  gap: 4px;
+}
+
+.assistant-conversation-info-popover {
+  pointer-events: none;
 }
 
 .assistant-conversation-meta {

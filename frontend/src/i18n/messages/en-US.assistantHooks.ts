@@ -39,6 +39,14 @@ const assistantHooks = {
   "assistantHooks.sidebar.success.skillDisabled": "Removed “{name}” from this message",
   "assistantHooks.sidebar.error.toggleSkill": "Could not toggle the skill",
   "assistantHooks.sidebar.success.movedToGroup": "Moved to “{name}”",
+  "assistantHooks.sidebar.success.createdGroup":
+    "Created “{name}” and moved this conversation into it",
+  "assistantHooks.sidebar.success.groupRenamed":
+    "Renamed “{from}” to “{to}”; {count} conversations updated",
+  "assistantHooks.sidebar.success.groupDissolved":
+    "Dissolved “{name}”; {count} conversations returned to no group",
+  "assistantHooks.sidebar.error.renameGroup": "Could not rename the group",
+  "assistantHooks.sidebar.error.dissolveGroup": "Could not dissolve the group",
   "assistantHooks.sidebar.success.removedFromGroup": "Removed from its group",
   "assistantHooks.sidebar.success.memoryOff": "Memory is off for this conversation",
   "assistantHooks.sidebar.success.memoryOn": "Memory reads and writes are back on",

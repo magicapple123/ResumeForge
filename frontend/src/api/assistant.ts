@@ -196,6 +196,29 @@ export function updateAssistantConversation(
   });
 }
 
+/** 组级重命名：一条请求改完该组所有会话；重名即合并两组。 */
+export function renameAssistantConversationGroup(
+  from: string,
+  to: string,
+  surface: AssistantSurface = "page",
+): Promise<{ affected: number }> {
+  return request(`/assistant/conversations/groups/rename?${surfaceQuery(surface)}`, {
+    method: "POST",
+    body: JSON.stringify({ from, to }),
+  });
+}
+
+/** 解散分组：只把组内会话的 group_name 置空，不删会话。 */
+export function dissolveAssistantConversationGroup(
+  name: string,
+  surface: AssistantSurface = "page",
+): Promise<{ affected: number }> {
+  return request(`/assistant/conversations/groups/dissolve?${surfaceQuery(surface)}`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
 /** 「在新对话中继续」：复制这段会话最近的上下文到一段新会话。 */
 export function forkAssistantConversation(
   id: number,

@@ -16,9 +16,9 @@ import {
   StarOutlined,
   SplitCellsOutlined,
 } from "@ant-design/icons";
-import { App, Button, Input, Listy, Segmented } from "antd";
+import { App, Button, Input, Listy, Segmented, Typography } from "antd";
 import EmptyState from "../../../components/common/EmptyState";
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type { AssistantConversationBrief, ConversationFilter } from "../../../types";
 import type { Props } from "./ConversationSidebar.types";
 import { conversationToMaterial, exportConversation } from "../../../api/assistant";
@@ -31,6 +31,15 @@ import { useBatchSelection } from "../../../hooks/useBatchSelection";
 import { useDeleteUndo } from "../../trash/useDeleteUndo";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import ConversationGroupSection from "./ConversationGroupSection";
+import {
+  groupConversations,
+  loadCollapsedGroups,
+  loadRecentExpanded,
+  recentConversations,
+  saveCollapsedGroups,
+  saveRecentExpanded,
+} from "./conversationGroups";
 import ConversationSidebarRow from "./ConversationSidebarRow";
 
 function ConversationSidebar({
@@ -47,6 +56,9 @@ function ConversationSidebar({
   onArchive,
   onFork,
   onMoveToGroup,
+  onCreateGroup,
+  onRenameGroup,
+  onDissolveGroup,
   onBatchDelete,
   onRestored,
   search,
@@ -60,8 +72,16 @@ function ConversationSidebar({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [actionMenuId, setActionMenuId] = useState<number | null>(null);
+  const [recentExpanded, setRecentExpanded] = useState(loadRecentExpanded);
+  const [collapsedGroups, setCollapsedGroups] = useState(loadCollapsedGroups);
   // 软删可撤销：单条删除不再前置确认，Toast 里给 5 秒「撤销」（见 useDeleteUndo）。
   const deleteUndo = useDeleteUndo();
+
+  useEffect(() => saveRecentExpanded(recentExpanded), [recentExpanded]);
+  // `null` = 从未改过（默认全折叠）；只有用户交互过才写本地，避免首帧把「全折叠」固化。
+  useEffect(() => {
+    if (collapsedGroups) saveCollapsedGroups(collapsedGroups);
+  }, [collapsedGroups]);
 
   /** 单条删除：**先删成功，再给撤销入口**——删失败还弹「已删除 / 撤销」比不弹更糟。 */
   const removeConversation = async (conversation: AssistantConversationBrief) => {
@@ -266,6 +286,46 @@ function ConversationSidebar({
     });
   };
 
+  /** 一行会话（最近区、分组区与归档平铺共用同一份渲染）。 */
+  const renderRow = (conversation: AssistantConversationBrief) => (
+    <RowContextMenu
+      items={
+        batch.selecting
+          ? []
+          : onBatchDelete
+            ? [batchSelectAction(), ...actionsFor(conversation)]
+            : actionsFor(conversation)
+      }
+    >
+      <ConversationSidebarRow
+        conversation={conversation}
+        activeId={activeId}
+        selecting={batch.selecting}
+        selected={batch.isSelected(conversation.id)}
+        onToggleSelected={() => batch.toggle(conversation.id)}
+        actions={actionsFor(conversation)}
+        menuOpen={actionMenuId === conversation.id}
+        onMenuOpenChange={(open) => setActionMenuId(open ? conversation.id : null)}
+        editing={editingId === conversation.id}
+        editingTitle={editingTitle}
+        onEditingTitleChange={setEditingTitle}
+        onFinishEditing={() => saveTitle(conversation.id)}
+        onSelect={() =>
+          batch.selecting ? batch.toggle(conversation.id) : onSelect(conversation.id)
+        }
+      />
+    </RowContextMenu>
+  );
+
+  // 时间视图与主题视图各管一边：最近区放全部（含已分组），分组区再按 group_name 重现一次。
+  // 归档筛选与批量选择保持平铺（归档不进两个区；多选时重复行会勾出同一 id 两次）。
+  const grouped = filter !== "archived" && !batch.selecting;
+  const recent = recentConversations(visibleConversations, recentExpanded);
+  const groups = groupConversations(visibleConversations);
+  // 没存过折叠偏好时所有组默认折叠；存过（包括显式全展开的 `[]`）就按存的那份。
+  const collapsedNames = collapsedGroups ?? groups.map((group) => group.name);
+  const hiddenRecent = visibleConversations.length - recent.length;
+
   return (
     <aside className={`assistant-sidebar${className ? ` ${className}` : ""}`}>
       <Button type="primary" block icon={<PlusOutlined />} onClick={onCreate}>
@@ -327,40 +387,59 @@ function ConversationSidebar({
         </div>
       ) : (
         <LoadingBlock spinning={loading}>
-          <Listy
-            className="assistant-conversation-list"
-            items={visibleConversations}
-            rowKey={(conversation) => conversation.id}
-            itemRender={(conversation) => (
-              <RowContextMenu
-                items={
-                  batch.selecting
-                    ? []
-                    : onBatchDelete
-                      ? [batchSelectAction(), ...actionsFor(conversation)]
-                      : actionsFor(conversation)
-                }
+          {grouped ? (
+            <div className="assistant-conversation-list assistant-conversation-sections">
+              <section
+                className="assistant-recent-section"
+                aria-label={t("assistantUi.sidebar.recent")}
               >
-                <ConversationSidebarRow
-                  conversation={conversation}
-                  activeId={activeId}
-                  selecting={batch.selecting}
-                  selected={batch.isSelected(conversation.id)}
-                  onToggleSelected={() => batch.toggle(conversation.id)}
-                  actions={actionsFor(conversation)}
-                  menuOpen={actionMenuId === conversation.id}
-                  onMenuOpenChange={(open) => setActionMenuId(open ? conversation.id : null)}
-                  editing={editingId === conversation.id}
-                  editingTitle={editingTitle}
-                  onEditingTitleChange={setEditingTitle}
-                  onFinishEditing={() => saveTitle(conversation.id)}
-                  onSelect={() =>
-                    batch.selecting ? batch.toggle(conversation.id) : onSelect(conversation.id)
-                  }
+                <div className="assistant-group-section-head">
+                  <Typography.Text strong>{t("assistantUi.sidebar.recent")}</Typography.Text>
+                  {hiddenRecent > 0 || recentExpanded ? (
+                    <Button
+                      type="text"
+                      size="small"
+                      onClick={() => setRecentExpanded((current) => !current)}
+                    >
+                      {recentExpanded
+                        ? t("assistantUi.sidebar.collapse")
+                        : t("assistantUi.sidebar.viewMore", { count: hiddenRecent })}
+                    </Button>
+                  ) : null}
+                </div>
+                <Listy
+                  items={recent}
+                  rowKey={(conversation) => conversation.id}
+                  itemRender={renderRow}
                 />
-              </RowContextMenu>
-            )}
-          />
+              </section>
+              {onCreateGroup && onRenameGroup && onDissolveGroup ? (
+                <ConversationGroupSection
+                  groups={groups}
+                  collapsed={collapsedNames}
+                  onToggle={(name) =>
+                    setCollapsedGroups((current) => {
+                      const base = current ?? groups.map((group) => group.name);
+                      return base.includes(name)
+                        ? base.filter((item) => item !== name)
+                        : [...base, name];
+                    })
+                  }
+                  renderRow={renderRow}
+                  onCreate={onCreateGroup}
+                  onRename={onRenameGroup}
+                  onDissolve={onDissolveGroup}
+                />
+              ) : null}
+            </div>
+          ) : (
+            <Listy
+              className="assistant-conversation-list"
+              items={visibleConversations}
+              rowKey={(conversation) => conversation.id}
+              itemRender={renderRow}
+            />
+          )}
         </LoadingBlock>
       )}
     </aside>

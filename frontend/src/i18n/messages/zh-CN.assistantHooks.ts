@@ -35,6 +35,12 @@ const assistantHooks = {
   "assistantHooks.sidebar.success.skillDisabled": "已从本条移除「{name}」",
   "assistantHooks.sidebar.error.toggleSkill": "切换技能失败",
   "assistantHooks.sidebar.success.movedToGroup": "已移动到「{name}」",
+  "assistantHooks.sidebar.success.createdGroup": "已新建分组「{name}」，这段对话已移入",
+  "assistantHooks.sidebar.success.groupRenamed":
+    "「{from}」已改名为「{to}」，{count} 段对话一起更新",
+  "assistantHooks.sidebar.success.groupDissolved": "已解散「{name}」，{count} 段对话回到未分组",
+  "assistantHooks.sidebar.error.renameGroup": "分组重命名失败",
+  "assistantHooks.sidebar.error.dissolveGroup": "解散分组失败",
   "assistantHooks.sidebar.success.removedFromGroup": "已移出分组",
   "assistantHooks.sidebar.success.memoryOff": "这段对话不再记忆",
   "assistantHooks.sidebar.success.memoryOn": "已恢复记忆读写",
