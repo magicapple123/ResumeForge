@@ -5,16 +5,19 @@ import { App } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createAssistantConversation,
+  createAssistantConversationGroup,
   deleteAssistantConversation,
   forkAssistantConversation,
   getAssistantConversation,
   getEarlierAssistantMessages,
+  listAssistantConversationGroups,
   listAssistantConversations,
   renameAssistantConversation,
   updateAssistantConversation,
 } from "../../../api/assistant";
 import { useApi } from "../../../hooks/useApi";
 import { t } from "../../../i18n";
+import { takeDraftGroup } from "../groups/groupDraft";
 import { takeDraftPersona } from "../personas/personaDraft";
 import { hasShownAssistantWelcome, markAssistantWelcomeShown } from "../welcomeGate";
 import type {
@@ -83,6 +86,14 @@ export function useAssistantConversations({ message, surface = "page" }: Options
         : listAssistantConversations(surface, searchKeyword),
     [surface, searchKeyword],
   );
+
+  // L-12：分组注册表与会话**并行**取（空组只存在于这张表里）。搜索时只按会话过滤，
+  // 空组由侧栏自己隐藏；这里始终拿全量，避免搜索清空后组消失再闪现。
+  const {
+    data: groups,
+    loading: groupsLoading,
+    reload: reloadGroups,
+  } = useApi(() => listAssistantConversationGroups(surface), [surface]);
 
   const selectConversation = useCallback((conversationId: number | null) => {
     activeIdRef.current = conversationId;
@@ -205,20 +216,28 @@ export function useAssistantConversations({ message, surface = "page" }: Options
   }, [detail, message, surface]);
 
   const createConversation = useCallback(
-    async (skillIds: number[] = []) => {
+    async (skillIds: number[] = [], opts: { groupName?: string } = {}) => {
       // #22：草稿态选好的视角在**调用时**从 store 取走（取走即清空 —— 用户已定：
       // 新对话重置为「通用」）。放在这里而不是调用方，是因为首条消息的发送路径
       // （`assistantStreamStore`）调的是无参 `createConversation()`。
       const personaId = takeDraftPersona(surface);
+      // L-12：空组的「在此组新建对话」把组名先存进草稿，首条消息懒创建时取走。
+      // 显式传入优先（L-11 的分组气泡）；普通「新对话」不会继承上一次的临时分组。
+      const groupName = opts.groupName ?? takeDraftGroup(surface);
       try {
         // T14：草稿态挑好的技能随建会话一起提交（空数组 = 新对话默认空，符合"新对话技能全关"）。
         const created =
           surface === "page"
-            ? await createAssistantConversation("", { skillIds, personaId })
-            : await createAssistantConversation("", { surface, skillIds, personaId });
+            ? await createAssistantConversation("", { skillIds, personaId, groupName })
+            : await createAssistantConversation("", {
+                surface,
+                skillIds,
+                personaId,
+                groupName,
+              });
         selectConversation(created.id);
         setDetail({ ...created, messages: [] });
-        await reloadConversations();
+        await Promise.all([reloadConversations(), reloadGroups()]);
         return created.id;
       } catch (error) {
         message.error(
@@ -227,7 +246,7 @@ export function useAssistantConversations({ message, surface = "page" }: Options
         return null;
       }
     },
-    [message, reloadConversations, selectConversation, surface],
+    [message, reloadConversations, reloadGroups, selectConversation, surface],
   );
 
   /**
@@ -275,6 +294,7 @@ export function useAssistantConversations({ message, surface = "page" }: Options
           setDetail(null);
         }
         await reloadConversations();
+        await reloadGroups();
         return true;
       } catch (error) {
         message.error(
@@ -283,7 +303,7 @@ export function useAssistantConversations({ message, surface = "page" }: Options
         return false;
       }
     },
-    [message, reloadConversations, selectConversation, surface],
+    [message, reloadConversations, reloadGroups, selectConversation, surface],
   );
 
   const saveConversationTitle = useCallback(
@@ -319,7 +339,8 @@ export function useAssistantConversations({ message, surface = "page" }: Options
             ? await updateAssistantConversation(id, patch)
             : await updateAssistantConversation(id, patch, surface);
         setDetail((current) => (current?.id === id ? { ...current, ...updated } : current));
-        await reloadConversations();
+        // 分组名变了：注册表可能新增/合并/清空，侧栏的两区要跟着刷新。
+        await Promise.all([reloadConversations(), reloadGroups()]);
         return updated;
       } catch (error) {
         message.error(
@@ -328,7 +349,28 @@ export function useAssistantConversations({ message, surface = "page" }: Options
         return null;
       }
     },
-    [message, reloadConversations, surface],
+    [message, reloadConversations, reloadGroups, surface],
+  );
+
+  /** L-12：先建一个空分组（同名返回已有组）。 */
+  const createGroup = useCallback(
+    async (name: string) => {
+      const clean = name.trim();
+      if (!clean) return null;
+      try {
+        const row = await createAssistantConversationGroup(clean, surface);
+        await reloadGroups();
+        return row;
+      } catch (error) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : t("assistantHooks.conversations.error.createGroup"),
+        );
+        return null;
+      }
+    },
+    [message, reloadGroups, surface],
   );
 
   /** 兼容旧调用点：切换置顶/收藏。 */
@@ -379,6 +421,11 @@ export function useAssistantConversations({ message, surface = "page" }: Options
     conversations,
     conversationsLoading,
     conversationsError,
+    /** L-12：分组注册表（含空组）；侧栏把它与会话聚合后渲染两区。 */
+    groups,
+    groupsLoading,
+    reloadGroups,
+    createGroup,
     /** 会话搜索输入框的受控值（未防抖，输入即时回显）。 */
     conversationSearch,
     /** 输入变化 → 300ms 防抖后触发服务端 keyword 搜索（P0-2）。 */

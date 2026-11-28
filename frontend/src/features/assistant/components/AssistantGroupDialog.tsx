@@ -5,7 +5,7 @@ import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import AssistantGroupModal from "./AssistantGroupModal";
 
-export type GroupDialogMode = "move" | "create" | "rename";
+export type GroupDialogMode = "move" | "create" | "createEmpty" | "rename";
 
 interface Props {
   mode: GroupDialogMode;
@@ -26,6 +26,11 @@ const COPY = {
     title: "assistantUi.group.createTitle",
     description: "assistantUi.group.createDescription",
     okText: "common.action.save",
+  },
+  createEmpty: {
+    title: "assistantUi.group.createEmptyTitle",
+    description: "assistantUi.group.createEmptyDescription",
+    okText: "assistantUi.group.createEmptyAction",
   },
   rename: {
     title: "assistantUi.group.renameTitle",

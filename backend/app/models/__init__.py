@@ -71,6 +71,7 @@ from .assistant_memory import (
 )
 from .assistant_memory_event import AssistantMemoryEvent
 from .career_scenario import CareerScenario
+from .chat_conversation_group import ChatConversationGroup
 from .claim import (
     CLAIM_CATEGORIES,
     RESPONSIBILITY_LEVELS,
@@ -285,6 +286,7 @@ __all__ = [
     "PREF_VALUE_KIND_LIST",
     "PREF_VALUE_KIND_SCALAR",
     "ChatConversation",
+    "ChatConversationGroup",
     "ChatMessage",
     "AssistantWriteProposal",
     "AssistantSkill",

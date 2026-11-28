@@ -20,6 +20,12 @@ export interface AssistantConversationBrief {
   updated_at: string;
 }
 
+/** 分组注册表的一行（L-12）：空组 count=0，软删会话不计。 */
+export interface AssistantConversationGroupRow {
+  name: string;
+  count: number;
+}
+
 /** 助手入口作用域：侧栏主助手与投投悬浮球历史彼此隔离。 */
 export type AssistantSurface = "page" | "floating";
 

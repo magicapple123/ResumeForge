@@ -20,6 +20,8 @@ interface Props {
   onToggle: (name: string) => void;
   renderRow: (conversation: AssistantConversationBrief) => ReactNode;
   onCreate: () => void;
+  /** 空组里的「在此组新建对话」（L-12）。 */
+  onCreateInGroup?: (name: string) => void;
   onRename: (name: string) => void;
   onDissolve: (group: ConversationGroup) => void;
 }
@@ -30,6 +32,7 @@ export default function ConversationGroupSection({
   onToggle,
   renderRow,
   onCreate,
+  onCreateInGroup,
   onRename,
   onDissolve,
 }: Props) {
@@ -38,7 +41,13 @@ export default function ConversationGroupSection({
     <section className="assistant-group-section" aria-label={t("assistantUi.sidebar.groups")}>
       <div className="assistant-group-section-head">
         <Typography.Text strong>{t("assistantUi.sidebar.groups")}</Typography.Text>
-        <Button type="text" size="small" icon={<PlusOutlined />} onClick={onCreate}>
+        <Button
+          type="text"
+          size="small"
+          icon={<PlusOutlined />}
+          title={t("assistantUi.sidebar.group.new")}
+          onClick={onCreate}
+        >
           {t("assistantUi.sidebar.group.new")}
         </Button>
       </div>
@@ -62,7 +71,7 @@ export default function ConversationGroupSection({
                   {isCollapsed ? <RightOutlined /> : <DownOutlined />}
                   <FolderOutlined />
                   <span className="assistant-conversation-group-name">{group.name}</span>
-                  <span className="assistant-conversation-group-count">{group.items.length}</span>
+                  <span className="assistant-conversation-group-count">{group.count}</span>
                 </Button>
                 <Dropdown
                   trigger={["click"]}
@@ -92,9 +101,22 @@ export default function ConversationGroupSection({
               </div>
               {!isCollapsed ? (
                 <div className="assistant-conversation-group-items">
-                  {group.items.map((conversation) => (
-                    <div key={conversation.id}>{renderRow(conversation)}</div>
-                  ))}
+                  {group.empty ? (
+                    <div className="assistant-group-empty assistant-conversation-group-empty">
+                      <Typography.Text type="secondary">
+                        {t("assistantUi.sidebar.group.noConversations")}
+                      </Typography.Text>
+                      {onCreateInGroup ? (
+                        <Button type="link" size="small" onClick={() => onCreateInGroup(group.name)}>
+                          {t("assistantUi.sidebar.group.createInGroup")}
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    group.items.map((conversation) => (
+                      <div key={conversation.id}>{renderRow(conversation)}</div>
+                    ))
+                  )}
                 </div>
               ) : null}
             </div>

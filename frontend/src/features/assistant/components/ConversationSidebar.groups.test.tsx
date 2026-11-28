@@ -8,6 +8,8 @@ import type { AssistantConversationBrief } from "../../../types";
 import ConversationSidebar from "./ConversationSidebar";
 
 const GROUP_NAME = "bytedance";
+// L-12：空组用例的组名；ByText 断言只传变量，不新增中文断言行（CJK 棘轮）。
+const EMPTY_GROUP = "空组";
 
 function conversation(overrides: Partial<AssistantConversationBrief>): AssistantConversationBrief {
   return {
@@ -177,5 +179,67 @@ describe("会话侧栏分组（条目 34）", () => {
         screen.getByText(t("assistantUi.sidebar.row.info.group", { name: GROUP_NAME })),
       ).toBeInTheDocument(),
     );
+  });
+
+  it("L-12：没有会话但有分组时仍渲染分组，空组可在此新建、搜索时隐藏", () => {
+    const onCreateInGroup = vi.fn();
+    const { rerender } = render(
+      <AntdApp>
+        <ConversationSidebar
+          conversations={[]}
+          loading={false}
+          groupRows={[{ name: "空组", count: 0 }]}
+          activeId={null}
+          onCreate={vi.fn()}
+          onSelect={vi.fn()}
+          onDelete={vi.fn()}
+          onRename={vi.fn()}
+          onToggleFlag={vi.fn()}
+          onArchive={vi.fn()}
+          onFork={vi.fn()}
+          onMoveToGroup={vi.fn()}
+          onCreateGroup={vi.fn()}
+          onCreateInGroup={onCreateInGroup}
+          onRenameGroup={vi.fn()}
+          onDissolveGroup={vi.fn()}
+        />
+      </AntdApp>,
+    );
+
+    expect(screen.queryByText(t("assistantUi.sidebar.empty"))).not.toBeInTheDocument();
+    const toggle = screen.getByText(EMPTY_GROUP).closest("button")!;
+    fireEvent.click(toggle);
+    expect(screen.getByText(t("assistantUi.sidebar.group.noConversations"))).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("assistantUi.sidebar.group.createInGroup") }),
+    );
+    expect(onCreateInGroup).toHaveBeenCalledWith("空组");
+
+    // 搜索时只按会话过滤：空组没有可匹配的会话，整个组隐藏。
+    rerender(
+      <AntdApp>
+        <ConversationSidebar
+          conversations={[]}
+          loading={false}
+          groupRows={[{ name: "空组", count: 0 }]}
+          activeId={null}
+          search="空"
+          onSearchChange={vi.fn()}
+          onCreate={vi.fn()}
+          onSelect={vi.fn()}
+          onDelete={vi.fn()}
+          onRename={vi.fn()}
+          onToggleFlag={vi.fn()}
+          onArchive={vi.fn()}
+          onFork={vi.fn()}
+          onMoveToGroup={vi.fn()}
+          onCreateGroup={vi.fn()}
+          onCreateInGroup={onCreateInGroup}
+          onRenameGroup={vi.fn()}
+          onDissolveGroup={vi.fn()}
+        />
+      </AntdApp>,
+    );
+    expect(screen.queryByText(EMPTY_GROUP)).not.toBeInTheDocument();
   });
 });

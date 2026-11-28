@@ -31,6 +31,7 @@ from ...schemas.assistant import (
 )
 from .. import trash
 from .assistant_compaction_store import compaction_state_out, load_compaction
+from .assistant_conversation_groups import apply_conversation_group
 from .assistant_personas import new_conversation_persona
 from .assistant_skills import (
     PERSONA_SKILL_PREFIX,
@@ -42,7 +43,6 @@ from .assistant_skills import (
 )
 
 logger = logging.getLogger(__name__)
-
 DEFAULT_TITLE = "新对话"
 WELCOME_TITLE = "开始使用求职助手"
 # 「重新生成」把旧回答标记成 superseded（#13A）：DB 保留，但列表/历史/计数都当它
@@ -142,6 +142,7 @@ def create_conversation(payload: ChatConversationCreate, db: Session) -> ChatCon
     conversation = ChatConversation(
         title=title[:120], surface=payload.surface, persona_id=persona_id
     )
+    apply_conversation_group(conversation, payload.group_name, db, payload.surface)
     db.add(conversation)
     db.flush()
     if payload.skill_ids:
@@ -362,7 +363,7 @@ def update_conversation(
         if payload.archived:
             conversation.pinned = False
     if payload.group_name is not None:
-        conversation.group_name = payload.group_name
+        apply_conversation_group(conversation, payload.group_name, db, surface)
     if payload.memory_off is not None:
         # 只切换"以后读不读/写不写"，不动 assistant_memory 里的任何一行。
         conversation.memory_off = payload.memory_off

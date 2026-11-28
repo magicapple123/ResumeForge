@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 会话列表对外的接线契约（2026-10-28 从 ConversationSidebar 拆出，压 500 行预算）。 */
-import type { AssistantConversationBrief, AssistantSurface } from "../../../types";
+import type {
+  AssistantConversationBrief,
+  AssistantConversationGroupRow,
+  AssistantSurface,
+} from "../../../types";
 import type { ConversationGroup } from "./conversationGroups";
 
 export interface Props {
@@ -8,6 +12,9 @@ export interface Props {
   surface?: AssistantSurface;
   conversations: AssistantConversationBrief[] | undefined;
   loading: boolean;
+  /** L-12：分组注册表（含空组）。 */
+  groupRows?: AssistantConversationGroupRow[];
+  groupsLoading?: boolean;
   activeId: number | null;
   onCreate: () => void;
   onSelect: (id: number) => void;
@@ -20,8 +27,10 @@ export interface Props {
   onArchive: (conversation: AssistantConversationBrief, archived: boolean) => void;
   onFork: (conversation: AssistantConversationBrief) => void;
   onMoveToGroup: (conversation: AssistantConversationBrief) => void;
-  /** 新建分组：把当前打开的会话移进去（没有打开会话时由父级提示）。 */
+  /** 新建分组：直接建一个空组，不要求先打开会话（L-12）。 */
   onCreateGroup?: () => void;
+  /** 空组里的「在此组新建对话」：切草稿并记住组名（L-12）。 */
+  onCreateInGroup?: (name: string) => void;
   /** 重命名分组：父级走组级批量接口（一次更新，不是 N 次单条）。 */
   onRenameGroup?: (from: string) => void;
   /** 解散分组：只清空组名，不删会话；`affected` 是组内会话数。 */

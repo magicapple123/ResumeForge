@@ -46,6 +46,8 @@ export default function AssistantSidebarSlot({
   const {
     conversations,
     conversationsLoading,
+    groups,
+    groupsLoading,
     activeId,
     conversationSearch,
     handleConversationSearch,
@@ -62,6 +64,7 @@ export default function AssistantSidebarSlot({
     handleSidebarFork,
     openGroupModal,
     openCreateGroup,
+    handleCreateInGroup,
     openRenameGroup,
     handleDissolveGroup,
   } = sidebarActions;
@@ -75,6 +78,8 @@ export default function AssistantSidebarSlot({
       surface={surface}
       conversations={conversations}
       loading={conversationsLoading}
+      groupRows={groups ?? []}
+      groupsLoading={groupsLoading}
       activeId={activeId}
       onCreate={handleSidebarCreateWithClear}
       onSelect={handleSidebarSelectWithClear}
@@ -87,6 +92,7 @@ export default function AssistantSidebarSlot({
       onFork={handleSidebarFork}
       onMoveToGroup={openGroupModal}
       onCreateGroup={openCreateGroup}
+      onCreateInGroup={handleCreateInGroup}
       onRenameGroup={openRenameGroup}
       onDissolveGroup={handleDissolveGroup}
       // 会话搜索（P0-2）：输入防抖后走服务端 keyword 过滤。

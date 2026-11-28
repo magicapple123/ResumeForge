@@ -188,6 +188,14 @@ class ChatConversationCreate(BaseModel):
     # 空串 = 通用；白名单校验在服务层（未知 id → 422 中文提示）。不传即默认空，
     # 老客户端因此完全不受影响（schema 是 extra="forbid"，只增不改）。
     persona_id: str = Field(default="", max_length=32)
+    # L-12：建会话时直接归入某个分组（空组里的「在此组新建对话」）；空串 = 未分组。
+    # 清洗口径与 ChatConversationUpdate.group_name 一致（折叠空白 + 截断 64）。
+    group_name: str = Field(default="", max_length=64)
+
+    @field_validator("group_name")
+    @classmethod
+    def group_name_must_be_clean(cls, value: str) -> str:
+        return " ".join(value.split())[:64]
 
 
 class ChatConversationUpdate(BaseModel):

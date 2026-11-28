@@ -19,7 +19,10 @@ import {
 import { App, Button, Input, Listy, Segmented, Typography } from "antd";
 import EmptyState from "../../../components/common/EmptyState";
 import { memo, useEffect, useState } from "react";
-import type { AssistantConversationBrief, ConversationFilter } from "../../../types";
+import type {
+  AssistantConversationBrief,
+  ConversationFilter,
+} from "../../../types";
 import type { Props } from "./ConversationSidebar.types";
 import { conversationToMaterial, exportConversation } from "../../../api/assistant";
 import { copyText } from "../../../utils/clipboard";
@@ -47,10 +50,13 @@ function ConversationSidebar({
   surface = "page",
   conversations,
   loading,
+  groupRows,
+  groupsLoading,
   activeId,
   onCreate,
   onSelect,
   onDelete,
+  onCreateInGroup,
   onRename,
   onToggleFlag,
   onArchive,
@@ -321,7 +327,13 @@ function ConversationSidebar({
   // 归档筛选与批量选择保持平铺（归档不进两个区；多选时重复行会勾出同一 id 两次）。
   const grouped = filter !== "archived" && !batch.selecting;
   const recent = recentConversations(visibleConversations, recentExpanded);
-  const groups = groupConversations(visibleConversations);
+  // L-12：搜索时隐藏空组（空组没有可匹配的会话）；非空组仍按会话聚合。
+  const groups = groupConversations(
+    visibleConversations,
+    (search ?? "").trim() ? [] : (groupRows ?? []),
+  );
+  // 没有会话但有分组时仍渲染两区——组本身就是内容。
+  const hasContent = visibleConversations.length > 0 || (grouped && groups.length > 0);
   // 没存过折叠偏好时所有组默认折叠；存过（包括显式全展开的 `[]`）就按存的那份。
   const collapsedNames = collapsedGroups ?? groups.map((group) => group.name);
   const hiddenRecent = visibleConversations.length - recent.length;
@@ -377,9 +389,9 @@ function ConversationSidebar({
       />
       {/* 首次加载不显示「暂无对话」（那是空态）：用 LoadingBlock 体系给加载提示；
           刷新已有列表仍用 LoadingBlock 的遮罩模式（spinning），避免刷新时整列闪没。 */}
-      {visibleConversations.length === 0 ? (
+      {!hasContent ? (
         <div className="assistant-conversation-list">
-          {loading ? (
+          {loading || groupsLoading ? (
             <LoadingBlock tip={t("assistantUi.sidebar.loading")} />
           ) : (
             <EmptyState inline description={t("assistantUi.sidebar.empty")} />
@@ -408,6 +420,7 @@ function ConversationSidebar({
                   ) : null}
                 </div>
                 <Listy
+                  className="assistant-conversation-list"
                   items={recent}
                   rowKey={(conversation) => conversation.id}
                   itemRender={renderRow}
@@ -427,6 +440,7 @@ function ConversationSidebar({
                   }
                   renderRow={renderRow}
                   onCreate={onCreateGroup}
+                  onCreateInGroup={onCreateInGroup}
                   onRename={onRenameGroup}
                   onDissolve={onDissolveGroup}
                 />
