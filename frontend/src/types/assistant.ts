@@ -193,6 +193,18 @@ export interface AssistantToolCall {
    * 更早存下的历史消息里没有这个字段。
    */
   proposal?: AssistantWriteProposal;
+  /**
+   * MCP 工具的来源标注（L-15a，可选）：只带服务器名 / 传输类型 / 主机名，
+   * 不含完整 URL 与凭据。更早的历史消息没有这个字段，工具卡按名字前缀兜底识别。
+   */
+  mcp?: AssistantToolMcpSource;
+}
+
+/** MCP 工具来源元信息（与后端 dispatch.record 的 `mcp` 字段同口径）。 */
+export interface AssistantToolMcpSource {
+  server: string;
+  transport: string;
+  endpoint_host: string;
 }
 
 /**

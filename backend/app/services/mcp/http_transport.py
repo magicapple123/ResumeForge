@@ -215,17 +215,31 @@ class HttpTransport:
         self._initialized = True
         return result
 
-    def list_tools(self) -> list[dict[str, Any]]:
-        """``tools/list``；返回值原样（可能是分页的，``nextCursor`` 见调用方说明）。"""
+    def list_tools_page(
+        self, cursor: str | None = None
+    ) -> tuple[list[dict[str, Any]], str | None]:
+        """单页 ``tools/list``；返回 ``(工具列表, 下一页游标)``，无下一页时游标为 None。
+
+        分页游标透传给对端：工具数超过一页时，调用方（registry）按 ``nextCursor`` 继续翻页，
+        不能只取第一页——否则大对端会静默少列工具（L-02a）。
+        """
         request_id = self._new_id()
-        response = self._post(build_request(request_id, "tools/list", {}), request_id)
+        params: dict[str, Any] = {"cursor": cursor} if cursor else {}
+        response = self._post(build_request(request_id, "tools/list", params), request_id)
         if response is None:  # pragma: no cover
             raise McpProtocolError("MCP 工具列表没有响应")
         result = extract_result(response, expect_id=request_id)
         tools = result.get("tools")
         if not isinstance(tools, list):
             raise McpProtocolError("MCP 工具列表格式不对")
-        return [item for item in tools if isinstance(item, dict)]
+        raw_cursor = result.get("nextCursor")
+        next_cursor = str(raw_cursor) if raw_cursor else None
+        return [item for item in tools if isinstance(item, dict)], next_cursor
+
+    def list_tools(self) -> list[dict[str, Any]]:
+        """``tools/list`` 第一页；分页翻页循环在 registry（L-02a）。"""
+        tools, _ = self.list_tools_page()
+        return tools
 
     def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
         """``tools/call``；返回原始 result（文本抽取在 :mod:`.registry`）。"""

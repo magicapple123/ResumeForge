@@ -24,4 +24,6 @@ export default {
   "assistantTools.category.diagnosis": "诊断",
   "assistantTools.category.web": "网页导入",
   "assistantTools.category.tasks": "长任务",
+  "assistantTools.mcp.badge": "MCP 工具",
+  "assistantTools.mcp.toolAria": "外部 MCP 工具，服务器 {server}",
 } as const;

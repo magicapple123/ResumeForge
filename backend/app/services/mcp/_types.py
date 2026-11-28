@@ -152,6 +152,9 @@ class McpCallResult:
     truncated: bool = False
     untrusted: bool = True
     raw_chars: int = 0
+    #: 传输类型（http / stdio）与对端主机名（只写主机名，不写完整 URL、不写凭据），供工具卡标注（L-15a）。
+    transport: str = ""
+    endpoint_host: str = ""
 
 
 __all__ = [

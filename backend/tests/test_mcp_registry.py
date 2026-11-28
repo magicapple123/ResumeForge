@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 from app.services import assistant_limits
 from app.services.mcp import registry, tool_names
@@ -167,6 +169,45 @@ def test_probe_privately_redirected_endpoint_is_recorded(db_session):
             registry.probe_server(db_session, server)
     assert "链路本地" in server.last_error
     assert "链路本地" in excinfo.value.message
+
+
+# ===== 分页（L-02a） =====
+
+
+def _page_tool(name: str) -> dict:
+    return {"name": name, "description": name, "inputSchema": {"type": "object"}}
+
+
+def test_probe_follows_next_cursor_through_all_pages(db_session):
+    """游标链三页：工具全量落库，不重复不漏。"""
+    recorder = Recorder()
+    recorder.tools_pages = [
+        [_page_tool("get_alpha")],
+        [_page_tool("list_beta")],
+        [_page_tool("read_gamma")],
+    ]
+    with serve(recorder) as (url, state):
+        server = registry.create_server(db_session, _http_draft(url, read_only=False))
+        result = registry.probe_server(db_session, server)
+    assert [item.name for item in result.tools] == ["get_alpha", "list_beta", "read_gamma"]
+    list_calls = [req for req in state.requests if req.get("method") == "tools/list"]
+    assert len(list_calls) == 3
+    # 第二、三次请求把游标带回去了。
+    assert list_calls[1]["params"]["cursor"] == "1"
+    assert list_calls[2]["params"]["cursor"] == "2"
+
+
+def test_probe_stops_at_page_limit_and_warns(db_session, caplog):
+    """对端一直回 nextCursor：到上限收手，不再请求，并记 warning（不静默截断）。"""
+    recorder = Recorder()
+    recorder.cursor_loop = True
+    with serve(recorder) as (url, state):
+        server = registry.create_server(db_session, _http_draft(url, read_only=False))
+        with caplog.at_level(logging.WARNING, logger="app.services.mcp.registry"):
+            registry.probe_server(db_session, server)
+    list_calls = [req for req in state.requests if req.get("method") == "tools/list"]
+    assert len(list_calls) == registry.MAX_TOOL_LIST_PAGES
+    assert any("分页达到上限" in record.message for record in caplog.records)
 
 
 # ===== 下发闸 =====
