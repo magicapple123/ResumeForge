@@ -219,10 +219,8 @@ export function ExternalResumeRevisions({
   const initialPick = pickFirstUploaded(revisions.items);
   const initialRevision = initialPick.revision;
   const initialMissing = initialRevision === null || initialPick.fellBack;
-  const initialIsCurrent =
-    initialRevision !== null && initialRevision.file_id === record.file_id;
-  const initialDisabled =
-    initialMissing || initialIsCurrent || restoringId !== null || cleaning;
+  const initialIsCurrent = initialRevision !== null && initialRevision.file_id === record.file_id;
+  const initialDisabled = initialMissing || initialIsCurrent || restoringId !== null || cleaning;
   const initialTitle = initialMissing
     ? t("externalEdit.revisions.restoreInitialMissing")
     : initialIsCurrent

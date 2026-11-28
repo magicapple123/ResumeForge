@@ -25,13 +25,7 @@ import { REASONING_EFFORT_OPTIONS, type ReasoningEffort } from "../../../../type
 
 /** 面板里可执行的七个内置动作（顺序即展示顺序）。 */
 export type SlashCommandId =
-  | "new"
-  | "clear"
-  | "web"
-  | "think"
-  | "permission"
-  | "persona"
-  | "skills";
+  "new" | "clear" | "web" | "think" | "permission" | "persona" | "skills";
 
 export interface SlashCommandDef {
   id: SlashCommandId;
@@ -253,7 +247,10 @@ export function insertSkillToken(
 ): { text: string; caret: number } {
   const token = `/${name} `;
   const end = query.start + 1 + query.query.length;
-  return { text: text.slice(0, query.start) + token + text.slice(end), caret: query.start + token.length };
+  return {
+    text: text.slice(0, query.start) + token + text.slice(end),
+    caret: query.start + token.length,
+  };
 }
 
 /** 删掉光标所在的那段 `/关键词`（命令执行后不留文字），返回新正文与光标位置。 */

@@ -120,9 +120,7 @@ describe("AssistantComposer 斜杠面板：打开与过滤", () => {
     renderComposer();
     type("/zzz");
 
-    expect(screen.getByTestId("slash-empty")).toHaveTextContent(
-      t("assistantComposer.slash.empty"),
-    );
+    expect(screen.getByTestId("slash-empty")).toHaveTextContent(t("assistantComposer.slash.empty"));
     expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
@@ -155,7 +153,9 @@ describe("AssistantComposer 斜杠面板：键盘", () => {
 
     const second = screen.getAllByRole("option")[1];
     expect(textarea().getAttribute("aria-activedescendant")).toBe(second.id);
-    expect(screen.getAllByRole("option").filter((node) => node.getAttribute("aria-selected") === "true")).toHaveLength(1);
+    expect(
+      screen.getAllByRole("option").filter((node) => node.getAttribute("aria-selected") === "true"),
+    ).toHaveLength(1);
   });
 
   it("面板打开时 Enter 只选中，不发送消息", () => {

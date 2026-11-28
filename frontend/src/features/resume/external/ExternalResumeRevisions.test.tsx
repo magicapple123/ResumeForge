@@ -362,10 +362,7 @@ describe("ExternalResumeRevisions · 恢复初版（L-07）", () => {
     renderWrapped(vi.fn());
     const button = await screen.findByTestId("external-restore-initial");
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute(
-      "title",
-      t("externalEdit.revisions.restoreInitialCurrent"),
-    );
+    expect(button).toHaveAttribute("title", t("externalEdit.revisions.restoreInitialCurrent"));
   });
 
   it("历史里没有 upload（初版已被清理）：禁用并提示初版不在历史里", async () => {
@@ -397,10 +394,7 @@ describe("ExternalResumeRevisions · 恢复初版（L-07）", () => {
     renderWrapped(vi.fn());
     const button = await screen.findByTestId("external-restore-initial");
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute(
-      "title",
-      t("externalEdit.revisions.restoreInitialMissing"),
-    );
+    expect(button).toHaveAttribute("title", t("externalEdit.revisions.restoreInitialMissing"));
   });
 
   it("清理旧版模式下不渲染「恢复初版」", async () => {

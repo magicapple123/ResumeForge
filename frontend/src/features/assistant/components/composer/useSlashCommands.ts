@@ -97,7 +97,10 @@ export function nativeTextAreaFrom(
 }
 
 /** 菜单候选里的技能按 id 找回完整对象（"清空"要取消勾选）。 */
-function resolveSkill(catalog: readonly AssistantSkill[], item: ConversationSkillItem): AssistantSkill {
+function resolveSkill(
+  catalog: readonly AssistantSkill[],
+  item: ConversationSkillItem,
+): AssistantSkill {
   return (
     catalog.find((candidate) => candidate.id === item.id) ?? {
       id: item.id,
@@ -197,7 +200,9 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
           attachments.forEach((attachment) => onRemoveAttachment(attachment.id));
           onJobChange(undefined);
           onResumeRefChange(undefined);
-          selectedSkills.forEach((skill) => onToggleSkill(resolveSkill(skillCatalog, skill), false));
+          selectedSkills.forEach((skill) =>
+            onToggleSkill(resolveSkill(skillCatalog, skill), false),
+          );
           forgetSlashTokens();
           return;
         case "web":
@@ -329,8 +334,7 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
     isOpen,
     items,
     activeIndex: safeIndex,
-    activeOptionId:
-      isOpen && items.length > 0 ? `${listId}-option-${safeIndex}` : undefined,
+    activeOptionId: isOpen && items.length > 0 ? `${listId}-option-${safeIndex}` : undefined,
     listId,
     setActiveIndex,
     handleValueChange,

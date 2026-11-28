@@ -73,12 +73,12 @@ describe("collectRoundChanges", () => {
   });
 
   it("falls back to the tool-name prefix when there is no preview", () => {
-    expect(
-      collectRoundChanges([call({ name: "create_claim", preview: null })])[0].actionKey,
-    ).toBe("toolCalls.round.action.create");
-    expect(
-      collectRoundChanges([call({ name: "update_claim", preview: null })])[0].actionKey,
-    ).toBe("toolCalls.round.action.update");
+    expect(collectRoundChanges([call({ name: "create_claim", preview: null })])[0].actionKey).toBe(
+      "toolCalls.round.action.create",
+    );
+    expect(collectRoundChanges([call({ name: "update_claim", preview: null })])[0].actionKey).toBe(
+      "toolCalls.round.action.update",
+    );
   });
 
   it("treats only resume document writes as undoable", () => {
@@ -89,9 +89,7 @@ describe("collectRoundChanges", () => {
       call({ preview: { ...RESUME_PREVIEW, version_id: null } }),
     ]);
     expect(noVersion.undo).toBeNull();
-    const [profileWrite] = collectRoundChanges([
-      call({ name: "update_profile", preview: null }),
-    ]);
+    const [profileWrite] = collectRoundChanges([call({ name: "update_profile", preview: null })]);
     expect(profileWrite.undo).toBeNull();
   });
 
@@ -99,7 +97,9 @@ describe("collectRoundChanges", () => {
     const [job] = collectRoundChanges([call({ name: "create_job", preview: null })]);
     expect(job.objectKey).toBe("toolCalls.round.object.job");
     expect(job.page).toBe("/jobs");
-    const [unknown] = collectRoundChanges([call({ name: "some_future_write_tool", preview: null })]);
+    const [unknown] = collectRoundChanges([
+      call({ name: "some_future_write_tool", preview: null }),
+    ]);
     expect(unknown.objectKey).toBe("toolCalls.round.object.other");
     expect(unknown.page).toBeNull();
   });

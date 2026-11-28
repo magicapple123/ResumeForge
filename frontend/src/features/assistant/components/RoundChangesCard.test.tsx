@@ -66,10 +66,7 @@ afterEach(() => {
 
 describe("RoundChangesCard", () => {
   it("renders one row per write with its object, action and undoability", async () => {
-    renderCard([
-      call(),
-      call({ name: "create_job", preview: null, summary: "Created a job" }),
-    ]);
+    renderCard([call(), call({ name: "create_job", preview: null, summary: "Created a job" })]);
     expect(screen.getByText(t("toolCalls.round.heading", { count: 2 }))).toBeTruthy();
     await expand(2);
 
@@ -85,9 +82,9 @@ describe("RoundChangesCard", () => {
     expect(within(second).getByText(t("toolCalls.round.action.create"))).toBeTruthy();
     // Not undoable: an honest hint + a real destination, and no button that does nothing.
     expect(within(second).getByText(t("toolCalls.round.manualHint"))).toBeTruthy();
-    expect(within(second).getByText(t("toolCalls.round.gotoPage")).closest("a")?.getAttribute("href")).toBe(
-      "/jobs",
-    );
+    expect(
+      within(second).getByText(t("toolCalls.round.gotoPage")).closest("a")?.getAttribute("href"),
+    ).toBe("/jobs");
     expect(
       within(second).queryByRole("button", { name: new RegExp(t("assistantUi.toolCalls.undo")) }),
     ).toBeNull();
@@ -120,7 +117,9 @@ describe("RoundChangesCard", () => {
     );
     // Second click is impossible: the button is gone once undone.
     expect(
-      within(undoneRow).queryByRole("button", { name: new RegExp(t("assistantUi.toolCalls.undo")) }),
+      within(undoneRow).queryByRole("button", {
+        name: new RegExp(t("assistantUi.toolCalls.undo")),
+      }),
     ).toBeNull();
   });
 

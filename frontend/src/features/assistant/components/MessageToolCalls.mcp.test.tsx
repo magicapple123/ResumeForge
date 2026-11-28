@@ -47,9 +47,7 @@ describe("MCP tool badge", () => {
       }),
     ]);
     await openPanel();
-    expect(
-      screen.getByText(`${t("assistantTools.mcp.badge")} · demo`),
-    ).toBeTruthy();
+    expect(screen.getByText(`${t("assistantTools.mcp.badge")} · demo`)).toBeTruthy();
     expect(screen.queryByText("mcp__demo__get_weather")).toBeNull();
     expect(
       screen.getByLabelText(t("assistantTools.mcp.toolAria", { server: "demo" })),
@@ -59,9 +57,7 @@ describe("MCP tool badge", () => {
   it("still badges a legacy record that only carries the prefixed name", async () => {
     renderCalls([mcpCall()]);
     await openPanel();
-    expect(
-      screen.getByText(`${t("assistantTools.mcp.badge")} · demo`),
-    ).toBeTruthy();
+    expect(screen.getByText(`${t("assistantTools.mcp.badge")} · demo`)).toBeTruthy();
   });
 
   it("shows no badge for built-in tools", async () => {
