@@ -377,6 +377,12 @@
       "note": "逐模板质量档案；评分与截图是 1.0.2 快照，页数已按 2.1.0 复核"
     },
     {
+      "path": "docs/pdf-to-docx-spike-2026-11-28.md",
+      "title": "PDF 外部简历「可重排副本」技术验证（#12）",
+      "status": "record",
+      "note": "一次性技术验证：blocks→DOCX 的文本/版面/性能结论与产品契约建议；不承诺保留原版式"
+    },
+    {
       "path": "docs/quality/tagged-pdf-research-d12.md",
       "title": "标签 PDF 能力研究（D12）",
       "status": "record",
