@@ -25,3 +25,8 @@ interface Window {
   splash?: SplashBridge;
   resumeForge?: ResumeForgeBridge;
 }
+
+/** L-21：构建时间（ISO 串），vite.config.ts 构建期 define 注入；dev / 缺 git 时可能未定义。 */
+declare const __RF_BUILD_TIME__: string | undefined;
+/** L-21：短提交号，vite.config.ts 构建期 define 注入；非 git 环境回落空串。 */
+declare const __RF_GIT_COMMIT__: string | undefined;

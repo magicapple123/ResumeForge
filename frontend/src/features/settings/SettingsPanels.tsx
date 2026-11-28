@@ -15,9 +15,10 @@
  *   （助手行为里的网申填表、操作习惯里的批量操作）。
  */
 import type { ComponentProps } from "react";
-import { Typography } from "antd";
+import { Card, Typography } from "antd";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { buildInfo, buildLabel } from "../../buildInfo";
 import LLMConfigCard from "./LLMConfigCard";
 import ModelWindowReferenceButton from "./ModelWindowReferenceButton";
 import EmbeddingProviderCard from "./EmbeddingProviderCard";
@@ -251,12 +252,25 @@ export function BackupPanel() {
 /** 更新与帮助：版本更新（含「更新提醒」开关）、诊断与提醒弹窗行为。 */
 export function AboutPanel() {
   useLocale();
+  // L-21：构建时间与短提交号，构建期注入；都缺时整行隐藏，不显示半截文案。
+  const build = buildLabel(buildInfo());
   return (
     <>
       <UpdateCard />
       <HelpDiagnosticsCard />
       {/* 提醒弹窗是"应用行为"而不是"外观"：与版本、诊断同组更符合用户的找法。 */}
       <ReminderPopupCard />
+      {build.mode === "none" ? null : (
+        <Card size="small">
+          <Typography.Text data-testid="build-info" type="secondary" style={{ fontSize: 12 }}>
+            {build.mode === "both"
+              ? t("settings.about.buildFull", { time: build.time, commit: build.commit })
+              : build.mode === "time"
+                ? t("settings.about.buildTime", { time: build.time })
+                : t("settings.about.buildCommit", { commit: build.commit })}
+          </Typography.Text>
+        </Card>
+      )}
     </>
   );
 }
