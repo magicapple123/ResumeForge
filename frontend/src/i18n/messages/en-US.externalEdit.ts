@@ -54,6 +54,17 @@ const externalEdit = {
   "externalEdit.unchanged": "No change yet",
   "externalEdit.emptyText": "The text cannot be empty. To remove this passage, use a local tool.",
   "externalEdit.applyFailed": "The change was not applied",
+  // #11 save-time budget: three states from the server after a 300ms pause.
+  "externalEdit.budget.checking": "Checking how much room this takes…",
+  "externalEdit.budget.unknown": "Could not estimate; you can still save",
+  "externalEdit.budget.fits": "Fits at the original size",
+  "externalEdit.budget.fitsLines": "Fits at the original size · about {lines} more lines",
+  "externalEdit.budget.scaled": "Font will shrink to {percent}% to fit",
+  "externalEdit.budget.overflow": "Overflows by {delta} pt · content below can move down on save",
+  "externalEdit.budget.confirmTitle": "This does not fit",
+  "externalEdit.budget.confirmBody": "Move the content below down by {delta} pt",
+  "externalEdit.budget.confirmOk": "Move down and save",
+  "externalEdit.budget.confirmCancel": "Back to edit",
   "externalEdit.timeout.title": "This request timed out",
   "externalEdit.timeout.hint":
     "The server may already have saved a new version. Check Version history first: if a new entry appeared, that is the result of this attempt; if not, you can retry.",
@@ -64,13 +75,6 @@ const externalEdit = {
   "externalEdit.health.restore": "Open version history",
   "externalEdit.keepFormatHint":
     "PDF editing overwrites the text in place: the system Chinese font is used instead of the original one, the block re-wraps to its original width, and the page count and everything else stay the same.",
-  "externalEdit.overflow.title": "The new text is taller and overlaps the content below",
-  "externalEdit.overflow.body":
-    "This passage went from {before} lines to {after} lines and grew by {delta} pt. Shorten it, or move the content below down.",
-  "externalEdit.shift.action": "Move the content below down by {delta} pt",
-  "externalEdit.scaled":
-    "The new text was wider than the original block, so the font size was reduced automatically.",
-  "externalEdit.shifted": "The content below has been moved down.",
 
   // ── Reasons a block is not editable (suffix = backend code) ─
   "externalEdit.reason.pdf_block_not_found": "This block no longer exists. Refresh and try again.",

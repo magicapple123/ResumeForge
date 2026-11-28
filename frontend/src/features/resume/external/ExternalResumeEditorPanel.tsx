@@ -5,116 +5,103 @@
  * 三个状态先说清楚，界面不猜：
  * - 没选中块：只提示"先在左边点一段"。
  * - 选中的块不可编辑：把原因写出来，文本框禁用，**不给**「应用」（点了只会 422）。
- * - 编辑结果里 `overflow` 为真：红框说明"压到下方内容了"，并给一个「下移下方内容 Δpt」
- *   按钮 —— **用户点了才动**（与 Acrobat 的文本框一致）。
+ * - 保存前预算溢出：点「应用」弹一次确认（下移并保存 / 返回修改），保存成功后
+ *   不再挂红框；缩放 / 下移的说明放到成功条里。
  *
  * 「原文」是**灰底只读**的一块：它回答"我改的是哪一句"，比让人回头去左栏找更快。
- * 输入时的「可能超出原块宽度」只是预警（按字号折算每行字数），真正的溢出判定在服务端。
- *
- * `scaled` / `shifted` 是"这次改字顺带发生了什么"，各给一条提示，别让用户以为版式坏了。
+ * 输入停下 300ms 后会请求**保存前预算**：放得下 / 要缩到多少 / 要下移多少，都在
+ * 点「应用」之前说清（#11）。预算与保存共用同一个服务端排版函数，不会互相打架。
  */
-import { Alert, Button, Input, Space, Tag, Typography } from "antd";
+import { Alert, App, Button, Input, Space, Tag, Typography } from "antd";
 import { useState } from "react";
-import type { ExternalResumeBlock } from "../../../api/externalResumes";
+import type { ExternalResumeBlock, ExternalResumeBlockBudget } from "../../../api/externalResumes";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
-import { exceedsBlockWidth, reasonKey, shiftBelowAmount } from "./blockGeometry";
+import { reasonKey, shiftBelowAmount } from "./blockGeometry";
+import { useBlockBudget } from "./useBlockBudget";
 
-/** 一次改字之后要知道的那点事（由外层从 `ExternalResumeEditResult` 摘出来）。 */
-export interface ExternalResumeEditOutcome {
-  deltaPt: number;
-  overflow: boolean;
-  scaled: boolean;
-  shifted: boolean;
-  linesBefore: number;
-  linesAfter: number;
-}
-
+/** 右栏表单的 props。 */
 export interface ExternalResumeEditorPanelProps {
+  /** 这份外部简历的 id（预算请求按它定位文件）。 */
+  resumeId: number;
   /** 当前选中的块；null = 还没点。 */
   block: ExternalResumeBlock | null;
   /** 块在文件里的读法（第 N 页 · 第 M 段），由列表侧算好传进来，避免两处各算一遍。 */
   blockLabel: string;
+  /** 只有 PDF 有纸面坐标，才请求保存前预算。 */
+  budgetEnabled: boolean;
   submitting: boolean;
-  outcome: ExternalResumeEditOutcome | null;
   /** 上一次应用失败的原因（后端句子），空串表示没有错误。 */
   error: string;
-  onApply: (text: string) => void;
-  /** 传 `shiftBelowAmount(delta)` 的结果。 */
-  onShiftBelow: (delta: number) => void;
+  /** `shiftBelow` 只在预算溢出、用户在确认弹层里选「下移并保存」时非 0。 */
+  onApply: (text: string, shiftBelow?: number) => void;
 }
 
 /** 文本框上限与后端 `MAX_EDIT_TEXT_CHARS` 一致：在前端拦一次，省一趟 422。 */
 const MAX_TEXT_CHARS = 4000;
 
-function OutcomeAlerts({
-  outcome,
-  submitting,
-  onShiftBelow,
+/** 预算状态一行：放得下 / 要缩 / 溢出，三态各自只有一句话（#11）。 */
+function BudgetHint({
+  budget,
+  pending,
+  error,
 }: {
-  outcome: ExternalResumeEditOutcome;
-  submitting: boolean;
-  onShiftBelow: (delta: number) => void;
+  budget: ExternalResumeBlockBudget | null;
+  pending: boolean;
+  error: string;
 }) {
-  const delta = shiftBelowAmount(outcome.deltaPt);
+  if (error !== "") {
+    return (
+      <Typography.Text type="secondary" data-testid="external-budget-error">
+        {t("externalEdit.budget.unknown")}
+      </Typography.Text>
+    );
+  }
+  if (pending) {
+    return (
+      <Typography.Text type="secondary" data-testid="external-budget-pending">
+        {t("externalEdit.budget.checking")}
+      </Typography.Text>
+    );
+  }
+  if (budget === null) return null;
+  if (budget.overflow) {
+    return (
+      <Typography.Text type="warning" data-testid="external-budget-overflow">
+        {t("externalEdit.budget.overflow", { delta: shiftBelowAmount(budget.delta_pt) })}
+      </Typography.Text>
+    );
+  }
+  if (budget.scaled) {
+    return (
+      <Typography.Text type="warning" data-testid="external-budget-scaled">
+        {t("externalEdit.budget.scaled", { percent: Math.round(budget.scale * 100) })}
+      </Typography.Text>
+    );
+  }
   return (
-    <Space orientation="vertical" size={8} style={{ width: "100%" }}>
-      {outcome.overflow ? (
-        <Alert
-          data-testid="external-overflow"
-          type="error"
-          showIcon
-          title={t("externalEdit.overflow.title")}
-          description={t("externalEdit.overflow.body", {
-            delta,
-            before: outcome.linesBefore,
-            after: outcome.linesAfter,
-          })}
-          action={
-            <Button
-              data-testid="external-shift"
-              danger
-              size="small"
-              loading={submitting}
-              onClick={() => onShiftBelow(delta)}
-            >
-              {t("externalEdit.shift.action", { delta })}
-            </Button>
-          }
-        />
-      ) : null}
-      {outcome.scaled ? (
-        <Alert
-          data-testid="external-scaled"
-          type="warning"
-          showIcon
-          title={t("externalEdit.scaled")}
-        />
-      ) : null}
-      {outcome.shifted ? (
-        <Alert
-          data-testid="external-shifted"
-          type="success"
-          showIcon
-          title={t("externalEdit.shifted")}
-        />
-      ) : null}
-    </Space>
+    <Typography.Text type="secondary" data-testid="external-budget-fits">
+      {budget.spare_lines > 0
+        ? t("externalEdit.budget.fitsLines", { lines: budget.spare_lines })
+        : t("externalEdit.budget.fits")}
+    </Typography.Text>
   );
 }
 
 export function ExternalResumeEditorPanel({
+  resumeId,
   block,
   blockLabel,
+  budgetEnabled,
   submitting,
-  outcome,
   error,
   onApply,
-  onShiftBelow,
 }: ExternalResumeEditorPanelProps) {
   useLocale();
+  const { modal } = App.useApp();
   // 由外层用 `key` 按"块 + 版本"重建本组件，所以这里直接以块原文为初值。
   const [text, setText] = useState<string>(block?.text ?? "");
+  const budgetState = useBlockBudget(resumeId, block, text, budgetEnabled);
 
   if (block === null) {
     return (
@@ -146,7 +133,27 @@ export function ExternalResumeEditorPanel({
   }
 
   const changed = text !== block.text;
-  const tooWide = changed && exceedsBlockWidth(block, text);
+  const checking =
+    budgetEnabled &&
+    changed &&
+    text.trim().length > 0 &&
+    budgetState.budget === null &&
+    budgetState.error === "";
+  const apply = () => {
+    const budget = budgetState.budget;
+    if (budget !== null && budget.overflow) {
+      const delta = shiftBelowAmount(budget.delta_pt);
+      modal.confirm({
+        title: t("externalEdit.budget.confirmTitle"),
+        content: t("externalEdit.budget.confirmBody", { delta }),
+        okText: t("externalEdit.budget.confirmOk"),
+        cancelText: t("externalEdit.budget.confirmCancel"),
+        onOk: () => onApply(text, delta),
+      });
+      return;
+    }
+    onApply(text);
+  };
   return (
     // 用**具名** flex 列而不是 `Space`：下面那块灰底「原文」要 `flex: 1` 撑满余下高度
     // （T11 的"原文改 grow"），antd 的 `Space` 会给每个子项套一层匿名 `.ant-space-item`，
@@ -176,9 +183,9 @@ export function ExternalResumeEditorPanel({
         <Button
           data-testid="external-apply"
           type="primary"
-          disabled={!changed || text.trim().length === 0}
+          disabled={!changed || text.trim().length === 0 || checking}
           loading={submitting}
-          onClick={() => onApply(text)}
+          onClick={apply}
         >
           {t("externalEdit.apply")}
         </Button>
@@ -196,10 +203,12 @@ export function ExternalResumeEditorPanel({
           {t("externalEdit.panel.origChars", { count: block.text.length })}
         </Typography.Text>
       </Space>
-      {tooWide ? (
-        <Typography.Text type="warning" data-testid="external-too-wide">
-          {t("externalEdit.panel.tooWide")}
-        </Typography.Text>
+      {budgetEnabled && changed ? (
+        <BudgetHint
+          budget={budgetState.budget}
+          pending={budgetState.pending || checking}
+          error={budgetState.error}
+        />
       ) : null}
       {changed ? null : (
         <Typography.Text type="secondary">{t("externalEdit.unchanged")}</Typography.Text>
@@ -215,9 +224,6 @@ export function ExternalResumeEditorPanel({
           title={t("externalEdit.applyFailed")}
           description={error}
         />
-      ) : null}
-      {outcome ? (
-        <OutcomeAlerts outcome={outcome} submitting={submitting} onShiftBelow={onShiftBelow} />
       ) : null}
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
         {t("externalEdit.keepFormatHint")}

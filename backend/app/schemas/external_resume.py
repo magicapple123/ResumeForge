@@ -253,7 +253,7 @@ class ExternalResumeBlocksOut(BaseModel):
 class ExternalResumeEditInput(BaseModel):
     """一次改字：改哪一块、改成什么、要不要顺手把下方内容下移。
 
-    ``shift_below`` 是用户点「下移下方内容 Δpt」时才传的量（pt，正数向下）；
+    ``shift_below`` 是用户在溢出确认里选「下移并保存」时才传的量（pt，正数向下）；
     默认 0 = 什么都不动（与 Acrobat 的文本框行为一致）。
     """
 
@@ -335,6 +335,30 @@ class ExternalResumeRevisionTextOut(BaseModel):
     has_text: bool = False
 
 
+class ExternalResumeBlockMeasureIn(BaseModel):
+    """保存前预算：只给新文字（块 id 在路径里）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(default="", max_length=MAX_EDIT_TEXT_CHARS)
+
+
+class ExternalResumeBlockMeasureOut(BaseModel):
+    """预算结果：放不放得下、要缩到多少、还能再写几行。"""
+
+    block_id: str
+    page: int = 0
+    lines_before: int = 0
+    lines: int = 0
+    delta_pt: float = 0.0
+    overflow: bool = False
+    scale: float = 1.0
+    font_size: float = 0.0
+    scaled: bool = False
+    available_pt: float = 0.0
+    spare_lines: int = 0
+
+
 class ExternalResumeEditOut(BaseModel):
     """编辑结果：新的简历详情 + 新版本 + 几何变化（前端画红框 / 提示用）。"""
 
@@ -351,6 +375,9 @@ class ExternalResumeEditOut(BaseModel):
     shifted: bool = False
     lines_before: int = 0
     lines_after: int = 0
+    # #11：实际字号比例（1.0 = 原字号）与下方可用空间（pt）。
+    scale: float = 1.0
+    available_pt: float = 0.0
     warnings: list[str] = Field(default_factory=list)
 
 

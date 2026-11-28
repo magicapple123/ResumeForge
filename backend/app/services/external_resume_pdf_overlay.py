@@ -53,6 +53,8 @@ class OverlayLayout:
     lines: int
     font_size: float
     scaled: bool
+    # 实际行距（已随字号等比缩，且不低于字号的 1.2 倍）。
+    leading: float
     # 最后一行基线（PDF 坐标，y 向上）；块变高时它比原块的 y0 更低。
     last_baseline: float
 
@@ -132,8 +134,15 @@ def render_block_text(
     *,
     page_width: float,
     page_height: float,
+    font_scale: float = 1.0,
+    emit_content: bool = True,
 ) -> OverlayLayout:
-    """把 ``new_text`` 排成覆盖层 PDF（与原页同尺寸、透明底、只有新字）。"""
+    """把 ``new_text`` 排成覆盖层 PDF（与原页同尺寸、透明底、只有新字）。
+
+    `font_scale` 是**垂直自适应**用的档位（1.0 = 原字号）：块变高时上层会先按
+    0.97/0.94/… 逐档试排，选第一个放得下的；宽度不够时仍会在这之上再按比例缩。
+    ``emit_content=False`` 只算行/字号/基线，不生成 PDF 字节（预算的 6 个候选档用）。
+    """
     text = new_text.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
     if not text.strip():
         raise PdfEditError(
@@ -153,8 +162,8 @@ def render_block_text(
         )
 
     width = max(block.width, 1.0)
-    size = block.size
-    scaled = False
+    size = max(block.size * font_scale, 1.0)
+    scaled = abs(font_scale - 1.0) > 1e-6
     pdf = FPDF(unit="pt", format=(page_width, page_height))
     pdf.set_auto_page_break(auto=False)
     pdf.add_font(_FONT_FAMILY, "", str(font_path))
@@ -184,7 +193,10 @@ def render_block_text(
         pdf.set_font(_FONT_FAMILY, size=size)
         lines = _wrap(text, width, pdf.get_string_width)
 
-    leading = block.leading if block.leading > size else size * 1.35
+    # 行距随字号等比缩（不低于 1.2 倍，否则多行会叠在一起）。宽度缩字号时同样适用：
+    # 旧实现只缩字号、不缩行距，长英文单词块会「字变小了、行还是那么高」，垂直预算算不准。
+    ratio = size / max(block.size, 1.0)
+    leading = max(block.leading * ratio, size * 1.2)
     align = block.align
     last_baseline = block.baseline
     for index, line in enumerate(lines):
@@ -206,12 +218,13 @@ def render_block_text(
         if index == len(lines) - 1:
             last_baseline = baseline
 
-    content = bytes(pdf.output())
+    content = bytes(pdf.output()) if emit_content else b""
     return OverlayLayout(
         content=content,
         lines=len(lines),
         font_size=round(size, 2),
         scaled=scaled,
+        leading=round(leading, 2),
         last_baseline=last_baseline,
     )
 

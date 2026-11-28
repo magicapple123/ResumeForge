@@ -28,6 +28,8 @@ from ..database import get_db
 from ..models.external_resume import ExternalResume
 from ..runtime.blocking import run_sync
 from ..schemas.external_resume import (
+    ExternalResumeBlockMeasureIn,
+    ExternalResumeBlockMeasureOut,
     ExternalResumeBlockOut,
     ExternalResumeBlocksHealth,
     ExternalResumeBlocksOut,
@@ -99,6 +101,45 @@ def read_external_resume_blocks(
     )
 
 
+@router.post(
+    "/{resume_id}/blocks/{block_id}/measure",
+    response_model=ExternalResumeBlockMeasureOut,
+)
+def measure_external_resume_block(
+    resume_id: int,
+    block_id: str,
+    payload: ExternalResumeBlockMeasureIn,
+    db: Session = Depends(get_db),
+):
+    """保存前预算：这次改字放不放得下、字号要不要缩、下方要下移多少。
+
+    **只读**：不写文件、不建版本；排版参数与 ``/edit`` 共用 ``plan_block_text``，
+    所以预算说放得下时保存不会反过来报溢出。
+    """
+    row = get_or_404(db, resume_id)
+    name, _mime = file_meta(db, row.file_id)
+    try:
+        data = versions.path_of_file(db, row.file_id).read_bytes()
+        budget = edit_service.measure(name, data, block_id=block_id, new_text=payload.text)
+    except versions.RevisionFileMissing as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (PdfEditError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return ExternalResumeBlockMeasureOut(
+        block_id=budget.block_id,
+        page=budget.page,
+        lines_before=budget.lines_before,
+        lines=budget.lines,
+        delta_pt=budget.delta_pt,
+        overflow=budget.overflow,
+        scale=budget.scale,
+        font_size=budget.font_size,
+        scaled=budget.scaled,
+        available_pt=budget.available_pt,
+        spare_lines=budget.spare_lines,
+    )
+
+
 @router.post("/{resume_id}/edit", response_model=ExternalResumeEditOut)
 async def edit_external_resume(
     resume_id: int, payload: ExternalResumeEditInput, db: Session = Depends(get_db)
@@ -156,5 +197,7 @@ def _apply_edit(
         shifted=outcome.shifted,
         lines_before=outcome.lines_before,
         lines_after=outcome.lines_after,
+        scale=outcome.scale,
+        available_pt=outcome.available_pt,
         warnings=list(dict.fromkeys([*warnings, *outcome.warnings])),
     )

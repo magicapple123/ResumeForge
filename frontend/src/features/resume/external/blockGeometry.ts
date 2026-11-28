@@ -68,14 +68,14 @@ export function blocksOfPage(
   return blocks.filter((block) => block.page === page);
 }
 
-/** 「下移下方内容」要传给后端的量（pt）：后端允许 0–200，非整数会让覆盖层位置抖。 */
+/** 「下移并保存」要传给后端的量（pt）：后端允许 0–200，非整数会让覆盖层位置抖。 */
 export const MAX_SHIFT_PT = 200;
 
 /**
- * 块变高时，「下移下方内容」按钮实际提交的位移。
+ * 块变高时，「下移并保存」实际提交的位移。
  *
  * 取上整（`ceil`）而不是四舍五入：少移一点就会压住下一行，多移 1pt 看不出来。
- * 位移 ≤ 0（块没变高）时返回 0 —— 按钮不该出现，也不该真的动任何东西。
+ * 位移 ≤ 0（块没变高）时返回 0 —— 不该出现确认条，也不该真的动任何东西。
  */
 export function shiftBelowAmount(deltaPt: number): number {
   if (!Number.isFinite(deltaPt) || deltaPt <= 0) return 0;
