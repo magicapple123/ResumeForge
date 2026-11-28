@@ -9,9 +9,10 @@
  * 只读模式下**写工具不出现**（后端过滤在前，这里再按 `read_only` 折一道）：一个"能勾但
  * 永远不会下发"的复选框只会让人以为点了没生效。
  */
-import { Button, Checkbox, Empty, Modal, Space, Typography } from "antd";
+import { Button, Checkbox, Modal, Space, Typography } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { testMcpServer, type McpServer, type McpToolPayload } from "../../../api/mcp";
+import EmptyState from "../../../components/common/EmptyState";
 import { tMcp } from "../mcpMessages";
 
 const { Text } = Typography;
@@ -90,7 +91,7 @@ export default function McpToolWhitelist({
         </Button>
         {error ? <Text type="danger">{tMcp("mcp.probe.failed", { message: error })}</Text> : null}
         {tools.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={tMcp("mcp.whitelist.empty")} />
+          <EmptyState inline description={tMcp("mcp.whitelist.empty")} />
         ) : (
           <Space orientation="vertical" size={6} style={{ width: "100%" }}>
             {tools.map((tool) => (
