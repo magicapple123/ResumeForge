@@ -83,8 +83,14 @@ const searchCard = {
   /** CR-12：空串规则与"同一把 Key 还供谁用"写在输入框旁。 */
   "searchCard.deepseek.keyRule":
     "留空并保存 = 移除这把 Key。扫描件 OCR 也用这一把（识别引擎在「设置 → 外部连接」）。",
+  "searchCard.key.mask": "已保存的 Key 回显为 ********；清空输入框并保存即移除。",
+  "searchCard.key.configured": "已配置",
+  "searchCard.key.notConfigured": "未配置",
+  "searchCard.key.configure": "配置 Key",
+  "searchCard.key.change": "更换",
+  "searchCard.key.test": "测试 Key",
   "searchCard.deepseek.cost":
-    "这里配的是直连 Search / Fetch API，各约 ¥0.005 / 次成功请求，由 DeepSeek 计费；公司调研简报走的模型侧联网工具自 2026-11-18 起不再单独收取工具费。应用内只统计调用次数，不折算金额。已保存的 Key 回显为 ********，清空输入框即移除。",
+    "这里的搜索与抓取由本应用直连 DeepSeek 的 Search / Fetch 接口，每次成功请求约 ¥0.005；失败、无结果或超时不计费。它和「模型自己联网」不是同一条计费线：模型侧联网工具自 2026-11-18 12:00 起已并入 Token 计费，不再单收工具费。应用内只统计调用次数，不折算金额。",
   "searchCard.deepseek.privacy":
     "勾选这个来源后，抓取正文时网页地址会发送给 DeepSeek 由它读取；只有它失败时才回落到本机读取。不想发送地址就关掉这个来源。",
 

@@ -184,14 +184,16 @@ describe("SearchCard", () => {
     expect(screen.getByText(/后端没有响应/)).toBeInTheDocument();
   });
 
-  it("keeps the DeepSeek key field disabled until that source is checked", async () => {
+  it("does not render a key field until DeepSeek is checked and the editor is opened", async () => {
     renderCard();
     await waitLoaded();
 
-    const field = screen.getByLabelText(t("searchCard.deepseek.keyAria"));
-    expect(field).toBeDisabled();
+    expect(screen.queryByLabelText(t("searchCard.deepseek.keyAria"))).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "DeepSeek" }));
-    expect(field).toBeEnabled();
+    expect(screen.queryByLabelText(t("searchCard.deepseek.keyAria"))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("searchCard.key.configure") }));
+
+    expect(await screen.findByLabelText(t("searchCard.deepseek.keyAria"))).toBeEnabled();
   });
 
   it("echoes the saved key as a mask and sends it back unchanged", async () => {
@@ -203,8 +205,10 @@ describe("SearchCard", () => {
     renderCard();
     await waitLoaded();
 
-    // 掩码是服务端唯一会回传的形态；回传时保持原值，后端据此判断"不修改"。
-    const field = screen.getByLabelText(t("searchCard.deepseek.keyAria"));
+    // 掩码只在配置弹层里出现；卡片上只留「已配置」摘要。
+    expect(screen.getByText(t("searchCard.key.configured"))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("searchCard.key.change") }));
+    const field = await screen.findByLabelText(t("searchCard.deepseek.keyAria"));
     expect(field).toHaveValue("********");
 
     // 改一个**与当前不同**的档位来触发自动保存（当前是 standard，所以点「深入」）。
@@ -223,7 +227,9 @@ describe("SearchCard", () => {
     await waitLoaded();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "DeepSeek" }));
-    fireEvent.change(screen.getByLabelText(t("searchCard.deepseek.keyAria")), {
+    fireEvent.click(screen.getByRole("button", { name: t("searchCard.key.configure") }));
+    const field = await screen.findByLabelText(t("searchCard.deepseek.keyAria"));
+    fireEvent.change(field, {
       target: { value: "  sk-live-key  " },
     });
 
@@ -244,6 +250,8 @@ describe("SearchCard", () => {
 
     expect(screen.getByText(t("searchCard.deepseek.cost"))).toBeInTheDocument();
     expect(screen.getByText(t("searchCard.deepseek.privacy"))).toBeInTheDocument();
+    // 掩码规则已随输入框进配置弹层：计费提示里不能再出现两种 Key 形态的说明。
+    expect(screen.getByText(t("searchCard.deepseek.cost"))).not.toHaveTextContent("********");
   });
 
   it("paints the selected source tile with the theme-aware brand tint", async () => {
@@ -310,16 +318,19 @@ describe("SearchCard", () => {
     expect(screen.getByText(/save-broken/)).toBeInTheDocument();
   });
 
-  it("keeps each source's own field inside its card", async () => {
+  it("keeps each source's own key editor inside its card and only after checking it", async () => {
     renderCard();
     await waitLoaded();
 
-    // DeepSeek 的 Key 与 SearXNG 的地址各在自己的卡里；没勾选时都禁用。
-    expect(screen.getByLabelText(t("searchCard.deepseek.keyAria"))).toBeDisabled();
+    // 三把 Key 未勾选时都不渲染输入；SearXNG 地址框仍以禁用态提示"勾选后才需要"。
+    expect(screen.queryByLabelText(t("searchCard.deepseek.keyAria"))).toBeNull();
+    expect(screen.queryByLabelText(t("searchCard.tavily.keyAria"))).toBeNull();
     expect(screen.getByLabelText(t("searchCard.searxng.title"))).toBeDisabled();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "DeepSeek" }));
-    expect(screen.getByLabelText(t("searchCard.deepseek.keyAria"))).toBeEnabled();
+    // DeepSeek 卡里出现「配置 Key」，Tavily / SearXNG 不受影响。
+    expect(screen.getByRole("button", { name: t("searchCard.key.configure") })).toBeInTheDocument();
+    expect(screen.queryByLabelText(t("searchCard.tavily.keyAria"))).toBeNull();
     expect(screen.getByLabelText(t("searchCard.searxng.title"))).toBeDisabled();
   });
 
@@ -424,19 +435,22 @@ describe("SearchCard", () => {
     expect(screen.getByLabelText(t("searchCard.results.aria"))).toBeInTheDocument();
   });
 
-  it("offers Tavily and Jina source cards whose key fields unlock when checked", async () => {
-    // P4-09 / P4-10：两个新来源各有一张卡，Key 就地放在卡片里（未勾选时禁用）。
+  it("offers Tavily and Jina source cards whose key editors unlock when checked", async () => {
+    // P4-09 / P4-10：两个新来源各有一张卡，Key 在勾选后从配置弹层进入。
     renderCard();
     await waitLoaded();
 
-    expect(screen.getByLabelText(t("searchCard.tavily.keyAria"))).toBeDisabled();
-    expect(screen.getByLabelText(t("searchCard.jina.keyAria"))).toBeDisabled();
+    expect(screen.queryByLabelText(t("searchCard.tavily.keyAria"))).toBeNull();
+    expect(screen.queryByLabelText(t("searchCard.jina.keyAria"))).toBeNull();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Tavily" }));
-    expect(screen.getByLabelText(t("searchCard.tavily.keyAria"))).toBeEnabled();
-    expect(screen.getByLabelText(t("searchCard.jina.keyAria"))).toBeDisabled();
+    expect(screen.getByText(t("searchCard.key.notConfigured"))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("searchCard.key.configure") }));
+    const field = await screen.findByLabelText(t("searchCard.tavily.keyAria"));
+    expect(field).toBeEnabled();
+    expect(screen.queryByLabelText(t("searchCard.jina.keyAria"))).toBeNull();
 
-    fireEvent.change(screen.getByLabelText(t("searchCard.tavily.keyAria")), {
+    fireEvent.change(field, {
       target: { value: "  tvly-live  " },
     });
     await waitFor(
