@@ -75,8 +75,7 @@ def welcome_message() -> str:
         text = _WELCOME_PROMPT_PATH.read_text(encoding="utf-8").strip()
     except OSError:
         text = "你好，我是简历通的求职助手。可以在下方输入框直接提问，或先关联岗位、简历和资料。"
-    # 时间感知：欢迎对话只创建一次，这里是"首次打开的当地时间"——深夜/凌晨创建时
-    # 附一句休息提醒，让投投的开场也知道看时候（与主助手 _local_time_note 同口径）。
+    # 时间感知：欢迎对话只创建一次，这里是"首次打开的当地时间"，附一句休息提醒（与主助手同口径）。
     now = datetime.now().astimezone()
     if now.hour >= 23 or now.hour < 5:
         return f"{text}\n\n对了——现在已经很晚了，忙完这一阵就早点休息。"
@@ -130,8 +129,7 @@ def _to_brief(conversation: ChatConversation, message_count: int = 0) -> ChatCon
 
 def create_conversation(payload: ChatConversationCreate, db: Session) -> ChatConversationBrief:
     title = " ".join(payload.title.split()) or DEFAULT_TITLE
-    # T14：技能与视角都在创建前校验（超 8 个 / id 不存在 → 422），不建"会话建了、
-    # 技能没写"的半成品；同一次 commit 落库，创建即带技能。
+    # T14：技能与视角都在创建前校验（超 8 个 / id 不存在 → 422）；同一次 commit 落库，创建即带技能。
     try:
         validate_conversation_skill_ids(db, payload.skill_ids)
         persona_id = new_conversation_persona(payload.persona_id, welcome=payload.welcome)
@@ -140,7 +138,8 @@ def create_conversation(payload: ChatConversationCreate, db: Session) -> ChatCon
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     conversation = ChatConversation(
-        title=title[:120], surface=payload.surface, persona_id=persona_id
+        title=title[:120], surface=payload.surface,
+        persona_id=persona_id, memory_off=payload.memory_off,
     )
     apply_conversation_group(conversation, payload.group_name, db, payload.surface)
     db.add(conversation)

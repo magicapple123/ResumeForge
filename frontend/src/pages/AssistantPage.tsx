@@ -20,6 +20,7 @@ import { useAssistantAttachments } from "../features/assistant/hooks/useAssistan
 import { useAssistantAutoScroll } from "../features/assistant/hooks/useAssistantAutoScroll";
 import { useAssistantContextUsage } from "../features/assistant/hooks/useAssistantContextUsage";
 import { useAssistantConversations } from "../features/assistant/hooks/useAssistantConversations";
+import { useDraftMemoryOff } from "../features/assistant/memory/memoryDraft";
 import {
   useAssistantMessageActions,
   useAssistantQuote,
@@ -63,6 +64,8 @@ export default function AssistantPage({
   const [searchParams] = useSearchParams();
   const surface: AssistantSurface =
     surfaceProp ?? (searchParams.get("surface") === "floating" ? "floating" : "page");
+  // L-13：草稿态先选「临时对话」时，会话还不存在，页头胶囊与懒创建上送都读这份 store。
+  const draftMemoryOff = useDraftMemoryOff(surface);
   // 从工作台等页面跳转过来时可用 ?ask=... 预填提问（例如「帮我把版式调松一点」）。
   // 只预填、**不自动发送**：用户能改完再点发送，避免一个链接就替用户发起一次模型调用。
   const [content, setContent] = useState(() => (searchParams.get("ask") ?? "").slice(0, 4000));
@@ -371,8 +374,8 @@ export default function AssistantPage({
           title={detail?.title || t("responsive.assistant.defaultTitle")}
           conversationId={activeId}
           surface={surface}
-          memoryOff={activeId === null ? undefined : (detail?.memory_off ?? false)}
-          onMemoryOffChange={(value) => void handleMemoryOffChange(activeId, value)}
+          memoryOff={activeId === null ? draftMemoryOff : (detail?.memory_off ?? false)}
+          onResumeMemory={() => void handleMemoryOffChange(activeId, false)}
         />
         <AssistantBreadthPanel
           showDigest={!compact && historyMessages.length === 0 && !awaitingConversation}

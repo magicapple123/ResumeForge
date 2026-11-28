@@ -78,15 +78,23 @@ export function useAssistantContextSelection(params: URLSearchParams): Assistant
  * 包一层 `useCallback`（而不是在 JSX 里写箭头函数）是因为 `ConversationSidebar` 是 memo 的：
  * 每次渲染都换引用会让整个侧栏跟着父组件重渲染。
  */
+export interface CreateConversationOptions {
+  groupName?: string;
+  memoryOff?: boolean;
+}
+
 export function useContextResetOnSwitch(
   clearContextRefs: () => void,
-  onCreate: () => void,
+  onCreate: (opts?: CreateConversationOptions) => void,
   onSelect: (id: number) => void,
 ) {
-  const handleCreate = useCallback(() => {
-    clearContextRefs();
-    onCreate();
-  }, [clearContextRefs, onCreate]);
+  const handleCreate = useCallback(
+    (opts?: CreateConversationOptions) => {
+      clearContextRefs();
+      onCreate(opts);
+    },
+    [clearContextRefs, onCreate],
+  );
   const handleSelect = useCallback(
     (id: number) => {
       clearContextRefs();

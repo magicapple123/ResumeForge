@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 侧栏顶部：新对话 + 放大镜 / 整行搜索 / 筛选（L-11）。 */
-import { CloseOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Input, Segmented, Space, Tooltip } from "antd";
+import { CloseOutlined, DownOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { Button, Dropdown, Input, Segmented, Space, Tooltip } from "antd";
 import { useRef, useState } from "react";
 import type { ConversationFilter } from "../../../types";
 import { t } from "../../../i18n";
@@ -12,7 +12,7 @@ interface Props {
   onSearchChange: (value: string) => void;
   filter: ConversationFilter;
   onFilterChange: (filter: ConversationFilter) => void;
-  onCreate: () => void;
+  onCreate: (opts?: { memoryOff?: boolean }) => void;
 }
 
 export default function ConversationSidebarTop({
@@ -67,9 +67,37 @@ export default function ConversationSidebarTop({
         </div>
       ) : (
         <Space.Compact block className="assistant-new-conversation-bar">
-          <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => onCreate()}>
             {t("assistantUi.sidebar.newConversation")}
           </Button>
+          <Dropdown
+            trigger={["click"]}
+            placement="bottomRight"
+            menu={{
+              items: [
+                {
+                  key: "temporary",
+                  label: (
+                    <div className="assistant-new-temporary">
+                      <div>{t("assistantUi.memory.newTemporary")}</div>
+                      <div className="assistant-new-temporary-hint">
+                        {t("assistantUi.memory.newTemporaryHint")}
+                      </div>
+                    </div>
+                  ),
+                },
+              ],
+              onClick: ({ key }) => {
+                if (key === "temporary") onCreate({ memoryOff: true });
+              },
+            }}
+          >
+            <Button
+              icon={<DownOutlined />}
+              aria-label={t("assistantUi.memory.newTemporary")}
+              aria-haspopup="menu"
+            />
+          </Dropdown>
           <Tooltip title={t("assistantUi.sidebar.searchOpenAria")}>
             <Button
               ref={triggerRef}

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * F34 临时对话：会话标题区的「本次不记忆」开关。
+ * L-13 临时对话：页头只保留「不记忆」胶囊。
  *
- * 三条：草稿态（`memoryOff` 缺省）不渲染开关；关着时点一下要求打开；
- * 开着时如实反映 —— 开关只切换偏好，不碰已有记忆。
+ * 三条：默认不渲染；为真时标题右侧出现胶囊；点开胶囊有说明与「恢复记忆」，点它能回调。
+ * 旧的常驻 Switch 已按 L-13 删除（入口移到新建时的下拉与会话菜单）。
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -28,28 +28,28 @@ function renderHeader(overrides: Partial<React.ComponentProps<typeof AssistantWo
 
 afterEach(cleanup);
 
-describe("AssistantWorkspaceHeader 本次不记忆开关（F34）", () => {
-  it("草稿态（没有会话）不渲染开关", () => {
+describe("AssistantWorkspaceHeader 临时对话胶囊（L-13）", () => {
+  it("默认不渲染胶囊，也不再有常驻开关", () => {
     renderHeader({});
     expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("button", { name: t("assistantUi.memory.chipAria") })).toBeNull();
   });
 
-  it("关着时点一下要求打开", () => {
-    const onMemoryOffChange = vi.fn();
-    renderHeader({ memoryOff: false, onMemoryOffChange });
-
-    const toggle = screen.getByRole("switch", { name: t("assistantUi.memory.off") });
-    expect(toggle).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(toggle);
-    // antd Switch 的 onChange 还带一个 event 参数，只关心第一个：新值。
-    expect(onMemoryOffChange.mock.calls[0]?.[0]).toBe(true);
+  it("临时对话时显示胶囊", () => {
+    renderHeader({ memoryOff: true, onResumeMemory: vi.fn() });
+    expect(
+      screen.getByRole("button", { name: t("assistantUi.memory.chipAria") }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(t("assistantUi.memory.chip"))).toBeInTheDocument();
   });
 
-  it("开着时按钮处于选中态", () => {
-    renderHeader({ memoryOff: true, onMemoryOffChange: vi.fn() });
-    expect(screen.getByRole("switch", { name: t("assistantUi.memory.off") })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+  it("点开胶囊有说明与恢复入口，点恢复触发回调", async () => {
+    const onResumeMemory = vi.fn();
+    renderHeader({ memoryOff: true, onResumeMemory });
+
+    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.memory.chipAria") }));
+    expect(await screen.findByText(t("assistantUi.memory.offTooltip"))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.memory.resume") }));
+    expect(onResumeMemory).toHaveBeenCalledTimes(1);
   });
 });

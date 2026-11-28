@@ -8,7 +8,7 @@
  */
 
 import { HistoryOutlined } from "@ant-design/icons";
-import { Button, Space, Switch, Tooltip, Typography } from "antd";
+import { Button, Popover, Space, Typography } from "antd";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import type { AssistantSurface } from "../../../types";
@@ -37,11 +37,12 @@ interface Props {
   /** 页面 / 浮窗：草稿视角各存一份（#22），所以视角下拉要按 surface 分键。 */
   surface?: AssistantSurface;
   /**
-   * 临时对话（F34）：会话标题区的「本次不记忆」开关。
-   * `undefined` = 草稿态（还没有会话），此时不渲染开关——没有可切换的对象。
+   * 临时对话（L-13）：为真时标题右侧显示「不记忆」胶囊。
+   * 草稿态由 `memoryDraft` 提供，已建会话读详情——页头只决定是否渲染，不再放开关。
    */
   memoryOff?: boolean;
-  onMemoryOffChange?: (value: boolean) => void;
+  /** 点胶囊里的「恢复记忆」：把当前（草稿或已建）会话改回正常记忆。 */
+  onResumeMemory?: () => void;
 }
 
 export default function AssistantWorkspaceHeader({
@@ -56,15 +57,42 @@ export default function AssistantWorkspaceHeader({
   title,
   conversationId = null,
   surface = "page",
-  memoryOff,
-  onMemoryOffChange,
+  memoryOff = false,
+  onResumeMemory,
 }: Props) {
   useLocale();
   return (
     <>
       <header className="assistant-header">
         <div className="assistant-header-titles">
-          <Typography.Title level={3}>{title}</Typography.Title>
+          <div className="assistant-header-title-line">
+            <Typography.Title level={3}>{title}</Typography.Title>
+            {memoryOff && onResumeMemory ? (
+              <Popover
+                trigger="click"
+                placement="bottom"
+                content={
+                  <div className="assistant-memory-chip-popover">
+                    <Typography.Text type="secondary">
+                      {t("assistantUi.memory.offTooltip")}
+                    </Typography.Text>
+                    <Button type="link" size="small" onClick={onResumeMemory}>
+                      {t("assistantUi.memory.resume")}
+                    </Button>
+                  </div>
+                }
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  className="assistant-memory-chip"
+                  aria-label={t("assistantUi.memory.chipAria")}
+                >
+                  {t("assistantUi.memory.chip")}
+                </Button>
+              </Popover>
+            ) : null}
+          </div>
           <Typography.Text type="secondary">{t("responsive.assistant.headerNote")}</Typography.Text>
         </div>
         {/* 多选入口已收进消息右键菜单（R8）；浮窗这里只剩历史按钮。
@@ -72,19 +100,6 @@ export default function AssistantWorkspaceHeader({
         <Space size={4} className="assistant-header-actions">
           {/* 视角：整段会话的模式，放在标题右侧；草稿态也可选（#22）。 */}
           <PersonaSwitcher conversationId={conversationId} surface={surface} />
-          {memoryOff !== undefined && onMemoryOffChange ? (
-            <Tooltip title={t("assistantUi.memory.offTooltip")} placement="bottom">
-              <span className="assistant-memory-toggle">
-                <Typography.Text type="secondary">{t("assistantUi.memory.off")}</Typography.Text>
-                <Switch
-                  size="small"
-                  checked={memoryOff}
-                  onChange={onMemoryOffChange}
-                  aria-label={t("assistantUi.memory.off")}
-                />
-              </span>
-            </Tooltip>
-          ) : null}
           {compact || showHistoryButton ? (
             <Button
               type="text"
