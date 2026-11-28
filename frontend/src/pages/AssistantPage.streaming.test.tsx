@@ -169,7 +169,7 @@ describe("AssistantPage", () => {
     renderPage();
     await openFirstConversation();
     expect(await screen.findByRole("heading", { name: "会话一" })).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "分析这份岗位" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送消息" }));
@@ -188,7 +188,7 @@ describe("AssistantPage", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "停止生成" })).not.toBeInTheDocument(),
     );
-    expect(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题")).toBeEnabled();
+    expect(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/)).toBeEnabled();
     expect(screen.getByRole("heading", { name: "会话二" })).toBeInTheDocument();
     expect(apiMocks.getAssistantConversation).toHaveBeenLastCalledWith(2, "page", {
       message_limit: 50,
@@ -220,7 +220,7 @@ describe("AssistantPage", () => {
         message_limit: 50,
       }),
     );
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "请给我建议" },
     });
     const sendButton = screen.getByRole("button", { name: "发送消息" });
@@ -235,7 +235,7 @@ describe("AssistantPage", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "停止生成" })).not.toBeInTheDocument(),
     );
-    expect(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题")).toBeEnabled();
+    expect(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/)).toBeEnabled();
   });
 
   it("leaves the stream running when the page unmounts (问题 B 全局化)", async () => {
@@ -262,7 +262,7 @@ describe("AssistantPage", () => {
         message_limit: 50,
       }),
     );
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "保持连接" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送消息" }));
@@ -291,7 +291,7 @@ describe("AssistantPage", () => {
     });
 
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "分析附件" },
     });
     expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled();
@@ -341,7 +341,7 @@ describe("AssistantPage", () => {
     // 先用真实计时器把页面与流挂起就绪（waitFor 依赖真实 interval，不能在 fake 下用）。
     renderPage();
     await openFirstConversation();
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "连续输出测试" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送消息" }));
@@ -381,6 +381,6 @@ describe("AssistantPage", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "停止生成" })).not.toBeInTheDocument(),
     );
-    expect(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题")).toBeEnabled();
+    expect(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/)).toBeEnabled();
   }, 20_000);
 });

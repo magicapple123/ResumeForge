@@ -160,7 +160,7 @@ describe("助手深链", () => {
     const ask = "帮我新建一个格式模板";
     renderPage(`/assistant?ask=${encodeURIComponent(ask)}`);
 
-    const composer = await screen.findByPlaceholderText("输入求职、岗位、简历或项目经历相关问题");
+    const composer = await screen.findByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/);
     expect(composer).toHaveValue(ask);
     // 预填只是一份草稿：不能替用户自动发起一次模型调用。
     await waitFor(() => expect(apiMocks.sendAssistantMessage).not.toHaveBeenCalled());
@@ -371,7 +371,7 @@ describe("投投浮窗（compact）", () => {
 
   function pasteImage(name: string) {
     const file = new File([new Uint8Array([137, 80, 78, 71])], name, { type: "image/png" });
-    return fireEvent.paste(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    return fireEvent.paste(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       clipboardData: { items: [{ kind: "file", type: "image/png", getAsFile: () => file }] },
     });
   }
