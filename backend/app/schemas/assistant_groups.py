@@ -9,6 +9,29 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class ChatConversationGroupCreate(BaseModel):
+    """POST /groups：先建一个（可能是空的）分组；同名返回已有组，不 409。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("分组名不能为空")
+        return value[:64]
+
+
+class ChatConversationGroupOut(BaseModel):
+    """GET /groups 的一行：组名 + 未软删会话数（空组为 0）。"""
+
+    name: str
+    count: int
+
+
 class ChatConversationGroupRename(BaseModel):
     """重命名一个派生分组：把 ``from`` 名下所有会话一次改成 ``to``。"""
 
@@ -48,6 +71,8 @@ class ChatConversationGroupAffected(BaseModel):
 
 __all__ = [
     "ChatConversationGroupAffected",
+    "ChatConversationGroupCreate",
     "ChatConversationGroupDissolve",
+    "ChatConversationGroupOut",
     "ChatConversationGroupRename",
 ]

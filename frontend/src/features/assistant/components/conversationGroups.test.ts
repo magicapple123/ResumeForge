@@ -58,6 +58,24 @@ describe("groupConversations", () => {
   it("空组名不产生分组；只有空白也算未分组", () => {
     expect(groupConversations([conversation(1, "2026-11-27T10:00:00Z", " ")]).length).toBe(0);
   });
+
+  it("L-12：合并注册表里的空组，count 读注册表、empty 为 true", () => {
+    const groups = groupConversations(
+      [conversation(1, "2026-11-26T10:00:00Z", "有会话")],
+      [
+        { name: "有会话", count: 1 },
+        { name: "空组", count: 0 },
+      ],
+    );
+    expect(groups.map((group) => group.name).sort()).toEqual(["有会话", "空组"].sort());
+    const empty = groups.find((group) => group.name === "空组")!;
+    expect(empty.items).toEqual([]);
+    expect(empty.count).toBe(0);
+    expect(empty.empty).toBe(true);
+    const filled = groups.find((group) => group.name === "有会话")!;
+    expect(filled.count).toBe(1);
+    expect(filled.empty).toBe(false);
+  });
 });
 
 describe("recentConversations", () => {

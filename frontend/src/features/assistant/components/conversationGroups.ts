@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 侧栏分组的纯函数（条目 34）。
+ * 侧栏分组的纯函数（条目 34 / L-12）。
  *
- * 分组**不是**实体表：它只是 `group_name` 的派生视图。所以这里只做聚合、排序与
- * 本地折叠状态的读写，不引接口、不建组表；同一段会话会同时出现在「最近」和它的组里，
- * 这是时间视图与主题视图各管一边的有意行为（不要在调用点去重）。
+ * 分组从 L-12 起有注册表：它既能由 `group_name` 派生，也能是一个还没有会话的空组。
+ * 本文件只做聚合、排序与本地折叠状态的读写；空组由调用方把注册表的行传进来合并，
+ * 不在调用点去重（同一段会话同时出现在「最近」和它的组里是有意行为）。
  */
-import type { AssistantConversationBrief } from "../../../types";
+import type { AssistantConversationBrief, AssistantConversationGroupRow } from "../../../types";
 import { t } from "../../../i18n";
 
 const COLLAPSED_KEY = "assistant.sidebar.groups.collapsed.v1";
@@ -17,6 +17,10 @@ export interface ConversationGroup {
   items: AssistantConversationBrief[];
   /** 组内最新的 `updated_at`（组排序依据；不是组内第一行的 pinned 时间）。 */
   latest: string;
+  /** 注册表给的会话数；空组为 0（与会话软删无关的「组还在」信号）。 */
+  count: number;
+  /** 没有会话的组：展开区显示空态与「在此组新建对话」。 */
+  empty: boolean;
 }
 
 function stamp(value: string): number {
@@ -24,9 +28,10 @@ function stamp(value: string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-/** 按 `group_name` 聚合；组按组内最新会话倒序，组内保留后端原顺序。 */
+/** 按 `group_name` 聚合，并合并注册表里的空组；组按最新活动倒序，组内保留后端原顺序。 */
 export function groupConversations(
   conversations: AssistantConversationBrief[],
+  groupRows: AssistantConversationGroupRow[] = [],
 ): ConversationGroup[] {
   const buckets = new Map<string, AssistantConversationBrief[]>();
   for (const conversation of conversations) {
@@ -36,6 +41,10 @@ export function groupConversations(
     if (bucket) bucket.push(conversation);
     else buckets.set(name, [conversation]);
   }
+  const registered = new Map(groupRows.map((row) => [row.name.trim(), row.count]));
+  for (const name of registered.keys()) {
+    if (name && !buckets.has(name)) buckets.set(name, []);
+  }
   return [...buckets.entries()]
     .map(([name, items]) => ({
       name,
@@ -44,6 +53,8 @@ export function groupConversations(
         (latest, item) => (stamp(item.updated_at) > stamp(latest) ? item.updated_at : latest),
         items[0]?.updated_at ?? "",
       ),
+      count: items.length || registered.get(name) || 0,
+      empty: items.length === 0,
     }))
     .sort((left, right) => stamp(right.latest) - stamp(left.latest));
 }

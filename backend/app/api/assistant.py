@@ -24,7 +24,9 @@ from ..schemas.assistant import (
 )
 from ..schemas.assistant_groups import (
     ChatConversationGroupAffected,
+    ChatConversationGroupCreate,
     ChatConversationGroupDissolve,
+    ChatConversationGroupOut,
     ChatConversationGroupRename,
 )
 from ..schemas.material import (
@@ -52,6 +54,12 @@ from ..services.assistant.assistant_context_usage import (
 )
 from ..services.assistant.assistant_conversation_groups import (
     dissolve_conversation_group as dissolve_conversation_group_record,
+)
+from ..services.assistant.assistant_conversation_groups import (
+    get_or_create_conversation_group as get_or_create_conversation_group_record,
+)
+from ..services.assistant.assistant_conversation_groups import (
+    list_conversation_groups as list_conversation_groups_record,
 )
 from ..services.assistant.assistant_conversation_groups import (
     rename_conversation_group as rename_conversation_group_record,
@@ -160,6 +168,40 @@ def list_conversations(
     """
     # P0-2：上限解封到 500 并新增 keyword（标题/首条消息），旧会话靠搜索可达。
     return list_conversation_records(limit, db, surface, keyword=keyword)
+
+
+@router.get(
+    "/conversations/groups",
+    response_model=list[ChatConversationGroupOut],
+)
+def list_conversation_groups(
+    surface: ConversationSurface = Query(default="page"),
+    db: Session = Depends(get_db),
+):
+    """分组注册表：返回 ``[{name, count}]``，空组 count=0（L-12）。
+
+    必须注册在 ``/conversations/{conversation_id}`` 之前：否则 "groups" 会被当成
+    int 路径参数解析失败，直接 422。
+    """
+    return [
+        ChatConversationGroupOut(name=name, count=count)
+        for name, count in list_conversation_groups_record(db, surface)
+    ]
+
+
+@router.post(
+    "/conversations/groups",
+    response_model=ChatConversationGroupOut,
+    status_code=201,
+)
+def create_conversation_group(
+    payload: ChatConversationGroupCreate,
+    surface: ConversationSurface = Query(default="page"),
+    db: Session = Depends(get_db),
+):
+    """先建一个空分组（同名返回已有组，不 409）。"""
+    name, count = get_or_create_conversation_group_record(payload.name, db, surface)
+    return ChatConversationGroupOut(name=name, count=count)
 
 
 add_action_route(

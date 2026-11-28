@@ -6,6 +6,7 @@ import type {
   AssistantConversationBrief,
   AssistantConversationDetail,
   AssistantConversationForkPayload,
+  AssistantConversationGroupRow,
   AssistantMessage,
   AssistantSurface,
   AssistantStreamEvent,
@@ -131,6 +132,8 @@ export function createAssistantConversation(
     skillIds?: number[];
     /** #22：草稿态先选好的视角（空串 = 通用），随建会话一次写入。 */
     personaId?: string;
+    /** L-12：建会话时直接归入某个分组（空组里的「在此组新建对话」）。 */
+    groupName?: string;
   } = {},
 ): Promise<AssistantConversationBrief> {
   return request("/assistant/conversations", {
@@ -142,6 +145,7 @@ export function createAssistantConversation(
       // T14：空态先勾了技能时随建会话一起写入（服务端同事务，创建即带技能）。
       skill_ids: options.skillIds ?? [],
       persona_id: options.personaId ?? "",
+      group_name: options.groupName ?? "",
     }),
   });
 }
@@ -200,6 +204,24 @@ export function updateAssistantConversation(
   return request(`/assistant/conversations/${id}?${surfaceQuery(surface)}`, {
     method: "PATCH",
     body: JSON.stringify(patch),
+  });
+}
+
+/** 分组注册表（L-12）：空组也在这里出现，count 只数未软删会话。 */
+export function listAssistantConversationGroups(
+  surface: AssistantSurface = "page",
+): Promise<AssistantConversationGroupRow[]> {
+  return request(`/assistant/conversations/groups?${surfaceQuery(surface)}`);
+}
+
+/** 先建一个空分组；同名返回已有组（不报错）。 */
+export function createAssistantConversationGroup(
+  name: string,
+  surface: AssistantSurface = "page",
+): Promise<AssistantConversationGroupRow> {
+  return request(`/assistant/conversations/groups?${surfaceQuery(surface)}`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
   });
 }
 

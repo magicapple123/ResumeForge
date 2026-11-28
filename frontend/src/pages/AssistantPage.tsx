@@ -301,6 +301,7 @@ export default function AssistantPage({
     setGroupFrom,
     setHistoryOpen,
     toggleSkill,
+    surface,
   });
   const { closeGroupEditor, confirmGroup, handleMemoryOffChange, handleToggleSkill } =
     sidebarActions;
@@ -484,7 +485,7 @@ export default function AssistantPage({
       </section>
       <AssistantGroupDialog
         mode={groupMode}
-        open={groupMode === "rename" || groupTarget !== null}
+        open={groupMode === "rename" || groupMode === "createEmpty" || groupTarget !== null}
         value={groupValue}
         onChange={setGroupValue}
         onClose={closeGroupEditor}

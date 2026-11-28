@@ -18,6 +18,7 @@ const assistantHooks = {
   "assistantHooks.conversations.error.loadDetail": "加载对话失败",
   "assistantHooks.conversations.error.loadEarlier": "加载更早的消息失败",
   "assistantHooks.conversations.error.create": "创建对话失败",
+  "assistantHooks.conversations.error.createGroup": "新建分组失败",
   "assistantHooks.conversations.error.createWelcome": "创建引导对话失败",
   "assistantHooks.conversations.error.delete": "删除对话失败",
   "assistantHooks.conversations.warning.emptyTitle": "对话标题不能为空",
@@ -36,6 +37,7 @@ const assistantHooks = {
   "assistantHooks.sidebar.error.toggleSkill": "切换技能失败",
   "assistantHooks.sidebar.success.movedToGroup": "已移动到「{name}」",
   "assistantHooks.sidebar.success.createdGroup": "已新建分组「{name}」，这段对话已移入",
+  "assistantHooks.sidebar.success.createdEmptyGroup": "已新建分组「{name}」",
   "assistantHooks.sidebar.success.groupRenamed":
     "「{from}」已改名为「{to}」，{count} 段对话一起更新",
   "assistantHooks.sidebar.success.groupDissolved": "已解散「{name}」，{count} 段对话回到未分组",

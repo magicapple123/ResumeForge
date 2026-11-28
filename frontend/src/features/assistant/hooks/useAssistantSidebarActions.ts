@@ -12,13 +12,14 @@ import {
   dissolveAssistantConversationGroup,
   renameAssistantConversationGroup,
 } from "../../../api/assistant";
-import type { AssistantConversationBrief, AssistantSkill } from "../../../types";
+import type { AssistantConversationBrief, AssistantSkill, AssistantSurface } from "../../../types";
+import { resetDraftGroup, setDraftGroup } from "../groups/groupDraft";
 import type { useAssistantConversations } from "./useAssistantConversations";
 import type { ConversationGroup } from "../components/conversationGroups";
 
 type MessageApi = ReturnType<typeof App.useApp>["message"];
 type ModalApi = ReturnType<typeof App.useApp>["modal"];
-export type GroupEditorMode = "move" | "create" | "rename";
+export type GroupEditorMode = "move" | "create" | "createEmpty" | "rename";
 
 /** 会话域的对外接口：入参签名直接取自 `useAssistantConversations` 的返回值，改一处即可同步。 */
 type ConversationsApi = ReturnType<typeof useAssistantConversations>;
@@ -40,6 +41,8 @@ interface Options {
   groupValue: string;
   groupMode: GroupEditorMode;
   groupFrom: string;
+  /** 草稿分组按 surface 分键（L-12）。 */
+  surface: AssistantSurface;
 }
 
 export function useAssistantSidebarActions({
@@ -57,6 +60,7 @@ export function useAssistantSidebarActions({
   groupValue,
   groupMode,
   groupFrom,
+  surface,
 }: Options) {
   const {
     activeId,
@@ -65,6 +69,8 @@ export function useAssistantSidebarActions({
     startDraft,
     forkConversation,
     reloadConversations,
+    reloadGroups,
+    createGroup,
     removeConversation,
     saveConversationTitle,
     selectConversation,
@@ -103,6 +109,8 @@ export function useAssistantSidebarActions({
    */
   const handleSidebarCreate = useCallback(() => {
     setHistoryOpen(false);
+    // L-12：普通「新对话」不继承上一次的临时分组（分组气泡的入口另有 opts）。
+    resetDraftGroup(surface);
     if (activeId === null && detail === null) {
       message.info(t("assistantUi.sidebar.toast.alreadyNew"));
       return;
@@ -113,7 +121,7 @@ export function useAssistantSidebarActions({
       (detail.messages_total ?? detail.messages.length) === 0;
     if (empty) return;
     startDraft();
-  }, [activeId, detail, message, setHistoryOpen, startDraft]);
+  }, [activeId, detail, message, setHistoryOpen, startDraft, surface]);
 
   const handleSidebarSelect = useCallback(
     (id: number) => {
@@ -199,26 +207,23 @@ export function useAssistantSidebarActions({
     setGroupMode("move");
   };
 
-  /** 新建组：组从会话派生，所以必须有当前打开的会话可移入。 */
+  /** 新建组：L-12 起可以直接建空组，不再要求先打开一段会话。 */
   const openCreateGroup = useCallback(() => {
-    const active = (conversationList ?? []).find((item) => item.id === activeId);
-    if (!active) {
-      message.info(t("assistantUi.group.needActive"));
-      return;
-    }
-    setGroupMode("create");
-    setGroupTarget(active);
+    setGroupMode("createEmpty");
+    setGroupTarget(null);
     setGroupValue("");
     setGroupFrom("");
-  }, [
-    activeId,
-    conversationList,
-    message,
-    setGroupFrom,
-    setGroupMode,
-    setGroupTarget,
-    setGroupValue,
-  ]);
+  }, [setGroupFrom, setGroupMode, setGroupTarget, setGroupValue]);
+
+  /** 空组里的「在此组新建对话」：记下草稿分组，切到草稿态；首条消息懒创建时带入。 */
+  const handleCreateInGroup = useCallback(
+    (name: string) => {
+      setDraftGroup(surface, name);
+      setHistoryOpen(false);
+      startDraft();
+    },
+    [setHistoryOpen, startDraft, surface],
+  );
 
   const openRenameGroup = useCallback(
     (name: string) => {
@@ -234,7 +239,7 @@ export function useAssistantSidebarActions({
   const doRenameGroup = async (from: string, to: string) => {
     try {
       const result = await renameAssistantConversationGroup(from, to);
-      await reloadConversations();
+      await Promise.all([reloadConversations(), reloadGroups()]);
       message.success(
         t("assistantHooks.sidebar.success.groupRenamed", {
           from,
@@ -260,7 +265,7 @@ export function useAssistantSidebarActions({
         onOk: async () => {
           try {
             const result = await dissolveAssistantConversationGroup(group.name);
-            await reloadConversations();
+            await Promise.all([reloadConversations(), reloadGroups()]);
             message.success(
               t("assistantHooks.sidebar.success.groupDissolved", {
                 name: group.name,
@@ -277,12 +282,23 @@ export function useAssistantSidebarActions({
         },
       });
     },
-    [message, modal, reloadConversations],
+    [message, modal, reloadConversations, reloadGroups],
   );
 
   const confirmGroup = async () => {
     const value = groupValue.trim();
     if (!value) return;
+
+    if (groupMode === "createEmpty") {
+      const created = await createGroup(value);
+      if (created) {
+        message.success(
+          t("assistantHooks.sidebar.success.createdEmptyGroup", { name: created.name }),
+        );
+        closeGroupEditor();
+      }
+      return;
+    }
 
     if (groupMode === "rename") {
       if (value === groupFrom) {
@@ -333,6 +349,7 @@ export function useAssistantSidebarActions({
     handleMemoryOffChange,
     openGroupModal,
     openCreateGroup,
+    handleCreateInGroup,
     openRenameGroup,
     handleDissolveGroup,
     confirmGroup,

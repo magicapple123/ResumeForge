@@ -112,6 +112,10 @@ const assistantUi = {
   "assistantUi.group.createTitle": "New group",
   "assistantUi.group.createDescription":
     "Name the group; the conversation you have open moves into it.",
+  "assistantUi.group.createEmptyTitle": "New group",
+  "assistantUi.group.createEmptyDescription":
+    "Create an empty group first; you can move conversations into it later.",
+  "assistantUi.group.createEmptyAction": "Create group",
   "assistantUi.group.renameTitle": "Rename group",
   "assistantUi.group.renameDescription":
     "All conversations in the group are renamed together; an existing name merges them.",
@@ -124,6 +128,8 @@ const assistantUi = {
     "The {count} conversations are not deleted; they return to no group.",
   "assistantUi.group.dissolve": "Dissolve group",
   "assistantUi.group.needActive": "Open a conversation before creating a group",
+  "assistantUi.sidebar.group.noConversations": "No conversations in this group yet",
+  "assistantUi.sidebar.group.createInGroup": "Start a conversation here",
   "assistantUi.reasoning.title": "Reasoning",
   "assistantUi.reasoning.truncated": "The reasoning was too long, so only the first part is kept.",
   "assistantUi.sources.header": "Sources ({count})",
