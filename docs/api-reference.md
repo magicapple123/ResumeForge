@@ -77,7 +77,7 @@
 | `POST /api/external-resumes` | multipart 上传：`file` 必填，`name`、`job_id` 选填；本地提取正文后建行，扫描件也建行但正文为空 |
 | `GET /api/external-resumes` | 列表：`keyword` / `job_id` / `include_general` / `page` / `page_size` / `sort` / `order` |
 | `GET /api/external-resumes/{id}` | 详情（含上传时提取的正文） |
-| `PATCH /api/external-resumes/{id}` | 改名 / 关联岗位（改名只存文件名词干，≤256 字，不带扩展名） |
+| `PATCH /api/external-resumes/{id}` | 改名 / 设置目标岗位（改名只存文件名词干，≤256 字，不带扩展名） |
 | `PATCH /api/external-resumes/{id}/favorite` | 收藏 / 取消收藏 |
 | `PATCH /api/external-resumes/{id}/note` | 收藏备注 |
 | `DELETE /api/external-resumes/{id}` | 软删（进回收站；物理文件不动） |
@@ -150,6 +150,23 @@
 `/resumes/external?resume=<id>`：接受 `7`、`external:7`、`e:7` 三种写法；打开详情后把参数从地址栏
 清掉（`replace`，不写历史）。id 不存在或已被删除时给一条**可关闭**的提示，不静默失败。
 `internal:8` 在这个页面判为非法——内部简历的深链是 `/resumes?resume_id=`。
+
+## MCP 服务器：`/api/mcp`
+
+六个端点，全部在**设置页**使用（浏览器不能直接调用外部工具，没有 `/call` 端点）：
+
+| 方法与路径 | 作用 |
+| --- | --- |
+| `GET /api/mcp/servers` | 列表（含每个服务器的工具数与启用状态；**环境变量只回 `env_keys`**，值永不下行） |
+| `POST /api/mcp/servers` | 新建；`transport=http` 需 `url`，`transport=stdio` 需 `command` 与当地确认标记 |
+| `PUT /api/mcp/servers/{id}` | 改配置；env 传 `KEY=` 表示保留原值，不传则不动 |
+| `DELETE /api/mcp/servers/{id}` | 204；一并删掉该服务器的工具白名单 |
+| `POST /api/mcp/servers/{id}/test` | 真连一次（initialize → tools/list），返回 `ok` / `last_error` / 工具清单 |
+| `PUT /api/mcp/servers/{id}/tools` | 保存白名单；**传空数组 = 一个工具都不下发** |
+
+约定：`transport` 为 `http` 时按地址策略判定（本机回环放行，内网与云元数据地址拒绝），重定向
+**逐跳**重新判定；`stdio` 只允许本机执行，首次启用需要显式确认。工具名在下发给模型时统一加前缀
+`mcp__<server>__<tool>`；工具执行结果按**不可信资料**处理（限长 + 来源标注），不当作指令。
 
 ## 相关文档
 
