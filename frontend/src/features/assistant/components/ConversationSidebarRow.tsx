@@ -4,16 +4,16 @@
  * 只负责一行的外观与行内交互：标题/元信息、重命名输入框、批量选择勾选框、
  * 三点操作菜单。操作清单本身由父组件生成后传入（保持"一处逻辑一份实现"）。
  */
-import { MoreOutlined, SaveOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Input, Popconfirm, Popover, Tag, Tooltip, Typography } from "antd";
+import { MoreOutlined, PushpinFilled, SaveOutlined, StarFilled } from "@ant-design/icons";
+import { Button, Checkbox, Input, Popconfirm, Popover, Tooltip, Typography } from "antd";
 import type { RowActionItem } from "../../../components/common/RowActions";
 import { ListyItem } from "../../../components/common/ListyItem";
 import type { AssistantConversationBrief } from "../../../types";
-import { formatDateTime } from "../../../utils/format";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { relativeConversationTime } from "./conversationGroups";
 import { ConversationTitle } from "./AssistantMessageContent";
+import { useConversationStreaming } from "../hooks/useConversationStreaming";
 
 interface ConversationSidebarRowProps {
   conversation: AssistantConversationBrief;
@@ -53,33 +53,38 @@ export default function ConversationSidebarRow({
 }: ConversationSidebarRowProps) {
   // 本组件用模块级 t()：必须订阅语言变化。
   useLocale();
+  const streaming = useConversationStreaming(conversation.id);
   const info = (
     <div className="assistant-conversation-info">
       <Typography.Text strong>{conversation.title}</Typography.Text>
-      <Typography.Text type="secondary">
-        {t("assistantUi.sidebar.row.info.updated", {
-          time: formatDateTime(conversation.updated_at),
-        })}
-      </Typography.Text>
-      <Typography.Text type="secondary">
-        {t("assistantUi.sidebar.row.info.messages", { count: conversation.message_count })}
-      </Typography.Text>
       <Typography.Text type="secondary">
         {conversation.group_name
           ? t("assistantUi.sidebar.row.info.group", { name: conversation.group_name })
           : t("assistantUi.sidebar.row.info.ungrouped")}
       </Typography.Text>
-      {conversation.pinned || conversation.favorite ? (
-        <div>
-          {conversation.pinned ? <Tag>{t("assistantUi.sidebar.action.pin")}</Tag> : null}
-          {conversation.favorite ? <Tag>{t("assistantUi.sidebar.action.favorite")}</Tag> : null}
-        </div>
-      ) : null}
+      <Typography.Text type="secondary">
+        {t("assistantUi.sidebar.row.info.messages", { count: conversation.message_count })}
+      </Typography.Text>
+      <Typography.Text type="secondary">
+        {relativeConversationTime(conversation.updated_at)}
+      </Typography.Text>
+      <span className="assistant-conversation-info-status">
+        <span
+          className="assistant-conversation-streaming-dot"
+          style={streaming ? undefined : { animation: "none", opacity: 0.35 }}
+          aria-hidden="true"
+        />
+        <Typography.Text type="secondary">
+          {streaming
+            ? t("assistantUi.sidebar.row.info.streaming")
+            : t("assistantUi.sidebar.row.info.idle")}
+        </Typography.Text>
+      </span>
     </div>
   );
   return (
     <ListyItem
-      className={conversation.id === activeId ? "is-active" : ""}
+      className={`assistant-conversation-row${conversation.id === activeId ? " is-active" : ""}`}
       actions={
         selecting
           ? [
@@ -178,12 +183,7 @@ export default function ConversationSidebarRow({
           <div className="assistant-conversation-item">
             <div className="assistant-conversation-line">
               <span className="assistant-conversation-title">
-                <ConversationTitle
-                  title={conversation.title}
-                  pinned={conversation.pinned}
-                  favorite={conversation.favorite}
-                  onSelect={onSelect}
-                />
+                <ConversationTitle title={conversation.title} onSelect={onSelect} />
               </span>
               {conversation.memory_off ? (
                 <Tooltip title={t("assistantUi.memory.offBadge")}>
@@ -194,9 +194,31 @@ export default function ConversationSidebarRow({
                   </span>
                 </Tooltip>
               ) : null}
-              <time className="assistant-conversation-time" dateTime={conversation.updated_at}>
-                {relativeConversationTime(conversation.updated_at)}
-              </time>
+              <span className="assistant-conversation-meta">
+                {streaming ? (
+                  <span
+                    className="assistant-conversation-streaming-dot"
+                    role="img"
+                    aria-label={t("assistantUi.sidebar.row.info.streaming")}
+                    title={t("assistantUi.sidebar.row.info.streaming")}
+                  />
+                ) : (
+                  <>
+                    {conversation.pinned || conversation.favorite ? (
+                      <span className="assistant-conversation-flags" aria-hidden="true">
+                        {conversation.pinned ? <PushpinFilled /> : null}
+                        {conversation.favorite ? <StarFilled /> : null}
+                      </span>
+                    ) : null}
+                    <time
+                      className="assistant-conversation-time"
+                      dateTime={conversation.updated_at}
+                    >
+                      {relativeConversationTime(conversation.updated_at)}
+                    </time>
+                  </>
+                )}
+              </span>
             </div>
           </div>
         </Popover>

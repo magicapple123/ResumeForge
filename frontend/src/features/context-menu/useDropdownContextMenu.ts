@@ -34,6 +34,19 @@ export interface DropdownContextMenu {
   dropdownProps: DropdownContextMenuProps;
 }
 
+/**
+ * 同一时刻只允许一张行右键菜单（L-11）：两张叠着出现时用户分不清哪张属于哪一行。
+ * 模块级登记表而不是 Context：调用方（侧栏的行内「⋯」Popover）不在这个 hook 内，
+ * 只需要一个"把所有已开的右键菜单关掉"的入口。
+ */
+let activeContextMenuClose: (() => void) | null = null;
+
+export function closeAllDropdownContextMenus(): void {
+  const close = activeContextMenuClose;
+  activeContextMenuClose = null;
+  close?.();
+}
+
 export function useDropdownContextMenu(): DropdownContextMenu {
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<ContextMenuSource>("pointer");
@@ -64,6 +77,19 @@ export function useDropdownContextMenu(): DropdownContextMenu {
 
   useMenuDismiss(open, close, { closeOnOutsidePointer: true });
 
+  // 打开期间登记自己；任何新菜单打开前先关掉上一张。
+  useEffect(() => {
+    if (!open) return;
+    const closeThis = () => {
+      setOpen(false);
+      setSource("pointer");
+    };
+    activeContextMenuClose = closeThis;
+    return () => {
+      if (activeContextMenuClose === closeThis) activeContextMenuClose = null;
+    };
+  }, [open]);
+
   /**
    * Esc 自己接：rc-menu 在关闭的同一拍会把焦点挪回菜单项，菜单随即卸载——焦点就这样
    * 掉到 body 上。捕获阶段先关，再按 `close()` 里的归还逻辑把焦点还回触发元素。
@@ -86,6 +112,7 @@ export function useDropdownContextMenu(): DropdownContextMenu {
     event.stopPropagation();
     triggerRef.current = event.currentTarget;
     setSource("keyboard");
+    closeAllDropdownContextMenus();
     setOpen(true);
   }, []);
 
@@ -103,6 +130,7 @@ export function useDropdownContextMenu(): DropdownContextMenu {
         }
         // 由指针触发：贴鼠标（antd 的 alignPoint 在 contextMenu trigger 下恒开）。
         setSource("pointer");
+        closeAllDropdownContextMenus();
         setOpen(true);
         return;
       }

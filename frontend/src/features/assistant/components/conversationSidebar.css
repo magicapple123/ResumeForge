@@ -1,0 +1,342 @@
+/* L-11：会话侧栏紧凑密度（40px 行）/ 段头 / 搜索 / 骨架 / 深色悬停卡。
+   放在组件旁而非全局 styles/：这一批选择器只服务侧栏，避免继续膨胀 modules-workspace.css。 */
+
+/* --- 行：40px、无分隔线、8px 圆角；组内缩进 24px --- */
+.assistant-sidebar .assistant-conversation-list .ant-listy-item {
+  min-height: 0;
+  padding: 0;
+  border-block-end: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.assistant-conversation-row {
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+.assistant-conversation-row:hover {
+  background: var(--rf-fill-tertiary);
+}
+
+.assistant-conversation-row.is-active {
+  background: var(--rf-surface-alt);
+}
+
+.assistant-conversation-row.is-active .assistant-conversation-title {
+  font-weight: 500;
+}
+
+.assistant-conversation-item {
+  min-height: 40px;
+}
+
+.assistant-sidebar .assistant-conversation-group-items {
+  padding-inline-start: 24px;
+}
+
+/* --- 右槽：默认时间 / 置顶收藏；悬停时让位给「⋯」 --- */
+.assistant-conversation-meta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 6px;
+}
+
+.assistant-conversation-time {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.assistant-conversation-flags {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  color: var(--rf-favorite);
+  font-size: 9px;
+  line-height: 1;
+  vertical-align: 0;
+}
+
+.assistant-conversation-flags .anticon {
+  font-size: 9px;
+}
+
+.assistant-conversation-flags .anticon-pushpin {
+  color: var(--rf-info);
+}
+
+.assistant-conversation-list .listy-item-actions {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.assistant-conversation-list .assistant-conversation-row:hover .listy-item-actions,
+.assistant-conversation-list .assistant-conversation-row:focus-within .listy-item-actions,
+.assistant-conversation-list .assistant-conversation-row.is-active .listy-item-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.assistant-conversation-list .assistant-conversation-row:hover .assistant-conversation-meta,
+.assistant-conversation-list .assistant-conversation-row:hover .assistant-conversation-memory-off,
+.assistant-conversation-list .assistant-conversation-row:focus-within .assistant-conversation-meta {
+  visibility: hidden;
+}
+
+/* 生成中的绿点：右槽只呼吸，不加一行字。 */
+.assistant-conversation-streaming-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rf-success-text);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--rf-success-text) 45%, transparent);
+  animation: assistant-conversation-streaming-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes assistant-conversation-streaming-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.85);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--rf-success-text) 35%, transparent);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--rf-success-text) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-conversation-streaming-dot {
+    animation: none;
+  }
+}
+
+/* --- 段头：最近 12px 次级；分组 40px 浅灰带 --- */
+.assistant-section-label {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.assistant-sidebar .assistant-group-section-head {
+  min-height: 28px;
+  padding-inline: 4px;
+}
+
+.assistant-group-section-head--band {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--rf-fill-tertiary);
+}
+
+.assistant-group-section-head--band .assistant-section-label {
+  color: var(--rf-text-body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.assistant-group-section-toggle {
+  width: 24px;
+  height: 24px;
+  color: var(--rf-text-secondary);
+}
+
+/* 「查看更多」在列表下方，与标题左对齐（不是在段头右侧）。 */
+.assistant-section-more {
+  height: 32px;
+  padding-inline: 4px 10px;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  text-align: left;
+}
+
+/* --- 组头：无底色、悬停浅底；气泡/⋯ 悬停才出现 --- */
+.assistant-conversation-group-head {
+  gap: 4px;
+  padding-inline: 4px;
+  border-radius: 8px;
+}
+
+.assistant-conversation-group-head:hover,
+.assistant-conversation-group-head:focus-within {
+  background: var(--rf-fill-tertiary);
+}
+
+.assistant-conversation-group-toggle {
+  height: 36px;
+  padding-inline: 4px;
+}
+
+.assistant-conversation-group-toggle .anticon-down,
+.assistant-conversation-group-toggle .anticon-right {
+  font-size: 10px;
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-conversation-group-head .assistant-group-tools {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.assistant-conversation-group-head:hover .assistant-group-tools,
+.assistant-conversation-group-head:focus-within .assistant-group-tools {
+  opacity: 1;
+}
+
+.assistant-group-tool.ant-btn {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--rf-text-secondary);
+}
+
+.assistant-group-tool:hover {
+  color: var(--rf-info);
+}
+
+.assistant-conversation-group-empty .ant-btn-link {
+  height: auto;
+  padding-inline: 0;
+}
+
+/* --- 新对话 + 放大镜；打开后整行输入 --- */
+.assistant-new-conversation-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.assistant-new-conversation-bar .ant-btn-primary {
+  flex: 1;
+}
+
+.assistant-conversation-search-line {
+  display: flex;
+  align-items: center;
+}
+
+/* --- 首次加载骨架：行高与真实行一致，数据回来后不跳 --- */
+.assistant-conversation-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.assistant-conversation-skeleton-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+.assistant-conversation-skeleton-row i,
+.assistant-conversation-skeleton-band i,
+.assistant-conversation-skeleton-group i {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--rf-fill-tertiary);
+  animation: assistant-conversation-skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+.assistant-conversation-skeleton-band {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--rf-fill-tertiary);
+}
+
+.assistant-conversation-skeleton-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0 0 24px;
+}
+
+.assistant-conversation-skeleton-group .assistant-conversation-skeleton-row {
+  padding-inline: 4px;
+}
+
+@keyframes assistant-conversation-skeleton-shimmer {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-conversation-skeleton i {
+    animation: none;
+  }
+}
+
+/* --- 深色悬停卡：286px、无操作按钮、不接收指针 ---
+   antd 6 的 Popover 内部容器是 .ant-popover-container / .ant-popover-content，
+   不再有 .ant-popover-inner；样式必须落在 container 上才生效。 */
+.assistant-conversation-info-popover .ant-popover-container {
+  box-sizing: border-box;
+  width: 286px;
+  max-width: 286px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #1f2430;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 32%);
+}
+
+.assistant-conversation-info-popover .ant-popover-arrow-content {
+  background: #1f2430;
+}
+
+.assistant-conversation-info-popover .ant-popover-container .ant-typography {
+  color: #cbd5e1;
+}
+
+.assistant-conversation-info-popover .ant-popover-container .ant-typography strong {
+  color: #f8fafc;
+}
+
+.assistant-conversation-info-popover .ant-popover-container .ant-tag {
+  color: #cbd5e1;
+  background: rgb(255 255 255 / 8%);
+  border-color: rgb(255 255 255 / 14%);
+}
+
+.assistant-conversation-info-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* --- 菜单：两张都限高，避免 12 项把屏幕撑满 --- */
+.assistant-conversation-actions-menu {
+  display: flex;
+  flex-direction: column;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.rf-row-context-menu .ant-dropdown-menu {
+  max-height: 340px;
+  overflow-y: auto;
+}

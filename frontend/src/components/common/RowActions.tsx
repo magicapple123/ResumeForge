@@ -127,6 +127,7 @@ export function RowContextMenu({ items, children, disabled = false }: RowContext
   return (
     <Dropdown
       {...menu.dropdownProps}
+      classNames={{ root: "rf-row-context-menu" }}
       menu={{ items: buildMenu(items), onClick: menu.close }}
       placement="bottomLeft"
     >

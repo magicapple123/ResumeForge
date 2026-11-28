@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 条目 34：侧栏两个区（最近 + 分组）、折叠 / 查看更多 / 组级动作与单行信息卡。 */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import type { AssistantConversationBrief } from "../../../types";
 import ConversationSidebar from "./ConversationSidebar";
+import { patchAssistantStream, resetAssistantStreamForTests } from "../hooks/assistantStreamCore";
 
 const GROUP_NAME = "bytedance";
 // L-12：空组用例的组名；ByText 断言只传变量，不新增中文断言行（CJK 棘轮）。
@@ -96,6 +97,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetAssistantStreamForTests();
   cleanup();
   document.body.innerHTML = "";
 });
@@ -241,5 +243,97 @@ describe("会话侧栏分组（条目 34）", () => {
       </AntdApp>,
     );
     expect(screen.queryByText(EMPTY_GROUP)).not.toBeInTheDocument();
+  });
+
+  it("L-11：搜索默认收起，点放大镜展开、Esc 清空并回焦", async () => {
+    const onSearchChange = vi.fn();
+    render(
+      <AntdApp>
+        <ConversationSidebar
+          conversations={CONVERSATIONS}
+          loading={false}
+          activeId={null}
+          search=""
+          onSearchChange={onSearchChange}
+          onCreate={vi.fn()}
+          onSelect={vi.fn()}
+          onDelete={vi.fn()}
+          onRename={vi.fn()}
+          onToggleFlag={vi.fn()}
+          onArchive={vi.fn()}
+          onFork={vi.fn()}
+          onMoveToGroup={vi.fn()}
+          {...GROUP_CALLBACKS}
+        />
+      </AntdApp>,
+    );
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.sidebar.searchOpenAria") }));
+    const input = screen.getByRole("textbox");
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: "abc" } });
+    expect(onSearchChange).toHaveBeenLastCalledWith("abc");
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onSearchChange).toHaveBeenLastCalledWith("");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: t("assistantUi.sidebar.searchOpenAria") }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("L-11：生成中的会话右槽只显示呼吸绿点", () => {
+    patchAssistantStream({ sendingConversationId: 11, streamingText: "…" });
+    renderSidebar();
+    expect(
+      screen.getAllByRole("img", { name: t("assistantUi.sidebar.row.info.streaming") }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("L-11：分组默认只露 5 条，查看更多后展开全部", async () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      conversation({
+        id: 200 + index,
+        title: `group-many-${index}`,
+        group_name: GROUP_NAME,
+        updated_at: `2026-11-${String(27 - index).padStart(2, "0")}T10:00:00Z`,
+      }),
+    );
+    render(
+      <AntdApp>
+        <ConversationSidebar
+          conversations={many}
+          loading={false}
+          activeId={null}
+          onCreate={vi.fn()}
+          onSelect={vi.fn()}
+          onDelete={vi.fn()}
+          onRename={vi.fn()}
+          onToggleFlag={vi.fn()}
+          onArchive={vi.fn()}
+          onFork={vi.fn()}
+          onMoveToGroup={vi.fn()}
+          {...GROUP_CALLBACKS}
+        />
+      </AntdApp>,
+    );
+
+    const toggle = screen.getByText(GROUP_NAME).closest("button")!;
+    fireEvent.click(toggle);
+    const groupRegion = within(
+      screen.getByRole("region", { name: t("assistantUi.sidebar.groups") }),
+    );
+    expect(groupRegion.getByText("group-many-4")).toBeInTheDocument();
+    expect(groupRegion.queryByText("group-many-5")).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("assistantUi.sidebar.viewMore", { count: 2 }),
+      }),
+    );
+    expect(await groupRegion.findByText("group-many-5")).toBeInTheDocument();
+    expect(groupRegion.getByText("group-many-6")).toBeInTheDocument();
   });
 });
