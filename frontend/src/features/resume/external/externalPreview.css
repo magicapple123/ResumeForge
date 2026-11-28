@@ -182,6 +182,51 @@
   margin: 8px 16px 0;
 }
 
+/* ── 原件页版本条（#15：这一页是哪一版）────────────────────── */
+
+/*
+ * 版本条在工具栏**上方**：先回答"这一页是哪一版"，再给翻页/缩放。
+ * 原件页的预览本身是 `height: 100%` 的满铺容器，所以外面这一层改成 flex 列——
+ * 版本条固定高度，预览吃掉剩下的高度，两者不会互相挤出可视区。
+ */
+.rf-ext-original-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* `flex: 1 1 0` 的 basis 优先于子项自己的 `height: 100%`，所以预览不会把版本条顶出视口。 */
+.rf-ext-original-tab > .rf-ext-viewer,
+.rf-ext-original-tab > .rf-ext-doc {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.rf-ext-version-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rf-border);
+  background: var(--rf-surface);
+}
+
+/* Tag 自带右外边距，在这条里与 `Space` 的间距叠成 16px。 */
+.rf-ext-version-chip {
+  margin-inline-end: 0;
+}
+
+/* #13 的「可能已损坏」标记位：正常时不渲染，所以这里不留固定宽度。 */
+.rf-ext-version-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ── 文本页段落重排（#14）────────────────────────────────────── */
 
 /* 文本列限宽居中：760px 内不铺满整弹层，避免每行过长难扫读；容器更窄时自动等宽。 */
