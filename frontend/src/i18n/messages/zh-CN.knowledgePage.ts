@@ -106,9 +106,13 @@ const knowledgePage = {
   "knowledgePage.quiz.empty": "还没有带题干的问答卡",
   "knowledgePage.quiz.progress": "{current} / {total}",
   "knowledgePage.quiz.flip": "翻面看答案",
+  "knowledgePage.quiz.flipBack": "翻回正面",
   "knowledgePage.quiz.answer": "参考答案",
   "knowledgePage.quiz.prev": "上一张",
   "knowledgePage.quiz.next": "下一张",
+  "knowledgePage.quiz.showContent": "查看原文",
+  "knowledgePage.quiz.hideContent": "收起原文",
+  "knowledgePage.quiz.shortcutHint": "Space 翻面，←/→ 换卡",
   "knowledgePage.quiz.template": "题型：{template}",
 
   // ── #47 证据链与复习队列 ──────────────────────────────────
@@ -123,6 +127,12 @@ const knowledgePage = {
   "knowledgePage.reviewQueue.remember": "还记得",
   "knowledgePage.reviewQueue.rewrite": "需要重写",
   "knowledgePage.reviewQueue.skip": "跳过",
+  "knowledgePage.reviewQueue.pending": "{count} 条待复习",
+  "knowledgePage.reviewQueue.processed": "已处理 {done} / {total}",
+  "knowledgePage.reviewQueue.expand": "展开",
+  "knowledgePage.reviewQueue.collapse": "收起",
+  "knowledgePage.reviewQueue.reviewedAt": "上次复习 {time}",
+  "knowledgePage.reviewQueue.neverReviewed": "尚未复习",
   "knowledgePage.action.reviewQueue": "复习队列",
   "knowledgePage.toast.remembered": "已确认记得住，重新计时",
 } as const;

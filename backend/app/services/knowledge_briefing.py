@@ -5,6 +5,7 @@
 不写库；摘要形状仍由 ``knowledge_service.knowledge_entry_summary`` 统一组装，避免两处漂移。
 """
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..models.knowledge_entry import KnowledgeEntry
@@ -43,15 +44,20 @@ def interview_overview(db: Session, *, company: str = "", per_bucket: int = 3) -
     return groups
 
 
-def quiz_cards(db: Session, *, limit: int = 20) -> list[KnowledgeEntry]:
-    """#46 抽题自测：有题干（``question`` 非空）的条目，按更新时间倒序。答案复用正文。"""
-    return (
-        db.query(KnowledgeEntry)
-        .filter(trash.live_only(KnowledgeEntry), KnowledgeEntry.question != "")
-        .order_by(KnowledgeEntry.updated_at.desc(), KnowledgeEntry.id.desc())
-        .limit(max(1, limit))
-        .all()
+def quiz_cards(db: Session, *, limit: int = 20, shuffle: bool = True) -> list[KnowledgeEntry]:
+    """#46 抽题自测：有题干（``question`` 非空）的条目，答案复用正文。
+
+    ``shuffle=True``（默认）随机打散，连开两轮顺序不同；``False`` 回到更新时间倒序。
+    打散只在服务端组装侧使用，API 不暴露该参数。
+    """
+    query = db.query(KnowledgeEntry).filter(
+        trash.live_only(KnowledgeEntry), KnowledgeEntry.question != ""
     )
+    if shuffle:
+        query = query.order_by(func.random())
+    else:
+        query = query.order_by(KnowledgeEntry.updated_at.desc(), KnowledgeEntry.id.desc())
+    return query.limit(max(1, limit)).all()
 
 
 __all__ = ["interview_overview", "quiz_cards"]

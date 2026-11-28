@@ -102,9 +102,13 @@ const knowledgePage = {
   "knowledgePage.quiz.empty": "No question cards yet",
   "knowledgePage.quiz.progress": "Card {current} of {total}",
   "knowledgePage.quiz.flip": "Flip for the answer",
+  "knowledgePage.quiz.flipBack": "Back to question",
   "knowledgePage.quiz.answer": "Reference answer",
   "knowledgePage.quiz.prev": "Previous",
   "knowledgePage.quiz.next": "Next",
+  "knowledgePage.quiz.showContent": "Show source",
+  "knowledgePage.quiz.hideContent": "Hide source",
+  "knowledgePage.quiz.shortcutHint": "Space to flip, ←/→ to switch",
   "knowledgePage.quiz.template": "Type: {template}",
 
   // #47 evidence chain and review queue
@@ -119,6 +123,12 @@ const knowledgePage = {
   "knowledgePage.reviewQueue.remember": "Remember it",
   "knowledgePage.reviewQueue.rewrite": "Needs rewrite",
   "knowledgePage.reviewQueue.skip": "Skip",
+  "knowledgePage.reviewQueue.pending": "{count} entries to review",
+  "knowledgePage.reviewQueue.processed": "Processed {done} / {total}",
+  "knowledgePage.reviewQueue.expand": "Expand",
+  "knowledgePage.reviewQueue.collapse": "Collapse",
+  "knowledgePage.reviewQueue.reviewedAt": "Reviewed {time}",
+  "knowledgePage.reviewQueue.neverReviewed": "Not reviewed yet",
   "knowledgePage.action.reviewQueue": "Review queue",
   "knowledgePage.toast.remembered": "Marked as remembered; timer reset",
 } as const;

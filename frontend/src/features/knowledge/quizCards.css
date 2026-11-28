@@ -1,0 +1,33 @@
+/* L-19 抽题自测：正反面同容器、动作行固定在卡片底部，换卡组靠右。 */
+
+.rf-quiz-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 300px;
+}
+
+.rf-quiz-card-face {
+  flex: 1;
+}
+
+.rf-quiz-card-flip {
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.rf-quiz-card-nav {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.rf-quiz-shortcut-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--rf-text-tertiary);
+  text-align: right;
+}
+
+.rf-quiz-content {
+  margin-top: 8px;
+}
