@@ -451,6 +451,8 @@ export interface ContextUsage {
   partial: boolean;
   /** 上一轮实测输入 token；`null` = 服务商没报告（显示「本次未报告」）。 */
   usage_actual: number | null;
+  /** L-15b：本轮被 MCP 工具声明预算挡下、未下发的工具数；缺省 / 0 = 没有被挡。 */
+  mcp_omitted_tools?: number;
   /** 压缩状态（#10）；`null` / 缺省 = 这个会话从来没压缩过。 */
   compaction?: ContextCompactionState | null;
 }

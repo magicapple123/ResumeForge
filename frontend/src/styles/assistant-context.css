@@ -170,10 +170,23 @@
   border-radius: 2px;
 }
 
+.assistant-context-usage-legend-name-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .assistant-context-usage-legend-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.assistant-context-usage-legend-hint {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .assistant-context-usage-legend-percent {

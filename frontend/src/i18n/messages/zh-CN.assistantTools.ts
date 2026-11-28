@@ -26,4 +26,5 @@ export default {
   "assistantTools.category.tasks": "长任务",
   "assistantTools.mcp.badge": "MCP 工具",
   "assistantTools.mcp.toolAria": "外部 MCP 工具，服务器 {server}",
+  "assistantTools.mcpOmitted": "本次有 {count} 个 MCP 工具因预算未下发",
 } as const;

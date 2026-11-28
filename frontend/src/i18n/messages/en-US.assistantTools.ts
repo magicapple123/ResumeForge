@@ -28,4 +28,5 @@ export default {
   "assistantTools.category.tasks": "Background tasks",
   "assistantTools.mcp.badge": "MCP tool",
   "assistantTools.mcp.toolAria": "External MCP tool, server {server}",
+  "assistantTools.mcpOmitted": "{count} MCP tools withheld by schema budget",
 } as const;
