@@ -18,6 +18,16 @@ export function getSkill(id: number): Promise<AssistantSkillDetail> {
 }
 
 /**
+ * 导入结果 = 技能 + **导入边界**。
+ *
+ * `warnings` 是后端在导入时做的妥协（`scripts` 只存不执行、二进制已跳过、名称与目录不一致、
+ * 未声明许可证）。这些边界必须显示给用户，否则"我明明看到包里有脚本"会变成一次误解。
+ */
+export interface SkillImportResult extends AssistantSkill {
+  warnings?: string[];
+}
+
+/**
  * 导入一份技能：单个 `.md`（只有提示词）或一个 `.zip`（提示词 + 知识文件）。
  *
  * `Content-Type` 写死并用文件名区分，不信浏览器给的 `File.type`——系统映射给出的
@@ -27,7 +37,7 @@ export function getSkill(id: number): Promise<AssistantSkillDetail> {
  * 随机临时文件名当技能名，而且同一个文件反复导入会变成一堆新技能而不是覆盖更新。
  * 头只能放 latin-1，中文文件名必须先编码。
  */
-export async function importSkill(file: File): Promise<AssistantSkill> {
+export async function importSkill(file: File): Promise<SkillImportResult> {
   const contentType = /\.zip$/i.test(file.name) ? "application/zip" : "text/markdown";
   return request("/assistant/skills/import", {
     method: "POST",
@@ -37,6 +47,47 @@ export async function importSkill(file: File): Promise<AssistantSkill> {
     },
     body: file,
     // 技能包（含知识文件）可能有几 MB，走 upload 预算（10 分钟）。
+    budget: "upload",
+  });
+}
+
+// ===== #25 从链接 / GitHub 安装 =====
+
+/** 一个可选安装的候选技能（仓库或压缩包里的一处 SKILL.md）。 */
+export interface SkillInstallCandidate {
+  path: string;
+  name: string;
+  description: string;
+  license: string;
+  file_count: number;
+  scripts: number;
+}
+
+export interface SkillInstallRequest {
+  source: "url" | "github";
+  url?: string;
+  repo?: string;
+  ref?: string;
+  /** 选中的候选目录；不传则先列出候选（包里只有一个技能时后端会直接装）。 */
+  path?: string;
+}
+
+export interface SkillInstallResult {
+  label: string;
+  candidates: SkillInstallCandidate[];
+  imported: SkillImportResult | null;
+}
+
+/**
+ * 从公开链接或 GitHub 公开仓库安装技能包。
+ *
+ * 下载在**后端**做（浏览器直连第三方站点会被 CORS 与本机代理设置挡住，而且 SSRF 校验
+ * 必须在服务端）；可能几秒，所以走 upload 预算。
+ */
+export function installSkill(payload: SkillInstallRequest): Promise<SkillInstallResult> {
+  return request("/assistant/skills/install", {
+    method: "POST",
+    body: JSON.stringify(payload),
     budget: "upload",
   });
 }

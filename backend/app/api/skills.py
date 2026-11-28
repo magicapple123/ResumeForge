@@ -19,6 +19,10 @@ from starlette.concurrency import run_in_threadpool
 
 from ..database import get_db, session_engine
 from ..schemas.skill import (
+    AssistantSkillCandidate,
+    AssistantSkillImportOut,
+    AssistantSkillInstallOut,
+    AssistantSkillInstallRequest,
     AssistantSkillOut,
     AssistantSkillUpdate,
 )
@@ -33,7 +37,21 @@ from ..services.assistant.assistant_skills import (
 )
 from ..services.assistant.skill_views import skill_out as _to_out
 from ..services.data_backup import restore_directory
-from ..services.skill_archive import SkillImportError, parse_markdown_skill, parse_zip_skill
+from ..services.skill_archive import (
+    ParsedSkill,
+    SkillImportError,
+    parse_markdown_skill,
+    parse_zip_skill,
+)
+from ..services.skill_install import (
+    SkillCandidate,
+    default_client_factory,
+    download,
+    download_github,
+    install_candidate,
+    license_warning,
+    list_candidates,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +88,7 @@ def _source_name(request: Request) -> str | None:
 add_action_route(router, registered_action("list_skills"), route_path="")
 
 
-@router.post("/import", response_model=AssistantSkillOut)
+@router.post("/import", response_model=AssistantSkillImportOut)
 async def import_skill(request: Request, db: Session = Depends(get_db)):
     """导入一份技能：单个 .md（只有提示词）或一个 .zip（提示词 + 知识文件）。"""
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -97,12 +115,78 @@ async def import_skill(request: Request, db: Session = Depends(get_db)):
         parsed = await run_in_threadpool(parser, candidate, source_name)
         skill = await run_in_threadpool(upsert_skill, db, parsed)
     except SkillImportError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     finally:
         candidate.unlink(missing_ok=True)
 
-    logger.info("已导入技能 name=%s 知识文件=%s", skill.name, len(skill.files))
-    return _to_out(skill)
+    logger.info(
+        "已导入技能 name=%s 知识文件=%s 警告=%s", skill.name, len(skill.files), len(parsed.warnings)
+    )
+    return _import_out(skill, parsed)
+
+
+def _import_out(skill, parsed: ParsedSkill) -> AssistantSkillImportOut:
+    """把「技能 + 导入边界」拼成响应；``warnings`` 是要在界面上说清的部分。"""
+    base = _to_out(skill)
+    return AssistantSkillImportOut(**base.model_dump(), warnings=list(parsed.warnings))
+
+
+def _download_install_source(payload: AssistantSkillInstallRequest):
+    """按 source 分流下载（同步，跑在线程池里）。"""
+    factory = default_client_factory
+    if payload.source == "github":
+        return download_github(payload.repo or "", payload.ref, client_factory=factory)
+    return download(payload.url or "", client_factory=factory)
+
+
+def _install_out_payload(
+    label: str, candidates: list[SkillCandidate], imported: AssistantSkillImportOut | None
+) -> AssistantSkillInstallOut:
+    return AssistantSkillInstallOut(
+        label=label,
+        candidates=[_candidate_out(item) for item in candidates],
+        imported=imported,
+    )
+
+
+def _candidate_out(item: SkillCandidate) -> AssistantSkillCandidate:
+    return AssistantSkillCandidate(
+        path=item.path,
+        name=item.name,
+        description=item.description,
+        license=item.license,
+        file_count=item.file_count,
+        scripts=item.scripts,
+    )
+
+
+@router.post("/install", response_model=AssistantSkillInstallOut)
+async def install_skill(payload: AssistantSkillInstallRequest, db: Session = Depends(get_db)):
+    """从链接或 GitHub 安装技能包（#25）。
+
+    不带 ``path`` 时：包里只有一个技能就直接装，有多个则**列出候选**让用户勾选
+    （一个仓库常有多个技能，无脑全导会灌进一堆用不上的技能）。
+
+    下载与解包可能几秒，全部下沉线程池：事件循环不能因为一次出网请求停住。
+    """
+    try:
+        bundle = await run_in_threadpool(_download_install_source, payload)
+        candidates = await run_in_threadpool(list_candidates, bundle)
+        selected = payload.path if payload.path else (candidates[0].path if len(candidates) == 1 else None)
+        if selected is None:
+            return _install_out_payload(bundle.label, candidates, None)
+        parsed = await run_in_threadpool(install_candidate, bundle, selected)
+    except SkillImportError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    warning = license_warning(parsed.license)
+    if warning:
+        parsed.warnings.append(warning)
+    skill = await run_in_threadpool(upsert_skill, db, parsed)
+    logger.info(
+        "已安装技能 name=%s 来源=%s 知识文件=%s", skill.name, bundle.label, len(skill.files)
+    )
+    return _install_out_payload(bundle.label, [], _import_out(skill, parsed))
 
 
 add_action_route(router, registered_action("create_skill"), route_path="")

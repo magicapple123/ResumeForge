@@ -24,7 +24,7 @@ description: 用户想练面试时使用
 """
 
 
-def _zip(path: Path, members: dict[str, str]) -> Path:
+def _zip(path: Path, members: dict[str, str | bytes]) -> Path:
     with zipfile.ZipFile(path, "w") as archive:
         for name, content in members.items():
             archive.writestr(name, content)
@@ -114,14 +114,18 @@ def test_zip_rejects_path_traversal_members(tmp_path, name):
         parse_zip_skill(archive)
 
 
-def test_zip_rejects_disallowed_extensions(tmp_path):
+def test_non_text_members_are_skipped_instead_of_failing_the_import(tmp_path):
+    """#24：图片/可执行文件等二进制**跳过并提示**，不再让整包导入失败（DB 只存文本）。"""
     archive = _zip(
-        tmp_path / "脚本.zip",
-        {"SKILL.md": FRONTMATTER, "run.exe": "MZ"},
+        tmp_path / "带二进制.zip",
+        {"SKILL.md": FRONTMATTER, "assets/logo.png": b"\x89PNG\r\n\x1a\n", "run.exe": b"MZ"},
     )
 
-    with pytest.raises(SkillImportError, match="只允许 .md/.txt"):
-        parse_zip_skill(archive)
+    skill = parse_zip_skill(archive)
+
+    assert skill.name == "面试模拟官"
+    assert [path for path, _ in skill.files] == []
+    assert any("跳过" in warning and "logo.png" in warning for warning in skill.warnings)
 
 
 def test_zip_rejects_too_many_members(tmp_path):
@@ -174,3 +178,122 @@ def test_overlong_name_is_rejected(tmp_path):
 
     with pytest.raises(SkillImportError, match="名称不能超过"):
         parse_markdown_skill(target)
+
+
+# ---------------------------------------------------------------------------
+# #24 Agent Skills 标准包：目录结构、scripts 只存不执行、二进制跳过
+# ---------------------------------------------------------------------------
+
+STANDARD_PACK = {
+    "pdf-extract/SKILL.md": (
+        "---\n"
+        "name: pdf-extract\n"
+        "description: 从 PDF 里抽取文本\n"
+        "license: Apache-2.0\n"
+        "allowed-tools: [Read, Bash]\n"
+        "---\n\n"
+        "按以下步骤抽取文本。\n"
+    ),
+    "pdf-extract/references/notes.md": "注意事项：先确认加密状态。",
+    "pdf-extract/assets/template.yaml": "title: 模板\n",
+    "pdf-extract/scripts/extract.py": "print('只存不执行')\n",
+}
+
+
+def test_a_standard_pack_keeps_its_directories_and_flags_scripts(tmp_path):
+    """#24 核心：标准包要能进来，目录结构保留（两层），脚本收下但不执行。"""
+    skill = parse_zip_skill(_zip(tmp_path / "pdf-extract.zip", STANDARD_PACK))
+
+    paths = [path for path, _ in skill.files]
+    assert paths == ["references/notes.md", "assets/template.yaml", "scripts/extract.py"]
+    assert skill.name == "pdf-extract"
+    assert skill.license == "Apache-2.0"
+    assert skill.script_paths == ["scripts/extract.py"]
+    assert any("不会执行" in warning for warning in skill.warnings)
+    # 顶层目录被剥掉，且不留二进制占位行
+    assert not any(path.startswith("pdf-extract/") for path in paths)
+
+
+def test_the_same_basename_in_two_directories_stays_two_records(tmp_path):
+    """旧实现只留 basename，`references/a.md` 与 `assets/a.md` 会撞成两条同名记录。"""
+    skill = parse_zip_skill(
+        _zip(
+            tmp_path / "撞名.zip",
+            {
+                "SKILL.md": FRONTMATTER,
+                "references/a.md": "参考",
+                "assets/a.md": "素材",
+            },
+        )
+    )
+
+    assert [path for path, _ in skill.files] == ["references/a.md", "assets/a.md"]
+    assert dict(skill.files)["references/a.md"] == "参考"
+
+
+def test_a_description_block_scalar_is_parsed(tmp_path):
+    """`description: |` 是标准包最常见的写法；旧实现会解析成垃圾（只认 key: value）。"""
+    skill = parse_zip_skill(
+        _zip(
+            tmp_path / "块标量.zip",
+            {
+                "SKILL.md": (
+                    "---\n"
+                    "name: 块标量技能\n"
+                    "description: |\n"
+                    "  第一行说明\n"
+                    "  第二行说明\n"
+                    "---\n\n正文。\n"
+                ),
+            },
+        )
+    )
+
+    assert "第一行说明" in skill.description
+    assert "第二行说明" in skill.description
+
+
+def test_nested_metadata_does_not_override_the_real_name(tmp_path):
+    """`metadata:` 是嵌套映射，不能污染顶层 name/description。"""
+    skill = parse_zip_skill(
+        _zip(
+            tmp_path / "嵌套.zip",
+            {
+                "SKILL.md": (
+                    "---\n"
+                    "name: 真正的名称\n"
+                    "description: 真正的说明\n"
+                    "metadata:\n"
+                    "  name: 嵌套里的名称\n"
+                    "  author: 某人\n"
+                    "---\n\n正文。\n"
+                ),
+            },
+        )
+    )
+
+    assert skill.name == "真正的名称"
+    assert skill.description == "真正的说明"
+
+
+def test_a_pack_deeper_than_two_levels_is_rejected(tmp_path):
+    archive = _zip(
+        tmp_path / "太深.zip",
+        {"SKILL.md": FRONTMATTER, "references/deep/x.md": "内容"},
+    )
+
+    with pytest.raises(SkillImportError, match="层级太深"):
+        parse_zip_skill(archive)
+
+
+def test_a_name_that_disagrees_with_the_directory_is_reported(tmp_path):
+    """名称与目录不同名时只提示、不改名：回退成目录名会丢掉作者写的名字。"""
+    skill = parse_zip_skill(
+        _zip(
+            tmp_path / "不同名.zip",
+            {"pdf-extract/SKILL.md": FRONTMATTER},
+        )
+    )
+
+    assert skill.name == "面试模拟官"
+    assert any("不一致" in warning for warning in skill.warnings)

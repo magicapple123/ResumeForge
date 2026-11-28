@@ -5,7 +5,13 @@
  * 「技能」= 一段长期生效的提示词 + 若干知识文件。它改变的是助手怎么回答问题，
  * 所以这一页的重点不是"管理列表"，而是让用户明白自己能造出什么样的助手。
  */
-import { DeleteOutlined, EditOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
+import {
+  DeleteOutlined,
+  EditOutlined,
+  LinkOutlined,
+  PlusOutlined,
+  UploadOutlined,
+} from "@ant-design/icons";
 import {
   Alert,
   App,
@@ -31,6 +37,7 @@ import ErrorState from "../components/common/ErrorState";
 import { deleteSkill, importSkill, listSkills, validateSkill } from "../api/skill";
 import { RowActions, RowContextMenu } from "../components/common/RowActions";
 import SkillEditorModal, { type SkillDraft } from "../features/skills/SkillEditorModal";
+import SkillInstallModal from "../features/skills/SkillInstallModal";
 import SkillLearningPanel from "../features/skills/SkillLearningPanel";
 import TemplateWorkbench from "../features/templates/TemplateWorkbench";
 import { t, type MessageKey } from "../i18n";
@@ -112,6 +119,10 @@ export default function SkillsPage() {
   const { data, loading, error, reload: load } = useApi(listSkills);
   const skills = data ?? [];
   const [importing, setImporting] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  // 最近一次导入/安装的边界（scripts 只存不执行、二进制已跳过、名称回退…）。
+  // 放在页内 Alert 而不是 toast：一条 warning 常常几十个字，toast 说不清也看不完。
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorSkillId, setEditorSkillId] = useState<number | null>(null);
   const [editorDraft, setEditorDraft] = useState<SkillDraft | null>(null);
@@ -143,6 +154,8 @@ export default function SkillsPage() {
     try {
       const saved = await importSkill(file);
       message.success(t("skills.toast.imported", { name: saved.name }));
+      // #24：标准包里可能有 scripts、二进制、名称与目录不一致——这些边界必须让用户看见。
+      setImportWarnings(saved.warnings ?? []);
       await load();
     } catch (error) {
       message.error(error instanceof Error ? error.message : t("skills.toast.importFailed"));
@@ -266,7 +279,16 @@ export default function SkillsPage() {
           </Typography.Paragraph>
         </div>
         {tab === "skills" && (
-          <Space>
+          <Space wrap>
+            {/* #25：从公开链接 / GitHub 仓库安装（下载与 SSRF 校验都在后端做）。 */}
+            {/* 图标会被算进按钮的可访问名（"link 从链接安装"），这里钉成文案本身。 */}
+            <Button
+              aria-label={t("skills.install.entry")}
+              icon={<LinkOutlined />}
+              onClick={() => setInstallOpen(true)}
+            >
+              {t("skills.install.entry")}
+            </Button>
             <Upload
               accept={ACCEPT}
               showUploadList={false}
@@ -359,6 +381,25 @@ export default function SkillsPage() {
           {/* #31D/E/F：从对话检测 → 四段草稿确认 → 待验证；以及 90 天未加载归档提示。 */}
           <SkillLearningPanel onChanged={() => void load()} />
 
+          {importWarnings.length > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              closable
+              onClose={() => setImportWarnings([])}
+              style={{ marginBottom: 16 }}
+              title={t("skills.install.warningsTitle")}
+              description={
+                <ul className="skills-warnings">
+                  {importWarnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              }
+              data-testid="skill-import-warnings"
+            />
+          )}
+
           <Alert
             type="info"
             showIcon
@@ -408,6 +449,15 @@ export default function SkillsPage() {
         draft={editorDraft}
         onClose={() => setEditorOpen(false)}
         onSaved={() => void load()}
+      />
+
+      <SkillInstallModal
+        open={installOpen}
+        onClose={() => setInstallOpen(false)}
+        onInstalled={(warnings) => {
+          setImportWarnings(warnings);
+          void load();
+        }}
       />
     </div>
   );
