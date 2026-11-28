@@ -63,6 +63,9 @@ const LEGACY: Record<string, number> = {
   "styles/responsive.css:575": 1,
   "styles/resume-editor.css:640": 1,
   "styles/resume-panels.css:720": 1,
+  // settings-backup.css:640 —— 备份卡的两列指标在 640 以下收成单列（文件名独占一行）。
+  // 这个阈值跟着卡片自身宽度定的，不跟视口断点走；改动前先看 `#5` 的截图口径。
+  "styles/settings-backup.css:640": 1,
   "styles/workbench-narrow.css:1000": 1,
   "styles/workbench-narrow.css:1280": 1,
   "styles/trash.css:768": 1,

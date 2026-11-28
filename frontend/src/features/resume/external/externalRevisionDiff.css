@@ -89,6 +89,13 @@
   color: var(--rf-text-tertiary);
 }
 
+/* 列表末尾的一句说明（"预览只读，恢复到某一版会新增一条记录"）：独占一行、不抢层级。 */
+.rf-ext-revision-footnote {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
 /* 无变化折叠行：缩进到时间列右侧，浅底与单行区分。 */
 .rf-ext-revision-fold {
   padding: 8px 14px 8px 52px;
