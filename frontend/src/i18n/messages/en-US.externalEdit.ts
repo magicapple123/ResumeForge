@@ -115,11 +115,13 @@ const externalEdit = {
   "externalEdit.revisions.hasText": "Text extracted",
   "externalEdit.revisions.noText": "No text extracted",
   "externalEdit.revisions.current": "Current version",
+  "externalEdit.revisions.currentActive": "In use · cannot be restored",
   "externalEdit.revisions.suspicious": "May be damaged",
   "externalEdit.revisions.suspiciousHint":
     "This version has far more characters than the previous one (or lost its text layer). The layout may be broken; compare it before restoring the previous version.",
   "externalEdit.revisions.sameFile": "Same content as current",
   "externalEdit.revisions.restore": "Restore this version",
+  "externalEdit.revisions.restoreRequest": "Restore…",
   "externalEdit.revisions.restoreFailed": "Restore failed",
   "externalEdit.revisions.restored":
     "This version has been restored as a new version. Older versions are never deleted.",
@@ -131,7 +133,8 @@ const externalEdit = {
   "externalEdit.revisions.groupToday": "Today",
   "externalEdit.revisions.groupYesterday": "Yesterday",
   "externalEdit.revisions.groupEarlier": "Earlier",
-  "externalEdit.revisions.unchangedRun": "{count} unchanged versions",
+  "externalEdit.revisions.groupCount": "{count} versions",
+  "externalEdit.revisions.unchangedRun": "{count} unchanged versions · {from}, {to}",
 
   // ── #36: version summary and manual cleanup ──────────────
   "externalEdit.revisions.summary": "{count} versions · {size} used",
@@ -247,6 +250,7 @@ const externalEdit = {
   "externalEdit.blockPreview.page": "Page {page}",
   "externalEdit.blockPreview.textFoot":
     "This format has no page geometry, so only this passage is outlined here.",
+  "externalEdit.blockPreview.zoomHint": "Double-click to fit width",
 
   // ── Role-fit suggestions (#22: advice only, no auto rewrite) ─
   "externalEdit.suggestions.loading": "Generating suggestions against the role…",

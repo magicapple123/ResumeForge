@@ -25,35 +25,117 @@
 
 /* ── 历史版本列表（#19 分组 / 折叠 / 行操作）────────────────── */
 
-.rf-ext-current-banner {
-  padding: 10px 12px;
+/* ── 当前版本卡（#7：独立卡片 + 左侧品牌强调条）───────────────── */
+
+.rf-ext-current-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
   border: 1px solid var(--rf-border);
-  border-radius: 8px;
+  border-left: 3px solid var(--rf-brand);
+  border-radius: 10px;
   background: var(--rf-surface-alt);
+}
+
+.rf-ext-current-card-status {
+  font-size: 12px;
+}
+
+/* section 头：标题 + 汇总在左，清理入口在右。 */
+.rf-ext-revision-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 历史版本：一个容器包住所有日期分组与版本行。 */
+.rf-ext-revision-list {
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  overflow: hidden;
 }
 
 .rf-ext-revision-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
-.rf-ext-revision-group-label {
+/* 日期分组 = 全宽色带，不是悬浮灰字。 */
+.rf-ext-revision-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px;
+  background: var(--rf-surface-alt);
+}
+
+.rf-ext-revision-group + .rf-ext-revision-group {
+  border-top: 1px solid var(--rf-border-strong);
+}
+
+.rf-ext-revision-day-label {
   font-size: 12px;
-  margin: 4px 0;
+  font-weight: 500;
 }
 
+.rf-ext-revision-day-count {
+  font-size: 12px;
+  color: var(--rf-text-tertiary);
+}
+
+/* 无变化折叠行：缩进到时间列右侧，浅底与单行区分。 */
 .rf-ext-revision-fold {
-  padding: 8px 12px;
+  padding: 8px 14px 8px 52px;
+  background: var(--rf-surface-alt);
 }
 
 .rf-ext-revision-row {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--rf-border);
+  padding: 10px 14px;
+  border-bottom: 0.5px solid var(--rf-border);
+}
+
+.rf-ext-revision-row:last-child {
+  border-bottom: none;
+}
+
+.rf-ext-revision-row:hover {
+  background: var(--rf-fill-quaternary);
+}
+
+/* 展开态归属：父行淡品牌底 + 左侧品牌条，面板贴着它展开。 */
+.rf-ext-revision-row.is-open {
+  background: var(--rf-brand-tint);
+  box-shadow: inset 3px 0 0 var(--rf-brand);
+}
+
+.rf-ext-revision-time {
+  min-width: 42px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.rf-ext-revision-chip {
+  font-size: 11px;
+}
+
+.rf-ext-revision-chars {
+  min-width: 58px;
+  font-size: 12px;
 }
 
 .rf-ext-revision-actions {
   margin-inline-start: auto;
+}
+
+.rf-ext-revision-action.is-brand {
+  color: var(--rf-brand);
 }
 
 /* 行内操作默认收起，悬停显现；触屏（无 hover）常驻可见。 */
@@ -70,15 +152,14 @@
 
 /* ── 原版 / 新版对比（T12）──────────────────────────────────── */
 
+/* 对比面板是父行的嵌入块：不再自带独立边框 / 圆角 / 底色，贴着父行展开。 */
 .rf-ext-compare {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 8px 0 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--rf-border);
-  border-radius: 8px;
-  background: var(--rf-surface);
+  padding: 10px 14px 12px;
+  background: var(--rf-surface-alt);
+  border-top: 1px solid var(--rf-border);
 }
 
 .rf-ext-compare-head {

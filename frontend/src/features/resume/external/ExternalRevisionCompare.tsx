@@ -113,7 +113,7 @@ export function ExternalRevisionCompare({
             </>
           ) : null}
         </Space>
-        {/* 按钮在**上一行**的行内操作里（同一条版本行的「恢复此版本」），这里只说明后果。 */}
+        {/* 按钮在**上一行**的行内操作里（同一条版本行的「恢复…」），这里只说明后果。 */}
         <Typography.Text type="secondary" className="rf-ext-compare-hint">
           {t("externalEdit.compare.restoreHint")}
         </Typography.Text>

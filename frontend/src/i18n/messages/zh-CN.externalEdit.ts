@@ -117,12 +117,14 @@ const externalEdit = {
   "externalEdit.revisions.hasText": "有文字",
   "externalEdit.revisions.noText": "未提取到文字",
   "externalEdit.revisions.current": "当前版本",
+  "externalEdit.revisions.currentActive": "正在使用 · 不可恢复",
   // #13 L1：只读相邻版本的 text_chars 推断出来的提示，不是判定。
   "externalEdit.revisions.suspicious": "可能已损坏",
   "externalEdit.revisions.suspiciousHint":
     "这一版比上一版多出很多字（或从有文字变成没文字），版面可能已被打散。建议看一眼对比再决定是否恢复上一版。",
   "externalEdit.revisions.sameFile": "内容同当前版本",
   "externalEdit.revisions.restore": "恢复此版本",
+  "externalEdit.revisions.restoreRequest": "恢复…",
   "externalEdit.revisions.restoreFailed": "恢复失败",
   "externalEdit.revisions.restored": "已恢复到这个版本的内容（写成了一条新版本，历史不会被删除）",
   "externalEdit.revisions.source.upload": "上传",
@@ -133,7 +135,8 @@ const externalEdit = {
   "externalEdit.revisions.groupToday": "今天",
   "externalEdit.revisions.groupYesterday": "昨天",
   "externalEdit.revisions.groupEarlier": "更早",
-  "externalEdit.revisions.unchangedRun": "{count} 个无变化版本",
+  "externalEdit.revisions.groupCount": "{count} 个版本",
+  "externalEdit.revisions.unchangedRun": "{count} 个无变化版本 · {from}、{to}",
   // ── #36：版本汇总与手动清理 ────────────────────────────────
   "externalEdit.revisions.summary": "共 {count} 版 · 占用 {size}",
   "externalEdit.revisions.cleanup": "清理旧版",
@@ -234,6 +237,7 @@ const externalEdit = {
   "externalEdit.blockPreview.title": "原件（当前这一段）",
   "externalEdit.blockPreview.page": "第 {page} 页",
   "externalEdit.blockPreview.textFoot": "该格式没有纸面坐标，这里只框出这一段原文。",
+  "externalEdit.blockPreview.zoomHint": "双击恢复宽度",
 
   // ── 岗位化建议（#22，只给建议不改字）────────────────────────
   "externalEdit.suggestions.loading": "正在对照岗位生成建议…",
