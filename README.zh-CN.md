@@ -74,7 +74,7 @@
 ## ✨ 功能特性
 
 <details>
-<summary><b>全部功能一览（83 项，点击展开）</b></summary>
+<summary><b>全部功能一览（88 项，点击展开）</b></summary>
 
 <p>下表每条功能名都可点击，跳到官方文档里对应的小节；文档没有讲到的功能，也已经在这次一并补齐。</p>
 
@@ -101,6 +101,8 @@
 | [🧾 事实台账](https://magicapple123.github.io/ResumeForge-official/docs.html#claims-status) | 每条说法记下事实、表述、承担程度与边界；**只有「已确认」的参与生成**，未确认的显式避开 |
 | [📦 资料箱](https://magicapple123.github.io/ResumeForge-official/docs.html#materials) | 证书、作品、链接与笔记集中管理，可带附件，单击卡片查看详情；助手可读取引用 |
 | [🔍 扫描件识别](https://magicapple123.github.io/ResumeForge-official/docs.html#materials) | 没有文字层的扫描 PDF 与证书照片会先识别成文字再入库，不当“死重量”存着：在 **设置 → 外部连接 → 识别引擎** 里选 *自动*（配了 DeepSeek 密钥就走 OCR）、*只走 OCR*（没有密钥就明确失败，不偷偷把文件发去别处）或 *只走视觉*（**从不**发 OCR 请求）。带文字的 PDF 仍走本机 `pypdf`，一个字节都不出机器；OCR 逐页读取，长扫描件能看到**真实页码进度**，面板只提供“停止等待”——断开连接不会停止服务端识别，也照常计费 |
+| [🔌 MCP 服务器](https://magicapple123.github.io/ResumeForge-official/docs.html#mcp) | 设置 → 外部连接 → MCP 服务器：接远程 HTTP 或本机 stdio 服务器，先「连接测试」再按白名单逐项放行工具（默认一个都不下发）；工具名统一为 mcp__服务器__工具，返回值按不可信资料限长 |
+| [🧩 技能包安装](https://magicapple123.github.io/ResumeForge-official/docs.html#skills) | 工作台 → 技能 → 从链接安装（也可拖入 .md / .zip）：贴 .md / .zip / owner/repo 先列候选，勾哪个装哪个；scripts 只存不执行，只允许公开仓库与公网地址 |
 | [📎 附件多格式](https://magicapple123.github.io/ResumeForge-official/docs.html#materials) | 资料箱 → 编辑 → **一个「添加附件」入口**收图片 / PDF / Word(docx) / txt / md / json / csv（`.doc` 提示先另存为 `.docx`）；图片「复制」得到图片可直接粘贴到聊天或文档，其它格式「复制」得到提取出的文字、「另存为」下载原文件；扫描件 PDF 提取不到文字时给警告，仍可只用来另存 |
 | [📁 文件副本库](https://magicapple123.github.io/ResumeForge-official/docs.html#materials-copies) | 资料箱「文件副本」页签集中查看所有存入文件的副本（图片 / PDF 可直接预览，其它类型可一键调用系统程序打开）；副本统一存本机应用数据目录并随数据集切换 / 迁移自动重建；助手可查询副本清单 |
 | [🖼 截图与文档识别](https://magicapple123.github.io/ResumeForge-official/docs.html#recognition-input) | 岗位与资料识别支持截图与 pdf / docx（Ctrl+V 贴图，最多 4 个、单个 ≤2 MB、合计 ≤5 MB），文字在本机提取；**识别结果先列成清单供校对，确认后才填入，识别中可随时取消** |

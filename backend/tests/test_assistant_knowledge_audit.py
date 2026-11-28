@@ -96,6 +96,8 @@ README_FEATURE_KEYS: dict[str, tuple[str, ...]] = {
     "简历历史": ("resume_history",),
     "岗位关联": ("job_resume_link",),
     "工作台": ("skills", "style_format_template", "template_import"),
+    "MCP 服务器": ("mcp_servers",),
+    "技能包安装": ("skill_package_install",),
     "试用与对比": ("template_trial",),
     "文档大纲": ("outline",),
     "专业视图": ("proview",),

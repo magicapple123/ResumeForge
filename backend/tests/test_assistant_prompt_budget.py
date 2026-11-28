@@ -240,6 +240,8 @@ def test_worst_case_prompt_estimate_stays_bounded(client, db_session):
     # 按既定"本批条目单独计量"口径，阈值 25,400 → 26,700（实测 26,388 + 212 余量，约 0.8%）。
     # **非本批部分仍按 23,800 的目标压缩**——26,700 不是新的"正常水位"；真正的成本闸门
     # 仍是 MAX_PROMPT_TOKENS_ESTIMATE（60,000 token，实测估算远低于它）。
+    # 2026-11-28（L-01）：新增 MCP 服务器与技能包安装两条目录后，实测回到 26,700；
+    # 没有上调上限，改为压掉 catalog 里的冗长措辞（能力点未删）。
     assert len(system_prompt) <= 26_700, (
         f"系统提示固定成本回涨到 {len(system_prompt)} 字符"
         "（2026-11-11 剩余 11 条三轮能力进提示后应 ≤ 26,700）"
