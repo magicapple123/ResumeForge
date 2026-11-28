@@ -26,6 +26,11 @@ interface Props {
    * `?resume=<id>`"，由列表页决定是否展开详情。不给 = 纯文本（查不到名字时的降级态）。
    */
   resumeHref?: string;
+  /**
+   * 「查看全部提醒」（整改 #18）：深链详情里唯一主动打开面板的入口。
+   * 列表内的详情抽屉不传——那里本来就在面板里，再给一个开面板的按钮没有意义。
+   */
+  onViewAll?: () => void;
   onMarkDone: () => void;
   onEdit: () => void;
   onClose: () => void;
@@ -37,6 +42,7 @@ export default function ReminderDetailDrawer({
   jobLabel,
   resumeLabel,
   resumeHref,
+  onViewAll,
   onMarkDone,
   onEdit,
   onClose,
@@ -97,6 +103,11 @@ export default function ReminderDetailDrawer({
             <Button type="primary" icon={<EditOutlined />} onClick={onEdit}>
               {t("reminder.action.edit")}
             </Button>
+            {onViewAll && (
+              <Button type="link" onClick={onViewAll}>
+                {t("reminder.action.viewAll")}
+              </Button>
+            )}
           </Space>
         )
       }

@@ -83,6 +83,8 @@ const reminder = {
   "reminder.detail.updatedAt": "Updated",
   "reminder.action.markDone": "Mark as done",
   "reminder.action.edit": "Edit",
+  /** #18: the only entry that deliberately opens the panel from the deep-link drawer. */
+  "reminder.action.viewAll": "View all reminders",
 
   /** Plan status after CR-28 (`status` narrowed to active/archived). */
   "reminder.status.active": "To do",
