@@ -16,7 +16,7 @@ export interface Props {
   groupRows?: AssistantConversationGroupRow[];
   groupsLoading?: boolean;
   activeId: number | null;
-  onCreate: () => void;
+  onCreate: (opts?: { groupName?: string; memoryOff?: boolean }) => void;
   onSelect: (id: number) => void;
   /** 单条删除：父级负责接口调用与刷新；返回 `false` 表示没删成功（此时不给撤销入口）。 */
   onDelete: (id: number) => void | Promise<boolean | void>;
@@ -27,6 +27,8 @@ export interface Props {
   onArchive: (conversation: AssistantConversationBrief, archived: boolean) => void;
   onFork: (conversation: AssistantConversationBrief) => void;
   onMoveToGroup: (conversation: AssistantConversationBrief) => void;
+  /** L-13：会话菜单里的「本次不记忆 / 恢复记忆」（不改变已存记忆）。 */
+  onToggleMemory?: (conversation: AssistantConversationBrief) => void;
   /** 新建分组：直接建一个空组，不要求先打开会话（L-12）。 */
   onCreateGroup?: () => void;
   /** 空组里的「在此组新建对话」：切草稿并记住组名（L-12）。 */

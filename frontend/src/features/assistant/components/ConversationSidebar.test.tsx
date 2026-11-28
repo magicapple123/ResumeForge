@@ -3,6 +3,7 @@
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../../i18n";
 import type { AssistantConversationBrief } from "../../../types";
 import ConversationSidebar from "./ConversationSidebar";
 
@@ -26,6 +27,9 @@ const CONVERSATIONS = [
   conversation({ id: 1, title: "简历修改讨论" }),
   conversation({ id: 2, title: "面试复盘" }),
 ];
+
+// L-13 菜单用例按标题找行；byText 断言只传变量，避免新增存量中文字面量（CJK 棘轮）。
+const MENU_TITLE = "简历修改讨论";
 
 function sidebarProps(
   onBatchDelete: (ids: number[]) => void,
@@ -160,5 +164,43 @@ describe("ConversationSidebar 批量选择", () => {
 
     await waitFor(() => expect(onBatchDelete).toHaveBeenCalledTimes(1));
     expect(onBatchDelete.mock.calls[0][0]).toHaveLength(12);
+  });
+});
+
+describe("ConversationSidebar 临时对话（L-13）", () => {
+  it("新建下拉里的「临时对话」把 memoryOff 透传给 onCreate", async () => {
+    const onBatchDelete = vi.fn();
+    const onCreate = vi.fn();
+    render(
+      <AntdApp>
+        <ConversationSidebar {...sidebarProps(onBatchDelete)} onCreate={onCreate} />
+      </AntdApp>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.memory.newTemporary") }));
+    fireEvent.click(await screen.findByText(t("assistantUi.memory.newTemporaryHint")));
+    expect(onCreate).toHaveBeenCalledWith({ memoryOff: true });
+  });
+
+  it("菜单标签随 memory_off 切换，点击把会话交给 onToggleMemory", async () => {
+    const onBatchDelete = vi.fn();
+    const onToggleMemory = vi.fn();
+    const temporary = conversation({ id: 1, title: MENU_TITLE, memory_off: true });
+    render(
+      <AntdApp>
+        <ConversationSidebar
+          {...sidebarProps(onBatchDelete, [temporary])}
+          onToggleMemory={onToggleMemory}
+        />
+      </AntdApp>,
+    );
+
+    fireEvent.contextMenu(screen.getByText(MENU_TITLE));
+    const item = await screen.findByRole("menuitem", {
+      name: new RegExp(t("assistantUi.memory.action.memoryOn")),
+    });
+    expect(item).toBeInTheDocument();
+    fireEvent.click(item);
+    expect(onToggleMemory).toHaveBeenCalledWith(temporary);
   });
 });

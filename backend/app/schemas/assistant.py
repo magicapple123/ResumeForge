@@ -191,6 +191,8 @@ class ChatConversationCreate(BaseModel):
     # L-12：建会话时直接归入某个分组（空组里的「在此组新建对话」）；空串 = 未分组。
     # 清洗口径与 ChatConversationUpdate.group_name 一致（折叠空白 + 截断 64）。
     group_name: str = Field(default="", max_length=64)
+    # L-13：创建即临时对话（不读写助手记忆）；首条消息懒创建时前端从草稿 store 取。
+    memory_off: bool = False
 
     @field_validator("group_name")
     @classmethod

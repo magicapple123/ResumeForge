@@ -185,15 +185,6 @@ export default function ConversationSidebarRow({
               <span className="assistant-conversation-title">
                 <ConversationTitle title={conversation.title} onSelect={onSelect} />
               </span>
-              {conversation.memory_off ? (
-                <Tooltip title={t("assistantUi.memory.offBadge")}>
-                  {/* 文字胶囊而不是眼睛：同页页头「视角」用的是睁眼图标，两个眼睛两种含义会混（I-32）。
-                      节点本身已是文字，不再挂 role="img"/aria-label，否则读屏会读两遍。 */}
-                  <span className="assistant-conversation-memory-off">
-                    {t("assistantUi.memory.offShort")}
-                  </span>
-                </Tooltip>
-              ) : null}
               <span className="assistant-conversation-meta">
                 {streaming ? (
                   <span

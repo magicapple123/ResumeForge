@@ -105,6 +105,22 @@ def test_run_extraction_is_skipped_when_memory_off(db_session):
     assert db_session.query(AssistantMemory).count() == 0
 
 
+def test_api_create_with_memory_off_writes_flag(client):
+    """L-13：创建即临时对话（前端首条消息懒创建时上送 memory_off）。"""
+    response = client.post(
+        "/api/assistant/conversations",
+        json={"title": "临时", "memory_off": True},
+    )
+    assert response.status_code == 201, response.text
+    created = response.json()
+    assert created["memory_off"] is True
+
+    detail = client.get(
+        f"/api/assistant/conversations/{created['id']}",
+    ).json()
+    assert detail["memory_off"] is True
+
+
 def test_api_toggle_memory_off_keeps_existing_memories(client):
     """PATCH 开关：列表/详情如实返回；关闭后记忆还在（关闭不等于删除）。"""
     conversation = client.post("/api/assistant/conversations", json={"title": "临时"}).json()

@@ -14,6 +14,7 @@ import {
 } from "../../../api/assistant";
 import type { AssistantConversationBrief, AssistantSkill, AssistantSurface } from "../../../types";
 import { resetDraftGroup, setDraftGroup } from "../groups/groupDraft";
+import { resetMemoryDraft, setDraftMemoryOff } from "../memory/memoryDraft";
 import type { useAssistantConversations } from "./useAssistantConversations";
 import type { ConversationGroup } from "../components/conversationGroups";
 
@@ -107,21 +108,33 @@ export function useAssistantSidebarActions({
    * 三支：已在草稿 → 只提示；当前就是一条空会话 → 留在原地；其余 → 切草稿。
    * 会话记录由第一条消息懒创建，连点五次不会在历史里堆出五条「新对话 · 0 条」。
    */
-  const handleSidebarCreate = useCallback(() => {
-    setHistoryOpen(false);
-    // L-12：普通「新对话」不继承上一次的临时分组（分组气泡的入口另有 opts）。
-    resetDraftGroup(surface);
-    if (activeId === null && detail === null) {
-      message.info(t("assistantUi.sidebar.toast.alreadyNew"));
-      return;
-    }
-    const empty =
-      activeId !== null &&
-      detail !== null &&
-      (detail.messages_total ?? detail.messages.length) === 0;
-    if (empty) return;
-    startDraft();
-  }, [activeId, detail, message, setHistoryOpen, startDraft, surface]);
+  const handleSidebarCreate = useCallback(
+    (opts?: { memoryOff?: boolean }) => {
+      setHistoryOpen(false);
+      // L-12：普通「新对话」不继承上一次的临时分组（分组气泡的入口另有 opts）。
+      resetDraftGroup(surface);
+      // L-13：临时入口 = 本次新建就不记忆；普通入口显式关掉，避免继承。
+      const temporary = Boolean(opts?.memoryOff);
+      if (activeId === null && detail === null) {
+        setDraftMemoryOff(surface, temporary);
+        if (!temporary) message.info(t("assistantUi.sidebar.toast.alreadyNew"));
+        return;
+      }
+      const empty =
+        activeId !== null &&
+        detail !== null &&
+        (detail.messages_total ?? detail.messages.length) === 0;
+      if (empty) {
+        resetMemoryDraft(surface);
+        // 0 条消息的空会话没有"首条消息懒创建"这一跳：临时入口直接改这段会话。
+        if (temporary) void updateConversation(activeId, { memory_off: true });
+        return;
+      }
+      setDraftMemoryOff(surface, temporary);
+      startDraft();
+    },
+    [activeId, detail, message, setHistoryOpen, startDraft, surface, updateConversation],
+  );
 
   const handleSidebarSelect = useCallback(
     (id: number) => {
@@ -170,7 +183,11 @@ export function useAssistantSidebarActions({
    */
   const handleMemoryOffChange = useCallback(
     async (conversationId: number | null, off: boolean) => {
-      if (conversationId === null) return;
+      if (conversationId === null) {
+        // L-13 草稿态：还没有会话可 PATCH，只改「首条消息懒创建」时要上送的草稿标记。
+        setDraftMemoryOff(surface, off);
+        return;
+      }
       const updated = await updateConversation(conversationId, { memory_off: off });
       if (updated) {
         message.success(
@@ -182,7 +199,7 @@ export function useAssistantSidebarActions({
         );
       }
     },
-    [message, updateConversation],
+    [message, surface, updateConversation],
   );
 
   const handleSidebarFork = useCallback(
@@ -219,6 +236,8 @@ export function useAssistantSidebarActions({
   const handleCreateInGroup = useCallback(
     (name: string) => {
       setDraftGroup(surface, name);
+      // 分组入口是普通新对话：不继承上一次的临时状态。
+      resetMemoryDraft(surface);
       setHistoryOpen(false);
       startDraft();
     },
@@ -335,6 +354,13 @@ export function useAssistantSidebarActions({
     }
   };
 
+  const handleMemoryToggle = useCallback(
+    (conversation: { id: number; memory_off?: boolean }) => {
+      void handleMemoryOffChange(conversation.id, !conversation.memory_off);
+    },
+    [handleMemoryOffChange],
+  );
+
   return {
     handleToggleSkill,
     handleSidebarCreate,
@@ -347,6 +373,7 @@ export function useAssistantSidebarActions({
     handleSidebarArchive,
     handleSidebarFork,
     handleMemoryOffChange,
+    handleMemoryToggle,
     openGroupModal,
     openCreateGroup,
     handleCreateInGroup,

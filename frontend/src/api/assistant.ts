@@ -134,6 +134,8 @@ export function createAssistantConversation(
     personaId?: string;
     /** L-12：建会话时直接归入某个分组（空组里的「在此组新建对话」）。 */
     groupName?: string;
+    /** L-13：创建即临时对话（不读写助手记忆）。 */
+    memoryOff?: boolean;
   } = {},
 ): Promise<AssistantConversationBrief> {
   return request("/assistant/conversations", {
@@ -146,6 +148,7 @@ export function createAssistantConversation(
       skill_ids: options.skillIds ?? [],
       persona_id: options.personaId ?? "",
       group_name: options.groupName ?? "",
+      memory_off: options.memoryOff ?? false,
     }),
   });
 }

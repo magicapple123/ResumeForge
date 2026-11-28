@@ -18,6 +18,7 @@ import {
 import { useApi } from "../../../hooks/useApi";
 import { t } from "../../../i18n";
 import { takeDraftGroup } from "../groups/groupDraft";
+import { takeDraftMemoryOff } from "../memory/memoryDraft";
 import { takeDraftPersona } from "../personas/personaDraft";
 import { hasShownAssistantWelcome, markAssistantWelcomeShown } from "../welcomeGate";
 import type {
@@ -216,7 +217,7 @@ export function useAssistantConversations({ message, surface = "page" }: Options
   }, [detail, message, surface]);
 
   const createConversation = useCallback(
-    async (skillIds: number[] = [], opts: { groupName?: string } = {}) => {
+    async (skillIds: number[] = [], opts: { groupName?: string; memoryOff?: boolean } = {}) => {
       // #22：草稿态选好的视角在**调用时**从 store 取走（取走即清空 —— 用户已定：
       // 新对话重置为「通用」）。放在这里而不是调用方，是因为首条消息的发送路径
       // （`assistantStreamStore`）调的是无参 `createConversation()`。
@@ -224,16 +225,24 @@ export function useAssistantConversations({ message, surface = "page" }: Options
       // L-12：空组的「在此组新建对话」把组名先存进草稿，首条消息懒创建时取走。
       // 显式传入优先（L-11 的分组气泡）；普通「新对话」不会继承上一次的临时分组。
       const groupName = opts.groupName ?? takeDraftGroup(surface);
+      // L-13：临时对话同理——首条消息懒创建只能从草稿 store 取「不记忆」。
+      const memoryOff = opts.memoryOff ?? takeDraftMemoryOff(surface);
       try {
         // T14：草稿态挑好的技能随建会话一起提交（空数组 = 新对话默认空，符合"新对话技能全关"）。
         const created =
           surface === "page"
-            ? await createAssistantConversation("", { skillIds, personaId, groupName })
+            ? await createAssistantConversation("", {
+                skillIds,
+                personaId,
+                groupName,
+                memoryOff,
+              })
             : await createAssistantConversation("", {
                 surface,
                 skillIds,
                 personaId,
                 groupName,
+                memoryOff,
               });
         selectConversation(created.id);
         setDetail({ ...created, messages: [] });

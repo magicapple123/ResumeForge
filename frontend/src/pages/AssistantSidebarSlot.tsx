@@ -62,6 +62,7 @@ export default function AssistantSidebarSlot({
     handleSidebarToggleFlag,
     handleSidebarArchive,
     handleSidebarFork,
+    handleMemoryToggle,
     openGroupModal,
     openCreateGroup,
     handleCreateInGroup,
@@ -91,6 +92,7 @@ export default function AssistantSidebarSlot({
       onArchive={handleSidebarArchive}
       onFork={handleSidebarFork}
       onMoveToGroup={openGroupModal}
+      onToggleMemory={handleMemoryToggle}
       onCreateGroup={openCreateGroup}
       onCreateInGroup={handleCreateInGroup}
       onRenameGroup={openRenameGroup}

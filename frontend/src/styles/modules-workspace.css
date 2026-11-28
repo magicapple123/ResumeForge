@@ -329,27 +329,28 @@
   font-size: 12px;
 }
 
-/* 临时对话（F34）：页头「本次不记忆」开关与侧栏状态图标。
-   图标只是状态标记（不是按钮），用次级色，避免和置顶/收藏的实心图标抢注意力。 */
-.assistant-memory-toggle {
-  display: inline-flex;
+/* 临时对话（L-13）：标题右侧的胶囊；点开是说明 + 恢复入口。 */
+.assistant-header-title-line {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  margin-inline-end: 8px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.assistant-memory-chip {
+  height: 22px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  background: var(--rf-fill-tertiary);
+  color: var(--rf-text-secondary);
   font-size: 12px;
 }
 
-.assistant-conversation-memory-off {
-  display: inline-block;
-  margin-inline-start: 4px;
-  padding: 0 5px;
-  border: 0.5px solid var(--rf-border);
-  border-radius: 999px;
-  color: var(--rf-text-secondary);
-  font-size: 11px;
-  line-height: 15px;
-  vertical-align: 1px;
-  white-space: nowrap;
+.assistant-memory-chip-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 260px;
 }
 
 .assistant-reasoning-control {

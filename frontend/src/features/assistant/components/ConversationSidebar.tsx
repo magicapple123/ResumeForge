@@ -13,7 +13,9 @@ import {
   PushpinOutlined,
   StarFilled,
   StarOutlined,
+  StopOutlined,
   SplitCellsOutlined,
+  UndoOutlined,
 } from "@ant-design/icons";
 import { App, Button, Listy } from "antd";
 import EmptyState from "../../../components/common/EmptyState";
@@ -61,6 +63,7 @@ function ConversationSidebar({
   onArchive,
   onFork,
   onMoveToGroup,
+  onToggleMemory,
   onCreateGroup,
   onRenameGroup,
   onDissolveGroup,
@@ -239,6 +242,21 @@ function ConversationSidebar({
         onMoveToGroup(conversation);
       },
     },
+    ...(onToggleMemory
+      ? [
+          {
+            key: "memory",
+            label: conversation.memory_off
+              ? t("assistantUi.memory.action.memoryOn")
+              : t("assistantUi.memory.action.memoryOff"),
+            icon: conversation.memory_off ? <UndoOutlined /> : <StopOutlined />,
+            onClick: () => {
+              setActionMenuId(null);
+              onToggleMemory(conversation);
+            },
+          },
+        ]
+      : []),
     {
       key: "copy-id",
       label: t("assistantUi.sidebar.action.copyId"),
