@@ -19,8 +19,8 @@ const knowledgeForm = {
   "knowledgeForm.label.source": "来源",
 
   "knowledgeForm.label.reason": "为什么记这条",
+  "knowledgeForm.reasonShort": "回看时先看这句",
   "knowledgeForm.placeholder.reason": "一句话说明为什么值得记（≤120 字），如：二面被问到限流",
-  "knowledgeForm.hint.reason": "这句话比正文更值钱：以后回看时先看它。",
   "knowledgeForm.label.company": "关联公司",
   "knowledgeForm.placeholder.company": "可选，如：字节跳动",
   "knowledgeForm.label.job": "关联岗位",

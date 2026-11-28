@@ -82,6 +82,17 @@ describe("KnowledgeFormModal #29 fields", () => {
     });
   });
 
+  it("两列字段落在同一 Row，表单带收紧类", () => {
+    renderForm();
+    const form = document.querySelector(".rf-knowledge-form");
+    expect(form).not.toBeNull();
+    const rows = form?.querySelectorAll(".rf-form-grid-row");
+    expect(rows).toHaveLength(2);
+    for (const row of rows ?? []) {
+      expect(row.querySelectorAll(".rf-form-grid-col")).toHaveLength(2);
+    }
+  });
+
   it("编辑时回填 #29 字段", () => {
     renderForm(vi.fn(), {
       id: 3,

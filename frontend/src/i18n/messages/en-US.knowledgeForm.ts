@@ -21,9 +21,9 @@ const knowledgeForm = {
   "knowledgeForm.label.source": "Source",
 
   "knowledgeForm.label.reason": "Why keep this",
+  "knowledgeForm.reasonShort": "Read this first",
   "knowledgeForm.placeholder.reason":
     "One line on why it matters (max 120), e.g. rate limiting came up in round two",
-  "knowledgeForm.hint.reason": "This line is worth more than the body: read it first next time.",
   "knowledgeForm.label.company": "Company",
   "knowledgeForm.placeholder.company": "Optional, e.g. Acme",
   "knowledgeForm.label.job": "Related job",

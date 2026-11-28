@@ -1,0 +1,37 @@
+/* L-17 新建知识表单收紧：字段间距 24→14、说明段与要点行排布。选择器挂在表单自定义类下。 */
+
+.rf-knowledge-form .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.rf-knowledge-form .ant-form-item-label {
+  padding-bottom: 5px;
+}
+
+.rf-form-intro {
+  margin-bottom: 14px;
+}
+
+.rf-form-shortcut {
+  color: var(--rf-text-tertiary);
+}
+
+.rf-form-label-aside {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--rf-text-tertiary);
+}
+
+.rf-form-keypoints-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.rf-form-keypoints-hint {
+  font-size: 12px;
+  color: var(--rf-text-tertiary);
+}
