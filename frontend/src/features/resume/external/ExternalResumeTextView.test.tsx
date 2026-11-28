@@ -1,131 +1,104 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 文本页重排（#14）：块文本与全文一致时按标题 / 正文重排；缺字回退原始 `<pre>`；
- * 历史版本走 revision blocks。断言走 class / testid，不在测试里写中文 ByText。
+ * 文本页重排（#14）。
+ *
+ * 口径：重排只动换行与空白，**不动任何一个非空白字符**——所以这里最硬的一条是
+ * 「去掉所有空白后与原文逐字相等」。夹具全用 ASCII 或 `\u` 转义，不在测试里写中文字面量
+ * （仓库的 cjkRatchet 棘轮只许下降）。
  */
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import type { ExternalResumeDetail } from "../../../api/externalResumes";
-import { ExternalResumeTextView } from "./ExternalResumeTextView";
+import { ExternalResumeTextView, ReflowedText } from "./ExternalResumeTextView";
+import { reflowParagraphs, textWithoutWhitespace } from "./reflowText";
 
-const editsApi = vi.hoisted(() => ({ getExternalResumeBlocks: vi.fn() }));
-vi.mock("../../../api/externalResumeEdits", () => editsApi);
-const blocksApi = editsApi.getExternalResumeBlocks;
-
-function record(overrides: Partial<ExternalResumeDetail> = {}): ExternalResumeDetail {
-  return {
-    id: 7,
-    file_id: 70,
-    name: "resume.pdf",
-    mime: "application/pdf",
-    text_chars: 20,
-    has_text: true,
-    job_id: null,
-    job_title: "",
-    favorite: false,
-    favorited_at: null,
-    note: "",
-    created_at: "2026-11-10T10:00:00",
-    updated_at: "2026-11-10T10:00:00",
-    warnings: [],
-    text: "教育经历\n天津工业大学\n软件专业",
-    ...overrides,
-  };
+function record(text: string): ExternalResumeDetail {
+  return { id: 8, name: "resume.pdf", text } as unknown as ExternalResumeDetail;
 }
 
-function blocksFixture() {
-  return {
-    resume_id: 7,
-    kind: "pdf" as const,
-    page_count: 1,
-    page_width: 595,
-    page_height: 842,
-    warnings: [],
-    blocks: [
-      {
-        block_id: "b1",
-        page: 1,
-        text: "教育经历",
-        editable: true,
-        reason: "",
-        x0: 0,
-        y0: 0,
-        x1: 100,
-        y1: 10,
-        size: 16,
-        leading: 16,
-        align: "left",
-      },
-      {
-        block_id: "b2",
-        page: 1,
-        text: "天津工业大学\n软件专业",
-        editable: true,
-        reason: "",
-        x0: 0,
-        y0: 10,
-        x1: 200,
-        y1: 20,
-        size: 12,
-        leading: 14,
-        align: "left",
-      },
-    ],
-  };
-}
-
-afterEach(cleanup);
-
-describe("ExternalResumeTextView · 段落重排（#14）", () => {
-  it("块文本拼回全文一致：标题加粗，正文内换行按 CJK 合并", async () => {
-    blocksApi.mockResolvedValue(blocksFixture());
-    const { container } = render(<ExternalResumeTextView resumeId={7} record={record()} />);
-
-    await waitFor(() => expect(blocksApi).toHaveBeenCalled());
-    const title = container.querySelector(".rf-ext-text-title");
-    const body = container.querySelector(".rf-ext-text-body");
-    expect(title?.textContent).toBe("教育经历");
-    expect(body?.textContent).toBe("天津工业大学软件专业");
-    expect(screen.queryByTestId("external-revision-text")).toBeNull();
+describe("reflowParagraphs（#14）", () => {
+  it("空行切段", () => {
+    expect(reflowParagraphs("First part.\n\nSecond part.")).toEqual([
+      { kind: "body", text: "First part." },
+      { kind: "body", text: "Second part." },
+    ]);
   });
 
-  it("块文本缺字：回退原始 `<pre>`，不做猜测性重排", async () => {
-    blocksApi.mockResolvedValue({ ...blocksFixture(), blocks: blocksFixture().blocks.slice(0, 1) });
-    const { container } = render(<ExternalResumeTextView resumeId={7} record={record()} />);
-
-    await waitFor(() => expect(blocksApi).toHaveBeenCalled());
-    const pre = container.querySelector("pre.rf-ext-text-pre");
-    expect(pre?.textContent).toBe(record().text);
-    expect(container.querySelector(".rf-ext-text-doc")).toBeNull();
+  it("短文且无句末标点 → 标题独占一段", () => {
+    expect(reflowParagraphs("Experience\nBuilt things.")).toEqual([
+      { kind: "title", text: "Experience" },
+      { kind: "body", text: "Built things." },
+    ]);
   });
 
-  it("历史版本：按 revision blocks 渲染", async () => {
-    blocksApi.mockResolvedValue(blocksFixture());
+  it("以句末标点结尾的行单独成段（JD 一条一句）", () => {
+    expect(reflowParagraphs("Line one.\nLine two.")).toEqual([
+      { kind: "body", text: "Line one." },
+      { kind: "body", text: "Line two." },
+    ]);
+  });
+
+  it("被 PDF 在行尾折断的中文句子直接拼回，不插空格", () => {
+    const raw = "\u5de5\u4f5c\u6d41\n\u7a0b\u5e8f";
+    expect(reflowParagraphs(raw)).toEqual([
+      { kind: "body", text: "\u5de5\u4f5c\u6d41\u7a0b\u5e8f" },
+    ]);
+  });
+
+  it("英文断行拼回时补一个空格", () => {
+    expect(reflowParagraphs("hello\nworld")).toEqual([{ kind: "body", text: "hello world" }]);
+  });
+
+  it("括号开头的短行不当标题（资料项）", () => {
+    const paragraphs = reflowParagraphs("\uff08\u7537\uff09\nSome body text.");
+    expect(paragraphs.every((paragraph) => paragraph.kind === "body")).toBe(true);
+    expect(paragraphs[0].text).toBe("\uff08\u7537\uff09 Some body text.");
+  });
+
+  it("压缩行内多余空白", () => {
+    expect(reflowParagraphs("a    b")).toEqual([{ kind: "body", text: "a b" }]);
+  });
+});
+
+describe("ReflowedText 无损（#14）", () => {
+  it("重排后去掉空白与原文逐字相等", () => {
+    const raw = [
+      "Summary",
+      "A local-first resume tool that runs offline.",
+      "It wraps the page at the original PDF line end, which",
+      "leaves a big blank area on the right.",
+      "",
+      "Experience",
+      "Built the thing.",
+    ].join("\n");
+    const { container } = render(<ReflowedText text={raw} />);
+    expect(textWithoutWhitespace(container.textContent ?? "")).toBe(textWithoutWhitespace(raw));
+  });
+
+  it("标题与正文用不同标签渲染", () => {
+    const { container } = render(<ReflowedText text={"Experience\nBuilt the thing."} />);
+    expect(container.querySelector(".rf-ext-text-title")?.textContent).toBe("Experience");
+    expect(container.querySelector(".rf-ext-text-body")?.textContent).toBe("Built the thing.");
+  });
+});
+
+describe("ExternalResumeTextView（#14）", () => {
+  it("当前版本走重排", () => {
+    const { container } = render(
+      <ExternalResumeTextView record={record("Experience\nBuilt the thing.")} />,
+    );
+    expect(container.querySelector(".rf-ext-text-doc")).not.toBeNull();
+  });
+
+  it("看历史版本时渲染调用方给的 fallback（正文来自那一版的文件）", () => {
     const { container } = render(
       <ExternalResumeTextView
-        resumeId={7}
-        record={record()}
-        revisionId={31}
-        fallback={<div data-testid="revision-fallback" />}
+        record={record("Current text.")}
+        revisionId={17}
+        fallback={<div data-testid="revision-text">old</div>}
       />,
     );
-
-    await waitFor(() => expect(blocksApi).toHaveBeenCalledWith(7, 31));
-    await waitFor(() => expect(container.querySelector(".rf-ext-text-title")).not.toBeNull());
-    expect(screen.queryByTestId("revision-fallback")).toBeNull();
-  });
-
-  it("历史版本块接口失败：走 fallback", async () => {
-    blocksApi.mockRejectedValue(new Error("blocks unavailable"));
-    render(
-      <ExternalResumeTextView
-        resumeId={7}
-        record={record()}
-        revisionId={31}
-        fallback={<div data-testid="revision-fallback" />}
-      />,
-    );
-
-    expect(await screen.findByTestId("revision-fallback")).toBeInTheDocument();
+    expect(container.querySelector('[data-testid="revision-text"]')).not.toBeNull();
+    expect(container.querySelector(".rf-ext-text-doc")).toBeNull();
   });
 });
