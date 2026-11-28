@@ -13,7 +13,7 @@
 import { CheckOutlined, ExperimentOutlined } from "@ant-design/icons";
 import { t } from "../../../../i18n";
 import { useLocale } from "../../../../i18n/i18nContext";
-import "./slashMenu.css";
+import "./composerSlashMenu.css";
 import type { SlashItem } from "./slashCommands";
 
 export interface SlashMenuProps {

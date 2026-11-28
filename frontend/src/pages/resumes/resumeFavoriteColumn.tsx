@@ -28,7 +28,7 @@ import type { ResumeBrief } from "../../types";
 import ResumeFavoriteButton from "./ResumeFavoriteButton";
 import { useFavoritePending } from "./favoritePendingContext";
 import { useSelectionMode } from "./selectionModeContext";
-import "./resumeFavoriteColumn.css";
+import "./resumeFavoriteColumnStyles.css";
 
 /** 收藏列宽：三张表同一份。 */
 export const FAVORITE_COLUMN_WIDTH = 48;

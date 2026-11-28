@@ -57,9 +57,8 @@ def _prep_unit(db: Session, resume_id: int) -> _RecognizePrep:
     config = get_llm_config(db)
     vision_ready = llm_is_configured(config)
     if not ocr.configured and not vision_ready:
-        raise HTTPException(
-            status_code=400, detail="尚未配置识别模型，请先在设置页配置大模型或 DeepSeek Key"
-        )
+        # 只写原因：动作（"去设置页配置"）由前端 errorGuidance 拼，否则用户会看到两段"请你…"。
+        raise HTTPException(status_code=400, detail="尚未配置识别模型")
     provider = create_provider(config) if vision_ready else None
     name, raw = recognize.read_source(db, row)
     return _RecognizePrep(resume_id=int(row.id), name=name, raw=raw, ocr=ocr, provider=provider)

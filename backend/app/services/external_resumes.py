@@ -288,6 +288,27 @@ def detail_of(
     )
 
 
+def current_revision_source(db: Session, row: ExternalResume) -> str:
+    """当前版本来源（upload / edit / recognize / restore）。
+
+    定位"指向当前 `file_id` 的那一条版本"：详情回显与「识别前核对」都用它判断这一版
+    是上传原件还是改过字的副本。**查询留在服务层**——API 层只做回显拼装（
+    `test_api_layer_rules` 守着这条分层）。
+    """
+    if row.file_id is None:
+        return ""
+    found = (
+        db.query(ExternalResumeRevision.source)
+        .filter(
+            ExternalResumeRevision.resume_id == row.id,
+            ExternalResumeRevision.file_id == row.file_id,
+        )
+        .order_by(ExternalResumeRevision.created_at.desc(), ExternalResumeRevision.id.desc())
+        .first()
+    )
+    return found[0] if found is not None else ""
+
+
 def delete_external_resume(db: Session, row: ExternalResume) -> None:
     """软删进回收站：**只写 deleted_at**，物理文件与 user_file 行原样保留。"""
     trash.soft_delete(db, TRASH_KEY, row)

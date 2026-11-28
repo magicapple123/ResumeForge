@@ -47,22 +47,11 @@ def job_title(db: Session, row: ExternalResume) -> str:
 def detail_of(db: Session, row: ExternalResume) -> ExternalResumeDetail:
     """详情回显：关联岗位标题 + 原件 MIME + 当前版本来源一起带上（前端据此选预览形态）。"""
     mime = service.user_file_mimes(db, [row.file_id]).get(row.file_id, "")
-    # 当前版本来源：定位到指向当前 `file_id` 的那条版本（`recognize` 用于核对提示）。
-    current_revision = (
-        db.query(ExternalResumeRevision.source)
-        .filter(
-            ExternalResumeRevision.resume_id == row.id,
-            ExternalResumeRevision.file_id == row.file_id,
-        )
-        .order_by(ExternalResumeRevision.created_at.desc(), ExternalResumeRevision.id.desc())
-        .first()
-    )
-    current_source = current_revision[0] if current_revision is not None else ""
     return service.detail_of(
         row,
         job_title=job_title(db, row),
         mime=mime,
-        current_source=current_source,
+        current_source=service.current_revision_source(db, row),
     )
 
 
