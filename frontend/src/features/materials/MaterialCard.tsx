@@ -102,7 +102,8 @@ export default function MaterialCard({
             <div className="material-card-meta">
               {material.files.length > 0 && (
                 <Typography.Text type="secondary">
-                  <PaperClipOutlined /> {t("materials.attachments", { count: material.files.length })}
+                  <PaperClipOutlined />{" "}
+                  {t("materials.attachments", { count: material.files.length })}
                 </Typography.Text>
               )}
               {material.url && (
@@ -110,7 +111,9 @@ export default function MaterialCard({
                   <LinkOutlined /> {t("materials.link")}
                 </Typography.Link>
               )}
-              <Typography.Text type="secondary">{formatDateTime(material.updated_at)}</Typography.Text>
+              <Typography.Text type="secondary">
+                {formatDateTime(material.updated_at)}
+              </Typography.Text>
             </div>
           </Card>
         </DetailTrigger>
