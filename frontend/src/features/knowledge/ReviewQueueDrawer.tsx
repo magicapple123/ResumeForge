@@ -4,10 +4,10 @@
  *
  * - 「还记得」调后端重置计时，本条离开队列；
  * - 「需要重写」不改时间，交回主页转去编辑；
- * - 「跳过」不调接口，仅本地收起本条。
+ * - 「跳过」不调接口，仅本次抽屉打开内收起本条（关掉重开后回来）。
  */
-import { useState } from "react";
-import { App, Button, Drawer, Space, Tag, Typography } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { App, Button, Drawer } from "antd";
 import { getKnowledgeReviewQueue, reviewKnowledgeEntry } from "../../api/knowledge";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorState from "../../components/common/ErrorState";
@@ -15,7 +15,10 @@ import LoadingBlock from "../../components/common/LoadingBlock";
 import { useApi } from "../../hooks/useApi";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { knowledgeCategoryLabel } from "../../i18n/enum/knowledge";
+import { formatDateTime } from "../../utils/format";
 import type { KnowledgeSummary } from "../../types";
+import "./reviewQueue.css";
 
 interface Props {
   open: boolean;
@@ -24,17 +27,105 @@ interface Props {
   onRewrite: (entry: KnowledgeSummary) => void;
 }
 
+interface CardProps {
+  entry: KnowledgeSummary;
+  acting: boolean;
+  onRemember: () => void;
+  onRewrite: () => void;
+  onSkip: () => void;
+}
+
+function ReviewQueueCard({ entry, acting, onRemember, onRewrite, onSkip }: CardProps) {
+  const summaryRef = useRef<HTMLParagraphElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  // 渲染后实测溢出（scrollHeight > clientHeight + 1）才挂「展开」；jsdom 无布局，测试桩模拟。
+  useEffect(() => {
+    const el = summaryRef.current;
+    if (!el) return;
+    setOverflow(el.scrollHeight > el.clientHeight + 1);
+  }, [entry.summary]);
+
+  const timeText = entry.last_reviewed_at
+    ? t("knowledgePage.reviewQueue.reviewedAt", { time: formatDateTime(entry.last_reviewed_at) })
+    : t("knowledgePage.reviewQueue.neverReviewed");
+
+  return (
+    <article className="rf-review-card">
+      <div className="rf-review-card-head">
+        <div className="rf-review-card-title">{entry.title}</div>
+        {entry.category ? (
+          <span className="rf-review-card-category">{knowledgeCategoryLabel(entry.category)}</span>
+        ) : null}
+      </div>
+      <div className="rf-review-card-meta">
+        {entry.company ? (
+          <span className="rf-review-chip">
+            {t("knowledgePage.card.company", { company: entry.company })}
+          </span>
+        ) : null}
+        <span className="rf-review-card-time">{timeText}</span>
+      </div>
+      {entry.summary ? (
+        <div className="rf-review-card-summary-wrap">
+          <p
+            ref={summaryRef}
+            className={expanded ? "rf-review-card-summary is-expanded" : "rf-review-card-summary"}
+          >
+            {entry.summary}
+          </p>
+          {overflow ? (
+            <Button
+              type="link"
+              className="rf-review-toggle"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded
+                ? t("knowledgePage.reviewQueue.collapse")
+                : t("knowledgePage.reviewQueue.expand")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="rf-review-card-actions">
+        <Button type="text" onClick={onSkip}>
+          {t("knowledgePage.reviewQueue.skip")}
+        </Button>
+        <Button type="text" className="rf-review-rewrite" onClick={onRewrite}>
+          {t("knowledgePage.reviewQueue.rewrite")}
+        </Button>
+        <Button type="primary" loading={acting} onClick={onRemember}>
+          {t("knowledgePage.reviewQueue.remember")}
+        </Button>
+      </div>
+    </article>
+  );
+}
+
 export default function ReviewQueueDrawer({ open, onClose, onRewrite }: Props) {
   useLocale();
   const { message } = App.useApp();
   const { data, loading, error, reload } = useApi(() => getKnowledgeReviewQueue(20), [open], {
     enabled: open,
   });
-  // 本轮抽屉内跳过 / 已确认的条目本地收起；后端计时由接口侧负责。
+  // 本次抽屉打开内跳过 / 已确认的条目本地收起；后端计时由接口侧负责。
   const [dismissedIds, setDismissedIds] = useState<Set<number>>(new Set());
   const [actingId, setActingId] = useState<number | null>(null);
 
-  const items = (data?.items ?? []).filter((item) => !dismissedIds.has(item.id));
+  // 每次抽屉打开（false→true）清空本地收起集合：跳过的条目关掉重开后回来。
+  const [prevOpen, setPrevOpen] = useState(false);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) setDismissedIds(new Set());
+  }
+
+  const allItems = data?.items ?? [];
+  const items = allItems.filter((item) => !dismissedIds.has(item.id));
+  const total = data?.count ?? allItems.length;
+  const done = Math.max(0, total - items.length);
+  const progress = total > 0 ? Math.round((done / total) * 100) : 0;
 
   const markRemembered = async (entry: KnowledgeSummary) => {
     if (actingId !== null) return;
@@ -57,6 +148,7 @@ export default function ReviewQueueDrawer({ open, onClose, onRewrite }: Props) {
       size="min(520px, 100vw)"
       footer={null}
       onClose={onClose}
+      classNames={{ root: "rf-review-queue", body: "rf-review-queue-body" }}
     >
       {loading ? (
         <LoadingBlock />
@@ -68,41 +160,37 @@ export default function ReviewQueueDrawer({ open, onClose, onRewrite }: Props) {
       ) : items.length === 0 ? (
         <EmptyState inline description={t("knowledgePage.reviewQueue.empty")} />
       ) : (
-        <Space orientation="vertical" style={{ width: "100%" }} size={16}>
-          {items.map((entry) => (
-            <div
-              key={entry.id}
-              style={{ borderBottom: "1px solid var(--rf-border)", paddingBottom: 12 }}
-            >
-              <Typography.Title level={5} style={{ margin: "0 0 4px" }}>
-                {entry.title}
-              </Typography.Title>
-              {entry.company ? (
-                <Tag>{t("knowledgePage.card.company", { company: entry.company })}</Tag>
-              ) : null}
-              {entry.summary ? (
-                <Typography.Paragraph type="secondary" style={{ margin: "4px 0 8px" }}>
-                  {entry.summary}
-                </Typography.Paragraph>
-              ) : null}
-              <Space wrap>
-                <Button
-                  type="primary"
-                  loading={actingId === entry.id}
-                  onClick={() => void markRemembered(entry)}
-                >
-                  {t("knowledgePage.reviewQueue.remember")}
-                </Button>
-                <Button onClick={() => onRewrite(entry)}>
-                  {t("knowledgePage.reviewQueue.rewrite")}
-                </Button>
-                <Button onClick={() => setDismissedIds((prev) => new Set(prev).add(entry.id))}>
-                  {t("knowledgePage.reviewQueue.skip")}
-                </Button>
-              </Space>
-            </div>
-          ))}
-        </Space>
+        <div>
+          <div className="rf-review-queue-head">
+            <span className="rf-review-queue-count">
+              {t("knowledgePage.reviewQueue.pending", { count: items.length })}
+            </span>
+            <span className="rf-review-queue-processed">
+              {t("knowledgePage.reviewQueue.processed", { done, total })}
+            </span>
+          </div>
+          <div
+            className="rf-review-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={done}
+          >
+            <div className="rf-review-progress-fill" style={{ width: `${progress}%` }} />
+          </div>
+          <div className="rf-review-card-list">
+            {items.map((entry) => (
+              <ReviewQueueCard
+                key={entry.id}
+                entry={entry}
+                acting={actingId === entry.id}
+                onRemember={() => void markRemembered(entry)}
+                onRewrite={() => onRewrite(entry)}
+                onSkip={() => setDismissedIds((prev) => new Set(prev).add(entry.id))}
+              />
+            ))}
+          </div>
+        </div>
       )}
     </Drawer>
   );
