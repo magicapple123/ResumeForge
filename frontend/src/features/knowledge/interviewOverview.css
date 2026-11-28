@@ -1,0 +1,73 @@
+/* L-18 面试速览：桶头条数、条目间距/分隔，以及只在本弹窗打开时生效的打印样式。 */
+
+.rf-overview-bucket-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.rf-overview-bucket-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--rf-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rf-overview-item {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rf-border);
+}
+
+.rf-overview-item:last-child {
+  border-bottom: none;
+}
+
+/* 打印：body.rf-overview-open 限定作用域，避免全局隐藏选择器打掉简历预览打印。 */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body.rf-overview-open > *:not(.ant-modal-root) {
+    display: none !important;
+  }
+
+  body.rf-overview-open {
+    background: #fff;
+  }
+
+  body.rf-overview-open .ant-modal-root {
+    position: static;
+  }
+
+  body.rf-overview-open .ant-modal-mask {
+    display: none !important;
+  }
+
+  body.rf-overview-open .ant-modal-wrap {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+
+  body.rf-overview-open .ant-modal {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  body.rf-overview-open .ant-modal-content {
+    box-shadow: none;
+  }
+
+  body.rf-overview-open .ant-modal-body {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body.rf-overview-open .ant-modal-close,
+  body.rf-overview-open .rf-overview-print {
+    display: none;
+  }
+}

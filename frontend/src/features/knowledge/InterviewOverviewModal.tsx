@@ -7,6 +7,7 @@
  */
 import { PrinterOutlined } from "@ant-design/icons";
 import { Button, Modal, Space, Tag, Typography } from "antd";
+import { useEffect } from "react";
 import { getKnowledgeInterviewOverview } from "../../api/knowledge";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorState from "../../components/common/ErrorState";
@@ -15,6 +16,7 @@ import { useApi } from "../../hooks/useApi";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import type { KnowledgeSummary } from "../../types";
+import "./interviewOverview.css";
 
 /** 桶展示顺序：与后端 `_OVERVIEW_CATEGORY_BUCKETS` + followup 一致。 */
 const BUCKET_ORDER = ["company_research", "interview_review", "quiz", "followup"] as const;
@@ -26,10 +28,10 @@ interface Props {
   onClose: () => void;
 }
 
-function OverviewItem({ item }: { item: KnowledgeSummary }) {
+function OverviewItem({ item, showCompany }: { item: KnowledgeSummary; showCompany: boolean }) {
   const points = (item.key_points ?? []).filter(Boolean);
   return (
-    <li style={{ marginBottom: 10 }}>
+    <li className="rf-overview-item">
       <Typography.Text strong>{item.title}</Typography.Text>
       {item.summary ? (
         <Typography.Paragraph type="secondary" style={{ margin: "2px 0 0" }}>
@@ -43,7 +45,7 @@ function OverviewItem({ item }: { item: KnowledgeSummary }) {
           ))}
         </ul>
       ) : null}
-      {item.company ? (
+      {showCompany && item.company ? (
         <Tag style={{ marginTop: 4 }}>
           {t("knowledgePage.card.company", { company: item.company })}
         </Tag>
@@ -61,6 +63,12 @@ export default function InterviewOverviewModal({ open, company, onClose }: Props
   );
 
   const groups = (data?.groups ?? []).filter((group) => group.items.length > 0);
+  // 打印专用样式只在本弹窗打开时挂到 body，避免全局隐藏选择器影响简历预览打印。
+  useEffect(() => {
+    if (!open) return;
+    document.body.classList.add("rf-overview-open");
+    return () => document.body.classList.remove("rf-overview-open");
+  }, [open]);
 
   return (
     <Modal
@@ -69,13 +77,8 @@ export default function InterviewOverviewModal({ open, company, onClose }: Props
       width={860}
       footer={null}
       onCancel={onClose}
+      rootClassName="rf-interview-overview"
     >
-      <Space style={{ justifyContent: "space-between", width: "100%", marginBottom: 12 }}>
-        <Typography.Text type="secondary">{t("knowledgePage.overview.subtitle")}</Typography.Text>
-        <Button icon={<PrinterOutlined />} onClick={() => window.print()}>
-          {t("knowledgePage.overview.print")}
-        </Button>
-      </Space>
       {loading ? (
         <LoadingBlock />
       ) : error ? (
@@ -87,17 +90,30 @@ export default function InterviewOverviewModal({ open, company, onClose }: Props
         <EmptyState inline description={t("knowledgePage.overview.empty")} />
       ) : (
         <div>
+          <Space style={{ justifyContent: "space-between", width: "100%", marginBottom: 12 }}>
+            <Typography.Text type="secondary">
+              {t("knowledgePage.overview.subtitle")}
+            </Typography.Text>
+            <Button
+              className="rf-overview-print"
+              icon={<PrinterOutlined />}
+              onClick={() => window.print()}
+            >
+              {t("knowledgePage.overview.print")}
+            </Button>
+          </Space>
           {BUCKET_ORDER.map((key) => {
             const group = groups.find((candidate) => candidate.key === key);
             if (!group || group.items.length === 0) return null;
             return (
               <section key={key} style={{ marginBottom: 16 }}>
-                <Typography.Title level={5} style={{ margin: "0 0 8px" }}>
+                <Typography.Title level={5} className="rf-overview-bucket-title">
                   {t(`knowledgePage.overview.bucket.${key}`)}
+                  <span className="rf-overview-bucket-count">{group.items.length}</span>
                 </Typography.Title>
                 <ul style={{ margin: 0, paddingInlineStart: 0, listStyle: "none" }}>
                   {group.items.map((item) => (
-                    <OverviewItem key={item.id} item={item} />
+                    <OverviewItem key={item.id} item={item} showCompany={!company} />
                   ))}
                 </ul>
               </section>
