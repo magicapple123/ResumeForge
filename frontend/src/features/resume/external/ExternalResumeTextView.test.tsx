@@ -24,6 +24,17 @@ describe("reflowParagraphs（#14）", () => {
     ]);
   });
 
+  /**
+   * 回归（2026-11-28）：抽取失败或还没识别的记录 `text` 是 `null`，旧实现直接
+   * `raw.replace(...)`，整张详情页抛 `Cannot read properties of undefined`。
+   * 重排是纯展示，缺正文只能画空文档，不能白屏。
+   */
+  it("正文缺失时返回空段落，不抛错", () => {
+    expect(reflowParagraphs(null)).toEqual([]);
+    expect(reflowParagraphs(undefined)).toEqual([]);
+    expect(reflowParagraphs("")).toEqual([]);
+  });
+
   it("短文且无句末标点 → 标题独占一段", () => {
     expect(reflowParagraphs("Experience\nBuilt things.")).toEqual([
       { kind: "title", text: "Experience" },

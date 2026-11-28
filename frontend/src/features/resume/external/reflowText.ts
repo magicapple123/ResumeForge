@@ -62,8 +62,11 @@ function isTitleCandidate(line: string, nextLine: string | undefined): boolean {
  * 3. 以句末标点结尾的行 = 一段结束（招聘 JD 那种一条一句的最常见）；
  * 4. 其余行按 CJK 规则合并——这正是 PDF 在页面行尾折断的那一半句子。
  */
-export function reflowParagraphs(raw: string): ReflowedParagraph[] {
-  const lines = raw
+export function reflowParagraphs(raw: string | null | undefined): ReflowedParagraph[] {
+  // 抽取失败 / 还没有文字的记录 `text` 可能是 `null`（历史数据里也存在缺字段的行）。
+  // 这里退化成空串而不是抛错：调用方只需要"没有段落可画"，不该让整个详情页白屏。
+  const source = typeof raw === "string" ? raw : "";
+  const lines = source
     .replace(/\r/g, "")
     .split("\n")
     .map((line) => line.trim().replace(/\s{2,}/g, " "));
