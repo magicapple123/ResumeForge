@@ -17,6 +17,7 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { ShortcutActionId } from "./registry";
+import { isAssistantRoute } from "./registry";
 import { findBindingActionId, hasAltGraph } from "./matchShortcut";
 import { getShortcutSettings, subscribeShortcutSettings, type ShortcutSettings } from "./storage";
 
@@ -117,7 +118,11 @@ export function useShortcutKeymap(): void {
       const id = findBindingActionId(event, bindingsRef.current, {
         available: (actionId) => getShortcutHandlerCount(actionId) > 0,
         // With the orb disabled, selection must not make global search unreachable.
-        fallbackActionId: getShortcutHandlerCount("selectionPanel") === 0 ? "search" : undefined,
+        // 助手页例外：那里的 ⌘K 归输入框（台账 #33），回落成全站搜索会把焦点抢走。
+        fallbackActionId:
+          getShortcutHandlerCount("selectionPanel") === 0 && !isAssistantRoute()
+            ? "search"
+            : undefined,
       });
       if (!id) return;
       // 输入框里的撤回/恢复交给原生撤销栈；提示模式同理——用户正在打字时按 Alt+H

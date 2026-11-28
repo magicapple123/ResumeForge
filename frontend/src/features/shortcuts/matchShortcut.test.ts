@@ -10,7 +10,7 @@ import {
   normalizeEvent,
   validateShortcut,
 } from "./matchShortcut";
-import { defaultShortcutBindings } from "./registry";
+import { defaultShortcutBindings, isAssistantRoute } from "./registry";
 
 function keyEvent(init: KeyboardEventInit): KeyboardEvent {
   return new KeyboardEvent("keydown", init);
@@ -147,6 +147,34 @@ describe("matches 与 findBindingActionId", () => {
     expect(findBindingActionId(keyEvent({ key: "p", ctrlKey: true }), custom, { mac: false })).toBe(
       "search",
     );
+  });
+
+  /**
+   * 台账 #33 把 ⌘K 定给助手输入框，而全站搜索（W15）也用这一组。
+   * 两处都注册时全局搜索先命中（window 捕获阶段），助手那条永远收不到——
+   * 所以让搜索在助手页让位。这条用例守的是「让位」本身，不是匹配算法。
+   */
+  it("⌘K 在助手页让位给输入框，其余页面仍是全站搜索", () => {
+    const original = window.location.pathname;
+    try {
+      window.history.pushState({}, "", "/");
+      expect(
+        findBindingActionId(keyEvent({ key: "k", ctrlKey: true }), bindings, { mac: false }),
+      ).toBe("search");
+
+      window.history.pushState({}, "", "/assistant");
+      expect(
+        findBindingActionId(keyEvent({ key: "k", ctrlKey: true }), bindings, { mac: false }),
+      ).toBeNull();
+
+      // 子路径同样算助手页（投投浮窗挂在 /assistant?surface=orb 这类地址上）。
+      window.history.pushState({}, "", "/assistant/");
+      expect(isAssistantRoute()).toBe(true);
+      window.history.pushState({}, "", "/assistantx");
+      expect(isAssistantRoute()).toBe(false);
+    } finally {
+      window.history.pushState({}, "", original);
+    }
   });
 });
 
