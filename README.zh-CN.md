@@ -158,6 +158,8 @@
 | [🎛 求职偏好](https://magicapple123.github.io/ResumeForge-official/docs.html#assistant) | 设置 → 「助手行为」→「求职偏好」：把反复交代的长期约束（岗位方向 / 城市 / 薪资底线 / 工作方式 / 用工形式 / 排除公司 / 排除行业 / 加班接受度 / 禁用词 / 篇幅 / 语气 / 可到岗时间 / 仅本次对话，共 13 类）记下来，不用每个新对话重说一遍。一条 = 一次确认的完整取值；助手说「已记住」不算数，必须由你在确认卡上点「以后都这样」或「只在这次对话」；每条可编辑、删除进回收站、撤销到上一版；**只约束助手行为，不会写进简历正文或事实台账** |
 | [🔓 助手放宽模式](https://magicapple123.github.io/ResumeForge-official/docs.html#assistant-relaxed) | 设置 → 「助手行为」页签「助手放宽模式」卡片：默认关；开启并**提前告知**后求职助手可读取完整资料（含姓名电话等敏感字段、网申填写值、历史对话），API 密钥等凭据任何模式下都不发送 |
 | [🧩 技能](https://magicapple123.github.io/ResumeForge-official/docs.html#skills) | 新建、导入、编辑技能（提示词 + 知识文件），在对话里启用后约束该对话的作答风格 |
+| [📦 技能包安装](https://magicapple123.github.io/ResumeForge-official/docs.html#skills) | 设置 →「记忆与技能」→「从链接安装」：贴 `.md`、`.zip` 或 `owner/repo`（可留空用默认分支），先列出候选再勾着装。只读**公开**仓库与**公网**地址（本机/内网/云元数据在发请求前拦截，302 到私网逐跳重判，重定向 ≤3 跳）；`scripts/` **只存不执行**，二进制跳过不报错；下载 20 MB / 解包 64 MB 封顶 |
+| [🔌 MCP 服务器](https://magicapple123.github.io/ResumeForge-official/docs.html#settings) | 设置 →「外部连接」→「MCP 服务器」：接远程（HTTP，JSON 与 SSE 两种响应）或本机（stdio）服务器，带连接测试与工具白名单。**默认一个工具都不下发**，逐项勾选（可一键全选只读）；工具名统一 `mcp__<服务器>__<工具>`，结果按**不可信资料**进助手（限长 + 来源标注）。启用即代表你信任它——远程能看到你在对话里让它处理的内容 |
 | [🗒 会话管理](https://magicapple123.github.io/ResumeForge-official/docs.html#assistant-sessions) | 会话可重命名 / 置顶 / 收藏 / 分组 / 归档，可导出 Markdown 或存进资料箱 |
 | [📌 投投剪贴板](https://magicapple123.github.io/ResumeForge-official/docs.html#assistant-clipboard) | **双击投投悬浮球**打开：把要反复粘贴的资料存成片段，一键复制；只存本机浏览器，不上传（单击悬浮球仍是打开助手） |
 | [🏠 首页](https://magicapple123.github.io/ResumeForge-official/docs.html#home) | 快捷入口按使用顺序组织成 7 个去处；近期提醒卡片内嵌紧凑月历。任务卡拆成「**待你确认**」与「**任务**」（只放助手创建的多步任务），两张都只显示未结束的；页头**铃铛**收集未读通知（提醒到期 / 任务完成 / 批次完成），保留 30 天 |
