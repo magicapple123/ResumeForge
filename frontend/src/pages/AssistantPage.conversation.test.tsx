@@ -157,7 +157,7 @@ describe("AssistantPage", () => {
     expect(await screen.findByText("你好，我是投投")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "查找招聘信息" }));
 
-    expect(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题")).toHaveValue(
+    expect(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/)).toHaveValue(
       "请帮我查找与目标方向相关的招聘信息，并优先给出官网链接。",
     );
     // 开关文案是「允许联网」（许可，不是每次搜索这个动作）
@@ -228,7 +228,7 @@ describe("AssistantPage", () => {
     renderPage();
     await openFirstConversation();
     expect(await screen.findByText("已加载的回复")).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "继续分析" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送消息" }));
@@ -385,7 +385,7 @@ describe("AssistantPage", () => {
     );
 
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "看看这个岗位" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送消息" }));

@@ -158,9 +158,10 @@ describe("ApplyGreetingImageSection", () => {
     fireEvent.click(screen.getByRole("button", { name: thumbLabel(IMAGE) }));
     fireEvent.click(screen.getByTestId("greeting-image-save"));
     await waitFor(() => expect(apiMocks.saveApplyGreetingImage).toHaveBeenCalledTimes(1));
-    // 等保存收尾（按钮退出 loading、恢复可用）再点第二次。
+    // 等保存收尾（按钮退出 loading、恢复可用）再点第二次。antd 的 loading 不写 disabled，
+    // 只看 not.toBeDisabled 会在请求仍在飞时误判，第二次点击被 saving 守卫吞掉。
     await waitFor(() => {
-      expect(screen.getByTestId("greeting-image-save")).not.toBeDisabled();
+      expect(screen.getByTestId("greeting-image-save")).not.toHaveClass("ant-btn-loading");
     });
 
     fireEvent.click(screen.getByTestId("greeting-image-save"));

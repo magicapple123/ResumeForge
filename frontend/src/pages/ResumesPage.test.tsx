@@ -116,7 +116,8 @@ describe("ResumesPage favorites", () => {
     await screen.findByRole("button", { name: "取消收藏简历" });
     // 悬停提示会在状态变化时重挂子节点，抓在手里的旧引用会变成游离节点——重新查一次。
     const pending = screen.getByRole("button", { name: "取消收藏简历" });
-    expect(pending).toBeDisabled();
+    // L-03：在飞只标 aria-busy，不禁用整颗星标（避免整表抽动）；重复点击由在飞集合拦截。
+    expect(pending).toHaveAttribute("aria-busy", "true");
     fireEvent.click(pending);
 
     expect(apiMocks.updateResumeFavorite).toHaveBeenCalledWith(RESUME.id, true);

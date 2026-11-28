@@ -112,7 +112,7 @@ describe("AssistantPage 工具调用", () => {
     );
 
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "帮我把这个岗位存进去" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送消息" }));
@@ -148,7 +148,7 @@ describe("AssistantPage 工具调用", () => {
     );
 
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.change(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       target: { value: "看看 999 号岗位" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送消息" }));

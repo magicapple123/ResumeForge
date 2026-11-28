@@ -102,7 +102,7 @@ describe("AssistantComposer 粘贴与附件", () => {
     getAsFile: () => file,
   });
   const pasteIntoComposer = (items: unknown[]) =>
-    fireEvent.paste(screen.getByPlaceholderText("输入求职、岗位、简历或项目经历相关问题"), {
+    fireEvent.paste(screen.getByPlaceholderText(/输入求职、岗位、简历或项目经历相关问题/), {
       clipboardData: { items },
     });
 
