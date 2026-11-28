@@ -26,4 +26,6 @@ export default {
   "assistantTools.category.diagnosis": "Diagnostics",
   "assistantTools.category.web": "Web imports",
   "assistantTools.category.tasks": "Background tasks",
+  "assistantTools.mcp.badge": "MCP tool",
+  "assistantTools.mcp.toolAria": "External MCP tool, server {server}",
 } as const;

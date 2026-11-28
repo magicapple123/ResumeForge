@@ -11,6 +11,7 @@ worker 之间不会互相踩。
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import textwrap
 
@@ -224,3 +225,118 @@ def test_close_all_releases_live_transports(tmp_path):
     stdio_transport.close_all()
     assert process is not None and process.poll() is not None
     assert first.is_alive() is False
+
+
+# ===== Windows 整树终结（L-02b） =====
+
+
+class _FakeGrandchild:
+    """孙进程替身：树杀后应由父侧连带标记为已死。"""
+
+    def __init__(self, pid: int) -> None:
+        self.pid = pid
+        self.dead = False
+
+
+class _FakeProc:
+    """假进程树：``wait`` 第一次抛超时（模拟父进程不肯退），第二次回收。"""
+
+    def __init__(self, pid: int = 4321, *, fail_first_wait: bool = True) -> None:
+        self.pid = pid
+        self.fail_first_wait = fail_first_wait
+        self.returncode: int | None = None
+        self.terminated = False
+        self.killed = False
+        self.wait_timeouts = 0
+        self.grandchildren = [_FakeGrandchild(pid + 1)]
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self) -> None:
+        self.terminated = True
+
+    def kill(self) -> None:
+        self.killed = True
+
+    def wait(self, timeout=None):
+        self.wait_timeouts += 1
+        if self.fail_first_wait and self.wait_timeouts == 1:
+            raise subprocess.TimeoutExpired("fake", timeout=timeout)
+        self.returncode = 0
+        for child in self.grandchildren:
+            child.dead = True
+        return 0
+
+    stdin = stdout = stderr = None
+
+
+def _transport_with_fake(proc: _FakeProc) -> StdioTransport:
+    transport = StdioTransport("python", ["-c", "x"])
+    transport._process = proc  # noqa: SLF001
+    return transport
+
+
+def test_close_windows_kills_process_tree(monkeypatch):
+    """Windows：走 taskkill 整树路径，孙进程连带清掉，不再退回单进程 terminate/kill。"""
+    monkeypatch.setattr(stdio_transport, "_IS_WINDOWS", True)
+    killed_pids: list[int] = []
+    proc = _FakeProc(fail_first_wait=False)
+
+    def fake_taskkill(pid: int) -> None:
+        killed_pids.append(pid)
+        proc.returncode = 0
+
+    monkeypatch.setattr(stdio_transport, "_run_taskkill_tree", fake_taskkill)
+    _transport_with_fake(proc).close()
+
+    assert killed_pids == [proc.pid]
+    assert proc.terminated is False
+    assert proc.killed is False
+    assert all(child.dead for child in proc.grandchildren)
+
+
+def test_close_windows_tree_kill_failure_falls_back_to_graceful(monkeypatch):
+    """taskkill 不可用：退回 terminate→kill 两档兜底，不把进程留在后台。"""
+    monkeypatch.setattr(stdio_transport, "_IS_WINDOWS", True)
+
+    def boom(pid: int) -> None:
+        raise OSError("taskkill 不可用")
+
+    monkeypatch.setattr(stdio_transport, "_run_taskkill_tree", boom)
+    proc = _FakeProc()
+    _transport_with_fake(proc).close()
+
+    assert proc.terminated is True
+    assert proc.killed is True
+    assert all(child.dead for child in proc.grandchildren)
+
+
+def test_close_non_windows_skips_taskkill(monkeypatch):
+    """非 Windows：不调用 taskkill，保持原有两档终止。"""
+    monkeypatch.setattr(stdio_transport, "_IS_WINDOWS", False)
+    killed_pids: list[int] = []
+    monkeypatch.setattr(
+        stdio_transport, "_run_taskkill_tree", lambda pid: killed_pids.append(pid)
+    )
+    proc = _FakeProc()
+    _transport_with_fake(proc).close()
+
+    assert killed_pids == []
+    assert proc.terminated is True
+
+
+def test_taskkill_tree_invokes_tree_flag(monkeypatch):
+    """真实命令行必须带 ``/T``（整树）与 ``/F``（强制），PID 正确。"""
+    captured: dict[str, object] = {}
+
+    class _Result:
+        returncode = 0
+
+    def fake_run(argv, check, capture_output, timeout):
+        captured["argv"] = list(argv)
+        return _Result()
+
+    monkeypatch.setattr(stdio_transport.subprocess, "run", fake_run)
+    stdio_transport._run_taskkill_tree(999)
+    assert captured["argv"] == ["taskkill", "/PID", "999", "/T", "/F"]

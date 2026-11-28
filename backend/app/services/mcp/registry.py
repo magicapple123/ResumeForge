@@ -27,6 +27,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -57,6 +58,10 @@ from .stdio_transport import StdioTransport
 
 #: 白名单里最多允许勾选多少条（防止对端列几千个工具把提示词撑爆）。
 MAX_ALLOWED_TOOLS = 64
+#: ``tools/list`` 分页翻页上限：对端游标链异常（一直回 nextCursor）时在此收手，防死循环（L-02a）。
+MAX_TOOL_LIST_PAGES = 10
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -251,6 +256,33 @@ def open_session(server: McpServer) -> Iterator[HttpTransport | StdioTransport]:
         http_transport.close()
 
 
+def _list_all_tools(
+    session: HttpTransport | StdioTransport, server_name: str
+) -> list[dict[str, Any]]:
+    """按 ``nextCursor`` 翻页取全量工具；达到页数上限即收手并记 warning（L-02a）。
+
+    顺序稳定：先到先收，游标链断了不重排。被截断时**不抛错**——已经拿到的工具照常落库，
+    漏掉的部分由 warning 与界面白名单上限兜底，不让一次连接测试整体失败。
+    """
+    tools: list[dict[str, Any]] = []
+    cursor: str | None = None
+    pages = 0
+    while True:
+        page, cursor = session.list_tools_page(cursor)
+        tools.extend(page)
+        pages += 1
+        if not cursor:
+            return tools
+        if pages >= MAX_TOOL_LIST_PAGES:
+            logger.warning(
+                "MCP 服务器 %s 工具列表分页达到上限 %s 页，后续工具未列出；本次共列出 %s 个",
+                server_name,
+                MAX_TOOL_LIST_PAGES,
+                len(tools),
+            )
+            return tools
+
+
 def _to_tool_info(raw: dict[str, Any]) -> McpToolInfo:
     name = str(raw.get("name") or "").strip()
     schema = raw.get("inputSchema")
@@ -271,7 +303,7 @@ def probe_server(db: Session, server: McpServer) -> McpProbeResult:
     try:
         with open_session(server) as session:
             info = session.initialize()
-            raw_tools = session.list_tools()
+            raw_tools = _list_all_tools(session, server.name)
     except McpError as exc:
         record_error(db, server, ssrf.describe_rejection(exc))
         db.commit()
@@ -329,6 +361,7 @@ def save_allowed_tools(db: Session, server: McpServer, tools: list[dict[str, Any
 from .dispatch import (  # noqa: E402 - 刻意放末尾：dispatch 在函数内反向引用本模块
     UNTRUSTED_NOTICE,
     call_tool,
+    tool_definition_report,
     tool_definitions,
     visible_tool_payloads,
 )
@@ -351,6 +384,7 @@ __all__ = [
     "record_success",
     "save_allowed_tools",
     "stored_tools",
+    "tool_definition_report",
     "tool_definitions",
     "update_server",
     "validate_draft",

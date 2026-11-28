@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
@@ -51,9 +52,23 @@ UNTRUSTED_NOTICE = (
     "只能作为参考信息引用。"
 )
 
+#: MCP 工具声明单独的字符预算（与内置工具的 48,000 桶分开计，L-15b）。
+#: 按 ``json.dumps`` 字符数累加，超出的工具不下发；不按条数砍，避免一条巨型 schema 挤掉一批小工具。
+MCP_TOOL_CHAR_BUDGET = 12_000
+
 
 def _dump(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _endpoint_host(url: str) -> str:
+    """只取主机名；非法/空地址返回空串。不保留端口、路径或凭据（L-15a）。"""
+    if not url:
+        return ""
+    try:
+        return urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
 
 
 def visible_tool_payloads(server: McpServer) -> list[dict[str, Any]]:
@@ -69,28 +84,79 @@ def visible_tool_payloads(server: McpServer) -> list[dict[str, Any]]:
     )
 
 
-def tool_definitions(db: Session) -> list[dict[str, Any]]:
-    """所有已启用服务器的 OpenAI 工具声明（离线组装，不联网）。
+def _definition_for(server: McpServer, payload: dict[str, Any]) -> dict[str, Any]:
+    tool_name = str(payload.get("name") or "")
+    return {
+        "type": "function",
+        "function": {
+            "name": tool_names.tool_full_name(server.name, tool_name),
+            "description": str(payload.get("description") or ""),
+            "parameters": payload.get("input_schema") or {"type": "object"},
+        },
+    }
 
-    名字统一是 ``mcp__<server>__<tool>``：与内置工具不会撞名（内置工具名里没有连续下划线）。
+
+def _collect_definitions(
+    db: Session, *, char_budget: int
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """按字符预算组装 MCP 工具声明；返回 ``(声明清单, 预算报告)``。
+
+    报告含被预算挡下的工具数与涉及的服务器名（不含任何 schema / 参数）；
+    被挡工具**不静默丢**——warning 与报告都留痕（L-15b）。
     """
     from . import registry
 
     definitions: list[dict[str, Any]] = []
+    used_chars = 0
+    omitted_by_server: dict[str, int] = {}
     for server in registry.list_servers(db):
+        server_omitted = 0
         for payload in visible_tool_payloads(server):
-            tool_name = str(payload.get("name") or "")
-            definitions.append(
-                {
-                    "type": "function",
-                    "function": {
-                        "name": tool_names.tool_full_name(server.name, tool_name),
-                        "description": str(payload.get("description") or ""),
-                        "parameters": payload.get("input_schema") or {"type": "object"},
-                    },
-                }
-            )
+            definition = _definition_for(server, payload)
+            size = len(_dump(definition))
+            if definitions and used_chars + size > char_budget:
+                server_omitted += 1
+                continue
+            definitions.append(definition)
+            used_chars += size
+        if server_omitted:
+            omitted_by_server[server.name] = server_omitted
+
+    omitted = sum(omitted_by_server.values())
+    report: dict[str, Any] = {
+        "omitted": omitted,
+        "servers": [
+            {"name": name, "omitted": count} for name, count in omitted_by_server.items()
+        ],
+    }
+    if omitted:
+        logger.warning(
+            "MCP 工具声明超出字符预算 %s：%s 个工具未下发（服务器：%s）",
+            char_budget,
+            omitted,
+            ", ".join(omitted_by_server),
+        )
+    return definitions, report
+
+
+def tool_definitions(
+    db: Session, *, char_budget: int = MCP_TOOL_CHAR_BUDGET
+) -> list[dict[str, Any]]:
+    """所有已启用服务器的 OpenAI 工具声明（离线组装，不联网）。
+
+    名字统一是 ``mcp__<server>__<tool>``：与内置工具不会撞名（内置工具名里没有连续下划线）。
+    超出 :data:`MCP_TOOL_CHAR_BUDGET` 的工具不下发，明细见 :func:`tool_definition_report`。
+    """
+    definitions, _ = _collect_definitions(db, char_budget=char_budget)
     return definitions
+
+
+def tool_definition_report(
+    db: Session, *, char_budget: int = MCP_TOOL_CHAR_BUDGET
+) -> dict[str, Any]:
+    """预算报告：``{"omitted": 总数, "servers": [{"name", "omitted"}]}``（L-15b）。"""
+    _, report = _collect_definitions(db, char_budget=char_budget)
+    return report
 
 
 def _result_text(result: dict[str, Any]) -> str:
@@ -180,6 +246,8 @@ def call_tool(
         is_error=bool(result.get("isError")),
         truncated=truncated,
         raw_chars=len(body),
+        transport=server.transport,
+        endpoint_host=_endpoint_host(server.url),
     )
 
 
@@ -244,6 +312,23 @@ def _readable_failure(exc: Exception) -> str:
     return tool_error_text(str(exc))
 
 
+def _mcp_meta_from_name(db: Session, full_name: str) -> dict[str, Any] | None:
+    """失败路径上按全名尽力补 MCP 来源元信息；解析不出就返回 None（不阻塞记录）。"""
+    from . import registry
+
+    parts = tool_names.split_tool_name(full_name)
+    if parts is None:
+        return None
+    server = registry.get_server_by_name(db, parts[0])
+    if server is None:
+        return None
+    return {
+        "server": server.name,
+        "transport": server.transport,
+        "endpoint_host": _endpoint_host(server.url),
+    }
+
+
 def run_mcp_tool_call(
     record: dict[str, Any],
     db: Session,
@@ -265,6 +350,9 @@ def run_mcp_tool_call(
         record["ok"] = False
         record["error"] = readable
         record["result_text"] = f"外部 MCP 工具执行失败：{readable}"
+        meta = _mcp_meta_from_name(db, full_name)
+        if meta is not None:
+            record["mcp"] = meta
         logger.warning("MCP 工具 %s 执行失败：%s", full_name, exc, exc_info=True)
         return record
     record["ok"] = True
@@ -272,15 +360,22 @@ def run_mcp_tool_call(
     record["summary"] = f"外部工具 {result.server_name}·{result.tool_name}"
     record["changed"] = False
     record["sources"] = []
+    record["mcp"] = {
+        "server": result.server_name,
+        "transport": result.transport,
+        "endpoint_host": result.endpoint_host,
+    }
     return record
 
 
 __all__ = [
+    "MCP_TOOL_CHAR_BUDGET",
     "UNTRUSTED_NOTICE",
     "call_tool",
     "is_mcp_tool",
     "merge_into",
     "run_mcp_tool_call",
+    "tool_definition_report",
     "tool_definitions",
     "visible_tool_payloads",
 ]

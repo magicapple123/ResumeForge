@@ -16,6 +16,7 @@ import { useLocale } from "../../../i18n/i18nContext";
 import ActionProposalCard from "./ActionProposalCard";
 import MessageToolCallDetails from "./MessageToolCallDetails";
 import RoundChangesCard from "./RoundChangesCard";
+import { parseMcpToolName } from "../../../utils/mcpToolName";
 
 /**
  * 工具名的中文说法；没列到的直接显示原名。
@@ -187,31 +188,49 @@ export function MessageToolCalls({ calls }: { calls: AssistantToolCall[] }) {
             ),
             children: (
               <ul>
-                {calls.map((call, index) => (
-                  <li key={`${call.name}-${index}`}>
-                    {call.ok ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
-                    <Typography.Text strong style={{ marginLeft: 6 }}>
-                      {toolLabel(call.name)}
-                    </Typography.Text>
-                    {call.ok ? (
-                      <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
-                        {call.summary}
+                {calls.map((call, index) => {
+                  const parsedMcp = parseMcpToolName(call.name);
+                  const mcpSource = call.mcp;
+                  const isMcp = Boolean(mcpSource) || parsedMcp !== null;
+                  const mcpServer = mcpSource?.server || parsedMcp?.server || "";
+                  const labelName = parsedMcp?.tool || call.name;
+                  return (
+                    <li key={`${call.name}-${index}`}>
+                      {call.ok ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
+                      <Typography.Text
+                        strong
+                        style={{ marginLeft: 6 }}
+                        aria-label={
+                          isMcp ? t("assistantTools.mcp.toolAria", { server: mcpServer }) : undefined
+                        }
+                      >
+                        {toolLabel(labelName)}
                       </Typography.Text>
-                    ) : (
-                      <Typography.Text type="danger" style={{ marginLeft: 8 }}>
-                        {t("toolCalls.error", { error: call.error })}
-                      </Typography.Text>
-                    )}
-                    {call.ok && call.link && (
-                      // 用 href 而不是 router Link：这个组件也会被单独渲染在测试里。
-                      <Typography.Link href={call.link} style={{ marginLeft: 8 }}>
-                        {t("toolCalls.view")}
-                      </Typography.Link>
-                    )}
-                    {/* #13C 参数 / #13D 写操作 diff + 撤销：只在展开的工具卡里出现。 */}
-                    <MessageToolCallDetails call={call} />
-                  </li>
-                ))}
+                      {isMcp && (
+                        <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
+                          {`${t("assistantTools.mcp.badge")} · ${mcpServer}`}
+                        </Typography.Text>
+                      )}
+                      {call.ok ? (
+                        <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
+                          {call.summary}
+                        </Typography.Text>
+                      ) : (
+                        <Typography.Text type="danger" style={{ marginLeft: 8 }}>
+                          {t("toolCalls.error", { error: call.error })}
+                        </Typography.Text>
+                      )}
+                      {call.ok && call.link && (
+                        // 用 href 而不是 router Link：这个组件也会被单独渲染在测试里。
+                        <Typography.Link href={call.link} style={{ marginLeft: 8 }}>
+                          {t("toolCalls.view")}
+                        </Typography.Link>
+                      )}
+                      {/* #13C 参数 / #13D 写操作 diff + 撤销：只在展开的工具卡里出现。 */}
+                      <MessageToolCallDetails call={call} />
+                    </li>
+                  );
+                })}
               </ul>
             ),
           },

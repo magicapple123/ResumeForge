@@ -19,6 +19,9 @@
 
 from __future__ import annotations
 
+import json
+import logging
+
 import pytest
 from app.database import SessionLocal
 from app.services import assistant_limits
@@ -377,3 +380,71 @@ async def test_run_tool_call_survives_malformed_arguments(db_session, raw):
 
     assert record["ok"] is False
     assert record["result_text"].startswith("工具执行失败：")
+
+
+# ===== L-15：来源标注与 schema 预算 =====
+
+
+async def test_successful_call_record_carries_mcp_source(db_session):
+    """成功记录带 mcp 来源元信息：服务器 / 传输 / 主机名（不含完整 URL 与凭据）。"""
+    with serve() as (url, _recorder):
+        server = registry.create_server(db_session, _http_draft(url))
+        _install(db_session, server, [{"name": READ_TOOL, "read_only": True}])
+        record = await run_tool_call(_call(READ_FULL_NAME), None, SessionLocal, _ctx())
+
+    assert record["mcp"] == {
+        "server": "demo",
+        "transport": "http",
+        "endpoint_host": "127.0.0.1",
+    }
+
+
+async def test_failed_call_record_carries_mcp_source_when_resolvable(db_session):
+    """失败记录能解析出服务器时也补 mcp 来源（工具卡仍可标注外部来源）。"""
+    recorder = Recorder()
+    recorder.status = 503
+    with serve(recorder) as (url, _state):
+        server = registry.create_server(db_session, _http_draft(url))
+        _install(db_session, server, [{"name": READ_TOOL, "read_only": True}])
+        record = await run_tool_call(_call(READ_FULL_NAME), None, SessionLocal, _ctx())
+
+    assert record["ok"] is False
+    assert record["mcp"]["server"] == "demo"
+    assert record["mcp"]["transport"] == "http"
+    assert record["mcp"]["endpoint_host"] == "127.0.0.1"
+
+
+def test_mcp_schema_budget_omits_oversized_tools_and_warns(db_session, caplog):
+    """巨型 schema 超过字符预算：多余工具不下发，报告与 warning 留痕（L-15b）。"""
+    with serve() as (url, _recorder):
+        server = registry.create_server(db_session, _http_draft(url))
+        big_schema = {
+            "type": "object",
+            "properties": {"blob": {"type": "string", "description": "说明" * 200}},
+        }
+        payloads = [
+            {
+                "name": f"get_tool_{i}",
+                "description": "x",
+                "input_schema": big_schema,
+                "read_only": True,
+            }
+            for i in range(100)
+        ]
+        server.allowed_tools_json = json.dumps(payloads, ensure_ascii=False)
+        db_session.commit()
+
+        with caplog.at_level(logging.WARNING, logger="app.services.mcp.dispatch"):
+            definitions = dispatch.tool_definitions(db_session)
+            report = dispatch.tool_definition_report(db_session)
+
+    dumped = json.dumps(definitions, ensure_ascii=False, separators=(",", ":"))
+    assert len(dumped) <= dispatch.MCP_TOOL_CHAR_BUDGET
+    assert report["omitted"] > 0
+    assert report["servers"][0]["name"] == "demo"
+    assert report["servers"][0]["omitted"] == report["omitted"]
+    # 被挡工具不静默丢：warning 带服务器名与数量，不含 schema / 参数。
+    assert any("MCP 工具声明超出字符预算" in item.message for item in caplog.records)
+    assert any("demo" in item.message for item in caplog.records)
+    # 下发的仍是 MCP 声明，没有并进内置工具清单。
+    assert all(name.startswith("mcp__") for name in _names(definitions))

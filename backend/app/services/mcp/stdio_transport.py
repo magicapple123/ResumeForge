@@ -24,9 +24,11 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import logging
 import os
 import queue
 import subprocess
+import sys
 import threading
 import time
 from typing import Any
@@ -72,12 +74,31 @@ ENV_PASSTHROUGH: tuple[str, ...] = (
 
 #: terminate 之后等子进程自行退出的宽限（秒），超时则 kill。
 TERMINATE_GRACE_SECONDS = 3.0
+#: 拆成模块常量便于测试 monkeypatch：Windows 走整树终结，其余平台走单进程两档（L-02b）。
+_IS_WINDOWS = sys.platform == "win32"
 #: 拼错误信息时等子进程交回退出码的上限（秒）：进程刚退出但还没被回收的那一小段窗口。
 EXIT_PROBE_SECONDS = 0.5
+
+logger = logging.getLogger(__name__)
 
 #: 活着的 stdio 会话（按 ``id(transport)`` 索引）：``close_all()`` 用它统一收尾。
 _LIVE: dict[int, StdioTransport] = {}
 _LIVE_LOCK = threading.Lock()
+
+
+def _run_taskkill_tree(pid: int) -> None:
+    """``taskkill /T /F`` 终结整棵进程树（父 + 孙 + 曾孙），命令失败抛 OSError 由调用方兜底。
+
+    拆成独立模块函数便于测试 monkeypatch；输出只记退出码，不把命令行写进日志（L-02b）。
+    """
+    result = subprocess.run(
+        ["taskkill", "/PID", str(pid), "/T", "/F"],
+        check=False,
+        capture_output=True,
+        timeout=5,
+    )
+    if result.returncode != 0:
+        raise OSError(f"taskkill 退出码 {result.returncode}")
 
 
 def build_env(user_env: dict[str, str] | None = None) -> dict[str, str]:
@@ -212,7 +233,12 @@ class StdioTransport:
             return self._stderr_tail
 
     def close(self) -> None:
-        """统一收尾：terminate → 宽限 → kill。重复调用无副作用。"""
+        """统一收尾；重复调用无副作用。
+
+        - 非 Windows：``terminate`` → 宽限 → ``kill`` 两档；
+        - Windows：``taskkill /T /F`` 连根杀整棵进程树（含 ``npx → node`` 这类孙进程），
+          任务命令失败或父进程未退出时，再退回单进程 terminate/kill 兜底（L-02b）。
+        """
         process = self._process
         self._closed = True
         self._process = None
@@ -221,24 +247,50 @@ class StdioTransport:
         if process is None:
             return
         if process.poll() is None:
-            with contextlib.suppress(OSError):
-                process.terminate()
-            try:
-                process.wait(timeout=TERMINATE_GRACE_SECONDS)
-            except subprocess.TimeoutExpired:
-                with contextlib.suppress(OSError):
-                    process.kill()
-                try:
-                    process.wait(timeout=TERMINATE_GRACE_SECONDS)
-                except subprocess.TimeoutExpired:
-                    # 还不退（句柄被别的进程持有）：如实记录，不再纠缠——绝不重启。
-                    self._append_stderr("\nMCP 子进程在 kill 之后仍未退出\n")
+            if _IS_WINDOWS:
+                self._stop_process_tree(process)
+            else:
+                self._graceful_stop(process)
         for stream in (process.stdin, process.stdout, process.stderr):
             try:
                 if stream is not None:
                     stream.close()
             except OSError:
                 pass
+
+    def _graceful_stop(self, process: Any) -> None:
+        """非 Windows：terminate → 宽限 → kill 两档；退出码写进调试日志。"""
+        with contextlib.suppress(OSError):
+            process.terminate()
+        try:
+            process.wait(timeout=TERMINATE_GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(OSError):
+                process.kill()
+            try:
+                process.wait(timeout=TERMINATE_GRACE_SECONDS)
+            except subprocess.TimeoutExpired:
+                # 还不退（句柄被别的进程持有）：如实记录，不再纠缠——绝不重启。
+                self._append_stderr("\nMCP 子进程在 kill 之后仍未退出\n")
+        logger.debug("MCP stdio 子进程退出码：%s", process.returncode)
+
+    def _stop_process_tree(self, process: Any) -> None:
+        """Windows：``taskkill /T /F`` 连根杀整棵进程树，含孙进程（L-02b）。
+
+        命令不可用或父进程没跟着退出时，退回 :meth:`_graceful_stop` 单进程兜底。
+        """
+        tree_killed = False
+        try:
+            _run_taskkill_tree(process.pid)
+            tree_killed = process.poll() is not None
+        except (OSError, subprocess.TimeoutExpired):
+            tree_killed = False
+        if not tree_killed:
+            self._graceful_stop(process)
+            return
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(timeout=TERMINATE_GRACE_SECONDS)
+        logger.debug("MCP stdio 子进程树已终止，退出码：%s", process.returncode)
 
     def __enter__(self) -> StdioTransport:
         self.start()
@@ -336,14 +388,26 @@ class StdioTransport:
         self.request("notifications/initialized", None, notify=True)
         return result
 
-    def list_tools(self) -> list[dict[str, Any]]:
-        response = self.request("tools/list", {})
+    def list_tools_page(
+        self, cursor: str | None = None
+    ) -> tuple[list[dict[str, Any]], str | None]:
+        """单页 ``tools/list``；返回 ``(工具列表, 下一页游标)``，口径与 HTTP 传输一致（L-02a）。"""
+        params: dict[str, Any] = {"cursor": cursor} if cursor else {}
+        response = self.request("tools/list", params)
         if response is None:  # pragma: no cover
             raise McpProtocolError("MCP 工具列表没有响应")
-        tools = extract_result(response).get("tools")
+        result = extract_result(response)
+        tools = result.get("tools")
         if not isinstance(tools, list):
             raise McpProtocolError("MCP 工具列表格式不对")
-        return [item for item in tools if isinstance(item, dict)]
+        raw_cursor = result.get("nextCursor")
+        next_cursor = str(raw_cursor) if raw_cursor else None
+        return [item for item in tools if isinstance(item, dict)], next_cursor
+
+    def list_tools(self) -> list[dict[str, Any]]:
+        """``tools/list`` 第一页；分页翻页循环在 registry（L-02a）。"""
+        tools, _ = self.list_tools_page()
+        return tools
 
     def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
         response = self.request("tools/call", {"name": name, "arguments": dict(arguments or {})})

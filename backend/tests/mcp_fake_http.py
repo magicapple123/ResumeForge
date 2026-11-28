@@ -53,6 +53,10 @@ class Recorder:
         self.version = DEFAULT_VERSION
         self.session_id = "sess-0001"
         self.tools: list[dict[str, Any]] = [dict(item) for item in DEFAULT_TOOLS]
+        #: 分页用：非空时 ``tools/list`` 按游标逐页回 ``tools_pages``；``cursor_loop`` 为真时
+        #: 每页都回同一个游标，用来验翻页上限（L-02a）。
+        self.tools_pages: list[list[dict[str, Any]]] = []
+        self.cursor_loop = False
         self.call_text = "对端返回的资料"
         self.requests: list[dict[str, Any]] = []
         self.headers: list[dict[str, str]] = []
@@ -119,6 +123,24 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(202, b"", "application/json", {})
             return
         if method == "tools/list":
+            params = payload.get("params") or {}
+            if recorder.cursor_loop:
+                self._respond(
+                    request_id,
+                    {"result": {"tools": [dict(recorder.tools[0])], "nextCursor": "again"}},
+                    recorder,
+                    {},
+                )
+                return
+            if recorder.tools_pages:
+                raw_cursor = params.get("cursor")
+                index = int(raw_cursor) if str(raw_cursor or "").isdigit() else 0
+                page = recorder.tools_pages[index] if index < len(recorder.tools_pages) else []
+                result: dict[str, Any] = {"tools": page}
+                if index + 1 < len(recorder.tools_pages):
+                    result["nextCursor"] = str(index + 1)
+                self._respond(request_id, {"result": result}, recorder, {})
+                return
             self._respond(request_id, {"result": {"tools": recorder.tools}}, recorder, {})
             return
         if method == "tools/call":
