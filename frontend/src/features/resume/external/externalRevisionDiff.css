@@ -25,7 +25,7 @@
 
 /* ── 历史版本列表（#19 分组 / 折叠 / 行操作）────────────────── */
 
-/* ── 当前版本卡（#7：独立卡片 + 左侧品牌强调条）───────────────── */
+/* ── 当前版本卡（#7：独立卡片，浅底区分）───────────────────────── */
 
 .rf-ext-current-card {
   display: flex;
@@ -35,7 +35,6 @@
   gap: 8px;
   padding: 10px 14px;
   border: 1px solid var(--rf-border);
-  border-left: 3px solid var(--rf-brand);
   border-radius: 10px;
   background: var(--rf-surface-alt);
 }
@@ -115,10 +114,9 @@
   background: var(--rf-fill-quaternary);
 }
 
-/* 展开态归属：父行淡品牌底 + 左侧品牌条，面板贴着它展开。 */
+/* 展开态归属：父行淡品牌底，面板贴着它展开。 */
 .rf-ext-revision-row.is-open {
   background: var(--rf-brand-tint);
-  box-shadow: inset 3px 0 0 var(--rf-brand);
 }
 
 .rf-ext-revision-time {
