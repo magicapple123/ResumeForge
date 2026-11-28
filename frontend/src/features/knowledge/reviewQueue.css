@@ -1,0 +1,145 @@
+/* L-16 复习队列抽屉：卡片列表 + 计数/进度条。选择器全部挂在本抽屉自定义类下，不外溢。 */
+
+/* antd cssinjs 晚于本地样式注入，单类选择器同权会被盖掉，需要祖先限定提权。 */
+.rf-review-queue .ant-drawer-body {
+  padding: 0 20px 20px;
+}
+
+.rf-review-queue-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 8px;
+}
+
+.rf-review-queue-count {
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+.rf-review-queue-processed {
+  font-size: 11.5px;
+  color: var(--rf-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rf-review-progress {
+  height: 3px;
+  background: var(--rf-fill-secondary);
+  border-radius: 2px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.rf-review-progress-fill {
+  height: 100%;
+  background: var(--rf-brand);
+  transition: width var(--rf-motion-duration) ease;
+}
+
+.rf-review-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rf-review-card {
+  background: var(--rf-surface);
+  border: 1px solid var(--rf-border);
+  border-radius: 12px;
+  padding: 13px 14px 10px;
+  transition:
+    border-color var(--rf-motion-duration) ease,
+    box-shadow var(--rf-motion-duration) ease;
+}
+
+.rf-review-card:hover {
+  border-color: var(--rf-border-strong);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--rf-text-body) 10%, transparent);
+}
+
+.rf-review-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rf-review-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rf-text-body);
+  overflow-wrap: anywhere;
+}
+
+.rf-review-card-category {
+  font-size: 11px;
+  color: var(--rf-text-tertiary);
+  white-space: nowrap;
+}
+
+.rf-review-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.rf-review-chip {
+  font-size: 11px;
+  background: var(--rf-surface-alt);
+  border: 1px solid var(--rf-border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: var(--rf-text-secondary);
+}
+
+.rf-review-card-time {
+  font-size: 11px;
+  color: var(--rf-text-tertiary);
+}
+
+.rf-review-card-summary-wrap {
+  margin-top: 6px;
+}
+
+.rf-review-card-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--rf-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.rf-review-card-summary.is-expanded {
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.rf-review-toggle {
+  height: auto;
+  margin-top: 2px;
+  padding: 0;
+  font-size: 11.5px;
+  color: var(--rf-info);
+}
+
+.rf-review-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.rf-review-card-actions .ant-btn {
+  height: 30px;
+}
+
+.rf-review-rewrite {
+  color: var(--rf-brand);
+}
