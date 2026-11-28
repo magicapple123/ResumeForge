@@ -179,20 +179,21 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
   });
 
   const columns: TableColumnsType<ResumeGroup> = [
+    /**
+     * 收藏列（#15 / #17）：组行代表"这一组最新那一版"，与副行「最新版本 {标题}」说的是同一份，
+     * 所以星标也打在 `group.latest` 上；展开后每个版本各有自己的星星（同一列、同一竖线）。
+     *
+     * 它排在身份列之前（#17）：与岗位广场、平铺表一致，第一列就是收藏。它不参与排序
+     * （`sorter` 缺省）：排序是组级的，按"有没有收藏"排队会把组打散成
+     * "收藏过的版本最近更新"这种说不清的次序。
+     */
+    buildFavoriteColumn<ResumeGroup>((group) => group.latest),
     {
       title: t("resumesPage.list.column.titleJob"),
       key: "identity",
       ...sortProps("identity", "resumesPage.list.sort.identity"),
       render: (_, group) => groupIdentity(group, args),
     },
-    /**
-     * 收藏列（#15）：组行代表"这一组最新那一版"，与副行「最新版本 {标题}」说的是同一份，
-     * 所以星标也打在 `group.latest` 上；展开后每个版本各有自己的星星（同一列、同一竖线）。
-     *
-     * 它不参与排序（`sorter` 缺省）：排序是组级的，按"有没有收藏"排队会把组打散成
-     * "收藏过的版本最近更新"这种说不清的次序。
-     */
-    buildFavoriteColumn<ResumeGroup>((group) => group.latest),
     {
       title: t("resumes.list.column.lastUpdated"),
       key: "updated",

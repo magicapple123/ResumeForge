@@ -214,12 +214,19 @@ describe("ExternalResumeFileTable · 收藏与备注（T28）", () => {
 
   it("点星标上报「切换收藏」，写作与刷新留在面板", () => {
     const onToggleFavorite = vi.fn();
-    renderTable(table({ onToggleFavorite }));
+    const { container } = renderTable(table({ onToggleFavorite }));
 
     fireEvent.click(star(t("resumes.list.favoriteAdd")));
 
     expect(onToggleFavorite).toHaveBeenCalledTimes(1);
     expect(onToggleFavorite.mock.calls[0][0].id).toBe(1);
+    // #17：收藏列是第一列——表头第一格是「收藏」，星标落在该行第 1 个 td。
+    const headers = [...container.querySelectorAll<HTMLTableCellElement>("thead th")];
+    expect(headers[0]?.textContent).toContain(t("resumes.list.column.favorite"));
+    const button = screen.getByRole("button", { name: t("resumes.list.favoriteAdd") });
+    const cell = button.closest("td");
+    const dataRow = container.querySelector(".ant-table-tbody tr.ant-table-row");
+    expect(cell).toBe(dataRow?.querySelector("td:first-child"));
   });
 
   it("已收藏的行：星标的无障碍名是「取消收藏」，且 aria-pressed 为真", () => {

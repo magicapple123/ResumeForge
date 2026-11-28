@@ -75,6 +75,9 @@ export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, 
    *
    * 多选态要给父表的勾选列让出一格：那一格只放一个空占位，作用是让后面四格的左缘与
    * 父表的同名四列对齐（详见 `GROUP_SELECTION_COLUMN_WIDTH` 的说明）。
+   *
+   * #17 起收藏格排第一：多选态顺序是 `[gutter][favorite][leading][time][delivery][actions]`，
+   * 与父表「勾选列 → 收藏 → 身份 → …」逐列对齐。
    */
   const gridColumns = selecting
     ? `${GROUP_SELECTION_COLUMN_WIDTH}px ${versionGridColumns(narrow)}`
@@ -82,6 +85,8 @@ export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, 
   const rowStyle = {
     gridTemplateColumns: gridColumns,
     "--rf-group-version-index": `${GROUP_COLUMN_WIDTHS.versionIndex}px`,
+    "--rf-group-favorite-width": `${GROUP_COLUMN_WIDTHS.favorite}px`,
+    "--rf-group-version-guide-offset": `${selecting ? GROUP_SELECTION_COLUMN_WIDTH : 0}px`,
   } as CSSProperties;
 
   return (
@@ -102,7 +107,12 @@ export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, 
             <div className="resume-version-row" role="listitem" style={rowStyle}>
               {/* 父表勾选列的占位（只在多选态出现）：让后面四格与父表同名四列对齐。 */}
               {selecting ? <span className="resume-version-gutter" aria-hidden="true" /> : null}
-              {/* 首格 = 父表的身份列：里面是「勾选框 + 第 N 版」+ 标题。 */}
+              {/* 收藏格（#15/#17）：排第一，与父表收藏列同宽同序（48px），
+                  星标因此与组行落在同一条竖线。 */}
+              <div className="resume-version-favorite">
+                <FavoriteCell record={record} />
+              </div>
+              {/* 身份格 = 父表的「岗位/简历」列：里面是「勾选框 + 第 N 版」+ 标题。 */}
               <div className="resume-version-leading">
                 {selecting ? (
                   <Checkbox
@@ -137,10 +147,6 @@ export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, 
                     </Typography.Text>
                   )}
                 </div>
-              </div>
-              {/* 收藏格（#15）：与父表收藏列同宽同序（48px），星标因此与组行落在同一条竖线。 */}
-              <div className="resume-version-favorite">
-                <FavoriteCell record={record} />
               </div>
               <Typography.Text type="secondary" className="resume-version-time rf-group-num">
                 {formatDateTime(record.updated_at ?? record.created_at)}

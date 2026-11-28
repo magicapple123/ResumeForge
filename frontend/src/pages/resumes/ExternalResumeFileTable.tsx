@@ -6,7 +6,8 @@
  * 类型只能靠文件名后缀猜，状态（有没有提取到文字）排在中间，岗位与时间没有列、无法
  * 纵向对齐比较。现在按**文件行**重排：
  *
- * - 第一列「文件」：类型徽标（`fileKindOf`，接口本来就返回 `mime`）+ 文件名，
+ * - 第一列「收藏」：与简历中心同一颗星、同一 48px 列宽、同一零内边距（#17）；第二列
+ *   「文件」：类型徽标（`fileKindOf`，接口本来就返回 `mime`）+ 文件名，
  *   副行**状态排第一**——「已提取 N 字」/「未提取到文字 · 扫描件或图片型 PDF」（警示色）；
  * - 岗位、上传时间各自成列：时间右对齐 + 等宽数字，没有关联岗位显示「—」；
  * - 岗位列可点（#4）：`Tag` 套 `Button type="link"`，跳 `/jobs?job_id=N`；
@@ -57,6 +58,8 @@ import { useLocale } from "../../i18n/i18nContext";
 import { mqMax } from "../../theme/breakpoints";
 import { formatDateTime } from "../../utils/format";
 import { buildPrimaryActions, buildRowMenu, jobCell } from "./externalResumeRowActions";
+import { FAVORITE_COLUMN_WIDTH } from "./resumeFavoriteColumn";
+import ResumeFavoriteButton from "./ResumeFavoriteButton";
 import "./externalResumeFiles.css";
 
 /** 当前排序：字段 + 方向 + "用户是否显式点过列头"。 */
@@ -230,6 +233,9 @@ export default function ExternalResumeFileTable({
 
   // 窄档（#34）：「最近更新」列收掉，避免表格在窄视口被压成竖条；宽屏照旧并列两列时间。
   const narrow = useMediaQuery(mqMax("narrow"));
+  // 数值 x 让 antd 走 `table-layout: fixed`：六列宽度按上面的常量精确分配，文件名的
+  // min-content 不会把「操作」列顶出可视区；窄档少一列，横向滚动宽度同步减 160。
+  const tableWidth = narrow ? 816 : 976;
 
   /** rowKey → record：行渲染 O(1) 取值，避免对 items 逐条 find（O(n²)）。 */
   const itemsByRowKey = useMemo(() => {
@@ -281,25 +287,40 @@ export default function ExternalResumeFileTable({
 
   const columns: TableColumnsType<ExternalResumeItem> = [
     {
-      title: t("resumesPage.external.column.file"),
-      key: "file",
-      sorter: true,
-      sortOrder: sortOrderFor("file", sortState),
-      sortDirections: sortDirectionsFor("file"),
+      // 收藏列（#17）：与简历中心同一列宽、同一零内边距，星标落在同一条竖线的前面。
+      title: t("resumes.list.column.favorite"),
+      key: "favorite",
+      width: FAVORITE_COLUMN_WIDTH,
+      align: "center",
+      className: "rf-favorite-cell",
+      onHeaderCell: () => ({ className: "rf-favorite-cell" }),
       render: (_, item) => (
-        <ExternalResumeFileCell
-          item={item}
-          onOpen={openByContent}
-          onToggleFavorite={onToggleFavorite}
-          pending={favoritePendingId === item.id}
+        <ResumeFavoriteButton
+          favorite={Boolean(item.favorite)}
+          loading={favoritePendingId === item.id}
           disabled={favoritePendingId != null || batch.selecting}
+          onToggle={() => onToggleFavorite(item)}
         />
       ),
     },
     {
+      title: t("resumesPage.external.column.file"),
+      key: "file",
+      // #17 六列合计必须回到容器宽度：收藏 48 + 文件 240 + 岗位 168 + 两列时间 160×2
+      // + 操作 200 = 976，恰好是 1280 档内容区宽度。文件名超出时走本格既有省略号。
+      width: 240,
+      ellipsis: true,
+      sorter: true,
+      sortOrder: sortOrderFor("file", sortState),
+      sortDirections: sortDirectionsFor("file"),
+      render: (_, item) => <ExternalResumeFileCell item={item} onOpen={openByContent} />,
+    },
+    {
       title: t("resumesPage.external.column.job"),
       key: "job",
-      width: 200,
+      // #17 新增 48px 收藏列后，岗位列 200→168、两列时间 168→160，文件列固定 240、
+      // 操作列 220→200，六列合计 976px，1280 档仍能看见「操作」。
+      width: 168,
       ellipsis: true,
       sorter: true,
       sortOrder: sortOrderFor("job", sortState),
@@ -310,7 +331,7 @@ export default function ExternalResumeFileTable({
       title: t("resumesPage.external.column.created"),
       key: "created",
       dataIndex: "created_at",
-      width: 168,
+      width: 160,
       align: "right",
       sorter: true,
       sortOrder: sortOrderFor("created", sortState),
@@ -325,7 +346,7 @@ export default function ExternalResumeFileTable({
       title: t("resumesPage.external.column.updated"),
       key: "updated",
       dataIndex: "updated_at",
-      width: 168,
+      width: 160,
       align: "right",
       sorter: true,
       sortOrder: sortOrderFor("updated", sortState),
@@ -336,7 +357,7 @@ export default function ExternalResumeFileTable({
     {
       title: t("resumesPage.external.column.actions"),
       key: "actions",
-      width: 220,
+      width: 200,
       align: "right",
       render: (_, item) => (
         // 「⋯」= 菜单里除已平铺的主操作之外的部分；选择模式下整列禁用，
@@ -364,7 +385,7 @@ export default function ExternalResumeFileTable({
         size="middle"
         columns={visibleColumns}
         // 窄视口不压列：内容超出时整表横向滚动（#34），不缩字号、不挤断文件名。
-        scroll={{ x: "max-content" }}
+        scroll={{ x: tableWidth }}
         dataSource={items}
         loading={loading}
         pagination={false}

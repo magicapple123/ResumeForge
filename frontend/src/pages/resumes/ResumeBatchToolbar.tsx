@@ -60,7 +60,7 @@ export default function ResumeBatchToolbar({
 
   if (!selecting) {
     return (
-      <div ref={wrapRef} style={{ marginTop: 16, marginBottom: 12 }}>
+      <div ref={wrapRef} className="resume-batch-slot" style={{ marginTop: 16, marginBottom: 12 }}>
         <Space size={12} wrap>
           <Typography.Text type="secondary">{t("resumesPage.batch.idleHint")}</Typography.Text>
           <Button onClick={onEnter}>{t("resumesPage.batch.enter")}</Button>
@@ -72,7 +72,7 @@ export default function ResumeBatchToolbar({
   const busy = exporting;
   return (
     // 外层留出上间距：提示条与操作条此前贴在一起，读起来像同一块内容。
-    <div ref={wrapRef} style={{ marginTop: 16 }}>
+    <div ref={wrapRef} className="resume-batch-slot" style={{ marginTop: 16 }}>
       <BatchActionBar
         count={count}
         countKey="resumesPage.batch.selected"

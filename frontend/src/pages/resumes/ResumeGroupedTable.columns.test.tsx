@@ -209,19 +209,19 @@ describe("ResumeGroupedTable 列定义稳定性（#05）", () => {
     expect(container.querySelectorAll("tbody tr[data-row-key]").length).toBeGreaterThan(0);
   });
 
-  it("多选只在最左插一列；数据列顺序不变（收藏仍在身份列之后）", () => {
+  it("多选只在最左插一列；数据列顺序不变（收藏是第一列、身份列第二）", () => {
     const { container, rerender } = render(<Harness />);
     const headers = () => [...container.querySelectorAll<HTMLElement>(".ant-table-thead th")];
     const idleHeaders = headers();
-    expect(idleHeaders[0]?.textContent).toContain(t("resumesPage.list.column.titleJob"));
-    expect(idleHeaders[1]?.textContent).toContain(t("resumes.list.column.favorite"));
+    expect(idleHeaders[0]?.textContent).toContain(t("resumes.list.column.favorite"));
+    expect(idleHeaders[1]?.textContent).toContain(t("resumesPage.list.column.titleJob"));
 
     // 切多选：antd 在**最左**插一列勾选框，原有数据列整体右移 40px（已知代价）。
-    // 收藏列在数据列里的位置不变（仍是身份列之后），否则横向对照会整体错位。
+    // 收藏列在数据列里的位置不变（仍是第一列），否则横向对照会整体错位。
     rerender(<Harness selecting />);
     const selectingHeaders = headers();
     expect(selectingHeaders.length).toBe(idleHeaders.length + 1);
-    expect(selectingHeaders[1]?.textContent).toContain(t("resumesPage.list.column.titleJob"));
-    expect(selectingHeaders[2]?.textContent).toContain(t("resumes.list.column.favorite"));
+    expect(selectingHeaders[1]?.textContent).toContain(t("resumes.list.column.favorite"));
+    expect(selectingHeaders[2]?.textContent).toContain(t("resumesPage.list.column.titleJob"));
   });
 });
