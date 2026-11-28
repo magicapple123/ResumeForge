@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 外部简历列表的「文件」单元格（T09 起的三段结构 + T28 的收藏与备注）。
+ * 外部简历列表的「文件」单元格（T09 起的三段结构；#17 起收藏移出本格）。
  *
  * 从 `pages/resumes/ExternalResumeFileTable.tsx` 抽出来，两个原因：
  *
- * 1. **500 行硬预算**：表格已经 460+ 行，加"收藏星标 + 备注行"必然超标；
- * 2. **T28 的新东西集中在一处**：收藏与备注都是"这一行的标记"，不是表格结构的一部分。
+ * 1. **500 行硬预算**：表格已经 460+ 行，加"备注行"必然超标；
+ * 2. **备注是"这一行的标记"**，不是表格结构的一部分。
  *
  * 结构（从上到下，空的段不占位）：
  *
@@ -13,15 +13,13 @@
  * 2. 提取状态副行：「已提取 N 字」/「未提取到文字 · 扫描件或图片型 PDF」（警示色）；
  * 3. **备注**（T28）：有备注才渲染——空备注不留空行（验收项 2）。
  *
- * 收藏星标放在文件名右侧（T28）：列表行与详情都能切，且**就地**显示状态（实心 = 已
- * 收藏），不需要打开菜单才知道。写作入口在面板（`onToggleFavorite`），本组件只报事件。
+ * 收藏星标（#17）已移到表格第一列，不再内联在文件名右侧：三张表统一"星标第一列"。
  */
 import { Button, Tag, Typography } from "antd";
 import type { ExternalResumeItem } from "../../api/externalResumes";
 import { userFileRawUrl } from "../../api/userFiles";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import ResumeFavoriteButton from "../../pages/resumes/ResumeFavoriteButton";
 import { fileKindBadge, fileKindOf } from "../../utils/fileKind";
 import "./externalResumeActions.css";
 
@@ -29,28 +27,15 @@ interface Props {
   item: ExternalResumeItem;
   /** 打开详情（面板决定落到哪个页签：有文字看文本、没文字看原件）。 */
   onOpen: (item: ExternalResumeItem) => void;
-  /** 切换收藏；写作在面板（它知道怎么刷新列表）。 */
-  onToggleFavorite: (item: ExternalResumeItem) => void;
-  /** 这一条的收藏请求在飞（按钮转圈）。 */
-  pending?: boolean;
-  /** 有别的收藏请求在飞，或处于批量选择态：本按钮一并禁用。 */
-  disabled?: boolean;
 }
 
-export function ExternalResumeFileCell({
-  item,
-  onOpen,
-  onToggleFavorite,
-  pending = false,
-  disabled = false,
-}: Props) {
+export function ExternalResumeFileCell({ item, onOpen }: Props) {
   // 模块级 t() 用法必须订阅语言变化，否则切语言时这一格不重画（见 localeSubscription 用例）。
   useLocale();
   const kind = fileKindOf(item.mime, item.name);
   // 已知类型给格式名（PDF / DOCX…，中英文一致）；只有不认识的类型才需要翻译。
   const badge = fileKindBadge(kind) ?? t("resumesPage.external.kindOther");
-  // 收藏 / 备注是后加的字段（见 `ExternalResumeItem` 的注释），读侧统一归一。
-  const favorite = Boolean(item.favorite);
+  // 备注是后加的字段（见 `ExternalResumeItem` 的注释），读侧统一归一。
   const note = item.note ?? "";
 
   return (
@@ -75,12 +60,6 @@ export function ExternalResumeFileCell({
         >
           {item.name}
         </Button>
-        <ResumeFavoriteButton
-          favorite={favorite}
-          loading={pending}
-          disabled={disabled}
-          onToggle={() => onToggleFavorite(item)}
-        />
       </div>
       {item.has_text ? (
         <Typography.Text type="secondary" className="external-resume-status">

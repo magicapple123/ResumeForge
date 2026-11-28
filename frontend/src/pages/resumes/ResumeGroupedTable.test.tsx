@@ -286,16 +286,22 @@ describe("ResumeGroupedTable 列宽声明", () => {
     const widths = [...table.querySelectorAll<HTMLTableColElement>("colgroup col")].map(
       (col) => col.style.width,
     );
-    // R1 第五条：44px 的展开列已去掉（箭头挪进身份格），首列就是身份列。
-    // 它留一格空槽会在表头形成 40px 白带，而 `fixed` 布局又必须由它独占剩余空间。
-    // #15：收藏列（48px）紧跟身份列，组行与版本行共用同一个宽度常量。
+    // R1 第五条：44px 的展开列已去掉（箭头挪进身份格）。
+    // #17：收藏列（48px）排第一，身份列（不写宽度）第二、吃剩余空间。
     expect(widths).toEqual([
-      "",
       `${GROUP_COLUMN_WIDTHS.favorite}px`,
+      "",
       `${GROUP_COLUMN_WIDTHS.updated}px`,
       `${GROUP_COLUMN_WIDTHS.delivery}px`,
       `${GROUP_COLUMN_WIDTHS.actions}px`,
     ]);
+  });
+
+  it("表头第一格是「收藏」，排序入口整体右移一格", () => {
+    const { container } = renderTable();
+    const headers = [...container.querySelectorAll<HTMLTableCellElement>("thead th")];
+    expect(headers[0]?.textContent).toContain(t("resumes.list.column.favorite"));
+    expect(headers[1]?.textContent).toContain(t("resumesPage.list.column.titleJob"));
   });
 });
 
@@ -429,12 +435,14 @@ function expectVersionTracksMatchTable(container: HTMLElement): void {
   if (!versionRow) throw new Error("expanded group must render version rows");
   const tracks = splitTracks(versionRow.style.gridTemplateColumns || "");
 
-  // R1 第五条之后父表没有独立的展开列：第 1 列就是身份列（不写宽度、吃剩余空间），
-  // 版本行的第 1 个跟踪列与它一一对应。
-  expect(tracks[0]).toMatch(/^minmax\(0(px)?,1fr\)$/);
-  expect(columnWidths[0]).toBe("");
+  // #17 之后父表第一列是收藏（48px），第二列才是身份列（不写宽度、吃剩余空间），
+  // 版本行的前两个跟踪列与它们一一对应。
+  expect(tracks[0]).toBe(`${GROUP_COLUMN_WIDTHS.favorite}px`);
+  expect(tracks[1]).toMatch(/^minmax\(0(px)?,1fr\)$/);
+  expect(columnWidths[0]).toBe(`${GROUP_COLUMN_WIDTHS.favorite}px`);
+  expect(columnWidths[1]).toBe("");
   // 尾随列同宽同序（窄档投递列在两边一起消失，所以按父表实际列数比，不写死 3/4）。
-  expect(tracks.slice(1)).toEqual(columnWidths.slice(1));
+  expect(tracks.slice(2)).toEqual(columnWidths.slice(2));
   expect(tracks).toHaveLength(columnWidths.length);
   // 格子数必须等于跟踪列数：多一个格子会落到隐式跟踪列上，右侧整体左移。
   expect(versionRow.children.length).toBe(tracks.length);
@@ -442,7 +450,7 @@ function expectVersionTracksMatchTable(container: HTMLElement): void {
 
 /** 版本行里每一格的语义标记（按 DOM 顺序），用于核对"格子顺序 == 跟踪列顺序"。 */
 function versionCellMarkers(versionRow: HTMLElement): string[] {
-  const names = ["leading", "favorite", "time", "delivery", "actions"];
+  const names = ["favorite", "leading", "time", "delivery", "actions"];
   return [...versionRow.children].map((child) => {
     const hit = names.find((name) => child.classList.contains(`resume-version-${name}`));
     return hit ?? "unknown";
@@ -457,8 +465,8 @@ describe("ResumeGroupedTable 版本行与组行逐列对齐", () => {
     const versionRow = container.querySelector<HTMLElement>(".resume-version-row");
     if (!versionRow) throw new Error("expanded group must render version rows");
     expect(versionCellMarkers(versionRow)).toEqual([
-      "leading",
       "favorite",
+      "leading",
       "time",
       "delivery",
       "actions",

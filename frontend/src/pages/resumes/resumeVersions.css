@@ -16,7 +16,7 @@
   padding: 0 0 6px;
 }
 
-/* 列宽由 `versionGridColumns()` 给出（首格 = 父表的身份列，其余四列与父表同宽）。
+/* 列宽由 `versionGridColumns()` 给出（收藏列在前，身份列吃剩余空间，其余三列与父表同宽）。
    这里**没有** `column-gap`：父表列宽是 border-box 宽度，再插间距会把尾随列整体
    左移（5 个 12px = 60px），而列与列之间的呼吸已由每格的内边距提供。 */
 .resume-version-row {
@@ -34,19 +34,23 @@
 }
 
 /* 左侧一条 1px 竖向引导线贯穿整组，标明"这些是同一岗位的版本"。
-   与「第 N 版」文字左缘留 9px：首格内边距 12px + 缩进 26px = 38px，减 9px 得 29px。 */
+   收藏列在身份列之前（#17），所以引导线要越过 48px 收藏列；多选态还要再让过 40px 勾选列。
+   与「第 N 版」文字左缘留 9px：身份格内边距 12px + 缩进 26px = 38px，减 9px 得 29px。 */
 .resume-version-row::before {
   content: "";
   position: absolute;
-  left: calc(var(--rf-group-cell-pad-x, 8px) + 17px);
+  left: calc(
+    var(--rf-group-cell-pad-x, 8px) + var(--rf-group-version-guide-offset, 0px) +
+      var(--rf-group-favorite-width, 48px) + 17px
+  );
   top: 0;
   bottom: 0;
   width: 1px;
   background: var(--rf-fill-tertiary);
 }
 
-/* 首格 = 父表的身份列。比组行的岗位名再进 26px（= 组行那个 20px 展开按钮 + 6px gap）：
-   版本是组的子项，这个缩进是层级，不是对齐误差（它整块都在首格里，不影响右侧三列的竖线）。 */
+/* 身份格 = 父表的「岗位/简历」列。比组行的岗位名再进 26px（= 组行那个 20px 展开按钮 + 6px gap）：
+   版本是组的子项，这个缩进是层级，不是对齐误差（它整块都在身份格里，不影响右侧三列的竖线）。 */
 .resume-version-leading {
   display: flex;
   align-items: center;

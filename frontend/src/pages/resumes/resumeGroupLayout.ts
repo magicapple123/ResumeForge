@@ -89,9 +89,10 @@ export const GROUP_COLUMN_WIDTHS = {
 /**
  * 版本行栅格的列宽串（`grid-template-columns`）。
  *
- * 与父表**同一套列**：首格 `minmax(0,1fr)` 吃掉「展开列 + 身份列」，其余列照抄
- * `GROUP_COLUMN_WIDTHS`；没有 `column-gap`，横向呼吸由每格的 `--rf-group-cell-pad-x`
- * 提供（详见文件头）。所以这里返回的跟踪列数量永远比父表少 1（父表的展开列被首格吸收）。
+ * 与父表**同一套列**：首格 `minmax(0,1fr)` 吃掉身份列，收藏列排在它前面（#17），
+ * 其余列照抄 `GROUP_COLUMN_WIDTHS`；没有 `column-gap`，横向呼吸由每格的
+ * `--rf-group-cell-pad-x` 提供（详见文件头）。父表没有独立的展开列（箭头在身份格内），
+ * 所以这里的跟踪列数量与父表相同。
  *
  * 窄档父表**不下发**投递列（见 `resumeGroupedColumns.tsx`），这里也必须跟着少一列：
  * 留一个 `0px` 的空跟踪列虽然在父表里"看不见"，但它仍然会跟着后面的列一起参与排布，
@@ -101,10 +102,10 @@ export function versionGridColumns(narrow: boolean): string {
   const updated = narrow ? GROUP_COLUMN_WIDTHS.updatedNarrow : GROUP_COLUMN_WIDTHS.updated;
   // `minmax(0,1fr)` 不写空格，方便用例按空格切分核对（CSS 不要求空格）。
   const leading = "minmax(0,1fr)";
-  // 收藏列（#15）在组行与版本行都跟在身份列后面，所以它是首格之后的第一个固定跟踪列。
+  // 收藏列（#17）排第一，与父表第一列、岗位广场和平铺表一致。
   const favorite = GROUP_COLUMN_WIDTHS.favorite;
   if (narrow) {
-    return `${leading} ${favorite}px ${updated}px ${GROUP_COLUMN_WIDTHS.actions}px`;
+    return `${favorite}px ${leading} ${updated}px ${GROUP_COLUMN_WIDTHS.actions}px`;
   }
-  return `${leading} ${favorite}px ${updated}px ${GROUP_COLUMN_WIDTHS.delivery}px ${GROUP_COLUMN_WIDTHS.actions}px`;
+  return `${favorite}px ${leading} ${updated}px ${GROUP_COLUMN_WIDTHS.delivery}px ${GROUP_COLUMN_WIDTHS.actions}px`;
 }

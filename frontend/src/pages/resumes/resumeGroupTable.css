@@ -15,6 +15,12 @@
  * 版本行每一格的 `padding-inline`（`resumeVersions.css`）读的是同一个 `--rf-group-cell-pad-x`。
  * 列宽常量随之内边距同步 +8（`resumeGroupLayout.ts`），内容盒宽度保持不变。
  */
+/* 批量栏常驻槽位（#6）：高度钉成 40px，空闲/选择两态切换时表格不会上下抽动。
+   #17 保留这个类名，截图脚本与旧度量仍按它取槽高。 */
+.resume-batch-slot {
+  min-height: 40px;
+}
+
 .resume-group-table {
   --rf-group-cell-pad-x: 12px;
   /* 展开/收起过渡时长：`ResumeGroupedTable.tsx` 的 EXPAND_DURATION_MS 与它同值，
