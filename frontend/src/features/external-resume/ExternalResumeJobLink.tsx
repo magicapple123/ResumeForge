@@ -123,7 +123,7 @@ export function ExternalResumeJobLink({
         onOpenChange={handleOpenChange}
         trigger="click"
         placement="bottomLeft"
-        styles={{ root: { width: 320 } }}
+        styles={{ root: { width: 320, maxWidth: "calc(100vw - 24px)" } }}
         content={
           <div className="rf-ext-job-pop">
             <Typography.Text strong>
@@ -152,16 +152,16 @@ export function ExternalResumeJobLink({
                 </Typography.Text>
               ) : (
                 jobSelect.options.map((option) => (
-                  <Button
+                  <button
                     key={option.value}
-                    type="text"
-                    block
+                    type="button"
                     disabled={busy}
                     className="rf-ext-job-option"
+                    title={option.label}
                     onClick={() => linkJob(option.value)}
                   >
                     {option.label}
-                  </Button>
+                  </button>
                 ))
               )}
             </div>

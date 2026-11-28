@@ -73,14 +73,53 @@
   margin-top: 8px;
 }
 
-/* 候选列表限高滚动；按钮整行可点，文字左对齐。 */
+/* 候选列表限高滚动；纵向滚动不连带出横向滚动条，长标题换行后不被裁。 */
 .rf-ext-job-options {
   display: flex;
   flex-direction: column;
   max-height: 240px;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-inline-end: 2px;
 }
 
+/* 候选行是原生 button（antd `Button type="text" block` 是 flex 居中 + nowrap，
+   左对齐与换行都压不住）：整行可点，文字左对齐，长标题自然折行。 */
 .rf-ext-job-option {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-text-body);
+  font: inherit;
+  line-height: 1.45;
   text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.rf-ext-job-option:hover:not(:disabled) {
+  background: var(--rf-fill-tertiary);
+}
+
+.rf-ext-job-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.rf-ext-job-option:focus-visible {
+  box-shadow: 0 0 0 2px var(--rf-focus-ring);
+}
+
+/* 底部「去岗位广场」链接不被 flex 列拉满，与候选行同左边距。 */
+.rf-ext-job-pop > .ant-btn-link,
+.rf-ext-suggest-job > .ant-btn-link {
+  align-self: flex-start;
+  padding-inline: 0;
+  height: auto;
 }
