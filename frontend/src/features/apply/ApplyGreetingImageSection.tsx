@@ -35,7 +35,7 @@ export default function ApplyGreetingImageSection() {
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后这一块停在旧文案。
   useLocale();
   const { message } = App.useApp();
-  const { data, loading, error } = useApi<ApplyGreetingImage>(getApplyGreetingImage, []);
+  const { data, loading, error, setData } = useApi<ApplyGreetingImage>(getApplyGreetingImage, []);
   const [enabled, setEnabled] = useState(false);
   const [imageId, setImageId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -62,6 +62,9 @@ export default function ApplyGreetingImageSection() {
     setSaving(true);
     try {
       const saved = await saveApplyGreetingImage({ enabled, image_id: imageId });
+      // 回包同时灌进 `data` 与镜像：否则下一轮渲染 `data !== source` 重新成立，
+      // 旧 GET 值把开关与默认图回灌（#L-08）。
+      setData(saved);
       setSource(saved);
       setEnabled(saved.enabled);
       setImageId(saved.image_id);
@@ -124,7 +127,12 @@ export default function ApplyGreetingImageSection() {
       )}
 
       <div>
-        <Button type="primary" loading={saving} onClick={() => void save()}>
+        <Button
+          type="primary"
+          loading={saving}
+          data-testid="greeting-image-save"
+          onClick={() => void save()}
+        >
           {t("applySettings.image.save")}
         </Button>
       </div>
