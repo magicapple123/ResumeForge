@@ -72,16 +72,16 @@ export function ExternalSuggestionLinkJob({
               </Typography.Text>
             ) : (
               jobSelect.options.map((option) => (
-                <Button
+                <button
                   key={option.value}
-                  type="text"
-                  block
+                  type="button"
                   disabled={busy}
                   className="rf-ext-job-option"
+                  title={option.label}
                   onClick={() => pick(option.value)}
                 >
                   {option.label}
-                </Button>
+                </button>
               ))
             )}
           </div>
