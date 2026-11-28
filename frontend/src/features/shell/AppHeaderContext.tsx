@@ -24,7 +24,7 @@ import {
   PlusOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { App, Avatar, Dropdown, Skeleton, Tooltip } from "antd";
+import { App, Avatar, Dropdown, Popover, Skeleton, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -40,6 +40,9 @@ import { datasetDisplayName } from "../../utils/displayNames";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import DatasetCreateModal from "../settings/DatasetCreateModal";
+import ProfileHoverCard from "./ProfileHoverCard";
+import { prefetchHeaderVitals } from "./headerVitals";
+import { useNarrowViewport } from "./useNarrowViewport";
 
 /** 下拉菜单里「新建数据集…」的 key：与数据集 id 不可能冲突。 */
 /** 数据集下拉的最小宽度（px）：名字短时也要能读清条目，见 onOpenChange 的注释。 */
@@ -92,6 +95,26 @@ export default function AppHeaderContext({ beforeAvatar }: Props = {}) {
   const datasetChipRef = useRef<HTMLButtonElement | null>(null);
   const [createName, setCreateName] = useState("");
   const [creating, setCreating] = useState(false);
+  // 悬停信息卡的开关（台账 §35）：卡片内容由 `ProfileHoverCard` 渲染，开关、Esc 与
+  // "跳转前先关掉"都在本组件收口——避免卡片自己持有状态后与 `navigate` 抢点击。
+  const [cardOpen, setCardOpen] = useState(false);
+  // 窄屏不启用悬停卡（触屏没有 hover）。判定抽在 useNarrowViewport 里，见那个文件的说明。
+  const narrowViewport = useNarrowViewport();
+
+  // 卡片数据在挂载后空闲时预取一次（见 headerVitals.ts）：悬停那一刻只读缓存，
+  // "鼠标反复扫过头像"不会变成一串请求。
+  useEffect(() => prefetchHeaderVitals(), []);
+
+  // Esc 关闭卡片。焦点可能在触发按钮上（Tab 到达），也可能已经在卡片里的某个入口，
+  // 所以监听挂在 document 上；只在打开期间挂，关掉立刻摘掉。
+  useEffect(() => {
+    if (!cardOpen) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") setCardOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [cardOpen]);
 
   // 卸载时取消待执行的整页重载（见 reloadTimerRef 的说明）。
   useEffect(
@@ -275,6 +298,38 @@ export default function AppHeaderContext({ beforeAvatar }: Props = {}) {
   const photo = (profile?.photo || "").trim();
   const initial = displayName ? Array.from(displayName)[0] : "";
 
+  // 触发元素单独取出来：窄屏与宽屏共用同一颗按钮，只是宽屏时被 Popover 包住。
+  // Popover 是 cloneElement，不额外插一层 DOM——`.app-user-avatar-button` 仍然紧邻插槽
+  // （既有用例断言的就是这个顺序，见 AppHeaderContext.test.tsx）。
+  const avatarButton = (
+    <button
+      type="button"
+      className="app-user-avatar-button"
+      onClick={() => {
+        // 点击的含义是"进我的资料"：先把卡片关掉，否则跳转后它还悬在页头上。
+        setCardOpen(false);
+        navigate("/profile");
+      }}
+      aria-label={t("appHeader.avatar.openProfile")}
+    >
+      <Avatar
+        size={36}
+        src={photo || undefined}
+        // AntD 的 Avatar 在有 icon 时会**忽略** children，所以"姓名首字"和"兜底图标"
+        // 只能二选一：有名字就用首字（更像头像），没名字才用图标。
+        icon={!photo && !initial ? <UserOutlined /> : undefined}
+        className="app-user-avatar"
+        alt={
+          displayName
+            ? t("appHeader.avatar.altWithName", { name: displayName })
+            : t("appHeader.avatar.altFallback")
+        }
+      >
+        {!photo && initial ? initial : undefined}
+      </Avatar>
+    </button>
+  );
+
   return (
     <div className="app-header-context">
       {!ready ? (
@@ -354,28 +409,43 @@ export default function AppHeaderContext({ beforeAvatar }: Props = {}) {
           {/* 「我的空间」在数据集与头像之间：先说明"在哪份数据里"，再给出同一份身份下的
               私有入口，最后是头像本身。顺序写在 DOM 里（见文件头注释）。 */}
           {beforeAvatar}
-          <button
-            type="button"
-            className="app-user-avatar-button"
-            onClick={() => navigate("/profile")}
-            aria-label={t("appHeader.avatar.openProfile")}
-          >
-            <Avatar
-              size={36}
-              src={photo || undefined}
-              // AntD 的 Avatar 在有 icon 时会**忽略** children，所以"姓名首字"和"兜底图标"
-              // 只能二选一：有名字就用首字（更像头像），没名字才用图标。
-              icon={!photo && !initial ? <UserOutlined /> : undefined}
-              className="app-user-avatar"
-              alt={
-                displayName
-                  ? t("appHeader.avatar.altWithName", { name: displayName })
-                  : t("appHeader.avatar.altFallback")
+          {narrowViewport ? (
+            avatarButton
+          ) : (
+            <Popover
+              // 受控开关：Esc 由上方 effect 关掉；hover/focus 的开关仍由 antd 触发层驱动。
+              open={cardOpen}
+              onOpenChange={setCardOpen}
+              // hover + focus：键盘 Tab 到头像也能看到卡片，不必先用鼠标找到它。
+              trigger={["hover", "focus"]}
+              placement="bottomRight"
+              // 悬停出现 0.2s、移开 0.15s 消失：够躲开"鼠标路过"，又不至于让人觉得没反应。
+              mouseEnterDelay={0.2}
+              mouseLeaveDelay={0.15}
+              arrow={false}
+              // 关掉就卸载内容：下次悬停从缓存首帧渲染（不重复请求，也不会先闪一下「—」）。
+              // 这也是"反复悬停不重复请求"能被用例守住的前提——不卸载的话 effect 根本不会重跑。
+              destroyOnHidden
+              classNames={{ root: "app-profile-card-popover" }}
+              content={
+                <ProfileHoverCard
+                  profile={profile}
+                  dataset={dataset}
+                  onNavigate={(to) => {
+                    setCardOpen(false);
+                    navigate(to);
+                  }}
+                  onSwitchDataset={() => {
+                    // 「切换数据集」不新开通道：直接展开页头自己的数据集下拉。
+                    setCardOpen(false);
+                    setDatasetMenuOpen(true);
+                  }}
+                />
               }
             >
-              {!photo && initial ? initial : undefined}
-            </Avatar>
-          </button>
+              {avatarButton}
+            </Popover>
+          )}
           {switchError ? (
             <span className="app-header-context-error">
               {switchError.backendMessage ?? t("appHeader.dataset.switchFailed")}
