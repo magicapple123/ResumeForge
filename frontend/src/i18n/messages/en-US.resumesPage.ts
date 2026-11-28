@@ -33,6 +33,11 @@ const resumesPage = {
   "resumesPage.list.group.openJob": "Open in Job Board",
   "resumesPage.list.group.selectWhole": "Select all {count} resumes in this job",
   "resumesPage.list.group.selectVersion": "Select version {index}: {title}",
+  // Multi-version group favorite aggregate badge (L-04): none / partial / all; read-only, not tabbable.
+  "resumesPage.list.group.favoriteBadge.none": "No favorites yet",
+  "resumesPage.list.group.favoriteBadge.all": "All favorited ({count}/{total})",
+  "resumesPage.list.group.favoriteBadge.partial":
+    "{count} / {total} · {count} of {total} versions favorited · expand to favorite individually",
   "resumesPage.list.group.selectionSummary":
     "{count} resumes selected ({groups} whole jobs included)",
   "resumesPage.list.group.selectionSummaryPlain": "{count} resumes selected",
@@ -50,8 +55,6 @@ const resumesPage = {
   "resumesPage.selectAll.done":
     "Selected all {count} Resumes matching the current filter (all pages)",
   "resumesPage.batch.actions": "Bulk actions",
-  "resumesPage.batch.idleHint": "Right-click any row to select several at once",
-  "resumesPage.batch.enter": "Select several",
   "resumesPage.batch.selected": "{count} selected",
   "resumesPage.batch.export": "Export selected",
   "resumesPage.batchDelete.button": "Delete selected",

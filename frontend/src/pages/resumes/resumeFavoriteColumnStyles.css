@@ -13,3 +13,23 @@
 .rf-favorite-cell {
   padding-inline: 0 !important;
 }
+
+/* 多版本组行聚合指示器（L-04）：命中区与 large 图标按钮同尺寸 40×40，图标同默认字号；
+   只读静态节点，不挂按钮 hover / focus 态。 */
+.rf-group-favorite-badge {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 部分收藏：实心 45% 不透明度（颜色仍取 --rf-favorite，不写死 hex）。 */
+.rf-group-favorite-badge--partial {
+  opacity: 0.45;
+}
+
+/* 0 收藏：空心星弱化一档，避免与部分实心态混淆。 */
+.rf-group-favorite-badge--none {
+  opacity: 0.5;
+}

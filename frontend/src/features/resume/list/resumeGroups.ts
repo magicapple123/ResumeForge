@@ -26,8 +26,8 @@ export interface ResumeGroup {
   versionCount: number;
   /** 所属岗位被投递的次数（后端 `delivery_count`，通用简历为本人被投递次数）。 */
   deliveryCount: number;
-  /** 任一版本收藏过：组行只读展示星标，不提供组级收藏动作。 */
-  hasFavorite: boolean;
+  /** 组内已收藏的版本数（0 … versionCount）：多版本组行只读聚合指示器，版本行是唯一写入口。 */
+  favoriteCount: number;
 }
 
 function timestampOf(item: ResumeBrief): number {
@@ -78,13 +78,13 @@ export function groupResumes(items: ResumeBrief[]): ResumeGroup[] {
         latestUpdatedAt: item.updated_at ?? item.created_at ?? null,
         versionCount: 1,
         deliveryCount: item.delivery_count ?? 0,
-        hasFavorite: item.favorite,
+        favoriteCount: item.favorite ? 1 : 0,
       });
       continue;
     }
     existing.versions.push(item);
     existing.deliveryCount = Math.max(existing.deliveryCount, item.delivery_count ?? 0);
-    existing.hasFavorite = existing.hasFavorite || item.favorite;
+    existing.favoriteCount += item.favorite ? 1 : 0;
   }
 
   return [...buckets.values()].map((group) => {

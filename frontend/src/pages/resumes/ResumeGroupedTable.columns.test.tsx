@@ -180,19 +180,28 @@ describe("ResumeGroupedTable 列定义稳定性（#05）", () => {
     expect(buildSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("收藏在飞与切多选都不重建列定义；在飞那一颗标 aria-busy，多选态星标禁用", () => {
+  it("收藏在飞与切多选都不重建列定义；在飞版本星标标 aria-busy，多选态版本星标禁用；多版本组行是只读徽标", () => {
     buildSpy.mockClear();
     const { container, rerender } = render(<Harness />);
     expect(buildSpy).toHaveBeenCalledTimes(1);
 
+    // L-04：折叠态多版本组行收藏格是只读聚合徽标，没有可点按钮。
+    expect(container.querySelectorAll(".rf-favorite-cell button")).toHaveLength(0);
+    expect(container.querySelectorAll(".rf-group-favorite-badge")).toHaveLength(2);
+
+    // 展开第一组：版本行出现，版本行星标才是唯一写入口。
+    fireEvent.click(container.querySelector<HTMLElement>(".rf-group-expand")!);
+    expect(container.querySelectorAll(".resume-version-row")).toHaveLength(2);
+
     // 收藏请求在飞：页面把 pendingIds 传下来（`#04` 的乐观更新路径）。
     rerender(<Harness pendingFavoriteIds={new Set([11])} />);
     expect(buildSpy).toHaveBeenCalledTimes(1);
-    const stars = [...container.querySelectorAll<HTMLButtonElement>(".rf-favorite-cell button")];
+    const stars = [
+      ...container.querySelectorAll<HTMLButtonElement>(".resume-version-favorite button"),
+    ];
+    expect(stars).toHaveLength(2);
     // L-03：在飞只标 aria-busy、不禁用（重复点击由在飞集合拦截）；金星不再金→灰→金。
-    expect(
-      stars.filter((star) => star.getAttribute("aria-busy") === "true"),
-    ).toHaveLength(1);
+    expect(stars.filter((star) => star.getAttribute("aria-busy") === "true")).toHaveLength(1);
     expect(stars.every((star) => !star.disabled)).toBe(true);
 
     // 勾选集合变化：组行三态要重算，但列结构没变。
@@ -205,7 +214,7 @@ describe("ResumeGroupedTable 列定义稳定性（#05）", () => {
     );
     expect(buildSpy).toHaveBeenCalledTimes(1);
     const selectingStars = [
-      ...container.querySelectorAll<HTMLButtonElement>(".rf-favorite-cell button"),
+      ...container.querySelectorAll<HTMLButtonElement>(".resume-version-favorite button"),
     ];
     expect(selectingStars.every((star) => star.disabled)).toBe(true);
 
