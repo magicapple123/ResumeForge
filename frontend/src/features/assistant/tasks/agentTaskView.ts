@@ -195,9 +195,7 @@ export function taskLanding(task: AgentTask): TaskLanding | null {
     const company = String(ref.company ?? "").trim();
     return {
       kind: "knowledge",
-      href: company
-        ? `/knowledge?company=${encodeURIComponent(company)}`
-        : "/knowledge",
+      href: company ? `/knowledge?company=${encodeURIComponent(company)}` : "/knowledge",
     };
   }
   if (kind === TASK_KIND_INTERVIEW_REVIEW) {

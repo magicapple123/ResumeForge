@@ -94,9 +94,7 @@ function makeTask(
 
 /** 已结束分区的展开按钮名（antd 会给汉字插空格，逐字允许空白）。 */
 function finishedCountLabel(count: number): RegExp {
-  return new RegExp(
-    t("tasksCard.finishedCount", { count }).split("").join("\\s*"),
-  );
+  return new RegExp(t("tasksCard.finishedCount", { count }).split("").join("\\s*"));
 }
 
 /** antd 会给两个汉字的按钮插空格，且图标自带 aria-label：用"逐字允许空白"的正则匹配。 */

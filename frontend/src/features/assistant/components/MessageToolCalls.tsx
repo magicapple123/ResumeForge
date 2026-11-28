@@ -201,7 +201,9 @@ export function MessageToolCalls({ calls }: { calls: AssistantToolCall[] }) {
                         strong
                         style={{ marginLeft: 6 }}
                         aria-label={
-                          isMcp ? t("assistantTools.mcp.toolAria", { server: mcpServer }) : undefined
+                          isMcp
+                            ? t("assistantTools.mcp.toolAria", { server: mcpServer })
+                            : undefined
                         }
                       >
                         {toolLabel(labelName)}

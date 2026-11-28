@@ -183,10 +183,7 @@ export default function AssistantComposer({
   }, [autoFocusOnMount, sending]);
 
   // 光标写回要摸到原生 `<textarea>`；antd 的 ref → 原生元素由 composer 模块提供。
-  const getNativeTextArea = useCallback(
-    () => nativeTextAreaFrom(textAreaRef.current),
-    [],
-  );
+  const getNativeTextArea = useCallback(() => nativeTextAreaFrom(textAreaRef.current), []);
 
   // `/` 命令面板（#26）：开合、过滤、键盘游标与写回都在 hook 里，这里只把输入区的
   // 已有能力交给它——命令不能自己发明一套开关，否则会和工具栏的芯片状态分叉。

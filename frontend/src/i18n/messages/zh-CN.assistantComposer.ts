@@ -26,7 +26,8 @@ const assistantComposer = {
   "assistantComposer.aria.attach": "添加附件",
   "assistantComposer.tooltip.attach": "添加文本、图片或文档附件（也可以直接粘贴截图）",
   "assistantComposer.tooltip.attachCompact": "添加图片或文档附件",
-  "assistantComposer.placeholder.content": "输入求职、岗位、简历或项目经历相关问题；输入 / 唤起命令",
+  "assistantComposer.placeholder.content":
+    "输入求职、岗位、简历或项目经历相关问题；输入 / 唤起命令",
   "assistantComposer.skills.label": "技能",
   "assistantComposer.skills.count": "技能（{count}）",
   "assistantComposer.skills.hint": "勾选要启用的技能",

@@ -46,11 +46,7 @@ export function useAssistantPersona(
   const draftPersonaId = usePersonaDraft(surface);
   // 草稿态直接读 store（选了立刻生效）；有会话时读接口回来的值（会话不匹配 = 还没加载）。
   const personaId: PersonaSelection =
-    conversationId === null
-      ? draftPersonaId
-      : storedFor === conversationId
-        ? storedPersonaId
-        : "";
+    conversationId === null ? draftPersonaId : storedFor === conversationId ? storedPersonaId : "";
   const loading = conversationId !== null && loadingFor === conversationId;
   const failed = conversationId !== null && failedFor === conversationId;
 

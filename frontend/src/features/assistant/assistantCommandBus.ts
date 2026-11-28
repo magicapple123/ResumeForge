@@ -16,10 +16,7 @@
  */
 
 /** 输入区能广播的动作。新增一条命令就在这里加一个字面量。 */
-export type AssistantCommandAction =
-  | "new-conversation"
-  | "persona-menu"
-  | "permission-menu";
+export type AssistantCommandAction = "new-conversation" | "persona-menu" | "permission-menu";
 
 /** 命令来自哪个助手界面（同一条命令会被两个界面同时收到）。 */
 export type AssistantCommandSurface = "page" | "floating";
