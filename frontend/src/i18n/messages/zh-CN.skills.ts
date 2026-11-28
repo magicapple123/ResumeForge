@@ -56,6 +56,7 @@ const skills = {
   "skills.install.license": "许可证：{license}",
   "skills.install.noLicense": "未声明许可证",
   "skills.install.warningsTitle": "这次导入的边界",
+  "skills.install.allBlocked": "这些候选都无法安装：请精简技能包后重试",
 
   "skills.column.skill": "技能",
   "skills.column.prompt": "提示词",

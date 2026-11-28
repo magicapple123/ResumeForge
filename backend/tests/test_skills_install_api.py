@@ -58,7 +58,7 @@ def mock_network(monkeypatch):
     return use, seen
 
 
-def _zip_bytes(members: dict[str, str]) -> bytes:
+def _zip_bytes(members: dict[str, str | bytes]) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         for name, content in members.items():
@@ -333,3 +333,116 @@ def test_installing_by_github_rejects_a_url_field(client):
     response = _install(client, source="github", url="https://example.com/x.zip")
 
     assert response.status_code == 422, response.text
+
+
+# ---------------------------------------------------------------------------
+# L-20：超限成员不连坐 / 网络异常成人话 / 总截止时限
+# ---------------------------------------------------------------------------
+
+
+def _skill_text(name: str) -> str:
+    return f"---\nname: {name}\ndescription: 示例技能\nlicense: MIT\n---\n\n按步骤执行。\n"
+
+
+def test_oversized_main_file_is_skipped_not_fatal(client, fake_public_dns, mock_network):
+    """主文件超限：所在候选置灰带原因，另一个候选照常可装，边界警告非空。"""
+    use, _seen = mock_network
+    members = {
+        "alpha/SKILL.md": _skill_text("alpha"),
+        "beta/SKILL.md": b"#" * 100_000,
+    }
+    use(lambda request: _bytes_response(_zip_bytes(members)))
+
+    response = _install(client, source="url", url="https://skills.example.com/pack.zip")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["imported"] is None
+    by_path = {item["path"]: item for item in body["candidates"]}
+    assert set(by_path) == {"alpha", "beta"}
+    assert by_path["alpha"]["blocked"] is False
+    blocked = by_path["beta"]
+    assert blocked["blocked"] is True
+    assert blocked["blocked_reason"]
+    assert body["warnings"], "被跳过的成员必须带出边界警告"
+
+
+def test_blocked_candidate_cannot_be_installed(client, fake_public_dns, mock_network):
+    use, _seen = mock_network
+    members = {
+        "alpha/SKILL.md": _skill_text("alpha"),
+        "beta/SKILL.md": b"#" * 100_000,
+    }
+    use(lambda request: _bytes_response(_zip_bytes(members)))
+
+    response = _install(client, source="url", url="https://skills.example.com/pack.zip", path="beta")
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]
+
+
+def test_normal_candidate_still_installs_after_a_blocked_one(
+    client, fake_public_dns, mock_network
+):
+    use, _seen = mock_network
+    members = {
+        "alpha/SKILL.md": _skill_text("alpha"),
+        "beta/SKILL.md": b"#" * 100_000,
+    }
+    use(lambda request: _bytes_response(_zip_bytes(members)))
+
+    response = _install(client, source="url", url="https://skills.example.com/pack.zip", path="alpha")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["imported"]["name"] == "alpha"
+
+
+def test_network_read_timeout_maps_to_502_with_guidance(
+    client, fake_public_dns, mock_network
+):
+    use, _seen = mock_network
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("read timed out")
+
+    use(handler)
+
+    response = _install(client, source="url", url="https://skills.example.com/x.zip")
+
+    assert response.status_code == 502, response.text
+    assert response.json()["detail"]
+
+
+def test_route_enforces_total_download_deadline(
+    client, fake_public_dns, mock_network, monkeypatch
+):
+    # 总截止时限压到 0：外层 wait_for 必须兜底成 504，而不是 500 或无限转圈。
+    monkeypatch.setattr(skills_api, "DOWNLOAD_DEADLINE_SECONDS", 0)
+    use, _seen = mock_network
+    use(lambda request: _bytes_response(_zip_bytes({"x/SKILL.md": _skill_text("x")})))
+
+    response = _install(client, source="url", url="https://skills.example.com/x.zip")
+
+    assert response.status_code == 504, response.text
+    assert response.json()["detail"]
+
+
+def test_download_deadline_exceeded_maps_to_504(fake_public_dns):
+    from time import monotonic
+
+    from app.services.skill_install import SkillSourceTimeout, download
+
+    def factory(_url: str) -> httpx.Client:
+        return build_client(
+            transport=httpx.MockTransport(lambda _req: _bytes_response(b"x")),
+            follow_redirects=False,
+        )
+
+    with pytest.raises(SkillSourceTimeout) as caught:
+        download(
+            "https://skills.example.com/x.md",
+            client_factory=factory,
+            deadline=monotonic() - 1,
+        )
+
+    assert caught.value.status_code == 504

@@ -35,7 +35,8 @@ const skills = {
   // addresses are rejected by the backend before any request is made.
   "skills.install.entry": "Install from link",
   "skills.install.title": "Install skill pack",
-  "skills.install.intro": "Works with public skill-pack links (.md / .zip) and public GitHub repos.",
+  "skills.install.intro":
+    "Works with public skill-pack links (.md / .zip) and public GitHub repos.",
   "skills.install.source.url": "Link",
   "skills.install.source.github": "GitHub",
   "skills.install.urlLabel": "Skill pack URL",
@@ -57,6 +58,7 @@ const skills = {
   "skills.install.license": "License: {license}",
   "skills.install.noLicense": "No license declared",
   "skills.install.warningsTitle": "Limits of this import",
+  "skills.install.allBlocked": "None of these candidates can be installed: trim the pack and retry",
 
   "skills.column.skill": "Skill",
   "skills.column.prompt": "Prompt",

@@ -61,6 +61,9 @@ export interface SkillInstallCandidate {
   license: string;
   file_count: number;
   scripts: number;
+  /** 主文件被跳过或解析失败：置灰不可装，`blocked_reason` 说明原因。 */
+  blocked?: boolean;
+  blocked_reason?: string;
 }
 
 export interface SkillInstallRequest {
@@ -76,6 +79,8 @@ export interface SkillInstallResult {
   label: string;
   candidates: SkillInstallCandidate[];
   imported: SkillImportResult | null;
+  /** 候选清单阶段就能说清的边界（被跳过的超限 / 二进制成员等）。 */
+  warnings?: string[];
 }
 
 /**
