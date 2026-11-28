@@ -6,6 +6,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import AppHeaderContext from "./AppHeaderContext";
+import { resetHeaderVitalsCache } from "./headerVitals";
+import { t } from "../../i18n";
 import { reloadPage } from "../../utils/navigation";
 import baseStyles from "../../styles/base.css?inline";
 import designTokens from "../../theme/design-tokens.css?raw";
@@ -14,15 +16,22 @@ const listDatasets = vi.fn();
 const activateDataset = vi.fn();
 const createDataset = vi.fn();
 const getProfile = vi.fn();
+const getStats = vi.fn();
+const getLLMConfig = vi.fn();
 const saveActiveDatasetId = vi.fn();
 
 vi.mock("../../api/settings", () => ({
   listDatasets: () => listDatasets(),
   activateDataset: (id: string) => activateDataset(id),
   createDataset: (name: string) => createDataset(name),
+  getLLMConfig: () => getLLMConfig(),
 }));
 vi.mock("../../api/profile", () => ({
   getProfile: () => getProfile(),
+}));
+// 悬停卡的两个数据源（台账 §35）：本文件断言的是"发了几次"，所以必须在模块层挡住真实请求。
+vi.mock("../../api/search", () => ({
+  getStats: () => getStats(),
 }));
 vi.mock("../../utils/navigation", () => ({
   reloadPage: vi.fn(),
@@ -59,7 +68,13 @@ beforeEach(() => {
   activateDataset.mockReset();
   createDataset.mockReset();
   getProfile.mockReset();
+  getStats.mockReset();
+  getLLMConfig.mockReset();
   saveActiveDatasetId.mockReset();
+  // 悬停卡的缓存是模块级的：不清会把"上个用例取过的数"带过来，请求次数断言就失去意义。
+  resetHeaderVitalsCache();
+  getStats.mockResolvedValue({ resume_count: 12, job_count: 3, stalled_application_count: 2 });
+  getLLMConfig.mockResolvedValue({ model: "deepseek-chat" });
   vi.mocked(reloadPage).mockReset();
   activateDataset.mockResolvedValue(undefined);
   window.localStorage.clear();
@@ -381,5 +396,88 @@ describe("AppHeaderContext 新建数据集（R4）", () => {
     expect(await screen.findByText("数据集名称已存在")).toBeInTheDocument();
     // 失败后弹窗仍开着，用户可以改名重试。
     expect(screen.getByLabelText("数据集名称")).toBeInTheDocument();
+  });
+});
+
+describe("AppHeaderContext 悬停信息卡（§35）", () => {
+  beforeEach(() => {
+    listDatasets.mockResolvedValue([{ id: "a", name: "工作数据", is_active: true }]);
+    getProfile.mockResolvedValue({ name: "张示例", photo: "" });
+  });
+
+  /**
+   * 头像按钮。
+   *
+   * 用 `t()` 而不是中文字面量：新增用例里的中文断言会让 `cjkRatchet` 的 tests 口径上涨
+   * （那个口径只认 `*ByText`，但同一批用例里混着两种写法很容易在后续改动中扩散）。
+   */
+  async function findAvatar(): Promise<HTMLElement> {
+    return screen.findByRole("button", { name: t("appHeader.avatar.openProfile") });
+  }
+
+  it("悬停打开卡片；反复开关只发一轮统计与模型请求（预取 + 60s 缓存）", async () => {
+    renderHeader();
+    const avatar = await findAvatar();
+
+    for (let round = 0; round < 3; round += 1) {
+      fireEvent.mouseEnter(avatar);
+      expect(await screen.findByTestId("profile-hover-card")).toBeInTheDocument();
+      // Esc 关闭。卡片是 `destroyOnHidden`：关掉就卸载，下一轮悬停才会重新挂载并再问一次缓存
+      // ——这正是"缓存守住不重复请求"能被这条用例抓到的前提（不卸载的话 effect 不会重跑）。
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByTestId("profile-hover-card")).toBeNull());
+    }
+
+    expect(getStats).toHaveBeenCalledTimes(1);
+    expect(getLLMConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("卡片里显示当前数据集的计数，点「切换数据集」直接展开页头的数据集下拉", async () => {
+    renderHeader();
+    const avatar = await findAvatar();
+
+    fireEvent.mouseEnter(avatar);
+    const card = await screen.findByTestId("profile-hover-card");
+    await waitFor(() => expect(card.textContent).toContain("12"));
+
+    fireEvent.click(screen.getByRole("button", { name: t("appHeader.card.actionSwitchDataset") }));
+
+    await waitFor(() => expect(document.querySelector(".app-dataset-dropdown")).not.toBeNull());
+    expect(activateDataset).not.toHaveBeenCalled();
+  });
+
+  it("窄屏（<768）不启用悬停卡，点击头像照旧进我的资料", async () => {
+    const originalMatchMedia = window.matchMedia;
+    // 只把窄屏那条查询报成 true：与真实浏览器里 max-width:767px 命中时的行为一致。
+    // `window.matchMedia` 在 setup.ts 里是用 `defineProperty` 钉上去的（默认不可写），
+    // 这里也必须用同一种方式替换。
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query.includes("767px"),
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+    });
+    try {
+      renderHeader();
+      const avatar = await findAvatar();
+
+      fireEvent.mouseEnter(avatar);
+      expect(screen.queryByTestId("profile-hover-card")).toBeNull();
+
+      fireEvent.click(avatar);
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/profile"));
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 });

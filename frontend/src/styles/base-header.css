@@ -316,3 +316,149 @@
 .scenario-option-edit:hover {
   color: var(--rf-info);
 }
+
+/* ===== 头像悬停信息卡（台账 §35）=====
+   四层：身份 / 计数 / 环境 / 隐私与入口。宽度固定 332px——比页头数据集下拉的 280 下限宽，
+   但不到半屏，保证"扫一眼"就能读完；四层之间用 `.app-profile-card-divider` 的 1px 线分隔，
+   不用 antd Divider（它自带 12px 上下留白，四层叠起来会撑出 40px 空白）。 */
+.app-profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 332px;
+  max-width: 100%;
+}
+
+.app-profile-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.app-profile-card-avatar {
+  flex: 0 0 auto;
+  border: 1px solid var(--rf-border-subtle);
+  background: var(--rf-surface-alt);
+  color: var(--rf-text-tertiary);
+}
+
+.app-profile-card-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-profile-card-name {
+  overflow: hidden;
+  color: var(--rf-text-body);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 「还没有填写资料」本身就是入口：按链接样式渲染成一行，不留空白姓名行。 */
+.app-profile-card-fill {
+  height: auto;
+  padding: 0;
+  font-size: 13px;
+  text-align: left;
+}
+
+.app-profile-card-dataset,
+.app-profile-card-intent {
+  overflow: hidden;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-profile-card-divider {
+  height: 1px;
+  background: var(--rf-border-subtle);
+}
+
+.app-profile-card-metrics {
+  display: flex;
+  gap: 8px;
+}
+
+.app-profile-card-metric {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+}
+
+.app-profile-card-metric-label {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.app-profile-card-metric-value {
+  color: var(--rf-text-body);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 待跟进 > 0 才用警示色：0 条不是"要注意"，不该跟着变黄。 */
+.app-profile-card-metric-warning {
+  color: var(--rf-warning-text);
+}
+
+.app-profile-card-env {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.app-profile-card-model {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.app-profile-card-model-value {
+  overflow: hidden;
+  color: var(--rf-text-description);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 模型未配置：红字 + 可点。它是整张卡片里唯一"需要用户动手"的降级项。 */
+.app-profile-card-model-missing {
+  height: auto;
+  padding: 0;
+  font-size: 12px;
+}
+
+.app-profile-card-privacy {
+  margin: 0;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.app-profile-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+/* 四个文字入口：用 antd Button type="link"（可聚焦、可用键盘激活），但尺寸压回 12px
+   行内文字——这里是卡片底部的一行链接，不是页面的操作按钮。 */
+.app-profile-card-action {
+  height: auto;
+  padding: 0;
+  font-size: 12px;
+}
