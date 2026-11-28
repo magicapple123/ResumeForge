@@ -10,7 +10,7 @@
  * 收起菜单、收自定义时刻、把 promise 的失败交给宿主提示。
  */
 import { ClockCircleOutlined, EllipsisOutlined } from "@ant-design/icons";
-import { Button, DatePicker, Dropdown, Modal, Space } from "antd";
+import { Button, DatePicker, Dropdown, Modal, Space, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
@@ -45,6 +45,10 @@ interface Props {
   triggerAriaLabel?: string;
   /** 追加到同一份菜单尾部的动作项（如「忽略」）；空数组等于不追加。 */
   extraItems?: ReminderSnoozeExtraItem[];
+  /** 悬停提示：解释「推迟这一次」的后果（#19）；菜单展开时自动让位，避免两层浮层相叠。 */
+  tooltip?: string;
+  /** 提示方位：列表行在弹窗中部，朝下展示才不会盖住工具栏。 */
+  tooltipPlacement?: "top" | "bottom";
 }
 
 /** 自定义时刻的默认值：1 小时后（与预设"1 小时后"同一落点，用户只需微调）。 */
@@ -59,9 +63,12 @@ export default function ReminderSnoozeMenu({
   iconTrigger = false,
   triggerAriaLabel,
   extraItems = [],
+  tooltip,
+  tooltipPlacement = "top",
 }: Props) {
   useLocale();
   const [customOpen, setCustomOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [customAt, setCustomAt] = useState<Dayjs | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -123,16 +130,30 @@ export default function ReminderSnoozeMenu({
 
   return (
     <>
-      <Dropdown menu={{ items, onClick }} trigger={["click"]} disabled={disabled}>
-        <Button
-          type="text"
-          size={size}
-          icon={iconTrigger ? <EllipsisOutlined /> : <ClockCircleOutlined />}
-          disabled={disabled || undefined}
-          aria-label={triggerAriaLabel ?? t("reminder.snooze.action")}
+      <Dropdown
+        menu={{ items, onClick }}
+        trigger={["click"]}
+        disabled={disabled}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+      >
+        <Tooltip
+          title={tooltip}
+          placement={tooltipPlacement}
+          // 菜单展开时关掉悬停提示：两个浮层叠在一起会互相遮挡。
+          open={menuOpen ? false : undefined}
+          mouseEnterDelay={0.4}
         >
-          {iconTrigger ? null : t("reminder.snooze.action")}
-        </Button>
+          <Button
+            type="text"
+            size={size}
+            icon={iconTrigger ? <EllipsisOutlined /> : <ClockCircleOutlined />}
+            disabled={disabled || undefined}
+            aria-label={triggerAriaLabel ?? t("reminder.snooze.action")}
+          >
+            {iconTrigger ? null : t("reminder.snooze.action")}
+          </Button>
+        </Tooltip>
       </Dropdown>
       <Modal
         open={customOpen}

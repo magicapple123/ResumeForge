@@ -40,50 +40,56 @@ export default function ReminderPanelToolbar({
 }: ReminderPanelToolbarProps) {
   useLocale();
   return (
-    <Card size="small" title={t("reminder.card.title")}>
-      <Space wrap>
-        <Segmented
-          value={planStatus}
-          onChange={(value) => onPlanStatusChange(value as "active" | "archived")}
-          options={[
-            { label: t("reminder.filter.status.active"), value: "active" },
-            { label: t("reminder.filter.status.archived"), value: "archived" },
-          ]}
-        />
-        <Select
-          allowClear
-          placeholder={t("reminder.filter.placeholder")}
-          style={{ minWidth: 150 }}
-          value={kind}
-          onChange={onKindChange}
-          options={REMINDER_KINDS.map((value) => ({
-            value,
-            label: t(REMINDER_KIND_LABEL_KEYS[value]),
-          }))}
-        />
-        <Select
-          aria-label={t("reminder.filter.range.placeholder")}
-          style={{ minWidth: 120 }}
-          value={range}
-          onChange={(value) => onRangeChange(value)}
-          options={REMINDER_TIME_RANGES.map((value) => ({
-            value,
-            label: t(REMINDER_TIME_RANGE_LABEL_KEYS[value]),
-          }))}
-        />
-        <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
-          {t("reminder.action.create")}
-        </Button>
-        {/* 批量选择入口已收进提醒条目的右键菜单（R8）。 */}
-        <Segmented
-          value={view}
-          onChange={(value) => onViewChange(value as "list" | "calendar")}
-          options={[
-            { label: t("reminder.view.list"), value: "list" },
-            { label: t("reminder.view.calendar"), value: "calendar" },
-          ]}
-        />
-      </Space>
+    <Card size="small" styles={{ body: { padding: 12 } }}>
+      <div className="rf-reminder-toolbar">
+        {/* 组 1：筛选。只有这一组允许内部折行。 */}
+        <Space wrap>
+          <Segmented
+            value={planStatus}
+            onChange={(value) => onPlanStatusChange(value as "active" | "archived")}
+            options={[
+              { label: t("reminder.filter.status.active"), value: "active" },
+              { label: t("reminder.filter.status.archived"), value: "archived" },
+            ]}
+          />
+          <Select
+            allowClear
+            placeholder={t("reminder.filter.placeholder")}
+            style={{ minWidth: 150 }}
+            value={kind}
+            onChange={onKindChange}
+            options={REMINDER_KINDS.map((value) => ({
+              value,
+              label: t(REMINDER_KIND_LABEL_KEYS[value]),
+            }))}
+          />
+          <Select
+            aria-label={t("reminder.filter.range.placeholder")}
+            style={{ minWidth: 120 }}
+            value={range}
+            onChange={(value) => onRangeChange(value)}
+            options={REMINDER_TIME_RANGES.map((value) => ({
+              value,
+              label: t(REMINDER_TIME_RANGE_LABEL_KEYS[value]),
+            }))}
+          />
+        </Space>
+        {/* 组 2：视图切换 + 主操作。nowrap，任何语言/宽度都不会只剩一个掉下来。 */}
+        <div className="rf-reminder-toolbar-actions">
+          <Segmented
+            value={view}
+            onChange={(value) => onViewChange(value as "list" | "calendar")}
+            options={[
+              { label: t("reminder.view.list"), value: "list" },
+              { label: t("reminder.view.calendar"), value: "calendar" },
+            ]}
+          />
+          <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
+            {t("reminder.action.create")}
+          </Button>
+          {/* 批量选择入口已收进提醒条目的右键菜单（R8）。 */}
+        </div>
+      </div>
     </Card>
   );
 }

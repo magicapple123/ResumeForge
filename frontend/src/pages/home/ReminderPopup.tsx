@@ -48,7 +48,7 @@
  * `setState`（那会多一轮渲染，React Compiler 的 lint 也会点名）。
  */
 import { BellOutlined } from "@ant-design/icons";
-import { App, Button, Listy, Modal, Space } from "antd";
+import { App, Button, Listy, Modal, Space, Tooltip } from "antd";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import EventRow from "../../components/common/EventRow";
@@ -186,19 +186,25 @@ function ReminderRows({ reminders, onChanged, onEmptied, onOpenReminder }: RowsP
                       ]}
                     />
                   </span>
-                  <Button
-                    size="small"
-                    type="primary"
-                    // 禁用语义只传 true / undefined（显式 false 会短路 Form disabled）。
-                    disabled={busy || undefined}
-                    onClick={(event) => {
-                      // 行内动作必须自己挡住冒泡：否则点「完成」会顺手跳去详情页。
-                      event.stopPropagation();
-                      void markStatus(item, "done");
-                    }}
+                  <Tooltip
+                    title={t("reminderItem.hint.done")}
+                    placement="top"
+                    mouseEnterDelay={0.4}
                   >
-                    {t("homePage.reminders.action.done")}
-                  </Button>
+                    <Button
+                      size="small"
+                      type="primary"
+                      // 禁用语义只传 true / undefined（显式 false 会短路 Form disabled）。
+                      disabled={busy || undefined}
+                      onClick={(event) => {
+                        // 行内动作必须自己挡住冒泡：否则点「完成」会顺手跳去详情页。
+                        event.stopPropagation();
+                        void markStatus(item, "done");
+                      }}
+                    >
+                      {t("homePage.reminders.action.done")}
+                    </Button>
+                  </Tooltip>
                 </>
               }
             />

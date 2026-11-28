@@ -8,7 +8,7 @@
  * 完成（done）/ 稍后（推后这一次）/ 跳过（skipped）。重复提醒的完成与跳过都会排下一次。
  */
 import { CheckOutlined, StopOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Space, Tag, Typography } from "antd";
+import { Button, Checkbox, Space, Tag, Tooltip, Typography } from "antd";
 import type { Reminder, ReminderSnoozePayload } from "../../types";
 import { formatDateTime } from "../../utils/format";
 import { reminderDueLabel } from "../../utils/reminderDueLabel";
@@ -93,35 +93,49 @@ export default function ReminderListItem({
   // 只给"还有待办那一次"的计划行内动作：archived 的计划没有下一次，点它没意义。
   if (item.status === "active") {
     actions.push(
-      <Button
+      <Tooltip
         key="done"
-        type="link"
-        size="small"
-        icon={<CheckOutlined />}
-        aria-label={t("reminderItem.aria.done", { title: item.title })}
-        onClick={() => onStatus(item, "done")}
+        title={t("reminderItem.hint.done")}
+        placement="bottom"
+        mouseEnterDelay={0.4}
       >
-        {t("reminderItem.action.done")}
-      </Button>,
+        <Button
+          type="link"
+          size="small"
+          icon={<CheckOutlined />}
+          aria-label={t("reminderItem.aria.done", { title: item.title })}
+          onClick={() => onStatus(item, "done")}
+        >
+          {t("reminderItem.action.done")}
+        </Button>
+      </Tooltip>,
     );
     actions.push(
       <ReminderSnoozeMenu
         key="snooze"
         disabled={false}
+        tooltip={t("reminderItem.hint.snooze")}
+        tooltipPlacement="bottom"
         onSnooze={(payload) => onSnooze(item, payload)}
       />,
     );
     actions.push(
-      <Button
+      <Tooltip
         key="skip"
-        type="text"
-        size="small"
-        icon={<StopOutlined />}
-        aria-label={t("reminderItem.aria.skip", { title: item.title })}
-        onClick={() => onStatus(item, "dismissed")}
+        title={t("reminderItem.hint.skip")}
+        placement="bottom"
+        mouseEnterDelay={0.4}
       >
-        {t("reminderItem.action.skip")}
-      </Button>,
+        <Button
+          type="text"
+          size="small"
+          icon={<StopOutlined />}
+          aria-label={t("reminderItem.aria.skip", { title: item.title })}
+          onClick={() => onStatus(item, "dismissed")}
+        >
+          {t("reminderItem.action.skip")}
+        </Button>
+      </Tooltip>,
     );
   }
   actions.push(
