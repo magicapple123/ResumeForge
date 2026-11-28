@@ -85,9 +85,12 @@
   padding: 8px;
 }
 
+/* 独立滚动视口：放大后在这一列内部滚，不把左栏撑长；高度封顶，窄屏见媒体查询。 */
 .rf-ext-block-page-canvas {
   position: relative;
   background: var(--rf-surface-alt);
+  overflow: auto;
+  max-height: min(70vh, 720px);
 }
 
 .rf-ext-block-page-stack {

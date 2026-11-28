@@ -27,7 +27,7 @@ import {
   RightOutlined,
 } from "@ant-design/icons";
 import { Alert, Button, Space, Typography } from "antd";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { externalResumeFileUrl } from "../../../api/externalResumes";
 import type { ExternalResumeDetail } from "../../../api/externalResumes";
 import LoadingBlock from "../../../components/common/LoadingBlock";
@@ -38,8 +38,8 @@ import { fileKindOf } from "../../../utils/fileKind";
 import { ExternalDocumentPreview } from "./ExternalDocumentPreview";
 import { isScannedOriginal, pdfPaintPlan } from "./pdfDark";
 import { drawPdfImagesOver, drawPdfPage, usePdfPages } from "./usePdfPages";
-import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS, isZoomGesture, nextZoomIndex } from "./zoomSteps";
-import { wheelPixels } from "../../../utils/wheelPixels";
+import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS } from "./zoomSteps";
+import { useCtrlWheelZoom } from "./useCtrlWheelZoom";
 import "./externalPreview.css";
 
 export interface ExternalOriginalPreviewProps {
@@ -64,97 +64,22 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
   /** 打印态：`beforeprint` 时置真，让页面重画成白纸。 */
   const [printing, setPrinting] = useState(false);
   const [page, setPage] = useState(1);
-  const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   /** 整个预览器：Ctrl+滚轮在工具栏上也要拦住浏览器缩放（#8）。 */
   const viewerRef = useRef<HTMLDivElement | null>(null);
   /** 灰画布 = 滚动容器，用来决定锚点与滚动补偿。 */
   const canvasAreaRef = useRef<HTMLDivElement | null>(null);
-  /** 累积滚轮像素：触控板一格会拆成多个小事件，不能每来一个就跳一档。 */
-  const wheelAccRef = useRef(0);
-  const wheelResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** 缩放前指针在页面里的相对位置：缩放后把这一点留在原处（以指针为锚点）。 */
-  const zoomAnchorRef = useRef<{
-    fx: number;
-    fy: number;
-    dx: number;
-    dy: number;
-  } | null>(null);
+  const { zoomIndex, zoom, setZoomIndex, reset } = useCtrlWheelZoom({
+    rootRef: viewerRef,
+    scrollRef: canvasAreaRef,
+    enabled: pdf.status === "ready",
+    steps: ZOOM_STEPS,
+    initialIndex: DEFAULT_ZOOM_INDEX,
+  });
 
   const scanned = isScannedOriginal(record.has_text);
   const plan = pdfPaintPlan(dark && !printing, scanned);
   const total = pdf.pages.length;
-
-  /**
-   * Ctrl / Cmd + 滚轮缩放（#16）。
-   *
-   * 用原生监听而不是 React 的 `onWheel`：React 把 wheel 注册为 passive，`preventDefault()`
-   * 会被忽略，浏览器照样缩放整页。这里只在"确实要缩放"时拦，普通滚轮放行——
-   * 长文档里上下翻比缩放常用得多。
-   */
-  useEffect(() => {
-    const viewer = viewerRef.current;
-    if (viewer === null) return;
-    const onWheel = (event: WheelEvent) => {
-      if (event.defaultPrevented) return;
-      if (pdf.status !== "ready") return;
-      if (!isZoomGesture(event)) return;
-      // 先挡住浏览器整页缩放，再算档位：到顶 / 到底也必须拦（#8 的根因）。
-      event.preventDefault();
-
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
-        // 触控板横滑：不换档，但这次仍是 Ctrl 手势，已 preventDefault。
-        return;
-      }
-
-      wheelAccRef.current += wheelPixels(event);
-      if (wheelResetRef.current !== null) clearTimeout(wheelResetRef.current);
-      wheelResetRef.current = setTimeout(() => {
-        wheelAccRef.current = 0;
-        wheelResetRef.current = null;
-      }, 200);
-
-      if (Math.abs(wheelAccRef.current) < 80) return;
-      const next = nextZoomIndex(zoomIndex, wheelAccRef.current);
-      wheelAccRef.current = 0;
-      if (next === zoomIndex) return;
-
-      const area = canvasAreaRef.current;
-      if (area !== null && area.contains(event.target as Node)) {
-        const rect = area.getBoundingClientRect();
-        const dx = event.clientX - rect.left;
-        const dy = event.clientY - rect.top;
-        zoomAnchorRef.current = {
-          fx: (area.scrollLeft + dx) / Math.max(area.scrollWidth, 1),
-          fy: (area.scrollTop + dy) / Math.max(area.scrollHeight, 1),
-          dx,
-          dy,
-        };
-      } else {
-        // 工具栏上的滚轮只改档位，不用旧锚点把画布拉走。
-        zoomAnchorRef.current = null;
-      }
-      setZoomIndex(next);
-    };
-    viewer.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      viewer.removeEventListener("wheel", onWheel);
-      if (wheelResetRef.current !== null) {
-        clearTimeout(wheelResetRef.current);
-        wheelResetRef.current = null;
-      }
-    };
-  }, [pdf.status, zoomIndex]);
-
-  // 缩放后把指针下的那一点滚回原处，视觉上"从指针处放大"而不是从左上角跳。
-  useLayoutEffect(() => {
-    const area = canvasAreaRef.current;
-    const anchor = zoomAnchorRef.current;
-    if (area === null || anchor === null) return;
-    zoomAnchorRef.current = null;
-    area.scrollLeft = anchor.fx * area.scrollWidth - anchor.dx;
-    area.scrollTop = anchor.fy * area.scrollHeight - anchor.dy;
-  }, [zoomIndex]);
 
   useEffect(() => {
     const onBefore = () => setPrinting(true);
@@ -179,7 +104,7 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
     const canvas = canvasRef.current;
     const box = pdf.pages[page - 1];
     if (pdf.status !== "ready" || doc === null || canvas === null || box === undefined) return;
-    const target = { ...box, width: box.width * ZOOM_STEPS[zoomIndex] };
+    const target = { ...box, width: box.width * zoom };
     const run = runRef.current + 1;
     runRef.current = run;
     chainRef.current = chainRef.current
@@ -201,14 +126,14 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
     pdf.document,
     pdf.pages,
     page,
-    zoomIndex,
+    zoom,
     plan.background,
     plan.invert,
     plan.imagesOverlay,
   ]);
 
   const zoomLabel = t("externalEdit.original.zoom", {
-    percent: Math.round(ZOOM_STEPS[zoomIndex] * 100),
+    percent: Math.round(zoom * 100),
   });
 
   return (
@@ -249,7 +174,7 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
           <Button
             size="small"
             type="text"
-            onClick={() => setZoomIndex(DEFAULT_ZOOM_INDEX)}
+            onClick={reset}
             title={t("externalEdit.original.fitWidth")}
           >
             {t("externalEdit.original.fitWidth")}
@@ -290,7 +215,7 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
         {pdf.status === "loading" ? (
           <LoadingBlock tip={t("externalEdit.original.loading")} />
         ) : null}
-        <div className="rf-ext-page-stack" style={{ width: `${ZOOM_STEPS[zoomIndex] * 100}%` }}>
+        <div className="rf-ext-page-stack" style={{ width: `${zoom * 100}%` }}>
           <canvas
             ref={canvasRef}
             data-testid="external-original-canvas"
