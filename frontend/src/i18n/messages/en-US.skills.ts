@@ -31,6 +31,33 @@ const skills = {
   "skills.confirm.delete":
     "Delete the skill “{name}”? No conversation will be able to enable it afterwards.",
 
+  // #25 install from link / GitHub. Only **public** sources: loopback and private
+  // addresses are rejected by the backend before any request is made.
+  "skills.install.entry": "Install from link",
+  "skills.install.title": "Install skill pack",
+  "skills.install.intro": "Works with public skill-pack links (.md / .zip) and public GitHub repos.",
+  "skills.install.source.url": "Link",
+  "skills.install.source.github": "GitHub",
+  "skills.install.urlLabel": "Skill pack URL",
+  "skills.install.urlPlaceholder": "https://…/SKILL.md or .zip",
+  "skills.install.repoLabel": "Repository",
+  "skills.install.repoPlaceholder": "owner/repo",
+  "skills.install.refLabel": "Branch or tag",
+  "skills.install.refPlaceholder": "Leave empty for the default branch",
+  "skills.install.list": "List skills",
+  "skills.install.import": "Install selected skill",
+  "skills.install.back": "Change source",
+  "skills.install.found": "This pack contains {count} skills. Pick the one to install.",
+  "skills.install.pickOne": "Pick a skill first",
+  "skills.install.needTarget": "Fill in a URL or repository first",
+  "skills.install.success": "Installed skill “{name}”",
+  "skills.install.failed": "Install failed",
+  "skills.install.candidateFiles": "{count} knowledge files",
+  "skills.install.candidateScripts": "{count} scripts (never executed)",
+  "skills.install.license": "License: {license}",
+  "skills.install.noLicense": "No license declared",
+  "skills.install.warningsTitle": "Limits of this import",
+
   "skills.column.skill": "Skill",
   "skills.column.prompt": "Prompt",
   "skills.column.promptLength": "{count} characters",
