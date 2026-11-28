@@ -25,6 +25,7 @@ vi.mock("../../api/applyExtras", () => ({
 }));
 
 import { t } from "../../i18n";
+import { formatBytes } from "../../utils/format";
 import ApplyGreetingImageSection from "./ApplyGreetingImageSection";
 
 const IMAGE = { id: 7, name: "cover.png", size_bytes: 2048 };
@@ -53,6 +54,14 @@ afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
 });
+
+/** 库里某张图的读屏名（含名字与体积）。 */
+function thumbLabel(option: typeof IMAGE): string {
+  return t("applyQueue.image.toggleAria", {
+    name: option.name,
+    size: formatBytes(option.size_bytes),
+  });
+}
 
 function renderSection() {
   return render(
@@ -119,6 +128,47 @@ describe("ApplyGreetingImageSection", () => {
     expect(await screen.findByText(t("applySettings.image.empty"))).toBeInTheDocument();
     // 额度提示用的是后端下发的数字（2.0 MB / 4 张），前端不写死第二份。
     expect(screen.getByText(/2\.0 MB/)).toBeInTheDocument();
+  });
+
+  it("保存后开关仍开、默认图仍在，计数已选 1 张（#L-08 回归）", async () => {
+    renderSection();
+
+    const toggle = await screen.findByRole("switch", {
+      name: t("applySettings.image.enabledLabel"),
+    });
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: thumbLabel(IMAGE) }));
+    fireEvent.click(screen.getByRole("button", { name: t("applySettings.image.save") }));
+
+    await waitFor(() => expect(apiMocks.saveApplyGreetingImage).toHaveBeenCalledTimes(1));
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTitle(IMAGE.name)).toBeInTheDocument();
+    expect(
+      screen.getByText(t("applyQueue.image.librarySummary", { total: 1, count: 1 })),
+    ).toBeInTheDocument();
+  });
+
+  it("连点两次保存：第二次请求体仍是 enabled=true + 已选图，不回灌成关 / null", async () => {
+    renderSection();
+
+    const toggle = await screen.findByRole("switch", {
+      name: t("applySettings.image.enabledLabel"),
+    });
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: thumbLabel(IMAGE) }));
+    fireEvent.click(screen.getByTestId("greeting-image-save"));
+    await waitFor(() => expect(apiMocks.saveApplyGreetingImage).toHaveBeenCalledTimes(1));
+    // 等保存收尾（按钮退出 loading、恢复可用）再点第二次。
+    await waitFor(() => {
+      expect(screen.getByTestId("greeting-image-save")).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByTestId("greeting-image-save"));
+    await waitFor(() => expect(apiMocks.saveApplyGreetingImage).toHaveBeenCalledTimes(2));
+    expect(apiMocks.saveApplyGreetingImage).toHaveBeenLastCalledWith({
+      enabled: true,
+      image_id: IMAGE.id,
+    });
   });
 
   it("读取失败时不让整块消失：错误提示照常出现", async () => {
