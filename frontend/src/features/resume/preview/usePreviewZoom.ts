@@ -17,7 +17,14 @@
  * 的几何，这里只负责"下一个系数是多少"。
  */
 import { useCallback, useEffect, useState } from "react";
+import { wheelPixels } from "../../../utils/wheelPixels";
 import { MAX_FIT_SCALE_DEFAULT, MAX_ZOOM, MIN_ZOOM } from "./config";
+
+export {
+  WHEEL_LINE_HEIGHT_PX,
+  WHEEL_PAGE_HEIGHT_PX,
+  wheelPixels,
+} from "../../../utils/wheelPixels";
 
 /** 读 `--rf-a4-max-fit`：大屏（≥1920）允许放大到 1.35，其余档位保持"永不放大"。 */
 export function readMaxFitScale(): number {
@@ -46,10 +53,6 @@ function clampZoom(value: number): number {
 
 /** 滚轮指数缩放的系数。拖动一小段滚轮 ≈ 1—2%，快速滚动会指数级逼近边界。 */
 export const WHEEL_ZOOM_K = 0.0015;
-/** `DOM_DELTA_LINE` 下 `deltaY` 是行数：一行按 16px 折算（Chrome 的默认可视行高）。 */
-export const WHEEL_LINE_HEIGHT_PX = 16;
-/** `DOM_DELTA_PAGE` 下 `deltaY` 是页数：按一屏 A4 的未缩放高度折算，宁可偏大也不丢手感。 */
-export const WHEEL_PAGE_HEIGHT_PX = 800;
 /** `+/-` 的可见缩放比例：屏幕上的比例变化 5%。 */
 export const ZOOM_STEP_FACTOR = 1.05;
 
@@ -61,19 +64,6 @@ export interface WheelZoomEvent {
   deltaX?: number;
   /** `0` = 像素（默认）、`1` = 行、`2` = 页。 */
   deltaMode?: number;
-}
-
-/**
- * 把不同 `deltaMode` 的滚轮增量折算成像素。
- *
- * Firefox（`DOM_DELTA_LINE`）下不折算会快几十倍：一次滚轮 `deltaY` 是 3—5 行，直接当像素
- * 用几乎不动；反过来若把像素当行数又会一下冲到边界。页模式（少见）按 800px 一页折算。
- */
-export function wheelPixels(event: WheelZoomEvent): number {
-  const mode = event.deltaMode ?? 0;
-  if (mode === 1) return event.deltaY * WHEEL_LINE_HEIGHT_PX;
-  if (mode === 2) return event.deltaY * WHEEL_PAGE_HEIGHT_PX;
-  return event.deltaY;
 }
 
 /** 下一次缩放系数：按指数连续变化，并夹在 `[MIN_ZOOM, MAX_ZOOM]`。 */
