@@ -79,32 +79,35 @@
   }
 }
 
-/*
- * R20：一行「更新提醒 [开关]」——原来它是一张独立的「公告提醒」卡，平时只有一句空态，
- * 却占着同一屏里最贵的位置。并进来之后与「后台下载」那一行同一套排法（开关 + 文字），
- * 用户不必在两处找"更新有关的开关"。
- */
-.update-reminder-row {
-  display: grid;
-  /* 开关 + 名字一行，说明另起一行并与名字左对齐：
-     挤在同一行里说明会被读成"开关的名字"，用户仍然不知道关掉之后会怎样。 */
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px 8px;
-  align-items: center;
-  margin-top: 12px;
-  font-size: 13px;
-  line-height: 20px;
-  cursor: pointer;
+/* #4：偏好区与动作区分开——主按钮（32px 深色实心）下面是分隔线与「文字在左、开关在右」
+ * 的选项行，不再把 16px 小开关直接贴在主按钮下面。 */
+.update-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rf-border);
 }
 
-.update-reminder-row__label {
-  color: var(--rf-text-body);
+.update-option-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.update-option-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 /* 说明跟在名字下面，但不抢注意力：它解释的是"关掉之后会怎样"。 */
-.update-reminder-row__hint {
-  grid-column: 2;
-  min-width: 0;
+.update-option-row__hint {
   font-size: 12px;
   line-height: 18px;
 }

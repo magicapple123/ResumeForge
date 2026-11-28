@@ -104,7 +104,9 @@ export default function DesktopUpdateCard({ bridge }: { bridge: InAppUpdateBridg
         />
       )}
       {/* R20：桌面安装版同样用这张卡，更新提醒开关必须跟着来，否则公告能弹却没有恢复入口。 */}
-      <AnnouncementReminderRow />
+      <div className="update-options">
+        <AnnouncementReminderRow />
+      </div>
     </Card>
   );
 }

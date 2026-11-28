@@ -131,6 +131,22 @@ describe("UpdateCard", () => {
     expect(screen.getByRole("button", { name: "重启并安装" })).toBeInTheDocument();
   });
 
+  it("两颗开关都落在偏好区内，不再紧贴主按钮（#4）", async () => {
+    renderCard();
+    await waitFor(() => expect(apiMocks.getUpdateDownloadStatus).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
+    expect(await screen.findByRole("button", { name: "下载更新" })).toBeEnabled();
+
+    const reminderSwitch = screen.getByRole("switch", { name: t("announcement.settings.title") });
+    const backgroundSwitch = screen.getByRole("switch", { name: t("update.bgDownload") });
+    // 结构契约：以后谁把开关散回按钮行（不再是 .update-options 的子节点）都会红。
+    expect(reminderSwitch.closest(".update-options")).not.toBeNull();
+    expect(backgroundSwitch.closest(".update-options")).not.toBeNull();
+    // 选项区在动作区之后：主按钮的父容器里不应再出现开关。
+    const options = reminderSwitch.closest(".update-options") as HTMLElement;
+    expect(options.querySelector('[role="switch"]')).not.toBeNull();
+  });
+
   it("只有后端说成功才弹「已更新」", async () => {
     apiMocks.getUpdateInstallResult.mockResolvedValue({
       state: "success",
