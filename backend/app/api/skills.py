@@ -9,6 +9,7 @@
 也不必再绕一层文件上传。
 """
 
+import asyncio
 import logging
 from urllib.parse import unquote
 from uuid import uuid4
@@ -44,6 +45,7 @@ from ..services.skill_archive import (
     parse_zip_skill,
 )
 from ..services.skill_install import (
+    DOWNLOAD_DEADLINE_SECONDS,
     SkillCandidate,
     default_client_factory,
     download,
@@ -140,12 +142,16 @@ def _download_install_source(payload: AssistantSkillInstallRequest):
 
 
 def _install_out_payload(
-    label: str, candidates: list[SkillCandidate], imported: AssistantSkillImportOut | None
+    label: str,
+    candidates: list[SkillCandidate],
+    imported: AssistantSkillImportOut | None,
+    warnings: list[str] | None = None,
 ) -> AssistantSkillInstallOut:
     return AssistantSkillInstallOut(
         label=label,
         candidates=[_candidate_out(item) for item in candidates],
         imported=imported,
+        warnings=list(warnings or []),
     )
 
 
@@ -157,6 +163,8 @@ def _candidate_out(item: SkillCandidate) -> AssistantSkillCandidate:
         license=item.license,
         file_count=item.file_count,
         scripts=item.scripts,
+        blocked=item.blocked,
+        blocked_reason=item.blocked_reason,
     )
 
 
@@ -168,14 +176,26 @@ async def install_skill(payload: AssistantSkillInstallRequest, db: Session = Dep
     （一个仓库常有多个技能，无脑全导会灌进一堆用不上的技能）。
 
     下载与解包可能几秒，全部下沉线程池：事件循环不能因为一次出网请求停住。
+    外层 ``wait_for`` 是总截止兜底（线程取消不掉，``download`` 内部还会逐 chunk 复查）。
     """
     try:
-        bundle = await run_in_threadpool(_download_install_source, payload)
-        candidates = await run_in_threadpool(list_candidates, bundle)
+        bundle = await asyncio.wait_for(
+            run_in_threadpool(_download_install_source, payload),
+            timeout=DOWNLOAD_DEADLINE_SECONDS,
+        )
+        candidates, warnings = await run_in_threadpool(list_candidates, bundle)
         selected = payload.path if payload.path else (candidates[0].path if len(candidates) == 1 else None)
+        chosen = next((item for item in candidates if item.path == selected), None) if selected else None
+        if chosen is not None and chosen.blocked:
+            raise SkillImportError(chosen.blocked_reason or "这个候选技能不可安装")
         if selected is None:
-            return _install_out_payload(bundle.label, candidates, None)
+            return _install_out_payload(bundle.label, candidates, None, warnings)
         parsed = await run_in_threadpool(install_candidate, bundle, selected)
+    except TimeoutError:
+        raise HTTPException(
+            status_code=504,
+            detail=f"下载超过 {DOWNLOAD_DEADLINE_SECONDS} 秒时限，已中止；可稍后重试或检查代理设置",
+        ) from None
     except SkillImportError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
@@ -186,7 +206,7 @@ async def install_skill(payload: AssistantSkillInstallRequest, db: Session = Dep
     logger.info(
         "已安装技能 name=%s 来源=%s 知识文件=%s", skill.name, bundle.label, len(skill.files)
     )
-    return _install_out_payload(bundle.label, [], _import_out(skill, parsed))
+    return _install_out_payload(bundle.label, [], _import_out(skill, parsed), list(parsed.warnings))
 
 
 add_action_route(router, registered_action("create_skill"), route_path="")

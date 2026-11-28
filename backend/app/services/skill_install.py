@@ -30,18 +30,15 @@
 
 from __future__ import annotations
 
-import io
 import logging
 import re
-import tarfile
-import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from time import monotonic
 from urllib.parse import quote, urlsplit
 
 import httpx
 
-from ..schemas.skill import MAX_SKILL_FILE_CHARS
 from .net_client import build_client
 from .search.page_reader import is_public_http_url
 from .skill_archive import (
@@ -50,17 +47,19 @@ from .skill_archive import (
     build_from_members,
     parse_markdown_text,
 )
-from .skill_members import member_kind
+from .skill_install_members import read_members
+from .skill_members import SkillSourceTooLarge
 
 logger = logging.getLogger(__name__)
 
 # 下载上限：标准技能包是纯文本，几百 KB 已经很大；20 MB 给带资源的大包留足余量，
 # 同时把"一个链接吃掉整台机器的内存/磁盘"挡在外面。
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
-# 解压后的总预算（压缩包可以很小而解压极大）。超预算按"包太大"拒绝，不逐成员放水。
-MAX_UNPACKED_BYTES = 64 * 1024 * 1024
 # 连接与读取各 10 s；写与连接池复用同量级即可（本模块只发 GET）。
 DOWNLOAD_TIMEOUT = httpx.Timeout(connect=10.0, read=10.0, write=10.0, pool=10.0)
+# 单次下载的总截止时限（秒）：线程池里的请求取消不掉，逐 chunk 检查这个截止时间；
+# 与上面的分段超时不冲突——分段超时防单段卡死，这个兜底整包不会无限挂着。
+DOWNLOAD_DEADLINE_SECONDS = 90
 # 手动重定向上限：首跳 + 至多 3 次跟随（与 page_reader 同一数字）。
 MAX_REDIRECTS = 3
 # 一个仓库里最多列多少个候选技能；超出时提示"先精简仓库"，避免一次渲染上百行。
@@ -80,16 +79,22 @@ _ZIP_TYPES = frozenset(
 _MARKDOWN_TYPES = frozenset({"text/markdown", "text/x-markdown", "text/plain"})
 
 
-class SkillSourceTooLarge(SkillImportError):
-    """下载或解压超出上限（映射成 413）。"""
-
-    status_code = 413
-
-
 class UnsupportedSkillSource(SkillImportError):
     """内容类型不认识（映射成 415）。"""
 
     status_code = 415
+
+
+class SkillSourceUnavailable(SkillImportError):
+    """下载阶段网络不可用（超时 / 连接被拒 / 代理故障，映射成 502）。"""
+
+    status_code = 502
+
+
+class SkillSourceTimeout(SkillImportError):
+    """下载超过总截止时限（映射成 504）。"""
+
+    status_code = 504
 
 
 @dataclass
@@ -112,6 +117,9 @@ class SkillCandidate:
     file_count: int
     # 只读展示：让用户知道这个候选里带了脚本（会更醒目地提示"不会执行"）。
     scripts: int = 0
+    # 主文件被跳过或解析失败：置灰不可装，``blocked_reason`` 说明原因。
+    blocked: bool = False
+    blocked_reason: str = ""
 
 
 def default_client_factory(url: str) -> httpx.Client:
@@ -126,8 +134,12 @@ def _ensure_public(url: str) -> None:
     raise SkillImportError("只能从公网地址安装技能：本机、内网、云元数据地址与非常规端口一律拒绝")
 
 
-def _read_body(response: httpx.Response) -> bytes:
-    """读响应体并卡住 20 MB 上限（超了立即中止，不把整个流读进内存）。"""
+def _read_body(response: httpx.Response, deadline: float | None = None) -> bytes:
+    """读响应体并卡住 20 MB 上限（超了立即中止，不把整个流读进内存）。
+
+    ``deadline`` 是本次下载的总截止时刻（``monotonic`` 时钟）：线程池里的请求取消不掉，
+    只能在每个 chunk 之间主动检查，超时按 504 中止。
+    """
     declared = response.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > MAX_DOWNLOAD_BYTES:
         raise SkillSourceTooLarge(
@@ -136,6 +148,10 @@ def _read_body(response: httpx.Response) -> bytes:
     chunks: list[bytes] = []
     total = 0
     for chunk in response.iter_bytes():
+        if deadline is not None and monotonic() >= deadline:
+            raise SkillSourceTimeout(
+                f"下载超过 {DOWNLOAD_DEADLINE_SECONDS} 秒时限，已中止；可稍后重试或检查代理设置"
+            )
         total += len(chunk)
         if total > MAX_DOWNLOAD_BYTES:
             raise SkillSourceTooLarge(
@@ -143,6 +159,19 @@ def _read_body(response: httpx.Response) -> bytes:
             )
         chunks.append(chunk)
     return b"".join(chunks)
+
+
+def _network_error(exc: httpx.HTTPError) -> SkillImportError:
+    """把 httpx 出网异常翻成带指引的 502；按类型给不同的下一步提示。"""
+    if isinstance(exc, httpx.TimeoutException):
+        return SkillSourceUnavailable(
+            "下载超时：连接或读取响应过慢，请稍后重试；若系统代理不稳定可检查代理设置"
+        )
+    if isinstance(exc, httpx.ProxyError):
+        return SkillSourceUnavailable("代理不可用：请检查系统代理设置后再试")
+    if isinstance(exc, httpx.ConnectError):
+        return SkillSourceUnavailable("无法连接到下载地址：请确认链接可公开访问，或检查网络与代理设置")
+    return SkillSourceUnavailable("下载失败：网络异常，请稍后重试")
 
 
 def _kind_from_response(url: str, content_type: str, data: bytes) -> str:
@@ -160,27 +189,41 @@ def _kind_from_response(url: str, content_type: str, data: bytes) -> str:
     raise UnsupportedSkillSource("只支持 .md 提示词、.zip 或 .tar.gz 技能包")
 
 
-def download(url: str, *, client_factory: Callable[[str], httpx.Client] = default_client_factory):
+def download(
+    url: str,
+    *,
+    client_factory: Callable[[str], httpx.Client] = default_client_factory,
+    deadline: float | None = None,
+):
     """下载一个技能来源；手动跟随重定向且**每一跳**重新做公网校验。"""
     current = url.strip()
     if not current:
         raise SkillImportError("请填写技能包的下载地址")
+    if deadline is None:
+        deadline = monotonic() + DOWNLOAD_DEADLINE_SECONDS
     for _hop in range(MAX_REDIRECTS + 1):
+        if monotonic() >= deadline:
+            raise SkillSourceTimeout(
+                f"下载超过 {DOWNLOAD_DEADLINE_SECONDS} 秒时限，已中止；可稍后重试或检查代理设置"
+            )
         _ensure_public(current)
-        with client_factory(current) as client, client.stream("GET", current) as response:
-            if response.is_redirect:
-                location = response.headers.get("location", "")
-                if not location:
-                    raise SkillImportError("下载地址返回了空的重定向，已中止")
-                # 相对地址按当前 URL 解析；下一跳会重新判定是不是公网。
-                current = str(response.url.join(location))
-                continue
-            if response.status_code == 404:
-                raise SkillImportError("下载地址不存在（404）；请确认链接可公开访问")
-            if response.status_code != 200:
-                raise SkillImportError(f"下载失败：服务返回 {response.status_code}")
-            data = _read_body(response)
-            content_type = response.headers.get("content-type", "")
+        try:
+            with client_factory(current) as client, client.stream("GET", current) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location", "")
+                    if not location:
+                        raise SkillImportError("下载地址返回了空的重定向，已中止")
+                    # 相对地址按当前 URL 解析；下一跳会重新判定是不是公网。
+                    current = str(response.url.join(location))
+                    continue
+                if response.status_code == 404:
+                    raise SkillImportError("下载地址不存在（404）；请确认链接可公开访问")
+                if response.status_code != 200:
+                    raise SkillImportError(f"下载失败：服务返回 {response.status_code}")
+                data = _read_body(response, deadline)
+                content_type = response.headers.get("content-type", "")
+        except httpx.HTTPError as exc:
+            raise _network_error(exc) from exc
         if not data:
             raise SkillImportError("下载到的内容是空的")
         kind = _kind_from_response(current, content_type, data)
@@ -220,75 +263,6 @@ def download_github(
         raise
 
 
-def _member_cap() -> int:
-    return MAX_SKILL_FILE_CHARS * 4
-
-
-def _read_zip_members(data: bytes) -> tuple[list[tuple[str, bytes]], list[str]]:
-    kept: list[tuple[str, bytes]] = []
-    skipped: list[str] = []
-    total = 0
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        for info in archive.infolist():
-            if info.is_dir():
-                continue
-            path = info.filename.replace("\\", "/")
-            if member_kind(path) is None:
-                skipped.append(path)
-                continue
-            if info.file_size > _member_cap():
-                raise SkillSourceTooLarge(f"{path} 超过单个文件上限，已拒绝导入")
-            with archive.open(info) as handle:
-                raw = handle.read(_member_cap() + 1)
-            total += len(raw)
-            if len(raw) > _member_cap() or total > MAX_UNPACKED_BYTES:
-                raise SkillSourceTooLarge("技能包解压后过大，已拒绝导入")
-            kept.append((path, raw))
-    return kept, skipped
-
-
-def _read_tar_members(data: bytes) -> tuple[list[tuple[str, bytes]], list[str]]:
-    kept: list[tuple[str, bytes]] = []
-    skipped: list[str] = []
-    total = 0
-    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
-        for info in archive.getmembers():
-            if not info.isfile():
-                continue
-            path = info.name.replace("\\", "/")
-            if member_kind(path) is None:
-                skipped.append(path)
-                continue
-            if info.size > _member_cap():
-                raise SkillSourceTooLarge(f"{path} 超过单个文件上限，已拒绝导入")
-            handle = archive.extractfile(info)
-            if handle is None:
-                skipped.append(path)
-                continue
-            with handle:
-                raw = handle.read(_member_cap() + 1)
-            total += len(raw)
-            if len(raw) > _member_cap() or total > MAX_UNPACKED_BYTES:
-                raise SkillSourceTooLarge("技能包解压后过大，已拒绝导入")
-            kept.append((path, raw))
-    return kept, skipped
-
-
-def read_members(data: bytes, kind: str) -> tuple[list[tuple[str, bytes]], list[str]]:
-    """按归档形态读出**文本与脚本**成员（二进制直接跳过，不读进内存）。"""
-    if kind == "zip":
-        try:
-            return _read_zip_members(data)
-        except zipfile.BadZipFile as exc:
-            raise SkillImportError("下载到的文件不是有效的 zip 压缩包") from exc
-    if kind == "tar":
-        try:
-            return _read_tar_members(data)
-        except tarfile.TarError as exc:
-            raise SkillImportError("下载到的文件不是有效的 tar.gz 压缩包") from exc
-    raise UnsupportedSkillSource("只支持 .zip 与 .tar.gz 技能包")
-
-
 def _skill_dirs(names: list[str]) -> list[str]:
     """找出所有 ``SKILL.md`` 所在的目录（深度 ≤ ``MAX_SKILL_DEPTH``）。"""
     found: list[str] = []
@@ -304,8 +278,27 @@ def _skill_dirs(names: list[str]) -> list[str]:
     return found
 
 
-def list_candidates(bundle: DownloadedBundle) -> list[SkillCandidate]:
-    """列出压缩包里的候选技能；一个仓库常有多个技能，不无脑全导。"""
+def _short_list(paths: list[str], limit: int = 3) -> str:
+    """警告里最多列 3 项，其余折成"等 N 个"，避免一行警告刷屏。"""
+    head = "、".join(paths[:limit])
+    if len(paths) <= limit:
+        return head
+    return f"{head} 等 {len(paths)} 个"
+
+
+def _skipped_warnings(skipped: list[tuple[str, str]]) -> list[str]:
+    """被跳过成员的边界提示（随候选清单一起回给界面）。"""
+    if not skipped:
+        return []
+    return [f"已跳过 {len(skipped)} 个无法读取的成员：{_short_list([p for p, _ in skipped])}"]
+
+
+def list_candidates(bundle: DownloadedBundle) -> tuple[list[SkillCandidate], list[str]]:
+    """列出压缩包里的候选技能；返回 ``(候选, 边界警告)``。
+
+    一个仓库常有多个技能，不无脑全导。主文件被跳过（超限 / 读不出）的候选标 ``blocked``，
+    不连坐其余候选。
+    """
     if bundle.kind == "markdown":
         parsed = parse_markdown_text(_decode(bundle.data), source_name=_label_name(bundle.label))
         return [
@@ -316,16 +309,36 @@ def list_candidates(bundle: DownloadedBundle) -> list[SkillCandidate]:
                 license=parsed.license,
                 file_count=0,
             )
-        ]
-    kept, _skipped = read_members(bundle.data, bundle.kind)
-    names = [name for name, _ in kept]
-    dirs = _skill_dirs(names)
+        ], []
+    kept, skipped = read_members(bundle.data, bundle.kind)
+    warnings = _skipped_warnings(skipped)
+    skipped_map = {path.lower(): reason for path, reason in skipped}
+    all_names = [name for name, _ in kept] + [path for path, _ in skipped]
+    dirs = _skill_dirs(all_names)
     if not dirs:
+        if skipped:
+            raise SkillImportError("这个包里的 SKILL.md 都因超限或文件类型不被接受而被跳过，请精简后再试")
         raise SkillImportError(
             f"这个包里没有找到 SKILL.md：已查找根目录与最深 {MAX_SKILL_DEPTH} 层的 */SKILL.md"
         )
     candidates: list[SkillCandidate] = []
     for directory in dirs[:MAX_CANDIDATES]:
+        main_file = f"{directory}/SKILL.md"
+        blocked_reason = skipped_map.get(main_file.lower())
+        if blocked_reason is not None:
+            # 主文件被跳过：候选置灰，其余成员不纳入可装范围。
+            candidates.append(
+                SkillCandidate(
+                    path=directory,
+                    name=directory.rsplit("/", 1)[-1] or _label_name(bundle.label),
+                    description="",
+                    license="",
+                    file_count=0,
+                    blocked=True,
+                    blocked_reason=blocked_reason,
+                )
+            )
+            continue
         members = _select(kept, directory)
         if not members:
             continue
@@ -338,9 +351,11 @@ def list_candidates(bundle: DownloadedBundle) -> list[SkillCandidate]:
                 SkillCandidate(
                     path=directory,
                     name=directory.rsplit("/", 1)[-1] or _label_name(bundle.label),
-                    description=str(exc),
+                    description="",
                     license="",
                     file_count=len(members),
+                    blocked=True,
+                    blocked_reason=str(exc),
                 )
             )
             continue
@@ -356,7 +371,7 @@ def list_candidates(bundle: DownloadedBundle) -> list[SkillCandidate]:
         )
     if not candidates:
         raise SkillImportError("压缩包里的 SKILL.md 都解析不出可用技能")
-    return candidates
+    return candidates, warnings
 
 
 def _select(kept: list[tuple[str, bytes]], directory: str) -> list[tuple[str, bytes]]:
@@ -395,7 +410,9 @@ def install_candidate(bundle: DownloadedBundle, path: str) -> ParsedSkill:
     if path not in dirs:
         raise SkillImportError("选的技能不在这个包里，请重新列出候选")
     members = _select(kept, path)
-    return build_from_members(members, source_name=source_name, skipped=skipped)
+    return build_from_members(
+        members, source_name=source_name, skipped=[item_path for item_path, _ in skipped]
+    )
 
 
 def license_warning(license_text: str) -> str | None:
@@ -406,6 +423,7 @@ def license_warning(license_text: str) -> str | None:
 
 
 __all__ = [
+    "DOWNLOAD_DEADLINE_SECONDS",
     "DOWNLOAD_TIMEOUT",
     "DownloadedBundle",
     "MAX_CANDIDATES",
@@ -414,7 +432,9 @@ __all__ = [
     "MAX_SKILL_DEPTH",
     "SkillCandidate",
     "SkillImportError",
+    "SkillSourceTimeout",
     "SkillSourceTooLarge",
+    "SkillSourceUnavailable",
     "UnsupportedSkillSource",
     "default_client_factory",
     "download",

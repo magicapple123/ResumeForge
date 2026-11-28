@@ -46,12 +46,14 @@ export default function SkillInstallModal({ open, onClose, onInstalled }: Props)
   const [repo, setRepo] = useState("");
   const [ref, setRef] = useState("");
   const [candidates, setCandidates] = useState<SkillInstallCandidate[]>([]);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [picked, setPicked] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const reset = () => {
     setCandidates([]);
+    setWarnings([]);
     setPicked("");
     setError("");
   };
@@ -84,11 +86,11 @@ export default function SkillInstallModal({ open, onClose, onInstalled }: Props)
         return;
       }
       setCandidates(result.candidates);
-      setPicked(result.candidates[0]?.path ?? "");
+      setWarnings(result.warnings ?? []);
+      const installable = result.candidates.filter((item) => !item.blocked);
+      setPicked(installable[0]?.path ?? "");
     } catch (failure) {
-      setError(
-        failure instanceof Error ? failure.message : `${t("skills.install.failed")}`,
-      );
+      setError(failure instanceof Error ? failure.message : `${t("skills.install.failed")}`);
     } finally {
       setBusy(false);
     }
@@ -96,12 +98,15 @@ export default function SkillInstallModal({ open, onClose, onInstalled }: Props)
 
   const primary = () => {
     if (candidates.length === 0) return void run();
+    if (allBlocked) return setError(t("skills.install.allBlocked"));
     if (!picked) return setError(t("skills.install.pickOne"));
     return void run(picked);
   };
 
   // 主按钮的文案随阶段变化：先「列出技能」，列出候选后变成「安装选中的技能」。
   const okLabel = candidates.length === 0 ? t("skills.install.list") : t("skills.install.import");
+  const installable = candidates.filter((item) => !item.blocked);
+  const allBlocked = candidates.length > 0 && installable.length === 0;
 
   return (
     <Modal
@@ -173,6 +178,22 @@ export default function SkillInstallModal({ open, onClose, onInstalled }: Props)
 
         {candidates.length > 0 && (
           <>
+            {warnings.length > 0 && (
+              <Alert
+                type="info"
+                showIcon
+                title={t("skills.install.warningsTitle")}
+                data-testid="skill-install-warnings"
+                description={
+                  <ul style={{ marginBottom: 0, paddingLeft: 18 }}>
+                    {warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                }
+              />
+            )}
+            {allBlocked && <Alert type="warning" showIcon title={t("skills.install.allBlocked")} />}
             <Typography.Text type="secondary">
               {t("skills.install.found", { count: candidates.length })}
             </Typography.Text>
@@ -183,12 +204,22 @@ export default function SkillInstallModal({ open, onClose, onInstalled }: Props)
             >
               <Space orientation="vertical" size={8} style={{ width: "100%" }}>
                 {candidates.map((candidate) => (
-                  <Radio key={candidate.path} value={candidate.path}>
+                  <Radio key={candidate.path} value={candidate.path} disabled={candidate.blocked}>
                     <Space orientation="vertical" size={0}>
-                      <Typography.Text strong>{candidate.name}</Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {candidateDetail(candidate)}
+                      <Typography.Text strong type={candidate.blocked ? "secondary" : undefined}>
+                        {candidate.name}
                       </Typography.Text>
+                      {candidate.blocked ? (
+                        candidate.blocked_reason && (
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            {candidate.blocked_reason}
+                          </Typography.Text>
+                        )
+                      ) : (
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {candidateDetail(candidate)}
+                        </Typography.Text>
+                      )}
                     </Space>
                   </Radio>
                 ))}
@@ -200,9 +231,7 @@ export default function SkillInstallModal({ open, onClose, onInstalled }: Props)
           </>
         )}
 
-        {error && (
-          <Alert type="error" showIcon title={error} data-testid="skill-install-error" />
-        )}
+        {error && <Alert type="error" showIcon title={error} data-testid="skill-install-error" />}
       </Space>
     </Modal>
   );

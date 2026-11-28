@@ -13,12 +13,14 @@ from __future__ import annotations
 import logging
 import ssl
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from . import net_proxy as _np
 from . import net_settings
+
+if TYPE_CHECKING:
+    from . import net_proxy as _np
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +72,11 @@ def transport_kwargs(
 
     ``trust_system_certs``（T05）为真时把 ``verify`` 换成系统证书库的上下文：默认**关**，
     因为打开它等于承认"这台机器上任何被系统信任的中间人证书都可信"。
+
+    ``net_proxy`` 在函数内延迟引用：它在文件末尾反向 re-export 本模块，模块级导入会成环。
     """
+    from . import net_proxy as _np
+
     kwargs: dict[str, Any] = {"trust_env": False}
     if not proxy.is_direct:
         if proxy.is_socks:
@@ -132,6 +138,8 @@ def build_async_client(
             而不是"这台机器有没有代理"；``timeout`` / ``headers`` 仍然透传。
         proxy: 显式指定解析结果（跳过 :func:`_np.resolve_proxy`）。
     """
+    from . import net_proxy as _np
+
     resolved = proxy if proxy is not None else _np.resolve_proxy(target_url=url)
     if transport is not None:
         return httpx.AsyncClient(
@@ -161,6 +169,8 @@ def build_client(
     与异步版同一口径：注入 transport 时不设代理、但仍透传 ``timeout`` / ``headers``
     （2026-11-21 之前这里连 ``timeout`` 一起丢了，与异步版不对称）。
     """
+    from . import net_proxy as _np
+
     resolved = proxy if proxy is not None else _np.resolve_proxy(target_url=url)
     if transport is not None:
         return httpx.Client(

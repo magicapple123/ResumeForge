@@ -55,6 +55,12 @@ class SkillImportError(Exception):
     status_code = 400
 
 
+class SkillSourceTooLarge(SkillImportError):
+    """下载或解压超出上限（映射成 413）。"""
+
+    status_code = 413
+
+
 def is_script_path(path: str) -> bool:
     """路径是否属于"只存档不执行"的脚本（``scripts/`` 下，或后缀是脚本）。"""
     normalized = path.replace("\\", "/").lower()
@@ -152,6 +158,7 @@ __all__ = [
     "SCRIPTS_DIRNAME",
     "SCRIPT_SUFFIXES",
     "SkillImportError",
+    "SkillSourceTooLarge",
     "TEXT_SUFFIXES",
     "common_prefix",
     "display_path",

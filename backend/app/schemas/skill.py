@@ -218,6 +218,9 @@ class AssistantSkillCandidate(BaseModel):
     license: str = ""
     file_count: int = 0
     scripts: int = 0
+    # 主文件被跳过或解析失败：前端置灰不可装，``blocked_reason`` 说明原因。
+    blocked: bool = False
+    blocked_reason: str = ""
 
 
 class AssistantSkillInstallOut(BaseModel):
@@ -226,3 +229,5 @@ class AssistantSkillInstallOut(BaseModel):
     label: str
     candidates: list[AssistantSkillCandidate] = Field(default_factory=list)
     imported: AssistantSkillImportOut | None = None
+    # 候选清单阶段就能说清的边界（被跳过的超限 / 二进制成员等）。
+    warnings: list[str] = Field(default_factory=list)

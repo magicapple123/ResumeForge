@@ -135,4 +135,82 @@ describe("SkillInstallModal", () => {
     await waitFor(() => expect(screen.getByTestId("skill-install-error")).toBeTruthy());
     expect(mocks.installSkill).not.toHaveBeenCalled();
   });
+
+  it("disables blocked candidates and lists skipped-member warnings", async () => {
+    mocks.installSkill.mockResolvedValueOnce({
+      label: "https://skills.example.com/pack.zip",
+      candidates: [
+        {
+          path: "repo-main/alpha",
+          name: "alpha",
+          description: "",
+          license: "MIT",
+          file_count: 2,
+          scripts: 0,
+          blocked: false,
+        },
+        {
+          path: "repo-main/beta",
+          name: "beta",
+          description: "",
+          license: "",
+          file_count: 0,
+          scripts: 0,
+          blocked: true,
+          blocked_reason: "beta/SKILL.md exceeds the per-file limit, skipped",
+        },
+      ],
+      warnings: ["skipped 1 unreadable member: beta/SKILL.md"],
+      imported: null,
+    });
+    renderModal();
+
+    fireEvent.change(screen.getByTestId("skill-install-url"), {
+      target: { value: "https://skills.example.com/pack.zip" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: copy("skills.install.list") }));
+
+    await waitFor(() => expect(screen.getByText("beta")).toBeTruthy());
+    expect(screen.getByTestId("skill-install-warnings")).toBeTruthy();
+
+    const blockedRadio = screen.getByRole("radio", { name: /beta/ });
+    expect(blockedRadio).toBeDisabled();
+    expect(screen.getByText("beta/SKILL.md exceeds the per-file limit, skipped")).toBeTruthy();
+
+    const installableRadio = screen.getByRole("radio", { name: /alpha/ });
+    expect(installableRadio).not.toBeDisabled();
+  });
+
+  it("warns when every candidate is blocked and refuses to install", async () => {
+    mocks.installSkill.mockResolvedValueOnce({
+      label: "https://skills.example.com/pack.zip",
+      candidates: [
+        {
+          path: "repo-main/alpha",
+          name: "alpha",
+          description: "",
+          license: "",
+          file_count: 0,
+          scripts: 0,
+          blocked: true,
+          blocked_reason: "alpha/SKILL.md exceeds the per-file limit, skipped",
+        },
+      ],
+      warnings: ["skipped 1 unreadable member: alpha/SKILL.md"],
+      imported: null,
+    });
+    renderModal();
+
+    fireEvent.change(screen.getByTestId("skill-install-url"), {
+      target: { value: "https://skills.example.com/pack.zip" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: copy("skills.install.list") }));
+
+    await waitFor(() => expect(screen.getByTestId("skill-install-candidates")).toBeTruthy());
+    expect(screen.getByText(copy("skills.install.allBlocked"))).toBeTruthy();
+    expect(screen.getByRole("radio")).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: copy("skills.install.import") }));
+    await waitFor(() => expect(screen.getByTestId("skill-install-error")).toBeTruthy());
+  });
 });
