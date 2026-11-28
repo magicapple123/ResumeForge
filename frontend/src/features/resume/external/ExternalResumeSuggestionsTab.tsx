@@ -10,12 +10,14 @@ import { Alert, Button, Space, Tag, Typography } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { suggestExternalResumes } from "../../../api/externalResumes";
 import type { ExternalResumeDetail, ExternalResumeSuggestion } from "../../../api/externalResumes";
+import { ApiError } from "../../../api/client";
 import EmptyState from "../../../components/common/EmptyState";
 import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { priorityMeta, type PriorityLevel } from "../../../utils/priorityMeta";
+import { ExternalSuggestionLinkJob } from "./ExternalSuggestionLinkJob";
 
 const PRIORITY_META = priorityMeta({
   high: "externalEdit.suggestions.priorityHigh",
@@ -28,17 +30,22 @@ interface SuggestionsState {
   warnings: string[];
   loading: boolean;
   error: string;
+  /** 后端业务码（如 no_text / job_no_jd）：前端据此区分前置条件失败与暂时故障。 */
+  errorCode?: string;
 }
 
 export interface ExternalResumeSuggestionsTabProps {
   record: ExternalResumeDetail;
   /** 点「去修改」：外层切到编辑页签并定位到对应块。 */
   onLocate: (fragment: string) => void;
+  /** 岗位等写操作成功后回传最新详情；抽屉据此刷新本页建议。 */
+  onRecordChange: (next: ExternalResumeDetail) => void;
 }
 
 export function ExternalResumeSuggestionsTab({
   record,
   onLocate,
+  onRecordChange,
 }: ExternalResumeSuggestionsTabProps) {
   useLocale();
   const [state, setState] = useState<SuggestionsState>({
@@ -49,6 +56,8 @@ export function ExternalResumeSuggestionsTab({
   });
 
   const fetchOnce = useCallback(() => {
+    // 没绑岗位不发请求：避免一进建议页就打一次必然 422 的死循环；引导块在下方接管。
+    if (record.job_id == null) return;
     void suggestExternalResumes(record.id)
       .then((next) =>
         setState({ items: next.items, warnings: next.warnings, loading: false, error: "" }),
@@ -59,9 +68,10 @@ export function ExternalResumeSuggestionsTab({
           warnings: [],
           loading: false,
           error: error instanceof Error ? error.message : t("externalEdit.suggestions.failed"),
+          errorCode: error instanceof ApiError ? error.businessCode : undefined,
         }),
       );
-  }, [record.id]);
+  }, [record.id, record.job_id]);
 
   const load = useCallback(() => {
     setState({ items: [], warnings: [], loading: true, error: "" });
@@ -72,12 +82,22 @@ export function ExternalResumeSuggestionsTab({
     fetchOnce();
   }, [fetchOnce]);
 
+  // 没绑岗位：不发请求，直接出选择岗位的引导块（#9）。
+  if (record.job_id == null) {
+    return <ExternalSuggestionLinkJob record={record} onRecordChange={onRecordChange} />;
+  }
+
   if (state.loading) {
     return <LoadingBlock tip={t("externalEdit.suggestions.loading")} />;
   }
 
   if (state.error !== "") {
-    return <ErrorState description={state.error} onRetry={load} />;
+    // 前置条件失败（无文字 / 岗位被删 / 无 JD / 超长）重试不会自愈，不给出错重试按钮；
+    // 暂时故障（502 / 网络）才保留重试出口。
+    const precondition = ["no_text", "no_job", "job_deleted", "job_no_jd", "too_long"].includes(
+      state.errorCode ?? "",
+    );
+    return <ErrorState description={state.error} onRetry={precondition ? undefined : load} />;
   }
 
   if (state.items.length === 0) {

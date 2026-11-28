@@ -106,6 +106,9 @@ def test_no_text_returns_422(monkeypatch, client):
 
     call = client.post(f"/api/external-resumes/{resume['id']}/suggestions")
     assert call.status_code == 422, call.text
+    body = call.json()
+    assert body["code"] == "no_text"
+    assert body["detail"] == "这份简历没有提取到文字，无法生成岗位化建议"
 
 
 def test_unbound_job_returns_422(monkeypatch, client):
@@ -120,6 +123,45 @@ def test_unbound_job_returns_422(monkeypatch, client):
 
     call = client.post(f"/api/external-resumes/{resume['id']}/suggestions")
     assert call.status_code == 422, call.text
+    body = call.json()
+    assert body["code"] == "no_job"
+    assert body["detail"] == "先把这份简历关联到目标岗位，再生成岗位化建议"
+
+
+def test_prepare_deleted_job_raises(monkeypatch, db_session, bound_resume):
+    """关联岗位已被删除：服务层抛 job_deleted（接口层转 422）。"""
+    from app.services import external_resumes as service
+
+    _job, record = bound_resume
+    row = service.get_external_resume(db_session, record["id"])
+    monkeypatch.setattr(
+        "app.services.external_resume_suggestions.trash.get_live",
+        lambda _db, _model, _id: None,
+    )
+    with pytest.raises(suggestions.SuggestionsPreconditionError) as exc_info:
+        suggestions.prepare_suggestions(db_session, row, provider=None, char_limit=100)
+    assert exc_info.value.code == "job_deleted"
+
+
+def test_job_without_jd_returns_422(monkeypatch, client, db_session):
+    """岗位没有描述 / 任职要求：没有 JD 可对照，422 + job_no_jd。"""
+    _install_provider(monkeypatch, {"suggestions": []})
+    job = Job(title="后端开发", company="示例科技", description="", requirements="")
+    db_session.add(job)
+    db_session.commit()
+    response = client.post(
+        "/api/external-resumes",
+        files={"file": ("resume.txt", "张三 后端开发".encode(), "text/plain")},
+        data={"job_id": str(job.id)},
+    )
+    assert response.status_code == 201, response.text
+    resume = response.json()
+
+    call = client.post(f"/api/external-resumes/{resume['id']}/suggestions")
+    assert call.status_code == 422, call.text
+    body = call.json()
+    assert body["code"] == "job_no_jd"
+    assert body["detail"] == "岗位还没有填写描述，无法对照生成建议"
 
 
 def test_no_model_configured_returns_400(client, bound_resume):
@@ -147,10 +189,11 @@ def test_parse_items_drops_non_matching_fragment():
 
 
 def test_prepare_over_budget_raises(db_session, bound_resume):
-    """合计字符超预算：准备段抛 ValueError（接口层转 422）。"""
+    """合计字符超预算：准备段抛带 code 的前置异常（接口层转 422）。"""
     _job, record = bound_resume
     from app.services import external_resumes as service
 
     row = service.get_external_resume(db_session, record["id"])
-    with pytest.raises(ValueError, match="过长"):
+    with pytest.raises(suggestions.SuggestionsPreconditionError, match="过长") as exc_info:
         suggestions.prepare_suggestions(db_session, row, provider=None, char_limit=1)
+    assert exc_info.value.code == "too_long"

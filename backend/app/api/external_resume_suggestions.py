@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -53,6 +54,11 @@ async def suggest_external_resume(external_resume_id: int, db: Session = Depends
         result = await suggestions.generate_suggestions(prep)
     except HTTPException:
         raise
+    except suggestions.SuggestionsPreconditionError as exc:
+        # 前置条件失败：detail 仍是用户可见文案，code 给前端做分支（不并列两份文案）。
+        return JSONResponse(
+            status_code=422, content={"detail": str(exc), "code": exc.code}
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except LLMError as exc:

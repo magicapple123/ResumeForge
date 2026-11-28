@@ -118,19 +118,32 @@ const resumesPage = {
     "上传你在别处生成的 PDF / Word / TXT / Markdown 简历，可预览与改字（另存新版本）、做文本检查，也能用于投递、岗位匹配与模拟面试",
   "resumesPage.external.chars": "{count} 字",
   "resumesPage.external.noText": "未提取到文字",
-  "resumesPage.external.jobTag": "关联岗位：{job}",
   /** 文件行（#3）：副行的状态排第一，「已提取」是常态，「扫描件」才是要提醒的异常。 */
   "resumesPage.external.extractedChars": "已提取 {count} 字",
   "resumesPage.external.scanStatus": "未提取到文字 · 扫描件或图片型 PDF",
   /** 类型徽标：已知类型直接用格式名（PDF / DOCX…），只有这一档需要翻译。 */
   "resumesPage.external.kindOther": "其他",
   "resumesPage.external.column.file": "文件",
-  "resumesPage.external.column.job": "关联岗位",
+  "resumesPage.external.column.job": "目标岗位",
   /** #39b：岗位已被删除（外键残留 id、标题为空）时的纯文本说明，不再给死链。 */
   "resumesPage.external.jobMissing": "岗位已删除",
-  /** #23：列表行菜单里打开详情、在动作条选择关联岗位。 */
-  "resumesPage.external.associateJob": "关联岗位",
-  "resumesPage.external.jobLinkFailed": "关联岗位没保存成功，请重试",
+  /** #23/#16：列表行菜单里打开详情、在动作条选择目标岗位。 */
+  "resumesPage.external.associateJob": "设置目标岗位",
+  /** #16：详情动作条的目标岗位 chip + 选择弹层（单值字段，选择新的会替换当前的）。 */
+  "resumesPage.external.jobLink.fallbackTitle": "目标岗位 #{id}（可能已删除）",
+  "resumesPage.external.jobLink.unlink": "解绑",
+  "resumesPage.external.jobLink.set": "+ 设置目标岗位",
+  "resumesPage.external.jobLink.popoverTitle": "设置目标岗位",
+  "resumesPage.external.jobLink.popoverHint": "建议与文本检查会对照岗位 JD",
+  "resumesPage.external.jobLink.singleValueHint":
+    "一份简历只对应一个目标岗位，选择新的会替换当前的",
+  "resumesPage.external.jobLink.searchPlaceholder": "搜索岗位标题 / 公司",
+  "resumesPage.external.jobLink.empty": "没有匹配的岗位",
+  "resumesPage.external.jobLink.goJobs": "去岗位广场",
+  "resumesPage.external.jobLink.failed": "目标岗位没保存成功，请重试",
+  /** #9：建议页没绑岗位时的引导块（不再发建议请求）。 */
+  "resumesPage.external.suggestions.noJobDescription": "先选一个目标岗位，建议才会对照岗位 JD 生成",
+  "resumesPage.external.suggestions.noJobAction": "选择目标岗位",
   "resumesPage.external.column.created": "上传时间",
   /** 「最近更新」列（T28）：上传 / 改名 / 改正文 / 恢复会换它，**收藏不会**。 */
   "resumesPage.external.column.updated": "最近更新",
@@ -183,8 +196,8 @@ const resumesPage = {
   "resumesPage.external.uploadTitle": "上传外部简历",
   "resumesPage.external.uploadName": "显示名称",
   "resumesPage.external.uploadNamePlaceholder": "默认取文件名",
-  "resumesPage.external.uploadJob": "关联岗位（选填）",
-  "resumesPage.external.uploadJobPlaceholder": "选择这份简历投递的岗位",
+  "resumesPage.external.uploadJob": "目标岗位（选填）",
+  "resumesPage.external.uploadJobPlaceholder": "选择目标岗位",
   "resumesPage.external.uploadDrop": "拖拽文件到这里，或点击选择",
   "resumesPage.external.uploadHint": "支持 PDF / Word / TXT / Markdown / 图片，单份不超过 10 MB",
   "resumesPage.external.uploadRequired": "先选一份简历文件",

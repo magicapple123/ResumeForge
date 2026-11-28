@@ -58,6 +58,7 @@ import { useLocale } from "../../i18n/i18nContext";
 import { mqMax } from "../../theme/breakpoints";
 import { formatDateTime } from "../../utils/format";
 import { buildPrimaryActions, buildRowMenu, jobCell } from "./externalResumeRowActions";
+import { defaultDetailTab } from "./useExternalResumeDetail";
 import { FAVORITE_COLUMN_WIDTH } from "./resumeFavoriteColumn";
 import ResumeFavoriteButton from "./ResumeFavoriteButton";
 import "./externalResumeFiles.css";
@@ -170,6 +171,8 @@ interface Props {
   favoritePendingId: number | null;
   /** 打开重命名弹窗（#23）。 */
   onRename: (item: ExternalResumeItem) => void;
+  /** #21：行菜单「设置目标岗位」→ 开详情并自动展开岗位弹层。 */
+  onOpenJobLink: (item: ExternalResumeItem) => void;
 }
 
 interface RowProps extends HTMLAttributes<HTMLTableRowElement> {
@@ -228,6 +231,7 @@ export default function ExternalResumeFileTable({
   onToggleFavorite,
   favoritePendingId,
   onRename,
+  onOpenJobLink,
 }: Props) {
   useLocale(); // 本组件用模块级 t()，必须订阅语言变化（见 i18n/localeSubscription.test.ts）
 
@@ -244,9 +248,11 @@ export default function ExternalResumeFileTable({
     return map;
   }, [items]);
 
-  /** 有文字看文本、没文字看原件（没有文字层时"查看文本"必然一片空白）。 */
-  const openByContent = (item: ExternalResumeItem): void =>
-    item.has_text ? onOpenText(item) : onOpenOriginal(item);
+  /** 有文字看文本、没文字看原件（没有文字层时"查看文本"必然一片空白）；默认页签判断与行菜单共用。 */
+  const openByContent = (item: ExternalResumeItem): void => {
+    if (defaultDetailTab(item) === "text") onOpenText(item);
+    else onOpenOriginal(item);
+  };
 
   /** 动作回调打包：行菜单 / 平铺主操作都从 `externalResumeRowActions` 构造。 */
   const actionDeps = {
@@ -257,6 +263,7 @@ export default function ExternalResumeFileTable({
     onDelete,
     onToggleFavorite,
     onRename,
+    onOpenJobLink,
     enterSelecting: batch.enterSelecting,
   };
   // #36 memo 稳定化：面板每次渲染都会换新的回调对象/菜单数组，直接传给 memo 化的

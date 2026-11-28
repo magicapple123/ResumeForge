@@ -40,6 +40,7 @@ import { formatDateTime } from "../../../utils/format";
 import { ExternalResumeCheckList } from "../external/ExternalResumeCheckList";
 import { ExternalResumeEditTab } from "../external/ExternalResumeEditTab";
 import { ExternalResumeRecognizeEmptyState } from "../external/ExternalResumeRecognizeEmptyState";
+import { ExternalResumeTextView } from "../external/ExternalResumeTextView";
 import { ExternalResumeRevisionTextView } from "../external/ExternalResumeRevisionTextView";
 import { ExternalResumeSuggestionsTab } from "../external/ExternalResumeSuggestionsTab";
 import { ExternalOriginalPreview } from "../external/ExternalOriginalPreview";
@@ -79,6 +80,10 @@ export interface ExternalResumeDetailDrawerProps {
    * 不给就是当前版本（既有调用点一个也不用改）。
    */
   revisionId?: number;
+  /** #21：动作条的目标岗位弹层自动展开一次（行菜单「设置目标岗位」深链）。 */
+  focusJob?: boolean;
+  /** 目标岗位弹层自动展开完成后的一次性回调。 */
+  onAutoOpened?: () => void;
 }
 
 export function ExternalResumeDetailDrawer({
@@ -89,6 +94,8 @@ export function ExternalResumeDetailDrawer({
   onChanged,
   refreshKey,
   revisionId,
+  focusJob = false,
+  onAutoOpened,
 }: ExternalResumeDetailDrawerProps) {
   useLocale();
   /**
@@ -252,7 +259,14 @@ export function ExternalResumeDetailDrawer({
     // 在看历史版本时，正文来自那一版自己的文件（历史表不存正文，按需提取）。
     if (viewing !== null) {
       return (
-        <ExternalResumeRevisionTextView resumeId={record.id} revisionId={viewing.revisionId} />
+        <ExternalResumeTextView
+          resumeId={record.id}
+          record={record}
+          revisionId={viewing.revisionId}
+          fallback={
+            <ExternalResumeRevisionTextView resumeId={record.id} revisionId={viewing.revisionId} />
+          }
+        />
       );
     }
     if (!record.has_text) {
@@ -268,18 +282,7 @@ export function ExternalResumeDetailDrawer({
             data-testid="external-recognize-caution"
           />
         ) : null}
-        <pre
-          style={{
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-            margin: 0,
-            fontFamily: "inherit",
-            fontSize: 13,
-            lineHeight: 1.7,
-          }}
-        >
-          {record.text}
-        </pre>
+        <ExternalResumeTextView resumeId={record.id} record={record} />
       </Space>
     );
   };
@@ -396,6 +399,8 @@ export function ExternalResumeDetailDrawer({
             record={record}
             onRecordChange={(next) => applyRecord(next, true)}
             revisionId={viewing?.revisionId}
+            focusJob={focusJob}
+            onAutoOpened={onAutoOpened}
           />
           <Tabs
             activeKey={tab}
@@ -433,7 +438,11 @@ export function ExternalResumeDetailDrawer({
                 // 这里仍按需挂载，切到这一页才付模型调用成本。
                 children: (
                   <div style={{ padding: "12px 16px" }}>
-                    <ExternalResumeSuggestionsTab record={record} onLocate={gotoEditWithFragment} />
+                    <ExternalResumeSuggestionsTab
+                      record={record}
+                      onLocate={gotoEditWithFragment}
+                      onRecordChange={(next) => applyRecord(next, true)}
+                    />
                   </div>
                 ),
               },

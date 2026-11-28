@@ -182,6 +182,38 @@
   margin: 8px 16px 0;
 }
 
+/* ── 文本页段落重排（#14）────────────────────────────────────── */
+
+/* 文本列限宽居中：760px 内不铺满整弹层，避免每行过长难扫读；容器更窄时自动等宽。 */
+.rf-ext-text-doc {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.rf-ext-text-title {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.rf-ext-text-body {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.75;
+  word-break: break-word;
+}
+
+/* 无损校验失败 / 块接口失败时的回退原样文本（与旧 `<pre>` 口径一致）。 */
+.rf-ext-text-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 /* ── 打印：白纸黑字（R22 验收）──────────────────────────────── */
 
 @media print {

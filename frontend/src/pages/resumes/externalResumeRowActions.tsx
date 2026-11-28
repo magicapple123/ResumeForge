@@ -20,6 +20,8 @@ export interface ExternalRowActionDeps {
   onDelete: (item: ExternalResumeItem) => void;
   onToggleFavorite: (item: ExternalResumeItem) => void;
   onRename: (item: ExternalResumeItem) => void;
+  /** #21：行菜单「设置目标岗位」→ 开详情并自动展开岗位弹层。 */
+  onOpenJobLink: (item: ExternalResumeItem) => void;
   enterSelecting: () => void;
 }
 
@@ -75,7 +77,7 @@ export function buildRowMenu(item: ExternalResumeItem, deps: ExternalRowActionDe
     {
       key: "job",
       label: t("resumesPage.external.associateJob"),
-      onClick: () => deps.onOpenOriginal(item),
+      onClick: () => deps.onOpenJobLink(item),
     },
     // 多选入口：默认观感不变，点过之后才出现勾选列与批量条。
     batchSelectAction(deps.enterSelecting),
