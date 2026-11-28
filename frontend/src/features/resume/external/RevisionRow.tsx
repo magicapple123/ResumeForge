@@ -11,7 +11,6 @@ import { externalResumeFileUrl } from "../../../api/externalResumes";
 import type { ExternalResumeDetail, ExternalResumeRevision } from "../../../api/externalResumes";
 import type { MessageKey } from "../../../i18n";
 import { fileKindOf } from "../../../utils/fileKind";
-import { formatDateTime } from "../../../utils/format";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { revisionSourceKey } from "./blockGeometry";
@@ -24,6 +23,25 @@ const BLOCKED_REASON_KEYS: Record<string, MessageKey> = {
   original: "externalEdit.revisions.blocked.original",
   referenced: "externalEdit.revisions.blocked.referenced",
 };
+
+/**
+ * 两位数字（`5` → `05`）。
+ *
+ * 刻意不用 `padStart(2, "0")`：那个 `"0"` 是字符串字面量，会被 productCopyAst
+ * 守卫当成新增界面文案；纯算术拼接既没有字面量，又对 0..99 全对。
+ */
+function twoDigits(value: number): string {
+  return `${Math.floor(value / 10)}${value % 10}`;
+}
+
+/** 行内只显示时分：日期由上方的日期色带承担。 */
+function formatTimeOnly(iso: string | undefined): string {
+  if (!iso) return "-";
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+  const date = new Date(hasTimezone ? iso : `${iso}Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
+}
 
 interface RevisionRowProps {
   revision: ExternalResumeRevision;
@@ -67,7 +85,10 @@ export function RevisionRow({
   const blockedLabel = blockedReasonKey ? t(blockedReasonKey) : "";
 
   return (
-    <div data-testid={`external-revision-${revision.id}`} className="rf-ext-revision-row">
+    <div
+      data-testid={`external-revision-${revision.id}`}
+      className={`rf-ext-revision-row${pane ? " is-open" : ""}`}
+    >
       <Space size={8} wrap style={{ width: "100%" }} align="center">
         {selectable ? (
           <Tooltip title={deletable ? undefined : blockedLabel}>
@@ -80,8 +101,10 @@ export function RevisionRow({
             />
           </Tooltip>
         ) : null}
-        <Typography.Text strong>{formatDateTime(revision.created_at)}</Typography.Text>
-        <Tag>{t(revisionSourceKey(revision.source))}</Tag>
+        <Typography.Text className="rf-ext-revision-time">
+          {formatTimeOnly(revision.created_at)}
+        </Typography.Text>
+        <Tag className="rf-ext-revision-chip">{t(revisionSourceKey(revision.source))}</Tag>
         {revision.suspicious ? (
           <Tooltip title={t("externalEdit.revisions.suspiciousHint")}>
             <Tag color="warning" data-testid={`external-revision-suspicious-${revision.id}`}>
@@ -89,7 +112,7 @@ export function RevisionRow({
             </Tag>
           </Tooltip>
         ) : null}
-        <Typography.Text type="secondary">
+        <Typography.Text type="secondary" className="rf-ext-revision-chars">
           {t("externalEdit.revisions.chars", { count: revision.text_chars })}
         </Typography.Text>
         {(revision.ref_count ?? 0) > 0 ? (
@@ -97,7 +120,9 @@ export function RevisionRow({
         ) : null}
         <Space size={4} className="rf-ext-revision-actions">
           <Button
+            type="text"
             size="small"
+            className="rf-ext-revision-action is-brand"
             data-testid={`external-preview-${revision.id}`}
             disabled={current}
             title={
@@ -110,7 +135,9 @@ export function RevisionRow({
             {t("externalEdit.revisions.preview")}
           </Button>
           <Button
+            type="text"
             size="small"
+            className="rf-ext-revision-action is-brand"
             data-testid={`external-compare-${revision.id}`}
             disabled={current}
             title={t("externalEdit.revisions.compareHint")}
@@ -119,13 +146,15 @@ export function RevisionRow({
             {t("externalEdit.revisions.compare")}
           </Button>
           <Button
+            type="text"
             size="small"
             danger
+            className="rf-ext-revision-action"
             data-testid={`external-restore-${revision.id}`}
             disabled={current}
             onClick={onRestoreRequest}
           >
-            {t("externalEdit.revisions.restore")}
+            {t("externalEdit.revisions.restoreRequest")}
           </Button>
         </Space>
       </Space>

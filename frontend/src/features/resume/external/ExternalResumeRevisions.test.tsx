@@ -9,6 +9,12 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
+import { readFileSync } from "node:fs";
+// @ts-expect-error 同上。
+import { dirname, join } from "node:path";
+// @ts-expect-error 同上。
+import { fileURLToPath } from "node:url";
 import type { ExternalResumeDetail, ExternalResumeRevision } from "../../../api/externalResumes";
 import { t } from "../../../i18n";
 import { ExternalResumeRevisions } from "./ExternalResumeRevisions";
@@ -247,6 +253,32 @@ describe("ExternalResumeRevisions", () => {
     expect(pane).toHaveTextContent(t("externalEdit.compare.right"));
     // 对比是只读的：不该顺手恢复。
     expect(apiMocks.restoreExternalResumeRevision).not.toHaveBeenCalled();
+  });
+
+  it("日期标题落在全宽色带 .rf-ext-revision-day 内", async () => {
+    renderTab();
+    await screen.findByTestId("external-revision-current");
+    const dayLabels = document.querySelectorAll(".rf-ext-revision-day-label");
+    expect(dayLabels.length).toBeGreaterThan(0);
+    for (const label of Array.from(dayLabels)) {
+      expect(label.closest(".rf-ext-revision-day")).not.toBeNull();
+    }
+  });
+
+  it("对比面板是嵌入块：不带独立卡片类，CSS 也没加回边框 / 圆角 / 表面底色", async () => {
+    renderTab();
+    fireEvent.click(await screen.findByTestId("external-compare-21"));
+    const pane = await screen.findByTestId("external-compare-pane-21");
+    expect(pane.className).toBe("rf-ext-compare");
+
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "externalRevisionDiff.css"),
+      "utf8",
+    );
+    const block = css.match(/\.rf-ext-compare\s*\{([\s\S]*?)\}/)?.[1] ?? "";
+    expect(block).not.toMatch(/border:\s*1px/);
+    expect(block).not.toMatch(/border-radius:/);
+    expect(block).not.toMatch(/background:\s*var\(--rf-surface\)/);
   });
 
   it("「预览」把选中的版本通知外层（原件与文本才能一起切到这一版）", async () => {

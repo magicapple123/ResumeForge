@@ -57,6 +57,16 @@ export interface ExternalResumeRevisionsProps {
 /** 行下展开的那块面板：一次只开一个，两种形态（原件预览 / 正文对比）。 */
 type OpenPane = { kind: "preview" | "compare"; id: number } | null;
 
+/** 行内只显示时分：日期由上方的日期色带承担。 */
+function formatTimeOnly(iso: string | undefined): string {
+  if (!iso) return "-";
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+  const date = new Date(hasTimezone ? iso : `${iso}Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export function ExternalResumeRevisions({
   resumeId,
   record,
@@ -251,19 +261,17 @@ export function ExternalResumeRevisions({
         />
       ) : null}
 
-      {/* #36 汇总行：总版数 + 去重占用；右侧进 / 出清理模式。 */}
-      <Space
-        size={8}
-        wrap
-        align="center"
-        style={{ width: "100%", justifyContent: "space-between" }}
-      >
-        <Typography.Text type="secondary" data-testid="external-revisions-summary">
-          {t("externalEdit.revisions.summary", {
-            count: revisions.total,
-            size: formatBytes(revisions.total_bytes ?? 0),
-          })}
-        </Typography.Text>
+      {/* section 头：标题 + 汇总在左，清理入口在右。 */}
+      <div className="rf-ext-revision-head">
+        <Space size={8} wrap align="center">
+          <Typography.Text strong>{t("externalEdit.tab.revisions")}</Typography.Text>
+          <Typography.Text type="secondary" data-testid="external-revisions-summary">
+            {t("externalEdit.revisions.summary", {
+              count: revisions.total,
+              size: formatBytes(revisions.total_bytes ?? 0),
+            })}
+          </Typography.Text>
+        </Space>
         {cleanupMode ? (
           <Space size={8}>
             <Typography.Text type="secondary">
@@ -288,63 +296,78 @@ export function ExternalResumeRevisions({
             {t("externalEdit.revisions.cleanup")}
           </Button>
         ) : null}
-      </Space>
+      </div>
 
-      {/* 当前版本横幅：与历史列表分开，首屏一眼看出最新是哪一版。 */}
-      <div className="rf-ext-current-banner" data-testid="external-revision-current">
+      {/* 当前版本：独立卡片，不混在历史列表里。 */}
+      <div className="rf-ext-current-card" data-testid="external-revision-current">
         <Space size={8} wrap align="center">
-          <Typography.Text strong>{formatDateTime(currentItem.created_at)}</Typography.Text>
           <Tag color="blue">{t("externalEdit.revisions.current")}</Tag>
+          <Typography.Text strong>{formatDateTime(currentItem.created_at)}</Typography.Text>
           <Typography.Text type="secondary">
             {t("externalEdit.revisions.chars", { count: currentItem.text_chars })}
           </Typography.Text>
         </Space>
+        <Typography.Text type="secondary" className="rf-ext-current-card-status">
+          {t("externalEdit.revisions.currentActive")}
+        </Typography.Text>
       </div>
 
-      {groups.map((group) => (
-        <div key={group.key} className="rf-ext-revision-group">
-          <Typography.Text type="secondary" className="rf-ext-revision-group-label">
-            {group.dateLabel ? `${t(group.labelKey)} · ${group.dateLabel}` : t(group.labelKey)}
-          </Typography.Text>
-          {runsFor(group.items).map((run) =>
-            run.kind === "fold" ? (
-              <div
-                key={`fold-${run.revisions[0].id}`}
-                className="rf-ext-revision-fold"
-                data-testid={`external-revision-fold-${run.revisions[0].id}`}
-              >
-                <Typography.Text type="secondary">
-                  {t("externalEdit.revisions.unchangedRun", { count: run.revisions.length })}
-                </Typography.Text>
-              </div>
-            ) : (
-              <RevisionRow
-                key={run.revisions[0].id}
-                revision={run.revisions[0]}
-                resumeId={resumeId}
-                record={record}
-                restoring={restoringId === run.revisions[0].id}
-                pane={
-                  pane?.kind === "preview" && pane.id === run.revisions[0].id
-                    ? "preview"
-                    : pane?.kind === "compare" && pane.id === run.revisions[0].id
-                      ? "compare"
-                      : null
-                }
-                onPreview={() => openPreview(run.revisions[0])}
-                onCompare={() => togglePane("compare", run.revisions[0].id)}
-                onRestoreRequest={() => restoreRequest(run.revisions[0])}
-                onRestoreConfirm={() => void restore(run.revisions[0])}
-                selectable={cleanupMode}
-                checked={selectedIds.has(run.revisions[0].id)}
-                onToggle={() => toggleRevision(run.revisions[0].id)}
-              />
-            ),
-          )}
-        </div>
-      ))}
+      {/* 历史版本：单一容器内按日期色带分组。 */}
+      <div className="rf-ext-revision-list">
+        {groups.map((group) => (
+          <div key={group.key} className="rf-ext-revision-group">
+            <div className="rf-ext-revision-day">
+              <Typography.Text className="rf-ext-revision-day-label">
+                {group.dateLabel ? `${t(group.labelKey)} · ${group.dateLabel}` : t(group.labelKey)}
+              </Typography.Text>
+              <Typography.Text type="secondary" className="rf-ext-revision-day-count">
+                {t("externalEdit.revisions.groupCount", { count: group.items.length })}
+              </Typography.Text>
+            </div>
+            {runsFor(group.items).map((run) =>
+              run.kind === "fold" ? (
+                <div
+                  key={`fold-${run.revisions[0].id}`}
+                  className="rf-ext-revision-fold"
+                  data-testid={`external-revision-fold-${run.revisions[0].id}`}
+                >
+                  <Typography.Text type="secondary">
+                    {t("externalEdit.revisions.unchangedRun", {
+                      count: run.revisions.length,
+                      from: formatTimeOnly(run.revisions[0].created_at),
+                      to: formatTimeOnly(run.revisions[run.revisions.length - 1].created_at),
+                    })}
+                  </Typography.Text>
+                </div>
+              ) : (
+                <RevisionRow
+                  key={run.revisions[0].id}
+                  revision={run.revisions[0]}
+                  resumeId={resumeId}
+                  record={record}
+                  restoring={restoringId === run.revisions[0].id}
+                  pane={
+                    pane?.kind === "preview" && pane.id === run.revisions[0].id
+                      ? "preview"
+                      : pane?.kind === "compare" && pane.id === run.revisions[0].id
+                        ? "compare"
+                        : null
+                  }
+                  onPreview={() => openPreview(run.revisions[0])}
+                  onCompare={() => togglePane("compare", run.revisions[0].id)}
+                  onRestoreRequest={() => restoreRequest(run.revisions[0])}
+                  onRestoreConfirm={() => void restore(run.revisions[0])}
+                  selectable={cleanupMode}
+                  checked={selectedIds.has(run.revisions[0].id)}
+                  onToggle={() => toggleRevision(run.revisions[0].id)}
+                />
+              ),
+            )}
+          </div>
+        ))}
+      </div>
 
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      <Typography.Text type="secondary" className="rf-ext-revision-footnote">
         {t("externalEdit.revisions.previewHint")}
       </Typography.Text>
     </Space>
