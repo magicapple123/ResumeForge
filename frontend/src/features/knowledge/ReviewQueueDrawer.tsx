@@ -72,7 +72,7 @@ export default function ReviewQueueDrawer({ open, onClose, onRewrite }: Props) {
           {items.map((entry) => (
             <div
               key={entry.id}
-              style={{ borderBottom: "1px solid var(--rf-border, #eee)", paddingBottom: 12 }}
+              style={{ borderBottom: "1px solid var(--rf-border)", paddingBottom: 12 }}
             >
               <Typography.Title level={5} style={{ margin: "0 0 4px" }}>
                 {entry.title}

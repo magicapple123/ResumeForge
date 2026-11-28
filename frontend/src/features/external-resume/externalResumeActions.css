@@ -65,6 +65,14 @@
   gap: 8px;
 }
 
+/* 「还没绑岗位」的内嵌选择器（#21）：输入框在上、候选列表在下，与弹层同一套节奏。 */
+.rf-ext-suggest-job {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 /* 候选列表限高滚动；按钮整行可点，文字左对齐。 */
 .rf-ext-job-options {
   display: flex;
