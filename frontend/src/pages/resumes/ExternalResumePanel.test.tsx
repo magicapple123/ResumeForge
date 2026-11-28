@@ -404,6 +404,13 @@ describe("ExternalResumePanel · 关联岗位可点（#4）", () => {
 });
 
 /**
+ * #21：行菜单「设置目标岗位」→ 开详情抽屉，目标岗位弹层自动展开一次并拉候选。
+ *
+ * 链路上的三段各有归属：菜单回调在 `externalResumeRowActions`、默认页签在
+ * `useExternalResumeDetail.defaultDetailTab`、自动展开在 `ExternalResumeJobLink`；
+ * 这里钉端到端：点菜单后抽屉加载详情，且弹层一开就拉岗位候选。
+ */
+/**
  * 排序状态住在 **URL** 里（T09 / R9-3）。
  *
  * 守三件事：URL 上的 `?sort=&order=` 能被读出来下推给接口（刷新/分享保持）；点列头把

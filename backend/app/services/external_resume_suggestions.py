@@ -50,6 +50,18 @@ MAX_JD_CHARS = 6_000
 _PRIORITIES = {"high", "medium", "low"}
 
 
+class SuggestionsPreconditionError(ValueError):
+    """建议前置条件不满足：携带业务 ``code``，接口层据此返回结构化 422。
+
+    ``message`` 是用户可见文案（与旧口径逐字一致）；``code`` 给前端做分支判断，
+    前端不翻译、不并列展示两份文案。
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 def _load_prompt() -> str:
     return (PROMPTS_DIR / "external_resume_suggestions.md").read_text(encoding="utf-8")
 
@@ -137,22 +149,32 @@ def prepare_suggestions(
     provider: BaseLLMProvider,
     char_limit: int,
 ) -> SuggestionsPrep:
-    """同步准备段：前置校验 + 投影纯数据。失败抛 ``ValueError``（接口层转 422）。"""
+    """同步准备段：前置校验 + 投影纯数据。失败抛 ``SuggestionsPreconditionError``（接口层转 422）。"""
     resume_text = (row.text or "").strip()
     if not resume_text:
-        raise ValueError("这份简历没有提取到文字，无法生成岗位化建议")
+        raise SuggestionsPreconditionError(
+            "no_text", "这份简历没有提取到文字，无法生成岗位化建议"
+        )
 
     if row.job_id is None:
-        raise ValueError("先把这份简历关联到目标岗位，再生成岗位化建议")
+        raise SuggestionsPreconditionError(
+            "no_job", "先把这份简历关联到目标岗位，再生成岗位化建议"
+        )
     job = trash.get_live(db, Job, row.job_id)
     if job is None:
-        raise ValueError("关联岗位已被删除，请重新关联岗位后再生成建议")
+        raise SuggestionsPreconditionError(
+            "job_deleted", "关联岗位已被删除，请重新关联岗位后再生成建议"
+        )
     jd_text = _jd_text(job)
     if not jd_text:
-        raise ValueError("岗位还没有填写描述，无法对照生成建议")
+        raise SuggestionsPreconditionError(
+            "job_no_jd", "岗位还没有填写描述，无法对照生成建议"
+        )
 
     if len(resume_text) + len(jd_text) > char_limit:
-        raise ValueError("简历与岗位描述合计过长，无法在安全预算内生成建议")
+        raise SuggestionsPreconditionError(
+            "too_long", "简历与岗位描述合计过长，无法在安全预算内生成建议"
+        )
 
     return SuggestionsPrep(
         resume_id=int(row.id),

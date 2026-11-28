@@ -45,3 +45,34 @@
   font-size: 12px;
   line-height: 1.6;
 }
+
+/* ── 目标岗位 chip / 选择弹层（#16）────────────────────────────── */
+
+/* chip 与常驻入口独立一行，和下方动作按钮同基线对齐。 */
+.rf-ext-job-link {
+  display: flex;
+  align-items: center;
+}
+
+.rf-ext-job-chip {
+  max-width: 100%;
+  margin-inline-end: 0;
+}
+
+.rf-ext-job-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 候选列表限高滚动；按钮整行可点，文字左对齐。 */
+.rf-ext-job-options {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.rf-ext-job-option {
+  text-align: left;
+}

@@ -22,6 +22,9 @@ import ExternalResumeFileTable, {
   parseExternalSort,
 } from "./ExternalResumeFileTable";
 import type { ExternalSortState } from "./ExternalResumeFileTable";
+import { buildRowMenu } from "./externalResumeRowActions";
+import type { ExternalRowActionDeps } from "./externalResumeRowActions";
+import { defaultDetailTab } from "./useExternalResumeDetail";
 
 function item(overrides: Partial<ExternalResumeItem> = {}): ExternalResumeItem {
   return {
@@ -88,12 +91,45 @@ function table(overrides: Record<string, unknown> = {}) {
       onToggleFavorite={noop}
       favoritePendingId={null}
       onRename={noop}
+      onOpenJobLink={noop}
       {...overrides}
     />
   );
 }
 
 afterEach(cleanup);
+
+describe("ExternalResumeFileTable · #21 行菜单「设置目标岗位」", () => {
+  const baselineDeps = (overrides: Partial<ExternalRowActionDeps> = {}): ExternalRowActionDeps => ({
+    onOpenText: noop,
+    onOpenOriginal: noop,
+    onOpenCheck: noop,
+    onUseForInterview: noop,
+    onDelete: noop,
+    onToggleFavorite: noop,
+    onRename: noop,
+    onOpenJobLink: noop,
+    enterSelecting: noop,
+    ...overrides,
+  });
+
+  it("菜单项回调 onOpenJobLink，不再落到原件预览", () => {
+    const onOpenJobLink = vi.fn();
+    const onOpenOriginal = vi.fn();
+    const menu = buildRowMenu(item(), baselineDeps({ onOpenJobLink, onOpenOriginal }));
+    const jobItem = menu.find((entry) => entry.key === "job");
+
+    if (jobItem && "onClick" in jobItem) jobItem.onClick?.();
+
+    expect(onOpenJobLink).toHaveBeenCalledTimes(1);
+    expect(onOpenOriginal).not.toHaveBeenCalled();
+  });
+
+  it("defaultDetailTab：有文字 → 文本页；扫描件 → 原件页", () => {
+    expect(defaultDetailTab({ has_text: true })).toBe("text");
+    expect(defaultDetailTab({ has_text: false })).toBe("original");
+  });
+});
 
 describe("parseExternalSort · URL → 排序状态", () => {
   it("合法的一对值原样变成显式排序", () => {

@@ -41,7 +41,6 @@ import ErrorState from "../../components/common/ErrorState";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import type { RowActionItem } from "../../components/common/RowActions";
 import ExternalResumeDetailDrawer from "../../features/resume/list/ExternalResumeDetailDrawer";
-import type { ExternalResumeDetailTab } from "../../features/resume/list/ExternalResumeDetailDrawer";
 import ExternalResumeUploadModal from "../../features/resume/list/ExternalResumeUploadModal";
 import { useExternalResumes } from "../../features/external-resume/useExternalResumes";
 import type { ExternalResumeFilters } from "../../features/external-resume/useExternalResumes";
@@ -49,17 +48,13 @@ import ExternalResumeFileTable, { parseExternalSort } from "./ExternalResumeFile
 import type { ExternalSortState } from "./ExternalResumeFileTable";
 import ExternalResumeFiltersBar from "./ExternalResumeFiltersBar";
 import { useExternalResumeDeepLink } from "./useExternalResumeDeepLink";
+import { useExternalResumeDetail } from "./useExternalResumeDetail";
 import { useBatchSelection } from "../../hooks/useBatchSelection";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { mqMax } from "../../theme/breakpoints";
-
-interface DetailState {
-  id: number;
-  tab: ExternalResumeDetailTab;
-}
 
 interface Props {
   /**
@@ -115,7 +110,8 @@ export default function ExternalResumePanel({
   } = useExternalResumes({ ...filters, sort: effectiveSort.field, order: effectiveSort.order });
   const hasFilters = Boolean(filters.keyword?.trim() || filters.jobId != null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [detail, setDetail] = useState<DetailState | null>(null);
+  const { detail, openDetail, openJobLink, openDeepLinkedResume, clearDetailFocus, closeDetail } =
+    useExternalResumeDetail();
   /**
    * 详情抽屉里的写操作（编辑 / 恢复 / 重命名 / 收藏）都把列表打脏一次：
    * `changeTick` 与列表里那条的 `file_id` 一起构成 `refreshKey`，抽屉据此重取历史版本，
@@ -132,9 +128,6 @@ export default function ExternalResumePanel({
    * 参数，点过去只落在列表上。命中就开详情并把参数消费掉；不存在的 id **不静默**，
    * 给一条可关的提示（规则与取舍见 `useExternalResumeDeepLink.ts` 的文档串）。
    */
-  const openDeepLinkedResume = useCallback((id: number) => {
-    setDetail({ id, tab: "original" });
-  }, []);
   const reportMissingResume = useCallback(() => {
     // 用 notification 而不是 message：这条要有说明文字、要能被用户主动关掉（duration 0），
     // 而 message 既不能手动关、也没有第二行放"怎么办"。
@@ -229,10 +222,6 @@ export default function ExternalResumePanel({
       return;
     }
     navigate(`/interview?externalResumeId=${item.id}`);
-  };
-
-  const openDetail = (item: ExternalResumeItem, tab: ExternalResumeDetailTab): void => {
-    setDetail({ id: item.id, tab });
   };
 
   /**
@@ -400,6 +389,7 @@ export default function ExternalResumePanel({
         // #23：列表行的「重命名 / 关联岗位」都进详情抽屉——动作条在页签上方常驻，
         // 改名弹窗与岗位选择器都在那里，不在列表侧另起一套弹窗。
         onRename={(item) => openDetail(item, "original")}
+        onOpenJobLink={openJobLink}
       />
     );
   };
@@ -452,7 +442,9 @@ export default function ExternalResumePanel({
       <ExternalResumeDetailDrawer
         resumeId={detail?.id ?? null}
         initialTab={detail?.tab ?? "original"}
-        onClose={() => setDetail(null)}
+        onClose={closeDetail}
+        focusJob={detail?.focus === "job"}
+        onAutoOpened={clearDetailFocus}
         // CONTRACT 第 1 节：写操作成功后通知列表刷新（字数、排序位置、计数）。
         // 必须幂等：抽屉可能连着调两次（编辑后再恢复），这里只做 `reload()`。
         onChanged={handleChanged}

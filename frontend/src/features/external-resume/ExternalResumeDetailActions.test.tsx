@@ -17,6 +17,7 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalResumeDetail } from "../../api/externalResumes";
 import { t } from "../../i18n";
@@ -30,6 +31,8 @@ const api = vi.hoisted(() => ({
   externalResumeFileUrl: vi.fn(() => "/api/file-stub"),
 }));
 vi.mock("../../api/externalResumes", () => api);
+// 目标岗位弹层的取数 hook：本文件不开弹层，不会真发请求，占位防导入侧缺桩。
+vi.mock("../../api/jobs", () => ({ listJobs: vi.fn(), getJob: vi.fn() }));
 
 function record(overrides: Partial<ExternalResumeDetail> = {}): ExternalResumeDetail {
   return {
@@ -56,11 +59,13 @@ function renderActions(overrides: Partial<ExternalResumeDetail> = {}, revisionId
   const onRecordChange = vi.fn();
   const view = (item: ExternalResumeDetail) => (
     <AntdApp>
-      <ExternalResumeDetailActions
-        record={item}
-        onRecordChange={onRecordChange}
-        revisionId={revisionId}
-      />
+      <MemoryRouter>
+        <ExternalResumeDetailActions
+          record={item}
+          onRecordChange={onRecordChange}
+          revisionId={revisionId}
+        />
+      </MemoryRouter>
     </AntdApp>
   );
   const rendered = render(view(record(overrides)));

@@ -32,7 +32,7 @@
  * （`revisionId` 由抽屉传下来），所以"看哪一版就能导出哪一版"。
  */
 import { DownloadOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
-import { Button, Input, Modal, Select, Space, Typography } from "antd";
+import { Button, Input, Modal, Space, Typography } from "antd";
 import { useCallback, useState } from "react";
 import {
   externalResumeFileUrl,
@@ -41,10 +41,10 @@ import {
   updateExternalResume,
 } from "../../api/externalResumes";
 import type { ExternalResumeDetail } from "../../api/externalResumes";
-import { useJobSearchSelect } from "../../hooks/remoteSearchOptions";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { ExternalResumeJobLink } from "./ExternalResumeJobLink";
 import "./externalResumeActions.css";
 
 /** 文件名上限（与后端 `MAX_NAME_CHARS` / `external_resume.name` 列宽一致）。 */
@@ -60,12 +60,18 @@ export interface ExternalResumeDetailActionsProps {
   onRecordChange: (next: ExternalResumeDetail) => void;
   /** 正在看的历史版本号：给了它，「导出原件」导的是那一版。 */
   revisionId?: number;
+  /** #21：从行菜单「设置目标岗位」进入时，目标岗位弹层自动展开一次。 */
+  focusJob?: boolean;
+  /** 目标岗位弹层自动展开完成后的一次性回调。 */
+  onAutoOpened?: () => void;
 }
 
 export function ExternalResumeDetailActions({
   record,
   onRecordChange,
   revisionId,
+  focusJob = false,
+  onAutoOpened,
 }: ExternalResumeDetailActionsProps) {
   useLocale();
   const toast = useToast();
@@ -82,17 +88,6 @@ export function ExternalResumeDetailActions({
   const [renameDraft, setRenameDraft] = useState("");
   const [renameError, setRenameError] = useState("");
   const [renameBusy, setRenameBusy] = useState(false);
-  const jobSelect = useJobSearchSelect();
-
-  /** 关联岗位（#23）：选岗位即 PATCH；清空 = 取消关联。失败回滚到详情缓存。 */
-  const changeJob = useCallback(
-    (value: number | undefined) => {
-      void updateExternalResume(record.id, { job_id: value ?? null })
-        .then((updated) => onRecordChange(updated))
-        .catch(() => toast.error(t("resumesPage.external.jobLinkFailed")));
-    },
-    [record.id, onRecordChange, toast],
-  );
 
   const toggleFavorite = useCallback(() => {
     setFavoriteBusy(true);
@@ -153,6 +148,13 @@ export function ExternalResumeDetailActions({
 
   return (
     <div className="rf-ext-actions">
+      {/* #16：目标岗位 chip / 常驻入口，独立一行；动作按钮与它同尺寸、不折进同一行。 */}
+      <ExternalResumeJobLink
+        record={record}
+        onRecordChange={onRecordChange}
+        autoOpen={focusJob}
+        onAutoOpened={onAutoOpened}
+      />
       <Space size={8} wrap>
         <Button
           size="small"
@@ -170,15 +172,6 @@ export function ExternalResumeDetailActions({
         <Button size="small" data-testid="external-rename-open" onClick={openRename}>
           {t("resumesPage.external.rename.action")}
         </Button>
-        <Select
-          allowClear
-          className="external-resume-job-select"
-          style={{ minWidth: 180 }}
-          value={record.job_id ?? undefined}
-          placeholder={t("resumesPage.external.uploadJobPlaceholder")}
-          onChange={changeJob}
-          {...jobSelect.selectProps}
-        />
         {/* 导出原件：同一个 `/file` 端点，只是 `download=true`（attachment + 原始文件名）。 */}
         <Button
           size="small"
