@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 资料箱：集中管理找工作和面试相关的资料（证书、作品、面经、复盘、链接、笔记）。 */
 import { EditOutlined, PlusOutlined } from "@ant-design/icons";
-import {
-  App,
-  Button,
-  Input,
-  Pagination,
-  Segmented,
-  Select,
-  Space,
-  Tag,
-  Typography,
-} from "antd";
+import { App, Button, Input, Pagination, Segmented, Select, Space, Tag, Typography } from "antd";
 import LoadingBlock from "../components/common/LoadingBlock";
 import EmptyState, { EmptyWatermark } from "../components/common/EmptyState";
 import { useMemo, useState } from "react";
