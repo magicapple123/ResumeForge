@@ -44,7 +44,6 @@ const trackerPage = {
   "trackerPage.sort.latestDueFirst": "Latest due first",
   "trackerPage.sort.aToZ": "A to Z",
   "trackerPage.sort.zToA": "Z to A",
-  "trackerPage.sort.footerHint": "Click the current item again to reverse",
   "trackerPage.sort.ariaField": "Sort by {field}, {direction}",
   "trackerPage.sort.ariaFixed": "Sort by {field} (fixed order)",
   "trackerPage.linkedJob.prefix": "Only applications for this Job: {label}",

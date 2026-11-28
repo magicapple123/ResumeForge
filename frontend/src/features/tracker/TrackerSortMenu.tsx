@@ -111,13 +111,6 @@ export default function TrackerSortMenu({ value, onChange }: Props) {
         selectable: false,
         onClick: ({ key }) => onChange(nextTrackSort(value, key as TrackSortKey)),
       }}
-      // antd 6 里 `dropdownRender` 已废弃：底部提示走 `popupRender`。
-      popupRender={(menu) => (
-        <>
-          {menu}
-          <div className="tracker-sort-footer">{t("trackerPage.sort.footerHint")}</div>
-        </>
-      )}
     >
       <button
         type="button"

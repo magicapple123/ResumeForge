@@ -48,7 +48,6 @@ const trackerPage = {
   "trackerPage.sort.latestDueFirst": "最晚在前",
   "trackerPage.sort.aToZ": "A→Z",
   "trackerPage.sort.zToA": "Z→A",
-  "trackerPage.sort.footerHint": "再点一次当前项可翻转方向",
   "trackerPage.sort.ariaField": "排序方式：{field}，{direction}",
   "trackerPage.sort.ariaFixed": "排序方式：{field}（固定次序）",
   "trackerPage.linkedJob.prefix": "只看该岗位的投递：{label}",

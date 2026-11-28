@@ -129,13 +129,6 @@
   font-size: 12px;
 }
 
-/* 菜单底部提示：与菜单项同左右留白，次级色小字号。 */
-.tracker-sort-footer {
-  padding: 6px 12px;
-  color: var(--rf-text-secondary);
-  font-size: 12px;
-}
-
 /* 列表：一张容器 + 分隔线行（13.2-D）。外层负责背景/边框/圆角，行不再自成一张卡。 */
 .tracker-list {
   display: flex;
