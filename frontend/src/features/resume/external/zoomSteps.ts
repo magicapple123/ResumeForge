@@ -30,10 +30,9 @@ export interface ZoomWheel {
 /**
  * 只有 `Ctrl`（Windows / Linux）或 `Cmd`（macOS）按住时才缩放；其余滚轮**照常滚动**。
  *
- * 返回同一个索引 = "这次不是缩放手势"，调用方据此决定是否 `preventDefault()`——
- * 普通滚轮一旦被拦掉，用户就没法在长文档里上下翻，那比不能缩放更糟。
+ * 这里只回答"是不是缩放手势"，不把"到顶/到底"混进来——后者仍要 `preventDefault()`，
+ * 否则浏览器会在用户想停在上限时把整页放大。
  */
-export function zoomIndexForWheel(current: number, wheel: ZoomWheel): number {
-  if (!wheel.ctrlKey && !wheel.metaKey) return current;
-  return nextZoomIndex(current, wheel.deltaY);
+export function isZoomGesture(wheel: ZoomWheel): boolean {
+  return wheel.ctrlKey || wheel.metaKey;
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS, nextZoomIndex, zoomIndexForWheel } from "./zoomSteps";
+import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS, isZoomGesture, nextZoomIndex } from "./zoomSteps";
 
 describe("nextZoomIndex", () => {
   it("向上滚（deltaY < 0）放大一档", () => {
@@ -23,14 +23,14 @@ describe("nextZoomIndex", () => {
   });
 });
 
-describe("zoomIndexForWheel", () => {
-  it("Ctrl / Cmd 按住时缩放", () => {
-    expect(zoomIndexForWheel(1, { deltaY: -100, ctrlKey: true, metaKey: false })).toBe(2);
-    expect(zoomIndexForWheel(1, { deltaY: 100, ctrlKey: false, metaKey: true })).toBe(0);
+describe("isZoomGesture", () => {
+  it("Ctrl / Cmd 按住时是缩放手势", () => {
+    expect(isZoomGesture({ deltaY: -100, ctrlKey: true, metaKey: false })).toBe(true);
+    expect(isZoomGesture({ deltaY: 100, ctrlKey: false, metaKey: true })).toBe(true);
   });
 
-  it("没按 Ctrl / Cmd 的普通滚轮不缩放（照常滚动）", () => {
-    expect(zoomIndexForWheel(1, { deltaY: -100, ctrlKey: false, metaKey: false })).toBe(1);
-    expect(zoomIndexForWheel(2, { deltaY: 400, ctrlKey: false, metaKey: false })).toBe(2);
+  it("没按 Ctrl / Cmd 的普通滚轮不是缩放手势", () => {
+    expect(isZoomGesture({ deltaY: -100, ctrlKey: false, metaKey: false })).toBe(false);
+    expect(isZoomGesture({ deltaY: 0, ctrlKey: false, metaKey: false })).toBe(false);
   });
 });

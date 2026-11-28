@@ -38,7 +38,8 @@ import { fileKindOf } from "../../../utils/fileKind";
 import { ExternalDocumentPreview } from "./ExternalDocumentPreview";
 import { isScannedOriginal, pdfPaintPlan } from "./pdfDark";
 import { drawPdfImagesOver, drawPdfPage, usePdfPages } from "./usePdfPages";
-import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS, zoomIndexForWheel } from "./zoomSteps";
+import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS, isZoomGesture, nextZoomIndex } from "./zoomSteps";
+import { wheelPixels } from "../../../utils/wheelPixels";
 import "./externalPreview.css";
 
 export interface ExternalOriginalPreviewProps {
@@ -65,8 +66,13 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
   const [page, setPage] = useState(1);
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  /** 灰画布 = 滚动容器，Ctrl+滚轮挂在它身上。 */
+  /** 整个预览器：Ctrl+滚轮在工具栏上也要拦住浏览器缩放（#8）。 */
+  const viewerRef = useRef<HTMLDivElement | null>(null);
+  /** 灰画布 = 滚动容器，用来决定锚点与滚动补偿。 */
   const canvasAreaRef = useRef<HTMLDivElement | null>(null);
+  /** 累积滚轮像素：触控板一格会拆成多个小事件，不能每来一个就跳一档。 */
+  const wheelAccRef = useRef(0);
+  const wheelResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** 缩放前指针在页面里的相对位置：缩放后把这一点留在原处（以指针为锚点）。 */
   const zoomAnchorRef = useRef<{
     fx: number;
@@ -87,26 +93,58 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
    * 长文档里上下翻比缩放常用得多。
    */
   useEffect(() => {
-    const area = canvasAreaRef.current;
-    if (area === null) return;
+    const viewer = viewerRef.current;
+    if (viewer === null) return;
     const onWheel = (event: WheelEvent) => {
-      const next = zoomIndexForWheel(zoomIndex, event);
-      if (next === zoomIndex) return;
+      if (event.defaultPrevented) return;
+      if (pdf.status !== "ready") return;
+      if (!isZoomGesture(event)) return;
+      // 先挡住浏览器整页缩放，再算档位：到顶 / 到底也必须拦（#8 的根因）。
       event.preventDefault();
-      const rect = area.getBoundingClientRect();
-      const dx = event.clientX - rect.left;
-      const dy = event.clientY - rect.top;
-      zoomAnchorRef.current = {
-        fx: (area.scrollLeft + dx) / Math.max(area.scrollWidth, 1),
-        fy: (area.scrollTop + dy) / Math.max(area.scrollHeight, 1),
-        dx,
-        dy,
-      };
+
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+        // 触控板横滑：不换档，但这次仍是 Ctrl 手势，已 preventDefault。
+        return;
+      }
+
+      wheelAccRef.current += wheelPixels(event);
+      if (wheelResetRef.current !== null) clearTimeout(wheelResetRef.current);
+      wheelResetRef.current = setTimeout(() => {
+        wheelAccRef.current = 0;
+        wheelResetRef.current = null;
+      }, 200);
+
+      if (Math.abs(wheelAccRef.current) < 80) return;
+      const next = nextZoomIndex(zoomIndex, wheelAccRef.current);
+      wheelAccRef.current = 0;
+      if (next === zoomIndex) return;
+
+      const area = canvasAreaRef.current;
+      if (area !== null && area.contains(event.target as Node)) {
+        const rect = area.getBoundingClientRect();
+        const dx = event.clientX - rect.left;
+        const dy = event.clientY - rect.top;
+        zoomAnchorRef.current = {
+          fx: (area.scrollLeft + dx) / Math.max(area.scrollWidth, 1),
+          fy: (area.scrollTop + dy) / Math.max(area.scrollHeight, 1),
+          dx,
+          dy,
+        };
+      } else {
+        // 工具栏上的滚轮只改档位，不用旧锚点把画布拉走。
+        zoomAnchorRef.current = null;
+      }
       setZoomIndex(next);
     };
-    area.addEventListener("wheel", onWheel, { passive: false });
-    return () => area.removeEventListener("wheel", onWheel);
-  }, [zoomIndex]);
+    viewer.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      viewer.removeEventListener("wheel", onWheel);
+      if (wheelResetRef.current !== null) {
+        clearTimeout(wheelResetRef.current);
+        wheelResetRef.current = null;
+      }
+    };
+  }, [pdf.status, zoomIndex]);
 
   // 缩放后把指针下的那一点滚回原处，视觉上"从指针处放大"而不是从左上角跳。
   useLayoutEffect(() => {
@@ -174,7 +212,7 @@ function PdfOriginalViewer({ record, revisionId }: ExternalOriginalPreviewProps)
   });
 
   return (
-    <div className="rf-ext-viewer" data-testid="external-original-viewer">
+    <div ref={viewerRef} className="rf-ext-viewer" data-testid="external-original-viewer">
       <div className="rf-ext-viewer-toolbar" data-testid="external-original-toolbar">
         <Space size={4}>
           <Button
