@@ -12,6 +12,7 @@ import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import { ReflowedText } from "./ExternalResumeTextView";
 
 export interface RevisionTextViewProps {
   resumeId: number;
@@ -60,21 +61,7 @@ export function ExternalResumeRevisionTextView({ resumeId, revisionId }: Revisio
   if (state.text.trim().length === 0) {
     return <Alert type="warning" showIcon title={t("externalEdit.versionView.noText")} />;
   }
-  return (
-    <pre
-      data-testid="external-revision-text"
-      style={{
-        whiteSpace: "pre-wrap",
-        wordBreak: "break-word",
-        margin: 0,
-        fontFamily: "inherit",
-        fontSize: 13,
-        lineHeight: 1.7,
-      }}
-    >
-      {state.text}
-    </pre>
-  );
+  return <ReflowedText text={state.text} testId="external-revision-text" />;
 }
 
 export default ExternalResumeRevisionTextView;
