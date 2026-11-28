@@ -35,6 +35,8 @@ import { useResolvedTheme } from "../../theme/themeStore";
 import { blockPercentRect } from "./blockGeometry";
 import { isScannedOriginal, pdfPaintPlan } from "./pdfDark";
 import { drawPdfImagesOver, drawPdfPage, usePdfPages } from "./usePdfPages";
+import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS } from "./zoomSteps";
+import { useCtrlWheelZoom } from "./useCtrlWheelZoom";
 import "./externalPreview.css";
 
 export interface ExternalBlockPreviewProps {
@@ -59,7 +61,18 @@ function PdfBlockPage({
   const dark = useResolvedTheme() === "dark";
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
+  /** 整列容器：Ctrl+滚轮与双击复位都挂在这里。 */
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  /** 画布滚动容器：锚点与缩放补偿对着它。 */
+  const canvasAreaRef = useRef<HTMLDivElement | null>(null);
   const [painting, setPainting] = useState(true);
+  const { zoomIndex, zoom, reset } = useCtrlWheelZoom({
+    rootRef: containerRef,
+    scrollRef: canvasAreaRef,
+    enabled: pdf.status === "ready",
+    steps: ZOOM_STEPS,
+    initialIndex: DEFAULT_ZOOM_INDEX,
+  });
 
   const page = block.page > 0 ? block.page : 1;
   const box = pdf.pages[page - 1];
@@ -74,15 +87,19 @@ function PdfBlockPage({
     const doc = pdf.document;
     const canvas = canvasRef.current;
     if (pdf.status !== "ready" || doc === null || canvas === null || box === undefined) return;
+    const target = { ...box, width: box.width * zoom };
     const run = runRef.current + 1;
     runRef.current = run;
     setPainting(true);
     chainRef.current = chainRef.current
       .then(async () => {
         if (runRef.current !== run) return;
-        await drawPdfPage(canvas, doc, box, { background: plan.background, invert: plan.invert });
+        await drawPdfPage(canvas, doc, target, {
+          background: plan.background,
+          invert: plan.invert,
+        });
         if (!plan.imagesOverlay || runRef.current !== run) return;
-        await drawPdfImagesOver(canvas, doc, box);
+        await drawPdfImagesOver(canvas, doc, target);
       })
       .catch(() => {
         // 单页画失败不该炸掉整个编辑页：清单与表单仍然可用。
@@ -90,7 +107,16 @@ function PdfBlockPage({
       .finally(() => {
         if (runRef.current === run) setPainting(false);
       });
-  }, [pdf.status, pdf.document, pdf.pages, box, plan.background, plan.invert, plan.imagesOverlay]);
+  }, [
+    pdf.status,
+    pdf.document,
+    pdf.pages,
+    box,
+    zoom,
+    plan.background,
+    plan.invert,
+    plan.imagesOverlay,
+  ]);
 
   // 换块就把这一列滚到框住的位置：只动自己这一列（见文件头"滚动互不干扰"）。
   //
@@ -100,7 +126,7 @@ function PdfBlockPage({
     const target = boxRef.current;
     if (target === null || typeof target.scrollIntoView !== "function") return;
     target.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [block.block_id, page, pdf.status]);
+  }, [block.block_id, page, pdf.status, zoomIndex]);
 
   if (pdf.status === "error") {
     return (
@@ -113,12 +139,18 @@ function PdfBlockPage({
     );
   }
   return (
-    <div className="rf-ext-block-page" data-testid="external-block-page">
-      <div className={`rf-ext-block-page-canvas${dark ? " is-dark" : ""}`}>
+    <div
+      ref={containerRef}
+      className="rf-ext-block-page"
+      data-testid="external-block-page"
+      title={t("externalEdit.blockPreview.zoomHint")}
+      onDoubleClick={reset}
+    >
+      <div ref={canvasAreaRef} className={`rf-ext-block-page-canvas${dark ? " is-dark" : ""}`}>
         {pdf.status === "loading" || painting ? (
           <LoadingBlock tip={t("externalEdit.previewLoading")} />
         ) : null}
-        <div className="rf-ext-block-page-stack" ref={boxRef}>
+        <div className="rf-ext-block-page-stack" ref={boxRef} style={{ width: `${zoom * 100}%` }}>
           <canvas ref={canvasRef} className="rf-ext-page" data-testid="external-block-canvas" />
           {rect === null ? null : (
             <div
@@ -134,8 +166,13 @@ function PdfBlockPage({
           )}
         </div>
       </div>
-      <Typography.Text type="secondary" className="rf-ext-block-page-hint">
+      <Typography.Text
+        type="secondary"
+        className="rf-ext-block-page-hint"
+        data-testid="external-block-page-hint"
+      >
         {t("externalEdit.blockPreview.page", { page })}
+        {zoom !== 1 ? ` · ${Math.round(zoom * 100)}%` : ""}
       </Typography.Text>
     </div>
   );
