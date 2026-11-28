@@ -113,7 +113,10 @@ describe("SearchSourceTiles", () => {
     });
 
     renderTiles({ sources: ["bing", "deepseek"], deepseek_api_key: "" });
-    fireEvent.click(screen.getByRole("button", { name: t("searchCard.deepseek.test") }));
+    // 未配置时「测试 Key」在配置弹层里（#2：卡片只留「配置」一颗，避免永远禁用的测试按钮）。
+    // 这条用例走的就是用户真实路径：先点「配置」→ 弹层里再测。
+    fireEvent.click(screen.getByRole("button", { name: t("searchCard.key.configure") }));
+    fireEvent.click(screen.getByRole("button", { name: t("searchCard.key.test") }));
 
     expect(
       await screen.findByText(
