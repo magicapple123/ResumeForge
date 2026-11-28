@@ -56,6 +56,7 @@ from .api import (
     login_status,
     manual_backups,
     materials,
+    mcp,
     notifications,
     ocr,
     profile,
@@ -243,6 +244,8 @@ ROUTERS = (
     assistant_tools_api.router,
     # 18B/18C：今日简报与多视角（/api/assistant/digest*、/personas、conversations/{id}/persona）。
     assistant_breadth.router,
+    # #28 MCP 服务器注册表（独立前缀 /api/mcp）：列表 / 连接测试 / 工具白名单。
+    mcp.router,
     # 期二 求职偏好档（/api/job-preferences，独立前缀；与 /api/assistant 不抢路径）。
     job_preferences.router,
     # 公司/岗位背景调研（T07）：独立前缀 /api/research，与 /api/jobs、/api/assistant 零交集。

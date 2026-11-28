@@ -28,6 +28,7 @@ from ..assistant_tools import policy as tool_policy
 from ..assistant_tools import tool_definitions
 from ..llm.base import BaseLLMProvider, LLMError
 from ..llm.tool_messages import assistant_tool_call_message
+from ..mcp import dispatch as mcp_dispatch
 from ..model_context_windows import configured_model_window
 from ..settings_service import (
     get_llm_config,
@@ -213,8 +214,9 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
         # 写类工具按需下发（AI 提速）：闲聊轮只带查询类工具，用户消息命中写入
         # 意图（或放宽模式）才全量下发——写工具的描述体积大，常驻每轮请求会
         # 白白拉长首字延迟。每轮循环重建时重新判定。
+        # MCP（台账 #28）：紧跟内置工具之后合并；"启用 ∩ 白名单 ∩ 只读"的筛选在 merge_into 里。
         tools = tool_policy.tools_for_turn(
-            tool_definitions(ctx),
+            mcp_dispatch.merge_into(run.factory, tool_definitions(ctx)),
             latest_user_text=run.payload.content or "",
             session_used_writes=False,
             relaxed=relaxed_now,

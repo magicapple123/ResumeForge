@@ -135,6 +135,15 @@ from .job_seen import JobSeen
 from .knowledge_entry import KnowledgeEntry
 from .llm_usage import LLMUsageRecord
 from .material import MATERIAL_CATEGORIES, CandidateJob, Material
+from .mcp_server import (
+    MCP_NAME_MAX_LENGTH,
+    MCP_TOOL_PREFIX,
+    MCP_TOOL_SEPARATOR,
+    MCP_TRANSPORTS,
+    TRANSPORT_HTTP,
+    TRANSPORT_STDIO,
+    McpServer,
+)
 from .notification import Notification
 from .phrase import PHRASE_KINDS, PHRASE_LANGUAGES, ResumePhrase
 from .profile import (
@@ -403,7 +412,13 @@ __all__ = [
     "WebFormUrlHistory",
     "UserFile",
     "Notification",
-    "LLMUsageRecord",
+    "McpServer",
+    "MCP_TRANSPORTS",
+    "MCP_TOOL_PREFIX",
+    "MCP_TOOL_SEPARATOR",
+    "MCP_NAME_MAX_LENGTH",
+    "TRANSPORT_HTTP",
+    "TRANSPORT_STDIO",    "LLMUsageRecord",
     "UsagePricingRecord",
     "ResumeSource",
     "ResumeSourceRevision",

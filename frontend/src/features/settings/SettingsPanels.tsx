@@ -27,6 +27,7 @@ import BatchOperationCard from "./BatchOperationCard";
 import AssistantRelaxedModeCard from "./AssistantRelaxedModeCard";
 import AssistantLimitCard from "./AssistantLimitCard";
 import AssistantToolsCard from "../assistant/tools/AssistantToolsCard";
+import McpServersCard from "./mcp/McpServersCard";
 import AssistantMemoryCard from "./AssistantMemoryCard";
 import AgentTaskEventsCard from "./AgentTaskEventsCard";
 import JobPreferenceCard from "../job-preference/JobPreferenceCard";
@@ -164,6 +165,8 @@ export function ConnectionsPanel() {
       <ConnectionsCard />
       {/* C 组：更新源 / 字体源 / RAG 资产源 / 浏览器端口，可编辑、可恢复默认。 */}
       <SystemSourcesCard />
+      {/* #28 MCP 服务器：接第三方工具（HTTP 或本机 stdio）。默认全禁，工具要逐项勾选。 */}
+      <McpServersCard />
     </>
   );
 }

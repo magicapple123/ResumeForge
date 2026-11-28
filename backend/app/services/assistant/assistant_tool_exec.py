@@ -31,6 +31,7 @@ from ..assistant_tools import (
 )
 from ..assistant_tools import policy as tool_policy
 from ..assistant_tools.authorization import create_proposal
+from ..mcp import dispatch as mcp_dispatch
 from .assistant_error_detail import tool_error_text
 from .assistant_persistence import update_message_context
 
@@ -172,6 +173,11 @@ async def run_tool_call(
         arguments = _parse_tool_arguments(function.get("arguments") or "")
         record["arguments"] = arguments
         record["args_preview"] = build_args_preview(arguments)
+        # MCP（台账 #28）：`mcp__<server>__<tool>` 走外部通道——不经过内置注册表，
+        # 也不会被 rewrite_policy / 提案卡拦住（外部工具本身按"只读白名单"授权）。
+        if mcp_dispatch.is_mcp_tool(name):
+            with factory() as db:
+                return mcp_dispatch.run_mcp_tool_call(record, db, name, arguments)
         # T35：整份简历写入在**生成提案之前**就拒绝——否则用户会先看到一张"重写整篇"
         # 的确认卡，点确认后才被告知不能做。这里给模型的是"怎么做才有效"的逐块出路。
         rewrite_refusal = rewrite_policy.build_refusal(name, arguments)
@@ -268,6 +274,11 @@ def begin_run_trace(
 def _trace_authorization(record: dict[str, Any], ctx: tool_policy.ToolExecutionContext) -> str:
     """只读 / 直接执行 / 转提案 / 执行层拒绝，四种授权结果。"""
     name = str(record.get("name") or "")
+    # MCP（台账 #28）：外部工具的授权在 ``dispatch`` 的白名单闸里，不在内置工具白名单
+    # 里（``is_allowed`` 对未注册的名字一律 False）。不解这一层，一次**成功**的外部调用
+    # 会被记成 "denied"——用户看到的运行轨迹会自相矛盾。
+    if mcp_dispatch.is_mcp_tool(name):
+        return "not_required"
     writes = tool_writes(name)
     if not tool_policy.is_allowed(ctx, name):
         return authorization_decision(writes=writes, writable=ctx.writable, allowed=False)
