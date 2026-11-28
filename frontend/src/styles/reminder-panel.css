@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * #20：提醒面板工具栏分两行两组。
+ *
+ * 720px 弹窗里的可用宽度约 648px，而五个控件的自然宽度中文约 680px、英文约 740px——
+ * "压成一行"只在中文勉强成立，英文必掉一个控件。所以按语义分组：
+ * 组 1（筛选）允许内部折行；组 2（列表/月历 + 新建提醒）永远不可拆分。
+ */
+.rf-reminder-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.rf-reminder-toolbar-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  /* 组 2 靠右：主操作（新建提醒）保持在行的右侧，与全站习惯一致。 */
+  margin-left: auto;
+}

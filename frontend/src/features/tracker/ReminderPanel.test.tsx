@@ -103,6 +103,26 @@ afterEach(() => {
 });
 
 describe("ReminderPanel", () => {
+  it("工具栏分两行两组：视图切换与新建提醒同在一组（#20）", async () => {
+    renderPanel();
+    await screen.findByText(ITEM_TITLE);
+
+    const viewLabel = screen.getByText(t("reminder.view.list"));
+    const createLabel = screen.getByText(t("reminder.action.create"));
+    // 结构契约：视图切换与主操作必须同属「不可拆」的那一组。
+    expect(viewLabel.closest(".rf-reminder-toolbar-actions")).not.toBeNull();
+    expect(createLabel.closest(".rf-reminder-toolbar-actions")).not.toBeNull();
+    expect(document.querySelectorAll(".rf-reminder-toolbar > *")).toHaveLength(2);
+  });
+
+  it("面板内不再重复「日历提醒」标题（弹窗标题已有一份）（#20）", async () => {
+    renderPanel();
+    await screen.findByText(ITEM_TITLE);
+
+    // 卡片标题已删；若把 title 加回 Card，这条会立刻变红。
+    expect(screen.queryAllByText(t("reminder.card.title"))).toHaveLength(0);
+  });
+
   it("渲染提醒列表，带类型与状态标签", async () => {
     renderPanel();
 
