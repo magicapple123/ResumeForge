@@ -56,8 +56,15 @@ const searchCard = {
   "searchCard.deepseek.keyPlaceholder": "Paste your DeepSeek API key",
   "searchCard.deepseek.keyRule":
     "Clear the field and save to remove this key. Scanned OCR uses the same key (engine settings live under Settings → Connections).",
+  "searchCard.key.mask":
+    "A saved key is echoed as ********; clear the field and save to remove it.",
+  "searchCard.key.configured": "Configured",
+  "searchCard.key.notConfigured": "Not configured",
+  "searchCard.key.configure": "Configure key",
+  "searchCard.key.change": "Change",
+  "searchCard.key.test": "Test key",
   "searchCard.deepseek.cost":
-    "This card configures the direct Search / Fetch APIs: about ¥0.005 per successful request each, billed by DeepSeek. The model-side web tools used by the research brief have not been charged per tool call since 2026-11-18. The app only counts calls and never converts them into money. A saved key is echoed as ********; clear the field to remove it.",
+    'Search and fetch here call DeepSeek\'s Search / Fetch APIs directly: about ¥0.005 per successful request; failures, empty results, and timeouts are not billed. This is a separate billing line from "the model browsing the web": model-side web tools have been billed as tokens since 2026-11-18 12:00 and no longer charge a tool fee. The app only counts calls and never converts them into money.',
   "searchCard.deepseek.privacy":
     "With this source selected, page URLs are sent to DeepSeek so it can fetch the body; local reading is used only when that fails. Turn the source off if you do not want URLs sent.",
 

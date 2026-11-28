@@ -2,55 +2,30 @@
 /**
  * 联网搜索的来源卡片网格（从 `SearchCard` 拆出，守住 500 行预算）。
  *
- * 每张卡：勾选框 + 副标题 + 该来源需要的输入（SearXNG 地址 / 三把 Key / 自定义表单）。
- * 未勾选时输入框禁用——"没启用却要填 Key"是上一版最容易让人误解的地方。
+ * 每张卡：勾选框 + 副标题 + 该来源需要的输入（SearXNG 地址 / 自定义表单）。
+ * 三把 Key 只在勾选后显示「已配置 / 未配置 + 配置弹层」（`SearchKeyEditor`）：
+ * 未勾选时卡片回到「标题 + 需要什么钥匙」两行，不渲染一把永远禁用的输入框。
  *
  * 两种附加物也在这里：
- * - CR-12：三把搜索 Key 的**空串规则**（留空并保存 = 移除），挂在各自输入框旁边；
- * - CR-04：DeepSeek 的「测试 Key」按钮。它只发一次零计费的鉴权请求（`/v1/models`），
- *   结果就地显示，**不影响**自动保存——验证失败不阻断保存是明确口径。
+ * - CR-12：自定义来源的空串规则挂在表单旁边；三把 Key 的规则随输入框进弹层；
+ * - CR-04：DeepSeek 的「测试 Key」按钮迁进 `SearchKeyEditor`。
  */
 
-import { Button, Checkbox, Flex, Input, Typography, theme } from "antd";
-import { useState } from "react";
-import { testSearchKey } from "../../api/settings";
+import { Checkbox, Flex, Input, Typography, theme } from "antd";
 import type { SearchConfig, SearchSource } from "../../types";
 import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import SearchCustomFields from "./SearchCustomFields";
-
-/** 服务端掩码字面量：拿到它时"测试"要测已保存的那把，而不是把星号当 Key 发出去。 */
-const API_KEY_MASK_PREFIX = "********";
+import SearchKeyEditor from "./SearchKeyEditor";
 
 /**
- * CR-12：三把搜索 Key 的空串规则（「留空并保存 = 移除」）。
+ * 自定义来源的空串规则（「留空并保存 = 移除」）。
  *
- * 只有这三把是这个语义；语音 / 语义检索的输入框留空是"沿用本条旧 Key"。把规则挂在
- * 输入框旁边，用户就不必记住"哪个页面是哪种"。
+ * 三把搜索 Key 的规则形状相同，但各自还有"同一把 Key 还供谁用"的差别，随输入框进
+ * 各自的配置弹层；卡片上不再重复。
  */
 const KEY_RULE_KEYS: Partial<Record<SearchSource, MessageKey>> = {
-  deepseek: "searchCard.deepseek.keyRule",
-  tavily: "searchCard.tavily.keyRule",
-  jina: "searchCard.jina.keyRule",
   custom: "searchCard.custom.keyRule",
-};
-
-/**
- * 测试失败原因 → **字段级**说明（T23）。
- *
- * `reason` 是后端的稳定协议值（`schemas/search_key_test.py`），前端据此选文案；
- * 每句都必须点名问题落在哪一环：Key 本身、Key 的余额、Key 的限流、网络/代理、
- * 还是中转地址——只说「测试失败」等于把排查工作全丢回给用户。
- *
- * 未登记的 reason 才回落后端原句（`message`）；不认识的协议值不许被吞掉。
- */
-const TEST_FAILURE_KEYS: Record<string, MessageKey> = {
-  missing_key: "searchCard.deepseek.fail.missingKey",
-  unauthorized: "searchCard.deepseek.fail.unauthorized",
-  insufficient_balance: "searchCard.deepseek.fail.balance",
-  rate_limited: "searchCard.deepseek.fail.rateLimited",
-  network: "searchCard.deepseek.fail.network",
-  parse: "searchCard.deepseek.fail.parse",
 };
 
 /**
@@ -107,8 +82,6 @@ function sourceLabel(option: SourceOption): string {
   return t(option.labelKey);
 }
 
-type TestState = { status: "idle" | "running" | "ok" | "error"; message: string };
-
 export default function SearchSourceTiles({
   config,
   onChange,
@@ -118,52 +91,14 @@ export default function SearchSourceTiles({
 }) {
   useLocale();
   const { token } = theme.useToken();
-  const [testState, setTestState] = useState<TestState>({ status: "idle", message: "" });
 
   const usesSearxng = config.sources.includes("searxng");
-  const usesDeepseek = config.sources.includes("deepseek");
-  const usesTavily = config.sources.includes("tavily");
-  const usesJina = config.sources.includes("jina");
 
   const toggleSource = (value: SearchSource, checked: boolean) => {
     const sources = checked
       ? [...config.sources.filter((item) => item !== value), value]
       : config.sources.filter((item) => item !== value);
     onChange({ sources });
-  };
-
-  const runTest = async () => {
-    setTestState({ status: "running", message: t("searchCard.deepseek.testing") });
-    const typed = config.deepseek_api_key.trim();
-    // 掩码 = "用已保存的那把"：把 `********` 当 Key 发出去必然 401。
-    const key = typed.startsWith(API_KEY_MASK_PREFIX) ? "" : typed;
-    try {
-      const result = await testSearchKey(key);
-      if (result.ok) {
-        setTestState({
-          status: "ok",
-          message: t("searchCard.deepseek.testOk", { ms: result.latency_ms ?? 0 }),
-        });
-        return;
-      }
-      const reasonKey = TEST_FAILURE_KEYS[result.reason];
-      setTestState({
-        status: "error",
-        message: t("searchCard.deepseek.testFailed", {
-          // 点名是哪一把 Key：同一页还有 Tavily / Jina / 自定义，失败提示不能只说「Key」。
-          name: t("searchCard.source.deepseek"),
-          reason: reasonKey ? t(reasonKey) : result.message || t("searchCard.deepseek.testUnknown"),
-        }),
-      });
-    } catch (err) {
-      setTestState({
-        status: "error",
-        message: t("searchCard.deepseek.testFailed", {
-          name: t("searchCard.source.deepseek"),
-          reason: err instanceof Error ? err.message : t("searchCard.saveFailed"),
-        }),
-      });
-    }
   };
 
   // Selected state: brand tint background + 1.5px brand border (same as the provider cards).
@@ -236,71 +171,23 @@ export default function SearchSourceTiles({
               />
             ) : null}
 
-            {option.value === "deepseek" ? (
-              <>
-                <Input.Password
-                  aria-label={t("searchCard.deepseek.keyAria")}
-                  value={config.deepseek_api_key}
-                  onChange={(event) => onChange({ deepseek_api_key: event.target.value })}
-                  placeholder={t("searchCard.deepseek.keyPlaceholder")}
-                  // 只有勾了 DeepSeek 才需要密钥：未勾选时禁用，避免误解。
-                  disabled={!usesDeepseek || undefined}
-                  allowClear
-                  autoComplete="off"
-                />
-                <Flex align="center" gap={8} wrap>
-                  <Button
-                    size="small"
-                    onClick={() => void runTest()}
-                    disabled={!usesDeepseek || testState.status === "running"}
-                    loading={testState.status === "running"}
-                  >
-                    {t("searchCard.deepseek.test")}
-                  </Button>
-                  {testState.status === "ok" || testState.status === "error" ? (
-                    <Typography.Text
-                      className="search-key-test-result"
-                      type={testState.status === "ok" ? "success" : "danger"}
-                      style={{ fontSize: 12 }}
-                    >
-                      {testState.message}
-                    </Typography.Text>
-                  ) : null}
-                </Flex>
-              </>
+            {/* 三把 Key 只在勾选后出现摘要行：未勾选时卡片只保留「标题 + 需要什么钥匙」。 */}
+            {option.value === "deepseek" && checked ? (
+              <SearchKeyEditor source="deepseek" config={config} onChange={onChange} />
             ) : null}
-
-            {/* P4-09 / P4-10：两个新来源的 Key 同样就地放在自己的卡片里。 */}
-            {option.value === "tavily" ? (
-              <Input.Password
-                aria-label={t("searchCard.tavily.keyAria")}
-                value={config.tavily_api_key}
-                onChange={(event) => onChange({ tavily_api_key: event.target.value })}
-                placeholder={t("searchCard.tavily.keyPlaceholder")}
-                disabled={!usesTavily || undefined}
-                allowClear
-                autoComplete="off"
-              />
+            {option.value === "tavily" && checked ? (
+              <SearchKeyEditor source="tavily" config={config} onChange={onChange} />
             ) : null}
-
-            {option.value === "jina" ? (
-              <Input.Password
-                aria-label={t("searchCard.jina.keyAria")}
-                value={config.jina_api_key}
-                onChange={(event) => onChange({ jina_api_key: event.target.value })}
-                placeholder={t("searchCard.jina.keyPlaceholder")}
-                disabled={!usesJina || undefined}
-                allowClear
-                autoComplete="off"
-              />
+            {option.value === "jina" && checked ? (
+              <SearchKeyEditor source="jina" config={config} onChange={onChange} />
             ) : null}
 
             {option.value === "custom" && checked ? (
               <SearchCustomFields config={config} onChange={onChange} />
             ) : null}
 
-            {/* CR-12：三把 Key 的空串规则不一样于「语音转写」那一类按条编辑的输入框
-                （那里留空=沿用旧 Key）。这里逐行写明，避免用户用错语义后以为"没保存"。 */}
+            {/* 自定义来源的空串规则与「语音转写」那类按条编辑的输入框不同
+                （那里留空=沿用旧 Key）。就地写明，避免用户用错语义后以为"没保存"。 */}
             {KEY_RULE_KEYS[option.value] ? (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {t(KEY_RULE_KEYS[option.value] as MessageKey)}
