@@ -5,14 +5,12 @@
  * 形态对齐岗位广场：原来独立的「批量删除」按钮收进下拉，和「批量导出」放在同一个入口；
  * 计数用次要文字色、按钮同一尺寸，不再与岗位广场各长一套。
  *
- * ## 常驻槽位（#6，2026-11-28）
+ * ## 只在选择态渲染（L-10-A，2026-11-28）
  *
- * 以前这个条只在 `batch.selecting` 时插入，一进多选整张表往下跳约 60px。现在页面
- * **无条件渲染**它：空闲态给「右键任意一行可批量选择」+ 「批量选择」按钮，选择态给
- * 原有操作条。两态使用同一个外层间距与同一档控件高度（32px），因此槽位高度不变。
- * 空闲态的按钮就是新的可见入口——右键不再是唯一入口（R8 的旧口径被本条取代）。
+ * 以前空闲态也插一条提示 + 「批量选择」按钮占住槽位；现在空闲态整条返回 `null`，
+ * 筛选条下面直接是表头。「批量选择」入口收进行右键与行内「⋯」菜单（见 resumeGroupMenu）。
  */
-import { Button, Dropdown, Space, Typography } from "antd";
+import { Button, Dropdown } from "antd";
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { t } from "../../i18n";
@@ -27,7 +25,6 @@ export default function ResumeBatchToolbar({
   summary,
   selectAllLoading,
   exporting,
-  onEnter,
   onSelectAll,
   onAction,
   onExit,
@@ -39,7 +36,6 @@ export default function ResumeBatchToolbar({
   summary?: ReactNode;
   selectAllLoading: boolean;
   exporting: boolean;
-  onEnter: () => void;
   onSelectAll: () => void;
   onAction: (action: ResumeBatchAction) => void;
   onExit: () => void;
@@ -47,7 +43,7 @@ export default function ResumeBatchToolbar({
   useLocale();
   const wrapRef = useRef<HTMLDivElement>(null);
   /**
-   * 从空闲态点「批量选择」后，操作条是刚挂载的：把焦点送进角色为 toolbar 的容器，
+   * 进入多选后操作条刚挂载：把焦点送进角色为 toolbar 的容器，
    * 键盘用户才能接着用「全选全部」/「批量操作」/「退出选择」，而不是掉回页面开头。
    */
   useEffect(() => {
@@ -58,16 +54,8 @@ export default function ResumeBatchToolbar({
     bar.focus();
   }, [selecting]);
 
-  if (!selecting) {
-    return (
-      <div ref={wrapRef} className="resume-batch-slot" style={{ marginTop: 16, marginBottom: 12 }}>
-        <Space size={12} wrap>
-          <Typography.Text type="secondary">{t("resumesPage.batch.idleHint")}</Typography.Text>
-          <Button onClick={onEnter}>{t("resumesPage.batch.enter")}</Button>
-        </Space>
-      </div>
-    );
-  }
+  // 早退放在所有 hook 之后：空闲态不占槽位，筛选条下面直接是表头。
+  if (!selecting) return null;
 
   const busy = exporting;
   return (

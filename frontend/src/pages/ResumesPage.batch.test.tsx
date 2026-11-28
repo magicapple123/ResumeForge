@@ -225,31 +225,27 @@ describe("ResumesPage 批量选择", () => {
     expect(toast.textContent).toContain(t("resumesPage.batchDelete.done", { count: 1 }));
   });
 
-  it("空闲批量栏常驻：点「批量选择」进入多选；空选时批量操作不可用；退出清空", async () => {
+  it("空闲态不占批量栏；右键进入多选可操作，退出后批量栏整条消失", async () => {
     apiMocks.listResumes.mockResolvedValue({ items: [RESUME], total: 1 });
     renderResumesPage();
 
-    // 新可见入口（#6）：工具栏不再只在选择态出现，空闲态就有「批量选择」。
-    const enterBtn = await screen.findByRole("button", {
-      name: t("resumesPage.batch.enter"),
-    });
-    fireEvent.click(enterBtn);
-    const actionsBtn = await screen.findByRole("button", { name: "批量操作" }, { timeout: 5000 });
-    // 从空闲入口进来时一份都没勾：计数 0、批量操作禁用。
-    expect(screen.getByText(t("resumesPage.batch.selected", { count: 0 }))).toBeInTheDocument();
-    expect(actionsBtn).toBeDisabled();
+    // L-10-A：空闲态工具栏整条返回 null——不留空槽位，也没有常驻入口按钮。
+    expect(document.querySelector(".resume-batch-slot")).toBeNull();
 
-    // 勾一份 → 计数 1、按钮可用。
-    const rowCheckbox = () => screen.getAllByRole("checkbox") as HTMLInputElement[];
-    fireEvent.click(rowCheckbox()[1]!);
-    expect(checkedRowCount()).toBe(1);
+    // 右键进入多选（顺手勾上这一行，R4 口径）。
+    await enterSelectingViaContextMenu();
+    const actionsBtn = await screen.findByRole(
+      "button",
+      { name: t("resumesPage.batch.actions") },
+      { timeout: 5000 },
+    );
     expect(screen.getByText(t("resumesPage.batch.selected", { count: 1 }))).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "批量操作" })).not.toBeDisabled();
+    expect(actionsBtn).not.toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: t("common.batchBar.exit") }));
     expect(screen.queryByText(t("resumesPage.batch.selected", { count: 1 }))).toBeNull();
-    // 退出后回到空闲槽位：按钮回来、计数消失，表格没有被整段抽走。
-    expect(screen.getByRole("button", { name: t("resumesPage.batch.enter") })).toBeInTheDocument();
+    // 退出后不再回到空闲槽位：批量栏整条消失，表格没有被整段抽走。
+    expect(document.querySelector(".resume-batch-slot")).toBeNull();
     expect(apiMocks.deleteResume).not.toHaveBeenCalled();
     expect(apiMocks.batchDeleteResumes).not.toHaveBeenCalled();
   });

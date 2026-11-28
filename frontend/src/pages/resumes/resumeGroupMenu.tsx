@@ -25,7 +25,7 @@ import type { RowActionItem } from "../../components/common/RowActions";
 import { copyItemsFor, type CopyField, type CopyNotifier } from "../../components/common/copyMenu";
 import { t } from "../../i18n";
 import type { ResumeBrief } from "../../types";
-import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
+import { groupResumeIds, type ResumeGroup } from "../../features/resume/list/resumeGroups";
 import { resumeCopyTexts } from "./resumeRowCopyActions";
 import type { GroupExpandApi } from "./groupExpandContext";
 import { batchSelectAction, resumeRowMenuItems, type RowActionDeps } from "./resumeTableActions";
@@ -42,6 +42,11 @@ export interface GroupMenuContext {
    * `batch.selecting` 为真且该 id 在 `selectedIds`"）。
    */
   selectResume?: (id: number) => void;
+  /**
+   * 把一整组的全部版本加进已选。与 `enterSelecting` 配对：多版本组行点「批量选择」后
+   * 勾上整组（三态整组口径），不能退化成只勾 `group.latest.id`。
+   */
+  selectGroup?: (ids: number[]) => void;
   openJob: (jobId: number) => void;
 }
 
@@ -62,6 +67,19 @@ function enterSelectingWith(record: ResumeBrief, ctx: GroupMenuContext): () => v
  */
 export function batchSelectFor(record: ResumeBrief, ctx: GroupMenuContext): RowActionItem {
   return batchSelectAction(enterSelectingWith(record, ctx));
+}
+
+/**
+ * 多版本组行的「批量选择」：进多选 + 勾上整组全部版本（L-10-C）。
+ *
+ * 与单条行的 `batchSelectFor` 并列：组行代表一整组，不能复用 `selectResume(latest.id)`，
+ * 否则右键批量选择只勾回最新那一版。
+ */
+export function groupBatchSelectAction(group: ResumeGroup, ctx: GroupMenuContext): RowActionItem {
+  return batchSelectAction(() => {
+    ctx.enterSelecting();
+    ctx.selectGroup?.(groupResumeIds(group));
+  });
 }
 
 /**
@@ -111,13 +129,14 @@ export function groupToggleAction(group: ResumeGroup, expand: GroupExpandApi): R
 }
 
 /**
- * 多版本组行的次级动作：去岗位广场 + 两个复制项。
+ * 多版本组行的次级动作：批量选择 + 去岗位广场 + 两个复制项。
  *
  * 单独导出是因为行内「⋯」要把它与 `groupToggleAction` 拆成"主按钮 + 菜单"两处，
- * 而整行右键要的是两份合起来的一整张菜单——**同一个数组**喂两个位置，不各自拼一遍。
+ * 而整行右键要的是两份合起来的一整张菜单——**同一个数组**喂两个位置，不各自拼一遍
+ * （L-10-C：「批量选择」两条入口共用这份数据，不能右键有、⋯ 没有）。
  */
 export function groupSecondaryActions(group: ResumeGroup, ctx: GroupMenuContext): RowActionItem[] {
-  const items: RowActionItem[] = [];
+  const items: RowActionItem[] = [groupBatchSelectAction(group, ctx)];
   if (group.jobId !== null) {
     const jobId = group.jobId;
     items.push({
