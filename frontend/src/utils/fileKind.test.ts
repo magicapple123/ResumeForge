@@ -32,9 +32,11 @@ describe("fileKindOf", () => {
     ).toBe("docx");
   });
 
-  it("白名单外的 text/* 也算文本，其余是 other", () => {
+  it("白名单外的 text/* 也算文本，图片归 image，其余是 other", () => {
     expect(fileKindOf("text/csv", "resume")).toBe("text");
-    expect(fileKindOf("image/png", "photo.png")).toBe("other");
+    // 扩展名优先：`photo.png` 即使 MIME 没写也按图片徽标显示。
+    expect(fileKindOf("image/png", "photo.png")).toBe("image");
+    expect(fileKindOf("application/octet-stream", "resume")).toBe("other");
     expect(fileKindOf("", "")).toBe("other");
   });
 
@@ -50,6 +52,7 @@ describe("fileKindBadge", () => {
     expect(fileKindBadge("doc")).toBe("DOC");
     expect(fileKindBadge("markdown")).toBe("MD");
     expect(fileKindBadge("text")).toBe("TXT");
+    expect(fileKindBadge("image")).toBe("IMG");
     expect(fileKindBadge("other")).toBeNull();
   });
 });

@@ -355,6 +355,17 @@ const copyBudgetBaseline: Record<string, string> = {
   "resumesPage.external.emptyHint": "2026-12-15",
   "settingsUi.connections.matrix.hint": "2026-12-15",
   "settingsUi.connections.matrix.hintFocus": "2026-12-15",
+  // ── 2026-11-28（#30 收口时补登记）────────────────────────────────────────
+  // #11 / #27 同批新增但当时没跑全量文案预算，漏登的几条。到期日与上一组一致：
+  // 下次改到这些提示时要么压短，要么拆成「一句 hint + 详情弹层」，不要续期混进旧账。
+  "applySettings.image.libraryHint": "2026-12-15",
+  "externalEdit.health.damagedHint": "2026-12-15",
+  "externalEdit.timeout.hint": "2026-12-15",
+  "resumeSuggestions.budget.overLimitBody": "2026-12-15",
+  "trackerForm.hint.resume": "2026-12-15",
+  "userGuideFlow.assistant.step1.point15.text": "2026-12-15",
+  "userGuideFlow.assistant.step2.point10.text": "2026-12-15",
+  "userGuideFlow.resume.step1.description": "2026-12-15",
 };
 
 export default copyBudgetBaseline;
