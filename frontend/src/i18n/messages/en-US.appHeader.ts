@@ -26,6 +26,25 @@ const appHeader = {
   "appHeader.avatar.altWithName": "{name}'s avatar",
   "appHeader.avatar.altFallback": "User avatar",
   /**
+   * Hover card (issue 35): identity / counts / environment / privacy + entries.
+   * Kept to nouns and numbers — the card is 332px wide, so a sentence would wrap.
+   */
+  "appHeader.card.emptyName": "No profile yet",
+  "appHeader.card.datasetTag": "Dataset: {name}",
+  "appHeader.card.metricResume": "Resumes",
+  "appHeader.card.metricJob": "Jobs",
+  "appHeader.card.metricStalled": "Follow-ups",
+  "appHeader.card.version": "Version v{version}",
+  "appHeader.card.model": "Model",
+  "appHeader.card.modelMissing": "Not configured",
+  /** Placeholder when a value could not be loaded (not the same as zero). */
+  "appHeader.card.valueUnknown": "—",
+  "appHeader.card.privacy": "Your photo and profile stay on this device; no model sees them",
+  "appHeader.card.actionProfile": "My Profile",
+  "appHeader.card.actionSettings": "Settings",
+  "appHeader.card.actionBackup": "Data backup",
+  "appHeader.card.actionSwitchDataset": "Switch dataset",
+  /**
    * Desktop self-drawn title bar (issue 19): the six menus, their items and the About
    * dialog. Only rendered by the desktop shell; copy still goes through i18n so an
    * English UI is fully translated.

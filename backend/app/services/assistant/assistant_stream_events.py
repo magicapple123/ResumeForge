@@ -38,6 +38,7 @@ async def stream_message_events(
     system_prompt: str,
     quoted: dict[str, Any] | None = None,
     conversation_id: int | None = None,
+    title_job: Any = None,
 ) -> AsyncIterator[str]:
     """流级租约入口（RF-03）：建流先取租约，切换持锁期间给出可读的 error 事件。
 
@@ -75,6 +76,7 @@ async def stream_message_events(
         system_prompt=system_prompt,
         quoted=quoted,
         conversation_id=conversation_id,
+        title_job=title_job,
     )
     try:
         async for event in inner:

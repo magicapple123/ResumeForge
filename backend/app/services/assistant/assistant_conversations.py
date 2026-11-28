@@ -31,6 +31,7 @@ from ...schemas.assistant import (
 )
 from .. import trash
 from .assistant_compaction_store import compaction_state_out, load_compaction
+from .assistant_personas import new_conversation_persona
 from .assistant_skills import (
     PERSONA_SKILL_PREFIX,
     PendingSkillError,
@@ -129,17 +130,18 @@ def _to_brief(conversation: ChatConversation, message_count: int = 0) -> ChatCon
 
 def create_conversation(payload: ChatConversationCreate, db: Session) -> ChatConversationBrief:
     title = " ".join(payload.title.split()) or DEFAULT_TITLE
-    # T14：技能先校验（超过 8 个 / id 不存在 → 422），再与会话在同一次 commit 里写入。
-    # 先校验是为了不建出"会话建了、技能没写"的半成品；同事务是为了"创建即带技能"这条
-    # 验收（GET /conversations/{id}/skills 立刻能看到）不依赖第二次请求补写。
+    # T14：技能与视角都在创建前校验（超 8 个 / id 不存在 → 422），不建"会话建了、
+    # 技能没写"的半成品；同一次 commit 落库，创建即带技能。
     try:
         validate_conversation_skill_ids(db, payload.skill_ids)
+        persona_id = new_conversation_persona(payload.persona_id, welcome=payload.welcome)
     except PendingSkillError as exc:
-        # #31D/#31F：待验证技能不可启用（新建会话时同样拦）。
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    conversation = ChatConversation(title=title[:120], surface=payload.surface)
+    conversation = ChatConversation(
+        title=title[:120], surface=payload.surface, persona_id=persona_id
+    )
     db.add(conversation)
     db.flush()
     if payload.skill_ids:

@@ -13,6 +13,7 @@ import type {
   AssistantReferenceKind,
   AssistantSource,
   AssistantSourceNumber,
+  AssistantSurface,
   AssistantToolCall,
 } from "../../../types";
 import { formatDateTime } from "../../../utils/format";
@@ -26,6 +27,7 @@ import MessageActionsMore from "./MessageActionsMore";
 import MessageCollapse from "./MessageCollapse";
 import MessageEditBox from "./MessageEditBox";
 import MessageReferences from "./MessageReferences";
+import MessageRoundStats from "./MessageRoundStats";
 import { useMessageMenuItems } from "./useMessageMenuItems";
 import { useSaveKnowledge } from "./useSaveKnowledge";
 import ProposalResultNote from "./ProposalResultNote";
@@ -46,6 +48,8 @@ import { useLocale } from "../../../i18n/i18nContext";
 interface Props {
   assistantLabel?: string;
   emptyVariant?: "page" | "floating";
+  /** 页面 / 浮窗：空态的起步提问要按各自 surface 的视角草稿取（#23）。 */
+  surface?: AssistantSurface;
   detail: AssistantConversationDetail | null;
   showLoading: boolean;
   activeStream: boolean;
@@ -237,6 +241,13 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
         <MessageAttachments attachments={item.attachments} />
         <MessageSources sources={item.context.sources ?? []} />
         <MessageToolCalls calls={item.context.tool_calls ?? []} />
+        {/* #33 这一轮花了多少：数字全部来自后端落库的 context，老消息没有就不渲染。 */}
+        {item.role === "assistant" ? (
+          <MessageRoundStats
+            durationMs={item.context.duration_ms}
+            toolCallsCount={item.context.tool_calls_count}
+          />
+        ) : null}
         {/* T24 可追溯：这条**用户消息**发送时用了哪些技能（消息级，只记名字）。
             F36：与「本轮引用」同款 chip；前缀写「使用」——技能只作用于这一条消息。 */}
         {item.role === "user" ? <MessageSkills skills={item.context.skills ?? []} /> : null}
@@ -278,6 +289,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
 export default function AssistantMessageList({
   assistantLabel,
   emptyVariant = "page",
+  surface = "page",
   detail,
   showLoading,
   activeStream,
@@ -350,6 +362,7 @@ export default function AssistantMessageList({
       ) : historyMessages.length === 0 && !(sending && activeStream) ? (
         <AssistantEmptyState
           variant={emptyVariant}
+          surface={surface}
           onChoosePrompt={onChoosePrompt}
           enabledSkillCount={enabledSkillCount}
           skillsLoaded={skillsLoaded}

@@ -125,7 +125,13 @@ export function conversationToMaterial(
  */
 export function createAssistantConversation(
   title = "",
-  options: { welcome?: boolean; surface?: AssistantSurface; skillIds?: number[] } = {},
+  options: {
+    welcome?: boolean;
+    surface?: AssistantSurface;
+    skillIds?: number[];
+    /** #22：草稿态先选好的视角（空串 = 通用），随建会话一次写入。 */
+    personaId?: string;
+  } = {},
 ): Promise<AssistantConversationBrief> {
   return request("/assistant/conversations", {
     method: "POST",
@@ -135,6 +141,7 @@ export function createAssistantConversation(
       surface: options.surface ?? "page",
       // T14：空态先勾了技能时随建会话一起写入（服务端同事务，创建即带技能）。
       skill_ids: options.skillIds ?? [],
+      persona_id: options.personaId ?? "",
     }),
   });
 }

@@ -48,6 +48,7 @@ from .assistant_skills import (
 )
 from .assistant_stream_events import stream_message_events
 from .assistant_system_prompt import _system_prompt
+from .assistant_title import TitleJob, build_title_job, should_auto_title
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,8 @@ class MessageDispatch:
     # context 副本，值不会回到事件循环）。准备阶段把该写的值算好带走，由路由在**事件循环**
     # 上调用 ``set_ambient_scope(**audit_scope)``，SSE 期间 provider 才能按同一份口径记账。
     audit_scope: dict[str, Any]
+    # #1：首轮标题总结的任务（None = 这段对话不需要/不应该被自动命名）。
+    title_job: TitleJob | None = None
 
     def event_stream(self) -> AsyncIterator[str]:
         """把入流参数原样交给 SSE 唯一实现（序列化与帧格式在那里）。"""
@@ -97,6 +100,7 @@ class MessageDispatch:
             system_prompt=self.system_prompt,
             quoted=self.quoted,
             conversation_id=self.conversation_id,
+            title_job=self.title_job,
         )
 
 
@@ -211,6 +215,10 @@ def prepare_message_dispatch(
 
     history = history_snapshot(db, conversation_id)
     had_messages = bool(history)
+    # #1：首轮（这段对话还没有 user 消息）且标题仍是占位时，流内并发做一次语义总结。
+    # 必须在 `db.add_all` **之前**判定：SQLAlchemy 的 autoflush 会把刚 add 的用户消息
+    # 刷进库，判定就会变成"已经有 user 消息"，永远不会触发。
+    auto_title = should_auto_title(db, conversation_id, conversation.title)
     # 「引用追问」：只允许引用同一会话的消息，并把快照存进 context（原消息删了仍可读）。
     quoted_snapshot: dict[str, Any] | None = None
     if payload.quoted_message_id is not None:
@@ -239,7 +247,8 @@ def prepare_message_dispatch(
         model=config.model,
     )
     db.add_all([user_message, assistant_message])
-    if not had_messages and conversation.title == DEFAULT_TITLE:
+    if auto_title or (not had_messages and conversation.title == DEFAULT_TITLE):
+        # 占位 = 现有截断实现：立刻可见，总结失败/超时/断流时与改造前逐字一致。
         conversation.title = conversation_title(payload.content, attachments)
     conversation.updated_at = utcnow()
     # 主键要给附件副本与流式事件用；提交由路由收尾，而不是在这里结束事务。
@@ -250,6 +259,20 @@ def prepare_message_dispatch(
     # 助手只认这个单次请求级的选择。
     provider = create_provider(config.without_thinking())
     provider.request_overrides = {"reasoning_effort": payload.reasoning_effort}
+    # #1：标题用**另一个 provider 实例**——与答案流并发跑，共用实例会互相写坏
+    # `last_usage` / `usage_records`（那就是用量账本的输入）。不需要时（非首轮）不建。
+    title_job = (
+        build_title_job(
+            conversation_id=conversation_id,
+            placeholder=conversation.title,
+            locale=str(audit_scope.get("language") or ""),
+            content=payload.content,
+            attachments=attachments,
+            provider=create_provider(config.without_thinking()),
+        )
+        if auto_title
+        else None
+    )
     system_prompt = _system_prompt(
         db,
         relaxed=relaxed_mode,
@@ -270,6 +293,7 @@ def prepare_message_dispatch(
         quoted=quoted_snapshot,
         conversation_id=conversation_id,
         audit_scope=audit_scope,
+        title_job=title_job,
     )
 
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""助手多视角 preset（18C / T26）：三个角色，一套工具。
+"""助手多视角 preset（18C / T26 / #23）：一套工具，多种看问题的立场。
 
-设计取舍（关键）：**不是三个新工具，也不是三套独立后端**。每个视角只是"往系统提示里
+设计取舍（关键）：**不是八个新工具，也不是八套独立后端**。每个视角只是"往系统提示里
 换一段视角与输出结构的说明"，工具集完全不变。
 
 T26 之前的实现把视角当成"一条内置技能挂到当前对话"，因此视角会跟用户的技能共用同一张
@@ -62,6 +62,28 @@ PERSONAS: tuple[Persona, ...] = (
         id="headhunter",
         label="猎头判断",
         summary="该投/别投 + 投入产出（补什么、优先级），不复述匹配分",
+    ),
+    # #23：四个新视角覆盖"谈薪 / 投递节奏 / 英文海外 / 改稿"。id 均 ≤16 字符，
+    # 与 `chat_conversation.persona_id` 的 String(16) 对齐（不需要迁移）。
+    Persona(
+        id="offer_negotiate",
+        label="谈薪 / Offer 评估",
+        summary="三档数字（底线/目标/锚点）+ 可谈项排序 + 能直接说的话术；不编市场分位",
+    ),
+    Persona(
+        id="pipeline_coach",
+        label="投递节奏教练",
+        summary="本周 3 件事挂到具体记录 + 该跟进条目 + 漏斗最差一环；没数据就说没数据",
+    ),
+    Persona(
+        id="overseas",
+        label="英文 / 海外申请",
+        summary="英文惯例自检 + JD 关键词映射 + 逐条改写（原文→改写→理由）；不改事实与数字",
+    ),
+    Persona(
+        id="reword",
+        label="简历改稿",
+        summary="一次只改一段：原文→改写→引 JD 原词→字数变化→问是否继续；不直接落库",
     ),
 )
 PERSONA_IDS: tuple[str, ...] = tuple(persona.id for persona in PERSONAS)
@@ -179,6 +201,18 @@ def apply_persona(db: Session, conversation_id: int, persona_id: str) -> str:
 PERSONA_PROMPT_HEADER = "## 本次回答使用的视角"
 
 
+def new_conversation_persona(persona_id: str, *, welcome: bool) -> str:
+    """#22：新建会话时草稿态视角的生效值（未知 id → ValueError）。
+
+    `welcome=True` 的自动引导会话**不挂视角**：它不属于用户想开启的那段对话。
+
+    刻意不走 `apply_persona`：后者内部 `db.commit()`，会把"会话 + 技能"这一次事务
+    切成两半；新建会话也没有旧视角技能行需要它清理。
+    """
+    normalized = normalize_persona_id(persona_id)
+    return "" if welcome else normalized
+
+
 def build_persona_prompt(db: Session, conversation_id: int | None) -> str:
     """视角提示词（没有视角时返回空串）；**与请求里的 skill_ids 无关**。
 
@@ -211,6 +245,7 @@ __all__ = [
     "current_persona_id",
     "get_persona",
     "normalize_persona_id",
+    "new_conversation_persona",
     "persona_catalog",
     "persona_of_skill_name",
     "persona_prompt",

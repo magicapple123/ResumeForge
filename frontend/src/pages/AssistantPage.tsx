@@ -281,7 +281,8 @@ export default function AssistantPage({
   const awaitingConversation =
     activeId !== null && (detail === null || (detailLoading && !hasActiveDetail));
   const chooseStarterPrompt = (prompt: StarterPrompt) => {
-    setContent(prompt.content);
+    // 正文也是语言包 key（#23）：按当前界面语言取，英文界面就发英文开场白。
+    setContent(t(prompt.promptKey));
     if (prompt.enableWebSearch) setWebSearch(true);
   };
 
@@ -368,6 +369,7 @@ export default function AssistantPage({
           exitSelecting={exitSelecting}
           title={detail?.title || t("responsive.assistant.defaultTitle")}
           conversationId={activeId}
+          surface={surface}
           memoryOff={activeId === null ? undefined : (detail?.memory_off ?? false)}
           onMemoryOffChange={(value) => void handleMemoryOffChange(activeId, value)}
         />
@@ -403,6 +405,7 @@ export default function AssistantPage({
             compact ? t("responsive.assistant.shortLabel") : t("responsive.assistant.label")
           }
           emptyVariant={compact ? "floating" : "page"}
+          surface={surface}
           onChoosePrompt={chooseStarterPrompt}
           onManageSkills={openSkillWorkbench}
           onQuote={quoteMessage}

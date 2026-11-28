@@ -30,6 +30,8 @@ _REQUIRED_FILES: Final[tuple[tuple[str, str], ...]] = (
     ("app/services/feature_catalog.py", "助手功能目录（能力地图动态生成依赖）"),
     ("app/prompts/application_status.md", "求职进度识别的提示词"),
     ("app/prompts/assistant_welcome.md", "求职助手的默认引导对话"),
+    ("app/prompts/assistant_title.md", "会话标题语义总结提示词（中文）"),
+    ("app/prompts/assistant_title_en.md", "会话标题语义总结提示词（英文）"),
     ("app/prompts/claim_draft.md", "从资料草拟事实台账条目的提示词"),
     ("app/prompts/company_research_brief.md", "公司与岗位背景调研的联网简报提示词"),
     ("app/prompts/drill_common.md", "面试深挖的共用约束（事实边界与输出纪律）"),

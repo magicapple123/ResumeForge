@@ -2,13 +2,26 @@
 /**
  * 助手视角接口（18C，后端 app/api/assistant_breadth.py）。
  *
- * 视角是**预设提示词**：后端把视角 prompt 作为内置技能挂到当前对话（系统提示下一轮生效），
+ * 视角是**预设提示词**：后端把视角 prompt 拼进系统提示（系统提示下一轮生效），
  * 工具集完全不变。前端只负责选、显示与切换，不自己拼提示词。
  */
 import { request } from "../../../api/client";
 
-/** 三个 preset 的协议值（与后端 services/assistant/assistant_personas.py 逐字一致）。 */
-export const PERSONA_IDS = ["hr_scan", "interviewer", "headhunter"] as const;
+/**
+ * 视角 preset 的协议值（与后端 `services/assistant/assistant_personas.py` 逐字一致）。
+ *
+ * #23：新增 offer_negotiate / pipeline_coach / overseas / reword 四个视角。id 一律 ≤16
+ * 字符——会话列 `chat_conversation.persona_id` 是 String(16)，超了就要迁移。
+ */
+export const PERSONA_IDS = [
+  "hr_scan",
+  "interviewer",
+  "headhunter",
+  "offer_negotiate",
+  "pipeline_coach",
+  "overseas",
+  "reword",
+] as const;
 export type PersonaId = (typeof PERSONA_IDS)[number];
 /** 空串 = 不启用视角（通用助手）。 */
 export type PersonaSelection = "" | PersonaId;

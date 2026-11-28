@@ -15,6 +15,7 @@ import {
 } from "../../../api/assistant";
 import { useApi } from "../../../hooks/useApi";
 import { t } from "../../../i18n";
+import { takeDraftPersona } from "../personas/personaDraft";
 import { hasShownAssistantWelcome, markAssistantWelcomeShown } from "../welcomeGate";
 import type {
   AssistantConversationBrief,
@@ -205,12 +206,16 @@ export function useAssistantConversations({ message, surface = "page" }: Options
 
   const createConversation = useCallback(
     async (skillIds: number[] = []) => {
+      // #22：草稿态选好的视角在**调用时**从 store 取走（取走即清空 —— 用户已定：
+      // 新对话重置为「通用」）。放在这里而不是调用方，是因为首条消息的发送路径
+      // （`assistantStreamStore`）调的是无参 `createConversation()`。
+      const personaId = takeDraftPersona(surface);
       try {
         // T14：草稿态挑好的技能随建会话一起提交（空数组 = 新对话默认空，符合"新对话技能全关"）。
         const created =
           surface === "page"
-            ? await createAssistantConversation("", { skillIds })
-            : await createAssistantConversation("", { surface, skillIds });
+            ? await createAssistantConversation("", { skillIds, personaId })
+            : await createAssistantConversation("", { surface, skillIds, personaId });
         selectConversation(created.id);
         setDetail({ ...created, messages: [] });
         await reloadConversations();

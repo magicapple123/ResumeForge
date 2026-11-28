@@ -9,7 +9,7 @@ import {
 } from "@ant-design/icons";
 import { Alert, App, Button, Image, Input, Tag, Tooltip } from "antd";
 import type { GetRef } from "antd";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   ASSISTANT_ACCEPT,
   MAX_ATTACHMENT_COUNT,
@@ -33,10 +33,13 @@ import { VoiceButton } from "../../interview-voice/VoiceButton";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { useAssistantPermission } from "../assistantPermission";
+import { useAssistantShortcuts } from "../hooks/useAssistantShortcuts";
 import ComposerToolbar from "./composer/ComposerToolbar";
 import ContextChips from "./composer/ContextChips";
 import PermissionConfirmModal from "./composer/PermissionConfirmModal";
 import SkillChips from "./composer/SkillChips";
+import SlashMenu from "./composer/SlashMenu";
+import { useSlashCommands, nativeTextAreaFrom } from "./composer/useSlashCommands";
 import { useContextLabels } from "./composer/useContextLabels";
 
 /** 文档按扩展名区分图标：pdf 和 docx 混在一串标签里时，图标比文件名更好认。 */
@@ -178,6 +181,53 @@ export default function AssistantComposer({
       // 聚焦失败静默：打开浮窗不能因为聚焦不了而报错（例如元素已在卸载途中）。
     }
   }, [autoFocusOnMount, sending]);
+
+  // 光标写回要摸到原生 `<textarea>`；antd 的 ref → 原生元素由 composer 模块提供。
+  const getNativeTextArea = useCallback(
+    () => nativeTextAreaFrom(textAreaRef.current),
+    [],
+  );
+
+  // `/` 命令面板（#26）：开合、过滤、键盘游标与写回都在 hook 里，这里只把输入区的
+  // 已有能力交给它——命令不能自己发明一套开关，否则会和工具栏的芯片状态分叉。
+  const slash = useSlashCommands({
+    content,
+    surface: compact ? "floating" : "page",
+    webSearch,
+    reasoningEffort,
+    skillCatalog,
+    selectedSkills,
+    attachments,
+    onContentChange,
+    onWebSearchChange,
+    onReasoningEffortChange,
+    onToggleSkill,
+    onManageSkills,
+    onJobChange,
+    onResumeRefChange,
+    onRemoveAttachment,
+    getNativeTextArea,
+  });
+
+  // 两条快捷键（#33）：Esc 停止生成（面板 / 弹层开着时先让它们处理），Ctrl/Cmd+K 聚焦。
+  useAssistantShortcuts({
+    onEscape: () => {
+      if (slash.isOpen) {
+        slash.close();
+        return;
+      }
+      // 只有"正在生成"时 Esc 才有事可做；空闲时按 Esc 不改任何状态。
+      if (sending) onStop();
+    },
+    onFocusComposer: () => {
+      const node = getNativeTextArea();
+      if (node === null) return;
+      node.focus();
+      // 光标落到末尾、**不选中**已有文字：全选会让下一次输入把整段替换掉。
+      const end = node.value.length;
+      node.setSelectionRange(end, end);
+    },
+  });
 
   /**
    * 直接往输入框里粘贴截图。
@@ -323,20 +373,52 @@ export default function AssistantComposer({
         ) : null}
         {/* #12：常驻琥珀横幅已删除，档位可见性由输入区那颗 chip 承担；
             高风险档位改为选中时弹一次性确认卡（挂在组件尾部）。 */}
-        <Input.TextArea
-          ref={textAreaRef}
-          value={content}
-          autoSize={{ minRows: compact ? 2 : 3, maxRows: 8 }}
-          placeholder={t("assistantComposer.placeholder.content")}
-          onPaste={handlePaste}
-          onChange={(event) => onContentChange(event.target.value)}
-          onPressEnter={(event) => {
-            if (!event.shiftKey) {
+        <div className="assistant-composer-input">
+          {/* `/` 命令面板（#26）：贴在输入框上方，只有"正在打一条命令"时才挂上 DOM。 */}
+          {slash.isOpen ? (
+            <SlashMenu
+              items={slash.items}
+              activeIndex={slash.activeIndex}
+              listId={slash.listId}
+              onHover={slash.setActiveIndex}
+              onSelect={slash.selectItem}
+            />
+          ) : null}
+          <Input.TextArea
+            ref={textAreaRef}
+            value={content}
+            autoSize={{ minRows: compact ? 2 : 3, maxRows: 8 }}
+            placeholder={t("assistantComposer.placeholder.content")}
+            // 面板的三条无障碍接线：展开态、列表 id、当前高亮项（读屏跟着 ↑↓ 走）。
+            aria-expanded={slash.isOpen}
+            aria-controls={slash.isOpen ? slash.listId : undefined}
+            aria-activedescendant={slash.activeOptionId}
+            aria-autocomplete="list"
+            onPaste={handlePaste}
+            onChange={(event) => {
+              onContentChange(event.target.value);
+              // 光标位置只在这里拿得到：`/` 的触发判定依赖"光标前一个字符"。
+              const caret = event.target.selectionStart ?? event.target.value.length;
+              slash.handleValueChange(event.target.value, caret);
+            }}
+            onCompositionStart={slash.handleCompositionStart}
+            onCompositionEnd={slash.handleCompositionEnd}
+            onKeyDown={(event) => {
+              // 面板吃掉的键（↑↓ / Enter / Tab / Esc）不再往下走，避免"选中 + 发送"双触发。
+              slash.handleKeyDown(event);
+            }}
+            onPressEnter={(event) => {
+              if (event.shiftKey) return;
+              // 两条闸门，缺一条都会"发出一条只是想选命令的半截消息"：
+              // 1) 输入法合成中：回车是确认候选词，不是发送（中文输入必踩）；
+              // 2) 命令面板开着：回车属于面板，选中由面板的 onKeyDown 负责。
+              if (event.nativeEvent.isComposing || slash.isComposing()) return;
+              if (slash.isOpen) return;
               event.preventDefault();
               onSend(contextRefs);
-            }
-          }}
-        />
+            }}
+          />
+        </div>
         <ComposerToolbar
           compact={compact}
           content={content}

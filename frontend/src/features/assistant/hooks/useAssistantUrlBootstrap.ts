@@ -10,6 +10,7 @@ import { App } from "antd";
 import { useEffect, useRef } from "react";
 import { t } from "../../../i18n";
 import type { AssistantConversationBrief } from "../../../types";
+import { onAssistantCommand } from "../assistantCommandBus";
 import { markAssistantWelcomeShown } from "../welcomeGate";
 
 interface Options {
@@ -60,6 +61,22 @@ export function useAssistantUrlBootstrap({
     }
     selectConversation(requestedConversationId);
   }, [conversations, conversationsLoading, message, requestedConversationId, selectConversation]);
+
+  // `/新对话`（#26）：与 `?new=1` 是同一条落点——都是"进入一个不落库的草稿"。
+  //
+  // 走命令总线而不是 props 的原因：`startDraft` 只在这一层（页面的会话 hook）存在，
+  // 而输入区是它的孙辈；为了一个命令把回调穿过三层组件不值得。
+  //
+  // 注意这条命令会被**每个挂载中的助手界面**收到（整页 + 投投浮窗，见 `AppShell`）：
+  // 两个界面各自进入草稿，互不影响，也不会丢数据（草稿本来就没落库）。这是有意的——
+  // 在浮窗里说"新对话"，回到整页时那里也该是干净的草稿态。
+  useEffect(
+    () =>
+      onAssistantCommand((detail) => {
+        if (detail.action === "new-conversation") startDraft();
+      }),
+    [startDraft],
+  );
 
   // ?new=1：进入一个**草稿对话**——不落库，只在界面上进入"可以开始写"的状态。
   //

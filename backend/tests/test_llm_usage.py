@@ -7,6 +7,7 @@
 - 只保留最后一次调用；跨轮累计是调用方责任（summarize 的部分和宁缺毋假）；
 - 落库走 ChatMessage.context JSON 列（零迁移），回读形状稳定。
 """
+
 import json
 
 import httpx
@@ -97,7 +98,9 @@ async def test_stream_without_usage_frame_yields_none():
         _config(),
         transport=_transport([(200, {"content-type": "text/event-stream"}, sse)]),
     )
-    deltas = [delta async for delta in provider.stream_chat_events([{"role": "user", "content": "hi"}])]
+    deltas = [
+        delta async for delta in provider.stream_chat_events([{"role": "user", "content": "hi"}])
+    ]
     assert "".join(delta.text for delta in deltas) == "你"
 
     usage = provider.last_usage
@@ -135,7 +138,10 @@ async def test_stream_error_still_records_usage():
         _config(), transport=_transport([(401, {}, b'{"error": "bad key"}')])
     )
     with pytest.raises(LLMError):
-        _ = [delta async for delta in provider.stream_chat_events([{"role": "user", "content": "hi"}])]
+        _ = [
+            delta
+            async for delta in provider.stream_chat_events([{"role": "user", "content": "hi"}])
+        ]
 
     usage = provider.last_usage
     assert usage is not None
@@ -167,12 +173,16 @@ async def test_cancelled_stream_records_cancelled():
 async def test_each_call_records_separately_not_cumulated():
     bodies = [
         json.dumps(
-            {"choices": [{"message": {"content": "一"}, "finish_reason": "stop"}],
-             "usage": {"prompt_tokens": 10, "completion_tokens": 2}}
+            {
+                "choices": [{"message": {"content": "一"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 2},
+            }
         ).encode(),
         json.dumps(
-            {"choices": [{"message": {"content": "二"}, "finish_reason": "stop"}],
-             "usage": {"prompt_tokens": 20, "completion_tokens": 4}}
+            {
+                "choices": [{"message": {"content": "二"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 20, "completion_tokens": 4},
+            }
         ).encode(),
     ]
     provider = OpenAICompatProvider(_config(), transport=_transport([(200, {}, b) for b in bodies]))
@@ -199,7 +209,9 @@ async def test_anthropic_stream_usage_extraction():
     provider = AnthropicProvider(
         config, transport=_transport([(200, {"content-type": "text/event-stream"}, sse)])
     )
-    deltas = [delta async for delta in provider.stream_chat_events([{"role": "user", "content": "hi"}])]
+    deltas = [
+        delta async for delta in provider.stream_chat_events([{"role": "user", "content": "hi"}])
+    ]
     assert "".join(delta.text for delta in deltas) == "好"
 
     usage = provider.last_usage
@@ -223,7 +235,9 @@ async def test_anthropic_tool_use_stop_reason_normalized():
     provider = AnthropicProvider(
         config, transport=_transport([(200, {"content-type": "text/event-stream"}, sse)])
     )
-    deltas = [delta async for delta in provider.stream_chat_events([{"role": "user", "content": "hi"}])]
+    deltas = [
+        delta async for delta in provider.stream_chat_events([{"role": "user", "content": "hi"}])
+    ]
     assert deltas[-1].tool_calls and deltas[-1].tool_calls[0]["function"]["name"] == "list_jobs"
 
     usage = provider.last_usage
@@ -255,12 +269,21 @@ async def test_anthropic_missing_usage_is_none_not_zero():
 
 def test_summarize_aggregates_and_refuses_partial_sums():
     partial = LLMUsage(
-        model="m", prompt_tokens=10, completion_tokens=None, total_tokens=None,
-        elapsed_ms=100, finish_reason="stop",
+        model="m",
+        prompt_tokens=10,
+        completion_tokens=None,
+        total_tokens=None,
+        elapsed_ms=100,
+        finish_reason="stop",
     )
     full = LLMUsage(
-        model="m", prompt_tokens=5, completion_tokens=3, total_tokens=8,
-        elapsed_ms=50, finish_reason="tool_calls", retries=1,
+        model="m",
+        prompt_tokens=5,
+        completion_tokens=3,
+        total_tokens=8,
+        elapsed_ms=50,
+        finish_reason="tool_calls",
+        retries=1,
     )
     summary = summarize_usages([partial, full])
     assert summary is not None
@@ -275,15 +298,32 @@ def test_summarize_aggregates_and_refuses_partial_sums():
 
     complete = summarize_usages(
         [
-            LLMUsage(model="m", prompt_tokens=10, completion_tokens=2, total_tokens=12,
-                     elapsed_ms=10, finish_reason="stop"),
-            LLMUsage(model="m", prompt_tokens=5, completion_tokens=3, total_tokens=8,
-                     elapsed_ms=20, finish_reason="stop"),
+            LLMUsage(
+                model="m",
+                prompt_tokens=10,
+                completion_tokens=2,
+                total_tokens=12,
+                elapsed_ms=10,
+                finish_reason="stop",
+            ),
+            LLMUsage(
+                model="m",
+                prompt_tokens=5,
+                completion_tokens=3,
+                total_tokens=8,
+                elapsed_ms=20,
+                finish_reason="stop",
+            ),
         ]
     )
     assert complete == {
-        "model": "m", "prompt_tokens": 15, "completion_tokens": 5, "total_tokens": 20,
-        "elapsed_ms": 30, "finish_reason": "stop", "retries": 0,
+        "model": "m",
+        "prompt_tokens": 15,
+        "completion_tokens": 5,
+        "total_tokens": 20,
+        "elapsed_ms": 30,
+        "finish_reason": "stop",
+        "retries": 0,
     }
 
     assert summarize_usages([]) is None
@@ -305,12 +345,19 @@ async def test_usage_round_trips_through_chat_message_context(db_session):
     message_id = message.id
 
     usage_payload = {
-        "model": "m1", "prompt_tokens": 11, "completion_tokens": None, "total_tokens": None,
-        "elapsed_ms": 88, "finish_reason": "stop", "retries": 0,
+        "model": "m1",
+        "prompt_tokens": 11,
+        "completion_tokens": None,
+        "total_tokens": None,
+        "elapsed_ms": 88,
+        "finish_reason": "stop",
+        "retries": 0,
     }
     from app.api.assistant_persistence import finish_assistant_message
 
-    saved = finish_assistant_message(message_id, content="回复", status="complete", usage=usage_payload)
+    saved = finish_assistant_message(
+        message_id, content="回复", status="complete", usage=usage_payload
+    )
     assert saved is not None
 
     db_session.expire_all()
@@ -339,4 +386,8 @@ async def test_finish_assistant_message_without_usage_keeps_context_intact(db_se
     db_session.expire_all()
     reloaded = db_session.get(ChatMessage, message.id)
     assert reloaded is not None
-    assert reloaded.context == {"reasoning": "想"}
+    # 既有 context 逐字保留（这条断言针对"整体替换语义会冲掉思考记录"的回归）；
+    # #33 之后收尾还会补两个轮次统计字段，所以这里只钉住原有键，不用整体等值。
+    assert reloaded.context["reasoning"] == "想"
+    assert "usage" not in reloaded.context
+    assert set(reloaded.context) == {"reasoning", "duration_ms", "tool_calls_count"}

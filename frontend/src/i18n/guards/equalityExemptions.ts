@@ -57,6 +57,18 @@ export const EQUALITY_EXEMPT_KEYS = {
   // TTS / ASR 服务商品牌名：中文界面里同样写作"DeepSeek"，不属于可翻译散文。
   "ttsProvider.deepseek": "Provider brand name, identical in both languages",
   "voiceInput.settings.provider.deepseek": "Provider brand name, identical in both languages",
+  // 页头悬停卡的缺值占位：是一个破折号记号（"请求失败，不是零"），不是散文。
+  // 中文侧写"无"、英文侧写"N/A"会让两边的字宽与含义都对不齐，占位符必须逐字相同。
+  "appHeader.card.valueUnknown": "Missing-value dash token, identical in both languages",
+  // 仓库地址的输入示例（owner/repo）是 GitHub 的固定写法，中文侧翻译了就不再是有效示例。
+  "skills.install.repoPlaceholder": "GitHub repository shorthand example, locale independent",
+  // 本轮用时的单位记号（"12s" / "<1s" / "1m 20s"）：s 与 m 是秒/分符号，中文侧写「秒」会把
+  // 一行紧凑的元信息撑开，也与上方 `writing.version.label` 同一类「记号不是散文」。
+  "assistantUi.messageList.roundStats.seconds": "Duration unit token, identical in both languages",
+  "assistantUi.messageList.roundStats.underSecond":
+    "Sub-second duration token, identical in both languages",
+  "assistantUi.messageList.roundStats.minutesSeconds":
+    "Duration format made of m/s unit tokens, identical in both languages",
 } as const satisfies Readonly<Record<string, string>>;
 
 export function isEqualityExempt(key: string): boolean {

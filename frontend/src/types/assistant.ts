@@ -321,6 +321,13 @@ export interface AssistantMessage {
     context_usage?: ContextUsage;
     /** T23：这一轮注入的记忆（id + 内容快照）；没有注入时是空数组或缺失。 */
     memories?: AssistantMessageMemory[];
+    /**
+     * #33 这一轮从消息创建到收尾的耗时（毫秒），由**后端**在落终态时写入。
+     * 缺失 = 更早的历史消息（那时还没这个字段），界面不显示任何时长，也不补 0。
+     */
+    duration_ms?: number;
+    /** #33 这一轮的工具调用次数（后端按 `tool_calls` 计数）；缺失同上。 */
+    tool_calls_count?: number;
   };
   /** superseded（#13A）：被「重新生成」取代的旧回答，后端过滤后不会下发，仅作类型完整。 */
   status: "pending" | "complete" | "error" | "cancelled" | "superseded";
@@ -460,36 +467,11 @@ export const CONTEXT_USAGE_BUCKET_KEYS = [
   "skills",
 ] as const;
 
-export type AssistantStreamEvent =
-  | {
-      type: "start";
-      user_message_id: number;
-      assistant_message_id: number;
-      conversation_title: string;
-      /**
-       * T29：后端**实际解析到**的简历复合引用（`internal:12` / `external:7`）。
-       *
-       * 用户可能同时发了 `resume_id` 与 `resume_ref`（ref 优先），也可能发的是旧写法
-       * `r:12`——以这个回显为准，客户端不要自己再猜。没选简历时是 `null` / 缺省。
-       */
-      resume_ref?: string | null;
-    }
-  | { type: "progress"; message: string }
-  | {
-      type: "sources";
-      sources: AssistantSource[];
-      source_map?: AssistantSourceNumber[];
-      error: string;
-    }
-  | ({
-      type: "tool";
-    } & AssistantToolCall)
-  | { type: "write_proposal"; proposal: AssistantWriteProposal }
-  | { type: "delta"; text: string }
-  | { type: "reasoning"; text: string }
-  // 上下文用量（需求 #6）：每轮拼装完下发一次，面板据此显示这一轮真正发出去什么。
-  | { type: "context_usage"; usage: ContextUsage }
-  // 工具轮次到顶：后端先停下并如实上报轮数，前端据此给「继续」入口（需求 #5）。
-  | { type: "round_limit"; rounds: number }
-  | { type: "done"; message: AssistantMessage }
-  | { type: "error"; message: string; code?: string };
+/**
+ * 助手 SSE 流事件（协议本体）。
+ *
+ * 2026-11-28 拆到 `./assistantStreamEvents`：本文件已顶到 500 行预算，而流事件是
+ * 文件里最独立的一块。**导入路径不变**——这里转出，既有
+ * `from ".../types/assistant"` 的引用全部照常工作。
+ */
+export type { AssistantStreamEvent } from "./assistantStreamEvents";

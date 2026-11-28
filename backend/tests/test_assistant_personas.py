@@ -66,6 +66,61 @@ def test_unknown_persona_id_is_rejected():
     assert "未知的助手视角" in str(excinfo.value)
 
 
+def test_every_persona_id_fits_the_column():
+    """新增视角不能撞上 `chat_conversation.persona_id` 的 String(16)（撑破就要迁移）。"""
+    from app.models.assistant import ChatConversation
+
+    column = ChatConversation.__table__.columns["persona_id"]
+    limit = column.type.length
+    assert limit is not None
+    for persona_id in personas.PERSONA_IDS:
+        assert len(persona_id) <= int(limit), f"{persona_id} 超过列宽 {limit}"
+
+
+# ===== #22：草稿态视角随建会话一次写入 =====
+
+
+def _create_via_api(client, **payload):
+    return client.post("/api/assistant/conversations", json=payload)
+
+
+def test_create_conversation_accepts_a_draft_persona(client):
+    """POST /conversations {persona_id} 写进会话列：随后 GET persona 读回同一个值。"""
+    created = _create_via_api(client, persona_id="hr_scan")
+    assert created.status_code == 201, created.text
+    conversation_id = created.json()["id"]
+
+    read = client.get(f"/api/assistant/conversations/{conversation_id}/persona")
+    assert read.status_code == 200
+    assert read.json()["persona_id"] == "hr_scan"
+
+
+def test_create_conversation_rejects_an_unknown_persona(client):
+    rejected = _create_via_api(client, persona_id="ceo")
+    assert rejected.status_code == 422
+    detail = rejected.json()["detail"]
+    assert "未知的助手视角" in detail
+    # 文案要给可用视角，用户才知道能填什么。
+    assert "可用视角" in detail
+
+
+def test_create_conversation_without_persona_is_general(client):
+    created = _create_via_api(client)
+    assert created.status_code == 201, created.text
+    conversation_id = created.json()["id"]
+    read = client.get(f"/api/assistant/conversations/{conversation_id}/persona")
+    assert read.json()["persona_id"] == ""
+
+
+def test_welcome_conversation_stays_general(client):
+    """自动引导会话不挂视角：草稿视角不能顺着欢迎会话漏进去。"""
+    created = _create_via_api(client, welcome=True, persona_id="hr_scan")
+    assert created.status_code == 201, created.text
+    conversation_id = created.json()["id"]
+    read = client.get(f"/api/assistant/conversations/{conversation_id}/persona")
+    assert read.json()["persona_id"] == ""
+
+
 # ===== 视角是会话属性（T26：不再走技能通道）=====
 
 

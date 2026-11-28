@@ -184,6 +184,10 @@ class ChatConversationCreate(BaseModel):
     # 上限由服务层校验（>8 → 422 中文提示，见 services/assistant/assistant_skills.py）。
     # 这里只留一个防滥用的硬上限（200 远大于 8，路由仍会给出中文错误）。
     skill_ids: list[int] = Field(default_factory=list, max_length=200)
+    # #22：草稿态先选好的视角随建会话一起写入（与技能同构）。
+    # 空串 = 通用；白名单校验在服务层（未知 id → 422 中文提示）。不传即默认空，
+    # 老客户端因此完全不受影响（schema 是 extra="forbid"，只增不改）。
+    persona_id: str = Field(default="", max_length=32)
 
 
 class ChatConversationUpdate(BaseModel):

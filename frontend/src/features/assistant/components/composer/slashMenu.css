@@ -1,0 +1,117 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * `/` 命令面板（台账 #26）。
+ *
+ * 定位：贴在输入框上方（`bottom: 100%`），由 `AssistantComposer` 里那层
+ * `.assistant-composer-input` 提供定位上下文。限高 + 滚动，避免技能多到把输入框顶出屏幕。
+ */
+
+.assistant-composer-input {
+  position: relative;
+}
+
+.assistant-slash-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  padding: 6px;
+  overflow: hidden;
+  background: var(--rf-surface, #fff);
+  border: 1px solid var(--rf-border, #e5e7eb);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.assistant-slash-hint {
+  padding: 2px 6px 6px;
+  color: var(--rf-text-secondary, #6b7280);
+  font-size: 12px;
+}
+
+.assistant-slash-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.assistant-slash-option {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.assistant-slash-option.is-active {
+  background: var(--rf-brand-wash, rgba(37, 99, 235, 0.08));
+}
+
+.assistant-slash-option-icon {
+  margin-top: 2px;
+  color: var(--rf-text-secondary, #6b7280);
+}
+
+.assistant-slash-option-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.assistant-slash-option-name {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.assistant-slash-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.assistant-slash-option-badge {
+  flex: none;
+  padding: 0 4px;
+  color: var(--rf-text-secondary, #6b7280);
+  font-weight: 400;
+  font-size: 11px;
+  border: 1px solid var(--rf-border, #e5e7eb);
+  border-radius: 4px;
+}
+
+.assistant-slash-option-desc {
+  color: var(--rf-text-secondary, #6b7280);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.assistant-slash-option-check {
+  margin-top: 4px;
+  color: var(--rf-brand, #2563eb);
+}
+
+.assistant-slash-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px 8px;
+}
+
+.assistant-slash-empty-title {
+  font-weight: 500;
+}
+
+.assistant-slash-empty-hint {
+  color: var(--rf-text-secondary, #6b7280);
+  font-size: 12px;
+}

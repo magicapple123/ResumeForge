@@ -12,6 +12,7 @@ vi.mock("../../resume/versions/versionsApi", () => ({
 }));
 
 import { MessageToolCalls } from "./MessageToolCalls";
+import { resetUndoneVersions } from "./resumeUndoState";
 
 function call(overrides: Partial<AssistantToolCall> = {}): AssistantToolCall {
   return {
@@ -57,6 +58,9 @@ function buttonName(key: Parameters<typeof t>[0]) {
 beforeEach(() => {
   restoreVersion.mockReset();
   restoreVersion.mockResolvedValue({});
+  // 「已撤销」记忆是模块级的（同一处写入会出现在工具明细与本轮汇总两张卡上），
+  // 用例之间必须清掉，否则前一条撤销过的版本会让这一条的点不到按钮。
+  resetUndoneVersions();
 });
 
 afterEach(() => {
