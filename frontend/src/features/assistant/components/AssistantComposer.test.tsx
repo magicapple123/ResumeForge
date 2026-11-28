@@ -367,6 +367,61 @@ describe("AssistantComposer 对话技能 chip", () => {
   });
 });
 
+describe("AssistantComposer 生成中排队（#30）", () => {
+  const textarea = () =>
+    document.querySelector<HTMLTextAreaElement>(".assistant-composer textarea");
+
+  it("生成中输入框仍可编辑，回车仍触发发送动作（由页面决定排队）", () => {
+    const { props } = renderComposer({ sending: true, content: "下一问" });
+    expect(textarea()).not.toBeDisabled();
+    fireEvent.change(textarea()!, { target: { value: "下一问改过" } });
+    expect(props.onContentChange).toHaveBeenCalled();
+    fireEvent.keyDown(textarea()!, { key: "Enter", code: "Enter", charCode: 13 });
+    expect(props.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("展示待发条数与内容，× 只删这一条", () => {
+    const onRemoveQueued = vi.fn();
+    renderComposer({
+      sending: true,
+      queued: [
+        { id: 1, text: "第一条待发" },
+        { id: 2, text: "第二条待发" },
+      ],
+      onRemoveQueued,
+    });
+    expect(screen.getByText(t("assistantComposer.queue.label", { count: 2 }))).toBeInTheDocument();
+    const firstText = "第一条待发";
+    const first = screen.getByText(firstText).closest(".assistant-send-queue-item");
+    expect(first).not.toBeNull();
+    const close = screen.getByRole("button", {
+      name: t("assistantComposer.queue.removeAria", { text: "第一条待发" }),
+    });
+    fireEvent.click(close);
+    expect(onRemoveQueued).toHaveBeenCalledWith(1);
+  });
+
+  it("待发正文可点回输入框修改；暂停后出现「继续发送」", () => {
+    const onEditQueued = vi.fn();
+    const onResumeQueue = vi.fn();
+    renderComposer({
+      sending: false,
+      queued: [{ id: 1, text: "这条要改" }],
+      onEditQueued,
+      queuePaused: true,
+      onResumeQueue,
+    });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("assistantComposer.queue.editAria", { text: "这条要改" }),
+      }),
+    );
+    expect(onEditQueued).toHaveBeenCalledWith(1);
+    fireEvent.click(screen.getByRole("button", { name: t("assistantComposer.queue.resume") }));
+    expect(onResumeQueue).toHaveBeenCalledTimes(1);
+  });
+});
+
 /** 投投浮窗打开即聚焦：`autoFocusOnMount` 契约只有"把焦点送进 textarea"这一件事。 */
 describe("AssistantComposer 打开即聚焦", () => {
   const textarea = () =>

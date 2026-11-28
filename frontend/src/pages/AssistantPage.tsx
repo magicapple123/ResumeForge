@@ -24,6 +24,8 @@ import {
   useAssistantMessageActions,
   useAssistantQuote,
 } from "../features/assistant/hooks/useAssistantMessageActions";
+import { useAssistantMessageEditing } from "../features/assistant/hooks/useAssistantMessageEditing";
+import { useAssistantQueuedSend } from "../features/assistant/hooks/useAssistantQueuedSend";
 import { useAssistantMessageSelection } from "../features/assistant/hooks/useAssistantMessageSelection";
 import { useAssistantSidebarActions } from "../features/assistant/hooks/useAssistantSidebarActions";
 import { useConversationSkills } from "../features/assistant/hooks/useConversationSkills";
@@ -53,7 +55,7 @@ export default function AssistantPage({
   surface: surfaceProp,
 }: AssistantPageProps = {}) {
   useLocale();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const surface: AssistantSurface =
@@ -167,7 +169,35 @@ export default function AssistantPage({
     regenerate,
   } = stream;
   const { displayText, displayReasoning } = useAssistantDisplayStream(stream);
+  const historyMessages = detail?.messages ?? [];
+  // #30：编辑用户消息 = 删除该条及之后的消息再重跑；确认后走批量删除 + 原发送链路。
+  const editMessage = useAssistantMessageEditing({
+    conversationId: activeId,
+    messages: historyMessages,
+    surface,
+    send,
+    confirm: (options) => modal.confirm(options),
+    notifyError: (text) => message.error(text),
+  });
+  // #30：生成中 Enter 排队（最多 3 条）与「打断并发送」；队列跨路由存活。
+  const queuedSend = useAssistantQueuedSend({
+    conversationId: activeId,
+    sending,
+    content,
+    attachmentsCount: attachments.length,
+    send,
+    stop,
+    clearContent: () => setContent(""),
+    notify: (text) => message.warning(text),
+  });
   // 上下文用量（需求 #6）：流式事件优先，切会话时补一次 GET（失败静默）。
+  const editQueued = useCallback(
+    (id: number) => {
+      const text = queuedSend.take(id);
+      if (text !== null) setContent(text);
+    },
+    [queuedSend],
+  );
   const {
     contextUsage,
     applyWindowTokens,
@@ -237,7 +267,6 @@ export default function AssistantPage({
     ensureWelcomeConversation,
   });
 
-  const historyMessages = detail?.messages ?? [];
   const isActiveStream = activeId !== null && activeId === sendingConversationId;
   const hasActiveDetail = detail?.id === activeId;
   // "还没有会话"和"会话还在加载"在详情为空时长得一样，但只有后者该显示骨架屏。分不清的话
@@ -367,6 +396,7 @@ export default function AssistantPage({
           onManageSkills={openSkillWorkbench}
           onQuote={quoteMessage}
           onDeleteMessage={removeMessage}
+          onEditMessage={editMessage}
           onRegenerate={handleRegenerate}
           onEnterSelecting={enterMessageSelecting}
           selecting={selecting}
@@ -428,8 +458,14 @@ export default function AssistantPage({
           contextUsage={contextUsage}
           onContextWindowSaved={applyWindowTokens}
           onContextChanged={reloadContextUsage}
-          onSend={(refs) => void send(content, () => setContent(""), refs)}
-          onStop={stop}
+          queued={queuedSend.queue}
+          queuePaused={queuedSend.paused}
+          onRemoveQueued={queuedSend.remove}
+          onEditQueued={editQueued}
+          onResumeQueue={queuedSend.resumeQueue}
+          onSend={queuedSend.submit}
+          onInterruptAndSend={queuedSend.interruptAndSend}
+          onStop={queuedSend.stopKeepingQueue}
         />
       </section>
       <AssistantGroupModal

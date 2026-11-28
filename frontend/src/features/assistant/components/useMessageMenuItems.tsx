@@ -15,6 +15,7 @@ import {
   CommentOutlined,
   CopyOutlined,
   DeleteOutlined,
+  EditOutlined,
   RedoOutlined,
   SaveOutlined,
 } from "@ant-design/icons";
@@ -32,6 +33,9 @@ interface Options {
   regenerateDisabled: boolean;
   onQuote: (message: AssistantMessage) => void;
   onDelete: (message: AssistantMessage) => void;
+  /** #30：只有用户消息提供「编辑」；不传表示这条消息不能编辑。 */
+  onEdit?: () => void;
+  editDisabled?: boolean;
   onRegenerate?: (message: AssistantMessage) => void;
   onEnterSelecting: () => void;
   /** 打开「存为知识」弹窗；不传表示这条消息不提供该动作。 */
@@ -44,13 +48,25 @@ export function useMessageMenuItems({
   regenerateDisabled,
   onQuote,
   onDelete,
+  onEdit,
+  editDisabled,
   onRegenerate,
   onEnterSelecting,
   onSaveKnowledge,
 }: Options): RowMenuItem[] {
   const { message: toast } = App.useApp();
 
-  const items: RowMenuItem[] = [
+  const items: RowMenuItem[] = [];
+  if (onEdit) {
+    items.push({
+      key: "edit",
+      label: t("assistantUi.messageActions.edit"),
+      icon: <EditOutlined />,
+      disabled: editDisabled || undefined,
+      onClick: onEdit,
+    });
+  }
+  items.push(
     {
       key: "quote",
       label: t("assistantUi.messageActions.quote"),
@@ -70,7 +86,7 @@ export function useMessageMenuItems({
         );
       },
     },
-  ];
+  );
   if (onSaveKnowledge) {
     items.push({
       key: "save_knowledge",

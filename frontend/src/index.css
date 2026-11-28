@@ -7,6 +7,8 @@
 /* #13 消息级操作单独成片：assistant-content.css 已贴 500 行预算。 */
 @import "./styles/assistant-message-actions.css";
 @import "./styles/assistant-composer.css";
+/* 待发队列胶囊（#30）：纯搬迁自 assistant-composer.css，那边已贴 500 行预算。 */
+@import "./styles/assistant-composer-queue.css";
 @import "./styles/assistant-context.css";
 @import "./styles/assistant-limits.css";
 @import "./styles/form-state.css";

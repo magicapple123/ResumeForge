@@ -299,8 +299,8 @@ export async function sendAssistantStreamMessage(
       {
         content: trimmedText,
         compaction_threshold_tokens: thresholdTokens,
-        job_id: options.jobId,
-        resume_ref: options.resumeRef ?? null,
+        job_id: options.contextRefs?.job_id ?? options.jobId,
+        resume_ref: options.contextRefs?.resume_ref ?? options.resumeRef ?? null,
         // 后端保留这个字段只是兼容旧客户端；助手现在始终读取本地个人资料。
         include_profile: true,
         web_search: options.webSearch,

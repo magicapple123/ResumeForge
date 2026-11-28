@@ -3,7 +3,7 @@
 
 import { UpOutlined } from "@ant-design/icons";
 import { Alert, Button, Checkbox, Tag, Typography } from "antd";
-import { Fragment, memo } from "react";
+import { Fragment, memo, useState } from "react";
 import type { RefObject } from "react";
 import type {
   AssistantConversationDetail,
@@ -24,6 +24,7 @@ import LegacySkillsNotice from "./LegacySkillsNotice";
 import MemoryReferenceNote from "./MemoryReferenceNote";
 import MessageActionsMore from "./MessageActionsMore";
 import MessageCollapse from "./MessageCollapse";
+import MessageEditBox from "./MessageEditBox";
 import MessageReferences from "./MessageReferences";
 import { useMessageMenuItems } from "./useMessageMenuItems";
 import { useSaveKnowledge } from "./useSaveKnowledge";
@@ -80,6 +81,8 @@ interface Props {
   /** 引用某条历史消息追问（右键菜单）。 */
   onQuote: (message: AssistantMessage) => void;
   onDeleteMessage: (message: AssistantMessage) => void;
+  /** #30：用户消息就地编辑，确认后删除该条及之后的消息并重跑。 */
+  onEditMessage?: (message: AssistantMessage, text: string) => void;
   /** #13A 重新生成最后一条回答（生成期间按钮 disabled）。 */
   onRegenerate?: (message: AssistantMessage) => void;
   /** 右键菜单「批量选择」的动作：进入消息多选模式（页头按钮已收进这里，R8）。 */
@@ -128,6 +131,7 @@ interface BubbleProps {
   regenerateDisabled: boolean;
   onQuote: (message: AssistantMessage) => void;
   onDeleteMessage: (message: AssistantMessage) => void;
+  onEditMessage?: (message: AssistantMessage, text: string) => void;
   onRegenerate?: (message: AssistantMessage) => void;
   /** 右键菜单「批量选择」的动作：进入消息多选模式（页头按钮已收进这里，R8）。 */
   onEnterSelecting: () => void;
@@ -153,11 +157,13 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   regenerateDisabled,
   onQuote,
   onDeleteMessage,
+  onEditMessage,
   onRegenerate,
   onEnterSelecting,
   onOpenReference,
 }: BubbleProps) {
   useLocale();
+  const [editing, setEditing] = useState(false);
   // #29B：保存弹窗与「已存」链接挂在这条气泡上，菜单项只负责调 openModal。
   const knowledge = useSaveKnowledge(item);
   // 每条消息的操作只在右键 / 窄档「⋯」里出现（F37）；菜单项一份实现，两处共用。
@@ -167,6 +173,8 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
     regenerateDisabled,
     onQuote,
     onDelete: onDeleteMessage,
+    onEdit: onEditMessage && item.role === "user" ? () => setEditing(true) : undefined,
+    editDisabled: regenerateDisabled,
     onRegenerate,
     onEnterSelecting,
     onSaveKnowledge:
@@ -215,9 +223,17 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
           truncated={item.context.reasoning_truncated}
         />
         {/* #13B 长回答折叠：只对助手消息生效，折叠不影响复制（复制取完整正文）。 */}
-        <MessageCollapse enabled={item.role === "assistant"} content={item.content}>
-          <AssistantMessageContent content={item.content} sourceMap={item.context.source_map} />
-        </MessageCollapse>
+        {editing && onEditMessage ? (
+          <MessageEditBox
+            initialText={item.content}
+            onSubmit={(text) => onEditMessage(item, text)}
+            onCancel={() => setEditing(false)}
+          />
+        ) : (
+          <MessageCollapse enabled={item.role === "assistant"} content={item.content}>
+            <AssistantMessageContent content={item.content} sourceMap={item.context.source_map} />
+          </MessageCollapse>
+        )}
         <MessageAttachments attachments={item.attachments} />
         <MessageSources sources={item.context.sources ?? []} />
         <MessageToolCalls calls={item.context.tool_calls ?? []} />
@@ -228,7 +244,27 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
         {item.role === "assistant" ? (
           <MemoryReferenceNote memories={item.context.memories} />
         ) : null}
-        {item.status === "error" && item.error && <Alert type="error" title={item.error} />}
+        {item.status === "error" && item.error ? (
+          <Alert
+            type="error"
+            title={item.error}
+            action={
+              (item.context.tool_calls ?? []).some((call) => call.changed) ? (
+                <Typography.Text type="secondary">
+                  {t("assistantUi.messageList.retryWriteBlocked")}
+                </Typography.Text>
+              ) : onRegenerate ? (
+                <Button
+                  size="small"
+                  disabled={regenerateDisabled}
+                  onClick={() => onRegenerate(item)}
+                >
+                  {t("assistantUi.messageList.retry")}
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : null}
         {/* #29B 保存结果：一行「已存：标题」链接，不是操作行。 */}
         {knowledge.savedLink}
         {/* F37 窄档（≤767px）的操作入口：桌面只用右键，触屏没有右键。 */}
@@ -269,6 +305,7 @@ export default function AssistantMessageList({
   onManageSkills,
   onQuote,
   onDeleteMessage,
+  onEditMessage,
   onRegenerate,
   onEnterSelecting,
   selecting,
@@ -354,6 +391,7 @@ export default function AssistantMessageList({
                 regenerateDisabled={sending}
                 onQuote={onQuote}
                 onDeleteMessage={onDeleteMessage}
+                onEditMessage={onEditMessage}
                 onRegenerate={onRegenerate}
                 onEnterSelecting={onEnterSelecting}
                 onOpenReference={onOpenReference}

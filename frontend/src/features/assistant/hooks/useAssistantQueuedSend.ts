@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * 生成期间的发送队列编排（#30）。
+ *
+ * 输入框在生成中保持可编辑：Enter / 发送动作默认排队（最多 3 条），停止键旁另有
+ * 「打断并发送」把当前这句插到队首。队列本体在 `assistantQueueStore`，这里只做：
+ * 入队/去重、当前会话匹配、流结束后的自动发送、停止后的暂停与恢复。
+ *
+ * 停止**不丢弃**队列：停止是"先别再说"，不是"把我刚排的几句也删了"。暂停后队列
+ * 仍在输入框上方，用户可改、可删，也可点「继续发送」把队首发出去。
+ */
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { AssistantMessageReferences } from "../../../types";
+import { t } from "../../../i18n";
+import {
+  ASSISTANT_QUEUE_LIMIT,
+  enqueueAssistantMessage,
+  getAssistantQueue,
+  removeQueuedAssistantMessage,
+  subscribeAssistantQueue,
+  takeQueuedAssistantMessage,
+} from "./assistantQueueStore";
+
+interface Options {
+  conversationId: number | null;
+  sending: boolean;
+  content: string;
+  attachmentsCount: number;
+  send: (text: string, clearContent: () => void, refs?: AssistantMessageReferences) => void;
+  stop: () => void;
+  clearContent: () => void;
+  notify: (text: string) => void;
+}
+
+export function useAssistantQueuedSend({
+  conversationId,
+  sending,
+  content,
+  attachmentsCount,
+  send,
+  stop,
+  clearContent,
+  notify,
+}: Options) {
+  const allQueue = useSyncExternalStore(subscribeAssistantQueue, getAssistantQueue);
+  // UI 只展示当前会话的待发消息；别的会话的队列留着，切回去再发，不能串台也不能丢。
+  const queue = allQueue.filter((item) => item.conversationId === conversationId);
+  // 停止后暂停自动发送；队列与输入框都保留，用户点「继续发送」才恢复。
+  const [paused, setPaused] = useState(false);
+  /**
+   * 一次「流结束」只发一条：`send` 之后 sending 可能还没变 true，effect 会因队列
+   * 变化再次触发；没有这道闸门会把 2 条待发在同一拍连发出去。等 sending 真的
+   * 变 true（新一轮开始）再放开。
+   */
+  const dispatchingRef = useRef(false);
+
+  // 流结束（正常完成 / 停止 / 失败）后自动发队首；只发与本页当前会话相同的那条。
+  // 别的会话的队首不清理也不发送，用户切回去时再发。
+  useEffect(() => {
+    if (sending) {
+      dispatchingRef.current = false;
+      return;
+    }
+    if (paused || allQueue.length === 0 || dispatchingRef.current) return;
+    const head = allQueue[0];
+    if (head.conversationId !== conversationId) return;
+    dispatchingRef.current = true;
+    removeQueuedAssistantMessage(head.id);
+    send(head.text, clearContent, head.refs);
+  }, [sending, paused, allQueue, conversationId, send, clearContent]);
+
+  const submit = useCallback(
+    (refs?: AssistantMessageReferences) => {
+      const text = content.trim();
+      if (sending) {
+        if (!text) {
+          if (attachmentsCount > 0) notify(t("assistantComposer.queue.textOnly"));
+          return;
+        }
+        if (enqueueAssistantMessage({ conversationId, text, refs }) === "full") {
+          notify(t("assistantComposer.queue.full", { count: ASSISTANT_QUEUE_LIMIT }));
+          return;
+        }
+        clearContent();
+        return;
+      }
+      if (!text && attachmentsCount === 0) return;
+      send(content, clearContent, refs);
+    },
+    [sending, content, attachmentsCount, conversationId, send, clearContent, notify],
+  );
+
+  const interruptAndSend = useCallback(
+    (refs?: AssistantMessageReferences) => {
+      const text = content.trim();
+      if (!text) return;
+      if (enqueueAssistantMessage({ conversationId, text, refs }, true) === "full") {
+        notify(t("assistantComposer.queue.full", { count: ASSISTANT_QUEUE_LIMIT }));
+        return;
+      }
+      clearContent();
+      // 队列 effect 会在 sending 变 false 后发出队首（这句已经插到最前面）。
+      setPaused(false);
+      if (sending) stop();
+    },
+    [content, conversationId, sending, stop, clearContent, notify],
+  );
+
+  const remove = useCallback((id: number) => removeQueuedAssistantMessage(id), []);
+  /** 点队列里的一条：取回输入框，用户改完再发（ledger「可删可改」）。 */
+  const take = useCallback((id: number) => takeQueuedAssistantMessage(id), []);
+  /** 停止生成，但保留待发队列并暂停自动发送。 */
+  const stopKeepingQueue = useCallback(() => {
+    setPaused(true);
+    stop();
+  }, [stop]);
+  /** 继续发队首；effect 会在 sending=false 且 paused=false 时发出。 */
+  const resumeQueue = useCallback(() => setPaused(false), []);
+
+  return {
+    queue,
+    paused,
+    submit,
+    interruptAndSend,
+    remove,
+    take,
+    stopKeepingQueue,
+    resumeQueue,
+  };
+}
