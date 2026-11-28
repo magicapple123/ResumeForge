@@ -145,7 +145,11 @@ function ReminderRows({ reminders, onChanged, onEmptied, onOpenReminder }: RowsP
             <EventRow
               title={item.title}
               overdueDays={overdueDays}
-              overdueLabel={reminderDueLabel(item.days_until, item.due_label, item.overdue_minutes)}
+              // 逾期红字统一走 `trackerUi.card.overdueDays`（按 days_until 组合），
+              // 不再把后端 due_label 覆盖上去；legacy 无 days_until 时退到 meta 行原样显示。
+              overdueLabel={
+                item.days_until == null ? reminderDueLabel(undefined, item.due_label) : undefined
+              }
               // 副行：逾期时红字已说清"逾期 N 分钟 / 小时 / 天"，不再重复倒计时文案；
               // 未逾期时保留倒计时（「6 天后」「明天」）与具体时刻。
               meta={
