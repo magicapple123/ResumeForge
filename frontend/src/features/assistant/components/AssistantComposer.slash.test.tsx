@@ -184,7 +184,7 @@ describe("AssistantComposer 斜杠面板：键盘", () => {
     expect(onStop).not.toHaveBeenCalled();
   });
 
-  it("输入法合成期间回车不发送，面板也不弹", () => {
+  it("输入法合成期间回车不发送；合成结束后面板按上屏文本出现", () => {
     const onSend = vi.fn();
     renderComposer({ onSend });
 
@@ -194,10 +194,27 @@ describe("AssistantComposer 斜杠面板：键盘", () => {
     fireEvent.keyDown(textarea(), { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
 
-    // 合成结束后回到正常语义：再敲 / 面板照旧出现。
+    // 合成结束后立刻按上屏文本重判，面板出现，不必再敲字符。
     fireEvent.compositionEnd(textarea());
-    type("/新");
     expect(screen.getByTestId("slash-menu")).toBeInTheDocument();
+  });
+
+  it("面板已开时进入拼音合成不消失；上屏后按文本过滤", () => {
+    renderComposer();
+    type("/");
+    expect(within(screen.getByTestId("slash-menu")).getAllByRole("option")).toHaveLength(7);
+
+    fireEvent.compositionStart(textarea());
+    type("/新");
+    // 合成中：change 被忽略，面板保持打开、不回落成空结果。
+    expect(screen.getByTestId("slash-menu")).toBeInTheDocument();
+    expect(screen.queryByTestId("slash-empty")).toBeNull();
+    expect(within(screen.getByTestId("slash-menu")).getAllByRole("option")).toHaveLength(7);
+
+    fireEvent.compositionEnd(textarea());
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(1);
+    expect(options[0].textContent).toContain(t("assistantComposer.slash.command.new"));
   });
 });
 

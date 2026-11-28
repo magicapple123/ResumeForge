@@ -14,7 +14,10 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import type {
+  CompositionEvent as ReactCompositionEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { t } from "../../../../i18n";
 import type { AssistantSkill } from "../../../../types";
 import type { ReasoningEffort } from "../../../../types/assistant";
@@ -69,7 +72,7 @@ export interface SlashCommandState {
   /** 返回 true 表示这次按键已被面板吃掉（调用方不要再发送）。 */
   handleKeyDown: (event: ReactKeyboardEvent<HTMLTextAreaElement>) => boolean;
   handleCompositionStart: () => void;
-  handleCompositionEnd: () => void;
+  handleCompositionEnd: (event: ReactCompositionEvent<HTMLTextAreaElement>) => void;
   /** 输入法是否正在合成（回车确认候选词时不能当"发送"）。 */
   isComposing: () => boolean;
   close: () => void;
@@ -135,6 +138,8 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
   const [activeIndex, setActiveIndex] = useState(0);
   /** 写回后的光标位置：等新 value 渲染完再设（受控组件只能这样）。 */
   const pendingCaretRef = useRef<number | null>(null);
+  /** compositionEnd 后兜底重判的定时器：卸载时清掉，避免对已卸载组件写状态。 */
+  const composeTimerRef = useRef<number | null>(null);
 
   const query = trigger?.query ?? "";
   const selectedSkillIds = new Set(selectedSkills.map((item) => item.id));
@@ -159,16 +164,21 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
     node.setSelectionRange(caret, caret);
   }, [content, getNativeTextArea]);
 
+  useEffect(
+    () => () => {
+      if (composeTimerRef.current !== null) window.clearTimeout(composeTimerRef.current);
+    },
+    [],
+  );
+
   const close = useCallback(() => {
     setTrigger(null);
     setActiveIndex(0);
   }, []);
 
   const handleValueChange = useCallback((value: string, caret: number) => {
-    if (composingRef.current) {
-      setTrigger(null);
-      return;
-    }
+    // 合成中只放行判定：拼音串不该把已开的面板冲成"无结果"，也不在这里关面板。
+    if (composingRef.current) return;
     const found = slashQueryAt(value, caret);
     setTrigger(found);
     // 每次查询词变化都把高亮拉回第一条：否则 `/h` 之后按 Enter 会选中一条看不见的旧项。
@@ -293,12 +303,25 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
 
   const handleCompositionStart = useCallback(() => {
     composingRef.current = true;
-    setTrigger(null);
   }, []);
 
-  const handleCompositionEnd = useCallback(() => {
-    composingRef.current = false;
-  }, []);
+  const handleCompositionEnd = useCallback(
+    (event: ReactCompositionEvent<HTMLTextAreaElement>) => {
+      composingRef.current = false;
+      // Chrome/Electron 在 compositionend 之后不再补 input：用上屏后的文本立刻重判一次；
+      // setTimeout(0) 再读原生 textarea 重判一次，兼容会补发 input 的浏览器（双判幂等）。
+      // 只读 DOM 当前值与光标，不读 React state 的 content（合成态下两者可能不同步）。
+      const target = event.currentTarget;
+      handleValueChange(target.value, target.selectionStart ?? target.value.length);
+      composeTimerRef.current = window.setTimeout(() => {
+        composeTimerRef.current = null;
+        const node = getNativeTextArea();
+        const next = node ?? target;
+        handleValueChange(next.value, next.selectionStart ?? next.value.length);
+      }, 0);
+    },
+    [getNativeTextArea, handleValueChange],
+  );
 
   const isComposing = useCallback(() => composingRef.current, []);
 

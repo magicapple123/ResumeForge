@@ -30,7 +30,8 @@ const assistantComposer = {
   "assistantComposer.tooltip.attach":
     "Add a text, image or document attachment (you can also paste a screenshot)",
   "assistantComposer.tooltip.attachCompact": "Add an image or document attachment",
-  "assistantComposer.placeholder.content": "Ask about jobs, resumes, projects or your job search",
+  "assistantComposer.placeholder.content":
+    "Ask about jobs, resumes, projects or your job search; type / to open commands",
   "assistantComposer.skills.label": "Skills",
   "assistantComposer.skills.count": "Skills ({count})",
   "assistantComposer.skills.hint": "Tick the skills to enable",
