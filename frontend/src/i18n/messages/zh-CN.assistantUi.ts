@@ -53,6 +53,15 @@ const assistantUi = {
   "assistantUi.messageList.thinking": "正在思考…",
   "assistantUi.messageList.streaming": "正在生成回答",
   "assistantUi.messageList.preparing": "正在准备回答",
+  "assistantUi.messageList.retry": "重试",
+  "assistantUi.messageList.retryWriteBlocked": "本轮已写入数据，不能直接重试",
+  "assistantUi.messageEdit.confirmTitle": "编辑并重跑",
+  "assistantUi.messageEdit.confirmBody": "删除这条及后续 {count} 条消息，再重新回答。{writeHint}",
+  "assistantUi.messageEdit.writeHint": "其中包含已写入数据的回答。",
+  "assistantUi.messageEdit.confirmOk": "删除并重跑",
+  "assistantUi.messageEdit.submit": "保存并重跑",
+  "assistantUi.messageEdit.aria.input": "编辑这条消息",
+  "assistantUi.messageEdit.deleteFailed": "没删掉旧消息，这次修改没有发送",
   /** T23：助手消息下方那一行可展开的记忆引用。 */
   "assistantUi.messageList.memory.used": "参考了 {count} 条记忆",
   "assistantUi.selectBar.selected": "已选 {count} 条",
@@ -193,6 +202,7 @@ const assistantUi = {
   "assistantUi.messageActions.more": "更多操作",
   "assistantUi.messageActions.copy": "复制",
   "assistantUi.messageActions.quote": "引用",
+  "assistantUi.messageActions.edit": "编辑",
   "assistantUi.messageActions.regenerate": "重新生成",
   "assistantUi.messageActions.delete": "删除",
   // F36 用户气泡里的「本轮引用」（岗位 / 简历）。

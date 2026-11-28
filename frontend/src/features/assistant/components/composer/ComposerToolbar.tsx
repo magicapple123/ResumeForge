@@ -54,6 +54,8 @@ export interface ComposerToolbarProps {
   onWebSearchChange: (value: boolean) => void;
   onReasoningEffortChange: (value: ReasoningEffort) => void;
   onSend: () => void;
+  /** #30：生成中把当前输入插到队首并打断本轮。 */
+  onInterruptAndSend?: () => void;
   onStop: () => void;
 }
 
@@ -75,6 +77,7 @@ export default function ComposerToolbar({
   onWebSearchChange,
   onReasoningEffortChange,
   onSend,
+  onInterruptAndSend,
   onStop,
 }: ComposerToolbarProps) {
   useLocale();
@@ -123,19 +126,36 @@ export default function ComposerToolbar({
           鼠标事件，不包一层 Tooltip 在空输入时永远不出现。
         */}
         {sending ? (
-          <Tooltip title={t("assistantComposer.action.stop")} placement="top">
-            <span className="assistant-composer-send-wrap">
-              <Button
-                shape="circle"
-                color="danger"
-                variant="filled"
-                className="assistant-composer-send"
-                aria-label={t("assistantComposer.aria.stop")}
-                icon={<StopSquareIcon />}
-                onClick={onStop}
-              />
-            </span>
-          </Tooltip>
+          <>
+            <Tooltip title={t("assistantComposer.action.stop")} placement="top">
+              <span className="assistant-composer-send-wrap">
+                <Button
+                  shape="circle"
+                  color="danger"
+                  variant="filled"
+                  className="assistant-composer-send"
+                  aria-label={t("assistantComposer.aria.stop")}
+                  icon={<StopSquareIcon />}
+                  onClick={onStop}
+                />
+              </span>
+            </Tooltip>
+            {onInterruptAndSend ? (
+              <Tooltip title={t("assistantComposer.action.interruptSend")} placement="top">
+                <span className="assistant-composer-send-wrap">
+                  <Button
+                    type="primary"
+                    shape="circle"
+                    className="assistant-composer-send"
+                    aria-label={t("assistantComposer.aria.interruptSend")}
+                    icon={<SendUpIcon />}
+                    disabled={sendDisabled}
+                    onClick={onInterruptAndSend}
+                  />
+                </span>
+              </Tooltip>
+            ) : null}
+          </>
         ) : (
           <Tooltip title={t("assistantComposer.action.send")} placement="top">
             <span className="assistant-composer-send-wrap">

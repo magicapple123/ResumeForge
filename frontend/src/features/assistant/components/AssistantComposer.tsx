@@ -92,6 +92,16 @@ interface Props {
   /** 压缩或还原成功后让上层重取用量（#10）。 */
   onContextChanged?: () => void;
   onSend: (refs?: AssistantMessageReferences) => void;
+  /** #30：生成中待发队列（最多 3 条）；不传时输入框生成中仍可编辑但不展示队列。 */
+  queued?: readonly { id: number; text: string }[];
+  onRemoveQueued?: (id: number) => void;
+  /** 点队列里的一条把它取回输入框修改。 */
+  onEditQueued?: (id: number) => void;
+  /** 停止后队列被暂停，需用户点「继续发送」。 */
+  queuePaused?: boolean;
+  onResumeQueue?: () => void;
+  /** #30：停止键旁的「打断并发送」。 */
+  onInterruptAndSend?: (refs?: AssistantMessageReferences) => void;
   onStop: () => void;
   /**
    * 挂载后把焦点送进输入框（投投浮窗打开时用）。
@@ -134,6 +144,12 @@ export default function AssistantComposer({
   onContextWindowSaved,
   onContextChanged,
   onSend,
+  queued = [],
+  onRemoveQueued,
+  onEditQueued,
+  queuePaused = false,
+  onResumeQueue,
+  onInterruptAndSend,
   onStop,
   autoFocusOnMount = false,
 }: Props) {
@@ -267,13 +283,50 @@ export default function AssistantComposer({
             )}
           </div>
         )}
+        {/* #30：生成中按 Enter 排队的消息；可逐条点回输入框修改或删除。
+            停止生成后队列保留但暂停，用户点「继续发送」才发。 */}
+        {queued.length > 0 ? (
+          <div className="assistant-send-queue" aria-label={t("assistantComposer.queue.aria")}>
+            <span className="assistant-send-queue-label">
+              {t("assistantComposer.queue.label", { count: queued.length })}
+              {queuePaused ? ` · ${t("assistantComposer.queue.paused")}` : ""}
+            </span>
+            {queued.map((item) => (
+              <div key={item.id} className="assistant-send-queue-item" title={item.text}>
+                <Button
+                  type="text"
+                  size="small"
+                  className="assistant-send-queue-edit"
+                  aria-label={t("assistantComposer.queue.editAria", { text: item.text })}
+                  onClick={() => onEditQueued?.(item.id)}
+                >
+                  {item.text}
+                </Button>
+                {onRemoveQueued ? (
+                  <Button
+                    type="text"
+                    size="small"
+                    className="assistant-send-queue-remove"
+                    aria-label={t("assistantComposer.queue.removeAria", { text: item.text })}
+                    icon={<CloseOutlined />}
+                    onClick={() => onRemoveQueued(item.id)}
+                  />
+                ) : null}
+              </div>
+            ))}
+            {queuePaused && onResumeQueue ? (
+              <Button type="link" size="small" onClick={onResumeQueue}>
+                {t("assistantComposer.queue.resume")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         {/* #12：常驻琥珀横幅已删除，档位可见性由输入区那颗 chip 承担；
             高风险档位改为选中时弹一次性确认卡（挂在组件尾部）。 */}
         <Input.TextArea
           ref={textAreaRef}
           value={content}
           autoSize={{ minRows: compact ? 2 : 3, maxRows: 8 }}
-          disabled={sending}
           placeholder={t("assistantComposer.placeholder.content")}
           onPaste={handlePaste}
           onChange={(event) => onContentChange(event.target.value)}
@@ -336,6 +389,9 @@ export default function AssistantComposer({
           contextConversationId={conversationId ?? null}
           onContextChanged={onContextChanged}
           onSend={() => onSend(contextRefs)}
+          onInterruptAndSend={
+            onInterruptAndSend ? () => onInterruptAndSend(contextRefs) : undefined
+          }
           onStop={onStop}
         />
       </div>

@@ -239,6 +239,28 @@ describe("发送键图标化", () => {
     expect(stop).toHaveClass("ant-btn-circle");
   });
 
+  it("生成中停止键旁有「打断并发送」：空输入禁用，有内容可点（#30）", () => {
+    const onInterruptAndSend = vi.fn();
+    const { props, rerender } = renderToolbar({
+      sending: true,
+      content: "",
+      onInterruptAndSend,
+    });
+    const interrupt = screen.getByRole("button", {
+      name: t("assistantComposer.aria.interruptSend"),
+    });
+    expect(interrupt).toBeDisabled();
+    rerender(
+      <AntdApp>
+        <ComposerToolbar {...props} content="下一问" />
+      </AntdApp>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: t("assistantComposer.aria.interruptSend") }),
+    );
+    expect(onInterruptAndSend).toHaveBeenCalledTimes(1);
+  });
+
   it("发送键外层始终有 span 包裹（disabled 时 Tooltip 才可达）", () => {
     renderToolbar();
     const send = sendButton();

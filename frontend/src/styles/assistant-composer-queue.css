@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * 待发队列的胶囊样式（#30）。从 `assistant-composer.css` 拆出：那边已贴 500 行预算，
+ * 这里只做纯搬迁，选择器与顺序都不变。
+ */
+.assistant-send-queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px 2px;
+}
+
+.assistant-send-queue-label {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 待发消息是一条独立的胶囊：正文点击取回输入框，右侧 × 删除。 */
+.assistant-send-queue-item {
+  display: inline-flex;
+  align-items: center;
+  max-width: 260px;
+  min-height: 24px;
+  border: 1px solid var(--rf-border);
+  border-radius: 999px;
+  background: var(--rf-surface-alt);
+  padding: 0 2px 0 8px;
+  overflow: hidden;
+}
+
+.assistant-send-queue-edit {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  height: 22px;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: 12px;
+  line-height: 22px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-send-queue-remove {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  color: var(--rf-text-secondary);
+}

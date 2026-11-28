@@ -69,12 +69,19 @@ const DETAIL: AssistantConversationDetail = {
 const onDeleteMessage = vi.fn();
 
 function renderList(
-  props: { sending?: boolean; streamingTools?: AssistantToolCall[]; progressText?: string } = {},
+  props: {
+    sending?: boolean;
+    streamingTools?: AssistantToolCall[];
+    progressText?: string;
+    detail?: AssistantConversationDetail;
+    onEditMessage?: (message: AssistantMessage, text: string) => void;
+    onRegenerate?: (message: AssistantMessage) => void;
+  } = {},
 ) {
   return render(
     <AntdApp>
       <AssistantMessageList
-        detail={DETAIL}
+        detail={props.detail ?? DETAIL}
         showLoading={false}
         activeStream
         sending={props.sending ?? false}
@@ -95,7 +102,8 @@ function renderList(
         onManageSkills={vi.fn()}
         onQuote={vi.fn()}
         onDeleteMessage={onDeleteMessage}
-        onRegenerate={vi.fn()}
+        onEditMessage={props.onEditMessage}
+        onRegenerate={props.onRegenerate ?? vi.fn()}
         onEnterSelecting={vi.fn()}
         selecting={false}
         selectedIds={new Set<number>()}
@@ -201,6 +209,60 @@ describe("message list actions (F37)", () => {
     });
     fireEvent.click(confirm);
     await waitFor(() => expect(onDeleteMessage).toHaveBeenCalledWith(DETAIL.messages[2]));
+  });
+
+  it("用户消息可以就地编辑，保存时把新文本交给重跑流程（#30）", async () => {
+    const onEditMessage = vi.fn();
+    renderList({ onEditMessage });
+    const menu = await openMenu(2);
+    fireEvent.click(menuItem(menu, "assistantUi.messageActions.edit"));
+    const input = await screen.findByRole("textbox", {
+      name: t("assistantUi.messageEdit.aria.input"),
+    });
+    fireEvent.change(input, { target: { value: "改过的问题" } });
+    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.messageEdit.submit") }));
+    expect(onEditMessage).toHaveBeenCalledWith(DETAIL.messages[2], "改过的问题");
+  });
+
+  it("失败的助手消息直接给「重试」，点了用 regenerate 重跑这条（#30）", async () => {
+    const failed = message({ id: 4, status: "error", error: "模型服务超时" });
+    const detail: AssistantConversationDetail = {
+      ...DETAIL,
+      messages: [message({ id: 3, role: "user", content: "问题" }), failed],
+    };
+    const onRegenerate = vi.fn();
+    renderList({ detail, onRegenerate });
+    expect(screen.getByText(failed.error)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /重\s*试/ }));
+    expect(onRegenerate).toHaveBeenCalledWith(failed);
+  });
+
+  it("失败的那轮已写入数据时不提供普通重试，只说明不能直接重试（#30）", () => {
+    const failed = message({
+      id: 4,
+      status: "error",
+      error: "写完后连接断了",
+      context: {
+        tool_calls: [
+          {
+            name: "update_resume",
+            arguments: {},
+            summary: "改了简历",
+            link: "",
+            ok: true,
+            error: "",
+            changed: true,
+          },
+        ],
+      },
+    });
+    const detail: AssistantConversationDetail = {
+      ...DETAIL,
+      messages: [message({ id: 3, role: "user", content: "问题" }), failed],
+    };
+    renderList({ detail, onRegenerate: vi.fn() });
+    expect(screen.queryByRole("button", { name: t("assistantUi.messageList.retry") })).toBeNull();
+    expect(screen.getByText(t("assistantUi.messageList.retryWriteBlocked"))).toBeInTheDocument();
   });
 });
 

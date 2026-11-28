@@ -234,3 +234,15 @@
   display: block;
   font-size: 12px;
 }
+
+.assistant-message-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.assistant-message-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

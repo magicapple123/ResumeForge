@@ -274,6 +274,9 @@ export interface AssistantMessage {
   context: {
     job_id?: number | null;
     resume_id?: number | null;
+    /** T29 复合引用（`internal:12` / `external:7`）：编辑重跑时按原消息恢复。 */
+    resume_ref?: string;
+    resume_kind?: ResumeKind;
     /**
      * 发送时选中的岗位/简历标题快照（F36）。后端只在查到对象时写入，所以历史消息里可能没有；
      * 有它之后岗位改名/删除也能在气泡里显示当时引用的名字。
