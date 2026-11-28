@@ -63,6 +63,9 @@ const settingsPage = {
   "settings.backup.intro":
     "自动备份、手动快照与隐私相关的行为。这些设置管的是「数据怎么保、哪些不发出去」，与数据集本身无关。",
   "settings.about.intro": "应用本身的版本、更新、诊断与提醒行为。",
+  "settings.about.buildFull": "构建于 {time} · 提交 {commit}",
+  "settings.about.buildTime": "构建于 {time}",
+  "settings.about.buildCommit": "提交 {commit}",
   "settings.webform.title": "网申填表",
   "settings.webform.hint": "网申填表时 AI 能多做多少",
   // 语言卡片的标题与补充说明（label / saveFailed 在 core，这里只放卡片标题、

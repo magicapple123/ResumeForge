@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { execSync } from "node:child_process";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { codeInspectorPlugin } from "code-inspector-plugin";
@@ -22,6 +23,21 @@ function distVersionMarker(version: string): Plugin {
   };
 }
 
+/** L-21：构建时读一次短 commit；非 git 环境或命令失败回落空串。运行时不再执行 git。 */
+function readGitCommit(): string {
+  try {
+    return execSync("git rev-parse --short HEAD", {
+      cwd: process.cwd(),
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 3000,
+    })
+      .toString()
+      .trim();
+  } catch {
+    return "";
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const backendUrl = env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
@@ -33,6 +49,11 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: demoMode ? "./" : "/",
+    // L-21：构建时间与短提交号只在构建时注入；dev / 缺 git 时由 buildInfo 的 typeof 守卫回落空串。
+    define: {
+      __RF_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+      __RF_GIT_COMMIT__: JSON.stringify(readGitCommit()),
+    },
     // 开发调试辅助：按住 Alt+Shift（Windows）点击页面元素，自动在 VS Code 中定位到对应源码行。
     // 插件自身只在 dev server 生效，生产构建不受影响。
     plugins: [
