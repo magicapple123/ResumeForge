@@ -22,6 +22,11 @@ from ..schemas.assistant import (
     ConversationSurface,
     ConversationToMaterialRequest,
 )
+from ..schemas.assistant_groups import (
+    ChatConversationGroupAffected,
+    ChatConversationGroupDissolve,
+    ChatConversationGroupRename,
+)
 from ..schemas.material import (
     MAX_MATERIAL_CONTENT_CHARS,
     MAX_MATERIAL_NOTE_CHARS,
@@ -44,6 +49,12 @@ from ..services.assistant.assistant_context_policy import (
 from ..services.assistant.assistant_context_usage import build_context_usage
 from ..services.assistant.assistant_context_usage import (
     conversation_text as usage_conversation_text,
+)
+from ..services.assistant.assistant_conversation_groups import (
+    dissolve_conversation_group as dissolve_conversation_group_record,
+)
+from ..services.assistant.assistant_conversation_groups import (
+    rename_conversation_group as rename_conversation_group_record,
 )
 from ..services.assistant.assistant_conversations import (
     conversation_messages,
@@ -190,6 +201,34 @@ def read_earlier_messages(
         conversation_id, before_id, limit, db, surface
     )
     return ChatEarlierMessagesOut(items=items, has_earlier=has_earlier)
+
+
+@router.post(
+    "/conversations/groups/rename",
+    response_model=ChatConversationGroupAffected,
+)
+def rename_conversation_group(
+    payload: ChatConversationGroupRename,
+    surface: ConversationSurface = Query(default="page"),
+    db: Session = Depends(get_db),
+):
+    """组级重命名：一条 UPDATE 改完该组所有会话（重名即合并）。"""
+    affected = rename_conversation_group_record(payload.from_name, payload.to, db, surface)
+    return ChatConversationGroupAffected(affected=affected)
+
+
+@router.post(
+    "/conversations/groups/dissolve",
+    response_model=ChatConversationGroupAffected,
+)
+def dissolve_conversation_group(
+    payload: ChatConversationGroupDissolve,
+    surface: ConversationSurface = Query(default="page"),
+    db: Session = Depends(get_db),
+):
+    """解散组：只清空 ``group_name``，不删任何会话。"""
+    affected = dissolve_conversation_group_record(payload.name, db, surface)
+    return ChatConversationGroupAffected(affected=affected)
 
 
 @router.patch("/conversations/{conversation_id}", response_model=ChatConversationBrief)

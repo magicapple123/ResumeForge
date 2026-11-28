@@ -5,13 +5,14 @@
  * 三点操作菜单。操作清单本身由父组件生成后传入（保持"一处逻辑一份实现"）。
  */
 import { MoreOutlined, SaveOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Input, Popconfirm, Popover, Tooltip, Typography } from "antd";
+import { Button, Checkbox, Input, Popconfirm, Popover, Tag, Tooltip, Typography } from "antd";
 import type { RowActionItem } from "../../../components/common/RowActions";
 import { ListyItem } from "../../../components/common/ListyItem";
 import type { AssistantConversationBrief } from "../../../types";
 import { formatDateTime } from "../../../utils/format";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import { relativeConversationTime } from "./conversationGroups";
 import { ConversationTitle } from "./AssistantMessageContent";
 
 interface ConversationSidebarRowProps {
@@ -52,6 +53,30 @@ export default function ConversationSidebarRow({
 }: ConversationSidebarRowProps) {
   // 本组件用模块级 t()：必须订阅语言变化。
   useLocale();
+  const info = (
+    <div className="assistant-conversation-info">
+      <Typography.Text strong>{conversation.title}</Typography.Text>
+      <Typography.Text type="secondary">
+        {t("assistantUi.sidebar.row.info.updated", {
+          time: formatDateTime(conversation.updated_at),
+        })}
+      </Typography.Text>
+      <Typography.Text type="secondary">
+        {t("assistantUi.sidebar.row.info.messages", { count: conversation.message_count })}
+      </Typography.Text>
+      <Typography.Text type="secondary">
+        {conversation.group_name
+          ? t("assistantUi.sidebar.row.info.group", { name: conversation.group_name })
+          : t("assistantUi.sidebar.row.info.ungrouped")}
+      </Typography.Text>
+      {conversation.pinned || conversation.favorite ? (
+        <div>
+          {conversation.pinned ? <Tag>{t("assistantUi.sidebar.action.pin")}</Tag> : null}
+          {conversation.favorite ? <Tag>{t("assistantUi.sidebar.action.favorite")}</Tag> : null}
+        </div>
+      ) : null}
+    </div>
+  );
   return (
     <ListyItem
       className={conversation.id === activeId ? "is-active" : ""}
@@ -144,31 +169,37 @@ export default function ConversationSidebarRow({
           onPressEnter={onFinishEditing}
         />
       ) : (
-        <div className="assistant-conversation-item">
-          <ConversationTitle
-            title={conversation.title}
-            pinned={conversation.pinned}
-            favorite={conversation.favorite}
-            onSelect={onSelect}
-          />
-          <Typography.Text type="secondary" className="assistant-conversation-meta">
-            {conversation.group_name ? `${conversation.group_name} · ` : ""}
-            {t("assistantUi.sidebar.messageCount", {
-              count: conversation.message_count,
-            })}
-            {" · "}
-            {formatDateTime(conversation.updated_at)}
-            {conversation.memory_off ? (
-              <Tooltip title={t("assistantUi.memory.offBadge")}>
-                {/* 文字胶囊而不是眼睛：同页页头「视角」用的是睁眼图标，两个眼睛两种含义会混（I-32）。
-                    节点本身已是文字，不再挂 role="img"/aria-label，否则读屏会读两遍。 */}
-                <span className="assistant-conversation-memory-off">
-                  {t("assistantUi.memory.offShort")}
-                </span>
-              </Tooltip>
-            ) : null}
-          </Typography.Text>
-        </div>
+        <Popover
+          content={info}
+          placement="right"
+          mouseEnterDelay={0.5}
+          overlayClassName="assistant-conversation-info-popover"
+        >
+          <div className="assistant-conversation-item">
+            <div className="assistant-conversation-line">
+              <span className="assistant-conversation-title">
+                <ConversationTitle
+                  title={conversation.title}
+                  pinned={conversation.pinned}
+                  favorite={conversation.favorite}
+                  onSelect={onSelect}
+                />
+              </span>
+              {conversation.memory_off ? (
+                <Tooltip title={t("assistantUi.memory.offBadge")}>
+                  {/* 文字胶囊而不是眼睛：同页页头「视角」用的是睁眼图标，两个眼睛两种含义会混（I-32）。
+                      节点本身已是文字，不再挂 role="img"/aria-label，否则读屏会读两遍。 */}
+                  <span className="assistant-conversation-memory-off">
+                    {t("assistantUi.memory.offShort")}
+                  </span>
+                </Tooltip>
+              ) : null}
+              <time className="assistant-conversation-time" dateTime={conversation.updated_at}>
+                {relativeConversationTime(conversation.updated_at)}
+              </time>
+            </div>
+          </div>
+        </Popover>
       )}
     </ListyItem>
   );

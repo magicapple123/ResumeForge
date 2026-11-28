@@ -72,6 +72,75 @@
   margin-top: 12px;
 }
 
+/* 条目 34：两个区（最近 / 分组）。同一会话会在两区各出现一次，这是有意的。 */
+.assistant-conversation-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.assistant-group-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding-inline: 4px;
+}
+
+.assistant-group-section {
+  min-width: 0;
+}
+
+.assistant-recent-section {
+  min-width: 0;
+}
+
+.assistant-group-empty {
+  display: block;
+  padding: 6px 4px 2px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.assistant-conversation-group {
+  min-width: 0;
+}
+
+.assistant-conversation-group-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+
+.assistant-conversation-group-toggle {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding-inline: 4px;
+  color: var(--rf-text-body);
+}
+
+.assistant-conversation-group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-conversation-group-count {
+  flex: 0 0 auto;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.assistant-conversation-group-items {
+  min-width: 0;
+  padding-inline-start: 8px;
+}
+
 /*
  * 去分页后列表全量渲染：页面形态让列表自身滚动（新对话/搜索/筛选留在视口内），
  * 不把整页撑长；浮窗抽屉（.assistant-sidebar--floating）整体 overflow 滚动，
