@@ -225,12 +225,6 @@
   font-size: 12px;
 }
 
-@keyframes assistant-conversation-title-scroll {
-  to {
-    transform: translateX(var(--assistant-title-scroll-distance));
-  }
-}
-
 .assistant-composer-submit {
   display: flex;
   flex: 0 0 auto;

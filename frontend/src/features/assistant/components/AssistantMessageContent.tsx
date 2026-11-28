@@ -6,8 +6,6 @@ import {
   FilePdfOutlined,
   FileTextOutlined,
   FileWordOutlined,
-  PushpinFilled,
-  StarFilled,
 } from "@ant-design/icons";
 import { Collapse, Image, Tag, Tooltip, Typography } from "antd";
 import { memo, useEffect, useRef, useState } from "react";
@@ -17,7 +15,7 @@ import { useLocale } from "../../../i18n/i18nContext";
 import { MarkdownBlock } from "../../../components/common/MarkdownBlock";
 import { MessageToolCalls } from "./MessageToolCalls";
 
-import { attachmentStyle, canPreviewImage } from "../assistantUtils";
+import { canPreviewImage } from "../assistantUtils";
 
 /** 文档按扩展名区分图标：pdf 和 docx 混在一串标签里时，图标比文件名更好认。 */
 function attachmentIcon(name: string, kind: string) {
@@ -61,17 +59,7 @@ export function StreamingStatus({ message }: { message: string }) {
   );
 }
 
-export function ConversationTitle({
-  title,
-  pinned,
-  favorite,
-  onSelect,
-}: {
-  title: string;
-  pinned: boolean;
-  favorite: boolean;
-  onSelect: () => void;
-}) {
+export function ConversationTitle({ title, onSelect }: { title: string; onSelect: () => void }) {
   const titleRef = useRef<HTMLSpanElement>(null);
   const [overflowDistance, setOverflowDistance] = useState(0);
 
@@ -98,32 +86,23 @@ export function ConversationTitle({
   }, [title]);
 
   return (
-    <Tooltip title={title} placement="right">
-      <button
-        type="button"
-        className="assistant-conversation-button"
-        aria-label={title}
-        onClick={onSelect}
+    <button
+      type="button"
+      className="assistant-conversation-button"
+      aria-label={title}
+      onClick={onSelect}
+    >
+      <span
+        ref={titleRef}
+        className={
+          overflowDistance > 0
+            ? "assistant-conversation-title is-overflowing"
+            : "assistant-conversation-title"
+        }
       >
-        {(pinned || favorite) && (
-          <span className="assistant-conversation-flags" aria-hidden="true">
-            {pinned && <PushpinFilled />}
-            {favorite && <StarFilled />}
-          </span>
-        )}
-        <span
-          ref={titleRef}
-          className={
-            overflowDistance > 0
-              ? "assistant-conversation-title is-overflowing"
-              : "assistant-conversation-title"
-          }
-          style={attachmentStyle(overflowDistance)}
-        >
-          <span>{title}</span>
-        </span>
-      </button>
-    </Tooltip>
+        <span>{title}</span>
+      </span>
+    </button>
   );
 }
 

@@ -226,24 +226,6 @@
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 30px), transparent);
 }
 
-.assistant-conversation-title > span {
-  display: inline-block;
-  min-width: 100%;
-  will-change: transform;
-}
-
-.assistant-conversation-button:hover .assistant-conversation-title.is-overflowing > span,
-.assistant-conversation-button:focus-visible .assistant-conversation-title.is-overflowing > span {
-  animation: assistant-conversation-title-scroll 3.6s ease-in-out 0.55s infinite alternate;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .assistant-conversation-button:hover .assistant-conversation-title.is-overflowing > span,
-  .assistant-conversation-button:focus-visible .assistant-conversation-title.is-overflowing > span {
-    animation: none;
-  }
-}
-
 /*
  * 三行式工作区：标题 / 可滚动的消息区 / 固定在底部的输入区。
  *
