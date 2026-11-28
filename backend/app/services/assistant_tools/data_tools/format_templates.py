@@ -30,13 +30,20 @@ def _format_tool_properties() -> dict:
 
     字段名、范围与说明都取自版式编辑器用的那一份清单，模型不必猜参数名；将来
     增删可调项时这里自动跟着变，不用在工具定义里另抄一遍（少一处人工同步）。
+
+    文案刻意写紧：15 个字段 × 2 个版式工具，每一项都要在**每个回合**重复发给模型
+    （``tests/test_assistant_prompt_budget.py`` 量这段字符数）。因此渲染时省掉两处
+    纯装饰的重复——颜色项不再写"如 #2f6feb"（"十六进制"已经说明形状，具体色值靠
+    handler 的 ``validated_format_config`` 校验），数值项不再写"范围"二字
+    （`min–max` 自带语义）。字段名、数量、单位说明、允许区间一个都没少：
+    ``spec['description']`` 里带单位/默认值的整句仍原样保留。
     """
     properties: dict = {}
     for spec in FORMAT_FIELDS:
         if spec["type"] == "color":
             properties[spec["key"]] = {
                 "type": "string",
-                "description": f"{spec['label']}，十六进制颜色，如 #2f6feb",
+                "description": f"{spec['label']}，十六进制颜色",
             }
         else:
             note = f"（{spec['description']}）" if spec.get("description") else ""
@@ -44,7 +51,7 @@ def _format_tool_properties() -> dict:
                 "type": "number",
                 "minimum": spec["min"],
                 "maximum": spec["max"],
-                "description": f"{spec['label']}，范围 {spec['min']}–{spec['max']}{note}",
+                "description": f"{spec['label']} {spec['min']}–{spec['max']}{note}",
             }
     return properties
 

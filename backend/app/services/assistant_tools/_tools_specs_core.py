@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """核心域工具声明（``_TOOLS`` 前 16 条：文档/技能知识/总览/岗位/简历/资料/求职进度）。"""
+
 from __future__ import annotations
 
 from ..actions.domains.jobs import job_actions
@@ -22,13 +23,10 @@ CORE_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="search_product_docs",
         description=(
-            "检索简历通本地产品文档，回答功能在哪里、怎么用、按钮/提示叫什么、有哪些限制。"
-            "索引范围：README、CHANGELOG、docs 全目录（含 ADR/verification 子目录）与界面语言包"
-            "（zh-CN.*.ts，界面文案的唯一真相）。用户问简历通本身的问题时优先使用；"
-            "不要用联网搜索替代本地文档，也不要凭记忆回答旧说法。"
-            "可以直接用用户的原句（含中英混排空格），不要为了检索改写问法。"
-            "一次回答最多查 2 次：先用用户原句查一次，结果够回答就直接作答；"
-            "只有返回为空或明显不相关时，才换关键词补查一次。"
+            "检索简历通本地产品文档：功能在哪、怎么用、有哪些限制。索引 README、CHANGELOG、"
+            "docs 全目录与界面语言包（zh-CN.*.ts）。用户问简历通本身时优先用它，不要改用联网搜索，"
+            "也不要凭记忆作答。用用户原句检索（别改写问法）；一次最多查 2 次，够答就直接作答，"
+            "为空或不相关才补查。"
         ),
         parameters={
             "type": "object",
@@ -97,9 +95,8 @@ CORE_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="add_profile_entry",
         description=(
-            "往个人资料里**追加一条**条目（教育经历 / 实习工作 / 校园经历 / 项目 / 技能 / 奖项）。"
-            "现有条目不受影响。典型场景：用户说「把资料箱里那条 XX 整理进个人资料」。"
-            "写入前先用 get_material 读原文，字段只能来自原文与用户说明，不得编造。"
+            "往个人资料**追加一条**条目（教育/工作/校园/项目/技能/奖项），现有条目不受影响。"
+            "字段只能来自 get_material 原文与用户说明，不得编造。"
         ),
         parameters={
             "type": "object",

@@ -25,6 +25,14 @@ from sqlalchemy.orm import Session
 
 from ...models.resume import ResumeRecord
 from .. import agent_task_service, trash
+from ..assistant_task_templates import (
+    MAX_INTERVIEW_NOTES_CHARS,
+    MAX_JOB_BATCH,
+    MAX_RESEARCH_COMPANY_CHARS,
+    MAX_RESEARCH_FOCUS_CHARS,
+    MAX_TASK_ITEMS,
+    TEMPLATE_KINDS,
+)
 from ..resume import document_io
 from ._shared import int_argument
 from ._types import ToolResult
@@ -35,16 +43,13 @@ from .task_planner_base import (
     require_live_jobs,
     text_argument,
 )
+from .task_planner_insights import plan_company_research, plan_interview_review
 from .task_planner_resume import plan_panel_review, plan_resume_pipeline
 
 #: 助手建的任务的来源标签（与 models/agent_task 的开放来源标签同一约定：1–32 字）。
 ASSISTANT_TASK_SOURCE = "assistant"
 #: 任务卡在首页「任务」区；工具结果里的「查看」指向首页。
 TASK_LINK = "/"
-#: 一次任务能规划的条数上限（与 job_import 的 200 条/次硬上限一致）。
-MAX_TASK_ITEMS = 200
-#: 批量匹配 / 批量打招呼一次最多几个岗位（与既有批量匹配的入口上限同一量级）。
-MAX_JOB_BATCH = 50
 #: 任务步骤上限（服务层 MAX_AGENT_TASK_STEPS = 50，这里只声明自己生成的上限）。
 #: 流水线带招呼语时 7 步，留一格余量。
 MAX_PLAN_STEPS = 8
@@ -183,11 +188,15 @@ _PLANNERS = {
     "resume_batch_edit": _plan_resume_batch_edit,
     "resume_pipeline": plan_resume_pipeline,
     "panel_review": plan_panel_review,
+    "company_research": plan_company_research,
+    "interview_review": plan_interview_review,
     "job_import": _plan_job_import,
     "match_batch": _plan_match_batch,
     "greeting_batch": _plan_greeting_batch,
 }
-TASK_KINDS = tuple(_PLANNERS)
+#: kind 白名单：直接取模板目录（`assistant_task_templates.TEMPLATES`），
+#: 不在这里另写一份——加模板只改目录一处，工具声明的 enum 自动跟着变。
+TASK_KINDS = TEMPLATE_KINDS
 
 
 def build_task_plan(db: Session, kind: str | None, params: dict[str, Any] | None) -> TaskPlan:
@@ -229,6 +238,14 @@ def _execution_params(kind: str, raw: Any, plan: TaskPlan | None = None) -> dict
     elif kind == "panel_review":
         params["resume_id"] = int(payload.get("resume_id") or 0)
         params["focus"] = str(payload.get("focus") or "").strip()[:300]
+    elif kind == "company_research":
+        params["company"] = str(payload.get("company") or "").strip()[:MAX_RESEARCH_COMPANY_CHARS]
+        params["focus"] = str(payload.get("focus") or "").strip()[:MAX_RESEARCH_FOCUS_CHARS]
+        params["job_id"] = int(payload.get("job_id") or 0)
+    elif kind == "interview_review":
+        params["notes"] = str(payload.get("notes") or "").strip()[:MAX_INTERVIEW_NOTES_CHARS]
+        params["job_id"] = int(payload.get("job_id") or 0)
+        params["resume_id"] = int(payload.get("resume_id") or 0)
     elif kind == "job_import":
         params["url"] = str(payload.get("url") or "").strip()[:2000]
         params["limit"] = int(payload.get("limit") or 0)

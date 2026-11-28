@@ -288,7 +288,14 @@ def advance_step(
             return refreshed
         raise AgentTaskError("任务状态已变化，请刷新后重试")
     db.commit()
-    return load_task(db, task_id)
+    finished = load_task(db, task_id)
+    # #32：终态才发通知（取消不发）。advance_step 是**唯一**的"完成"落点——执行器与
+    # API 的「完成这一步」都走这里，所以不会漏，也不会在别处再发一遍。
+    if finished.status == AGENT_TASK_STATUS_DONE:
+        from .agent_task_notify import notify_task_terminal_safely
+
+        notify_task_terminal_safely(db, finished)
+    return finished
 
 
 def mark_step_running(db: Session, task_id: int, step_index: int) -> AgentTask:

@@ -336,8 +336,7 @@ def pilot_actions() -> dict[str, ActionSpec]:
     create_reminder = ActionSpec(
         name="create_reminder",
         description=(
-            "新增一条日历提醒（面试、测评截止、催 HR 回复等）。"
-            "只在用户明确要求「帮我记个提醒」时调用；remind_at 必填，ISO 格式。"
+            "新增一条日历提醒（面试/截止/催 HR）。用户明确要求时才调用；remind_at 必填，ISO 格式。"
         ),
         input_model=CreateReminderInput,
         permission=Permission.REVERSIBLE_WRITE,

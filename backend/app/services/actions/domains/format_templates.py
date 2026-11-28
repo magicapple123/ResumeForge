@@ -53,6 +53,10 @@ def _format_field_definitions() -> dict[str, tuple[Any, Any]]:
     旧工具用 ``_format_tool_properties()`` 手工拼 JSON schema；契约层的唯一真源是
     Pydantic 模型，所以同一份 FORMAT_FIELDS 改成模型字段：颜色是字符串，其余是数值并带
     旧声明里的 min/max 与中文说明。新增可调项时这里自动跟着变，不用两处同步。
+
+    **紧凑渲染与旧工具声明逐字一致**（``data_tools.format_templates._format_tool_properties``）：
+    两处都是"每个回合都要发的固定成本"，所以都不写"如 #2f6feb"这种示例色值、不写
+    "范围"二字（`min–max` 自带语义）。字段名/数量/单位说明/区间一个都不少。
     """
     definitions: dict[str, tuple[Any, Any]] = {}
     for spec in FORMAT_FIELDS:
@@ -62,7 +66,7 @@ def _format_field_definitions() -> dict[str, tuple[Any, Any]]:
                 str | None,
                 Field(
                     default=None,
-                    description=f"{spec['label']}，十六进制颜色，如 #2f6feb",
+                    description=f"{spec['label']}，十六进制颜色",
                 ),
             )
             continue
@@ -74,7 +78,7 @@ def _format_field_definitions() -> dict[str, tuple[Any, Any]]:
             float | None,
             Field(
                 default=None,
-                description=f"{spec['label']}，范围 {spec['min']}–{spec['max']}{note}",
+                description=f"{spec['label']} {spec['min']}–{spec['max']}{note}",
             ),
         )
     return definitions
@@ -169,10 +173,7 @@ def format_template_actions() -> dict[str, ActionSpec]:
     list_format_templates = ActionSpec(
         name="list_format_templates",
         description=(
-            "列出用户自制的版式（id、名称、说明、排版参数如强调色/行高/页边距）。"
-            "用户问「我有哪些版式」「之前那个版式设了哪些参数」时用它，"
-            "也用于在 update_format_template 之前确认要改哪一个。"
-            "内置版式与模板（完整 HTML）不在此列，它们只能在「工作台」页查看。"
+            "列出自制版式（id、名称、说明、参数）；改版式前先确认改哪个。内置版式不在此列。"
         ),
         input_model=ListFormatTemplatesInput,
         permission=Permission.READ_ONLY,
@@ -189,12 +190,9 @@ def format_template_actions() -> dict[str, ActionSpec]:
     create_format_template = ActionSpec(
         name="create_format_template",
         description=(
-            "新建一个「版式」——只调排版参数（强调色/行高/页边距/区块间距/字号系数），不写 HTML。"
-            "用户说「版式太挤」「帮我压进一页」「换个强调色」「做一个版式」时用它。"
-            "至少设置一项参数。名称限 1-40 个字符、只能含中文/字母/数字/空格/下划线/连字符，"
-            "且不能与内置或已有的模板、版式重名；自制模板与版式的总数上限 40 个。"
-            "注意：**模板（外观骨架、完整 HTML）这一层不能用工具创建**，那需要用户到「工作台」页操作；"
-            "版式这一层可以，本工具就是做这个的。"
+            "新建自制版式：只调下列排版参数（颜色/行高/边距/间距/字号），不写 HTML。"
+            "用户说「版式太挤」「压进一页」「换强调色」时用；至少设一项，名称 1-40 字符、"
+            "不能重名，自制版式上限 40 个。模板骨架（HTML）不能用工具建，要去「工作台」页。"
         ),
         input_model=CreateFormatTemplateInput,
         permission=Permission.REVERSIBLE_WRITE,
