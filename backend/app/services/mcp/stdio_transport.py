@@ -114,8 +114,12 @@ def build_env(user_env: dict[str, str] | None = None) -> dict[str, str]:
             env[name] = str(value)
     # 对端若是 Python 写的，输出编码必须钉住：Windows 上默认 cp936 会让 JSON 里的非 ASCII
     # 字符直接抛 UnicodeEncodeError（用户看到的是"服务器没有任何响应"）。
-    env.setdefault("PYTHONIOENCODING", "utf-8")
-    env.setdefault("PYTHONUTF8", "1")
+    # 用「空值也当作未设置」判断：父进程若把变量导成空串，setdefault 会保住空串，
+    # 子进程仍回落到 cp936，问题与不设置时完全一样。
+    if not env.get("PYTHONIOENCODING"):
+        env["PYTHONIOENCODING"] = "utf-8"
+    if not env.get("PYTHONUTF8"):
+        env["PYTHONUTF8"] = "1"
     return env
 
 

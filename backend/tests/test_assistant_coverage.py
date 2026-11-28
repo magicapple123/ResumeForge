@@ -222,6 +222,11 @@ COVERAGE: dict[str, tuple[str, ...] | str] = {
     # 历史对话默认不暴露（内容就在上下文里）；放宽模式（用户知情开启）下开放只读回看。
     "chat_conversation": ("list_chat_conversations",),
     "chat_message": ("get_chat_conversation",),
+    # L-12：分组是侧栏的导航/展示状态（把哪些会话归到一组、组名与折叠），
+    # 由用户在界面上建、改名、移动、归档；助手在上下文里拿到的是会话本身，
+    # 不需要也不应该替用户重排侧栏，因此不暴露读写工具。
+    "chat_conversation_group": "不暴露：会话分组是侧栏的导航与展示状态，由用户在界面上"
+    "创建、改名、移动和归档；助手不需要也不应该替用户重排侧栏。",
     "assistant_skill": ("read_skill_knowledge",),
     "assistant_skill_file": ("read_skill_knowledge",),
     # T14：一个对话启用了哪些技能。注入由服务端按当前会话读取（系统提示里的技能块），

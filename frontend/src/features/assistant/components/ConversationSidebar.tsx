@@ -35,7 +35,7 @@ import ConversationGroupSection from "./ConversationGroupSection";
 import ConversationSidebarSkeleton from "./ConversationSidebarSkeleton";
 import ConversationSidebarTop from "./ConversationSidebarTop";
 import { closeAllDropdownContextMenus } from "../../../features/context-menu/useDropdownContextMenu";
-import "./conversationSidebar.css";
+import "./assistantConversationSidebar.css";
 import {
   groupConversations,
   loadCollapsedGroups,
