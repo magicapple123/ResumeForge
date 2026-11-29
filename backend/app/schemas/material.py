@@ -2,7 +2,7 @@
 """资料箱与备选岗位 Schema。"""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, TypeAlias
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -36,6 +36,12 @@ ORIGIN_KIND_EXTERNAL_RESUME = "external_resume"
 ORIGIN_KIND_APPLY_GREETING_IMAGE = "apply_greeting_image"
 ORIGIN_KINDS = (ORIGIN_KIND_EXTERNAL_RESUME, ORIGIN_KIND_APPLY_GREETING_IMAGE)
 
+#: 上面两个协议值的类型形态。``Literal`` 的实参只能是字面量，写变量名会被 pyright
+#: 判成 ``reportInvalidTypeForm``（"Variable not allowed in type expression"），所以
+#: 这里按字面量再写一遍。取值语义仍由上面的 ``ORIGIN_KINDS`` 定义：那一份是运行期
+#: 与接口协议的唯一来源，这里只是它给类型检查器的同一份答案（改协议值要一起改）。
+OriginKind: TypeAlias = Literal["external_resume", "apply_greeting_image"]
+
 
 class MaterialOrigin(BaseModel):
     """#42 附件溯源：这份资料是从哪份业务材料收进来的快照。
@@ -50,7 +56,7 @@ class MaterialOrigin(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal[ORIGIN_KIND_EXTERNAL_RESUME, ORIGIN_KIND_APPLY_GREETING_IMAGE]
+    kind: OriginKind
     id: int = Field(ge=1)
     file_id: int | None = Field(default=None, ge=1)
     saved_at: str = Field(default="", max_length=64)

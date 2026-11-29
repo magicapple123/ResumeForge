@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..models.knowledge_entry import KnowledgeEntry
+from ..schemas.knowledge import KnowledgeOverviewGroup
 from . import trash
 
 #: 面试速览分桶：分类 → 桶 key。公司调研 / 面经 / 问答卡各取摘要与要点。
@@ -21,10 +22,14 @@ _OVERVIEW_CATEGORY_BUCKETS: tuple[tuple[str, str], ...] = (
 _FOLLOWUP_TAG = "反问"
 
 
-def interview_overview(db: Session, *, company: str = "", per_bucket: int = 3) -> list[dict]:
+def interview_overview(
+    db: Session, *, company: str = "", per_bucket: int = 3
+) -> list[KnowledgeOverviewGroup]:
     """#46 面试速览：按公司聚合，四个桶各取前 ``per_bucket`` 条，只下摘要/要点视图。
 
     不新增表；桶内排序与列表口径一致（updated_at 倒序、id 倒序）。公司名可空，空串 = 全库。
+    返回的就是响应契约 ``KnowledgeOverviewGroup``（不是"长得像它的 dict"）：形状只有一份，
+    接口层直接把它交给 ``KnowledgeOverviewOut``，不用再做一次字段名对齐。
     """
     # 延迟取摘要组装：避免与 knowledge_service 形成模块级循环导入。
     from .knowledge_service import knowledge_entry_summary
@@ -33,13 +38,19 @@ def interview_overview(db: Session, *, company: str = "", per_bucket: int = 3) -
     if company.strip():
         query = query.filter(KnowledgeEntry.company == company.strip())
     entries = query.order_by(KnowledgeEntry.updated_at.desc(), KnowledgeEntry.id.desc()).all()
-    groups: list[dict] = []
+    groups: list[KnowledgeOverviewGroup] = []
     for key, category in _OVERVIEW_CATEGORY_BUCKETS:
         bucket = [entry for entry in entries if entry.category == category][:per_bucket]
-        groups.append({"key": key, "items": [knowledge_entry_summary(entry) for entry in bucket]})
+        groups.append(
+            KnowledgeOverviewGroup(
+                key=key, items=[knowledge_entry_summary(entry) for entry in bucket]
+            )
+        )
     followups = [entry for entry in entries if _FOLLOWUP_TAG in (entry.tags or [])][:per_bucket]
     groups.append(
-        {"key": "followup", "items": [knowledge_entry_summary(entry) for entry in followups]}
+        KnowledgeOverviewGroup(
+            key="followup", items=[knowledge_entry_summary(entry) for entry in followups]
+        )
     )
     return groups
 

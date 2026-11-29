@@ -14,7 +14,13 @@ from sqlalchemy import String, or_
 from sqlalchemy.orm import Session
 
 from ..models.material import Material
-from ..schemas.material import MaterialCreate, MaterialUpdate
+from ..schemas.material import (
+    ORIGIN_KIND_EXTERNAL_RESUME,
+    MaterialCreate,
+    MaterialFileInput,
+    MaterialOrigin,
+    MaterialUpdate,
+)
 from . import trash
 
 logger = logging.getLogger(__name__)
@@ -250,26 +256,27 @@ def create_material_from_external_resume(db: Session, resume_id: int) -> Materia
         raise ValueError("外部简历不存在或已被删除")
     user_file = db.get(UserFile, int(row.file_id))
     saved_at = utcnow().isoformat()
+    # 附件的三种形态由 pydantic 校验：这里直接造 ``MaterialFileInput``（而不是传 dict
+    # 指望校验器把它变成模型），下游读到的就是声明出来的类型。
+    file_input = MaterialFileInput(
+        name=user_file.original_name if user_file else (row.name or "外部简历"),
+        mime_type=user_file.mime if user_file else "",
+        size_bytes=user_file.size if user_file else 0,
+        text=row.text or "",
+        data_url="",
+        file_id=int(row.file_id),
+        origin=MaterialOrigin(
+            kind=ORIGIN_KIND_EXTERNAL_RESUME,
+            id=int(row.id),
+            file_id=int(row.file_id),
+            saved_at=saved_at,
+        ),
+    )
     payload = MaterialCreate(
         title=(row.name or "外部简历")[:120],
         category="其他",
         content="",
-        files=[
-            {
-                "name": user_file.original_name if user_file else (row.name or "外部简历"),
-                "mime_type": user_file.mime if user_file else "",
-                "size_bytes": user_file.size if user_file else 0,
-                "text": row.text or "",
-                "data_url": "",
-                "file_id": int(row.file_id),
-                "origin": {
-                    "kind": "external_resume",
-                    "id": int(row.id),
-                    "file_id": int(row.file_id),
-                    "saved_at": saved_at,
-                },
-            }
-        ],
+        files=[file_input],
     )
     return create_material(db, payload)
 

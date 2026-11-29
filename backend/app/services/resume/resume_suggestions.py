@@ -6,7 +6,7 @@ import logging
 import re
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from ...schemas.job import JobOut
 from ...schemas.profile import ProfileOut
@@ -232,9 +232,20 @@ def serialize_resume_prompt_data(
     return serialized
 
 
-def measure_resume_prompt_budget(
-    resume: ResumeContent | dict, limit: int
-) -> dict[str, object]:
+class ResumePromptBudget(TypedDict):
+    """``measure_resume_prompt_budget`` 的返回形状（也是 ``ResumeSuggestionsOut`` 的 4 个字段）。
+
+    用 ``TypedDict`` 而不是 ``dict[str, object]``：接口层是 ``**budget`` 直接展开进响应
+    模型，宽松的 ``object`` 值类型会让每个键都"类型对不上"，也让调用方看不见字段名。
+    """
+
+    chars: int
+    limit: int
+    can_adopt: bool
+    top_section: str
+
+
+def measure_resume_prompt_budget(resume: ResumeContent | dict, limit: int) -> ResumePromptBudget:
     """测量简历正文占提示词的字符数与占用最多的栏目。
 
     ``chars`` 是**未压缩**的自然序列化长度——压缩后必然 ≤ 预算，测不出超限；
@@ -252,7 +263,9 @@ def measure_resume_prompt_budget(
             section_sizes[section] = section_sizes.get(section, 0) + len(
                 json.dumps(value, ensure_ascii=False, separators=(",", ":"))
             )
-        top_section = max(section_sizes, key=section_sizes.get, default="")
+        # 不用 ``key=section_sizes.get``：``dict.get`` 的第二个参数给了默认值就是 int，
+        # 没给就可能是 None，重载选不出"纯取值函数"；按键取值的 lambda 语义相同。
+        top_section = max(section_sizes, key=lambda key: section_sizes[key], default="")
         chars = len(serialized)
     else:
         data = _resume_prompt_data(resume)
@@ -263,7 +276,7 @@ def measure_resume_prompt_budget(
             )
             for section in _RESUME_SECTION_FIELDS
         }
-        top_section = max(section_sizes, key=section_sizes.get, default="")
+        top_section = max(section_sizes, key=lambda key: section_sizes[key], default="")
         chars = len(serialized)
     return {
         "chars": chars,

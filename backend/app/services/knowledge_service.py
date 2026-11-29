@@ -24,6 +24,7 @@ from ..schemas.knowledge import (
     KNOWLEDGE_CONTENT_EXCERPT_CHARS,
     KnowledgeCreate,
     KnowledgeEntrySummary,
+    KnowledgeEvidenceRef,
     KnowledgeUpdate,
 )
 from . import trash
@@ -329,7 +330,7 @@ def review_candidates(
 
 
 def knowledge_entry_summary(
-    entry: KnowledgeEntry, *, evidence_refs: list[dict] | None = None
+    entry: KnowledgeEntry, *, evidence_refs: list[KnowledgeEvidenceRef] | None = None
 ) -> KnowledgeEntrySummary:
     """列表行的摘要视图：``content`` 只带 200 字截断，全文走详情端点。
 

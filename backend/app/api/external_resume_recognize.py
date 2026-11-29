@@ -20,12 +20,18 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..models.external_resume import ExternalResumeRevision
 from ..runtime.blocking import run_sync
-from ..schemas.external_resume import ExternalResumeRecognizeOut
+from ..schemas.external_resume import (
+    ExternalResumeDetail,
+    ExternalResumeRecognizeOut,
+    ExternalResumeRevisionOut,
+)
 from ..services import external_resume_recognize as recognize
 from ..services import external_resume_versions as versions
+from ..services.interview.interview_material import ExtractedMaterial
 from ..services.llm import create_provider
-from ..services.llm.base import LLMError
+from ..services.llm.base import BaseLLMProvider, LLMError
 from ..services.llm_settings import get_llm_config
 from ..services.ocr.policy import OcrContext, load_ocr_context
 from ..services.text_extraction import llm_is_configured
@@ -44,7 +50,7 @@ class _RecognizePrep:
     name: str
     raw: bytes
     ocr: OcrContext
-    provider: object | None
+    provider: BaseLLMProvider | None
 
 
 def _prep_unit(db: Session, resume_id: int) -> _RecognizePrep:
@@ -64,12 +70,16 @@ def _prep_unit(db: Session, resume_id: int) -> _RecognizePrep:
     return _RecognizePrep(resume_id=int(row.id), name=name, raw=raw, ocr=ocr, provider=provider)
 
 
-def _persist_unit(db: Session, resume_id: int, material: object):
+def _persist_unit(
+    db: Session, resume_id: int, material: ExtractedMaterial
+) -> tuple[ExternalResumeRevision, list[str], str]:
     row = get_or_404(db, resume_id)
     return recognize.persist(db, row, material)
 
 
-def _compose_unit(db: Session, resume_id: int, revision: object):
+def _compose_unit(
+    db: Session, resume_id: int, revision: ExternalResumeRevision
+) -> tuple[ExternalResumeDetail, ExternalResumeRevisionOut]:
     row = get_or_404(db, resume_id)
     return detail_of(db, row), revision_out(revision, row)
 

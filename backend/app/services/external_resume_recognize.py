@@ -28,7 +28,7 @@ import logging
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from ..models.external_resume import ExternalResume
+from ..models.external_resume import ExternalResume, ExternalResumeRevision
 from ..models.user_file import UserFile
 from ..services.document_text import material_suffix
 from ..services.interview.interview_material import (
@@ -87,7 +87,7 @@ async def recognize_source(
 
 def persist(
     db: Session, row: ExternalResume, material: ExtractedMaterial
-) -> tuple[object, list[str], str]:
+) -> tuple[ExternalResumeRevision, list[str], str]:
     """把识别结果写成 ``source=recognize`` 新版本；返回（新版本, 警告, parser）。"""
     revision, _warnings = versions.persist_recognize(db, row, text=material.text.strip())
     warnings = [*material.warnings, CAUTION_WARNING]
