@@ -22,7 +22,15 @@ from app.models.reminder import Reminder
 from app.services.agent_task_events import scan_due_reminders
 from app.services.agent_task_transitions import cancel
 
-NOW = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
+# 注入时钟：所有扫描都用它（`scan_due_reminders(now=NOW)`），但**基准值取真实的现在**。
+# 这里的用例只关心"5 分钟前到期"这个**相对**关系；一旦把基准钉死在某个日期，随着真实时间
+# 往前走，这条提醒就变成"很久以前就到期"——任何一次用**墙钟**跑的过期体检都会把它归档
+# （`expire_stale_occurrences`：`due_at <= now - 7 天` → skipped → `close_plan_if_finished`
+# → archived），于是 `test_cancelling_task_does_not_touch_reminder` 的
+# `status == "active"` 偶发变成 `"archived"`（2026-11-30 实测：钉在 11-07 时已逾期 23 天，
+# Linux CI 的 Python 3.11 作业撞到、3.13 恰好没撞）。`tests/test_agent_task_events.py`
+# 早已按同一口径修过（那边注释记的正是同一种现象）。
+NOW = datetime.now(UTC).replace(microsecond=0)
 CARD_SETTING = "/api/settings/agent-task-events"
 
 
