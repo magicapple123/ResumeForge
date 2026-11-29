@@ -43,6 +43,7 @@ import ResumeFontCard from "./ResumeFontCard";
 import NavigationSettingsCard from "./NavigationSettingsCard";
 import ShortcutSettingsCard from "./ShortcutSettingsCard";
 import DatasetsCard from "./DatasetsCard";
+import ArchivedConversationsCard from "./ArchivedConversationsCard";
 import ExportSaveCard from "./ExportSaveCard";
 import StorageStatsCard from "./StorageStatsCard";
 import BackupStatusCard from "./BackupStatusCard";
@@ -225,6 +226,8 @@ export function DataPanel({ datasetsCard }: DataPanelProps) {
   return (
     <>
       <DatasetsCard {...datasetsCard} />
+      {/* #5 已归档会话：恢复回列表或软删，与数据集同属"数据怎么管"一组。 */}
+      <ArchivedConversationsCard />
       {/* 导出产物落盘位置：本质是"数据存哪里"的选择，与数据集同组。 */}
       <ExportSaveCard />
       {/* 存储占用（RF-25）：数据目录各分项的体积与文件数，只读展示。 */}
