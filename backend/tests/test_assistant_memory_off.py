@@ -64,7 +64,9 @@ def test_memory_off_skips_injection(db_session):
     memory.create_memory(db_session, kind="city", value="杭州")
     _message(db_session, conversation, "user", "我只看杭州的机会")
 
-    assert "【关于用户的长期记忆】" in memory.render_memory_block(db_session, conversation.id)
+    assert "【关于用户的长期记忆（优先级最高）】" in memory.render_memory_block(
+        db_session, conversation.id
+    )
 
     conversation.memory_off = True
     db_session.commit()
