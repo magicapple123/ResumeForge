@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* #19 存储分项展开行与细分条目（StorageCategoryRow / StorageItemList）。
+   从 modules-workspace.css 整片迁出：那张表已贴 500 行预算，新增规则不再并入。 */
+
+.storage-category-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.storage-category-body {
+  padding: 2px 0 6px 28px;
+}
+
+.storage-breakdown-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.storage-breakdown-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 6px;
+}
+
+.storage-breakdown-name {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storage-breakdown-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.storage-breakdown-section {
+  margin: 4px 0;
+}
