@@ -41,8 +41,8 @@ SCRIPT_SUFFIXES = (
 )
 # 脚本目录：标准包用 ``scripts/`` 收纳可执行内容，界面上据此标注"不会执行"。
 SCRIPTS_DIRNAME = "scripts"
-# 相对路径最多两段（``references/x.md``）；``references/deep/x.md`` 拒绝。
-MAX_MEMBER_DEPTH = 2
+# 相对路径最多四段（``references/x.md``）；``references/deep/deep/x.md`` 拒绝。
+MAX_MEMBER_DEPTH = 4
 
 
 class SkillImportError(Exception):

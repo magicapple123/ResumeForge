@@ -84,7 +84,7 @@ def test_detail_view_can_always_return_a_legal_skill():
 
 
 def test_prompt_budget_is_smaller_than_what_can_be_saved():
-    """提示词上限（4000）必须小于注入预算（12,000）：否则单个技能就吃掉全部预算。"""
+    """提示词上限（12,000）必须小于注入预算（24,000）：否则单个技能就吃掉全部预算。"""
     from app.services.assistant.assistant_skills import MAX_SKILL_PROMPT_CHARS as BUDGET
 
     assert skill_schema.MAX_SKILL_PROMPT_CHARS < BUDGET

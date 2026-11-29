@@ -183,17 +183,24 @@ def turn_usage(
     messages: list[dict[str, Any]],
     window_tokens: int,
     usage_actual: int | None,
+    skill_prompt: str = "",
 ) -> dict[str, Any]:
     """一轮的用量：把调用方按构造取好的部件装进五桶，再折算成前端契约。
 
     这个装配放在本模块而不是流编排里，是为了让"哪个部件进哪个桶"与 `BUCKET_KEYS`
     同处一文件——流那边只负责取数（`prompt_parts` / 项目上下文 / 历史 / 本轮 tools），
     桶的边界一旦要调，改一处即可。
+
+    ``skill_prompt`` 是本条消息勾选的技能提示词（T24 消息级技能）：它拼在用户消息之前，
+    必须并进 ``skills`` 桶，否则面板上技能段恒为 0。
     """
+    skills_text = "\n\n".join(
+        part for part in (prompt_parts.get("skills", ""), skill_prompt) if part
+    )
     return build_context_usage(
         {
             "system": prompt_parts.get("base", ""),
-            "skills": prompt_parts.get("skills", ""),
+            "skills": skills_text,
             "connectors": connectors_source,
             "conversation": conversation_source,
             # 工具 schema + 已回填的工具结果（同一轮里 schema 不变，按轮算一次）。

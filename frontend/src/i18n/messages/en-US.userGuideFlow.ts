@@ -230,7 +230,7 @@ const userGuideFlow = {
     "The “⋮” on the right of an assistant conversation exports it as Markdown or saves the whole conversation to the material library in one click.",
   "userGuideFlow.assistant.step2.point7.lead": "Skills",
   "userGuideFlow.assistant.step2.point7.text":
-    "A “Skill” in the Workbench is a prompt plus optional knowledge files; create, edit and import them here. **Enabling moved into the conversation** (it applies to that conversation only; a new conversation starts with none; at most 8). Prompts are capped at 4,000 characters, and knowledge files at 10 files / 20,000 characters each / 60,000 characters in total.",
+    "A “Skill” in the Workbench is a prompt plus optional knowledge files; create, edit and import them here. **Enabling moved into the conversation** (it applies to that conversation only; a new conversation starts with none; at most 8). Prompts are capped at 12,000 characters, and knowledge files at 30 files / 20,000 characters each / 60,000 characters in total.",
   "userGuideFlow.assistant.step2.point8.lead": "Layout presets",
   "userGuideFlow.assistant.step2.point8.text":
     "The Workbench's “Layout presets” lists the built-in presets; “Custom preset” only asks for parameters (line height, page margins, block spacing, accent color) — no code; this is the fastest way to squeeze into one page. The entry points for custom templates and importing HTML are gone, and existing templates still render as they are.",

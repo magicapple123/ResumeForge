@@ -19,6 +19,7 @@ from app.services.assistant.assistant_context_usage import (
     conversation_text,
     message_text,
     tools_text,
+    turn_usage,
 )
 from app.services.llm.token_estimate import estimate_tokens
 from test_assistant import _create_conversation, _events, _send, _successful_provider
@@ -120,6 +121,26 @@ def test_bucket_text_builders_split_by_construction():
         == "界面块\n\n项目块\n\n附件正文"
     )
     assert connectors_text("", [], None) == ""
+
+
+def test_turn_usage_counts_message_level_skill_prompt_in_skills_bucket():
+    """18c：消息级技能提示词并进 ``skills`` 桶，否则面板技能段恒为 0。"""
+    skill_prompt = "技能提示词正文" * 10
+    usage = turn_usage(
+        prompt_parts={},
+        connectors_source="",
+        conversation_source="",
+        tools=None,
+        messages=[],
+        window_tokens=WINDOW,
+        usage_actual=None,
+        skill_prompt=skill_prompt,
+    )
+    buckets = _buckets(usage)
+    assert buckets["skills"]["tokens"] == estimate_tokens(skill_prompt)
+    # 其余桶仍为空。
+    for key in ("system", "tools", "conversation", "connectors"):
+        assert buckets[key]["tokens"] == 0
 
 
 def test_context_usage_out_carries_mcp_omitted_count():

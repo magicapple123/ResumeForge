@@ -367,6 +367,40 @@ def test_oversized_main_file_is_skipped_not_fatal(client, fake_public_dns, mock_
     assert body["warnings"], "被跳过的成员必须带出边界警告"
 
 
+def test_warnings_only_count_skipped_members_inside_candidate_dirs(
+    client, fake_public_dns, mock_network
+):
+    """18b：边界警告只统计入选候选目录下被跳过的成员；包根目录的二进制不连坐。"""
+    members = {
+        "alpha/SKILL.md": _skill_text("alpha"),
+        "alpha/assets/icon.png": b"\x89PNG binary",
+        "logo.png": b"\x89PNG root binary",
+    }
+    use, _seen = mock_network
+    use(lambda request: _bytes_response(_zip_bytes(members)))
+
+    response = _install(client, source="url", url="https://skills.example.com/pack.zip")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    joined = " ".join(body["warnings"])
+    assert "alpha/assets/icon.png" in joined
+    assert "logo.png" not in joined
+
+
+def test_github_install_records_owner_repo_as_source_name(
+    client, fake_public_dns, mock_network
+):
+    """18d：GitHub 来源的来源名落 ``owner/repo``，不落成 tarball 地址尾部的 ``HEAD``。"""
+    use, _seen = mock_network
+    use(lambda request: _bytes_response(_multi_skill_repo(), "application/gzip"))
+
+    response = _install(client, source="github", repo="anthropics/skills", path="repo-main/beta")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["imported"]["source_name"] == "anthropics/skills"
+
+
 def test_blocked_candidate_cannot_be_installed(client, fake_public_dns, mock_network):
     use, _seen = mock_network
     members = {

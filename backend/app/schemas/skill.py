@@ -12,10 +12,10 @@ MAX_SKILL_DESCRIPTION_CHARS = 255
 # 这组数字必须与**模型看到的工具描述**一致（create_skill / update_skill 的 description），
 # 由 backend/tests/test_skill_limits_guard.py 正则交叉校验——两处写不同数字时模型会按
 # 更宽的口径调用，最后在保存时撞 422，用户看到的是"助手说能加，实际加不进去"。
-MAX_SKILL_PROMPT_CHARS = 4_000
+MAX_SKILL_PROMPT_CHARS = 12_000
 MAX_SKILL_FILE_CHARS = 20_000
-MAX_SKILL_FILES = 10
-# 单文件限制挡不住"10 个都贴着上限"的技能包；合计上限才是真正约束上下文/备份体积的那条。
+MAX_SKILL_FILES = 30
+# 单文件限制挡不住"30 个都贴着上限"的技能包；合计上限才是真正约束上下文/备份体积的那条。
 MAX_SKILL_TOTAL_FILE_CHARS = 60_000
 MAX_SKILL_FILE_PATH_CHARS = 255
 
@@ -42,8 +42,8 @@ class AssistantSkillFileInput(BaseModel):
         parts = [part for part in value.split("/") if part]
         if any(part in {".", ".."} for part in parts) or ":" in value:
             raise ValueError("知识文件名不能包含路径穿越")
-        if len(parts) > 2:
-            raise ValueError("知识文件路径最多两层，如 references/x.md")
+        if len(parts) > 4:
+            raise ValueError("知识文件路径最多四层，如 references/x.md")
         return "/".join(parts)
 
 

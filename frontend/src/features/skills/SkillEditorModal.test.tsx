@@ -2,8 +2,8 @@
 /**
  * 技能新建 / 编辑弹层（T14）：不再有「启用」开关，上限口径与后端统一。
  *
- * 覆盖四条用户可见约束：弹层无启用开关、提示词 4,000 截断 + 超 1,200 字黄字、
- * 知识文件 0/10 与 0/60,000 计数 + 满 10 个禁用添加、保存 toast 指路对话技能菜单。
+ * 覆盖四条用户可见约束：弹层无启用开关、提示词 12,000 截断 + 超 1,200 字黄字、
+ * 知识文件 0/30 与 0/60,000 计数 + 满 30 个禁用添加、保存 toast 指路对话技能菜单。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -18,6 +18,12 @@ const skillApiMocks = vi.hoisted(() => ({
 vi.mock("../../api/skill", () => skillApiMocks);
 
 import SkillEditorModal from "./SkillEditorModal";
+import {
+  formatCount,
+  MAX_SKILL_FILES,
+  MAX_SKILL_PROMPT_CHARS,
+  SKILL_PROMPT_BUDGET_CHARS,
+} from "./skillLimits";
 import { t } from "../../i18n";
 
 // 规范要求测试断言用 t() 派生（中文文案属于"将来要迁移"的存量，棘轮只降不升）；
@@ -27,7 +33,7 @@ const FILE_BUDGET = (count: number, chars: string) =>
   t("skills.editor.filesBudget", {
     count,
     chars,
-    maxCount: 10,
+    maxCount: MAX_SKILL_FILES,
     maxChars: "60,000",
   });
 
@@ -66,13 +72,13 @@ describe("技能弹层：没有全局「启用」", () => {
 });
 
 describe("技能弹层：上限口径", () => {
-  it("提示词输入框最大 4,000 字，并显示字数", () => {
+  it("提示词输入框最大 12,000 字，并显示字数", () => {
     renderModal();
 
     // antd Form.Item 的动态 id 在测试环境不稳定，按 placeholder 定位输入控件（与用户看到的一致）。
     const prompt = screen.getByPlaceholderText(/用「你要…」/);
-    expect(prompt).toHaveAttribute("maxlength", "4000");
-    expect(screen.getByText("0 / 4000")).toBeInTheDocument();
+    expect(prompt).toHaveAttribute("maxlength", String(MAX_SKILL_PROMPT_CHARS));
+    expect(screen.getByText(`0 / ${MAX_SKILL_PROMPT_CHARS}`)).toBeInTheDocument();
   });
 
   it("提示词超过 1,200 字时给黄字提示（多技能均分预算）", () => {
@@ -83,7 +89,9 @@ describe("技能弹层：上限口径", () => {
     });
 
     expect(
-      screen.getByText(t("skills.editor.promptLong", { budget: "12,000" })),
+      screen.getByText(
+        t("skills.editor.promptLong", { budget: formatCount(SKILL_PROMPT_BUDGET_CHARS) }),
+      ),
     ).toBeInTheDocument();
   });
 
@@ -92,9 +100,9 @@ describe("技能弹层：上限口径", () => {
     expect(screen.getByText(FILE_BUDGET(0, "0"))).toBeInTheDocument();
   });
 
-  it("满 10 个知识文件后禁用「添加」并说明原因", async () => {
+  it("满 30 个知识文件后禁用「添加」并说明原因", async () => {
     renderModal();
-    for (let index = 0; index < 10; index += 1) {
+    for (let index = 0; index < MAX_SKILL_FILES; index += 1) {
       // 每轮重新取按钮：文件行插入后 antd 会重排 Form.Item，抓一次引用会点到旧节点上。
       fireEvent.click(screen.getByRole("button", { name: /添加知识文件/ }));
     }
@@ -102,8 +110,10 @@ describe("技能弹层：上限口径", () => {
 
     // antd Button 的 disabled 灰化在下一帧才落到 class 上；等待它真的不可点。
     await waitFor(() => expect(add).toBeDisabled());
-    expect(screen.getByText(FILE_BUDGET(10, "0"))).toBeInTheDocument();
-    expect(screen.getByText(t("skills.editor.filesFull", { maxCount: 10 }))).toBeInTheDocument();
+    expect(screen.getByText(FILE_BUDGET(MAX_SKILL_FILES, "0"))).toBeInTheDocument();
+    expect(
+      screen.getByText(t("skills.editor.filesFull", { maxCount: MAX_SKILL_FILES })),
+    ).toBeInTheDocument();
   });
 });
 

@@ -34,7 +34,7 @@ from .skill_learning import SKILL_VALIDATION_PENDING
 logger = logging.getLogger(__name__)
 
 # 所有启用技能拼进系统提示的总预算；超出时后面的技能会被跳过并说明。
-MAX_SKILL_PROMPT_CHARS = 12_000
+MAX_SKILL_PROMPT_CHARS = 24_000
 # 一个对话最多能启用几个技能（T14）：越多提示词越长，超出预算的部分只会被截断，
 # 所以入口处就挡住，而不是让用户选完再发现"后面的没生效"。
 MAX_SKILLS_PER_CONVERSATION = 8
@@ -343,7 +343,7 @@ def build_skill_prompt(
 def conversation_skill_budget(
     db: Session, conversation_id: int | None, max_chars: int = MAX_SKILL_PROMPT_CHARS
 ) -> dict[str, Any]:
-    """GET /conversations/{id}/skills 的预算段（前端菜单据此显示"X / 12,000 字"）。
+    """GET /conversations/{id}/skills 的预算段（前端菜单据此显示"X / 24,000 字"）。
 
     ``used_chars`` 与 ``loaded_chars`` **同口径**：都是"最终拼成的那段文字有多长"
     （固定表头 + 各技能块 + 块间 ``\\n\\n``），区别只有技能块用哪一版——
@@ -361,7 +361,7 @@ def conversation_skill_budget(
     """
     skills = list_conversation_skills(db, conversation_id)
     text, truncated, skipped, loaded_chars = _compose_skill_prompt(skills, max_chars)
-    # 空集合时 used 记 0：菜单显示「0 个 · 0 / 12,000 字」；固定表头不是用户选的技能需求。
+    # 空集合时 used 记 0：菜单显示「0 个 · 0 / 24,000 字」；固定表头不是用户选的技能需求。
     full_blocks = [_skill_block(skill, None)[0] for skill in skills]
     used = len("\n\n".join([_SKILL_PROMPT_HEADER, *full_blocks])) if skills else 0
     return {

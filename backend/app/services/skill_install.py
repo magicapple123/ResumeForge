@@ -311,7 +311,6 @@ def list_candidates(bundle: DownloadedBundle) -> tuple[list[SkillCandidate], lis
             )
         ], []
     kept, skipped = read_members(bundle.data, bundle.kind)
-    warnings = _skipped_warnings(skipped)
     skipped_map = {path.lower(): reason for path, reason in skipped}
     all_names = [name for name, _ in kept] + [path for path, _ in skipped]
     dirs = _skill_dirs(all_names)
@@ -321,6 +320,13 @@ def list_candidates(bundle: DownloadedBundle) -> tuple[list[SkillCandidate], lis
         raise SkillImportError(
             f"这个包里没有找到 SKILL.md：已查找根目录与最深 {MAX_SKILL_DEPTH} 层的 */SKILL.md"
         )
+    # 边界警告只统计最终入选候选目录下被跳过的成员；包根目录或其他目录里的二进制不连坐。
+    selected_skipped = [
+        (path, reason)
+        for path, reason in skipped
+        if any(path.startswith(f"{directory}/") for directory in dirs)
+    ]
+    warnings = _skipped_warnings(selected_skipped)
     candidates: list[SkillCandidate] = []
     for directory in dirs[:MAX_CANDIDATES]:
         main_file = f"{directory}/SKILL.md"
@@ -410,8 +416,12 @@ def install_candidate(bundle: DownloadedBundle, path: str) -> ParsedSkill:
     if path not in dirs:
         raise SkillImportError("选的技能不在这个包里，请重新列出候选")
     members = _select(kept, path)
+    # 边界警告同样只统计选中目录下被跳过的成员，包根目录的二进制不连坐。
+    selected_skipped = [
+        item_path for item_path, _ in skipped if item_path.startswith(f"{path}/")
+    ]
     return build_from_members(
-        members, source_name=source_name, skipped=[item_path for item_path, _ in skipped]
+        members, source_name=source_name, skipped=selected_skipped
     )
 
 
