@@ -257,6 +257,10 @@ function ConversationSidebar({
       onClick: () => {
         setActionMenuId(null);
         onArchive(conversation, !conversation.archived);
+        // 归档后给出口位置提示；恢复归档不重复提示。
+        if (!conversation.archived) {
+          message.success(t("assistantUi.sidebar.toast.archived"));
+        }
       },
     },
     {
