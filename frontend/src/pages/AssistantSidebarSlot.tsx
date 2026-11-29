@@ -83,6 +83,9 @@ export default function AssistantSidebarSlot({
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
     try {
       const raw = window.localStorage.getItem(SIDEBAR_WIDTH_KEY);
+      // 没有存过（null）或空串时要用默认 280；直接 Number(raw) 会得到 0，
+      // 再被 clamp 成最小值 240，看起来像"默认宽度永远是最窄档"。
+      if (!raw) return SIDEBAR_DEFAULT_WIDTH;
       const parsed = Number(raw);
       if (!Number.isFinite(parsed)) return SIDEBAR_DEFAULT_WIDTH;
       return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(parsed)));
