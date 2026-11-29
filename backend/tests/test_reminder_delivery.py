@@ -42,7 +42,14 @@ def _stop_reminder_scheduler():
     agent_task_events.stop_scheduler()
 
 
-NOW = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
+# 注入时钟：所有扫描都用它（`_scan(now=NOW)`），但**基准值取真实的现在**。
+# 这里的用例只关心"几分钟前到期"这种**相对**关系；一旦把基准钉死在某个过去日期，
+# 随着真实时间往前走，这些提醒就变成"很久以前就到期"——任何一次用**墙钟**跑的
+# 过期体检都会把它们标 skipped 并归档（`expire_stale_occurrences` 的 7 天门槛 +
+# `close_plan_if_finished`），于是"应该投递 1 条"这类断言会偶发变成 0。
+# 同族用例已按此口径修过：`test_reminder_task_recycle.py`（2026-11-30 实测撞到，
+# 基准钉在 11-07 时已逾期 23 天）、`test_agent_task_events.py`（更早）。
+NOW = datetime.now(UTC).replace(microsecond=0)
 CARD_SETTING = "/api/settings/agent-task-events"
 NOTIFY_KEY = "notify_reminder_due"
 

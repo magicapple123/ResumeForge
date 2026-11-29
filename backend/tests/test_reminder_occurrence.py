@@ -49,7 +49,18 @@ def _stop_reminder_scheduler():
     agent_task_events.stop_scheduler()
 
 
-NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
+# 注入时钟：所有扫描都用它（`scan_due_reminders(now=NOW)`），但**基准值取真实的现在**。
+# 这里的用例只关心"到期 / 7 天后 / 7 天前"这种**相对**关系；一旦把基准钉死在某个过去日期，
+# 随着真实时间往前走，这些提醒就变成"很久以前就到期"——任何一次用**墙钟**跑的过期体检
+# 都会把它们标 skipped 并归档（`expire_stale_occurrences` 的 7 天门槛 +
+# `close_plan_if_finished`），于是断言会偶发红、或在某一天之后**撞上就必红**
+# （本基准原为 2026-11-25，越过门槛的时点是 2026-12-02 12:00 UTC）。
+# 同族用例已按此口径修过：`test_reminder_task_recycle.py`（2026-11-30 实测撞到）、
+# `test_reminder_delivery.py`、`test_agent_task_events.py`（更早）。
+# 注意：后面那条 `local_now = datetime(2026, 11, 25, 21, 30).astimezone()` 是
+# `resolve_snooze_until` 用例自己的**本机墙钟**样本（验"已过 20:00 → 今晚顺延到明天"），
+# 与这里的基准无关，必须保持钉死。
+NOW = datetime.now(UTC).replace(microsecond=0)
 
 
 def _create(client, *, remind_at: datetime = NOW, **extra) -> dict:
@@ -76,7 +87,9 @@ def test_create_lands_one_pending_occurrence(client, db_session):
     assert len(rows) == 1
     assert rows[0].status == REMINDER_OCCURRENCE_STATUS_PENDING
     assert rows[0].due_at == NOW.replace(tzinfo=None)
-    assert created["remind_at"].startswith("2026-11-25T12:00")
+    # 期望值从 NOW 推导（原来是写死的 "2026-11-25T12:00"）：断言仍是"接口返回的就是
+    # 那个精确到分钟的到期时刻"，只是不再把基准日期复制一份进字面量。
+    assert created["remind_at"].startswith(f"{NOW:%Y-%m-%dT%H:%M}")
     assert created["status"] == REMINDER_STATUS_ACTIVE
 
 
@@ -115,7 +128,8 @@ def test_weekly_done_creates_next_same_weekday(client, db_session):
     # 下一次出现在待办里，时间就是下周同一天。
     upcoming = client.get("/api/reminders/upcoming").json()
     assert [item["id"] for item in upcoming] == [created["id"]]
-    assert upcoming[0]["remind_at"].startswith("2026-12-02T12:00")
+    # 同上：原字面量是 "2026-12-02T12:00"（= 基准 + 7 天），这里从 NOW 推导。
+    assert upcoming[0]["remind_at"].startswith(f"{NOW + timedelta(days=7):%Y-%m-%dT%H:%M}")
 
 
 def test_skip_keeps_plan_alive_and_schedules_next(client, db_session):
@@ -192,6 +206,10 @@ def test_snooze_rejects_both_or_neither(client):
 
 
 def test_snooze_presets_use_local_wall_clock():
+    # 这是本用例自己的局部墙钟（21:30，已过 20:00），验的是"今晚 20:00 顺延到明晚"这条
+    # 本机时区语义；它跟模块级的 `NOW` 没有关系，**不要跟着 NOW 一起相对化**——
+    # 换成"真实的现在"会让 21:30 这个前提随时段漂移（上午跑就变成"今晚还是今天 20:00"，
+    # 后面两条断言立刻失效）。
     local_now = datetime(2026, 11, 25, 21, 30).astimezone()
 
     def _local(value: datetime) -> datetime:
