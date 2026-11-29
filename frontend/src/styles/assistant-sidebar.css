@@ -300,3 +300,45 @@
     animation: none;
   }
 }
+
+/* #8 悬停信息卡：252px 白底圆角，标题 14/500，四行 12px。 */
+.assistant-conversation-info-popover .assistant-hovercard {
+  width: 252px;
+  background: var(--rf-surface);
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(23, 42, 70, 0.16);
+  padding: 13px 14px 10px;
+}
+
+.assistant-hovercard-title {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.assistant-hovercard-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.95;
+  color: var(--rf-text-secondary);
+  white-space: nowrap;
+}
+
+.assistant-hovercard-row .anticon {
+  width: 13px;
+  flex: none;
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-hovercard-row em {
+  font-style: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

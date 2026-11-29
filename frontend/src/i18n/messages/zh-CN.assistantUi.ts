@@ -223,6 +223,7 @@ const assistantUi = {
   "assistantUi.sidebar.row.info.idle": "空闲",
   "assistantUi.sidebar.row.info.group": "分组「{name}」",
   "assistantUi.sidebar.row.info.ungrouped": "未分组",
+  "assistantUi.sidebar.row.info.local": "本机",
   "assistantUi.sidebar.aria.selectConversation": "选择对话 {title}",
   "assistantUi.sidebar.moreTooltip": "更多操作（也可以直接右键这条对话）",
   "assistantUi.memory.offTooltip": "这段对话不读取也不写入助手记忆；已保存的记忆不会被删除",

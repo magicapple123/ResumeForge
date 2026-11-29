@@ -235,6 +235,7 @@ const assistantUi = {
   "assistantUi.sidebar.row.info.idle": "Idle",
   "assistantUi.sidebar.row.info.group": "Group “{name}”",
   "assistantUi.sidebar.row.info.ungrouped": "No group",
+  "assistantUi.sidebar.row.info.local": "Local",
   "assistantUi.sidebar.aria.selectConversation": "Select conversation {title}",
   "assistantUi.sidebar.moreTooltip": "More actions (you can also right-click this conversation)",
   "assistantUi.memory.offTooltip":

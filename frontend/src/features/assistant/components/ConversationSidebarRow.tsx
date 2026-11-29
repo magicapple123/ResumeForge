@@ -4,9 +4,18 @@
  * 只负责一行的外观与行内交互：标题/元信息、重命名输入框、批量选择勾选框、
  * 三点操作菜单。操作清单本身由父组件生成后传入（保持"一处逻辑一份实现"）。
  */
-import { MoreOutlined, PushpinFilled, SaveOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Input, Popconfirm, Popover, Tooltip, Typography } from "antd";
+import {
+  ClockCircleOutlined,
+  FolderOutlined,
+  MessageOutlined,
+  MonitorOutlined,
+  MoreOutlined,
+  PushpinFilled,
+  SaveOutlined,
+} from "@ant-design/icons";
+import { Button, Checkbox, Input, Popconfirm, Popover, Tooltip } from "antd";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { formatServerTime } from "../../../utils/serverTime";
 import type { RowActionItem } from "../../../components/common/RowActions";
 import { ListyItem } from "../../../components/common/ListyItem";
 import type { AssistantConversationBrief } from "../../../types";
@@ -81,31 +90,32 @@ export default function ConversationSidebarRow({
     };
   }, [conversation.title]);
   const info = (
-    <div className="assistant-conversation-info">
-      <Typography.Text strong>{conversation.title}</Typography.Text>
-      <Typography.Text type="secondary">
-        {conversation.group_name
-          ? t("assistantUi.sidebar.row.info.group", { name: conversation.group_name })
-          : t("assistantUi.sidebar.row.info.ungrouped")}
-      </Typography.Text>
-      <Typography.Text type="secondary">
-        {t("assistantUi.sidebar.row.info.messages", { count: conversation.message_count })}
-      </Typography.Text>
-      <Typography.Text type="secondary">
-        {relativeConversationTime(conversation.updated_at)}
-      </Typography.Text>
-      <span className="assistant-conversation-info-status">
-        <span
-          className="assistant-conversation-streaming-dot"
-          style={streaming ? undefined : { animation: "none", opacity: 0.35 }}
-          aria-hidden="true"
-        />
-        <Typography.Text type="secondary">
-          {streaming
-            ? t("assistantUi.sidebar.row.info.streaming")
-            : t("assistantUi.sidebar.row.info.idle")}
-        </Typography.Text>
-      </span>
+    <div className="assistant-hovercard">
+      <div className="assistant-hovercard-title">{conversation.title}</div>
+      <div className="assistant-hovercard-row">
+        <MonitorOutlined />
+        <em>{t("assistantUi.sidebar.row.info.local")}</em>
+      </div>
+      <div className="assistant-hovercard-row">
+        <FolderOutlined />
+        <em>
+          {conversation.group_name
+            ? t("assistantUi.sidebar.row.info.group", { name: conversation.group_name })
+            : t("assistantUi.sidebar.row.info.ungrouped")}
+        </em>
+      </div>
+      <div className="assistant-hovercard-row">
+        <MessageOutlined />
+        <em>{t("assistantUi.sidebar.row.info.messages", { count: conversation.message_count })}</em>
+      </div>
+      <div className="assistant-hovercard-row">
+        <ClockCircleOutlined />
+        <em>
+          {t("assistantUi.sidebar.row.info.updated", {
+            time: formatServerTime(conversation.updated_at),
+          })}
+        </em>
+      </div>
     </div>
   );
   return (
@@ -205,7 +215,7 @@ export default function ConversationSidebarRow({
         <Popover
           content={info}
           placement="right"
-          mouseEnterDelay={0.5}
+          mouseEnterDelay={0.32}
           overlayClassName="assistant-conversation-info-popover"
         >
           <div className="assistant-conversation-item">
