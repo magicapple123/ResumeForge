@@ -31,13 +31,21 @@ interface Props {
  * 早期消息只存了 id（快照字段上线前），此时退回 `岗位 #12`——空白 chip 会让用户
  * 以为气泡里有个坏掉的标签。
  */
-function jobText(refs: AssistantMessageReferences, id: number): string {
-  const title = refs.job_title || t("assistantComposer.context.jobFallback", { id });
-  return refs.job_company ? `${title} · ${refs.job_company}` : title;
+function jobText(refs: AssistantMessageReferences, id: number, index: number): string {
+  const title =
+    refs.job_titles?.[index] ||
+    (index === 0 ? refs.job_title : undefined) ||
+    t("assistantComposer.context.jobFallback", { id });
+  const company = index === 0 ? refs.job_company : undefined;
+  return company ? `${title} · ${company}` : title;
 }
 
-function resumeText(refs: AssistantMessageReferences, id: number): string {
-  return refs.resume_title || t("assistantComposer.context.resumeFallback", { id });
+function resumeText(refs: AssistantMessageReferences, id: number, index: int): string {
+  return (
+    refs.resume_titles?.[index] ||
+    (index === 0 ? refs.resume_title : undefined) ||
+    t("assistantComposer.context.resumeFallback", { id })
+  );
 }
 
 interface RefItem {
@@ -51,34 +59,42 @@ export default function MessageReferences({ refs, onOpenReference }: Props) {
   useLocale();
   // 先收集成列表再渲染：空列表直接返回 null，不必让调用方判断。
   const items: RefItem[] = [];
-  if (refs.job_id != null) {
+  const jobIds = (
+    refs.job_ids?.length ? refs.job_ids : refs.job_id != null ? [refs.job_id] : []
+  ).filter((id): id is number => typeof id === "number");
+  const seenJobs = new Set<number>();
+  jobIds.forEach((id, index) => {
+    if (seenJobs.has(id)) return;
+    seenJobs.add(id);
     items.push({
       kind: "job",
-      id: refs.job_id,
-      label: jobText(refs, refs.job_id),
+      id,
+      label: jobText(refs, id, index),
       icon: <LinkOutlined />,
     });
-  }
-  if (refs.resume_id != null) {
+  });
+
+  // #15 多份关联：优先按落库的 `resume_refs` 数组渲染；旧消息退回单值字段
+  // （`resume_id` 优先于 `resume_ref`，与 T29 之前的口径一致）。
+  const rawResumeRefs = refs.resume_refs?.length
+    ? refs.resume_refs
+    : refs.resume_id != null
+      ? [`internal:${refs.resume_id}`]
+      : refs.resume_ref
+        ? [refs.resume_ref]
+        : [];
+  const seenResumes = new Set<string>();
+  rawResumeRefs.forEach((raw, index) => {
+    const ref = decodeResumeRef(raw);
+    if (!ref || seenResumes.has(`${ref.kind}:${ref.id}`)) return;
+    seenResumes.add(`${ref.kind}:${ref.id}`);
     items.push({
-      kind: "resume",
-      id: refs.resume_id,
-      label: resumeText(refs, refs.resume_id),
+      kind: ref.kind === "external" ? "external_resume" : "resume",
+      id: ref.id,
+      label: resumeText(refs, ref.id, index),
       icon: <FileTextOutlined />,
     });
-  } else {
-    // T29：外部简历只带 `resume_ref`（`external:7`）。解不出来就当没选——脏值不该
-    // 在气泡里显示成一枚点不动的坏标签。
-    const ref = decodeResumeRef(refs.resume_ref);
-    if (ref) {
-      items.push({
-        kind: ref.kind === "external" ? "external_resume" : "resume",
-        id: ref.id,
-        label: resumeText(refs, ref.id),
-        icon: <FileTextOutlined />,
-      });
-    }
-  }
+  });
   if (items.length === 0) return null;
 
   const interactive = onOpenReference !== undefined;
