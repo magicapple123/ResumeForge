@@ -123,10 +123,26 @@
   overflow-y: auto;
 }
 
-/* #11：消息与输入区内容限宽 760px 居中；页头通栏贴左。
+/* #11：页头 / 今日简报 / 消息 / 输入区共用同一条 760px 内容列。
+   页头原先"通栏贴左"、简报自贴 16px、消息与输入区各自 760 居中，于是 1440 下出现
+   三套左缘（标题 564 / 简报 556 / 消息 619），1920 下标题与消息差 287px、页头右控件
+   还比内容右缘多出 55px。四块统一进同一条列：宽度上限一样、左右内边距一样，
+   内容左缘与右缘自然对齐。
    仅页面形态：浮窗卡片（`.assistant-page--floating`）保持自身紧凑布局，不套这条限宽。 */
 .assistant-page:not(.assistant-page--floating) .assistant-header {
-  padding: 0 24px 12px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 26px 12px;
+}
+
+/* 今日简报/任务条也走同一条 760 列，不能各自贴不同的左缘
+   （上方 `.assistant-breadth` 的可压缩/自滚行为保留，这里只补宽度与内边距）。 */
+.assistant-breadth {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 26px 8px;
 }
 
 .assistant-page:not(.assistant-page--floating) .assistant-messages {

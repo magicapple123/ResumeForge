@@ -21,8 +21,10 @@ interface Props {
 
 export default function AssistantBreadthPanel({ showDigest, compact }: Props) {
   if (compact) return null;
+  // 左右内边距由 `.assistant-breadth`（assistant-layout.css）统一给 26px，
+  // 与页头/消息/输入区共用同一条 760 列；此处只留网格布局。
   return (
-    <div className="assistant-breadth" style={{ display: "grid", gap: 10, padding: "0 16px 8px" }}>
+    <div className="assistant-breadth" style={{ display: "grid", gap: 10 }}>
       {showDigest ? <AssistantDigestCard /> : null}
       <AssistantTaskStrip />
     </div>

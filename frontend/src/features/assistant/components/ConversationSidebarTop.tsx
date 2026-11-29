@@ -57,39 +57,44 @@ export default function ConversationSidebarTop({ search, onSearchChange, onCreat
           />
         </div>
       ) : (
-        <Space.Compact block className="assistant-new-conversation-bar">
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => onCreate()}>
-            {t("assistantUi.sidebar.newConversation")}
-          </Button>
-          <Dropdown
-            trigger={["click"]}
-            placement="bottomRight"
-            menu={{
-              items: [
-                {
-                  key: "temporary",
-                  label: (
-                    <div className="assistant-new-temporary">
-                      <div>{t("assistantUi.memory.newTemporary")}</div>
-                      <div className="assistant-new-temporary-hint">
-                        {t("assistantUi.memory.newTemporaryHint")}
+        <div className="assistant-new-conversation-bar">
+          {/* 分体按钮：主按钮 + 箭头块贴合成一个控件。Space.Compact 只包这两段，
+              以前把搜索按钮也塞进去，三段被 compact 的 gap 拆开、箭头块还被
+              icon-only 规则顶成 40×40，看起来是三颗独立按钮。 */}
+          <Space.Compact className="assistant-new-conversation-split">
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => onCreate()}>
+              {t("assistantUi.sidebar.newConversation")}
+            </Button>
+            <Dropdown
+              trigger={["click"]}
+              placement="bottomRight"
+              menu={{
+                items: [
+                  {
+                    key: "temporary",
+                    label: (
+                      <div className="assistant-new-temporary">
+                        <div>{t("assistantUi.memory.newTemporary")}</div>
+                        <div className="assistant-new-temporary-hint">
+                          {t("assistantUi.memory.newTemporaryHint")}
+                        </div>
                       </div>
-                    </div>
-                  ),
+                    ),
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "temporary") onCreate({ memoryOff: true });
                 },
-              ],
-              onClick: ({ key }) => {
-                if (key === "temporary") onCreate({ memoryOff: true });
-              },
-            }}
-          >
-            <Button
-              className="assistant-new-conversation-caret"
-              icon={<DownOutlined />}
-              aria-label={t("assistantUi.memory.newTemporary")}
-              aria-haspopup="menu"
-            />
-          </Dropdown>
+              }}
+            >
+              <Button
+                className="assistant-new-conversation-caret"
+                icon={<DownOutlined />}
+                aria-label={t("assistantUi.memory.newTemporary")}
+                aria-haspopup="menu"
+              />
+            </Dropdown>
+          </Space.Compact>
           <Tooltip title={t("assistantUi.sidebar.searchOpenAria")}>
             <Button
               ref={triggerRef}
@@ -101,7 +106,7 @@ export default function ConversationSidebarTop({ search, onSearchChange, onCreat
               onClick={() => setSearchOpen(true)}
             />
           </Tooltip>
-        </Space.Compact>
+        </div>
       )}
     </>
   );

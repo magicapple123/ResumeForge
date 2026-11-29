@@ -217,30 +217,53 @@
   padding-inline: 0;
 }
 
-/* --- 新对话 + 放大镜；打开后整行输入 --- */
+/* --- 新对话 + 放大镜；打开后整行输入 ---
+   两层结构：外层 bar 负责横向排列与 8px 间距；内层 split（antd Space.Compact）
+   只包「主按钮 + 箭头块」，两者贴合成一个分体按钮。 */
 .assistant-new-conversation-bar {
   display: flex;
-  gap: 8px;
   align-items: center;
+  gap: 8px;
+}
+
+.assistant-new-conversation-split {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .assistant-new-conversation-bar .ant-btn-primary {
   flex: 1;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 8px 0 0 8px;
 }
 
 .assistant-new-conversation-bar .ant-btn-primary .anticon {
   margin-inline-end: 6px;
 }
 
-.assistant-new-conversation-caret {
+/* 0,3,0 压过 antd 的 .ant-btn.ant-btn-icon-only（0,2,0）：否则宽高会被顶回 40。
+   箭头块与主按钮同底色、同高，只靠一条浅分隔线区分，看起来是一颗按钮的两段。 */
+.assistant-new-conversation-bar .assistant-new-conversation-caret.ant-btn {
   flex: none;
   width: 30px;
+  height: 36px;
+  padding: 0;
+  color: #fff;
+  background: var(--rf-brand);
+  border-color: var(--rf-brand);
   border-left: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 0 8px 8px 0;
 }
 
-.assistant-sidebar-search-button {
+/* 仓库没有 --rf-brand-strong：用品牌色压暗 12% 当 hover，不引入新 token。 */
+.assistant-new-conversation-bar .assistant-new-conversation-caret.ant-btn:hover,
+.assistant-new-conversation-bar .assistant-new-conversation-caret.ant-btn:focus-visible {
+  color: #fff;
+  background: color-mix(in srgb, var(--rf-brand) 88%, #000);
+  border-color: color-mix(in srgb, var(--rf-brand) 88%, #000);
+}
+
+.assistant-new-conversation-bar .assistant-sidebar-search-button.ant-btn {
   flex: none;
   width: 36px;
   height: 36px;
