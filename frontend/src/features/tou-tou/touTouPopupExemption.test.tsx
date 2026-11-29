@@ -13,6 +13,7 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const jobMocks = vi.hoisted(() => ({ listJobs: vi.fn(), getJob: vi.fn() }));
@@ -105,13 +106,20 @@ describe("Provider 默认值", () => {
 });
 
 describe("AddMenu 只在收到信号时挂标记", () => {
+  // `AddMenu` 里挂着 `<AssistantToolsDrawer>`，而抽屉用了 `useNavigate()`。
+  // 真实应用里投投卡片是 app 树内的一次 portal，Router 上下文一直在；这里直接
+  // `render(<AddMenu />)` 没有 Router，会在渲染期抛
+  // "useNavigate() may be used only in the context of a <Router> component"。
+  // 补一层 `MemoryRouter` 只是把测试环境对齐生产，与"要不要给浮层挂豁免类"无关。
   it("Provider 内：面板带 tt-popup-exempt，两个 Select 的下拉也带", async () => {
     render(
-      <AntdApp>
-        <TouTouPopupExemptionProvider>
-          <AddMenu {...menuProps()} />
-        </TouTouPopupExemptionProvider>
-      </AntdApp>,
+      <MemoryRouter>
+        <AntdApp>
+          <TouTouPopupExemptionProvider>
+            <AddMenu {...menuProps()} />
+          </TouTouPopupExemptionProvider>
+        </AntdApp>
+      </MemoryRouter>,
     );
     const panel = await openPanel();
     expect(panel.className).toContain(TOU_TOU_POPUP_EXEMPT_CLASS);
@@ -131,9 +139,11 @@ describe("AddMenu 只在收到信号时挂标记", () => {
 
   it("没有 Provider（页面形态）：面板与下拉都不带标记", async () => {
     render(
-      <AntdApp>
-        <AddMenu {...menuProps({ compact: false })} />
-      </AntdApp>,
+      <MemoryRouter>
+        <AntdApp>
+          <AddMenu {...menuProps({ compact: false })} />
+        </AntdApp>
+      </MemoryRouter>,
     );
     const panel = await openPanel();
     expect(panel.className).not.toContain(TOU_TOU_POPUP_EXEMPT_CLASS);
