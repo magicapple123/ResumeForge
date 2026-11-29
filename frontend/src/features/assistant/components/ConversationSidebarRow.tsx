@@ -150,7 +150,8 @@ export default function ConversationSidebarRow({
                 key="more"
                 trigger="click"
                 placement="bottomRight"
-                align={{ offset: [0, 6] }}
+                arrow={false}
+                align={{ offset: [0, -1] }}
                 open={menuOpen}
                 onOpenChange={onMenuOpenChange}
                 content={

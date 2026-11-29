@@ -117,6 +117,39 @@
   background: var(--rf-surface-alt);
 }
 
+/* #1 三点按钮按预览稿绝对定位在行尾，不再从标题里扣掉 30px。
+   默认透明且不接指针，hover / 键盘聚焦才出现；行点击与右键菜单不受影响。 */
+.assistant-conversation-row .listy-item-actions {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.assistant-conversation-row:hover .listy-item-actions,
+.assistant-conversation-row:focus-within .listy-item-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 三点出现时让位：时间与完成点淡出，避免两个 30px 控件叠在同一段右侧。 */
+.assistant-conversation-time {
+  transition: opacity 0.1s ease;
+}
+
+.assistant-conversation-row:hover .assistant-conversation-time,
+.assistant-conversation-row:focus-within .assistant-conversation-time {
+  opacity: 0;
+}
+
+.assistant-conversation-row:hover .assistant-row-done-dot,
+.assistant-conversation-row:focus-within .assistant-row-done-dot {
+  display: none;
+}
+
 .assistant-conversation-list .listy-item-actions {
   gap: 0;
 }
