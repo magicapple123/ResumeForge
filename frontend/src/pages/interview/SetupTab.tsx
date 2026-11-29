@@ -137,6 +137,7 @@ export function SetupTab({
       <Form
         form={form}
         layout="vertical"
+        size="small"
         initialValues={{
           // 默认「综合面」而不是「技术面」：技术面只是其中一种类型，
           // 把它当默认会让非技术岗的用户每次都要先改一次。
@@ -332,11 +333,7 @@ export function SetupTab({
                 ) : null}
               </div>
             </Form.Item>
-            <Form.Item
-              label={t("interviewPage.setup.focusLabel")}
-              name="focus"
-              extra={t("interviewPage.setup.focusExtra")}
-            >
+            <Form.Item label={t("interviewPage.setup.focusLabel")} name="focus">
               <Input maxLength={255} placeholder={t("interviewPage.setup.focusPlaceholder")} />
             </Form.Item>
           </div>
@@ -375,12 +372,12 @@ export function SetupTab({
                 </span>
               }
               name="persona"
-              extra={t("interviewPage.setup.personaExtra")}
             >
               <Input.TextArea
                 autoSize={{ minRows: 2, maxRows: 5 }}
                 maxLength={2000}
                 showCount
+                placeholder={t("interviewPage.setup.personaExtra")}
                 disabled={starting}
               />
             </Form.Item>
