@@ -40,7 +40,7 @@ function jobText(refs: AssistantMessageReferences, id: number, index: number): s
   return company ? `${title} · ${company}` : title;
 }
 
-function resumeText(refs: AssistantMessageReferences, id: number, index: int): string {
+function resumeText(refs: AssistantMessageReferences, id: number, index: number): string {
   return (
     refs.resume_titles?.[index] ||
     (index === 0 ? refs.resume_title : undefined) ||
