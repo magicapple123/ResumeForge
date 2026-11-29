@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * 单条历史消息气泡（含右键菜单）。
+ *
+ * 从 `AssistantMessageList.tsx` 拆出（#26）：执行过程并入消息体后那个文件越过
+ * 500 行预算。这里是自洽的"一条消息"单元——气泡渲染 + 消息级菜单 + 保存知识库弹窗，
+ * 与列表容器（分页、压缩边界、多选、流式占位）互不依赖。
+ *
+ * 包一层 `memo` 的**性能理由**（原注释保留）：流式期间每个 delta 都会更新页面级
+ * state（streamingText）并让整棵助手页重渲染；历史气泡的 props（message 对象引用 +
+ * 两个稳定回调 + selected 布尔）在流式期间全部不变，memo 把它们整个挡在渲染之外——
+ * 否则长对话下每次 delta 都要重渲染全部历史气泡（正文解析有内层 useMemo 兜着，但
+ * 工具调用折叠面板、附件、右键菜单这些仍然整树重跑）。右键菜单一并收进 memo 边界：
+ * `actionsFor` 每次渲染都是新数组，留在外面会连累 RowContextMenu 一起重渲染。
+ */
+import { Alert, Button, Tooltip, Typography } from "antd";
+import { memo, useState } from "react";
+import type { AssistantMessage, AssistantReferenceKind } from "../../../types";
+import { formatDateTime } from "../../../utils/format";
+import { RowContextMenu } from "../../../components/common/RowActions";
+import MessageActionsMore from "./MessageActionsMore";
+import MessageCollapse from "./MessageCollapse";
+import MessageEditBox from "./MessageEditBox";
+import MessageProcess from "./MessageProcess";
+import MessageReferences from "./MessageReferences";
+import MessageSkills from "./MessageSkills";
+import MemoryReferenceNote from "./MemoryReferenceNote";
+import MessageRoundStats from "./MessageRoundStats";
+import { useMessageMenuItems } from "./useMessageMenuItems";
+import { useSaveKnowledge } from "./useSaveKnowledge";
+import ProposalResultNote from "./ProposalResultNote";
+import {
+  AssistantMessageContent,
+  MessageAttachments,
+  MessageSources,
+} from "./AssistantMessageContent";
+import { t } from "../../../i18n";
+import { useLocale } from "../../../i18n/i18nContext";
+
+/** 一条消息气泡的全部入参；纯展示 + 回调，不持有数据。 */
+interface BubbleProps {
+  item: AssistantMessage;
+  assistantLabel: string;
+  selected: boolean;
+  /** 只在最后一条助手回答上显示「重新生成」（#13A）。 */
+  showRegenerate: boolean;
+  /** 流式生成中：重新生成按钮 disabled，避免两条流同时写同一会话。 */
+  regenerateDisabled: boolean;
+  onQuote: (message: AssistantMessage) => void;
+  onDeleteMessage: (message: AssistantMessage) => void;
+  onEditMessage?: (message: AssistantMessage, text: string) => void;
+  onRegenerate?: (message: AssistantMessage) => void;
+  /** 右键菜单「批量选择」的动作：进入消息多选模式（页头按钮已收进这里，R8）。 */
+  onEnterSelecting: () => void;
+  /** 点击气泡里的岗位/简历引用片（F36）；缺省不可点。 */
+  onOpenReference?: (kind: AssistantReferenceKind, id: number) => void;
+}
+
+const AssistantMessageBubble = memo(function AssistantMessageBubble({
+  item,
+  assistantLabel,
+  selected,
+  showRegenerate,
+  regenerateDisabled,
+  onQuote,
+  onDeleteMessage,
+  onEditMessage,
+  onRegenerate,
+  onEnterSelecting,
+  onOpenReference,
+}: BubbleProps) {
+  useLocale();
+  const [editing, setEditing] = useState(false);
+  // #29B：保存弹窗与「已存」链接挂在这条气泡上，菜单项只负责调 openModal。
+  const knowledge = useSaveKnowledge(item);
+  // 每条消息的操作只在右键 / 窄档「⋯」里出现（F37）；菜单项一份实现，两处共用。
+  const menuItems = useMessageMenuItems({
+    message: item,
+    showRegenerate: item.role === "assistant" && showRegenerate,
+    regenerateDisabled,
+    onQuote,
+    onDelete: onDeleteMessage,
+    onEdit: onEditMessage && item.role === "user" ? () => setEditing(true) : undefined,
+    editDisabled: regenerateDisabled,
+    onRegenerate,
+    onEnterSelecting,
+    onSaveKnowledge:
+      item.role === "assistant" && item.content.trim() ? knowledge.openModal : undefined,
+  });
+
+  // 末尾操作条只平铺这三项（复制 / 引用 / 重新生成），其余收进「⋯」：
+  // 删除、批量选择这类低频/危险动作不该摆在每条回答下面（#23）。
+  const footerKeys = ["copy", "quote", "regenerate"];
+  const footerItems = menuItems.filter(
+    (entry): entry is Extract<typeof entry, { onClick?: () => void }> =>
+      (entry as { type?: string }).type !== "divider" &&
+      footerKeys.includes(String(entry.key)) &&
+      Boolean((entry as { onClick?: () => void }).onClick),
+  );
+  const moreItems = menuItems.filter((entry) => !footerKeys.includes(String(entry.key)));
+
+  // T01-A：写操作终态的派生回写渲染成一行状态提示，不再是普通助手气泡——
+  // 它不代表模型说话，只代表"那次写入最后怎么样了"。
+  const proposalResult = item.context.proposal_result;
+  if (item.kind === "proposal_result" && proposalResult) {
+    return <ProposalResultNote result={proposalResult} />;
+  }
+
+  return (
+    <RowContextMenu items={menuItems}>
+      <article
+        className={`assistant-message assistant-message--${item.role}${
+          selected ? " assistant-message--selected" : ""
+        }`}
+      >
+        {/* #23：助手回答不再包气泡——只留一行 12px 署名，正文直接铺在页面上；
+            用户消息相反，气泡只包正文，时间落到气泡下方。 */}
+        {item.role === "assistant" ? (
+          <div className="assistant-message-head">
+            <span className="assistant-message-author">{assistantLabel}</span>
+          </div>
+        ) : null}
+        <div className="assistant-message-body">
+          {item.context.quoted ? (
+            <div className="assistant-quoted-block">
+              <span className="assistant-quoted-label">
+                {item.context.quoted.role === "user"
+                  ? t("assistantComposer.quote.user")
+                  : t("assistantComposer.quote.assistant")}
+              </span>
+              <span className="assistant-quoted-text">{item.context.quoted.excerpt}</span>
+            </div>
+          ) : null}
+          {/* F36：本轮引用的岗位/简历（快照标题，可点击跳到岗位/简历详情）。 */}
+          {item.role === "user" ? (
+            <MessageReferences refs={item.context} onOpenReference={onOpenReference} />
+          ) : null}
+          {/* #26 执行过程置顶：思考与工具调用合成一条时间线（整块可收、每步可展开），
+              放在回答之前——先看它做了什么，再看结论。 */}
+          {item.role === "assistant" ? (
+            <MessageProcess
+              calls={item.context.tool_calls ?? []}
+              reasoning={item.context.reasoning}
+              reasoningTruncated={item.context.reasoning_truncated}
+            />
+          ) : null}
+          {/* #13B 长回答折叠：只对助手消息生效，折叠不影响复制（复制取完整正文）。 */}
+          {editing && onEditMessage ? (
+            <MessageEditBox
+              initialText={item.content}
+              onSubmit={(text) => onEditMessage(item, text)}
+              onCancel={() => setEditing(false)}
+            />
+          ) : (
+            <MessageCollapse enabled={item.role === "assistant"} content={item.content}>
+              <AssistantMessageContent content={item.content} sourceMap={item.context.source_map} />
+            </MessageCollapse>
+          )}
+          <MessageAttachments attachments={item.attachments} />
+          <MessageSources sources={item.context.sources ?? []} />
+          {/* T24 可追溯：这条**用户消息**发送时用了哪些技能（消息级，只记名字）。
+            F36：与「本轮引用」同款 chip；前缀写「使用」——技能只作用于这一条消息。 */}
+          {item.role === "user" ? <MessageSkills skills={item.context.skills ?? []} /> : null}
+          {/* T23：这一轮注入过哪些记忆（一行小字，可展开快照）。 */}
+          {item.role === "assistant" ? (
+            <MemoryReferenceNote memories={item.context.memories} />
+          ) : null}
+          {item.status === "error" && item.error ? (
+            <Alert
+              type="error"
+              title={item.error}
+              action={
+                (item.context.tool_calls ?? []).some((call) => call.changed) ? (
+                  <Typography.Text type="secondary">
+                    {t("assistantUi.messageList.retryWriteBlocked")}
+                  </Typography.Text>
+                ) : onRegenerate ? (
+                  <Button
+                    size="small"
+                    disabled={regenerateDisabled}
+                    onClick={() => onRegenerate(item)}
+                  >
+                    {t("assistantUi.messageList.retry")}
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : null}
+          {/* #29B 保存结果：一行「已存：标题」链接，不是操作行。 */}
+          {knowledge.savedLink}
+        </div>
+        {/* 末尾信息条：左侧动作、右侧「本轮用量 + 时间」。 */}
+        <div className="assistant-message-foot">
+          {item.role === "assistant" ? (
+            <div className="assistant-message-foot-actions">
+              {footerItems.map((entry) => (
+                <Tooltip key={entry.key} title={entry.label}>
+                  <Button
+                    type="text"
+                    size="small"
+                    className="assistant-message-foot-btn"
+                    aria-label={entry.label}
+                    icon={entry.icon}
+                    disabled={entry.disabled}
+                    onClick={entry.onClick}
+                  />
+                </Tooltip>
+              ))}
+              <MessageActionsMore items={moreItems} />
+            </div>
+          ) : (
+            <span />
+          )}
+          <div className="assistant-message-foot-meta">
+            {item.role === "assistant" ? (
+              <MessageRoundStats
+                durationMs={item.context.duration_ms}
+                toolCallsCount={item.context.tool_calls_count}
+              />
+            ) : null}
+            <time className="assistant-message-time" dateTime={item.created_at}>
+              {formatDateTime(item.created_at)}
+            </time>
+          </div>
+        </div>
+        {knowledge.modal}
+      </article>
+    </RowContextMenu>
+  );
+});
+
+export default AssistantMessageBubble;

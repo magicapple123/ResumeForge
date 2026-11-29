@@ -1,65 +1,11 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-.assistant-message {
-  width: fit-content;
-  min-width: min(100%, 260px);
-  max-width: min(88%, 820px);
-  margin-bottom: 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--rf-border-subtle);
-  border-radius: 8px;
-  background: var(--rf-surface);
-}
-
-.assistant-message--user {
-  min-width: 0;
-  margin-left: auto;
-  background: var(--rf-surface-alt);
-  border-color: var(--rf-border-strong);
-}
-
 /*
- * 多选模式：勾选框在气泡左侧，整行可点。
+ * 助手消息正文排版：Markdown 子集（段落 / 列表 / 表格 / 代码）、附件、来源、流式状态。
  *
- * 用户消息的气泡是 `margin-left: auto` 靠右的，所以整行也要跟着变成 flex 才排得整齐；
- * 勾选框 `align-items: flex-start` 对齐到气泡顶部，消息很高时不用滚到底才能勾。
+ * `#23` 的**行排版**（`article` 外壳、用户气泡、署名、末尾信息行、多选态）已搬到
+ * `assistant-message-shell.css`——那一片是"一行消息长什么样"，这一片是"正文长什么样"。
+ * 两片在 `index.css` 里相邻引入，**顺序不可调换**（这里的选择器依赖外壳先定好盒模型）。
  */
-.assistant-message-pick {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  cursor: pointer;
-}
-
-/* 勾选框自己撑满一行会把气泡挤窄，固定宽度让它只占该占的位置。 */
-.assistant-message-pick > .ant-checkbox-wrapper,
-.assistant-message-pick > .ant-checkbox {
-  flex: 0 0 auto;
-  margin-top: 14px;
-}
-
-.assistant-message-pick .assistant-message {
-  flex: 1 1 auto;
-}
-
-.assistant-message--selected {
-  border-color: var(--rf-info);
-  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12);
-}
-
-/* 多选操作条：**贴着一行消息**，不占一整块版面。
-   此前它是独立的一整条浅蓝卡片，下面还没有任何内容时就先支起一个大框（截图反馈），
-   看上去像页面坏了。改成与消息列表同宽的一行轻量工具条：左边报数、右边动作。 */
-.assistant-select-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 6px 2px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--rf-border-subtle);
-  background: none;
-}
 
 .assistant-message-content {
   margin-top: 6px;
@@ -279,44 +225,6 @@
   -webkit-line-clamp: 2;
 }
 
-/* 「助手做了什么」默认折叠：逐条记录太吵，但折叠标题承接了原设计"改动必须一眼可见"
-   的意图——标题里直接写「改动了 N 项」「N 项失败」。标题永远显示，所以不展开也看得见。 */
-.assistant-tool-calls.ant-collapse {
-  margin-top: 10px;
-  border: 1px solid var(--rf-border-subtle);
-  border-radius: 6px;
-  background: var(--rf-surface-alt);
-}
-
-.assistant-tool-calls .ant-collapse-header {
-  align-items: center !important;
-  padding: 8px 10px !important;
-  color: var(--rf-text-secondary) !important;
-  font-size: 13px;
-}
-
-.assistant-tool-calls .ant-collapse-content {
-  border-top: 1px solid var(--rf-border-subtle) !important;
-  background: var(--rf-surface);
-}
-
-.assistant-tool-calls .ant-collapse-content-box {
-  padding: 10px 12px !important;
-}
-
-.assistant-tool-calls ul {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 18px;
-}
-
-/* 标题里的「改动了 N 项 / N 项失败」：紧跟在计数后面，用颜色区分"改了数据"与"出错了"。 */
-.assistant-tool-calls-flag {
-  margin-left: 2px;
-  font-size: 13px;
-}
-
 .assistant-streaming-status {
   display: inline-flex;
   align-items: center;
@@ -368,22 +276,6 @@
     opacity: 0.3;
     transform: translateY(-2px);
   }
-}
-
-/* 思考过程置顶 + 动效（A2）：思考中标题亮蓝并带脉冲点，思考结束后停（复用 streaming 的
-   同一套脉冲节奏，视觉上"正在想"与"正在答"是一致的手感）。 */
-.assistant-reasoning--active .assistant-reasoning-label {
-  color: var(--rf-info);
-}
-
-.assistant-reasoning-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-left: 6px;
-  border-radius: 50%;
-  background: var(--rf-info);
-  animation: assistant-pulse 1.2s ease-in-out infinite;
 }
 
 .assistant-message-image {

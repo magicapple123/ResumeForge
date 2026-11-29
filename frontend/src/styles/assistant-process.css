@@ -1,0 +1,198 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * #26「执行过程」：思考过程 + 工具调用合成一条时间线。
+ *
+ * 单独成片：assistant-content.css 已超 500 行预算，过程块是自洽的展示单元
+ * （与 assistant-message-actions.css 拆出去的理由一致）。
+ *
+ * 视觉约定：
+ * - 标题行是**状态**（已完成 · N 个步骤 / 进行中），不是普通折叠面板的灰条；
+ * - 步骤行没有边框，靠 30px 行高 + 悬停底色；展开明细才出现一张浅底卡；
+ * - 左侧一条 1px 竖线把"一步接一步"串起来，避免又回到一叠盒子的观感。
+ */
+
+.assistant-process {
+  margin: 2px 0 10px;
+}
+
+.assistant-process-head,
+.assistant-process-step-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rf-text-body);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-process-head:hover,
+.assistant-process-step-head:hover {
+  background: var(--rf-fill-tertiary);
+}
+
+.assistant-process-head:focus-visible,
+.assistant-process-step-head:focus-visible {
+  outline: 2px solid var(--rf-focus-ring);
+  outline-offset: -2px;
+}
+
+.assistant-process-icon {
+  flex: none;
+  color: var(--rf-text-tertiary);
+  font-size: 14px;
+}
+
+.assistant-process-icon.is-done {
+  color: var(--rf-success-text);
+}
+
+.assistant-process-icon.is-active {
+  color: var(--rf-info);
+}
+
+.assistant-process-title {
+  flex: none;
+  font-weight: 500;
+}
+
+/* 计数与标题之间用间隔点，而不是再塞一个字符节点（读屏不会念成"已完成点四"）。 */
+.assistant-process-count {
+  flex: none;
+  color: var(--rf-text-tertiary);
+  font-size: 12.5px;
+}
+
+.assistant-process-count::before {
+  margin-right: 6px;
+  content: "·";
+}
+
+.assistant-process-flag {
+  flex: none;
+  font-size: 12.5px;
+}
+
+.assistant-process-flag.is-warn {
+  color: var(--rf-warning-text);
+}
+
+.assistant-process-flag.is-danger {
+  color: var(--rf-danger);
+}
+
+.assistant-process-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--rf-text-tertiary);
+  font-size: 10px;
+  transition: transform 0.15s ease;
+}
+
+.assistant-process-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-process-chevron {
+    transition: none;
+  }
+}
+
+/* 竖线只画在"步骤区"，不包住整块：标题与正文之间不要多一条导轨。 */
+.assistant-process-body {
+  margin: 2px 0 0 14px;
+  padding-left: 12px;
+  border-left: 1px solid var(--rf-border-subtle);
+}
+
+.assistant-process-step-icon {
+  flex: none;
+  color: var(--rf-success-text);
+  font-size: 13px;
+}
+
+.assistant-process-step-icon.is-danger {
+  color: var(--rf-danger);
+}
+
+.assistant-process-step-verb {
+  flex: none;
+  font-weight: 500;
+}
+
+/* 摘要一行截断：长摘要留给展开后的明细，步骤行只负责"这是哪一步"。 */
+.assistant-process-step-text {
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--rf-text-tertiary);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-process-step-text.is-danger {
+  color: var(--rf-danger);
+}
+
+.assistant-process-step-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--rf-fill-tertiary);
+  color: var(--rf-text-tertiary);
+  font-size: 11.5px;
+  line-height: 18px;
+}
+
+.assistant-process-step-tag.is-warn {
+  background: var(--rf-warning-bg);
+  color: var(--rf-warning-text);
+}
+
+/* 明细卡：比页面底色亮一档，与"展开后多出来的一层"对应（暗色主题自动反转）。 */
+.assistant-process-detail {
+  margin: 2px 0 8px 28px;
+  padding: 10px 12px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 8px;
+  background: var(--rf-surface);
+  font-size: 12.5px;
+}
+
+.assistant-process-reasoning {
+  max-height: 320px;
+  overflow-y: auto;
+  color: var(--rf-text-secondary);
+  line-height: 1.7;
+}
+
+.assistant-process-truncated {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.assistant-process-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--rf-info);
+  font-size: 12.5px;
+}
+
+/* 思考进行中的脉冲点：与流式状态同一节奏（assistant-pulse 在 assistant-content.css）。 */
+.assistant-process-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rf-info);
+  animation: assistant-pulse 1.2s ease-in-out infinite;
+}

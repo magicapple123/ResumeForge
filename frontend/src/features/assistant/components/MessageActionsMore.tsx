@@ -6,7 +6,7 @@
  * （由 `useMessageMenuItems` 生成），不另写一套动作列表。宽档由 CSS 隐藏
  * （`.assistant-message-actions-more` 只在 `@media (max-width: 767px)` 显示）。
  */
-import { MoreOutlined } from "@ant-design/icons";
+import { EllipsisOutlined } from "@ant-design/icons";
 import { Button, Dropdown } from "antd";
 import type { RowMenuItem } from "../../../components/common/RowActions";
 import { useRowActionMenu } from "../../../components/common/rowActionMenu";
@@ -29,7 +29,7 @@ export default function MessageActionsMore({ items }: { items: RowMenuItem[] }) 
           type="text"
           size="small"
           aria-label={t("assistantUi.messageActions.more")}
-          icon={<MoreOutlined />}
+          icon={<EllipsisOutlined />}
         />
       </Dropdown>
     </div>

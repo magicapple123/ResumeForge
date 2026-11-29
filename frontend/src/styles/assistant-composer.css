@@ -7,15 +7,39 @@
 
 .assistant-composer {
   display: grid;
-  gap: 12px;
-  padding: 12px;
-  border-top: 1px solid var(--rf-border-subtle);
+  gap: 10px;
+  /* #12 单层卡片：内边距改由卡片统一给，输入框不再自带盒子 */
+  padding: 14px 16px 6px;
   background: var(--rf-surface);
   border: 1px solid var(--rf-border-subtle);
-  border-radius: 20px;
+  border-radius: 16px;
+  /* 常态是一层"几乎看不见"的落影，只是让卡片从页面底色上浮起 1px；
+     聚焦时换成更深、更大扩散的一层（只加重，不出现描边环）。 */
+  --composer-shadow-soft: color-mix(in srgb, var(--rf-scrim) 36%, transparent);
+  --composer-shadow-strong: color-mix(in srgb, var(--rf-scrim) 74%, transparent);
+  box-shadow:
+    0 1px 2px var(--composer-shadow-soft),
+    0 4px 14px color-mix(in srgb, var(--rf-scrim) 30%, transparent);
+  transition:
+    box-shadow 160ms ease,
+    border-color 160ms ease;
   /* 左栏可拖到 380px：`@container` 按输入区**实际宽度**判窄栏（视口媒体查询看不出左栏变窄），
      只读模型 chip 在 < 480px 时隐藏（D22/D.5）。 */
   container-type: inline-size;
+}
+
+/* 只有"光标真的在文本框里"才加重：点工具栏按钮（+ / 权限 / 发送）不会误触发。 */
+.assistant-composer:has(textarea:focus) {
+  border-color: var(--rf-border-strong);
+  box-shadow:
+    0 2px 5px var(--composer-shadow-strong),
+    0 9px 26px color-mix(in srgb, var(--rf-scrim) 58%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-composer {
+    transition: none;
+  }
 }
 
 /* 关联上下文 chip 行：已选才显示 chip，未选只留「关联」入口。 */
@@ -68,20 +92,31 @@
 }
 
 /*
- * 104px 输入框规则。选择器**直接落在 textarea 上**：当前 antd 6 的 `Input.TextArea`
- * 不再渲染那层历史包装（textarea 的父节点就是 `.assistant-composer`），选择器串上
- * 任何中间层都会整条静默失效——这就是它此前"看起来存在却没效果"的原因。
+ * 输入框只负责文字，边框/底色/圆角都交给卡片。选择器**直接落在 textarea 上**：
+ * 当前 antd 6 的 `Input.TextArea` 不再渲染那层历史包装（textarea 的父节点就是
+ * `.assistant-composer`），选择器串上任何中间层都会整条静默失效。
  *
- * `max-height`/`overflow-y` 必须 `!important`：`autoSize` 把 height/min-height 写成
- * **内联样式**，非 important 的样式表规则压不过它。上下同时锁高，粘贴超长文本时
- * textarea 内部滚动，不再无限撑高布局。
+ * 高度**不再在 CSS 里锁**：`autoSize={{ minRows: 1, maxRows: 8 }}` 用行内样式给出
+ * 1 行初始高、随内容长到 8 行，到顶后由 antd 自己切 `overflow-y: auto`。
+ * 这里若再写 min/max-height !important，会把"弹性"重新钉死成固定高。
  */
 .assistant-composer textarea.ant-input {
-  min-height: 104px !important;
-  max-height: 104px !important;
-  overflow-y: auto !important;
-  padding: 12px 14px;
+  /* #12 单层：输入框只负责文字，边框/底色/圆角都交给卡片 */
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   line-height: 1.7;
+  resize: none;
+}
+
+.assistant-composer textarea.ant-input:hover,
+.assistant-composer textarea.ant-input:focus,
+.assistant-composer textarea.ant-input:focus-within {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .assistant-composer-actions {
@@ -124,6 +159,9 @@
   width: 28px;
   height: 28px;
   padding: 0;
+  /* #12 对齐参考稿：圆形浅底 */
+  background: var(--rf-fill-tertiary);
+  border-radius: 999px;
 }
 
 .composer-add-icon {
@@ -429,18 +467,11 @@
 }
 
 /* ===== 短视口紧凑输入区（#1 的 A3）=====
- * ≤720 高的窗口里，把 textarea 从 104 收到 72、内边距 12→10，省下约 36px 还给消息区。
- * `!important` 是必须的：`autoSize` 会把 height/min-height 写成**行内样式**，
- * 不加就压不动（assistant-composer.css 上文已记录过这个坑）。
- * 与 A2 的 700px 阈值成对：只改其中一个，700–720 区间会重新溢出。
+ * ≤720 高的窗口里只收紧内边距（14/16→10），高度交给 autoSize：初始已是一行，
+ * 再锁 72px 反而会把默认高度撑起来、与"随内容弹性"相反。
  */
 @media (min-width: 1093px) and (max-height: 720px) {
   .assistant-composer {
     padding: 10px;
-  }
-
-  .assistant-composer textarea.ant-input {
-    min-height: 72px !important;
-    max-height: 72px !important;
   }
 }

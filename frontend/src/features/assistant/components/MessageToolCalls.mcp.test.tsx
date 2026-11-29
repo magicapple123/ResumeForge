@@ -31,10 +31,8 @@ function renderCalls(calls: AssistantToolCall[]) {
 }
 
 async function openPanel() {
-  const header = await screen.findByRole("button", {
-    name: new RegExp(t("toolCalls.header", { count: 1 }).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
-  });
-  fireEvent.click(header);
+  // #26：MCP 徽标在步骤标题里，展开过程块即可见。
+  fireEvent.click(await screen.findByTestId("message-process-toggle"));
 }
 
 afterEach(cleanup);

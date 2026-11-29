@@ -80,6 +80,8 @@ interface RowContextMenuProps {
   items: RowMenuItem[];
   children: ReactNode;
   disabled?: boolean;
+  /** 菜单开合回调：宿主用它抑制悬停信息卡等同屏浮层（#14）。 */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** 宿主元素（`<tr>` / `<li>` / `<div>`…）自带的键盘槽位：能直接挂 `tabIndex`，不用包一层。 */
@@ -102,7 +104,12 @@ function isHostElement(
  * `useDropdownContextMenu` 在受控打开时切 trigger 实现（antd 对 contextMenu 恒开
  * alignPoint，键盘打开没有鼠标坐标）。
  */
-export function RowContextMenu({ items, children, disabled = false }: RowContextMenuProps) {
+export function RowContextMenu({
+  items,
+  children,
+  disabled = false,
+  onOpenChange,
+}: RowContextMenuProps) {
   const buildMenu = useRowActionMenu();
   const menu = useDropdownContextMenu();
   if (disabled || items.length === 0) return <>{children}</>;
@@ -127,6 +134,10 @@ export function RowContextMenu({ items, children, disabled = false }: RowContext
   return (
     <Dropdown
       {...menu.dropdownProps}
+      onOpenChange={(open) => {
+        menu.dropdownProps.onOpenChange(open);
+        onOpenChange?.(open);
+      }}
       classNames={{ root: "rf-row-context-menu" }}
       menu={{ items: buildMenu(items), onClick: menu.close }}
       placement="bottomLeft"

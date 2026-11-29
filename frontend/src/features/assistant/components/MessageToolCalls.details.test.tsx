@@ -45,8 +45,9 @@ function renderCalls(calls: AssistantToolCall[]) {
 }
 
 async function expandPanel() {
-  const header = t("toolCalls.header", { count: 1 }).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(header) }));
+  // #26：工具调用并入「执行过程」——先展开过程块，再展开第一步。
+  fireEvent.click(screen.getByTestId("message-process-toggle"));
+  fireEvent.click(screen.getByTestId("message-process-step-0"));
   await screen.findByText(t("assistantUi.toolCalls.args"));
 }
 

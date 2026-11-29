@@ -21,13 +21,16 @@ interface SectionsProps {
   recentExpanded: boolean;
   hiddenRecent: number;
   visibleConversations: AssistantConversationBrief[];
-  renderRow: (conversation: AssistantConversationBrief, allowDoneDot?: boolean) => ReactNode;
+  renderRow: (
+    conversation: AssistantConversationBrief,
+    allowDoneDot?: boolean,
+    surface?: "pinned" | "recent" | "group" | "archive",
+  ) => ReactNode;
   onCreateGroup?: () => void;
   onCreateInGroup?: (name: string) => void;
   onRenameGroup?: (from: string) => void;
   onDissolveGroup?: (group: ConversationGroup) => void;
   onToggleGroup: (name: string) => void;
-  onToggleAllGroups: () => void;
   onToggleRecentExpanded: () => void;
 }
 
@@ -46,7 +49,6 @@ export default function ConversationSidebarSections({
   onRenameGroup,
   onDissolveGroup,
   onToggleGroup,
-  onToggleAllGroups,
   onToggleRecentExpanded,
 }: SectionsProps) {
   useLocale();
@@ -56,7 +58,7 @@ export default function ConversationSidebarSections({
         className="assistant-conversation-list"
         items={visibleConversations}
         rowKey={(conversation) => conversation.id}
-        itemRender={(conversation) => renderRow(conversation, false)}
+        itemRender={(conversation) => renderRow(conversation, false, "archive")}
       />
     );
   }
@@ -72,7 +74,7 @@ export default function ConversationSidebarSections({
             className="assistant-conversation-list"
             items={pinned}
             rowKey={(conversation) => conversation.id}
-            itemRender={(conversation) => renderRow(conversation, true)}
+            itemRender={(conversation) => renderRow(conversation, true, "pinned")}
           />
         </section>
       ) : null}
@@ -84,7 +86,7 @@ export default function ConversationSidebarSections({
           className="assistant-conversation-list"
           items={recent}
           rowKey={(conversation) => conversation.id}
-          itemRender={(conversation) => renderRow(conversation, true)}
+          itemRender={(conversation) => renderRow(conversation, true, "recent")}
         />
         {hiddenRecent > 0 || recentExpanded ? (
           <Button
@@ -104,9 +106,7 @@ export default function ConversationSidebarSections({
           groups={groups}
           collapsed={collapsedNames}
           onToggle={onToggleGroup}
-          allCollapsed={groups.length > 0 && groups.every((group) => collapsedNames.includes(group.name))}
-          onToggleAll={onToggleAllGroups}
-          renderRow={(conversation) => renderRow(conversation, false)}
+          renderRow={(conversation) => renderRow(conversation, true, "group")}
           onCreate={onCreateGroup}
           onCreateInGroup={onCreateInGroup}
           onRename={onRenameGroup}

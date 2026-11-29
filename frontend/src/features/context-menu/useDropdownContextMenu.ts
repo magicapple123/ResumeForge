@@ -39,12 +39,19 @@ export interface DropdownContextMenu {
  * 模块级登记表而不是 Context：调用方（侧栏的行内「⋯」Popover）不在这个 hook 内，
  * 只需要一个"把所有已开的右键菜单关掉"的入口。
  */
-let activeContextMenuClose: (() => void) | null = null;
+const activeContextMenuClosers = new Set<() => void>();
 
+/**
+ * 关掉所有已开的行右键菜单。
+ *
+ * 用 Set 而不是单个槽位：单槽位时后开的菜单会覆盖前一张的注销函数，一旦发生
+ * "两张同时开"（快速右键、行重渲染等），前一张就再也没人关得掉，只能等下次点空白
+ * （2026-11-30 用户截图：置顶与最近两行的菜单叠在一起）。
+ */
 export function closeAllDropdownContextMenus(): void {
-  const close = activeContextMenuClose;
-  activeContextMenuClose = null;
-  close?.();
+  const closers = [...activeContextMenuClosers];
+  activeContextMenuClosers.clear();
+  for (const close of closers) close();
 }
 
 export function useDropdownContextMenu(): DropdownContextMenu {
@@ -77,16 +84,16 @@ export function useDropdownContextMenu(): DropdownContextMenu {
 
   useMenuDismiss(open, close, { closeOnOutsidePointer: true });
 
-  // 打开期间登记自己；任何新菜单打开前先关掉上一张。
+  // 打开期间登记自己；任何新菜单打开前先关掉**所有**已开的。
   useEffect(() => {
     if (!open) return;
     const closeThis = () => {
       setOpen(false);
       setSource("pointer");
     };
-    activeContextMenuClose = closeThis;
+    activeContextMenuClosers.add(closeThis);
     return () => {
-      if (activeContextMenuClose === closeThis) activeContextMenuClose = null;
+      activeContextMenuClosers.delete(closeThis);
     };
   }, [open]);
 
