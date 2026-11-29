@@ -42,6 +42,7 @@ import {
 } from "../../types";
 import type { InterviewMaterialExtract } from "../../types";
 import { decodeResumeRef } from "../../types/resumeRef";
+import { HintLabel } from "../../components/common/HintDetail";
 import { JANE_FACE_SOURCES } from "./janeFaces";
 import { MaterialSourceField } from "./MaterialSourceField";
 import type { SetupForm } from "./useSetupFormState";
@@ -119,14 +120,14 @@ export function SetupTab({
   };
 
   return (
-    <Card size="small" className="settings-card">
+    <Card size="small" className="settings-card interview-setup-card">
       <div className="jane-intro">
         <img
           className="jane-avatar jane-avatar--intro"
           src={JANE_FACE_SOURCES.idle}
           alt={t("interviewPage.avatarAlt")}
         />
-        <div>
+        <div className="interview-setup-head">
           <Typography.Title level={5} style={{ margin: 0 }}>
             {t("interviewPage.setup.title")}
           </Typography.Title>
@@ -167,7 +168,13 @@ export function SetupTab({
           <div className="interview-setup-materials">
             {/* 岗位材料：只从记录选（Q3），岗位由岗位广场按链接导入。 */}
             <Form.Item
-              label={t("interviewPage.setup.jobLabel")}
+              label={
+                <HintLabel
+                  text={t("interviewPage.setup.jobLabel")}
+                  detail={t("interviewPage.setup.scopeHint")}
+                  hintLabel={t("interviewPage.setup.scopeHintAria")}
+                />
+              }
               name="jobId"
               className="interview-material-field"
               rules={[{ required: true, message: t("interviewPage.setup.jobRequired") }]}
@@ -204,7 +211,17 @@ export function SetupTab({
                 （本应用的简历 / 外部简历，见 `useInterviewResumeSelect`）。extra 多一行
                 「当前材料」——外部简历的正文落在文件侧，这行是选完之后唯一常驻的来源说明。 */}
             <Form.Item
-              label={t("interviewPage.setup.resumeLabel")}
+              label={
+                resumeSource === "record" && resumeSelect.hasTextlessExternal ? (
+                  <HintLabel
+                    text={t("interviewPage.setup.resumeLabel")}
+                    detail={t("interviewPage.setup.resumeNoTextHelp")}
+                    hintLabel={t("interviewPage.setup.resumeNoTextAria")}
+                  />
+                ) : (
+                  t("interviewPage.setup.resumeLabel")
+                )
+              }
               name="resumeId"
               className="interview-material-field"
               rules={
@@ -248,13 +265,6 @@ export function SetupTab({
                   <Typography.Text type="secondary" className="interview-resume-current">
                     {currentMaterialText}
                   </Typography.Text>
-                  {/* 禁用项只有悬停才解释"为什么灰"，而扫描件是每次都会撞上的情况：
-                      这里给一条常驻说明（原因 + 去哪里补正文），不让用户自己猜。 */}
-                  {resumeSource === "record" && resumeSelect.hasTextlessExternal && (
-                    <Typography.Text type="secondary" className="interview-resume-note">
-                      {t("interviewPage.setup.resumeNoTextHelp")}
-                    </Typography.Text>
-                  )}
                 </>
               }
             >
@@ -266,11 +276,6 @@ export function SetupTab({
               />
             </Form.Item>
           </div>
-          {/* #41：边界文案对两种来源都成立——不管这一侧是从记录选来的还是导入的文件。
-              放在两列之外独占一行：留在某列 extra 里会让两侧底部不齐，也像只针对简历。 */}
-          <Typography.Text type="secondary" className="interview-setup-hint">
-            {t("interviewPage.setup.scopeHint")}
-          </Typography.Text>
           <div className="interview-setup-fields">
             <Form.Item label={t("interviewPage.setup.typeLabel")} name="interviewType">
               <Select
@@ -289,9 +294,17 @@ export function SetupTab({
               />
             </Form.Item>
             {/* 轮数（问题 05）：两档短文案 + 条件输入框（`noStyle` 与 Segmented 同行，外面那个
-              Form.Item 只提供 label，校验由 submit() 兜）。说明文字已移到网格下方（第 8 条），
-              否则点「指定轮数」时它会折成 3 行把整行撑高。 */}
-            <Form.Item label={t("interviewPage.setup.roundsLabel")}>
+              Form.Item 只提供 label，校验由 submit() 兜）。档位说明收进 label 旁的 ⓘ，
+              不再独占一行把整行撑高。 */}
+            <Form.Item
+              label={
+                <HintLabel
+                  text={t("interviewPage.setup.roundsLabel")}
+                  detail={t("interviewPage.setup.roundsExtra")}
+                  hintLabel={t("interviewPage.setup.roundsHintAria")}
+                />
+              }
+            >
               <div className="interview-setup-rounds">
                 <Form.Item name="roundsMode" noStyle>
                   <Segmented
@@ -327,10 +340,6 @@ export function SetupTab({
               <Input maxLength={255} placeholder={t("interviewPage.setup.focusPlaceholder")} />
             </Form.Item>
           </div>
-          {/* 轮数说明（第 8 条）：字段网格下方全宽一行，点「指定轮数」时只增高输入框那一档。 */}
-          <Typography.Text type="secondary" className="interview-setup-rounds-hint">
-            {t("interviewPage.setup.roundsExtra")}
-          </Typography.Text>
           {/* 风格与人设（问题 06 / 第 2 条）：二者互斥，并排后"填了人设、风格置灰"一眼可读。 */}
           <div className="interview-setup-persona">
             <Form.Item

@@ -36,8 +36,8 @@ describe("面试设定卡布局（第 8 条）", () => {
     expect(body, "样式表里找不到 .interview-setup-stack").not.toBeNull();
     expect(body ?? "").toMatch(/display:\s*flex/);
     expect(body ?? "").toMatch(/flex-direction:\s*column/);
-    // 第 2 条：5 个块叠加时每段 16px 偏松，收成 12px（552 → ≤430 的一笔）。
-    expect(body ?? "").toMatch(/gap:\s*12px/);
+    // #21 紧凑档：块间距收成 8px（配合卡片内边距与标签间距一并收紧）。
+    expect(body ?? "").toMatch(/gap:\s*8px/);
     expect(body ?? "").toMatch(/container-type:\s*inline-size/);
   });
 
@@ -96,10 +96,10 @@ describe("面试设定卡布局（第 8 条）", () => {
     );
   });
 
-  it("旧主栅格规则已删除；提示语与轮数说明都是全宽块", () => {
+  it("旧主栅格规则已删除；独立提示行与轮数说明行都已移除（收进标签旁 ⓘ）", () => {
     expect(interviewCss).not.toMatch(/\.interview-setup-grid\s*\{/);
     expect(interviewCss).not.toMatch(/\.interview-setup-hint\s*\{/);
-    expect(ruleBody(setupCss, ".interview-setup-hint") ?? "").toMatch(/display:\s*block/);
-    expect(ruleBody(setupCss, ".interview-setup-rounds-hint") ?? "").toMatch(/display:\s*block/);
+    expect(ruleBody(setupCss, ".interview-setup-hint")).toBeNull();
+    expect(ruleBody(setupCss, ".interview-setup-rounds-hint")).toBeNull();
   });
 });
