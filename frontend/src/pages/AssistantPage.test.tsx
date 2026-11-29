@@ -184,15 +184,18 @@ describe("助手深链", () => {
     fireEvent.click(screen.getByRole("button", { name: "会话一" }));
     expect(await screen.findByRole("heading", { name: "会话一" })).toBeInTheDocument();
 
-    // 触发一次列表刷新（收藏会重新拉列表）。深链若只靠"依赖列表"来判断，
+    // 触发一次列表刷新（切换置顶会重新拉列表）。深链若只靠"依赖列表"来判断，
     // 这里就会把用户拽回会话二。
+    // 原先这里点的是「收藏对话」：侧栏改版后行菜单只剩「置顶 / 链接 / 重命名 / 分叉 /
+    // 导出 / 存进资料箱 / 分组 / 复制 id / 归档」，收藏入口已不在菜单里（HEAD 上就没有）。
+    // 用例要验的是"刷新之后别把用户拽回去"，用同样会 `reload` 的「置顶对话」等价。
     fireEvent.click(screen.getAllByRole("button", { name: "更多对话操作" })[0]);
     const actionMenu = await waitFor(() => {
       const menu = document.querySelector(".assistant-conversation-actions-menu");
       if (!menu) throw new Error("conversation action menu has not opened");
       return menu;
     });
-    fireEvent.click(within(actionMenu as HTMLElement).getByText("收藏对话"));
+    fireEvent.click(within(actionMenu as HTMLElement).getByText("置顶对话"));
 
     // 先等新列表渲染出来（侧栏标题变了）……
     await waitFor(() => expect(screen.getAllByText("会话二·刷新")[0]).toBeInTheDocument());
