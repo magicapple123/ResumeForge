@@ -23,3 +23,30 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* #17：抽屉顶部 MCP 服务器只读分区。 */
+.assistant-mcp-section {
+  margin-bottom: 16px;
+}
+.assistant-mcp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rf-border);
+}
+.assistant-mcp-row.is-disabled {
+  opacity: 0.55;
+}
+.assistant-mcp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.assistant-mcp-dot.is-enabled {
+  background: var(--rf-success-text);
+}
+.assistant-mcp-dot.is-disabled {
+  background: var(--rf-text-secondary);
+}
