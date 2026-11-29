@@ -299,7 +299,7 @@ function ConversationSidebar({
   };
 
   /** 一行会话（最近区、分组区与归档平铺共用同一份渲染）。 */
-  const renderRow = (conversation: AssistantConversationBrief) => (
+  const renderRow = (conversation: AssistantConversationBrief, allowDoneDot = false) => (
     <div
       onContextMenuCapture={() => {
         // 右键与「⋯」是两套菜单：右键时先收起行内菜单，避免两张卡叠在一起（L-11）。
@@ -335,6 +335,7 @@ function ConversationSidebar({
           onSelect={() =>
             batch.selecting ? batch.toggle(conversation.id) : onSelect(conversation.id)
           }
+          allowDoneDot={allowDoneDot}
         />
       </RowContextMenu>
     </div>

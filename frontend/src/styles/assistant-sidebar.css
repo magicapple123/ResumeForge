@@ -89,6 +89,7 @@
  */
 .assistant-sidebar:not(.assistant-sidebar--floating) .assistant-conversation-list {
   max-height: calc(var(--rf-viewport-h) - 300px);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -144,6 +145,8 @@
 
 .assistant-conversation-title {
   display: block;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   font-size: 13px;
@@ -168,8 +171,23 @@
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 30px), transparent);
 }
 
-/* #2 进行中行：行最右 8 瓣旋转图标；hover 时图标隐藏、让位给「⋯」。 */.assistant-conversation-row {
+/* #2 进行中行：行最右 8 瓣旋转图标；hover 时图标隐藏、让位给「⋯」。 */
+.assistant-conversation-row {
   position: relative;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.assistant-conversation-item {
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.assistant-conversation-line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .assistant-conversation-row.is-running .assistant-conversation-line {
@@ -193,6 +211,20 @@
 .assistant-row-spinner svg {
   display: block;
   animation: assistant-row-spin 1.1s linear infinite;
+}
+
+/* #3 完成态蓝点：置顶/最近区未读完成会话，7px 圆点 + 3px 浅蓝光圈。 */
+.assistant-row-done-dot {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rf-info);
+  box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.12);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 @keyframes assistant-row-spin {
@@ -277,10 +309,18 @@
 /* #7 标题循环滚动：双份并排，溢出才启动；右侧 22px mask 渐隐。 */
 .assistant-title-mq {
   display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.assistant-title-mq-copy {
   white-space: nowrap;
 }
 
 .assistant-title-mq.run {
+  width: max-content;
+  gap: 18px;
   animation: assistant-title-move var(--mqd, 8s) linear infinite;
 }
 

@@ -23,6 +23,7 @@ import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { relativeConversationTime } from "./conversationGroups";
 import { useConversationStreaming } from "../hooks/useConversationStreaming";
+import { clearConversationFinished, useFinishedConversations } from "../hooks/assistantStreamStore";
 
 interface ConversationSidebarRowProps {
   conversation: AssistantConversationBrief;
@@ -43,6 +44,8 @@ interface ConversationSidebarRowProps {
   onFinishEditing: () => void;
   /** 行点击：选择模式下切换勾选，否则打开会话。 */
   onSelect: () => void;
+  /** 置顶/最近区允许显示完成态蓝点；分组区不重复显示。 */
+  allowDoneDot?: boolean;
 }
 
 export default function ConversationSidebarRow({
@@ -59,10 +62,13 @@ export default function ConversationSidebarRow({
   onEditingTitleChange,
   onFinishEditing,
   onSelect,
+  allowDoneDot = false,
 }: ConversationSidebarRowProps) {
   // 本组件用模块级 t()：必须订阅语言变化。
   useLocale();
   const streaming = useConversationStreaming(conversation.id);
+  const finishedIds = useFinishedConversations();
+  const done = finishedIds.has(conversation.id);
 
   // #7 标题循环滚动：只有单份标题宽于容器才启动；时长 (w+36)/38 秒；离开标题即停。
   const titleContainerRef = useRef<HTMLSpanElement | null>(null);
@@ -141,6 +147,7 @@ export default function ConversationSidebarRow({
                 key="more"
                 trigger="click"
                 placement="bottomRight"
+                align={{ offset: [0, 6] }}
                 open={menuOpen}
                 onOpenChange={onMenuOpenChange}
                 content={
@@ -217,6 +224,7 @@ export default function ConversationSidebarRow({
           placement="right"
           mouseEnterDelay={0.32}
           overlayClassName="assistant-conversation-info-popover"
+          open={menuOpen ? false : undefined}
         >
           <div className="assistant-conversation-item">
             <div className="assistant-conversation-line">
@@ -228,7 +236,10 @@ export default function ConversationSidebarRow({
                   type="button"
                   className="assistant-conversation-button"
                   aria-label={conversation.title}
-                  onClick={onSelect}
+                  onClick={() => {
+                    clearConversationFinished(conversation.id);
+                    onSelect();
+                  }}
                 >
                   <span
                     className={`assistant-title-mq${marqueeRun ? " run" : ""}`}
@@ -238,9 +249,11 @@ export default function ConversationSidebarRow({
                     <span className="assistant-title-mq-copy" ref={titleCopyRef}>
                       {conversation.title}
                     </span>
-                    <span className="assistant-title-mq-copy" aria-hidden="true">
-                      {conversation.title}
-                    </span>
+                    {marqueeRun ? (
+                      <span className="assistant-title-mq-copy" aria-hidden="true">
+                        {conversation.title}
+                      </span>
+                    ) : null}
                   </span>
                 </button>
               </span>
@@ -275,6 +288,13 @@ export default function ConversationSidebarRow({
                     <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".12" transform="rotate(315 8 8)" />
                   </svg>
                 </span>
+              ) : null}
+              {allowDoneDot && done && conversation.id !== activeId ? (
+                <span
+                  className="assistant-row-done-dot"
+                  title={t("assistantUi.sidebar.row.done")}
+                  aria-label={t("assistantUi.sidebar.row.done")}
+                />
               ) : null}
             </div>
           </div>
