@@ -27,4 +27,10 @@ export default {
   "assistantTools.mcp.badge": "MCP 工具",
   "assistantTools.mcp.toolAria": "外部 MCP 工具，服务器 {server}",
   "assistantTools.mcpOmitted": "本次有 {count} 个 MCP 工具因预算未下发",
+  "assistantTools.mcpEntry": "MCP 连接器（{count}）",
+  "assistantTools.mcpSection": "MCP 连接器",
+  "assistantTools.mcpManage": "在设置中管理",
+  "assistantTools.mcpTransportHttp": "HTTP",
+  "assistantTools.mcpTransportStdio": "本地命令",
+  "assistantTools.mcpToolCount": "可用工具 {count} 个",
 } as const;

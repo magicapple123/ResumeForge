@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listAssistantTools } from "../../../api/assistant";
+import type { McpServer } from "../../../api/mcp";
+import { listMcpServers } from "../../../api/mcp";
 import { t } from "../../../i18n";
 import AssistantToolsCard from "./AssistantToolsCard";
 import AssistantToolsDrawer from "./AssistantToolsDrawer";
 import AssistantToolsEntryRow from "./AssistantToolsEntryRow";
 
 vi.mock("../../../api/assistant", () => ({ listAssistantTools: vi.fn() }));
+vi.mock("../../../api/mcp", () => ({ listMcpServers: vi.fn() }));
 const inventory = {
   count: 3,
   items: [
@@ -35,18 +39,43 @@ const inventory = {
     },
   ],
 };
-beforeEach(() => vi.mocked(listAssistantTools).mockResolvedValue(inventory));
+beforeEach(() => {
+  vi.mocked(listAssistantTools).mockResolvedValue(inventory);
+  vi.mocked(listMcpServers).mockResolvedValue({ servers: [] });
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
+function serverOf(overrides: Partial<McpServer> = {}): McpServer {
+  return {
+    id: 1,
+    name: "Local DB",
+    transport: "http",
+    url: "http://localhost:8080",
+    command: "",
+    args: [],
+    env_keys: [],
+    enabled: true,
+    read_only: false,
+    command_line: "",
+    tools: [],
+    visible_tool_count: 2,
+    last_ok_at: null,
+    last_error: "",
+    ...overrides,
+  };
+}
+
 describe("assistant tool inventory", () => {
   it("renders server groups including an unknown future group and expands parameters", async () => {
     render(
-      <AntdApp>
-        <AssistantToolsDrawer open onClose={vi.fn()} />
-      </AntdApp>,
+      <MemoryRouter>
+        <AntdApp>
+          <AssistantToolsDrawer open onClose={vi.fn()} />
+        </AntdApp>
+      </MemoryRouter>,
     );
     await screen.findByText("shared_read");
     expect(document.querySelectorAll("[data-tool-name]")).toHaveLength(3);
@@ -60,9 +89,11 @@ describe("assistant tool inventory", () => {
 
   it("combines name or description search with the writable filter using AND", async () => {
     render(
-      <AntdApp>
-        <AssistantToolsDrawer open onClose={vi.fn()} />
-      </AntdApp>,
+      <MemoryRouter>
+        <AntdApp>
+          <AssistantToolsDrawer open onClose={vi.fn()} />
+        </AntdApp>
+      </MemoryRouter>,
     );
     await screen.findByText("shared_read");
     fireEvent.change(screen.getByRole("textbox", { name: t("assistantTools.search") }), {
@@ -78,9 +109,11 @@ describe("assistant tool inventory", () => {
 
   it("uses the server count in settings and opens the same inventory drawer", async () => {
     render(
-      <AntdApp>
-        <AssistantToolsCard />
-      </AntdApp>,
+      <MemoryRouter>
+        <AntdApp>
+          <AssistantToolsCard />
+        </AntdApp>
+      </MemoryRouter>,
     );
     expect(await screen.findByTestId("assistant-tools-summary")).toHaveTextContent(
       t("assistantTools.summary", { count: 3 }),
@@ -93,9 +126,11 @@ describe("assistant tool inventory", () => {
   it("shows an actionable load error and retries the endpoint", async () => {
     vi.mocked(listAssistantTools).mockRejectedValueOnce(new Error("network fixture"));
     render(
-      <AntdApp>
-        <AssistantToolsDrawer open onClose={vi.fn()} />
-      </AntdApp>,
+      <MemoryRouter>
+        <AntdApp>
+          <AssistantToolsDrawer open onClose={vi.fn()} />
+        </AntdApp>
+      </MemoryRouter>,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("network fixture");
     fireEvent.click(screen.getByRole("button", { name: t("assistantTools.retry") }));
@@ -103,8 +138,60 @@ describe("assistant tool inventory", () => {
     await waitFor(() => expect(listAssistantTools).toHaveBeenCalledTimes(2));
   });
 
-  it("keeps the composer entry keyboard accessible", () => {
-    const open = vi.fn();
+  it("renders MCP servers with transport, tool count and disabled styling", async () => {
+    vi.mocked(listMcpServers).mockResolvedValue({
+      servers: [
+        serverOf(),
+        serverOf({
+          id: 2,
+          name: "Files",
+          transport: "stdio",
+          enabled: false,
+          visible_tool_count: 1,
+        }),
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <AntdApp>
+          <AssistantToolsDrawer open onClose={vi.fn()} />
+        </AntdApp>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Local DB");
+    expect(screen.getByText(t("assistantTools.mcpTransportHttp"))).toBeInTheDocument();
+    expect(screen.getByText(t("assistantTools.mcpTransportStdio"))).toBeInTheDocument();
+    expect(
+      screen.getByText(t("assistantTools.mcpToolCount", { count: 2 })),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-mcp-server="Files"]')?.classList.contains("is-disabled"),
+    ).toBe(true);
+  });
+
+  it("footer manage link opens the connections settings panel", async () => {
+    function LocationProbe() {
+      const { pathname, search } = useLocation();
+      return <span data-testid="location-probe">{pathname}{search}</span>;
+    }
+    render(
+      <MemoryRouter initialEntries={["/assistant"]}>
+        <AntdApp>
+          <AssistantToolsDrawer open onClose={vi.fn()} />
+        </AntdApp>
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    await screen.findByText("shared_read");
+    fireEvent.click(screen.getByRole("button", { name: t("assistantTools.mcpManage") }));
+    await waitFor(() =>
+      expect(screen.getByTestId("location-probe")).toHaveTextContent(
+        "/settings?tab=connections",
+      ),
+    );
+  });
+
+  it("keeps the composer entry keyboard accessible", () => {    const open = vi.fn();
     render(
       <AntdApp>
         <AssistantToolsEntryRow onOpen={open} />

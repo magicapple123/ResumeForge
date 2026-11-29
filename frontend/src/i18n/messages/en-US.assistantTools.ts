@@ -29,4 +29,10 @@ export default {
   "assistantTools.mcp.badge": "MCP tool",
   "assistantTools.mcp.toolAria": "External MCP tool, server {server}",
   "assistantTools.mcpOmitted": "{count} MCP tools withheld by schema budget",
+  "assistantTools.mcpEntry": "MCP connectors ({count})",
+  "assistantTools.mcpSection": "MCP connectors",
+  "assistantTools.mcpManage": "Manage in settings",
+  "assistantTools.mcpTransportHttp": "HTTP",
+  "assistantTools.mcpTransportStdio": "Local command",
+  "assistantTools.mcpToolCount": "{count} tools available",
 } as const;
