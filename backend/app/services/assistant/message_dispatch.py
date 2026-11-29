@@ -32,6 +32,7 @@ from ..llm.usage_tasks import (
     DEFAULT_AUDIT_LANGUAGE,
     set_ambient_scope,
 )
+from ..model_context_windows import configured_model_window
 from ..settings_service import resolve_assistant_relaxed_mode
 from ..ui_locale import get_ui_locale
 from ..user_files import save_from_data_url
@@ -203,15 +204,20 @@ def prepare_message_dispatch(
     # 仍在准备阶段写一次（本函数也可能被同步调用方使用）；路由会在事件循环上按同一份
     # 值再写一次——worker 线程里的写入不会传播回去，见 MessageDispatch.audit_scope。
     set_ambient_scope(**audit_scope)
-    context_blocks, context_metadata = load_local_context(db, payload, relaxed=relaxed_mode)
+    config = load_llm_config(db)
+    if not config.base_url or not config.model:
+        raise MessageDispatchError(400, "尚未配置大模型 API")
+    context_blocks, context_metadata = load_local_context(
+        db,
+        payload,
+        relaxed=relaxed_mode,
+        context_window=configured_model_window(config).tokens,
+    )
     # T24：技能只作用于本条消息。提示词随消息落进 context，避免"下一轮还在悄悄生效"。
     skill_prompt, skill_refs = resolve_message_skills(db, payload)
     if skill_prompt:
         context_metadata["skill_prompt"] = skill_prompt
         context_metadata["skills"] = skill_refs
-    config = load_llm_config(db)
-    if not config.base_url or not config.model:
-        raise MessageDispatchError(400, "尚未配置大模型 API")
 
     history = history_snapshot(db, conversation_id)
     had_messages = bool(history)
