@@ -11,8 +11,7 @@ from app.models.assistant import ChatConversation, ChatMessage
 from app.models.profile import utcnow
 from app.services.assistant import memory
 from app.services.assistant.assistant_system_prompt import build_system_prompt_parts
-
-MEMORY_HEADER = "【关于用户的长期记忆】"
+from assistant_memory_support import MEMORY_BLOCK_HEADER
 
 
 def _conversation(db_session, *, memory_off: bool = False) -> ChatConversation:
@@ -46,11 +45,11 @@ def test_injection_switch_off_removes_memory_block(db_session):
     conversation = _conversation(db_session)
     memory.create_memory(db_session, kind="city", value="杭州")
     _user_message(db_session, conversation, "我只看杭州的机会")
-    assert MEMORY_HEADER in _base_prompt(db_session, conversation.id)
+    assert MEMORY_BLOCK_HEADER in _base_prompt(db_session, conversation.id)
 
     memory.set_memory_injection(db_session, False)
     assert memory.render_memory_block(db_session, conversation.id) == ""
-    assert MEMORY_HEADER not in _base_prompt(db_session, conversation.id)
+    assert MEMORY_BLOCK_HEADER not in _base_prompt(db_session, conversation.id)
 
 
 def test_injection_defaults_to_true_without_setting_row(db_session):
@@ -67,7 +66,7 @@ def test_injection_defaults_to_true_without_setting_row(db_session):
 
     assert db_session.get(AppSetting, "assistant_memory_inject") is None
     assert memory.memory_injection_enabled(db_session) is True
-    assert MEMORY_HEADER in _base_prompt(db_session, conversation.id)
+    assert MEMORY_BLOCK_HEADER in _base_prompt(db_session, conversation.id)
 
 
 def test_injection_and_conversation_memory_off_are_and_related(db_session):
@@ -83,7 +82,7 @@ def test_injection_and_conversation_memory_off_are_and_related(db_session):
 
         conversation.memory_off = False
         db_session.commit()
-        assert MEMORY_HEADER in memory.render_memory_block(db_session, conversation.id)
+        assert MEMORY_BLOCK_HEADER in memory.render_memory_block(db_session, conversation.id)
 
         memory.set_memory_injection(db_session, False)
         assert memory.render_memory_block(db_session, conversation.id) == ""

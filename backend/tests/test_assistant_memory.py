@@ -29,6 +29,7 @@ from app.services.assistant.memory_extract import (
     run_extraction,
     should_schedule,
 )
+from assistant_memory_support import MEMORY_BLOCK_HEADER
 
 
 def _conversation(db_session, *, title: str = "测试对话") -> ChatConversation:
@@ -180,7 +181,7 @@ def test_render_memory_block_uses_latest_user_message(db_session):
 
     _message(db_session, conversation, "user", "我只看杭州的机会")
     block = memory.render_memory_block(db_session, conversation.id)
-    assert "【关于用户的长期记忆】" in block
+    assert MEMORY_BLOCK_HEADER in block
     assert "杭州" in block
 
     _message(db_session, conversation, "user", "帮我看看这个岗位的 JD")
