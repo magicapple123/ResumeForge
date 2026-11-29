@@ -23,9 +23,11 @@
   background: var(--rf-warning-text);
 }
 .assistant-digest-popover {
-  /* 375 宽实测：气泡锚点 left≈44，`100vw - 32px` 再加 antd 外层的 12px 内边距
-     会把右缘推到 387（document 多 12px 横向滚动）。按"锚点 + 外层内边距 + 4px 余量"留。 */
-  width: min(620px, calc(100vw - 60px));
+  /* 375 宽实测（2026-11-30，Windows/Chromium）：气泡锚点 left=40，antd 外层气泡给内容
+     左右各 12px 内边距，所以**外层总宽 = 这里的 width + 24px**。原先的 `100vw - 60px`
+     外层总宽 339、右缘落在 379，document 多出 4px 横向滚动（375 冒烟红在 /assistant）。
+     按「锚点 40 + 外层 24 + 右侧 8px 余量」=> 内容最大 100vw - 72px。 */
+  width: min(620px, calc(100vw - 72px));
   max-height: 60vh;
   overflow-y: auto;
 }
