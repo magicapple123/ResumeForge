@@ -89,6 +89,13 @@ def _title_of(client, conversation_id: int) -> str:
         # 拒绝口吻 → 放弃
         ("抱歉，我无法从这条消息里提取标题", ""),
         ("Sorry, I cannot summarize this.", ""),
+        # 纯寒暄 / 客套 → 放弃（回退首条消息截断占位）
+        ("寒暄开场", ""),
+        ("闲聊", ""),
+        ("问候", ""),
+        ("打招呼", ""),
+        ("Small talk", ""),
+        ("hello", ""),
         # 空 / 只有标点 → 放弃
         ("", ""),
         ("   ", ""),
@@ -142,6 +149,22 @@ def test_title_failure_keeps_truncated_placeholder(client, monkeypatch):
     assert "done" in kinds
     placeholder = events[0]["conversation_title"]
     assert placeholder.endswith("…")
+    assert _title_of(client, conversation["id"]) == placeholder
+
+
+def test_smalltalk_title_falls_back_to_placeholder(client, monkeypatch):
+    """模型只回了客套寒暄词：不能把它当标题，安静回落到截断占位。"""
+    _configure_llm(client)
+    provider = _install_provider(monkeypatch)
+    provider.chat_reply = "寒暄开场"
+    conversation = _create_conversation(client)
+
+    events = _send(client, conversation["id"], LONG_QUESTION)
+    kinds = [event["type"] for event in events]
+
+    assert "title" not in kinds
+    assert "done" in kinds
+    placeholder = events[0]["conversation_title"]
     assert _title_of(client, conversation["id"]) == placeholder
 
 

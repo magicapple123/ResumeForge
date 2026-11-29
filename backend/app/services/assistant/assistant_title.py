@@ -19,7 +19,7 @@
 
 模型输出不可信，所以 :func:`normalize_title` 做了清洗与拒绝：取首个非空行、去前缀/引号/
 句末标点、压空白、上限 :data:`TITLE_MAX_CHARS`；多行（在自说自话）、空、拒绝口吻
-（「抱歉…」）一律放弃。
+（「抱歉…」）、纯客套寒暄（「寒暄开场」/ Small talk）一律放弃。
 """
 
 from __future__ import annotations
@@ -75,6 +75,24 @@ _REFUSAL_PREFIXES: tuple[str, ...] = (
     "i can't",
     "i cannot",
     "unable to",
+)
+
+#: 纯客套 / 寒暄的模型输出：这种"标题"没有任何信息，放弃后回退首条消息截断占位。
+_SMALLTALK_TITLES: frozenset[str] = frozenset(
+    {
+        "寒暄开场",
+        "闲聊",
+        "问候",
+        "打招呼",
+        "small talk",
+        "greeting",
+        "greetings",
+        "hi",
+        "hello",
+        "hey",
+        "thanks",
+        "thank you",
+    }
 )
 
 
@@ -158,6 +176,8 @@ def normalize_title(raw: str) -> str:
         return ""
     lowered = candidate.lower()
     if any(lowered.startswith(prefix) for prefix in _REFUSAL_PREFIXES):
+        return ""
+    if lowered in _SMALLTALK_TITLES:
         return ""
     # 引号与句末标点可能交替出现（`《标题》。`）：剥一轮再剥一轮，直到稳定。
     previous = ""
