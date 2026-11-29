@@ -94,7 +94,7 @@ describe("ConversationSidebar 批量选择", () => {
 
   /** 右键会话条目，从菜单点「批量选择」（入口已从侧栏按钮收进右键菜单，R8）。 */
   async function enterSelectingViaContextMenu(title: string) {
-    fireEvent.contextMenu(screen.getByText(title));
+    fireEvent.contextMenu(screen.getByRole("button", { name: title }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /批量选择/ }));
   }
 
@@ -102,7 +102,7 @@ describe("ConversationSidebar 批量选择", () => {
     const onBatchDelete = vi.fn();
     renderSidebar(onBatchDelete);
 
-    await screen.findByText("简历修改讨论");
+    await screen.findByRole("button", { name: "简历修改讨论" });
     // R8：侧栏不再有直接的「批量选择」按钮。
     expect(screen.queryByRole("button", { name: /批量选择/ })).not.toBeInTheDocument();
     await enterSelectingViaContextMenu("简历修改讨论");
@@ -145,8 +145,8 @@ describe("ConversationSidebar 批量选择", () => {
     );
     renderSidebar(onBatchDelete, many);
 
-    await screen.findByText("对话 1");
-    fireEvent.contextMenu(screen.getByText("对话 1"));
+    await screen.findByRole("button", { name: "对话 1" });
+    fireEvent.contextMenu(screen.getByRole("button", { name: "对话 1" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /批量选择/ }));
 
     fireEvent.click(await screen.findByRole("checkbox", { name: /全选本页/ }));
@@ -195,7 +195,7 @@ describe("ConversationSidebar 临时对话（L-13）", () => {
       </AntdApp>,
     );
 
-    fireEvent.contextMenu(screen.getByText(MENU_TITLE));
+    fireEvent.contextMenu(screen.getByRole("button", { name: MENU_TITLE }));
     const item = await screen.findByRole("menuitem", {
       name: new RegExp(t("assistantUi.memory.action.memoryOn")),
     });

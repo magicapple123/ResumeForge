@@ -107,12 +107,12 @@ describe("会话侧栏分组（条目 34）", () => {
     renderSidebar();
 
     expect(screen.getByText(t("assistantUi.sidebar.recent"))).toBeInTheDocument();
-    expect(screen.queryByText("older-1")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "older-1" })).not.toBeInTheDocument();
     const viewMore = t("assistantUi.sidebar.viewMore", { count: 5 });
     expect(screen.getByRole("button", { name: viewMore })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: viewMore }));
-    expect(await screen.findByText("older-1")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "older-1" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: t("assistantUi.sidebar.collapse") }),
     ).toBeInTheDocument();
@@ -123,14 +123,14 @@ describe("会话侧栏分组（条目 34）", () => {
 
     const groupToggle = screen.getByText(GROUP_NAME).closest("button")!;
     expect(groupToggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("in-group-old")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "in-group-old" })).not.toBeInTheDocument();
 
     fireEvent.click(groupToggle);
     expect(groupToggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("in-group-old")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "in-group-old" })).toBeInTheDocument();
 
     fireEvent.click(groupToggle);
-    expect(screen.queryByText("in-group-old")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "in-group-old" })).not.toBeInTheDocument();
   });
 
   it("组头 ⋯ 的重命名 / 解散各只触发一次组级回调", async () => {
@@ -172,7 +172,7 @@ describe("会话侧栏分组（条目 34）", () => {
         .some((element) => element.tagName === "TIME"),
     ).toBe(true);
 
-    fireEvent.mouseEnter(screen.getByText("in-group-new"));
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "in-group-new" }));
     expect(
       await screen.findByText(t("assistantUi.sidebar.row.info.messages", { count: 3 })),
     ).toBeInTheDocument();
@@ -326,14 +326,14 @@ describe("会话侧栏分组（条目 34）", () => {
     const groupRegion = within(
       screen.getByRole("region", { name: t("assistantUi.sidebar.groups") }),
     );
-    expect(groupRegion.getByText("group-many-4")).toBeInTheDocument();
-    expect(groupRegion.queryByText("group-many-5")).not.toBeInTheDocument();
+    expect(groupRegion.getByRole("button", { name: "group-many-4" })).toBeInTheDocument();
+    expect(groupRegion.queryByRole("button", { name: "group-many-5" })).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", {
         name: t("assistantUi.sidebar.viewMore", { count: 2 }),
       }),
     );
-    expect(await groupRegion.findByText("group-many-5")).toBeInTheDocument();
-    expect(groupRegion.getByText("group-many-6")).toBeInTheDocument();
+    expect(await groupRegion.findByRole("button", { name: "group-many-5" })).toBeInTheDocument();
+    expect(groupRegion.getByRole("button", { name: "group-many-6" })).toBeInTheDocument();
   });
 });

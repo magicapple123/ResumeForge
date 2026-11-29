@@ -5,6 +5,7 @@ import {
   groupConversations,
   loadCollapsedGroups,
   loadRecentExpanded,
+  pinnedConversations,
   recentConversations,
   relativeConversationTime,
   saveCollapsedGroups,
@@ -85,6 +86,15 @@ describe("recentConversations", () => {
     );
     expect(recentConversations(items, false)).toHaveLength(8);
     expect(recentConversations(items, true)).toHaveLength(11);
+  });
+
+  it("置顶会话不重复出现在最近区", () => {
+    const items = [
+      conversation(1, "2026-11-28T10:00:00Z"),
+      { ...conversation(2, "2026-11-27T10:00:00Z"), pinned: true },
+    ];
+    expect(recentConversations(items, true)).toEqual([items[0]]);
+    expect(pinnedConversations(items)).toEqual([items[1]]);
   });
 });
 

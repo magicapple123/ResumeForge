@@ -4,15 +4,15 @@
  * 只负责一行的外观与行内交互：标题/元信息、重命名输入框、批量选择勾选框、
  * 三点操作菜单。操作清单本身由父组件生成后传入（保持"一处逻辑一份实现"）。
  */
-import { MoreOutlined, PushpinFilled, SaveOutlined, StarFilled } from "@ant-design/icons";
+import { MoreOutlined, PushpinFilled, SaveOutlined } from "@ant-design/icons";
 import { Button, Checkbox, Input, Popconfirm, Popover, Tooltip, Typography } from "antd";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { RowActionItem } from "../../../components/common/RowActions";
 import { ListyItem } from "../../../components/common/ListyItem";
 import type { AssistantConversationBrief } from "../../../types";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { relativeConversationTime } from "./conversationGroups";
-import { ConversationTitle } from "./AssistantMessageContent";
 import { useConversationStreaming } from "../hooks/useConversationStreaming";
 
 interface ConversationSidebarRowProps {
@@ -54,6 +54,32 @@ export default function ConversationSidebarRow({
   // 本组件用模块级 t()：必须订阅语言变化。
   useLocale();
   const streaming = useConversationStreaming(conversation.id);
+
+  // #7 标题循环滚动：只有单份标题宽于容器才启动；时长 (w+36)/38 秒；离开标题即停。
+  const titleContainerRef = useRef<HTMLSpanElement | null>(null);
+  const titleCopyRef = useRef<HTMLSpanElement | null>(null);
+  const [marqueeRun, setMarqueeRun] = useState(false);
+  const [marqueeDuration, setMarqueeDuration] = useState(8);
+
+  useEffect(() => {
+    const container = titleContainerRef.current;
+    const copy = titleCopyRef.current;
+    if (!container || !copy) return;
+    const measure = () => {
+      const overflow = copy.offsetWidth > container.clientWidth;
+      setMarqueeRun(overflow);
+      if (overflow) setMarqueeDuration((copy.offsetWidth + 36) / 38);
+    };
+    measure();
+    const observer =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    observer?.observe(container);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [conversation.title]);
   const info = (
     <div className="assistant-conversation-info">
       <Typography.Text strong>{conversation.title}</Typography.Text>
@@ -84,7 +110,9 @@ export default function ConversationSidebarRow({
   );
   return (
     <ListyItem
-      className={`assistant-conversation-row${conversation.id === activeId ? " is-active" : ""}`}
+      className={`assistant-conversation-row${conversation.id === activeId ? " is-active" : ""}${
+        streaming ? " is-running" : ""
+      }`}
       actions={
         selecting
           ? [
@@ -182,34 +210,62 @@ export default function ConversationSidebarRow({
         >
           <div className="assistant-conversation-item">
             <div className="assistant-conversation-line">
-              <span className="assistant-conversation-title">
-                <ConversationTitle title={conversation.title} onSelect={onSelect} />
+              <span
+                className={`assistant-conversation-title${marqueeRun ? " is-clipped" : ""}`}
+                ref={titleContainerRef}
+              >
+                <button
+                  type="button"
+                  className="assistant-conversation-button"
+                  aria-label={conversation.title}
+                  onClick={onSelect}
+                >
+                  <span
+                    className={`assistant-title-mq${marqueeRun ? " run" : ""}`}
+                    style={{ "--mqd": `${marqueeDuration}s` } as CSSProperties}
+                    onMouseLeave={() => setMarqueeRun(false)}
+                  >
+                    <span className="assistant-title-mq-copy" ref={titleCopyRef}>
+                      {conversation.title}
+                    </span>
+                    <span className="assistant-title-mq-copy" aria-hidden="true">
+                      {conversation.title}
+                    </span>
+                  </span>
+                </button>
               </span>
               <span className="assistant-conversation-meta">
-                {streaming ? (
-                  <span
-                    className="assistant-conversation-streaming-dot"
-                    role="img"
-                    aria-label={t("assistantUi.sidebar.row.info.streaming")}
-                    title={t("assistantUi.sidebar.row.info.streaming")}
-                  />
-                ) : (
-                  <>
-                    {conversation.pinned || conversation.favorite ? (
-                      <span className="assistant-conversation-flags" aria-hidden="true">
-                        {conversation.pinned ? <PushpinFilled /> : null}
-                        {conversation.favorite ? <StarFilled /> : null}
-                      </span>
-                    ) : null}
-                    <time
-                      className="assistant-conversation-time"
-                      dateTime={conversation.updated_at}
-                    >
-                      {relativeConversationTime(conversation.updated_at)}
-                    </time>
-                  </>
-                )}
+                {conversation.pinned ? (
+                  <span className="assistant-conversation-flags" aria-hidden="true">
+                    <PushpinFilled />
+                  </span>
+                ) : null}
+                <time
+                  className="assistant-conversation-time"
+                  dateTime={conversation.updated_at}
+                >
+                  {relativeConversationTime(conversation.updated_at)}
+                </time>
               </span>
+              {streaming ? (
+                <span
+                  className="assistant-row-spinner"
+                  role="img"
+                  aria-label={t("assistantUi.sidebar.row.info.streaming")}
+                  title={t("assistantUi.sidebar.row.info.streaming")}
+                >
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity="1" />
+                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".86" transform="rotate(45 8 8)" />
+                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".72" transform="rotate(90 8 8)" />
+                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".58" transform="rotate(135 8 8)" />
+                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".44" transform="rotate(180 8 8)" />
+                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".32" transform="rotate(225 8 8)" />
+                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".22" transform="rotate(270 8 8)" />
+                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".12" transform="rotate(315 8 8)" />
+                  </svg>
+                </span>
+              ) : null}
             </div>
           </div>
         </Popover>
