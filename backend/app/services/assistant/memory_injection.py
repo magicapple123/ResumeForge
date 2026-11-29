@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ...models.assistant import ChatConversation, ChatMessage
 from ...models.assistant_memory import (
+    MEMORY_KIND_CONSTRAINT,
     MEMORY_KIND_LABELS,
     MEMORY_STATUS_ACTIVE,
     AssistantMemory,
@@ -23,6 +24,23 @@ INJECT_SETTING_KEY = "assistant_memory_inject"
 
 #: 注入上限（#31B）：按当前用户消息相关性取 top 5，不全塞。
 INJECTION_TOP_N = 5
+#: #22 记忆元问题意图词：命中任一词就视为用户在询问记忆本身，全量召回生效记忆。
+MEMORY_QUERY_WORDS = (
+    "记忆",
+    "记得",
+    "我叫什么",
+    "你了解我",
+    "还记得",
+    "忘记",
+    "memory",
+    "remember",
+    "what's my name",
+    "know me",
+)
+#: #22 常驻约束条数上限与累计字数上限；注入总量（约束 + 相关）的最终条数上限。
+CONSTRAINT_MEMORY_LIMIT = 5
+CONSTRAINT_MEMORY_CHARS = 400
+INJECTED_MEMORY_LIMIT = 8
 #: 相关性命中阈值：只命中一个双字滑窗不足以说明相关（「岗位」这类双字可能只是
 #: 记忆值里任意相邻两个字）。两个独立命中、或一个 ≥4 字的命中才算相关。
 MIN_HITS = 2
@@ -63,10 +81,14 @@ def relevant_memories(
     已知限制：不做近义/语义召回（「江浙」召回不了「只看杭州和上海」）。那是 RAG
     的活，规则层只认字面命中。
     """
+    # #22：元问题（"我叫什么"/"remember"…）直接全量召回生效记忆，不走字面命中阈值。
+    folded_query = (message or "").strip().casefold()
+    if any(word in folded_query for word in MEMORY_QUERY_WORDS):
+        return active_memories(db)[: max(1, top)]
     tokens = _tokens(message)
     if not tokens:
         return []
-    folded_message = (message or "").strip().casefold()
+    folded_message = folded_query
     scored: list[tuple[int, AssistantMemory]] = []
     for memory in active_memories(db):
         haystack = f"{memory.key} {memory.value}".strip().casefold()
@@ -86,6 +108,25 @@ def relevant_memories(
         scored.append((len(hits), memory))
     scored.sort(key=lambda row: (-row[0], -row[1].updated_at.timestamp(), -row[1].id))
     return [memory for _score, memory in scored[: max(1, top)]]
+
+
+def constraint_memories(db: Session) -> list[AssistantMemory]:
+    """#22：常驻约束记忆——每轮都随相关记忆一起注入。
+
+    按 ``updated_at`` 倒序，最多 ``CONSTRAINT_MEMORY_LIMIT`` 条，累计 ``value`` 字数不超过
+    ``CONSTRAINT_MEMORY_CHARS``；超长的条目跳过（不截断半截句子），继续收下一条。
+    """
+    selected: list[AssistantMemory] = []
+    total_chars = 0
+    for memory in active_memories(db, kinds=[MEMORY_KIND_CONSTRAINT]):
+        if len(selected) >= CONSTRAINT_MEMORY_LIMIT:
+            break
+        value_len = len(memory.value or "")
+        if total_chars + value_len > CONSTRAINT_MEMORY_CHARS:
+            continue
+        selected.append(memory)
+        total_chars += value_len
+    return selected
 
 
 def latest_user_message(db: Session, conversation_id: int | None) -> ChatMessage | None:
@@ -142,18 +183,38 @@ def injected_memories(db: Session, conversation_id: int | None) -> list[Assistan
     """本轮真正会被注入的记忆——开关判定与相关性挑选的唯一实现。
 
     注入链路（``render_memory_block``）与消息快照（助手消息的 ``context.memories``）
-    都走这里，两处不会出现"注入 5 条、却告诉用户 3 条"的分叉。
+    都走这里，两处不会出现"注入了几条、却告诉用户另一个数"的分叉。
+
+    #22 组合顺序：常驻约束在前，相关记忆在后；按 id 去重，最终总量封顶
+    ``INJECTED_MEMORY_LIMIT`` 条。
     """
     if not memory_injection_enabled(db) or conversation_memory_off(db, conversation_id):
         return []
     message = latest_user_message(db, conversation_id)
     if message is None:
         return []
-    return relevant_memories(db, message.content or "")
+    constraints = constraint_memories(db)
+    related = relevant_memories(db, message.content or "")
+    merged: list[AssistantMemory] = []
+    seen: set[int] = set()
+    for memory in [*constraints, *related]:
+        if memory.id in seen:
+            continue
+        seen.add(memory.id)
+        merged.append(memory)
+    return merged[:INJECTED_MEMORY_LIMIT]
+
+
+#: #22：开关开启且非临时会话、但本轮没有命中任何记忆条目时的固定说明块。
+NO_MEMORY_HINT_BLOCK = (
+    "【关于用户的长期记忆】\n"
+    "本轮没有与当前消息相关的记忆条目。用户询问记忆时，如实说明"
+    "“这次没有检索到相关记忆”，不要猜测注入失败。"
+)
 
 
 def render_memory_block(db: Session, conversation_id: int | None) -> str:
-    """把相关记忆渲染成系统提示里的固定区块；没有相关记忆时返回空串。
+    """把相关记忆渲染成系统提示里的固定区块；没有相关记忆时按开关给说明块或空串。
 
     位置在系统提示的 base 段（求职偏好之后、本地时间之前）：它是"用户说过的事实"，
     不是系统规则，也不是技能规范。
@@ -162,10 +223,12 @@ def render_memory_block(db: Session, conversation_id: int | None) -> str:
     # 任一关闭就返回空串；已保存的记忆一行都不动。
     memories = injected_memories(db, conversation_id)
     if not memories:
+        if memory_injection_enabled(db) and not conversation_memory_off(db, conversation_id):
+            return NO_MEMORY_HINT_BLOCK
         return ""
     lines = [
         "【关于用户的长期记忆】",
-        "以下是用户此前明确表达过的偏好或约束（按与本条消息的相关性挑选，最多 5 条）。",
+        "以下是用户此前明确表达过的偏好或约束（按与本条消息的相关性挑选）。",
         "只在与当前任务相关时参考，不要罗列、不要主动复述；与本轮无关的条目直接忽略。",
     ]
     for memory in memories:
