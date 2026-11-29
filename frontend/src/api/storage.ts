@@ -161,3 +161,58 @@ export function revealCleanupFile(path: string): Promise<{ ok: boolean }> {
     body: JSON.stringify({ path }),
   });
 }
+
+/** #19 细分条目：名称 / 相对路径 / 体积 / 修改时间 / 是否可删 / 备注（cache/profile 等）。 */
+export interface StorageBreakdownItem {
+  name: string;
+  path: string;
+  size: number;
+  mtime: string;
+  deletable: boolean;
+  note: string;
+}
+
+export interface StorageBreakdown {
+  category: string;
+  items: StorageBreakdownItem[];
+}
+
+/** 按分类拉取细分条目（懒加载：展开某一行时才请求）。 */
+export function getStorageBreakdown(category: string): Promise<StorageBreakdown> {
+  return request(`/stats/storage/breakdown?category=${encodeURIComponent(category)}`);
+}
+
+export interface StorageDeleteResult {
+  moved: string[];
+  failed: { path: string; reason: string }[];
+}
+
+/** 批量移入清理区：服务端只移动到 `.cleanup-trash/<时间戳>/`，绝不硬删。 */
+export function deleteStoragePaths(paths: string[]): Promise<StorageDeleteResult> {
+  return request("/stats/storage/delete", {
+    method: "POST",
+    body: JSON.stringify({ paths }),
+  });
+}
+
+export interface PurgeTrashResult {
+  removed: number;
+  freed_bytes: number;
+}
+
+/** 彻底清空清理区（用户在界面上显式发起的释放操作）。 */
+export function purgeStorageTrash(): Promise<PurgeTrashResult> {
+  return request("/stats/storage/purge-trash", { method: "POST" });
+}
+
+export type BrowserCacheKind = "apply" | "webform";
+
+/** 清受控浏览器缓存：运行中后端回 409；只删四个缓存子目录，不碰登录态。 */
+export function clearBrowserCache(
+  kind: BrowserCacheKind,
+): Promise<{ kind: string; cleared: string[] }> {
+  return request("/stats/storage/browser-cache", {
+    method: "POST",
+    body: JSON.stringify({ kind }),
+  });
+}

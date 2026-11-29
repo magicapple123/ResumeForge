@@ -107,6 +107,24 @@ const storageStats = {
   "storageStats.cleanupCategory.backup-trash": "备份回收目录",
   "storageStats.cleanupCategory.auto-backups": "自动备份",
   "storageStats.cleanupCategory.logs": "运行日志",
+
+  // #19 细分条目与新删除链路：行内展开、勾选移入清理区、浏览器清缓存、未分类只读。
+  "storageStats.breakdown.empty": "该分类下还没有条目",
+  "storageStats.breakdown.cacheSegment": "缓存",
+  "storageStats.breakdown.profileSegment": "登录数据",
+  "storageStats.action.clearCache": "清缓存",
+  /** 展开分项条目列表的按钮无障碍名。 */
+  "storageStats.action.expand": "展开分类条目",
+  "storageStats.action.moveToTrash": "移入清理区",
+  "storageStats.action.purgeTrash": "清空清理区",
+  "storageStats.confirm.move.title": "移入清理区？",
+  "storageStats.confirm.move.body":
+    "选中的 {count} 个条目会移到本地清理区，可在清理区找回，不会彻底删除。",
+  "storageStats.confirm.purge.title": "清空清理区？",
+  "storageStats.confirm.purge.body": "清理区里的条目将被彻底删除，无法恢复。",
+  "storageStats.move.done": "已移入清理区 {count} 个",
+  "storageStats.purge.done": "清理区已清空",
+  "storageStats.cache.busy": "请先关闭浏览器",
 } as const;
 
 export default storageStats;

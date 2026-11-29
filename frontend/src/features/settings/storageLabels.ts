@@ -50,3 +50,18 @@ export function storageCategoryLabel(item: { key: string; label: string }): stri
   const key = CLEANUP_CATEGORY_KEYS[item.key];
   return key ? t(key) : item.label;
 }
+
+/** 分项 key → #19 breakdown 分类；没有细分条目的分项返回 null（行不可展开）。 */
+const ITEM_BREAKDOWN_CATEGORIES: Record<string, string> = {
+  backups: "backups",
+  auto_backups: "auto-backups",
+  browser_profile: "apply-browser",
+  webform_browser_profile: "webform-browser",
+  datasets: "datasets",
+  uncategorized: "unclassified",
+};
+
+/** 分项对应的 breakdown 分类；不支持细分的分项返回 null。 */
+export function breakdownCategoryForItem(key: string): string | null {
+  return ITEM_BREAKDOWN_CATEGORIES[key] ?? null;
+}
