@@ -3,6 +3,8 @@
 @import "./styles/base.css";
 @import "./styles/resume.css";
 @import "./styles/assistant-layout.css";
+/* 侧栏样式单独成片：assistant-layout.css 已贴 500 行预算，侧栏改版要有独立增长空间。 */
+@import "./styles/assistant-sidebar.css";
 @import "./styles/assistant-content.css";
 /* #13 消息级操作单独成片：assistant-content.css 已贴 500 行预算。 */
 @import "./styles/assistant-message-actions.css";
