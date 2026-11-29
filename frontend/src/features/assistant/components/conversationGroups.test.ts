@@ -109,6 +109,12 @@ describe("relativeConversationTime", () => {
   it("坏时间返回空串（不显示 Invalid Date）", () => {
     expect(relativeConversationTime("not-a-date", now)).toBe("");
   });
+
+  it("无时区后缀的 UTC 串按 UTC 解释，不会多出 8 小时", () => {
+    // 后端当前序列化就是这种形态（不带 Z / +00:00）。
+    expect(relativeConversationTime("2026-11-28T09:59:40", now)).toBe("刚刚");
+    expect(relativeConversationTime("2026-11-28T07:00:00", now)).toBe("3 小时前");
+  });
 });
 
 describe("侧栏折叠偏好", () => {
