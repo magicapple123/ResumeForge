@@ -21,6 +21,61 @@
   padding: 16px;
 }
 
+/* #21 358px 档：标签与辅助说明都压到 18px 行高，标签下边距从 8px 收到 4px，
+   extra 去掉 30px 最小高度。约束只落在本卡，避免改到设置页其它表单。 */
+.interview-setup-card .ant-form-item-label {
+  padding-bottom: 4px !important;
+  line-height: 18px;
+}
+
+.interview-setup-card .ant-form-item-label > label {
+  height: 18px;
+  font-size: 13px;
+}
+
+.interview-setup-card .ant-form-item-extra {
+  min-height: 0;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 头像在紧凑档里不占一整行：26px 与标题同一行，卡片头从 56px 收到 36px。 */
+.interview-setup-card .jane-intro {
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.interview-setup-card .jane-avatar--intro {
+  width: 26px;
+  height: 26px;
+}
+
+/* 材料来源开关并到 Select 同一行（预览稿的 control 行）：按钮绝对定位在字段右侧，
+   下拉让出 112px。只对带来源开关的简历字段生效，岗位侧宽度不变。 */
+.interview-material-field {
+  position: relative;
+}
+
+.interview-material-field:has(.ant-radio-group) .ant-select {
+  width: calc(100% - 112px);
+}
+
+.interview-material-field .interview-material-source {
+  position: absolute;
+  top: 18px;
+  right: 0;
+  z-index: 2;
+}
+
+/* 岗位出口从 30px 按钮压到一行 18px 文本，和「当前材料」同一节奏。 */
+.interview-job-link-hint {
+  height: 18px;
+  margin-top: 0;
+  padding: 0;
+  line-height: 18px;
+}
+
 /* 标题与问候语同一行 baseline；头像由外层 .jane-intro 容器排列。 */
 .interview-setup-head {
   display: flex;

@@ -386,9 +386,10 @@ describe("面试材料来源的间距契约（样式表原文）", () => {
     expect(ruleBody(".interview-material-warning")).toMatch(/margin-top:\s*4px/);
   });
 
-  it("只在面试设定这一块补 8px（不动全局）", () => {
+  it("只在面试设定这一块补 2px（不动全局）", () => {
     // 作用域必须带自定义类：裸 `.ant-form-item-extra` 会改掉全站表单的节奏。
-    expect(ruleBody(".interview-material-field .ant-form-item-extra")).toMatch(/margin-top:\s*8px/);
+    // #21 紧凑档把材料辅助说明从 8px 收到 2px，与 18px 行高一起把设定卡压到 358 档。
+    expect(ruleBody(".interview-material-field .ant-form-item-extra")).toMatch(/margin-top:\s*2px/);
     expect(css).not.toMatch(/^\.ant-form-item-extra\s*\{/m);
   });
 });
