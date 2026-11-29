@@ -8,6 +8,7 @@
  */
 import type { AssistantConversationBrief, AssistantConversationGroupRow } from "../../../types";
 import { t } from "../../../i18n";
+import { parseServerTime } from "../../../utils/serverTime";
 
 const COLLAPSED_KEY = "assistant.sidebar.groups.collapsed.v1";
 const RECENT_EXPANDED_KEY = "assistant.sidebar.recent.expanded.v1";
@@ -23,8 +24,12 @@ export interface ConversationGroup {
   empty: boolean;
 }
 
+/**
+ * 后端 `updated_at` 是不带时区的 UTC 串：裸 `new Date()` 会按设备时区解释，
+ * 在东八区会凭空多出 8 小时，所以统一走 `parseServerTime`（无偏移量时补 `Z`）。
+ */
 function stamp(value: string): number {
-  const parsed = new Date(value).getTime();
+  const parsed = parseServerTime(value)?.getTime() ?? Number.NaN;
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
