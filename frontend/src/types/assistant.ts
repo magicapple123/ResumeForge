@@ -236,15 +236,18 @@ export interface AssistantQuotedMessage {
  */
 export interface AssistantMessageReferences {
   job_id?: number | null;
+  /** #15 多份关联：按顺序保存的岗位 id 与标题快照。 */
+  job_ids?: number[] | null;
+  job_titles?: string[];
   job_title?: string;
   job_company?: string;
   /**
-   * **只有内部简历**才会填这里（T29）。
-   *
-   * 外部简历的 id 绝不写进 `resume_id`：`resume_record` 与 `external_resume` 的 id 各自
-   * 从 1 开始、会撞号，拿它去开详情会打开别人的记录。外部简历看 `resume_ref` / `resume_kind`。
+   * **只有内部简历**才会填这里（T29）。外部简历的 id 绝不写进 `resume_id`：两张表的 id 会撞号，
+   * 拿它去开详情会打开别人的记录。外部简历看 `resume_ref` / `resume_kind`。
    */
   resume_id?: number | null;
+  resume_refs?: string[] | null;
+  resume_titles?: string[];
   /** 复合引用（`internal:12` / `external:7`）；T29 之后新消息一律带它。 */
   resume_ref?: string;
   /** 复合引用指向哪张表；旧消息没有这个字段（那时只可能是内部简历）。 */
