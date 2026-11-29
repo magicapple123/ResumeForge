@@ -193,8 +193,14 @@ def evaluate_step(db: Session, task: AgentTask, _step: AgentTaskStep) -> StepRes
         if question_id not in known or not quote:
             dropped += 1
             continue
+        raw_score = item.get("score")
+        if raw_score is None:
+            # 没给分数与"给了没法转的数"同归 dropped：旧路径里 int(None) 抛的
+            # TypeError 也正是被下面那个 except 吞掉的分支，行为不变。
+            dropped += 1
+            continue
         try:
-            score = int(item.get("score"))
+            score = int(raw_score)
         except (TypeError, ValueError):
             dropped += 1
             continue

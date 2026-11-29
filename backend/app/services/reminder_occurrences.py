@@ -23,9 +23,10 @@ from __future__ import annotations
 import calendar
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import exists, func, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from ..models.notification import (
@@ -212,7 +213,10 @@ def archive_finished_plans(db: Session) -> int:
         ReminderOccurrence.reminder_id == Reminder.id,
         ReminderOccurrence.status == REMINDER_OCCURRENCE_STATUS_PENDING,
     )
-    result = db.execute(
+    # Core UPDATE 走 ``Session.execute``：SQLAlchemy 的类型标注把它声明成
+    # ``Result``（ORM 查询结果），运行时拿到的其实是 ``CursorResult``——只有它有
+    # ``rowcount``。这里按运行时的真实类型收窄，语义仍是"这一条 UPDATE 影响了几行"。
+    statement = (
         update(Reminder)
         .where(
             Reminder.status == REMINDER_STATUS_ACTIVE,
@@ -223,6 +227,7 @@ def archive_finished_plans(db: Session) -> int:
         .values(status=REMINDER_STATUS_ARCHIVED)
         .execution_options(synchronize_session=False)
     )
+    result = cast(CursorResult[Any], db.execute(statement))
     repaired = int(result.rowcount or 0)
     if repaired:
         logger.info("提醒历史修复：%s 条已结束但仍在启用的计划归档", repaired)

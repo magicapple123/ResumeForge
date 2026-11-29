@@ -248,7 +248,9 @@ def read_quiz_cards(
     db: Session = Depends(get_db),
 ):
     entries = quiz_cards(db, limit=limit)
-    return KnowledgeQuizCardsOut(items=entries)
+    # 服务层给的是 ORM 行；这里按响应契约显式转换（与 response_model 的 from_attributes
+    # 校验是同一份结果，只是让类型从"模型行"变成"出参 DTO"）。
+    return KnowledgeQuizCardsOut(items=[KnowledgeOut.model_validate(entry) for entry in entries])
 
 
 # #29D：按公司筛选的下拉选项（已用过的公司名，字典序）。

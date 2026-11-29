@@ -223,11 +223,13 @@ def load_local_context(
             metadata["job_company"] = first_job.company
 
     # #15：合并多份简历引用与旧单值 resume_ref；空串过滤、去重保序。
-    resume_ref_values = [
-        ref
-        for ref in dict.fromkeys([*(payload.resume_refs or []), (payload.resume_ref or "").strip()])
-        if ref
+    # 先落到声明好的 list[str]：直接对字面量列表调 ``dict.fromkeys`` 时 pyright 解不出
+    # 元素类型（``_T`` 悬空），去重后每项都被推成 ``str | _T``；显式标注才收窄回 str。
+    raw_resume_refs: list[str] = [
+        *(payload.resume_refs or []),
+        (payload.resume_ref or "").strip(),
     ]
+    resume_ref_values: list[str] = [ref for ref in dict.fromkeys(raw_resume_refs) if ref]
     resume_titles: list[str] = []
     resume_ref_snapshot: list[str] = []
     resume_total = len(resume_ref_values) + (1 if payload.resume_id is not None else 0)

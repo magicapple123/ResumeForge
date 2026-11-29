@@ -323,10 +323,14 @@ def probe_server(db: Session, server: McpServer) -> McpProbeResult:
     record_success(db, server)
     db.commit()
     db.refresh(server)
+    # ``serverInfo`` 是对端给的任意 JSON：只有确实是对象时才当对象用，其余（缺失 /
+    # 字符串 / null）一律下成空对象——契约里 ``server_info`` 是不可空的 dict。
+    raw_server_info: object = info.get("serverInfo")
+    server_info: dict[str, Any] = raw_server_info if isinstance(raw_server_info, dict) else {}
     return McpProbeResult(
         server_name=server.name,
         protocol_version=str(info.get("protocolVersion") or ""),
-        server_info=info.get("serverInfo") if isinstance(info.get("serverInfo"), dict) else {},
+        server_info=server_info,
         tools=visible,
         hidden_write_tools=len(tools) - len(visible),
     )
