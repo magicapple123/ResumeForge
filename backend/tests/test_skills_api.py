@@ -220,17 +220,17 @@ def _create(client, payload: dict):
     return client.post("/api/assistant/skills", json=payload)
 
 
-def test_create_rejects_a_prompt_over_4000_chars(client):
-    response = _create(client, {"name": "超长提示词", "prompt": "甲" * 4_001})
+def test_create_rejects_a_prompt_over_12000_chars(client):
+    response = _create(client, {"name": "超长提示词", "prompt": "甲" * 12_001})
 
     assert response.status_code == 422, response.text
 
 
-def test_create_rejects_more_than_ten_knowledge_files(client):
+def test_create_rejects_more_than_thirty_knowledge_files(client):
     payload = {
         "name": "文件太多",
         "prompt": "按我要求做。",
-        "files": [{"path": f"文件{index}.md", "content": "内容"} for index in range(11)],
+        "files": [{"path": f"文件{index}.md", "content": "内容"} for index in range(31)],
     }
 
     assert _create(client, payload).status_code == 422
@@ -264,21 +264,21 @@ def test_update_rejects_total_file_chars_over_60000(client):
     assert "60,000" in response.text
 
 
-def test_import_rejects_a_prompt_longer_than_4000_chars(client):
-    response = _import(client, _md(body="甲" * 4_001), content_type="text/markdown")
+def test_import_rejects_a_prompt_longer_than_12000_chars(client):
+    response = _import(client, _md(body="甲" * 12_001), content_type="text/markdown")
 
     assert response.status_code == 400, response.text
-    assert "4,000" in response.json()["detail"]
+    assert "12,000" in response.json()["detail"]
 
 
-def test_import_rejects_more_than_ten_files(client):
+def test_import_rejects_more_than_thirty_files(client):
     members = {"SKILL.md": FRONTMATTER}
-    members.update({f"文件{index}.md": "内容" for index in range(10)})
+    members.update({f"文件{index}.md": "内容" for index in range(30)})
 
     response = _import(client, _zip_bytes(members))
 
     assert response.status_code == 400, response.text
-    assert "最多包含 10 个文件" in response.json()["detail"]
+    assert "最多包含 30 个文件" in response.json()["detail"]
 
 
 def test_import_rejects_a_total_over_60000_chars(client):

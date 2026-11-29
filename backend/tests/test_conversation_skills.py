@@ -143,9 +143,9 @@ def test_unknown_skill_ids_are_rejected_and_duplicates_are_merged(db_session):
 
 
 def test_budget_reports_demand_and_truncated_ids(db_session):
-    """需求总量 > 上限时前端才能把"X / 12,000 字"标红；被截断的技能 id 要能点到。"""
+    """需求总量 > 上限时前端才能把"X / 24,000 字"标红；被截断的技能 id 要能点到。"""
     long_skills = [
-        upsert_skill(db_session, _parsed(f"超长技能{index}", prompt="甲" * 4_000))
+        upsert_skill(db_session, _parsed(f"超长技能{index}", prompt="甲" * 8_000))
         for index in range(4)
     ]
     conversation = _db_conversation(db_session)
@@ -153,8 +153,8 @@ def test_budget_reports_demand_and_truncated_ids(db_session):
 
     budget = conversation_skill_budget(db_session, conversation.id)
 
-    assert budget["limit_chars"] == 12_000
-    # 4 × 4000 字的提示词 + 表头/包装 > 12,000：需求总量才会超上限，前端据此标红。
+    assert budget["limit_chars"] == 24_000
+    # 4 × 8000 字的提示词 + 表头/包装 > 24,000：需求总量才会超上限，前端据此标红。
     assert budget["used_chars"] > budget["limit_chars"]
     assert budget["loaded_chars"] <= budget["limit_chars"]
     assert set(budget["truncated_skill_ids"]) == {int(skill.id) for skill in long_skills}
@@ -183,7 +183,7 @@ def test_budget_used_equals_loaded_when_nothing_is_truncated(db_session):
 def test_budget_reports_more_demand_than_loaded_when_truncated(db_session):
     """R04：有截断时 ``used_chars``（需求）严格大于 ``loaded_chars``（实载）。"""
     long_skills = [
-        upsert_skill(db_session, _parsed(f"超长技能{index}", prompt="甲" * 4_000))
+        upsert_skill(db_session, _parsed(f"超长技能{index}", prompt="甲" * 8_000))
         for index in range(4)
     ]
     conversation = _db_conversation(db_session)
@@ -197,7 +197,7 @@ def test_budget_reports_more_demand_than_loaded_when_truncated(db_session):
 
 
 def test_budget_is_zero_without_skills(db_session):
-    """空集合仍是「0 个 · 0 / 12,000 字」：固定表头不算用户选的技能需求。"""
+    """空集合仍是「0 个 · 0 / 24,000 字」：固定表头不算用户选的技能需求。"""
     conversation = _db_conversation(db_session)
 
     budget = conversation_skill_budget(db_session, conversation.id)
@@ -211,7 +211,7 @@ def test_budget_reports_per_skill_requested_and_loaded(db_session):
     """R05：每个技能给出「完整块长度 / 实际拼进去的长度」，前端不自己重算。
 
     三类取值都要能造出来：未截断（两者相等）、被截断（实载 < 需求）、整块跳过（实载 0）。
-    默认 12,000 预算下每个技能都拿得到均分额度，永远不会整块跳过，所以这里把上限临时
+    默认 24,000 预算下每个技能都拿得到均分额度，永远不会整块跳过，所以这里把上限临时
     调小——只改这次调用的参数，不动 ``MAX_SKILL_PROMPT_CHARS``。
     """
     short = _create_raw_skill(db_session, "短技能")
@@ -252,7 +252,7 @@ def test_skills_payload_serialises_per_skill_detail(client, db_session):
     detail = payload["budget"]["per_skill"]
     assert [item["skill_id"] for item in detail] == [skill.id]
     assert detail[0]["requested_chars"] > 0
-    # 一个技能远没到 12,000，未截断 → 实载等于需求。
+    # 一个技能远没到 24,000，未截断 → 实载等于需求。
     assert detail[0]["loaded_chars"] == detail[0]["requested_chars"]
     # 既有字段一个都没变（R04/R05 只增不改）。
     assert set(payload["budget"]) == {
@@ -269,7 +269,7 @@ def test_budget_schema_tolerates_a_response_without_per_skill():
     from app.schemas.assistant import ConversationSkillBudgetOut
 
     budget = ConversationSkillBudgetOut(
-        used_chars=193, loaded_chars=193, limit_chars=12_000, truncated_skill_ids=[]
+        used_chars=193, loaded_chars=193, limit_chars=24_000, truncated_skill_ids=[]
     )
 
     assert budget.per_skill == []
@@ -295,7 +295,7 @@ def test_create_conversation_with_skills_writes_them_in_the_same_transaction(cli
     assert payload["skills"] == [
         {"id": skill.id, "name": "面试模拟官", "description": "练面试时使用"}
     ]
-    assert payload["budget"]["limit_chars"] == 12_000
+    assert payload["budget"]["limit_chars"] == 24_000
 
 
 def test_put_replaces_the_whole_set_and_rejects_a_ninth_skill(client, db_session):

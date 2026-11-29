@@ -276,14 +276,24 @@ def test_nested_metadata_does_not_override_the_real_name(tmp_path):
     assert skill.description == "真正的说明"
 
 
-def test_a_pack_deeper_than_two_levels_is_rejected(tmp_path):
+def test_a_pack_deeper_than_four_levels_is_rejected(tmp_path):
     archive = _zip(
         tmp_path / "太深.zip",
-        {"SKILL.md": FRONTMATTER, "references/deep/x.md": "内容"},
+        {"SKILL.md": FRONTMATTER, "references/a/b/c/x.md": "内容"},
     )
 
     with pytest.raises(SkillImportError, match="层级太深"):
         parse_zip_skill(archive)
+
+
+def test_a_pack_within_four_levels_is_accepted(tmp_path):
+    archive = _zip(
+        tmp_path / "四层.zip",
+        {"SKILL.md": FRONTMATTER, "references/deep/x.md": "内容"},
+    )
+
+    skill = parse_zip_skill(archive)
+    assert skill.files == [("references/deep/x.md", "内容")]
 
 
 def test_a_name_that_disagrees_with_the_directory_is_reported(tmp_path):

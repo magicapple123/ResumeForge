@@ -35,10 +35,10 @@ _TOOL_HANDLERS = "app.services.assistant_tools.data_tools.skills"
 # tests/test_skill_limits_guard.py 正则从工具描述里抠数字交叉校验（T14）。
 # 这里刻意写成字面量而不是 import：守卫要在"有人只改了一处常量"时变红，两处同时
 # 由同一常量生成的话，守卫就只能证明"当前产物长这样"，守不住漂移。
-_MAX_SKILL_FILES = 10
+_MAX_SKILL_FILES = 30
 _MAX_SKILL_FILE_CHARS = 20_000
 _MAX_SKILL_TOTAL_CHARS = 60_000
-_MAX_SKILL_PROMPT_CHARS = 4_000
+_MAX_SKILL_PROMPT_CHARS = 12_000
 
 
 # list_skills 两侧共用入参：路由与工具都没有参数。模型不放 docstring（见 candidate_jobs 说明）。

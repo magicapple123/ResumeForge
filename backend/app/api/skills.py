@@ -191,6 +191,9 @@ async def install_skill(payload: AssistantSkillInstallRequest, db: Session = Dep
         if selected is None:
             return _install_out_payload(bundle.label, candidates, None, warnings)
         parsed = await run_in_threadpool(install_candidate, bundle, selected)
+        # GitHub 来源落库的来源名用 ``owner/repo``；tarball 地址尾部是 ``HEAD``，不能当来源名展示。
+        if payload.source == "github" and payload.repo:
+            parsed.source_name = payload.repo.strip()
     except TimeoutError:
         raise HTTPException(
             status_code=504,
