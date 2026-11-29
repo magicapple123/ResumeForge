@@ -8,6 +8,7 @@
 import GlobalFileDrop from "./GlobalFileDrop";
 import GlobalSearch from "./GlobalSearch";
 import GlobalShortcuts from "./GlobalShortcuts";
+import ConversationDoneCard from "../assistant/components/ConversationDoneCard";
 
 export default function GlobalOverlays() {
   return (
@@ -15,6 +16,7 @@ export default function GlobalOverlays() {
       <GlobalFileDrop />
       <GlobalSearch showTrigger={false} />
       <GlobalShortcuts />
+      <ConversationDoneCard />
     </>
   );
 }
