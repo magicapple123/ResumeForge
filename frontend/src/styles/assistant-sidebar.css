@@ -342,7 +342,28 @@
 }
 
 /* #8 悬停信息卡：252px 白底圆角，标题 14/500，四行 12px。 */
+/* 卡自带白底/描边/阴影，弹层外壳的默认内边距与投影会在外面再套一圈深色框。
+   antd 6 的外壳是 .ant-popover-container（不是 .ant-popover-inner）；这里一并去掉。
+   antd-override: 私有信息卡形态，去掉外壳 padding/background/shadow 与箭头。 */
+.assistant-conversation-info-popover.ant-popover .ant-popover-container {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.assistant-conversation-info-popover .ant-popover-inner {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.assistant-conversation-info-popover .ant-popover-arrow {
+  display: none;
+}
+
 .assistant-conversation-info-popover .assistant-hovercard {
+  /* 252px 是含内边距与描边的整卡宽度：不写 border-box 会变成 282px。 */
+  box-sizing: border-box;
   width: 252px;
   background: var(--rf-surface);
   border: 1px solid var(--rf-border);
