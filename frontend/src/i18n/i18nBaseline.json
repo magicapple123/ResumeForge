@@ -1757,7 +1757,7 @@
     }
   },
   "tests": {
-    "total": 1345,
+    "total": 1353,
     "files": {
       "App.shortcuts.test.tsx": 8,
       "App.test.tsx": 11,
@@ -2435,6 +2435,7 @@
       "features/resume/writing/ResumeWritingPanel.test.tsx": 5,
       "features/settings/AgentTaskEventsCard.test.tsx": 0,
       "features/settings/AnnouncementSettingsCard.test.tsx": 0,
+      "features/settings/ArchivedConversationsCard.test.tsx": 8,
       "features/settings/AssistantLimitCard.test.tsx": 0,
       "features/settings/AssistantMemoryCard.test.tsx": 0,
       "features/settings/AssistantOrbCard.test.tsx": 0,
