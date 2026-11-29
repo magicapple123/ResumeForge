@@ -70,9 +70,11 @@ export default function ConversationSidebarRow({
   const finishedIds = useFinishedConversations();
   const done = finishedIds.has(conversation.id);
 
-  // #7 标题循环滚动：只有单份标题宽于容器才启动；时长 (w+36)/38 秒；离开标题即停。
+  // #7 标题循环滚动：常态静止并右侧渐隐；只有悬停且标题真的溢出才启动。
+  // 时长 (w+36)/38 秒；离开标题立即停下，避免静止时被动画裁掉开头几个字。
   const titleContainerRef = useRef<HTMLSpanElement | null>(null);
   const titleCopyRef = useRef<HTMLSpanElement | null>(null);
+  const [overflowing, setOverflowing] = useState(false);
   const [marqueeRun, setMarqueeRun] = useState(false);
   const [marqueeDuration, setMarqueeDuration] = useState(8);
 
@@ -82,8 +84,9 @@ export default function ConversationSidebarRow({
     if (!container || !copy) return;
     const measure = () => {
       const overflow = copy.offsetWidth > container.clientWidth;
-      setMarqueeRun(overflow);
+      setOverflowing(overflow);
       if (overflow) setMarqueeDuration((copy.offsetWidth + 36) / 38);
+      else setMarqueeRun(false);
     };
     measure();
     const observer =
@@ -165,7 +168,13 @@ export default function ConversationSidebarRow({
                             item.onClick?.();
                           }}
                         >
-                          <Button type="text" size="small" danger={item.danger} icon={item.icon}>
+                          <Button
+                            type="text"
+                            size="small"
+                            danger={item.danger}
+                            icon={item.icon}
+                            title={item.label}
+                          >
                             {item.label}
                           </Button>
                         </Popconfirm>
@@ -176,6 +185,7 @@ export default function ConversationSidebarRow({
                           size="small"
                           danger={item.danger}
                           icon={item.icon}
+                          title={item.label}
                           onClick={item.onClick}
                         >
                           {item.label}
@@ -185,7 +195,10 @@ export default function ConversationSidebarRow({
                   </div>
                 }
               >
-                <Tooltip title={t("assistantUi.sidebar.moreTooltip")}>
+                <Tooltip
+                  title={t("assistantUi.sidebar.moreTooltip")}
+                  open={menuOpen ? false : undefined}
+                >
                   <Button
                     type="text"
                     size="small"
@@ -229,8 +242,12 @@ export default function ConversationSidebarRow({
           <div className="assistant-conversation-item">
             <div className="assistant-conversation-line">
               <span
-                className={`assistant-conversation-title${marqueeRun ? " is-clipped" : ""}`}
+                className={`assistant-conversation-title${overflowing ? " is-clipped" : ""}`}
                 ref={titleContainerRef}
+                onMouseEnter={() => {
+                  if (overflowing) setMarqueeRun(true);
+                }}
+                onMouseLeave={() => setMarqueeRun(false)}
               >
                 <button
                   type="button"
@@ -244,7 +261,6 @@ export default function ConversationSidebarRow({
                   <span
                     className={`assistant-title-mq${marqueeRun ? " run" : ""}`}
                     style={{ "--mqd": `${marqueeDuration}s` } as CSSProperties}
-                    onMouseLeave={() => setMarqueeRun(false)}
                   >
                     <span className="assistant-title-mq-copy" ref={titleCopyRef}>
                       {conversation.title}
