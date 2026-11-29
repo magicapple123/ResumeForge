@@ -231,7 +231,9 @@ export default function KnowledgePage() {
           </Typography.Title>
           <Typography.Text type="secondary">{t("knowledgePage.page.subtitle")}</Typography.Text>
         </div>
-        <Space size={8}>
+        {/* 375px 窄窗：4 个 nowrap 按钮的固有宽度 398px > 内容区 333px，`wrap` 让它们
+            折成两行，否则整组以 `min-width: auto` 撑出 main（smoke 375 实测量 49px）。 */}
+        <Space size={8} wrap>
           <Button onClick={() => setOverviewOpen(true)}>
             {t("knowledgePage.action.overview")}
           </Button>

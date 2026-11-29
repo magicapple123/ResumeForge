@@ -387,11 +387,18 @@ export default function AssistantComposer({
             // 初始只要一行，随内容长到 8 行；高度完全由 autoSize 决定，CSS 不再锁死。
             autoSize={{ minRows: 1, maxRows: 8 }}
             placeholder={t("assistantComposer.placeholder.content")}
-            // 面板的三条无障碍接线：展开态、列表 id、当前高亮项（读屏跟着 ↑↓ 走）。
+            // 面板的无障碍接线（ARIA 1.2 combobox 形态）：
+            // `<textarea>` 的隐式 role 是 `textbox`，而 `aria-expanded` 不在 textbox
+            // 支持的状态里（axe `aria-allowed-attr`，2026-11-30 三平台 CI 红）。
+            // 四属性成套构成「可展开的建议列表」——展开态、列表 id、当前高亮项、
+            // 候选来源，只有 `combobox` 角色全部允许，所以把输入框显式声明成 combobox，
+            // 而不是删掉 `aria-expanded` 让读屏失去开合状态。
+            role="combobox"
             aria-expanded={slash.isOpen}
             aria-controls={slash.isOpen ? slash.listId : undefined}
             aria-activedescendant={slash.activeOptionId}
             aria-autocomplete="list"
+            aria-haspopup="listbox"
             onPaste={handlePaste}
             onChange={(event) => {
               onContentChange(event.target.value);
