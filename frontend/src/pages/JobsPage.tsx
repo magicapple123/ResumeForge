@@ -406,7 +406,6 @@ export default function JobsPage() {
         onAskAssistant={(job) => navigate(`/assistant?job_id=${job.id}`)}
         onFavorite={(job) => void toggleFavorite(job)}
         onOpenWebForm={(job) => void openJobWebForm(job)}
-        favoriteLoading={favoriteJobId === detailJob?.id}
         queueLoading={queueJobId === detailJob?.id}
         webFormLoading={webFormJobId === detailJob?.id}
       />

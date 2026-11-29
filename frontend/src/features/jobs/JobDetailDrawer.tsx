@@ -64,7 +64,6 @@ interface Props {
   onAskAssistant: (job: Job) => void;
   onFavorite: (job: Job) => void;
   onOpenWebForm: (job: Job) => void;
-  favoriteLoading?: boolean;
   queueLoading?: boolean;
   webFormLoading?: boolean;
 }
@@ -103,7 +102,6 @@ export default function JobDetailDrawer({
   onAskAssistant,
   onFavorite,
   onOpenWebForm,
-  favoriteLoading = false,
   queueLoading = false,
   webFormLoading = false,
 }: Props) {
@@ -316,8 +314,6 @@ export default function JobDetailDrawer({
                     }
                     className={`job-favorite-button${job.favorite ? " is-favorite" : ""}`}
                     icon={job.favorite ? <StarFilled /> : <StarOutlined />}
-                    loading={favoriteLoading}
-                    disabled={favoriteLoading}
                     onClick={() => onFavorite(job)}
                   />
                 </Tooltip>
