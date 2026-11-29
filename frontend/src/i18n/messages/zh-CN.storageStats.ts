@@ -24,6 +24,8 @@ const storageStats = {
   "storageStats.refresh.aria": "刷新存储占用",
   /** 读取统计失败的兜底文案（后端给了 message 就用后端的）。 */
   "storageStats.loadFailed": "读取存储占用失败",
+  /** 展开分类后正在拉取细分条目。 */
+  "storageStats.loading": "读取中…",
   /** 数据目录总计说明：`{size}` 是体积、`{count}` 是文件数。 */
   "storageStats.summary":
     "数据目录共占用 {size}（{count} 个文件）。这里只显示体积，不会读取或改动任何文件内容；占用大的目录（如投递浏览器的用户目录）属于正常现象。",

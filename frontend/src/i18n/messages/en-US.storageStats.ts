@@ -13,6 +13,7 @@ const storageStats = {
   "storageStats.title": "Storage usage",
   "storageStats.refresh.aria": "Refresh storage usage",
   "storageStats.loadFailed": "Could not read the storage usage",
+  "storageStats.loading": "Loading…",
   "storageStats.summary":
     "The data directory takes up {size} in total ({count} files). Only sizes are shown; no file content is read or changed, and large folders (such as the application browser's user profile) are normal.",
   "storageStats.empty": "No local files have been created yet",
@@ -85,7 +86,8 @@ const storageStats = {
   "storageStats.confirm.move.body":
     "The {count} selected items will be moved to the local cleanup area. They can be restored from there and are not deleted for good.",
   "storageStats.confirm.purge.title": "Empty the cleanup area?",
-  "storageStats.confirm.purge.body": "Items in the cleanup area will be permanently removed and cannot be restored.",
+  "storageStats.confirm.purge.body":
+    "Items in the cleanup area will be permanently removed and cannot be restored.",
   "storageStats.move.done": "Moved {count} items to the cleanup area",
   "storageStats.purge.done": "Cleanup area emptied",
   "storageStats.cache.busy": "Please close the browser first",
