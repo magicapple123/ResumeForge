@@ -63,10 +63,9 @@ describe("assistant context selection (F36)", () => {
   });
 
   it("sets jobs and resume refs as arrays", () => {
-    const { result } = renderHook(
-      () => useAssistantContextSelection(new URLSearchParams("")),
-      { wrapper },
-    );
+    const { result } = renderHook(() => useAssistantContextSelection(new URLSearchParams("")), {
+      wrapper,
+    });
     act(() => result.current.setJobIds([7, 11]));
     act(() => result.current.setResumeRefs(["internal:9", "external:7"]));
     expect(result.current.jobIds).toEqual([7, 11]);
