@@ -41,11 +41,22 @@
 
 .assistant-conversation-actions-menu {
   display: grid;
+  /* #10 菜单统一 212px；长标签（移动到分组…）省略，悬停看 title 全称。 */
+  width: 212px;
   min-width: 132px;
   gap: 2px;
 }
 
 .assistant-conversation-actions-menu .ant-btn {
   justify-content: flex-start;
+  overflow: hidden;
+  width: 100%;
   text-align: left;
+  white-space: nowrap;
+}
+
+.assistant-conversation-actions-menu .ant-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
