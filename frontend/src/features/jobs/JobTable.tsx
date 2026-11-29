@@ -114,7 +114,7 @@ export default function JobTable({
             icon={job.favorite ? <StarFilled /> : <StarOutlined />}
             // 收藏改为乐观更新（#41）：不再转圈，只禁用**这一行**防连点；
             // 其它行的星标保持可点（原来的全表禁用会让翻页外的操作一起卡住）。
-            disabled={batchAction !== null || (favoriteJobId !== null && favoriteJobId !== job.id)}
+            disabled={batchAction !== null || favoriteJobId === job.id}
             onClick={() => onToggleFavorite(job)}
           />
         </Tooltip>

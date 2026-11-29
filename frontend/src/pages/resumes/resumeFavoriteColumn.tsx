@@ -26,7 +26,7 @@ import type { ReactNode } from "react";
 import type { TableColumnType } from "antd";
 import { t } from "../../i18n";
 import type { ResumeBrief } from "../../types";
-import ResumeFavoriteButton from "./ResumeFavoriteButton";
+import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
 import { useFavoritePending } from "./favoritePendingContext";
 import { useSelectionMode } from "./selectionModeContext";
 import "./resumeFavoriteColumnStyles.css";

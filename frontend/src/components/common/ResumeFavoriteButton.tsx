@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 简历收藏星标按钮（CR-33 抽出；#15 再收窄一次 props，2026-11-27）。
+ * 收藏星标按钮（CR-33 抽出；#15 再收窄一次 props，2026-11-27；#20 迁到 common）。
  *
  * 全仓**唯一**的星标实现：平铺表、折叠表组行、折叠表版本行、外部简历表都渲染它。
  * 以前它收一整条 `record`，于是调用方各自决定"传哪条、点了怎么翻"；现在只收
@@ -20,6 +20,8 @@ interface Props {
   loading?: boolean;
   /** 批量选择态：本按钮禁用。 */
   disabled?: boolean;
+  /** 透传给按钮的测试标识（外部简历动作条等需要按 testid 定位）。 */
+  dataTestId?: string;
   onToggle: () => void;
 }
 
@@ -28,6 +30,7 @@ export default function ResumeFavoriteButton({
   busy = false,
   loading = false,
   disabled = false,
+  dataTestId,
   onToggle,
 }: Props) {
   // 模块级 `t()` 不会跟着语言切换重渲染：这里订阅一次 locale（本仓其它卡片同做法）。
@@ -42,6 +45,7 @@ export default function ResumeFavoriteButton({
         aria-busy={busy || undefined}
         loading={loading}
         disabled={disabled || undefined}
+        data-testid={dataTestId}
         icon={
           favorite ? (
             <StarFilled

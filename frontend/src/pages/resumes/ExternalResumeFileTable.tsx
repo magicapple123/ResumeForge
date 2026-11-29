@@ -60,7 +60,7 @@ import { formatDateTime } from "../../utils/format";
 import { buildPrimaryActions, buildRowMenu, jobCell } from "./externalResumeRowActions";
 import { defaultDetailTab } from "./useExternalResumeDetail";
 import { FAVORITE_COLUMN_WIDTH } from "./resumeFavoriteColumn";
-import ResumeFavoriteButton from "./ResumeFavoriteButton";
+import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
 import "./externalResumeFiles.css";
 
 /** 当前排序：字段 + 方向 + "用户是否显式点过列头"。 */

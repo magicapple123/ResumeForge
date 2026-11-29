@@ -31,7 +31,7 @@
  * `attachment`，文件名取上传时的原始名、内容不重编码。**在历史版本里点它导的是那一版**
  * （`revisionId` 由抽屉传下来），所以"看哪一版就能导出哪一版"。
  */
-import { DownloadOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
+import { DownloadOutlined } from "@ant-design/icons";
 import { Button, Input, Modal, Space, Typography } from "antd";
 import { useCallback, useState } from "react";
 import {
@@ -44,6 +44,7 @@ import type { ExternalResumeDetail } from "../../api/externalResumes";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
 import { ExternalResumeJobLink } from "./ExternalResumeJobLink";
 import "./externalResumeActions.css";
 
@@ -156,16 +157,12 @@ export function ExternalResumeDetailActions({
         onAutoOpened={onAutoOpened}
       />
       <Space size={8} wrap>
-        <Button
-          size="small"
-          data-testid="external-favorite-toggle"
-          aria-pressed={favorite}
-          loading={favoriteBusy}
-          icon={favorite ? <StarFilled /> : <StarOutlined />}
-          onClick={toggleFavorite}
-        >
-          {favorite ? t("resumesPage.external.unfavorite") : t("resumesPage.external.favorite")}
-        </Button>
+        <ResumeFavoriteButton
+          favorite={favorite}
+          busy={favoriteBusy}
+          dataTestId="external-favorite-toggle"
+          onToggle={toggleFavorite}
+        />
         <Button size="small" data-testid="external-note-open" onClick={openNote}>
           {note ? t("resumesPage.external.note.edit") : t("resumesPage.external.note.add")}
         </Button>
