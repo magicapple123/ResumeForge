@@ -12,8 +12,21 @@
 .interview-setup-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   container-type: inline-size;
+}
+
+/* 设定卡正文内边距（#21 紧凑档）：共享 settings-card 不动，只收本卡的 body 内边距。 */
+.interview-setup-card .ant-card-body {
+  padding: 16px;
+}
+
+/* 标题与问候语同一行 baseline；头像由外层 .jane-intro 容器排列。 */
+.interview-setup-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 10px;
 }
 
 /* 材料行（问题 7）：两个材料字段单独成组；容器自己是 auto-fit 栅格，
@@ -62,17 +75,6 @@
   }
 }
 
-/* 边界文案（#41）：外层已不是栅格，普通块即可（类名保留作定位锚点）。 */
-.interview-setup-hint {
-  display: block;
-}
-
-/* 轮数说明（第 8 条）：放在字段网格下方全宽一行。留在轮数格子里时，点「指定轮数」
-   会让这段说明在窄列里折成 3 行、把整行撑高。 */
-.interview-setup-rounds-hint {
-  display: block;
-}
-
 /* 轮数（问题 05）：Segmented 与输入框同行——「指定轮数」时输入框在右侧出现。
    窄屏自动换行，不挤压两档短文案；输入框宽度跟随内容（轮数是 1–2 位数）。 */
 .interview-setup-rounds {
@@ -112,7 +114,7 @@
 /* 标签行右侧的辅助说明（「填写后覆盖风格设定」）。不带方位词：窄容器下两列会叠起来，
    「左侧/右侧」那时候就是假话。 */
 .interview-setup-label-hint {
-  margin-inline-start: 6px;
+  margin-inline-start: 4px;
   color: var(--rf-text-secondary);
   font-size: 12px;
   font-weight: 400;

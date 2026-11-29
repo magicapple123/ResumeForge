@@ -109,7 +109,7 @@ function renderSetup(
  * 同样不用中文 `*ByText`——测试里的中文断言也要计入存量。
  */
 async function pickOption(label: string, optionText: string) {
-  fireEvent.mouseDown(screen.getByLabelText(label));
+  fireEvent.mouseDown(rootByLabel(label));
   await waitFor(() =>
     expect(document.querySelectorAll(".ant-select-item-option").length).toBeGreaterThan(0),
   );
@@ -123,11 +123,41 @@ async function pickOption(label: string, optionText: string) {
   fireEvent.click(target);
 }
 
+/** 标签挂 ⓘ 后 `getByLabelText` 关联歧义：从标签文本向上找 Form.Item 取控件根容器（鼠标事件 / 禁用态）。 */
+function rootByLabel(label: string): HTMLElement {
+  const labelNode = screen.getByText(label);
+  const root = labelNode
+    .closest(".ant-form-item")
+    ?.querySelector(".ant-select, .ant-input-number, .ant-input-textarea, .ant-input");
+  if (!root) throw new Error(`找不到标签为「${label}」的控件`);
+  return root as HTMLElement;
+}
+
+/** 控件禁用态：Select 渲染在 div 上（原生无 disabled 属性），按 antd 禁用 class 判断。 */
+function isDisabledByLabel(label: string): boolean {
+  const root = rootByLabel(label);
+  return (
+    root.classList.contains("ant-select-disabled") ||
+    root.classList.contains("ant-input-number-disabled") ||
+    (root as HTMLInputElement).disabled === true
+  );
+}
+
+/** 文本域等原生控件（供 change 事件）。 */
+function nativeByLabel(label: string): HTMLElement {
+  const labelNode = screen.getByText(label);
+  const input = labelNode
+    .closest(".ant-form-item")
+    ?.querySelector("textarea, .ant-select-selection-search-input, .ant-input");
+  if (!input) throw new Error(`找不到标签为「${label}」的输入框`);
+  return input as HTMLElement;
+}
+
 /** 把必填的两项都选好（岗位 7 + 该岗位的简历 1）。 */
 async function pickJobAndResume() {
   await pickOption(t("interviewPage.setup.jobLabel"), "市场运营专员");
   await waitFor(() =>
-    expect(screen.getByLabelText(t("interviewPage.setup.resumeLabel"))).not.toBeDisabled(),
+    expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(false),
   );
   await pickOption(t("interviewPage.setup.resumeLabel"), "本岗位简历");
 }
@@ -179,7 +209,7 @@ describe("SetupTab 关联岗位与关联简历都必选（0066）", () => {
   it("岗位未选时仍可选择简历材料（R28）", () => {
     renderSetup();
 
-    expect(screen.getByLabelText(t("interviewPage.setup.resumeLabel"))).not.toBeDisabled();
+    expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(false);
   });
 
   it("选好岗位后候选变成「该岗位的 + 通用的」简历，提交时两项一起带出", async () => {
@@ -298,7 +328,7 @@ describe("SetupTab 外部简历预填（第 21 条）", () => {
     // 互相取消选中，属性值不可靠。
     expect(await screen.findByText("external-a.txt")).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByLabelText(t("interviewPage.setup.resumeLabel"))).toBeDisabled(),
+      expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(true),
     );
 
     await pickOption(t("interviewPage.setup.jobLabel"), "市场运营专员");
@@ -340,7 +370,7 @@ describe("SetupTab 外部简历预填（第 21 条）", () => {
     // 选好岗位后关联简历下拉可用 —— 这正是"从记录选"这一路。
     await pickOption(t("interviewPage.setup.jobLabel"), "市场运营专员");
     await waitFor(() =>
-      expect(screen.getByLabelText(t("interviewPage.setup.resumeLabel"))).not.toBeDisabled(),
+      expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(false),
     );
   });
 });
@@ -348,31 +378,31 @@ describe("SetupTab 外部简历预填（第 21 条）", () => {
 describe("SetupTab 人设与风格互斥（问题 06）", () => {
   const PERSONA = "Hiring manager who digs into numbers";
 
-  function styleSelect() {
-    return screen.getByLabelText(t("interviewPage.setup.styleLabel"));
+  function styleDisabled() {
+    return isDisabledByLabel(t("interviewPage.setup.styleLabel"));
   }
 
   function personaInput() {
     // 人设标签在右侧多了一条 12px 辅助说明（第 2 条），label 的文本因此变长；
     // 仍按标签前缀定位，不把那条说明写进查询（换文案不该影响定位方式）。
-    return screen.getByLabelText(t("interviewPage.setup.personaLabel"), { exact: false });
+    return nativeByLabel(t("interviewPage.setup.personaLabel"));
   }
 
   it("填了人设：风格下拉禁用并显示原因；清空人设后立刻恢复可用", async () => {
     renderSetup();
 
-    expect(styleSelect()).not.toBeDisabled();
+    expect(styleDisabled()).toBe(false);
     expect(screen.queryByText(t("interviewPage.setup.styleExtraIgnored"))).toBeNull();
 
     fireEvent.change(personaInput(), { target: { value: PERSONA } });
 
-    await waitFor(() => expect(styleSelect()).toBeDisabled());
+    await waitFor(() => expect(styleDisabled()).toBe(true));
     // 只把控件灰掉不够：必须说清"为什么不生效"（否则用户以为坏了）。
     expect(screen.getByText(t("interviewPage.setup.styleExtraIgnored"))).toBeInTheDocument();
 
     fireEvent.change(personaInput(), { target: { value: "" } });
 
-    await waitFor(() => expect(styleSelect()).not.toBeDisabled());
+    await waitFor(() => expect(styleDisabled()).toBe(false));
     expect(screen.queryByText(t("interviewPage.setup.styleExtraIgnored"))).toBeNull();
   });
 
@@ -380,7 +410,7 @@ describe("SetupTab 人设与风格互斥（问题 06）", () => {
     renderSetup();
 
     fireEvent.change(personaInput(), { target: { value: "   " } });
-    expect(styleSelect()).not.toBeDisabled();
+    expect(styleDisabled()).toBe(false);
   });
 
   it("禁用**不清空**：提交时风格仍带原值（后端 interviewer_style 必填）", async () => {
@@ -388,7 +418,7 @@ describe("SetupTab 人设与风格互斥（问题 06）", () => {
 
     await pickJobAndResume();
     fireEvent.change(personaInput(), { target: { value: PERSONA } });
-    await waitFor(() => expect(styleSelect()).toBeDisabled());
+    await waitFor(() => expect(styleDisabled()).toBe(true));
     await submit();
 
     await waitFor(() => expect(onStart).toHaveBeenCalled());
@@ -430,19 +460,20 @@ describe("SetupTab 字段区布局（第 8 条）", () => {
     }
   });
 
-  it("轮数说明在字段网格之外全宽一行，不再作为轮数格子的 extra", () => {
+  it("轮数说明收进标签旁的 ⓘ，不再独占一行 extra", () => {
     renderSetup();
 
-    const hint = document.querySelector(".interview-setup-rounds-hint");
-    expect(hint).not.toBeNull();
-    expect(hint?.textContent).toBe(t("interviewPage.setup.roundsExtra"));
-    // 与字段网格是兄弟节点（紧跟其后），且不在任何 Form.Item 里。
-    expect(document.querySelector(".interview-setup-fields")?.nextElementSibling).toBe(hint);
-    expect(hint?.closest(".ant-form-item")).toBeNull();
+    // 独立说明行已移除：不再在字段网格外占一整行。
+    expect(document.querySelector(".interview-setup-rounds-hint")).toBeNull();
     const roundsItem = screen
       .getByText(t("interviewPage.setup.roundsLabel"))
       .closest(".ant-form-item");
     expect(roundsItem?.querySelector(".ant-form-item-extra")).toBeNull();
+    // ⓘ 按钮挂在标签行，无障碍名是轮数说明。
+    const hintButton = screen.getByRole("button", {
+      name: t("interviewPage.setup.roundsHintAria"),
+    });
+    expect(roundsItem?.contains(hintButton)).toBe(true);
   });
 
   it("DOM 顺序（= Tab 顺序）不变：类型 → 难度 → 轮数 → 考察重点 → 风格 → 人设", () => {

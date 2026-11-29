@@ -88,6 +88,7 @@ const interviewPage = {
   "interviewPage.setup.resumePlaceholderNoJob": "先选关联岗位，再来挑简历",
   "interviewPage.setup.resumeRequired": "请选择关联简历",
   "interviewPage.setup.scopeHint": "面试官只会看到你选定的这两份材料，其它资料不会进入面试。",
+  "interviewPage.setup.scopeHintAria": "岗位材料说明",
   "interviewPage.setup.typeLabel": "面试类型",
   "interviewPage.setup.difficultyLabel": "难度",
   "interviewPage.setup.styleLabel": "面试官风格",
@@ -100,6 +101,7 @@ const interviewPage = {
   "interviewPage.setup.roundsRequired": "轮数需在 3–12 之间",
   "interviewPage.setup.roundsExtra":
     "「自动」由面试官按你的表现决定何时收尾；「指定轮数」由你定 3–12 轮。",
+  "interviewPage.setup.roundsHintAria": "轮数说明",
   "interviewPage.setup.focusLabel": "考察重点（选填）",
   "interviewPage.setup.focusExtra": "例如：用户增长、跨部门协作、成本控制",
   "interviewPage.setup.focusPlaceholder": "留空则按面试类型通用考察",
@@ -191,6 +193,7 @@ const interviewPage = {
   // 同上，但**常驻可见**：禁用项只有悬停才出提示，而"灰的为什么点不了"是每个扫描件都会撞上的问题。
   "interviewPage.setup.resumeNoTextHelp":
     "灰掉的那几份没有正文（多为扫描件）：先在简历中心为它做文本检查或补录正文，就能用于模拟面试。",
+  "interviewPage.setup.resumeNoTextAria": "简历材料说明",
   // 外部简历跨岗位可见：命中当前岗位的项只加「关联此岗位」标签，不过滤（方案 25D）。
   "interviewPage.setup.resumeJobTag": "关联此岗位",
   // 「当前材料」：选完外部简历后下拉是空的（材料走"导入文件"那一侧），必须显式说清现在用的是哪份。

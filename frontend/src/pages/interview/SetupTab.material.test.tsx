@@ -81,9 +81,25 @@ async function upload(file: File) {
   await waitFor(() => expect(interviewMocks.extractInterviewMaterial).toHaveBeenCalled());
 }
 
+/** 按标签文本定位表单项的控件根容器，供鼠标事件使用。 */
+function rootByLabel(label: string): HTMLElement {
+  const labelNode = screen.getByText(label);
+  const root = labelNode
+    .closest(".ant-form-item")
+    ?.querySelector(".ant-select, .ant-input-textarea");
+  if (!root) throw new Error(`找不到标签为「${label}」的控件`);
+  return root as HTMLElement;
+}
+
+/** 控件禁用态：Select 渲染在 div 上（原生无 disabled 属性），按 antd 禁用 class 判断。 */
+function isDisabledByLabel(label: string): boolean {
+  const root = rootByLabel(label);
+  return root.classList.contains("ant-select-disabled");
+}
+
 /** 打开岗位下拉并按文案点选项（材料开关只在右侧，不影响岗位这一侧）。 */
 async function pickJob(title: string) {
-  fireEvent.mouseDown(screen.getByLabelText(t("interviewPage.setup.jobLabel")));
+  fireEvent.mouseDown(rootByLabel(t("interviewPage.setup.jobLabel")));
   await waitFor(() =>
     expect(document.querySelectorAll(".ant-select-item-option").length).toBeGreaterThan(0),
   );
@@ -114,7 +130,7 @@ describe("面试材料来源（Q3：岗位只从记录选）", () => {
   it("默认从记录选：岗位与简历都没有文件入口", () => {
     renderSetup();
 
-    expect(screen.getByLabelText(t("interviewPage.setup.jobLabel"))).not.toBeDisabled();
+    expect(isDisabledByLabel(t("interviewPage.setup.jobLabel"))).toBe(false);
     expect(
       screen.queryByRole("button", {
         name: new RegExp(t("interviewPage.setup.material.pickFile")),

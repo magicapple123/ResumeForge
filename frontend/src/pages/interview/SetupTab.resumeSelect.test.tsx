@@ -86,7 +86,7 @@ function allOptions(): HTMLElement[] {
 
 /** 打开某个 Select，等到目标文案出现（= 这个下拉真的渲染了候选）。 */
 async function openSelect(label: string, text: string): Promise<void> {
-  fireEvent.mouseDown(screen.getByLabelText(label));
+  fireEvent.mouseDown(rootByLabel(label));
   await waitFor(() =>
     expect(allOptions().some((option) => option.textContent?.includes(text))).toBe(true),
   );
@@ -123,12 +123,28 @@ async function pickOption(label: string, text: string) {
 async function pickJob() {
   await pickOption(t("interviewPage.setup.jobLabel"), JOB.title);
   await waitFor(() =>
-    expect(screen.getByLabelText(t("interviewPage.setup.resumeLabel"))).not.toBeDisabled(),
+    expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(false),
   );
 }
 
-function resumeSelect(): HTMLElement {
-  return screen.getByLabelText(t("interviewPage.setup.resumeLabel"));
+/** 按标签文本定位表单项控件根容器，供鼠标事件使用。 */
+function rootByLabel(label: string): HTMLElement {
+  const labelNode = screen.getByText(label);
+  const root = labelNode
+    .closest(".ant-form-item")
+    ?.querySelector(".ant-select, .ant-input-textarea");
+  if (!root) throw new Error(`找不到标签为「${label}」的控件`);
+  return root as HTMLElement;
+}
+
+/** 控件禁用态：Select 渲染在 div 上（原生无 disabled 属性），按 antd 禁用 class 判断。 */
+function isDisabledByLabel(label: string): boolean {
+  const root = rootByLabel(label);
+  return root.classList.contains("ant-select-disabled");
+}
+
+function resumeSelect(): boolean {
+  return isDisabledByLabel(t("interviewPage.setup.resumeLabel"));
 }
 
 function currentMaterial(): string {
@@ -167,9 +183,9 @@ afterEach(() => {
 describe("independent resume selection (R28)", () => {
   it("allows an external resume before choosing a job and retains required job validation", async () => {
     const { onStart } = renderSetup();
-    expect(resumeSelect()).not.toBeDisabled();
+    expect(resumeSelect()).toBe(false);
     await pickOption(t("interviewPage.setup.resumeLabel"), "external-a.pdf");
-    await waitFor(() => expect(resumeSelect()).toBeDisabled());
+    await waitFor(() => expect(resumeSelect()).toBe(true));
     await submit();
     expect(await screen.findByText(t("interviewPage.setup.jobRequired"))).toBeInTheDocument();
     expect(onStart).not.toHaveBeenCalled();
@@ -186,7 +202,7 @@ describe("independent resume selection (R28)", () => {
     ).toHaveLength(1);
     await pickJob();
     await pickOption(t("interviewPage.setup.resumeLabel"), "external-a.pdf");
-    await waitFor(() => expect(resumeSelect()).toBeDisabled());
+    await waitFor(() => expect(resumeSelect()).toBe(true));
     await submit();
     await waitFor(() =>
       expect(onStart).toHaveBeenCalledWith(
@@ -205,7 +221,7 @@ describe("independent resume selection (R28)", () => {
     fireEvent.click(
       screen.getAllByRole("radio", { name: t("interviewPage.setup.material.fromFile") })[0],
     );
-    expect(resumeSelect()).toBeDisabled();
+    expect(resumeSelect()).toBe(true);
   });
 });
 
@@ -240,8 +256,10 @@ describe("简历材料下拉分组（#25）", () => {
     const scan = await optionFor("scan-only.pdf");
     expect(scan.className).toContain("ant-select-item-option-disabled");
     expect(scan.getAttribute("title")).toBe(t("interviewPage.setup.resumeNoText"));
-    // 禁用项之外还有常驻说明：为什么灰 + 去哪里补正文（不只靠悬停）。
-    expect(screen.getByText(t("interviewPage.setup.resumeNoTextHelp"))).toBeInTheDocument();
+    // 禁用项之外，标签旁 ⓘ 里收着同一条说明（不只靠悬停）。
+    expect(
+      screen.getByRole("button", { name: t("interviewPage.setup.resumeNoTextAria") }),
+    ).toBeInTheDocument();
 
     // 点禁用项：什么都不该发生——材料侧不出现文件名，提交仍被必选规则挡住。
     fireEvent.click(scan);
@@ -259,7 +277,7 @@ describe("选中外部简历 = 复用深链那一套（#25）", () => {
     await pickOption(t("interviewPage.setup.resumeLabel"), "external-a.pdf");
 
     // 落地的证据：记录侧下拉被禁用（文件与记录互斥），材料块显示文件名。
-    await waitFor(() => expect(resumeSelect()).toBeDisabled());
+    await waitFor(() => expect(resumeSelect()).toBe(true));
     expect(await screen.findByText("external-a.pdf")).toBeInTheDocument();
     await waitFor(() =>
       expect(currentMaterial()).toBe(
@@ -289,7 +307,7 @@ describe("选中外部简历 = 复用深链那一套（#25）", () => {
     const bySelect = renderSetup();
     await pickJob();
     await pickOption(t("interviewPage.setup.resumeLabel"), "external-a.pdf");
-    await waitFor(() => expect(resumeSelect()).toBeDisabled());
+    await waitFor(() => expect(resumeSelect()).toBe(true));
     await submit();
     await waitFor(() => expect(bySelect.onStart).toHaveBeenCalled());
     const selectValues = bySelect.onStart.mock.calls[0][0] as SetupForm;
@@ -298,7 +316,7 @@ describe("选中外部简历 = 复用深链那一套（#25）", () => {
 
     // 路径 B：从简历中心深链进来。
     const byDeepLink = renderSetup("/interview?externalResumeId=7");
-    await waitFor(() => expect(resumeSelect()).toBeDisabled());
+    await waitFor(() => expect(resumeSelect()).toBe(true));
     // 深链已经把简历侧切到「导入文件」，所以这里**不**等简历下拉变可用（它本来就该是禁用的）。
     await pickOption(t("interviewPage.setup.jobLabel"), JOB.title);
     await submit();
@@ -326,7 +344,7 @@ describe("选中外部简历 = 复用深链那一套（#25）", () => {
       await screen.findByText(t("interviewPage.setup.external.loadFailed")),
     ).toBeInTheDocument();
     // 记录侧仍然可用、仍然必选：用户换一条内部简历就能继续。
-    await waitFor(() => expect(resumeSelect()).not.toBeDisabled());
+    await waitFor(() => expect(resumeSelect()).toBe(false));
     expect(currentMaterial()).toBe(t("interviewPage.setup.currentMaterial.empty"));
   });
 });
