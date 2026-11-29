@@ -184,7 +184,9 @@ def test_render_memory_block_uses_latest_user_message(db_session):
     assert "杭州" in block
 
     _message(db_session, conversation, "user", "帮我看看这个岗位的 JD")
-    assert memory.render_memory_block(db_session, conversation.id) == ""
+    # #22：无命中且开关开启时返回固定说明块，而不是空串。
+    hint_block = memory.render_memory_block(db_session, conversation.id)
+    assert "这次没有检索到相关记忆" in hint_block
 
 
 def test_api_create_list_edit_delete_and_never_use(client):
