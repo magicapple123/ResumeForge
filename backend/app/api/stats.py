@@ -182,6 +182,55 @@ def cleanup_reveal(body: dict | None = None) -> dict:
     return {"ok": True}
 
 
+@router.get("/storage/breakdown")
+def storage_breakdown(category: str = Query(..., description="存储分类")) -> dict:
+    """#19 按分类列出可细分条目：只回传名称/相对路径/体积/时间/是否可删，不读内容。"""
+    from ..services.storage_stats import storage_breakdown
+
+    try:
+        return storage_breakdown(category)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/storage/delete")
+def storage_delete(body: dict | None = None) -> dict:
+    """#19 批量移入清理区：白名单根下的相对路径，校验通过后移动到 ``.cleanup-trash``，绝不硬删。"""
+    from ..services import cleanup
+
+    payload = body if isinstance(body, dict) else {}
+    raw_paths = payload.get("paths")
+    if not isinstance(raw_paths, list) or any(not isinstance(item, str) for item in raw_paths):
+        raise HTTPException(status_code=400, detail="paths 必须是字符串数组")
+    try:
+        return cleanup.delete_paths(raw_paths)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/storage/purge-trash")
+def storage_purge_trash() -> dict:
+    """#19 彻底清空 ``.cleanup-trash``（用户显式发起的释放操作）。"""
+    from ..services import cleanup
+
+    return cleanup.purge_trash()
+
+
+@router.post("/storage/browser-cache")
+def storage_browser_cache(body: dict | None = None, db: Session = Depends(get_db)) -> dict:
+    """#19 清受控浏览器缓存：运行中先回 409；只删四个缓存子目录，不碰登录态。"""
+    from ..services import cleanup
+
+    payload = body if isinstance(body, dict) else {}
+    kind = payload.get("kind")
+    try:
+        return cleanup.clear_browser_cache(str(kind), db)
+    except cleanup.BrowserRunningError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("", response_model=Stats)
 def get_stats(db: Session = Depends(get_db)):
     """首页统计（数量概览 / 最近动态 / 接下来做什么）；实现在 ``services.stats``。"""

@@ -39,12 +39,26 @@ from pathlib import Path
 from typing import Any
 
 from ..config import DATA_DIR
+from .cleanup_paths import TRASH_DIRNAME, delete_paths, purge_trash
 from .data_backup.auto_backup import AUTO_BACKUP_DIRNAME
 from .data_backup.paths import BACKUP_TRASH_DIRNAME
-from .storage_stats import BACKUPS_DIRNAME
+from .storage_breakdown import browser_cache_targets
+from .storage_stats import (
+    APPLY_PROFILE_DIR_NAME,
+    BACKUPS_DIRNAME,
+    WEBFORM_PROFILE_DIR_NAME,
+    reset_storage_cache,
+)
 
-TRASH_DIRNAME = ".cleanup-trash"
 DEFAULT_RETENTION_DAYS = 30
+
+# 浏览器缓存清理的两端：投递 / 网申。
+BROWSER_CACHE_KINDS: tuple[str, ...] = ("apply", "webform")
+
+
+class BrowserRunningError(Exception):
+    """浏览器还在运行：缓存文件被占用，先让用户关掉再清。"""
+
 
 # 手动/迁移备份的保留份数：最近这几份永不入选，哪怕它们已经很旧。
 KEEP_RECENT_BACKUPS = 3
@@ -306,13 +320,70 @@ def run_cleanup(
     }
 
 
+def _browser_running(kind: str, db: Any) -> bool:
+    """探测对应浏览器是否在运行。
+
+    判据复用管理器的调试端口探测（句柄重启即失效，不能当判据）；探测本身出错时
+    按"未运行"放行，避免一次状态查询抖动把清缓存堵死。测试可 monkeypatch 本函数。
+    """
+    if db is None:
+        return False
+    try:
+        if kind == "apply":
+            # 同包相对导入（`.apply`），不是 `..apply`：`app.webform` / `app.apply` 都不存在，
+            # 写错时异常会被下面的 catch 吞掉，于是"浏览器在跑"永远被报成"未运行"，
+            # 409 形同虚设、还会在运行中删缓存（2026-11-29 实机发现）。
+            from .apply._site_browser import get_browser_manager
+        else:
+            from .webform.browser import get_browser_manager
+        return bool(get_browser_manager(db).is_running())
+    except Exception:  # noqa: BLE001 - 探测失败不阻断清理，记录后按未运行处理
+        return False
+
+
+def clear_browser_cache(kind: str, db: Any = None) -> dict[str, Any]:
+    """#19 清掉受控浏览器的四个缓存子目录；运行中先挡 409，绝不碰登录态。"""
+    if kind not in BROWSER_CACHE_KINDS:
+        raise ValueError(f"未知的浏览器类型：{kind}；可选值：{'、'.join(BROWSER_CACHE_KINDS)}")
+    if _browser_running(kind, db):
+        raise BrowserRunningError("请先关闭浏览器")
+    root = _data_root()
+    cleared: list[str] = []
+    if kind == "apply":
+        base = root / APPLY_PROFILE_DIR_NAME
+        browsers = (
+            [
+                child
+                for child in sorted(base.iterdir(), key=lambda item: item.name)
+                if child.is_dir() and not child.is_symlink()
+            ]
+            if base.is_dir()
+            else []
+        )
+        for browser_dir in browsers:
+            for cache in browser_cache_targets(browser_dir):
+                shutil.rmtree(cache, ignore_errors=True)
+                cleared.append(cache.name)
+    else:
+        for cache in browser_cache_targets(root / WEBFORM_PROFILE_DIR_NAME):
+            shutil.rmtree(cache, ignore_errors=True)
+            cleared.append(cache.name)
+    reset_storage_cache()
+    return {"kind": kind, "cleared": cleared}
+
+
 __all__ = [
+    "BROWSER_CACHE_KINDS",
+    "BrowserRunningError",
     "CATEGORIES",
     "CATEGORY_KEYS",
     "DEFAULT_RETENTION_DAYS",
     "KEEP_RECENT_BACKUPS",
     "TRASH_DIRNAME",
+    "clear_browser_cache",
+    "delete_paths",
     "plan_cleanup",
+    "purge_trash",
     "resolve_categories",
     "run_cleanup",
 ]

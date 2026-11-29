@@ -265,6 +265,17 @@ def _database_entry(db_path: Path) -> dict[str, Any]:
     }
 
 
+# 细分条目清单（按分类列名称 / 路径 / 体积 / 时间 / 是否可删）已下沉到
+# :mod:`services.storage_breakdown`；这里再导出既有名字，既有调用点不用改 import。
+from .storage_breakdown import (  # noqa: E402  再导出保持既有模块表面
+    APPLY_PROFILE_DIR_NAME,
+    BREAKDOWN_CATEGORIES,
+    BROWSER_CACHE_DIRS,
+    WEBFORM_PROFILE_DIR_NAME,
+    storage_breakdown,
+)
+
+
 def reset_storage_cache() -> None:
     """立即失效统计缓存（测试与"用户刚做完大动作想立刻看数字"的入口可用）。"""
     _CACHE.clear()
@@ -326,14 +337,19 @@ def storage_overview(bind: Engine | None = None, *, now: float | None = None) ->
 
 __all__ = [
     "AUTO_BACKUP_DIRNAME",
+    "APPLY_PROFILE_DIR_NAME",
     "BACKUPS_DIRNAME",
     "BACKUP_TRASH_DIRNAME",
+    "BREAKDOWN_CATEGORIES",
+    "BROWSER_CACHE_DIRS",
     "SCOPE_APPLICATION",
     "SCOPE_BACKUP",
     "SCOPE_DATASET",
     "SCOPE_SHARED",
     "SCOPE_UNCLASSIFIED",
     "USER_FILES_DIRNAME",
+    "WEBFORM_PROFILE_DIR_NAME",
     "reset_storage_cache",
+    "storage_breakdown",
     "storage_overview",
 ]
