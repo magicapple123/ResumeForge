@@ -22,7 +22,8 @@ function readCss(...segments: string[]): string {
 
 const designTokensRaw = readCss("theme", "design-tokens.css");
 const jobsRaw = readCss("styles", "jobs.css");
-const assistantLayoutRaw = readCss("styles", "assistant-layout.css");
+// 侧栏整段（含会话旗标）已拆到 assistant-sidebar.css；flags 规则按分片读。
+const assistantSidebarRaw = readCss("styles", "assistant-sidebar.css");
 const assistantContentRaw = readCss("styles", "assistant-content.css");
 
 /** 取某条选择器的声明块；找不到直接抛错（改名/删规则时测试会立刻红）。 */
@@ -58,7 +59,7 @@ describe("颜色回归：装饰色不被正文色取代", () => {
   });
 
   it("助手会话旗标使用收藏琥珀色", () => {
-    const block = ruleBlock(assistantLayoutRaw, ".assistant-conversation-flags");
+    const block = ruleBlock(assistantSidebarRaw, ".assistant-conversation-flags");
     expect(block).toContain("var(--rf-favorite)");
     expect(block).not.toContain("--rf-warning-text");
   });
