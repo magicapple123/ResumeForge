@@ -10,6 +10,7 @@
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 
 const jobMocks = vi.hoisted(() => ({ listJobs: vi.fn(), getJob: vi.fn() }));
 const resumeMocks = vi.hoisted(() => ({ listResumes: vi.fn(), getResume: vi.fn() }));
@@ -18,10 +19,12 @@ const externalMocks = vi.hoisted(() => ({
   listExternalResumes: vi.fn(),
   getExternalResume: vi.fn(),
 }));
+const mcpMocks = vi.hoisted(() => ({ listMcpServers: vi.fn() }));
 
 vi.mock("../../../../api/jobs", () => jobMocks);
 vi.mock("../../../../api/resumes", () => resumeMocks);
 vi.mock("../../../../api/externalResumes", () => externalMocks);
+vi.mock("../../../../api/mcp", () => mcpMocks);
 
 import AddMenu from "./AddMenu";
 import type { AddMenuProps } from "./AddMenu";
@@ -36,15 +39,15 @@ function renderMenu(overrides: Partial<AddMenuProps> = {}) {
     sending: false,
     attachmentReads: 0,
     attachmentsCount: 0,
-    jobId: undefined,
-    resumeRef: undefined,
+    jobIds: [],
+    resumeRefs: [],
     skillCatalog: [],
     selectedSkills: [],
     skillBudget: null,
     skillsLoaded: true,
     togglingSkillId: null,
-    onJobChange: vi.fn(),
-    onResumeRefChange: vi.fn(),
+    onJobIdsChange: vi.fn(),
+    onResumeRefsChange: vi.fn(),
     onToggleSkill: vi.fn(),
     onManageSkills: vi.fn(),
     onAddAttachment: vi.fn(),
@@ -53,9 +56,11 @@ function renderMenu(overrides: Partial<AddMenuProps> = {}) {
   return {
     props,
     ...render(
-      <AntdApp>
-        <AddMenu {...props} />
-      </AntdApp>,
+      <MemoryRouter>
+        <AntdApp>
+          <AddMenu {...props} />
+        </AntdApp>
+      </MemoryRouter>,
     ),
   };
 }
@@ -81,6 +86,7 @@ beforeEach(() => {
     page: 1,
     page_size: 50,
   });
+  mcpMocks.listMcpServers.mockResolvedValue({ servers: [] });
 });
 
 afterEach(() => {
@@ -154,7 +160,7 @@ describe("AddMenu 四组内容", () => {
     fireEvent.mouseDown(combobox);
     fireEvent.click(await screen.findByText(`${JOB.title} · ${JOB.company}`));
 
-    expect(props.onJobChange).toHaveBeenCalledWith(JOB.id, expect.anything());
+    expect(props.onJobIdsChange).toHaveBeenCalledWith([JOB.id], expect.anything());
     // 选完不用再点一次 `+`：面板仍在（这就是"不能把 Select 塞进 Menu item"的原因）。
     expect(screen.getByText(t("composerAddMenu.action.attach"))).toBeInTheDocument();
   });
@@ -170,10 +176,7 @@ describe("AddMenu 四组内容", () => {
     fireEvent.click(await screen.findByText(RESUME.title));
 
     // T29：值域是复合串，不再是裸数字（两张表的 id 会撞号）。
-    expect(props.onResumeRefChange).toHaveBeenCalledWith(
-      `internal:${RESUME.id}`,
-      expect.anything(),
-    );
+    expect(props.onResumeRefsChange).toHaveBeenCalledWith([`internal:${RESUME.id}`], expect.anything());
   });
 
   it("外部简历单独一组，选中回传 `external:<id>`", async () => {
@@ -195,11 +198,11 @@ describe("AddMenu 四组内容", () => {
     expect(await screen.findByText(t("trackerForm.resume.group.external"))).toBeInTheDocument();
 
     fireEvent.click(await screen.findByText("Uploaded CV"));
-    expect(props.onResumeRefChange).toHaveBeenCalledWith("external:9", expect.anything());
+    expect(props.onResumeRefsChange).toHaveBeenCalledWith(["external:9"], expect.anything());
   });
 
   it("已选的岗位显示标题而不是 #id（深链带入的 id 靠 ensure 回查）", async () => {
-    renderMenu({ jobId: JOB.id });
+    renderMenu({ jobIds: [JOB.id] });
     fireEvent.click(trigger());
 
     expect(await screen.findByText(`${JOB.title} · ${JOB.company}`)).toBeInTheDocument();
@@ -228,6 +231,38 @@ describe("AddMenu 四组内容", () => {
 
     const label = await screen.findByText(t("composerAddMenu.action.attach"));
     expect(label.closest("button")).toBeDisabled();
+  });
+
+  it("shows enabled MCP server count and opens the tool drawer", async () => {
+    const server = (id: number, enabled: boolean) => ({
+      id,
+      name: `server-${id}`,
+      transport: "http" as const,
+      url: "",
+      command: "",
+      args: [],
+      env_keys: [],
+      enabled,
+      read_only: false,
+      command_line: "",
+      tools: [],
+      visible_tool_count: 1,
+      last_ok_at: null,
+      last_error: "",
+    });
+    mcpMocks.listMcpServers.mockResolvedValue({
+      servers: [server(1, true), server(2, true), server(3, false)],
+    });
+    renderMenu();
+    fireEvent.click(trigger());
+
+    const entry = await screen.findByRole("button", {
+      name: t("assistantTools.mcpEntry", { count: 2 }),
+    });
+    fireEvent.click(entry);
+    await waitFor(() =>
+      expect(document.querySelectorAll(".assistant-tools-drawer")).toHaveLength(1),
+    );
   });
 });
 

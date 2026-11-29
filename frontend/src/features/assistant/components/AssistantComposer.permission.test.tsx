@@ -7,6 +7,7 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const permissionApiMocks = vi.hoisted(() => ({
@@ -33,8 +34,8 @@ function composerProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     attachments: [],
     sending: false,
     attachmentReads: 0,
-    jobId: undefined,
-    resumeRef: undefined,
+    jobIds: [],
+    resumeRefs: [],
     webSearch: false,
     reasoningEffort: "",
     skillCatalog: [],
@@ -43,8 +44,8 @@ function composerProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     skillsLoaded: true,
     togglingSkillId: null,
     onContentChange: vi.fn(),
-    onJobChange: vi.fn(),
-    onResumeRefChange: vi.fn(),
+    onJobIdsChange: vi.fn(),
+    onResumeRefsChange: vi.fn(),
     onWebSearchChange: vi.fn(),
     onReasoningEffortChange: vi.fn(),
     onToggleSkill: vi.fn(),
@@ -61,9 +62,11 @@ function composerProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
 
 function renderComposer(overrides: Partial<ComposerProps> = {}) {
   return render(
-    <AntdApp>
-      <AssistantComposer {...composerProps(overrides)} />
-    </AntdApp>,
+    <MemoryRouter>
+      <AntdApp>
+        <AssistantComposer {...composerProps(overrides)} />
+      </AntdApp>
+    </MemoryRouter>,
   );
 }
 

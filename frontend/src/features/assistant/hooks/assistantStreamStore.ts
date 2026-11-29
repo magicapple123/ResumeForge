@@ -18,10 +18,11 @@
  * 发送生命周期与对外导出（导出名一个未变）。
  */
 
-import type { RefObject } from "react";
+import { useSyncExternalStore, type RefObject } from "react";
 import { regenerateAssistantMessage, sendAssistantMessage } from "../../../api/assistant";
 import { resolvePermissionAxes } from "../assistantPermission";
 import { buildAssistantClientContext } from "../clientContext";
+import { notifyConversationDone } from "../conversationDoneNotice";
 import { getConversationContextState, recordContextResult } from "../conversationContextState";
 import { t } from "../../../i18n";
 import type {
@@ -60,6 +61,57 @@ export {
 } from "./assistantStreamCore";
 
 /**
+ * #3 完成态未读标记（内存 store，刷新清空，不落库）。
+ *
+ * 流在 `/assistant` 页跑完、但用户看的是别的会话（或新对话草稿）时，在侧栏对应行
+ * 打蓝点；点开会话即清除。用户当时已在看这条会话就不打。切到其他路由跑完则不走
+ * 蓝点，改由 `conversationDoneNotice` 广播右下角提醒卡。
+ */
+let finishedConversationIds: ReadonlySet<number> = new Set<number>();
+const finishedListeners = new Set<() => void>();
+
+function emitFinished(): void {
+  for (const listener of finishedListeners) listener();
+}
+
+/** 标记某条会话已有完成未读提醒（侧栏蓝点）。 */
+export function markConversationFinished(id: number): void {
+  finishedConversationIds = new Set(finishedConversationIds).add(id);
+  emitFinished();
+}
+
+/** 用户点开该会话后清除完成未读标记。 */
+export function clearConversationFinished(id: number): void {
+  const next = new Set(finishedConversationIds);
+  next.delete(id);
+  finishedConversationIds = next;
+  emitFinished();
+}
+
+function subscribeFinished(listener: () => void): () => void {
+  finishedListeners.add(listener);
+  return () => {
+    finishedListeners.delete(listener);
+  };
+}
+
+/** 订阅完成未读集合；快照引用只在增删时替换，符合 useSyncExternalStore 不变性约定。 */
+export function useFinishedConversations(): ReadonlySet<number> {
+  return useSyncExternalStore(
+    subscribeFinished,
+    () => finishedConversationIds,
+    () => finishedConversationIds,
+  );
+}
+
+/** 仅供测试：清空完成未读集合与订阅。 */
+export function resetFinishedConversationsForTests(): void {
+  finishedConversationIds = new Set<number>();
+  finishedListeners.clear();
+  emitFinished();
+}
+
+/**
  * 「重新生成」目标（#13A）：重跑会话里最后一条助手回答。
  *
  * 与发送共用同一套流式生命周期（handleEvent / 收尾刷新），差别只有三处：
@@ -76,13 +128,12 @@ export interface SendAssistantStreamOptions extends AssistantStreamInstance {
   attachmentReadsRef: RefObject<number>;
   attachmentsRef: RefObject<PendingAttachment[]>;
   setTouTouStatus: (status: TouTouStatus) => void;
-  jobId: number | undefined;
+  jobIds: number[];
   /**
-   * T29：已选简历的**复合引用**（`internal:12` / `external:7`）。助手与提醒表单用同一套
-   * 写法、同一个选择器；发请求时原样进 `resume_ref`（复合串只在 UI 与这个字段里流动，
-   * 落库仍是两条互斥的单表 id）。
+   * T29 / #12：已选简历的**复合引用数组**（`internal:12` / `external:7`）。助手与提醒表单
+   * 用同一套写法、同一个选择器；发请求时原样进 `resume_refs`，首值仍兼容 `resume_ref`。
    */
-  resumeRef: string | undefined;
+  resumeRefs: string[];
   /** 本轮引用的岗位/简历快照（F36，乐观气泡用）。 */
   contextRefs?: AssistantMessageReferences;
   /** F36：发送成功后清空关联选择（拿到 conversationId 之后才调，失败不能清）。 */
@@ -136,6 +187,8 @@ export async function sendAssistantStreamMessage(
   patchAssistantStream({ sending: true, streamError: "" });
   options.setTouTouStatus("thinking");
   let conversationId: number | null;
+  // #3：跨页提醒卡上显示的会话名。`start` 带初始标题，`title` 事件再被模型总结替换时回填。
+  let conversationTitle = "";
   try {
     conversationId =
       regenerate?.conversationId ??
@@ -273,10 +326,14 @@ export async function sendAssistantStreamMessage(
         contextUsageConversationId: conversationId,
       });
     }
-    if (event.type === "start") void options.reloadConversations();
+    if (event.type === "start") {
+      conversationTitle = event.conversation_title;
+      void options.reloadConversations();
+    }
     if (event.type === "title") {
       // #1：首轮标题被模型总结替换（`title` 早于 `done`）。后端只在真改了才发，
       // 这里直接重拉列表就能拿到新标题——不需要再起轮询或额外请求。
+      conversationTitle = event.title;
       void options.reloadConversations();
     }
   };
@@ -304,8 +361,11 @@ export async function sendAssistantStreamMessage(
       {
         content: trimmedText,
         compaction_threshold_tokens: thresholdTokens,
-        job_id: options.contextRefs?.job_id ?? options.jobId,
-        resume_ref: options.contextRefs?.resume_ref ?? options.resumeRef ?? null,
+        job_id: options.contextRefs?.job_id ?? options.jobIds[0],
+        resume_ref: options.contextRefs?.resume_ref ?? options.resumeRefs[0] ?? null,
+        // #12：多选岗位 / 简历随数组字段下发；单值字段保留首值兼容旧后端。
+        ...(options.jobIds.length > 0 ? { job_ids: options.jobIds } : {}),
+        ...(options.resumeRefs.length > 0 ? { resume_refs: options.resumeRefs } : {}),
         // 后端保留这个字段只是兼容旧客户端；助手现在始终读取本地个人资料。
         include_profile: true,
         web_search: options.webSearch,
@@ -381,6 +441,18 @@ export async function sendAssistantStreamMessage(
       }
     }
     await Promise.all(refreshes);
+    // #3：成功跑完才记完成态。在 /assistant 页且当前正在看这条会话时不打蓝点；
+    // 其他会话或新对话草稿视图打蓝点；已切到别的路由则广播右下角提醒卡。
+    if (!aborted && !errored) {
+      const pathname = typeof window === "undefined" ? "" : window.location.pathname;
+      if (pathname === "/assistant") {
+        if (options.activeIdRef.current !== conversationId) {
+          markConversationFinished(conversationId);
+        }
+      } else {
+        notifyConversationDone({ id: conversationId, title: conversationTitle });
+      }
+    }
     options.setTouTouStatus(aborted ? "idle" : errored ? "error" : "done");
   }
 }

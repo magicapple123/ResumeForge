@@ -318,6 +318,10 @@ export function sendAssistantMessage(
      * `resume_id` 保留给旧客户端与旧会话重放，后端两者都给时以本字段为准。
      */
     resume_ref?: string | null;
+    /** #12：多选岗位 id 数组；空选择时整个字段不发。 */
+    job_ids?: number[] | null;
+    /** #12：多选简历复合引用数组；空选择时整个字段不发。 */
+    resume_refs?: string[] | null;
     include_profile?: boolean;
     web_search?: boolean;
     /**

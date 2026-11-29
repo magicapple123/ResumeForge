@@ -6,6 +6,7 @@
  * 也不发 "follow" 中间态。跟随全局时用全局默认解算；有会话覆盖时直接用覆盖值。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
 
 const assistantApiMocks = vi.hoisted(() => ({ sendAssistantMessage: vi.fn() }));
 const permissionApiMocks = vi.hoisted(() => ({
@@ -17,10 +18,20 @@ vi.mock("../../../api/assistant", () => assistantApiMocks);
 vi.mock("../../../api/assistantPermission", () => permissionApiMocks);
 
 import {
+  clearConversationFinished,
+  markConversationFinished,
+  resetFinishedConversationsForTests,
   resetAssistantStreamForTests,
   sendAssistantStreamMessage,
+  useFinishedConversations,
   type SendAssistantStreamOptions,
 } from "./assistantStreamStore";
+import {
+  resetConversationDoneNoticeForTests,
+  subscribeConversationDone,
+  type ConversationDoneNotice,
+} from "../conversationDoneNotice";
+import type { AssistantMessage } from "../../../types";
 import { permissionStorageKey, resetAssistantPermissionForTests } from "../assistantPermission";
 import {
   clearConversationContext,
@@ -42,8 +53,8 @@ function sendOptions(
     attachmentReadsRef: { current: 0 },
     attachmentsRef: { current: [] },
     setTouTouStatus: vi.fn(),
-    jobId: undefined,
-    resumeRef: undefined,
+    jobIds: [],
+    resumeRefs: [],
     webSearch: false,
     reasoningEffort: "",
     surface: "page",
@@ -65,6 +76,8 @@ async function sendAndGetPayload(
 beforeEach(() => {
   clearConversationContext(CONVERSATION_ID);
   resetAssistantStreamForTests();
+  resetFinishedConversationsForTests();
+  resetConversationDoneNoticeForTests();
   resetAssistantPermissionForTests();
   window.localStorage.clear();
   assistantApiMocks.sendAssistantMessage.mockReset();
@@ -77,6 +90,8 @@ beforeEach(() => {
 afterEach(() => {
   clearConversationContext(CONVERSATION_ID);
   resetAssistantStreamForTests();
+  resetFinishedConversationsForTests();
+  resetConversationDoneNoticeForTests();
   resetAssistantPermissionForTests();
   window.localStorage.clear();
 });
@@ -146,11 +161,18 @@ describe("请求体两轴（四档解算）", () => {
 
 describe("transient context request wiring", () => {
   it("sends the selected resume as `resume_ref` and never as `resume_id`", async () => {
-    const payload = await sendAndGetPayload({ resumeRef: "external:7" });
+    const payload = await sendAndGetPayload({ resumeRefs: ["external:7"] });
     // T29：复合串只在 `resume_ref` 里流动——两张表的 id 会撞号，拆成 `resume_id` 发出去
     // 会让后端去内部简历表里找第 7 份（别人的记录）。
     expect(payload.resume_ref).toBe("external:7");
+    expect(payload.resume_refs).toEqual(["external:7"]);
     expect(payload).not.toHaveProperty("resume_id");
+  });
+
+  it("sends selected jobs as `job_ids` and keeps the first as `job_id`", async () => {
+    const payload = await sendAndGetPayload({ jobIds: [7, 11] });
+    expect(payload.job_id).toBe(7);
+    expect(payload.job_ids).toEqual([7, 11]);
   });
 
   it("sends an explicit null when nothing is selected", async () => {
@@ -191,5 +213,92 @@ describe("transient context request wiring", () => {
     assistantApiMocks.sendAssistantMessage.mockRejectedValueOnce(new Error("network unavailable"));
     await sendAssistantStreamMessage("second", vi.fn(), sendOptions());
     expect(getConversationContextState(CONVERSATION_ID).contextErrors).toBe(0);
+  });
+});
+
+describe("#3 完成态未读标记与跨页提醒", () => {
+  function mockSuccessfulStream(title: string) {
+    assistantApiMocks.sendAssistantMessage.mockImplementation(async (_id, _payload, onEvent) => {
+      onEvent({
+        type: "start",
+        user_message_id: 1,
+        assistant_message_id: 2,
+        conversation_title: title,
+      });
+      onEvent({ type: "done", message: {} as AssistantMessage });
+    });
+  }
+
+  it("useFinishedConversations 反映标记与清除", () => {
+    const { result } = renderHook(() => useFinishedConversations());
+    act(() => markConversationFinished(CONVERSATION_ID));
+    expect(result.current.has(CONVERSATION_ID)).toBe(true);
+    act(() => clearConversationFinished(CONVERSATION_ID));
+    expect(result.current.has(CONVERSATION_ID)).toBe(false);
+  });
+
+  it("在 /assistant 且正在看这条会话：不打蓝点，也不广播提醒", async () => {
+    window.history.replaceState(null, "", "/assistant");
+    const notices: ConversationDoneNotice[] = [];
+    const unsubscribe = subscribeConversationDone((notice) => notices.push(notice));
+    const { result } = renderHook(() => useFinishedConversations());
+    mockSuccessfulStream("验收会话");
+
+    await sendAssistantStreamMessage("你好", vi.fn(), sendOptions());
+
+    expect(result.current.has(CONVERSATION_ID)).toBe(false);
+    expect(notices).toHaveLength(0);
+    unsubscribe();
+  });
+
+  it("在 /assistant 但看的是别的会话：打完成蓝点", async () => {
+    window.history.replaceState(null, "", "/assistant");
+    const notices: ConversationDoneNotice[] = [];
+    const unsubscribe = subscribeConversationDone((notice) => notices.push(notice));
+    const { result } = renderHook(() => useFinishedConversations());
+    mockSuccessfulStream("验收会话");
+
+    await sendAssistantStreamMessage(
+      "你好",
+      vi.fn(),
+      sendOptions({
+        activeIdRef: { current: null },
+        createConversation: vi.fn().mockResolvedValue(CONVERSATION_ID),
+      }),
+    );
+
+    expect(result.current.has(CONVERSATION_ID)).toBe(true);
+    expect(notices).toHaveLength(0);
+    unsubscribe();
+  });
+
+  it("已切到其他路由：广播完成提醒并带上会话名，不打蓝点", async () => {
+    window.history.replaceState(null, "", "/jobs");
+    const notices: ConversationDoneNotice[] = [];
+    const unsubscribe = subscribeConversationDone((notice) => notices.push(notice));
+    const { result } = renderHook(() => useFinishedConversations());
+    mockSuccessfulStream("验收会话");
+
+    await sendAssistantStreamMessage("你好", vi.fn(), sendOptions());
+
+    expect(notices).toEqual([{ id: CONVERSATION_ID, title: "验收会话" }]);
+    expect(result.current.has(CONVERSATION_ID)).toBe(false);
+    unsubscribe();
+  });
+
+  it("流出错：不打蓝点，也不广播提醒", async () => {
+    window.history.replaceState(null, "", "/assistant");
+    const notices: ConversationDoneNotice[] = [];
+    const unsubscribe = subscribeConversationDone((notice) => notices.push(notice));
+    const { result } = renderHook(() => useFinishedConversations());
+    assistantApiMocks.sendAssistantMessage.mockImplementation(async (_id, _payload, onEvent) => {
+      onEvent({ type: "error", code: "context_length", message: "context too long" });
+    });
+
+    await sendAssistantStreamMessage("你好", vi.fn(), sendOptions());
+
+    expect(result.current.has(CONVERSATION_ID)).toBe(false);
+    expect(notices).toHaveLength(0);
+    unsubscribe();
   });
 });

@@ -51,8 +51,8 @@ export interface SlashCommandOptions {
   onReasoningEffortChange: (value: ReasoningEffort) => void;
   onToggleSkill: (skill: AssistantSkill, enabled: boolean) => void;
   onManageSkills: () => void;
-  onJobChange: (value: number | undefined) => void;
-  onResumeRefChange: (value: string | undefined) => void;
+  onJobIdsChange: (ids: number[]) => void;
+  onResumeRefsChange: (refs: string[]) => void;
   onRemoveAttachment: (id: number) => void;
   /** 原生 `<textarea>`：写回后要在这里设光标。 */
   getNativeTextArea: () => HTMLTextAreaElement | null;
@@ -129,8 +129,8 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
     onReasoningEffortChange,
     onToggleSkill,
     onManageSkills,
-    onJobChange,
-    onResumeRefChange,
+    onJobIdsChange,
+    onResumeRefsChange,
     onRemoveAttachment,
     getNativeTextArea,
   } = options;
@@ -198,8 +198,8 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
         case "clear":
           onContentChange("");
           attachments.forEach((attachment) => onRemoveAttachment(attachment.id));
-          onJobChange(undefined);
-          onResumeRefChange(undefined);
+          onJobIdsChange([]);
+          onResumeRefsChange([]);
           selectedSkills.forEach((skill) =>
             onToggleSkill(resolveSkill(skillCatalog, skill), false),
           );
@@ -227,11 +227,11 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
     [
       attachments,
       onContentChange,
-      onJobChange,
+      onJobIdsChange,
       onManageSkills,
       onReasoningEffortChange,
       onRemoveAttachment,
-      onResumeRefChange,
+      onResumeRefsChange,
       onToggleSkill,
       onWebSearchChange,
       reasoningEffort,

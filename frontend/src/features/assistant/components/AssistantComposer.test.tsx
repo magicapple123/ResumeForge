@@ -2,6 +2,7 @@
 /** 求职助手输入区：引用追问的「×」清除引用（只清上下文、不发送）。 */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AssistantComposer from "./AssistantComposer";
 import { t } from "../../../i18n";
@@ -14,8 +15,8 @@ function composerProps(overrides: Partial<Parameters<typeof AssistantComposer>[0
     attachments: [],
     sending: false,
     attachmentReads: 0,
-    jobId: undefined,
-    resumeRef: undefined,
+    jobIds: [],
+    resumeRefs: [],
     webSearch: false,
     reasoningEffort: "" as const,
     skillCatalog: [],
@@ -24,8 +25,8 @@ function composerProps(overrides: Partial<Parameters<typeof AssistantComposer>[0
     skillsLoaded: true,
     togglingSkillId: null,
     onContentChange: vi.fn(),
-    onJobChange: vi.fn(),
-    onResumeRefChange: vi.fn(),
+    onJobIdsChange: vi.fn(),
+    onResumeRefsChange: vi.fn(),
     onWebSearchChange: vi.fn(),
     onReasoningEffortChange: vi.fn(),
     onToggleSkill: vi.fn(),
@@ -45,9 +46,11 @@ function renderComposer(overrides: Partial<Parameters<typeof AssistantComposer>[
   return {
     props,
     ...render(
-      <AntdApp>
-        <AssistantComposer {...props} />
-      </AntdApp>,
+      <MemoryRouter>
+        <AntdApp>
+          <AssistantComposer {...props} />
+        </AntdApp>
+      </MemoryRouter>,
     ),
   };
 }

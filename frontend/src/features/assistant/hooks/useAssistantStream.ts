@@ -35,9 +35,9 @@ interface Options {
   clearAttachments: () => void;
   attachmentReadsRef: RefObject<number>;
   attachmentsRef: RefObject<PendingAttachment[]>;
-  jobId: number | undefined;
-  /** T29：已选简历的复合引用（`internal:12` / `external:7`），与提醒表单同一套写法。 */
-  resumeRef: string | undefined;
+  jobIds: number[];
+  /** T29 / #12：已选简历的复合引用数组（`internal:12` / `external:7`）。 */
+  resumeRefs: string[];
   /** 发送成功后清空输入区的关联选择（F36）。 */
   clearContextRefs?: () => void;
   webSearch: boolean;
@@ -64,8 +64,8 @@ export function useAssistantStream(options: Options) {
     clearAttachments,
     attachmentReadsRef,
     attachmentsRef,
-    jobId,
-    resumeRef,
+    jobIds,
+    resumeRefs,
     clearContextRefs,
     webSearch,
     reasoningEffort,
@@ -94,8 +94,8 @@ export function useAssistantStream(options: Options) {
         attachmentReadsRef,
         attachmentsRef,
         setTouTouStatus,
-        jobId,
-        resumeRef,
+        jobIds,
+        resumeRefs,
         contextRefs,
         clearContextRefs,
         webSearch,
@@ -116,12 +116,12 @@ export function useAssistantStream(options: Options) {
       clearQuote,
       clearSkills,
       createConversation,
-      jobId,
+      jobIds,
       loadDetail,
       quotedMessageId,
       reasoningEffort,
       reloadConversations,
-      resumeRef,
+      resumeRefs,
       setTouTouStatus,
       skillIds,
       skillRefs,
@@ -147,8 +147,8 @@ export function useAssistantStream(options: Options) {
           attachmentReadsRef,
           attachmentsRef,
           setTouTouStatus,
-          jobId,
-          resumeRef,
+          jobIds,
+          resumeRefs,
           webSearch,
           reasoningEffort,
           surface,
@@ -164,12 +164,12 @@ export function useAssistantStream(options: Options) {
       clearAttachments,
       clearQuote,
       createConversation,
-      jobId,
+      jobIds,
       loadDetail,
       quotedMessageId,
       reasoningEffort,
       reloadConversations,
-      resumeRef,
+      resumeRefs,
       setTouTouStatus,
       surface,
       webSearch,

@@ -63,9 +63,9 @@ interface Props {
   attachments: PendingAttachment[];
   sending: boolean;
   attachmentReads: number;
-  jobId: number | undefined;
-  /** T29：已选简历的复合引用（`internal:12` / `external:7`）。 */
-  resumeRef: string | undefined;
+  jobIds: number[];
+  /** T29 / #12：已选简历的复合引用数组（`internal:12` / `external:7`）。 */
+  resumeRefs: string[];
   webSearch: boolean;
   reasoningEffort: ReasoningEffort;
   /** 技能库（菜单候选）：新建/导入技能后由页面重挂载刷新。 */
@@ -77,8 +77,8 @@ interface Props {
   skillsLoaded: boolean;
   togglingSkillId: number | null;
   onContentChange: (value: string) => void;
-  onJobChange: (value: number | undefined) => void;
-  onResumeRefChange: (value: string | undefined) => void;
+  onJobIdsChange: (ids: number[]) => void;
+  onResumeRefsChange: (refs: string[]) => void;
   onWebSearchChange: (value: boolean) => void;
   onReasoningEffortChange: (value: ReasoningEffort) => void;
   onToggleSkill: (skill: AssistantSkill, enabled: boolean) => void;
@@ -123,8 +123,8 @@ export default function AssistantComposer({
   attachments,
   sending,
   attachmentReads,
-  jobId,
-  resumeRef,
+  jobIds,
+  resumeRefs,
   webSearch,
   reasoningEffort,
   skillCatalog,
@@ -133,8 +133,8 @@ export default function AssistantComposer({
   skillsLoaded,
   togglingSkillId,
   onContentChange,
-  onJobChange,
-  onResumeRefChange,
+  onJobIdsChange,
+  onResumeRefsChange,
   onWebSearchChange,
   onReasoningEffortChange,
   onToggleSkill,
@@ -163,7 +163,7 @@ export default function AssistantComposer({
   const permission = useAssistantPermission(conversationId ?? null);
   // 岗位/简历的展示口径与「本轮引用」快照（F36 一处实现）：发送时随消息带上，
   // 发送后页面清空选择，乐观气泡仍能显示这段引用。
-  const { jobLabel, resumeLabel, refs: contextRefs } = useContextLabels(jobId, resumeRef);
+  const { jobLabels, resumeLabels, refs: contextRefs } = useContextLabels(jobIds, resumeRefs);
   const textAreaRef = useRef<ComposerTextAreaRef | null>(null);
   // 一次打开只聚焦一次：`sending` 变化会让下面的 effect 重跑，不能变成"每轮回复结束
   // 都把焦点从用户手里抢回输入框"。
@@ -200,8 +200,8 @@ export default function AssistantComposer({
     onReasoningEffortChange,
     onToggleSkill,
     onManageSkills,
-    onJobChange,
-    onResumeRefChange,
+    onJobIdsChange,
+    onResumeRefsChange,
     onRemoveAttachment,
     getNativeTextArea,
   });
@@ -256,12 +256,12 @@ export default function AssistantComposer({
         {/* 关联上下文 chip 行（R06-A）：只在已选时出现，入口在工具栏的 `+` 面板里。 */}
         {!compact && (
           <ContextChips
-            jobId={jobId}
-            resumeRef={resumeRef}
-            jobLabel={jobLabel}
-            resumeLabel={resumeLabel}
-            onJobChange={onJobChange}
-            onResumeRefChange={onResumeRefChange}
+            jobIds={jobIds}
+            resumeRefs={resumeRefs}
+            jobLabels={jobLabels}
+            resumeLabels={resumeLabels}
+            onJobIdsChange={onJobIdsChange}
+            onResumeRefsChange={onResumeRefsChange}
           />
         )}
         {/* 对话技能 chip 行（T14）：只在已选时出现（空态入口同样收进 `+`）。 */}
@@ -437,15 +437,15 @@ export default function AssistantComposer({
             sending,
             attachmentReads,
             attachmentsCount: attachments.length,
-            jobId,
-            resumeRef,
+            jobIds,
+            resumeRefs,
             skillCatalog,
             selectedSkills,
             skillBudget,
             skillsLoaded,
             togglingSkillId,
-            onJobChange,
-            onResumeRefChange,
+            onJobIdsChange,
+            onResumeRefsChange,
             onToggleSkill,
             onManageSkills,
             onAddAttachment,

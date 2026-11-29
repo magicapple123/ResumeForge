@@ -68,6 +68,8 @@ const assistantComposer = {
   "assistantComposer.context.resumeFallback": "简历 #{id}",
   "assistantComposer.context.removeJob": "取消关联岗位",
   "assistantComposer.context.removeResume": "取消关联简历",
+  "assistantComposer.context.jobLimit": "最多关联 3 份岗位",
+  "assistantComposer.context.resumeLimit": "最多关联 2 份简历",
   "assistantComposer.context.popoverTitle": "关联当前对话的上下文",
   "assistantComposer.modelChip.aria": "当前模型：{model}",
   "assistantComposer.modelChip.hoverHint": "在顶部切换",

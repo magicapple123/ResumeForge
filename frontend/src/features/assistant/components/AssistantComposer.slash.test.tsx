@@ -2,6 +2,7 @@
 /** `/` 命令面板（#26）：输入触发、过滤、键盘选中、空结果与两条"不要发送"的闸门。 */
 import { App as AntdApp } from "antd";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
@@ -30,8 +31,8 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     attachments: [],
     sending: false,
     attachmentReads: 0,
-    jobId: undefined,
-    resumeRef: undefined,
+    jobIds: [],
+    resumeRefs: [],
     webSearch: false,
     reasoningEffort: "" as const,
     skillCatalog: [],
@@ -40,8 +41,8 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     skillsLoaded: true,
     togglingSkillId: null,
     onContentChange: vi.fn(),
-    onJobChange: vi.fn(),
-    onResumeRefChange: vi.fn(),
+    onJobIdsChange: vi.fn(),
+    onResumeRefsChange: vi.fn(),
     onWebSearchChange: vi.fn(),
     onReasoningEffortChange: vi.fn(),
     onToggleSkill: vi.fn(),
@@ -65,16 +66,18 @@ function renderComposer(overrides: Partial<ComposerProps> = {}) {
   function Harness() {
     const [content, setContent] = useState(props.content);
     return (
-      <AntdApp>
-        <AssistantComposer
-          {...props}
-          content={content}
-          onContentChange={(value) => {
-            setContent(value);
-            props.onContentChange(value);
-          }}
-        />
-      </AntdApp>
+      <MemoryRouter>
+        <AntdApp>
+          <AssistantComposer
+            {...props}
+            content={content}
+            onContentChange={(value) => {
+              setContent(value);
+              props.onContentChange(value);
+            }}
+          />
+        </AntdApp>
+      </MemoryRouter>
     );
   }
   return { props, ...render(<Harness />) };
