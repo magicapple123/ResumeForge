@@ -190,7 +190,7 @@ export default function AssistantSidebarSlot({
             <span className="assistant-sidebar-grip-glow" />
           </div>
         </div>
-      ) : (compact && historyOpen) ? (
+      ) : compact && historyOpen ? (
         sidebarNode
       ) : null}
       {drawerVisible ? (

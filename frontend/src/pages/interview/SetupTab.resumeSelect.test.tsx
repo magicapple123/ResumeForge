@@ -122,9 +122,7 @@ async function pickOption(label: string, text: string) {
  *  否则 `mouseDown` 打在禁用控件上，读到的还是上一个下拉的候选（实测踩过）。 */
 async function pickJob() {
   await pickOption(t("interviewPage.setup.jobLabel"), JOB.title);
-  await waitFor(() =>
-    expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(false),
-  );
+  await waitFor(() => expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(false));
 }
 
 /** 按标签文本定位表单项控件根容器，供鼠标事件使用。 */

@@ -50,9 +50,7 @@ describe("ConversationDoneCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: t("assistantDone.viewConversation") }));
 
-    expect(screen.getByTestId("probe").textContent).toBe(
-      "/assistant?conversation=42&surface=page",
-    );
+    expect(screen.getByTestId("probe").textContent).toBe("/assistant?conversation=42&surface=page");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

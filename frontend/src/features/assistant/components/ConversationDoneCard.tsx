@@ -17,10 +17,7 @@ import { Button } from "antd";
 import { useNavigate } from "react-router-dom";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
-import {
-  subscribeConversationDone,
-  type ConversationDoneNotice,
-} from "../conversationDoneNotice";
+import { subscribeConversationDone, type ConversationDoneNotice } from "../conversationDoneNotice";
 
 /** 提醒卡自动收起时长（秒，需求表 §完成提醒自动收）。 */
 const AUTO_CLOSE_MS = 6000;

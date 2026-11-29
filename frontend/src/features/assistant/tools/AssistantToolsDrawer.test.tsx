@@ -161,9 +161,7 @@ describe("assistant tool inventory", () => {
     await screen.findByText("Local DB");
     expect(screen.getByText(t("assistantTools.mcpTransportHttp"))).toBeInTheDocument();
     expect(screen.getByText(t("assistantTools.mcpTransportStdio"))).toBeInTheDocument();
-    expect(
-      screen.getByText(t("assistantTools.mcpToolCount", { count: 2 })),
-    ).toBeInTheDocument();
+    expect(screen.getByText(t("assistantTools.mcpToolCount", { count: 2 }))).toBeInTheDocument();
     expect(
       document.querySelector('[data-mcp-server="Files"]')?.classList.contains("is-disabled"),
     ).toBe(true);
@@ -172,7 +170,12 @@ describe("assistant tool inventory", () => {
   it("footer manage link opens the connections settings panel", async () => {
     function LocationProbe() {
       const { pathname, search } = useLocation();
-      return <span data-testid="location-probe">{pathname}{search}</span>;
+      return (
+        <span data-testid="location-probe">
+          {pathname}
+          {search}
+        </span>
+      );
     }
     render(
       <MemoryRouter initialEntries={["/assistant"]}>
@@ -185,13 +188,12 @@ describe("assistant tool inventory", () => {
     await screen.findByText("shared_read");
     fireEvent.click(screen.getByRole("button", { name: t("assistantTools.mcpManage") }));
     await waitFor(() =>
-      expect(screen.getByTestId("location-probe")).toHaveTextContent(
-        "/settings?tab=connections",
-      ),
+      expect(screen.getByTestId("location-probe")).toHaveTextContent("/settings?tab=connections"),
     );
   });
 
-  it("keeps the composer entry keyboard accessible", () => {    const open = vi.fn();
+  it("keeps the composer entry keyboard accessible", () => {
+    const open = vi.fn();
     render(
       <AntdApp>
         <AssistantToolsEntryRow onOpen={open} />

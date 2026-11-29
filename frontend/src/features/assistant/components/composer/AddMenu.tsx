@@ -302,7 +302,9 @@ export default function AddMenu({
       <div className="composer-add-row">
         <span className="composer-add-row-label">{t("composerAddMenu.section.job")}</span>
         <Tooltip
-          title={jobIds.length >= MAX_JOB_SELECTIONS ? t("assistantComposer.context.jobLimit") : null}
+          title={
+            jobIds.length >= MAX_JOB_SELECTIONS ? t("assistantComposer.context.jobLimit") : null
+          }
           placement="top"
         >
           <Select

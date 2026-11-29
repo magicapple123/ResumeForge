@@ -26,10 +26,7 @@ export interface ContextLabels {
   refs: AssistantMessageReferences;
 }
 
-export function useContextLabels(
-  jobIds: number[],
-  resumeRefs: string[],
-): ContextLabels {
+export function useContextLabels(jobIds: number[], resumeRefs: string[]): ContextLabels {
   const jobSelect = useJobSearchSelect();
   const resumeSelect = useResumeRefSelect();
   // 已选简历的展示名：回查落定前是空数组（chip 一直渲染同一批值，不会先闪一个 `#id`）。
@@ -52,7 +49,9 @@ export function useContextLabels(
         resumeSelect.ensure(ref).then((option) => {
           const parsed = decodeResumeRef(ref);
           // 回查不到（记录已删）时降级成 `简历 #id`：与提醒表单同一句兜底文案。
-          return option?.text ?? t("assistantComposer.context.resumeFallback", { id: parsed?.id ?? 0 });
+          return (
+            option?.text ?? t("assistantComposer.context.resumeFallback", { id: parsed?.id ?? 0 })
+          );
         }),
       ),
     ).then((labels) => {

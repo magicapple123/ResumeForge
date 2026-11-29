@@ -176,7 +176,10 @@ describe("AddMenu 四组内容", () => {
     fireEvent.click(await screen.findByText(RESUME.title));
 
     // T29：值域是复合串，不再是裸数字（两张表的 id 会撞号）。
-    expect(props.onResumeRefsChange).toHaveBeenCalledWith([`internal:${RESUME.id}`], expect.anything());
+    expect(props.onResumeRefsChange).toHaveBeenCalledWith(
+      [`internal:${RESUME.id}`],
+      expect.anything(),
+    );
   });
 
   it("外部简历单独一组，选中回传 `external:<id>`", async () => {

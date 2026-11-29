@@ -156,9 +156,7 @@ function nativeByLabel(label: string): HTMLElement {
 /** 把必填的两项都选好（岗位 7 + 该岗位的简历 1）。 */
 async function pickJobAndResume() {
   await pickOption(t("interviewPage.setup.jobLabel"), "市场运营专员");
-  await waitFor(() =>
-    expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(false),
-  );
+  await waitFor(() => expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(false));
   await pickOption(t("interviewPage.setup.resumeLabel"), "本岗位简历");
 }
 
@@ -327,9 +325,7 @@ describe("SetupTab 外部简历预填（第 21 条）", () => {
     // （文件与记录互斥）——不去读 radio 的 checked：jsdom 里同名的多个 Radio.Group 会
     // 互相取消选中，属性值不可靠。
     expect(await screen.findByText("external-a.txt")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(true),
-    );
+    await waitFor(() => expect(isDisabledByLabel(t("interviewPage.setup.resumeLabel"))).toBe(true));
 
     await pickOption(t("interviewPage.setup.jobLabel"), "市场运营专员");
     await submit();
