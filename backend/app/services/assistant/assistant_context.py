@@ -34,20 +34,33 @@ from ..resume.resume_inline_style import strip_style_markers
 from ..resume_ref import CODE_INVALID_REF, CODE_NOT_FOUND, ResolvedResume, resolve_resume_ref
 from .assistant_error_detail import AssistantInputError
 
-MAX_JOB_CONTEXT_CHARS = 6_000
+MAX_JOB_CONTEXT_CHARS = 16_000
 MAX_PROFILE_CONTEXT_CHARS = 10_000
-MAX_RESUME_CONTEXT_CHARS = 12_000
+MAX_RESUME_CONTEXT_CHARS = 32_000
 # 引用写错 / 指向已删记录时的固定文案（`AssistantInputError.detail` 必须是字面量：
 # 异常文本会外发，不能把它变成"把用户输入拼进响应"的通道）。
 RESUME_REF_INVALID_DETAIL = (
     "简历引用写法不对：应为 internal:12（内部简历）或 external:7（外部简历）"
 )
 RESUME_REF_MISSING_DETAIL = "选择的简历不存在或已被删除"
-# 本地上下文的**总预算**：单块上限相加（6k+12k+10k）在"岗位+简历+资料"全选时会把
-# 单轮 prompt 推高到 4 万字符量级（实测助手单轮 prompt 约 5.8 万 token，主因之一）。
-# 预算按 岗位 → 简历 → 资料 的顺序分配：先保岗位针对性，再保用户显式选中的简历，
-# 最后用剩余额度给资料。单块上限保持不变语义（某一类最多多少），总预算封顶无界增长。
-MAX_LOCAL_CONTEXT_CHARS = 24_000
+# 本地上下文的**总预算**：按当前模型窗口自适应（见 ``load_local_context`` 的
+# ``context_window`` 参数）；无窗口信息时封顶 96k。岗位与简历按 40/60 拆分，
+# 类内再均分，单份不超过上面的单块常量。
+MAX_LOCAL_CONTEXT_CHARS = 96_000
+
+
+def context_budget(context_window: int | None) -> tuple[int, int, int]:
+    """#16：本地上下文总预算与岗位/简历拆分。
+
+    - 总预算封顶 ``MAX_LOCAL_CONTEXT_CHARS``；有模型窗口时取 ``min(封顶, 窗口 × 0.7)``；
+    - 岗位占 40%，简历占其余 60%；类内均分与单块常量的取小在调用处完成。
+    """
+    budget = MAX_LOCAL_CONTEXT_CHARS
+    if context_window:
+        budget = min(budget, int(context_window * 0.7))
+    job_budget = int(budget * 0.4)
+    resume_budget = budget - job_budget
+    return budget, job_budget, resume_budget
 
 
 def trim(value: str, max_chars: int) -> str:
@@ -135,7 +148,11 @@ def profile_context(
 
 
 def load_local_context(
-    db: Session, payload: AssistantMessageCreate, *, relaxed: bool = False
+    db: Session,
+    payload: AssistantMessageCreate,
+    *,
+    relaxed: bool = False,
+    context_window: int | None = None,
 ) -> tuple[list[str], dict[str, Any]]:
     blocks: list[str] = []
     metadata: dict[str, Any] = {
@@ -146,7 +163,9 @@ def load_local_context(
         "web_search": payload.web_search,
         "sources": [],
     }
-    remaining = MAX_LOCAL_CONTEXT_CHARS
+    # #16：总预算按模型窗口自适应——窗口的 0.7 留给本地资料，封顶 96k；无窗口信息用封顶值。
+    budget, job_budget, resume_budget = context_budget(context_window)
+    remaining = budget
 
     def take(block: str) -> None:
         """按剩余额度收下这一块；超出总预算时截断，保证单轮 prompt 不随资料量无界增长。"""
@@ -163,6 +182,9 @@ def load_local_context(
         if job_id is not None
     ]
     job_titles: list[str] = []
+    job_item_budget = (
+        min(MAX_JOB_CONTEXT_CHARS, job_budget // len(job_ids)) if job_ids else 0
+    )
     for index, job_id in enumerate(job_ids, start=1):
         job = db.get(Job, job_id)
         if job is None:
@@ -180,7 +202,7 @@ def load_local_context(
             "job_type": job.job_type,
             "posted_at": job.posted_at,
             "source_url": job.source_url,
-            "details": build_job_prompt_text(job_out, MAX_JOB_CONTEXT_CHARS),
+            "details": build_job_prompt_text(job_out, job_item_budget),
         }
         body = json.dumps(summary, ensure_ascii=False)
         if len(job_ids) > 1:
@@ -208,6 +230,10 @@ def load_local_context(
     ]
     resume_titles: list[str] = []
     resume_ref_snapshot: list[str] = []
+    resume_total = len(resume_ref_values) + (1 if payload.resume_id is not None else 0)
+    resume_item_budget = min(
+        MAX_RESUME_CONTEXT_CHARS, resume_budget // max(1, resume_total)
+    )
     if payload.resume_id is not None and not resume_ref_values:
         # 旧通道：只发单表 id 的客户端 / 旧会话重放走这里（行为与 T29 之前逐字相同）。
         resume = db.get(ResumeRecord, payload.resume_id)
@@ -215,7 +241,7 @@ def load_local_context(
             raise AssistantInputError(404, RESUME_REF_MISSING_DETAIL)
         metadata["resume_title"] = resume.title
         resume_titles.append(resume.title)
-        take(resume_context(resume, max_chars=min(MAX_RESUME_CONTEXT_CHARS, max(remaining, 0))))
+        take(resume_context(resume, max_chars=resume_item_budget))
     for index, resume_ref_value in enumerate(resume_ref_values, start=1):
         # T29：复合引用**优先**于 resume_id（旧客户端只发 resume_id，两条路各走各的）。
         resolved = resolve_resume_ref(db, resume_ref_value, "text")
@@ -227,7 +253,7 @@ def load_local_context(
             raise AssistantInputError(404, RESUME_REF_MISSING_DETAIL)
         resume_ref_snapshot.append(resolved.ref)
         resume_titles.append(resolved.name)
-        budget = min(MAX_RESUME_CONTEXT_CHARS, max(remaining, 0))
+        budget = resume_item_budget
         if resolved.ok and resolved.kind == "internal":
             # 内部简历给完整文档（与只发 resume_id 时逐字同一份），模型做改写/定位都要它。
             record = trash.get_live(db, ResumeRecord, resolved.id)

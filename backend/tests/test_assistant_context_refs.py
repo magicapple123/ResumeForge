@@ -18,7 +18,7 @@ from app.models.assistant import ChatMessage
 from app.models.job import Job
 from app.models.resume import ResumeRecord
 from app.schemas.assistant import AssistantMessageCreate
-from app.services.assistant.assistant_context import load_local_context
+from app.services.assistant.assistant_context import context_budget, load_local_context
 
 
 def _seed_job(db_session, *, title: str = "用户增长运营", company: str = "示例网络科技") -> Job:
@@ -248,6 +248,65 @@ def test_resume_ref_wins_over_resume_id(db_session):
     assert metadata["resume_id"] == chosen.id
     assert metadata["resume_title"] == "刚刚选的那一份"
     assert metadata["resume_ref"] == f"internal:{chosen.id}"
+
+
+# ===== #13：会话 updated_at 对外带时区序列化 =====
+
+
+def test_brief_updated_at_naive_gets_utc_offset():
+    from datetime import datetime
+
+    from app.schemas.assistant import ChatConversationBrief
+
+    brief = ChatConversationBrief(
+        id=1,
+        title="示例",
+        pinned=False,
+        favorite=False,
+        created_at=datetime(2026, 11, 29, 10, 0, 0),
+        updated_at=datetime(2026, 11, 29, 12, 0, 0),
+    )
+    assert brief.model_dump()["updated_at"] == "2026-11-29T12:00:00+00:00"
+
+
+def test_brief_updated_at_aware_value_is_idempotent():
+    from datetime import datetime, timedelta, timezone
+
+    from app.schemas.assistant import ChatConversationBrief
+
+    aware = datetime(2026, 11, 29, 12, 0, 0, tzinfo=timezone(timedelta(hours=8)))
+    brief = ChatConversationBrief(
+        id=1,
+        title="示例",
+        pinned=False,
+        favorite=False,
+        created_at=aware,
+        updated_at=aware,
+    )
+    assert brief.model_dump()["updated_at"] == "2026-11-29T12:00:00+08:00"
+
+
+# ===== #16：上下文预算按模型窗口自适应 =====
+
+
+@pytest.mark.parametrize(
+    ("window", "expected_budget"),
+    [(32_000, 22_400), (128_000, 89_600), (1_000_000, 96_000), (None, 96_000)],
+)
+def test_context_budget_scales_with_window_and_caps(window, expected_budget):
+    budget, job_budget, resume_budget = context_budget(window)
+
+    assert budget == expected_budget
+    assert job_budget == int(budget * 0.4)
+    assert resume_budget == budget - job_budget
+
+
+def test_small_window_splits_job_and_resume_budgets():
+    budget, job_budget, resume_budget = context_budget(32_000)
+
+    assert budget == 22_400
+    assert job_budget == 8_960
+    assert resume_budget == 13_440
 
 
 @pytest.mark.parametrize(

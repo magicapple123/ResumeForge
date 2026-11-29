@@ -43,6 +43,7 @@ from ..services.llm.usage_tasks import (
     DEFAULT_AUDIT_LANGUAGE,
     set_ambient_scope,
 )
+from ..services.model_context_windows import configured_model_window
 from ..services.settings_service import get_llm_config, resolve_assistant_relaxed_mode
 from ..services.ui_locale import get_ui_locale
 from .assistant_context import load_local_context
@@ -138,17 +139,22 @@ def _prepare_regeneration(
     relaxed_mode = resolve_assistant_relaxed_mode(db, payload.relaxed_mode)
     # 目标语言优先取用户保存的界面语言；没保存过就用默认审计语言（与消息入口同口径）。
     language = get_ui_locale(db) or DEFAULT_AUDIT_LANGUAGE
+    config = get_llm_config(db)
+    if not config.base_url or not config.model:
+        raise HTTPException(status_code=400, detail="尚未配置大模型 API")
     # 引用的岗位/简历不存在时，`load_local_context` 自己抛固定文案的 404。
-    context_blocks, context_metadata = load_local_context(db, replay, relaxed=relaxed_mode)
+    context_blocks, context_metadata = load_local_context(
+        db,
+        replay,
+        relaxed=relaxed_mode,
+        context_window=configured_model_window(config).tokens,
+    )
     # T24：技能是消息级的，重跑要沿用**原消息**当时勾选的技能提示词——它存在原用户
     # 消息的 context 里，重放请求不再带 skill_ids（那是发送时的一次性输入）。
     original_context = user_message.context if isinstance(user_message.context, dict) else {}
     if original_context.get("skill_prompt"):
         context_metadata["skill_prompt"] = original_context["skill_prompt"]
         context_metadata["skills"] = list(original_context.get("skills") or [])
-    config = get_llm_config(db)
-    if not config.base_url or not config.model:
-        raise HTTPException(status_code=400, detail="尚未配置大模型 API")
     # 历史只取原问题**之前**的消息：问题本身要作为"本轮输入"，不能再进历史一遍。
     history = history_snapshot(db, conversation_id, before_id=user_message.id)
     attachments = list(user_message.attachments or [])
