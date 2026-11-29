@@ -24,8 +24,8 @@ describe("assistant context selection (F36)", () => {
       () => useAssistantContextSelection(new URLSearchParams("job_id=7&resume_id=9")),
       { wrapper },
     );
-    expect(result.current.jobId).toBe(7);
-    expect(result.current.resumeRef).toBe("internal:9");
+    expect(result.current.jobIds).toEqual([7]);
+    expect(result.current.resumeRefs).toEqual(["internal:9"]);
   });
 
   it("accepts the composite deep link and keeps external resumes external", () => {
@@ -33,7 +33,7 @@ describe("assistant context selection (F36)", () => {
       () => useAssistantContextSelection(new URLSearchParams("resume_ref=external:7")),
       { wrapper },
     );
-    expect(result.current.resumeRef).toBe("external:7");
+    expect(result.current.resumeRefs).toEqual(["external:7"]);
   });
 
   it("drops a malformed resume_ref instead of half-selecting it", () => {
@@ -41,7 +41,7 @@ describe("assistant context selection (F36)", () => {
       () => useAssistantContextSelection(new URLSearchParams("resume_ref=external:0")),
       { wrapper },
     );
-    expect(result.current.resumeRef).toBeUndefined();
+    expect(result.current.resumeRefs).toEqual([]);
   });
 
   it("ignores invalid ids instead of selecting #0", () => {
@@ -49,7 +49,7 @@ describe("assistant context selection (F36)", () => {
       () => useAssistantContextSelection(new URLSearchParams("job_id=abc")),
       { wrapper },
     );
-    expect(result.current.jobId).toBeUndefined();
+    expect(result.current.jobIds).toEqual([]);
   });
 
   it("clears both selections together", () => {
@@ -58,8 +58,19 @@ describe("assistant context selection (F36)", () => {
       { wrapper },
     );
     act(() => result.current.clearContextRefs());
-    expect(result.current.jobId).toBeUndefined();
-    expect(result.current.resumeRef).toBeUndefined();
+    expect(result.current.jobIds).toEqual([]);
+    expect(result.current.resumeRefs).toEqual([]);
+  });
+
+  it("sets jobs and resume refs as arrays", () => {
+    const { result } = renderHook(
+      () => useAssistantContextSelection(new URLSearchParams("")),
+      { wrapper },
+    );
+    act(() => result.current.setJobIds([7, 11]));
+    act(() => result.current.setResumeRefs(["internal:9", "external:7"]));
+    expect(result.current.jobIds).toEqual([7, 11]);
+    expect(result.current.resumeRefs).toEqual(["internal:9", "external:7"]);
   });
 
   it("clears before running the original sidebar action", () => {

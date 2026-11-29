@@ -8,6 +8,7 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const settingsMocks = vi.hoisted(() => ({
@@ -76,15 +77,15 @@ function renderToolbar(overrides: Partial<ComposerToolbarProps> = {}) {
       sending: false,
       attachmentReads: 0,
       attachmentsCount: 0,
-      jobId: undefined,
-      resumeRef: undefined,
+      jobIds: [],
+      resumeRefs: [],
       skillCatalog: [],
       selectedSkills: [],
       skillBudget: null,
       skillsLoaded: true,
       togglingSkillId: null,
-      onJobChange: vi.fn(),
-      onResumeRefChange: vi.fn(),
+      onJobIdsChange: vi.fn(),
+      onResumeRefsChange: vi.fn(),
       onToggleSkill: vi.fn(),
       onManageSkills: vi.fn(),
       onAddAttachment: vi.fn(),
@@ -95,7 +96,16 @@ function renderToolbar(overrides: Partial<ComposerToolbarProps> = {}) {
     onStop: vi.fn(),
     ...overrides,
   };
-  return { props, ...render(<ComposerToolbar {...props} />, { wrapper: AntdApp }) };
+  return {
+    props,
+    ...render(<ComposerToolbar {...props} />, {
+      wrapper: ({ children }) => (
+        <MemoryRouter>
+          <AntdApp>{children}</AntdApp>
+        </MemoryRouter>
+      ),
+    }),
+  };
 }
 
 /** 可发送态 / 生成中态的发送键（都只有图标，没有文字）。 */

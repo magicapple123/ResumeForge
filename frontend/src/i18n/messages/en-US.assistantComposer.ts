@@ -72,6 +72,8 @@ const assistantComposer = {
   "assistantComposer.context.resumeFallback": "Resume #{id}",
   "assistantComposer.context.removeJob": "Unlink the job",
   "assistantComposer.context.removeResume": "Unlink the resume",
+  "assistantComposer.context.jobLimit": "Up to 3 jobs",
+  "assistantComposer.context.resumeLimit": "Up to 2 resumes",
   "assistantComposer.context.popoverTitle": "Link context to this conversation",
   "assistantComposer.modelChip.aria": "Current model: {model}",
   "assistantComposer.modelChip.hoverHint": "Switch at the top",

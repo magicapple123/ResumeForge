@@ -31,6 +31,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  ApiOutlined,
   ExperimentOutlined,
   LeftOutlined,
   PaperClipOutlined,
@@ -45,11 +46,16 @@ import { t } from "../../../../i18n";
 import { useLocale } from "../../../../i18n/i18nContext";
 import { useJobSearchSelect } from "../../../../hooks/remoteSearchOptions";
 import { useResumeRefSelect } from "../../../../hooks/useResumeRefSelect";
+import {
+  MAX_JOB_SELECTIONS,
+  MAX_RESUME_SELECTIONS,
+} from "../../hooks/useAssistantContextSelection";
 import { TOU_TOU_POPUP_EXEMPT_CLASS } from "../../../tou-tou/touTouCardGuards";
 import { useTouTouPopupExemption } from "../../../tou-tou/touTouPopupExemption";
 import { SkillPicker } from "./SkillChips";
 import AssistantToolsEntryRow from "../../tools/AssistantToolsEntryRow";
 import AssistantToolsDrawer from "../../tools/AssistantToolsDrawer";
+import { useAssistantMcpServers } from "../../tools/useAssistantMcpServers";
 import type { AssistantSkill } from "../../../../types";
 import type {
   ConversationSkillBudget,
@@ -92,19 +98,20 @@ export interface AddMenuProps {
   attachmentReads: number;
   /** 已选附件数（到上限就不能再加）。 */
   attachmentsCount: number;
-  jobId: number | undefined;
+  /** #12：已选岗位 id 数组（最多 3）。 */
+  jobIds: number[];
   /**
-   * T29：已选简历的复合引用（`internal:12` / `external:7`）。与提醒表单同一个
-   * `useResumeRefSelect`，「内部简历 / 外部简历」两组一起给。
+   * T29 / #12：已选简历的复合引用数组（`internal:12` / `external:7`，最多 2）。
+   * 与提醒表单同一个 `useResumeRefSelect`，「内部简历 / 外部简历」两组一起给。
    */
-  resumeRef: string | undefined;
+  resumeRefs: string[];
   skillCatalog: AssistantSkill[];
   selectedSkills: ConversationSkillItem[];
   skillBudget: ConversationSkillBudget | null;
   skillsLoaded: boolean;
   togglingSkillId: number | null;
-  onJobChange: (value: number | undefined) => void;
-  onResumeRefChange: (value: string | undefined) => void;
+  onJobIdsChange: (ids: number[]) => void;
+  onResumeRefsChange: (refs: string[]) => void;
   onToggleSkill: (skill: AssistantSkill, enabled: boolean) => void;
   onManageSkills: () => void;
   onAddAttachment: (file: File) => void;
@@ -116,15 +123,15 @@ export default function AddMenu({
   sending,
   attachmentReads,
   attachmentsCount,
-  jobId,
-  resumeRef,
+  jobIds,
+  resumeRefs,
   skillCatalog,
   selectedSkills,
   skillBudget,
   skillsLoaded,
   togglingSkillId,
-  onJobChange,
-  onResumeRefChange,
+  onJobIdsChange,
+  onResumeRefsChange,
   onToggleSkill,
   onManageSkills,
   onAddAttachment,
@@ -138,6 +145,8 @@ export default function AddMenu({
   // T29：与提醒表单同一个选择器（内部 / 外部并行查、分组、外部项带格式徽标）。
   const resumeSelect = useResumeRefSelect();
   const [open, setOpen] = useState(false);
+  // #17：MCP 启用台数只在面板打开后拉；点开抽屉看明细。
+  const mcp = useAssistantMcpServers(open);
   const [toolsOpen, setToolsOpen] = useState(false);
   const {
     skillsOpen,
@@ -167,13 +176,13 @@ export default function AddMenu({
 
   // 已选值保显示（P0-1）：深链 / 页面侧带入的 id 也要显示标题而不是 `#id`。
   useEffect(() => {
-    void jobSelect.ensure(jobId);
+    jobIds.forEach((id) => void jobSelect.ensure(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobId]);
+  }, [jobIds]);
   useEffect(() => {
-    void resumeSelect.ensure(resumeRef);
+    resumeRefs.forEach((ref) => void resumeSelect.ensure(ref));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resumeRef]);
+  }, [resumeRefs]);
 
   // Esc 关闭：面板挂在 body 上，键盘事件不经过触发器，所以监听在 document 上。
   // 二级开着时的 Esc 走二级自己的 React 处理器（带 `stopPropagation`）——antd 的 Dropdown
@@ -196,6 +205,22 @@ export default function AddMenu({
   };
 
   const attachDisabled = sending || attachmentReads > 0 || attachmentsCount >= MAX_ATTACHMENT_COUNT;
+  // #12：多选上限 3 份岗位 / 2 份简历；到上限后未选项禁用，Tooltip 说明还能选几份。
+  const jobOptions = jobSelect.options.map((option) => ({
+    ...option,
+    disabled:
+      jobIds.length >= MAX_JOB_SELECTIONS && !jobIds.includes(option.value) ? true : undefined,
+  }));
+  const resumeGroups = resumeSelect.groups.map((group) => ({
+    ...group,
+    options: group.options.map((option) => ({
+      ...option,
+      disabled:
+        resumeRefs.length >= MAX_RESUME_SELECTIONS && !resumeRefs.includes(option.value)
+          ? true
+          : undefined,
+    })),
+  }));
   // 搜索：名称与描述都参与匹配；查询为空时原样返回（不复制一份数组）。
   const normalizedQuery = skillQuery.trim().toLowerCase();
   const filteredSkills = normalizedQuery
@@ -276,33 +301,51 @@ export default function AddMenu({
     <>
       <div className="composer-add-row">
         <span className="composer-add-row-label">{t("composerAddMenu.section.job")}</span>
-        <Select
-          size="small"
-          allowClear
-          className="composer-add-select"
-          aria-label={t("assistantComposer.aria.jobSelect")}
-          placeholder={t("assistantComposer.placeholder.job")}
-          value={jobId}
-          onChange={onJobChange}
-          {...jobSelect.selectProps}
-          // T11：放在 spread 之后，避免将来 selectProps 长出自己的 classNames 时把它盖掉。
-          classNames={popupExemptClassNames}
-        />
+        <Tooltip
+          title={jobIds.length >= MAX_JOB_SELECTIONS ? t("assistantComposer.context.jobLimit") : null}
+          placement="top"
+        >
+          <Select
+            mode="multiple"
+            size="small"
+            allowClear
+            className="composer-add-select"
+            aria-label={t("assistantComposer.aria.jobSelect")}
+            placeholder={t("assistantComposer.placeholder.job")}
+            value={jobIds}
+            onChange={onJobIdsChange}
+            {...jobSelect.selectProps}
+            options={jobOptions}
+            // T11：放在 spread 之后，避免将来 selectProps 长出自己的 classNames 时把它盖掉。
+            classNames={popupExemptClassNames}
+          />
+        </Tooltip>
       </div>
       <div className="composer-add-row">
         <span className="composer-add-row-label">{t("composerAddMenu.section.resume")}</span>
-        <Select
-          size="small"
-          allowClear
-          className="composer-add-select"
-          aria-label={t("assistantComposer.aria.resumeSelect")}
-          placeholder={t("assistantComposer.placeholder.resume")}
-          value={resumeRef}
-          onChange={onResumeRefChange}
-          {...resumeSelect.selectProps}
-          // T11：同上（简历下拉）。
-          classNames={popupExemptClassNames}
-        />
+        <Tooltip
+          title={
+            resumeRefs.length >= MAX_RESUME_SELECTIONS
+              ? t("assistantComposer.context.resumeLimit")
+              : null
+          }
+          placement="top"
+        >
+          <Select
+            mode="multiple"
+            size="small"
+            allowClear
+            className="composer-add-select"
+            aria-label={t("assistantComposer.aria.resumeSelect")}
+            placeholder={t("assistantComposer.placeholder.resume")}
+            value={resumeRefs}
+            onChange={onResumeRefsChange}
+            {...resumeSelect.selectProps}
+            options={resumeGroups}
+            // T11：同上（简历下拉）。
+            classNames={popupExemptClassNames}
+          />
+        </Tooltip>
       </div>
       {/* 附件：数量与体积限制、toast 全部照旧——这里只是把同一颗按钮挪进面板。
           提示包在 Upload **外面**（Tooltip 依赖的是可收事件的包裹层）：包在里面等于让
@@ -378,6 +421,20 @@ export default function AddMenu({
           </div>
         ) : null}
       </div>
+      <Button
+        type="text"
+        size="small"
+        className="composer-add-action"
+        icon={<ApiOutlined />}
+        aria-label={t("assistantTools.mcpEntry", { count: mcp.enabledCount })}
+        onClick={() => {
+          setOpen(false);
+          closeSkills();
+          setToolsOpen(true);
+        }}
+      >
+        {t("assistantTools.mcpEntry", { count: mcp.enabledCount })}
+      </Button>
       <AssistantToolsEntryRow
         onOpen={() => {
           setOpen(false);

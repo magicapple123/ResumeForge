@@ -70,7 +70,7 @@ export default function AssistantPage({
   // 只预填、**不自动发送**：用户能改完再点发送，避免一个链接就替用户发起一次模型调用。
   const [content, setContent] = useState(() => (searchParams.get("ask") ?? "").slice(0, 4000));
   // F36：岗位/简历关联的状态、发送后清空、切会话清空与引用片跳转都由这个 hook 统一持有。
-  const { jobId, resumeRef, setJobId, setResumeRef, clearContextRefs, openReference } =
+  const { jobIds, resumeRefs, setJobIds, setResumeRefs, clearContextRefs, openReference } =
     useAssistantContextSelection(searchParams);
   // 允许联网：惰性读上次的选择（首帧就是对的，不会先闪一下"关"再变"开"）。
   const [webSearch, setWebSearch] = useState(readStoredWebSearch);
@@ -146,8 +146,8 @@ export default function AssistantPage({
     attachmentsRef,
     quotedMessageId: quoted?.id ?? null,
     clearQuote,
-    jobId,
-    resumeRef,
+    jobIds,
+    resumeRefs,
     clearContextRefs,
     webSearch,
     reasoningEffort,
@@ -453,8 +453,8 @@ export default function AssistantPage({
           attachments={attachments}
           sending={sending}
           attachmentReads={attachmentReads}
-          jobId={jobId}
-          resumeRef={resumeRef}
+          jobIds={jobIds}
+          resumeRefs={resumeRefs}
           webSearch={webSearch}
           reasoningEffort={reasoningEffort}
           skillCatalog={skillCatalog}
@@ -463,8 +463,8 @@ export default function AssistantPage({
           skillsLoaded={skillsLoaded}
           togglingSkillId={togglingSkillId}
           onContentChange={setContent}
-          onJobChange={setJobId}
-          onResumeRefChange={setResumeRef}
+          onJobIdsChange={setJobIds}
+          onResumeRefsChange={setResumeRefs}
           onWebSearchChange={setWebSearch}
           onReasoningEffortChange={setReasoningEffort}
           onToggleSkill={(skill, enabled) => void handleToggleSkill(skill, enabled)}

@@ -2,6 +2,7 @@
 /** 助手快捷键（#33）：Esc 停止生成（弹层优先）、Cmd/Ctrl+K 聚焦输入框。 */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
@@ -15,8 +16,8 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     attachments: [],
     sending: false,
     attachmentReads: 0,
-    jobId: undefined,
-    resumeRef: undefined,
+    jobIds: [],
+    resumeRefs: [],
     webSearch: false,
     reasoningEffort: "" as const,
     skillCatalog: [],
@@ -25,8 +26,8 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     skillsLoaded: true,
     togglingSkillId: null,
     onContentChange: vi.fn(),
-    onJobChange: vi.fn(),
-    onResumeRefChange: vi.fn(),
+    onJobIdsChange: vi.fn(),
+    onResumeRefsChange: vi.fn(),
     onWebSearchChange: vi.fn(),
     onReasoningEffortChange: vi.fn(),
     onToggleSkill: vi.fn(),
@@ -46,16 +47,18 @@ function renderComposer(overrides: Partial<ComposerProps> = {}) {
   function Harness() {
     const [content, setContent] = useState(props.content);
     return (
-      <AntdApp>
-        <AssistantComposer
-          {...props}
-          content={content}
-          onContentChange={(value) => {
-            setContent(value);
-            props.onContentChange(value);
-          }}
-        />
-      </AntdApp>
+      <MemoryRouter>
+        <AntdApp>
+          <AssistantComposer
+            {...props}
+            content={content}
+            onContentChange={(value) => {
+              setContent(value);
+              props.onContentChange(value);
+            }}
+          />
+        </AntdApp>
+      </MemoryRouter>
     );
   }
   return { props, ...render(<Harness />) };
