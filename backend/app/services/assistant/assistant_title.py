@@ -95,6 +95,9 @@ _SMALLTALK_TITLES: frozenset[str] = frozenset(
     }
 )
 
+#: 模型常把拒绝词包成「开场寒暄与闲聊」这类短语；标题里出现这些词同样没有信息量。
+_SMALLTALK_MARKERS: tuple[str, ...] = ("寒暄", "闲聊", "问候", "打招呼", "small talk", "greeting")
+
 
 @dataclass(frozen=True)
 class TitleJob:
@@ -178,6 +181,8 @@ def normalize_title(raw: str) -> str:
     if any(lowered.startswith(prefix) for prefix in _REFUSAL_PREFIXES):
         return ""
     if lowered in _SMALLTALK_TITLES:
+        return ""
+    if any(marker in lowered for marker in _SMALLTALK_MARKERS):
         return ""
     # 引号与句末标点可能交替出现（`《标题》。`）：剥一轮再剥一轮，直到稳定。
     previous = ""
