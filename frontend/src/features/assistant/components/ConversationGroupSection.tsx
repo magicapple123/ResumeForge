@@ -3,6 +3,7 @@
 import {
   DownOutlined,
   FolderAddOutlined,
+  FolderOpenOutlined,
   FolderOutlined,
   MessageOutlined,
   MoreOutlined,
@@ -112,9 +113,8 @@ export default function ConversationGroupSection({
                   onClick={() => onToggle(group.name)}
                 >
                   {isCollapsed ? <RightOutlined /> : <DownOutlined />}
-                  <FolderOutlined />
+                  {isCollapsed ? <FolderOutlined /> : <FolderOpenOutlined />}
                   <span className="assistant-conversation-group-name">{group.name}</span>
-                  <span className="assistant-conversation-group-count">{group.count}</span>
                 </Button>
                 <span className="assistant-group-tools">
                   {onCreateInGroup ? (
