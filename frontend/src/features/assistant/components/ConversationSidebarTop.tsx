@@ -1,27 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 侧栏顶部：新对话 + 放大镜 / 整行搜索 / 筛选（L-11）。 */
+/** 侧栏顶部：新对话 + 放大镜 / 整行搜索（L-11）。 */
 import { CloseOutlined, DownOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Dropdown, Input, Segmented, Space, Tooltip } from "antd";
+import { Button, Dropdown, Input, Space, Tooltip } from "antd";
 import { useRef, useState } from "react";
-import type { ConversationFilter } from "../../../types";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 
 interface Props {
   search: string;
   onSearchChange: (value: string) => void;
-  filter: ConversationFilter;
-  onFilterChange: (filter: ConversationFilter) => void;
   onCreate: (opts?: { memoryOff?: boolean }) => void;
 }
 
-export default function ConversationSidebarTop({
-  search,
-  onSearchChange,
-  filter,
-  onFilterChange,
-  onCreate,
-}: Props) {
+export default function ConversationSidebarTop({ search, onSearchChange, onCreate }: Props) {
   useLocale();
   const [searchOpen, setSearchOpen] = useState(() => Boolean(search.trim()));
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -93,6 +84,7 @@ export default function ConversationSidebarTop({
             }}
           >
             <Button
+              className="assistant-new-conversation-caret"
               icon={<DownOutlined />}
               aria-label={t("assistantUi.memory.newTemporary")}
               aria-haspopup="menu"
@@ -101,6 +93,7 @@ export default function ConversationSidebarTop({
           <Tooltip title={t("assistantUi.sidebar.searchOpenAria")}>
             <Button
               ref={triggerRef}
+              className="assistant-sidebar-search-button"
               icon={<SearchOutlined />}
               aria-label={t("assistantUi.sidebar.searchOpenAria")}
               aria-expanded={false}
@@ -110,17 +103,6 @@ export default function ConversationSidebarTop({
           </Tooltip>
         </Space.Compact>
       )}
-      <Segmented
-        className="assistant-conversation-filter"
-        block
-        value={filter}
-        options={[
-          { label: t("assistantUi.sidebar.filter.all"), value: "all" },
-          { label: t("assistantUi.sidebar.filter.favorite"), value: "favorite" },
-          { label: t("assistantUi.sidebar.filter.archived"), value: "archived" },
-        ]}
-        onChange={(value) => onFilterChange(value as ConversationFilter)}
-      />
     </>
   );
 }

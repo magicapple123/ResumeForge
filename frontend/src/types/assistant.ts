@@ -29,8 +29,8 @@ export interface AssistantConversationGroupRow {
 /** 助手入口作用域：侧栏主助手与投投悬浮球历史彼此隔离。 */
 export type AssistantSurface = "page" | "floating";
 
-/** 会话列表筛选：全部 / 收藏 / 已归档。 */
-export type ConversationFilter = "all" | "favorite" | "archived";
+/** 会话列表筛选：收藏与归档入口已移出侧栏，当前仅保留「全部」。 */
+export type ConversationFilter = "all";
 
 /**
  * 思考强度：空串表示不发送该参数，沿用服务商默认。

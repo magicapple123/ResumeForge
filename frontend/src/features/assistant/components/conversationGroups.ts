@@ -64,15 +64,24 @@ export function groupConversations(
     .sort((left, right) => stamp(right.latest) - stamp(left.latest));
 }
 
+/** 置顶区：按 `updated_at` 倒序；置顶会话只在这里出现一次，不重复进最近区。 */
+export function pinnedConversations(
+  conversations: AssistantConversationBrief[],
+): AssistantConversationBrief[] {
+  return conversations
+    .filter((conversation) => conversation.pinned)
+    .sort((left, right) => stamp(right.updated_at) - stamp(left.updated_at));
+}
+
 /** 最近区按 `updated_at` 倒序取前 N 条；「查看更多」原位展开后返回全部。 */
 export function recentConversations(
   conversations: AssistantConversationBrief[],
   expanded: boolean,
   limit = 8,
 ): AssistantConversationBrief[] {
-  const newestFirst = [...conversations].sort(
-    (left, right) => stamp(right.updated_at) - stamp(left.updated_at),
-  );
+  const newestFirst = conversations
+    .filter((conversation) => !conversation.pinned)
+    .sort((left, right) => stamp(right.updated_at) - stamp(left.updated_at));
   return expanded ? newestFirst : newestFirst.slice(0, limit);
 }
 

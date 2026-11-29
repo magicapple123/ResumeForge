@@ -210,6 +210,8 @@ const assistantUi = {
   "assistantUi.sidebar.filter.archived": "Archived",
   "assistantUi.sidebar.loading": "Loading conversations…",
   "assistantUi.sidebar.empty": "No conversations",
+  "assistantUi.sidebar.pinned": "Pinned",
+  "assistantUi.sidebar.resizeAria": "Resize sidebar",
   "assistantUi.sidebar.recent": "Recent",
   "assistantUi.sidebar.viewMore": "Show more ({count})",
   "assistantUi.sidebar.collapse": "Collapse",

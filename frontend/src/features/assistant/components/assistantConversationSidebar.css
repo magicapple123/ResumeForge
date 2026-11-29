@@ -11,9 +11,9 @@
 }
 
 .assistant-conversation-row {
-  min-height: 40px;
-  padding: 0 8px;
-  border-radius: 8px;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 7px;
 }
 
 .assistant-conversation-row:hover {
@@ -21,7 +21,7 @@
 }
 
 .assistant-conversation-row.is-active {
-  background: var(--rf-surface-alt);
+  background: #eef3f9;
 }
 
 .assistant-conversation-row.is-active .assistant-conversation-title {
@@ -33,7 +33,7 @@
 }
 
 .assistant-sidebar .assistant-conversation-group-items {
-  padding-inline-start: 24px;
+  padding-inline-start: 20px;
 }
 
 /* --- 右槽：默认时间 / 置顶收藏；悬停时让位给「⋯」 --- */
@@ -47,7 +47,7 @@
 
 .assistant-conversation-time {
   color: var(--rf-text-tertiary);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .assistant-conversation-flags {
@@ -117,16 +117,16 @@
   }
 }
 
-/* --- 段头：最近 12px 次级；分组 40px 浅灰带 --- */
+/* --- 段头：11.5px 三级文字，高 26、左 padding 6 --- */
 .assistant-section-label {
-  color: var(--rf-text-secondary);
-  font-size: 12px;
+  color: var(--rf-text-tertiary);
+  font-size: 11.5px;
   font-weight: 400;
 }
 
 .assistant-sidebar .assistant-group-section-head {
-  min-height: 28px;
-  padding-inline: 4px;
+  height: 26px;
+  padding-inline-start: 6px;
 }
 
 .assistant-group-section-head--band {
@@ -158,11 +158,12 @@
   text-align: left;
 }
 
-/* --- 组头：无底色、悬停浅底；气泡/⋯ 悬停才出现 --- */
+/* --- 组头：高 32、圆角 7；文件夹图标 15px；气泡/⋯ 悬停才出现 --- */
 .assistant-conversation-group-head {
   gap: 4px;
+  height: 32px;
   padding-inline: 4px;
-  border-radius: 8px;
+  border-radius: 7px;
 }
 
 .assistant-conversation-group-head:hover,
@@ -171,8 +172,12 @@
 }
 
 .assistant-conversation-group-toggle {
-  height: 36px;
+  height: 32px;
   padding-inline: 4px;
+}
+
+.assistant-conversation-group-toggle .anticon {
+  font-size: 15px;
 }
 
 .assistant-conversation-group-toggle .anticon-down,
@@ -221,6 +226,26 @@
 
 .assistant-new-conversation-bar .ant-btn-primary {
   flex: 1;
+  height: 36px;
+  border-radius: 8px;
+}
+
+.assistant-new-conversation-bar .ant-btn-primary .anticon {
+  margin-inline-end: 6px;
+}
+
+.assistant-new-conversation-caret {
+  flex: none;
+  width: 30px;
+  border-left: 1px solid rgb(255 255 255 / 28%);
+}
+
+.assistant-sidebar-search-button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--rf-border);
+  border-radius: 8px;
 }
 
 .assistant-new-temporary {

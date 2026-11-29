@@ -146,6 +146,7 @@
   display: block;
   overflow: hidden;
   white-space: nowrap;
+  font-size: 13px;
 }
 
 .assistant-conversation-flags {
@@ -165,4 +166,137 @@
 .assistant-conversation-title.is-overflowing {
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 30px), transparent);
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 30px), transparent);
+}
+
+/* #2 进行中行：行最右 8 瓣旋转图标；hover 时图标隐藏、让位给「⋯」。 */.assistant-conversation-row {
+  position: relative;
+}
+
+.assistant-conversation-row.is-running .assistant-conversation-line {
+  padding-right: 26px;
+}
+
+.assistant-conversation-row.is-running .assistant-conversation-time {
+  display: none;
+}
+
+.assistant-row-spinner {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  color: var(--rf-info);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.assistant-row-spinner svg {
+  display: block;
+  animation: assistant-row-spin 1.1s linear infinite;
+}
+
+@keyframes assistant-row-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-row-spinner svg {
+    animation: none;
+  }
+}
+
+.assistant-conversation-row.is-running:hover .assistant-row-spinner,
+.assistant-conversation-row.is-running:focus-within .assistant-row-spinner {
+  display: none;
+}
+
+/* #6 侧栏拖宽与渐隐光线：分隔条 6px，hover/拖动淡入上下渐隐光线。 */
+.assistant-page {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.assistant-sidebar-resize {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.assistant-sidebar-resize > .assistant-sidebar {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.assistant-sidebar-grip {
+  position: relative;
+  display: flex;
+  flex: none;
+  width: 6px;
+  align-items: stretch;
+  justify-content: center;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.assistant-sidebar-grip:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--rf-info);
+}
+
+.assistant-sidebar-grip-glow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.16s ease, width 0.16s ease, left 0.16s ease;
+  background: linear-gradient(
+    180deg,
+    rgba(22, 119, 255, 0) 0%,
+    rgba(22, 119, 255, 0.16) 14%,
+    rgba(22, 119, 255, 0.62) 50%,
+    rgba(22, 119, 255, 0.16) 86%,
+    rgba(22, 119, 255, 0) 100%
+  );
+}
+
+.assistant-sidebar-grip:hover .assistant-sidebar-grip-glow,
+.assistant-sidebar-grip:focus-visible .assistant-sidebar-grip-glow,
+.assistant-sidebar-grip.is-dragging .assistant-sidebar-grip-glow {
+  opacity: 1;
+}
+
+.assistant-sidebar-grip.is-dragging .assistant-sidebar-grip-glow {
+  left: 1.75px;
+  width: 2.5px;
+}
+
+/* #7 标题循环滚动：双份并排，溢出才启动；右侧 22px mask 渐隐。 */
+.assistant-title-mq {
+  display: inline-flex;
+  white-space: nowrap;
+}
+
+.assistant-title-mq.run {
+  animation: assistant-title-move var(--mqd, 8s) linear infinite;
+}
+
+@keyframes assistant-title-move {
+  to {
+    transform: translateX(calc(-50% - 18px));
+  }
+}
+
+.assistant-conversation-title.is-clipped {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-title-mq.run {
+    animation: none;
+  }
 }

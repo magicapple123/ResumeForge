@@ -11,16 +11,14 @@ import {
   LinkOutlined,
   PushpinFilled,
   PushpinOutlined,
-  StarFilled,
-  StarOutlined,
   StopOutlined,
   SplitCellsOutlined,
   UndoOutlined,
 } from "@ant-design/icons";
-import { App, Button, Listy } from "antd";
+import { App, Button } from "antd";
 import EmptyState from "../../../components/common/EmptyState";
 import { memo, useEffect, useState } from "react";
-import type { AssistantConversationBrief, ConversationFilter } from "../../../types";
+import type { AssistantConversationBrief } from "../../../types";
 import type { Props } from "./ConversationSidebar.types";
 import { conversationToMaterial, exportConversation } from "../../../api/assistant";
 import { copyText } from "../../../utils/clipboard";
@@ -31,7 +29,6 @@ import { useBatchSelection } from "../../../hooks/useBatchSelection";
 import { useDeleteUndo } from "../../trash/useDeleteUndo";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
-import ConversationGroupSection from "./ConversationGroupSection";
 import ConversationSidebarSkeleton from "./ConversationSidebarSkeleton";
 import ConversationSidebarTop from "./ConversationSidebarTop";
 import { closeAllDropdownContextMenus } from "../../../features/context-menu/useDropdownContextMenu";
@@ -40,11 +37,13 @@ import {
   groupConversations,
   loadCollapsedGroups,
   loadRecentExpanded,
+  pinnedConversations,
   recentConversations,
   saveCollapsedGroups,
   saveRecentExpanded,
 } from "./conversationGroups";
 import ConversationSidebarRow from "./ConversationSidebarRow";
+import ConversationSidebarSections from "./ConversationSidebarSections";
 
 function ConversationSidebar({
   className,
@@ -76,7 +75,6 @@ function ConversationSidebar({
   const { message, modal } = App.useApp();
   // 批量选择：勾选若干段对话后一次删除。
   const batch = useBatchSelection<number>();
-  const [filter, setFilter] = useState<ConversationFilter>("all");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [actionMenuId, setActionMenuId] = useState<number | null>(null);
@@ -101,11 +99,9 @@ function ConversationSidebar({
     });
   };
 
-  const visibleConversations = (conversations ?? []).filter((conversation) => {
-    if (filter === "archived") return conversation.archived;
-    if (filter === "favorite") return conversation.favorite;
-    return !conversation.archived;
-  });
+  const visibleConversations = (conversations ?? []).filter(
+    (conversation) => !conversation.archived,
+  );
 
   // 列表全量渲染（滚动由样式接管）：会话再多也是一屏内滚动，不再分页。
 
@@ -185,17 +181,6 @@ function ConversationSidebar({
       onClick: () => {
         setActionMenuId(null);
         onToggleFlag(conversation, "pinned");
-      },
-    },
-    {
-      key: "favorite",
-      label: conversation.favorite
-        ? t("assistantUi.sidebar.action.unfavorite")
-        : t("assistantUi.sidebar.action.favorite"),
-      icon: conversation.favorite ? <StarFilled /> : <StarOutlined />,
-      onClick: () => {
-        setActionMenuId(null);
-        onToggleFlag(conversation, "favorite");
       },
     },
     {
@@ -353,7 +338,8 @@ function ConversationSidebar({
 
   // 时间视图与主题视图各管一边：最近区放全部（含已分组），分组区再按 group_name 重现一次。
   // 归档筛选与批量选择保持平铺（归档不进两个区；多选时重复行会勾出同一 id 两次）。
-  const grouped = filter !== "archived" && !batch.selecting;
+  const grouped = !batch.selecting;
+  const pinned = pinnedConversations(visibleConversations);
   const recent = recentConversations(visibleConversations, recentExpanded);
   // L-12：搜索时隐藏空组（空组没有可匹配的会话）；非空组仍按会话聚合。
   const groups = groupConversations(
@@ -371,8 +357,6 @@ function ConversationSidebar({
       <ConversationSidebarTop
         search={search ?? ""}
         onSearchChange={(value) => onSearchChange?.(value)}
-        filter={filter}
-        onFilterChange={setFilter}
         onCreate={onCreate}
       />
       {onBatchDelete && batch.selecting && (
@@ -416,74 +400,38 @@ function ConversationSidebar({
             closeAllDropdownContextMenus();
           }}
         >
-          {grouped ? (
-            <>
-              <section
-                className="assistant-recent-section"
-                aria-label={t("assistantUi.sidebar.recent")}
-              >
-                <div className="assistant-group-section-head">
-                  <span className="assistant-section-label">{t("assistantUi.sidebar.recent")}</span>
-                </div>
-                <Listy
-                  className="assistant-conversation-list"
-                  items={recent}
-                  rowKey={(conversation) => conversation.id}
-                  itemRender={renderRow}
-                />
-                {hiddenRecent > 0 || recentExpanded ? (
-                  <Button
-                    type="text"
-                    size="small"
-                    className="assistant-section-more"
-                    onClick={() => setRecentExpanded((current) => !current)}
-                  >
-                    {recentExpanded
-                      ? t("assistantUi.sidebar.collapse")
-                      : t("assistantUi.sidebar.viewMore", { count: hiddenRecent })}
-                  </Button>
-                ) : null}
-              </section>
-              {onCreateGroup && onRenameGroup && onDissolveGroup ? (
-                <ConversationGroupSection
-                  groups={groups}
-                  collapsed={collapsedNames}
-                  onToggle={(name) =>
-                    setCollapsedGroups((current) => {
-                      const base = current ?? groups.map((group) => group.name);
-                      return base.includes(name)
-                        ? base.filter((item) => item !== name)
-                        : [...base, name];
-                    })
-                  }
-                  allCollapsed={
-                    groups.length > 0 &&
-                    groups.every((group) => collapsedNames.includes(group.name))
-                  }
-                  onToggleAll={() =>
-                    setCollapsedGroups(
-                      groups.length > 0 &&
-                        groups.every((group) => collapsedNames.includes(group.name))
-                        ? []
-                        : groups.map((group) => group.name),
-                    )
-                  }
-                  renderRow={renderRow}
-                  onCreate={onCreateGroup}
-                  onCreateInGroup={onCreateInGroup}
-                  onRename={onRenameGroup}
-                  onDissolve={onDissolveGroup}
-                />
-              ) : null}
-            </>
-          ) : (
-            <Listy
-              className="assistant-conversation-list"
-              items={visibleConversations}
-              rowKey={(conversation) => conversation.id}
-              itemRender={renderRow}
-            />
-          )}
+          <ConversationSidebarSections
+            grouped={grouped}
+            pinned={pinned}
+            recent={recent}
+            groups={groups}
+            collapsedNames={collapsedNames}
+            recentExpanded={recentExpanded}
+            hiddenRecent={hiddenRecent}
+            visibleConversations={visibleConversations}
+            renderRow={renderRow}
+            onCreateGroup={onCreateGroup}
+            onCreateInGroup={onCreateInGroup}
+            onRenameGroup={onRenameGroup}
+            onDissolveGroup={onDissolveGroup}
+            onToggleGroup={(name) =>
+              setCollapsedGroups((current) => {
+                const base = current ?? groups.map((group) => group.name);
+                return base.includes(name)
+                  ? base.filter((item) => item !== name)
+                  : [...base, name];
+              })
+            }
+            onToggleAllGroups={() =>
+              setCollapsedGroups(
+                groups.length > 0 &&
+                  groups.every((group) => collapsedNames.includes(group.name))
+                  ? []
+                  : groups.map((group) => group.name),
+              )
+            }
+            onToggleRecentExpanded={() => setRecentExpanded((current) => !current)}
+          />
         </div>
       )}
     </aside>

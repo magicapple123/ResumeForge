@@ -199,6 +199,8 @@ const assistantUi = {
   "assistantUi.sidebar.filter.archived": "已归档",
   "assistantUi.sidebar.loading": "正在加载对话…",
   "assistantUi.sidebar.empty": "暂无对话",
+  "assistantUi.sidebar.pinned": "置顶",
+  "assistantUi.sidebar.resizeAria": "调整侧栏宽度",
   "assistantUi.sidebar.recent": "最近",
   "assistantUi.sidebar.viewMore": "查看更多（{count}）",
   "assistantUi.sidebar.collapse": "收起",
