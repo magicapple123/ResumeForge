@@ -156,14 +156,20 @@ def load_local_context(
         blocks.append(trim(block, remaining))
         remaining -= min(len(block), remaining)
 
-    if payload.job_id is not None:
-        job = db.get(Job, payload.job_id)
+    # #15：合并多份岗位与旧单值 job_id，去重并保持顺序；None 一并过滤。
+    job_ids = [
+        job_id
+        for job_id in dict.fromkeys([*(payload.job_ids or []), payload.job_id])
+        if job_id is not None
+    ]
+    job_titles: list[str] = []
+    for index, job_id in enumerate(job_ids, start=1):
+        job = db.get(Job, job_id)
         if job is None:
             raise AssistantInputError(404, "选择的岗位不存在或已被删除")
         # 标题快照（F36）：context 里只有 id 时，岗位改名/删除后界面只能显示 `#12`。
         # 这里只在查到对象时补写展示字段，`job_id` 保持原样供跳转与重放使用。
-        metadata["job_title"] = job.title
-        metadata["job_company"] = job.company
+        job_titles.append(job.title)
         job_out = JobOut.model_validate(job)
         summary = {
             "id": job.id,
@@ -176,16 +182,41 @@ def load_local_context(
             "source_url": job.source_url,
             "details": build_job_prompt_text(job_out, MAX_JOB_CONTEXT_CHARS),
         }
-        take(f"[已选岗位开始]\n{json.dumps(summary, ensure_ascii=False)}\n[已选岗位结束]")
-    resume_ref_value = (payload.resume_ref or "").strip()
-    if payload.resume_id is not None and not resume_ref_value:
+        body = json.dumps(summary, ensure_ascii=False)
+        if len(job_ids) > 1:
+            take(
+                f"[已选岗位 {index}/{len(job_ids)} 开始]\n{body}\n"
+                f"[已选岗位 {index}/{len(job_ids)} 结束]"
+            )
+        else:
+            take(f"[已选岗位开始]\n{body}\n[已选岗位结束]")
+    if job_ids:
+        metadata["job_ids"] = job_ids
+        metadata["job_titles"] = job_titles
+        # 旧单值键保留首值：前端既有 chip 与历史重放照旧可用。
+        metadata["job_id"] = job_ids[0]
+        metadata["job_title"] = job_titles[0]
+        first_job = db.get(Job, job_ids[0])
+        if first_job is not None:
+            metadata["job_company"] = first_job.company
+
+    # #15：合并多份简历引用与旧单值 resume_ref；空串过滤、去重保序。
+    resume_ref_values = [
+        ref
+        for ref in dict.fromkeys([*(payload.resume_refs or []), (payload.resume_ref or "").strip()])
+        if ref
+    ]
+    resume_titles: list[str] = []
+    resume_ref_snapshot: list[str] = []
+    if payload.resume_id is not None and not resume_ref_values:
         # 旧通道：只发单表 id 的客户端 / 旧会话重放走这里（行为与 T29 之前逐字相同）。
         resume = db.get(ResumeRecord, payload.resume_id)
         if resume is None:
             raise AssistantInputError(404, RESUME_REF_MISSING_DETAIL)
         metadata["resume_title"] = resume.title
+        resume_titles.append(resume.title)
         take(resume_context(resume, max_chars=min(MAX_RESUME_CONTEXT_CHARS, max(remaining, 0))))
-    if resume_ref_value:
+    for index, resume_ref_value in enumerate(resume_ref_values, start=1):
         # T29：复合引用**优先**于 resume_id（旧客户端只发 resume_id，两条路各走各的）。
         resolved = resolve_resume_ref(db, resume_ref_value, "text")
         # 「写错」与「记录没了」是客户端错误（用户在界面上指了一个不存在的东西）；
@@ -194,21 +225,34 @@ def load_local_context(
             raise AssistantInputError(422, RESUME_REF_INVALID_DETAIL)
         if resolved.code == CODE_NOT_FOUND:
             raise AssistantInputError(404, RESUME_REF_MISSING_DETAIL)
-        metadata["resume_ref"] = resolved.ref
-        metadata["resume_kind"] = resolved.kind
-        metadata["resume_title"] = resolved.name
-        # 外部简历的 id 绝不写进 `resume_id`：两张表的 id 会撞号，前端拿它去开内部简历
-        # 详情会打开别人的记录。
-        metadata["resume_id"] = resolved.id if resolved.kind == "internal" else None
+        resume_ref_snapshot.append(resolved.ref)
+        resume_titles.append(resolved.name)
         budget = min(MAX_RESUME_CONTEXT_CHARS, max(remaining, 0))
         if resolved.ok and resolved.kind == "internal":
             # 内部简历给完整文档（与只发 resume_id 时逐字同一份），模型做改写/定位都要它。
             record = trash.get_live(db, ResumeRecord, resolved.id)
             if record is None:
                 raise AssistantInputError(404, RESUME_REF_MISSING_DETAIL)
-            take(resume_context(record, max_chars=budget))
+            block = resume_context(record, max_chars=budget)
         else:
-            take(resume_ref_context(resolved, max_chars=budget))
+            block = resume_ref_context(resolved, max_chars=budget)
+        if len(resume_ref_values) > 1:
+            block = block.replace(
+                "[已选简历开始]", f"[已选简历 {index}/{len(resume_ref_values)} 开始]", 1
+            ).replace(
+                "[已选简历结束]", f"[已选简历 {index}/{len(resume_ref_values)} 结束]", 1
+            )
+        take(block)
+        if index == 1:
+            # 旧单值键保留首份：外部简历的 id 绝不写进 resume_id（两表撞号）。
+            metadata["resume_ref"] = resolved.ref
+            metadata["resume_kind"] = resolved.kind
+            metadata["resume_title"] = resolved.name
+            metadata["resume_id"] = resolved.id if resolved.kind == "internal" else None
+    if resume_titles:
+        metadata["resume_titles"] = resume_titles
+    if resume_ref_snapshot:
+        metadata["resume_refs"] = resume_ref_snapshot
     # 个人资料是助手的默认本地上下文，不再由前端开关控制。这样用户直接问“按我的资料…”
     # 时不会因为忘记勾选而得到一份脱离真实资料的回答。放宽模式时携带身份字段（见 profile_context）。
     take(

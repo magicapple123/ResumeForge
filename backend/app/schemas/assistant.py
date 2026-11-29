@@ -106,6 +106,10 @@ class AssistantMessageCreate(BaseModel):
     # 还是单表 id），两个都给了以本字段为准。上限 32 只挡超长垃圾串：合法写法最长
     # ``external:2147483647``（18 字符），解析失败的判定交给 ``services.resume_ref``。
     resume_ref: str | None = Field(default=None, max_length=32)
+    # #15：一条消息可同时关联多份岗位（≤3）与多份简历（≤2）。**纯加法**：单值
+    # ``job_id`` / ``resume_ref`` 保留给旧客户端与历史消息快照；后端合并去重后统一装配。
+    job_ids: list[int] | None = Field(default=None, max_length=3)
+    resume_refs: list[str] | None = Field(default=None, max_length=2)
     # 保留字段是为了兼容旧版客户端，但现在助手默认读取本地完整个人资料，前端不再提供
     # 关闭开关。无论旧客户端传 false 还是新客户端省略，都在校验后归一为 True。
     include_profile: bool = True

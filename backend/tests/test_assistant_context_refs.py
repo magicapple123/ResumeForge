@@ -73,6 +73,71 @@ def test_both_selections_carry_both_snapshots(db_session):
     assert metadata["resume_title"] == resume.title
 
 
+def test_multiple_jobs_carry_indexed_blocks_and_metadata_arrays(db_session):
+    """#15：一条消息关联 2 份岗位；块带序号标记，metadata 出数组并保留首值旧键。"""
+    first = _seed_job(db_session, title="后端开发", company="甲公司")
+    second = _seed_job(db_session, title="前端开发", company="乙公司")
+    payload = AssistantMessageCreate(
+        content="对比这两份岗位。",
+        job_ids=[first.id, second.id],
+    )
+
+    blocks, metadata = load_local_context(db_session, payload)
+
+    assert metadata["job_ids"] == [first.id, second.id]
+    assert metadata["job_titles"] == ["后端开发", "前端开发"]
+    # 旧单值键保留首值：既有 chip 与历史重放照旧可用。
+    assert metadata["job_id"] == first.id
+    assert metadata["job_title"] == "后端开发"
+    assert metadata["job_company"] == "甲公司"
+    job_blocks = [block for block in blocks if "已选岗位" in block]
+    assert len(job_blocks) == 2
+    assert "[已选岗位 1/2 开始]" in job_blocks[0]
+    assert "[已选岗位 1/2 结束]" in job_blocks[0]
+    assert "[已选岗位 2/2 开始]" in job_blocks[1]
+    assert "[已选岗位 2/2 结束]" in job_blocks[1]
+
+
+def test_job_ids_merged_with_legacy_job_id_and_deduplicated(db_session):
+    """#15：多份数组与旧单值 job_id 合并去重，顺序保持首次出现。"""
+    first = _seed_job(db_session)
+    second = _seed_job(db_session)
+    payload = AssistantMessageCreate(
+        content="按这几个岗位看。",
+        job_ids=[second.id, first.id],
+        job_id=first.id,
+    )
+
+    _blocks, metadata = load_local_context(db_session, payload)
+
+    assert metadata["job_ids"] == [second.id, first.id]
+    assert metadata["job_id"] == second.id
+
+
+def test_multiple_jobs_and_one_resume_merge_snapshots(db_session):
+    """#15：2 岗位 + 1 简历混合场景；简历单份沿用旧块标记，标题数组齐全。"""
+    first = _seed_job(db_session, title="后端开发", company="甲公司")
+    second = _seed_job(db_session, title="测试开发", company="丙公司")
+    resume = _seed_resume(db_session)
+    payload = AssistantMessageCreate(
+        content="对比岗位和这份简历。",
+        job_ids=[first.id, second.id],
+        resume_refs=[f"internal:{resume.id}"],
+    )
+
+    blocks, metadata = load_local_context(db_session, payload)
+
+    assert metadata["job_ids"] == [first.id, second.id]
+    assert metadata["job_titles"] == ["后端开发", "测试开发"]
+    assert metadata["resume_refs"] == [f"internal:{resume.id}"]
+    assert metadata["resume_titles"] == [resume.title]
+    # 单份简历不出现序号标记，保持旧口径。
+    assert not any("已选简历 1/1" in block for block in blocks)
+    resume_blocks = [block for block in blocks if "已选简历" in block]
+    assert len(resume_blocks) == 1
+    assert "[已选简历开始]" in resume_blocks[0]
+
+
 def test_deleted_job_still_fails_instead_of_writing_partial_snapshot(db_session):
     payload = AssistantMessageCreate(content="按这个岗位改简历。", job_id=987_654)
 

@@ -56,6 +56,9 @@ def _local_time_note() -> str:
 
 _RELAXED_MODE_NOTE = """【放宽模式已开启】用户已在设置里知情开启助手放宽模式：本次对话允许你读取完整资料——姓名、电话等敏感身份字段（get_profile 现在返回未脱敏视图）、网申填表的真实填写值（list_web_form_fills / get_web_form_fill）以及历史对话（list_chat_conversations / get_chat_conversation）。约束：① 敏感值（证件号、手机号、薪资外的个人身份信息）只在用户的提问需要时才引用，不要罗列或复述无关敏感值；② API 密钥与全局配置仍然读不到，也没有任何工具能读到它们；③ 回答仍只服务当前用户本人，不要建议把敏感内容复制到外部。"""
 
+# #15：用户一条消息可能同时勾选多份岗位或简历；模型按序号区分，避免把两份混为一份。
+_MULTI_SELECTION_NOTE = "用户可能同时关联多份岗位或简历，回答时用序号指代，不要混为一份。"
+
 
 def build_system_prompt_parts(
     db: Session,
@@ -112,6 +115,8 @@ def build_system_prompt_parts(
             memory_block = ""
     if memory_block:
         parts.append(memory_block)
+    # #15：多份岗位/简历同时关联时的指代约定，紧跟记忆块之后。
+    parts.append(_MULTI_SELECTION_NOTE)
     # #31A：会话空闲 5 分钟后的抽取在**下一次交互**时登记（不跑定时器、不占本轮生成）。
     # 默认关闭；幂等由 cursor + 在跑任务双保险，重复调用不会重复登记。
     try:
