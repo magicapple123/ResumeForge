@@ -26,7 +26,7 @@ from ..assistant_limits import (
 from ..assistant_run_trace import utcnow
 from ..assistant_tools import policy as tool_policy
 from ..assistant_tools import tool_definitions
-from ..llm.base import BaseLLMProvider, LLMError
+from ..llm.base import BaseLLMProvider
 from ..llm.tool_messages import assistant_tool_call_message
 from ..mcp import dispatch as mcp_dispatch
 from ..model_context_windows import configured_model_window
@@ -44,6 +44,9 @@ from .assistant_persistence import (
 )
 from .assistant_service import current_user_message_for_model, history_messages_for_model
 from .assistant_stream_budget import AssistantStreamBudget
+from .assistant_stream_finish import (
+    finish_success as _finish_success,  # noqa: F401  (re-export：turns 与边界测试从本模块取)
+)
 from .assistant_stream_run_state import MAX_REASONING_CONTEXT_CHARS as MAX_REASONING_CONTEXT_CHARS
 from .assistant_stream_run_state import StreamRun, _truncate_reasoning
 from .assistant_system_prompt import build_system_prompt_parts
@@ -402,52 +405,9 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
         yield format_sse({"type": "round_limit", "rounds": rounds_run})
 
 
-async def _finish_success(run: StreamRun) -> AsyncGenerator[str, None]:
-    """成功收尾：来源映射落库、空回复兜底、usage 汇总，最后下发 done 事件。"""
-    # 来源编号映射随助手这条消息一起落库：前端渲染正文里的 [来源N] 时按它解析，
-    # 而不是拿"去重后的参考来源"下标去对——那会跳错来源。即使这轮没有工具调用/
-    # 思考，只要工具搜到过来源，也要在结束前写回。
-    run.assistant_context["source_map"] = run.numberer.mapping()
-    await run_sync(
-        update_message_context,
-        run.assistant_message_id,
-        dict(run.assistant_context),
-        factory=run.factory,
-    )
-
-    content = "".join(run.parts)
-    if not content.strip():
-        if run.tool_records:
-            # 只调了工具、没输出正文：把做过的事说清楚，而不是报错。
-            content = "已完成：\n" + "\n".join(
-                f"- {record['summary'] or record['name']}" for record in run.tool_records
-            )
-        else:
-            raise LLMError("模型没有返回内容，请重试或更换模型")
-    # 用量总口径（§2.2-5）：token 缺失是 null（「未知」）不是 0；estimated_* 只在
-    # 估算开启时存在。
-    usage_payload = run.budget.usage_summary(provider=run.provider)
-    await run_sync(
-        close_run_trace,
-        run.trace,
-        run.assistant_context,
-        run.assistant_message_id,
-        run.factory,
-        status="ok",
-    )
-    saved = await run_sync(
-        finish_assistant_message,
-        run.assistant_message_id,
-        content=content,
-        status="complete",
-        factory=run.factory,
-        usage=usage_payload,
-    )
-    if saved is None:
-        raise RuntimeError("assistant message disappeared")
-    yield format_sse(
-        {"type": "done", "message": saved.model_dump(mode="json"), "usage": usage_payload}
-    )
+# `_finish_success`（成功收尾：来源映射落库、空回复兜底、usage 汇总、done 事件）
+# 已拆到 `assistant_stream_finish.py`；这里保留别名，`assistant_stream_turns` 与边界
+# 测试的 import / monkeypatch 锚点路径不变。
 
 
 async def _finalize_run(
