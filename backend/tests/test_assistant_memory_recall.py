@@ -64,6 +64,10 @@ def test_memory_block_states_memory_takes_priority_over_profile(db_session):
 
     block = memory.render_memory_block(db_session, conversation.id)
     assert "以本区块为准" in block
+    # 2026-11-29 实机回修：只写"以本区块为准"仍会被 profile 块压过（模型答资料姓名），
+    # 必须把优先级写进标题，并明确询问姓名时不得改用资料字段。
+    assert "优先级最高" in block
+    assert "不要改用个人资料里的字段" in block
 
 
 def test_memory_query_words_recall_all_active_memories(db_session):
