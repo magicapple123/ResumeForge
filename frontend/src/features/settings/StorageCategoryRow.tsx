@@ -99,7 +99,7 @@ export default function StorageCategoryRow({
       {expanded && category ? (
         <div className="storage-category-body">
           {loading ? (
-            <Typography.Text type="secondary">{t("storageStats.loadFailed")}</Typography.Text>
+            <Typography.Text type="secondary">{t("storageStats.loading")}</Typography.Text>
           ) : loadError ? (
             <Typography.Text type="danger">{loadError}</Typography.Text>
           ) : browserKind ? (
