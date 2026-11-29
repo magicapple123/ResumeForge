@@ -117,7 +117,7 @@
 }
 
 /* 浮窗是"页面的缩略版"而不是页面本身：下面这批规则只作用在浮窗里，
-   `styles/assistant-*.css` 里给整页用的尺度（24px 的 h3、104px 的输入框、
+   `styles/assistant-*.css` 里给整页用的尺度（24px 的 h3、整页的卡片圆角与内边距、
    880px 的行宽）在 760×680 的卡片里会显得又挤又糙。 */
 
 .tt-assistant-card .assistant-page {
@@ -219,13 +219,16 @@
 .tt-assistant-card .assistant-page--floating .assistant-composer {
   gap: 10px;
   border-radius: 14px;
+  /* 整页卡片改成 14/16/12 的上下内边距后，760×680 的浮窗要多花 26px 高度；
+     浮窗维持旧的"只有左右内边距"，文字上下留白由 textarea 自己的 10px 给。 */
+  padding: 0 16px;
 }
 
 /*
  * 选择器直接落在 textarea 上，中间**不能**再串一层 `.ant-input-textarea`：
  * 当前 antd 版本的 `Input.TextArea` 不再渲染那层包装（实测 DOM 里 textarea 的父节点
- * 就是 `.assistant-composer`），`styles/assistant-composer.css` 里那条 104px 的规则
- * 因此一直没生效——这里不要再踩同一个坑。
+ * 就是 `.assistant-composer`），`styles/assistant-composer.css` 里落在 textarea 上的
+ * 规则因此一直没生效——这里不要再踩同一个坑。
  *
  * `!important` 是必需的：`autoSize` 会把 `height` / `min-height` 写成**内联样式**，
  * 非 important 的样式表规则压不过它。

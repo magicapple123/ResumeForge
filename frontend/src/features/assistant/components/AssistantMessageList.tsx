@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 对话消息、流式回复和加载状态展示。 */
+/**
+ * 对话消息列表、流式回复和加载状态展示。
+ *
+ * 单条消息气泡（含右键菜单与消息级操作）在 `AssistantMessageBubble.tsx`（#26 拆出，
+ * 让这个文件回到 500 行预算内）；这里只负责容器职责：历史消息循环、多选态、
+ * 压缩边界、乐观气泡、流式占位与空态 / 骨架屏。
+ */
 
 import { UpOutlined } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Tag, Typography } from "antd";
-import { Fragment, memo, useState } from "react";
+import { Alert, Button, Checkbox, Typography } from "antd";
+import { Fragment } from "react";
 import type { RefObject } from "react";
 import type {
   AssistantConversationDetail,
@@ -17,29 +23,20 @@ import type {
   AssistantToolCall,
 } from "../../../types";
 import { formatDateTime } from "../../../utils/format";
-import { RowContextMenu } from "../../../components/common/RowActions";
 import PageSkeleton from "../../../components/common/PageSkeleton";
 import AssistantEmptyState from "./AssistantEmptyState";
 import CompactionBoundary from "./CompactionBoundary";
 import LegacySkillsNotice from "./LegacySkillsNotice";
-import MemoryReferenceNote from "./MemoryReferenceNote";
-import MessageActionsMore from "./MessageActionsMore";
-import MessageCollapse from "./MessageCollapse";
-import MessageEditBox from "./MessageEditBox";
+import AssistantMessageBubble from "./AssistantMessageBubble";
 import MessageReferences from "./MessageReferences";
-import MessageRoundStats from "./MessageRoundStats";
-import { useMessageMenuItems } from "./useMessageMenuItems";
-import { useSaveKnowledge } from "./useSaveKnowledge";
-import ProposalResultNote from "./ProposalResultNote";
+import MessageSkills from "./MessageSkills";
 import {
   AssistantMessageContent,
   MessageAttachments,
-  MessageReasoning,
   MessageSources,
-  MessageToolCalls,
   StreamingStatus,
 } from "./AssistantMessageContent";
-import { toolLabel } from "./MessageToolCalls";
+import MessageProcess from "./MessageProcess";
 import type { PendingAttachment } from "../assistantUtils";
 import type { StarterPrompt } from "../assistantTypes";
 import { t } from "../../../i18n";
@@ -102,189 +99,6 @@ interface Props {
   /** 点击气泡里的岗位/简历引用片（F36）；缺省不可点。 */
   onOpenReference?: (kind: AssistantReferenceKind, id: number) => void;
 }
-
-/**
- * 一条用户消息用到的技能（T24，消息级）。
- *
- * 落库消息读 `context.skills`，乐观气泡读发送瞬间的快照——两处同一份渲染，
- * 前缀都写「使用」，不会一边「使用」一边「本对话启用」。
- */
-function MessageSkills({ skills }: { skills: AssistantMessageSkill[] }) {
-  if (skills.length === 0) return null;
-  return (
-    <div className="assistant-message-skills assistant-message-refs">
-      <span className="assistant-message-refs-label">
-        {t("conversationSkills.message.usedLabel")}
-      </span>
-      {skills.map((skill) => (
-        <Tag key={skill.id} className="assistant-ref-chip">
-          <span className="assistant-ref-chip-text">{skill.name}</span>
-        </Tag>
-      ))}
-    </div>
-  );
-}
-
-interface BubbleProps {
-  item: AssistantMessage;
-  assistantLabel: string;
-  selected: boolean;
-  /** 只在最后一条助手回答上显示「重新生成」（#13A）。 */
-  showRegenerate: boolean;
-  /** 流式生成中：重新生成按钮 disabled，避免两条流同时写同一会话。 */
-  regenerateDisabled: boolean;
-  onQuote: (message: AssistantMessage) => void;
-  onDeleteMessage: (message: AssistantMessage) => void;
-  onEditMessage?: (message: AssistantMessage, text: string) => void;
-  onRegenerate?: (message: AssistantMessage) => void;
-  /** 右键菜单「批量选择」的动作：进入消息多选模式（页头按钮已收进这里，R8）。 */
-  onEnterSelecting: () => void;
-  /** 点击气泡里的岗位/简历引用片（F36）；缺省不可点。 */
-  onOpenReference?: (kind: AssistantReferenceKind, id: number) => void;
-}
-
-/**
- * 单条历史消息气泡（含右键菜单）。
- *
- * 流式期间每个 delta 都会更新页面级 state（streamingText）并让整棵助手页重渲染；
- * 历史气泡的 props（message 对象引用 + 两个稳定回调 + selected 布尔）在流式期间
- * 全部不变，包一层 memo 把它们整个挡在渲染之外——否则长对话下每次 delta 都要
- * 重渲染全部历史气泡（正文解析有内层 useMemo 兜着，但工具调用折叠面板、附件、
- * 右键菜单这些仍然整树重跑）。右键菜单一并收进 memo 边界：`actionsFor` 每次渲染
- * 都是新数组，留在外面会连累 RowContextMenu 一起重渲染。
- */
-const AssistantMessageBubble = memo(function AssistantMessageBubble({
-  item,
-  assistantLabel,
-  selected,
-  showRegenerate,
-  regenerateDisabled,
-  onQuote,
-  onDeleteMessage,
-  onEditMessage,
-  onRegenerate,
-  onEnterSelecting,
-  onOpenReference,
-}: BubbleProps) {
-  useLocale();
-  const [editing, setEditing] = useState(false);
-  // #29B：保存弹窗与「已存」链接挂在这条气泡上，菜单项只负责调 openModal。
-  const knowledge = useSaveKnowledge(item);
-  // 每条消息的操作只在右键 / 窄档「⋯」里出现（F37）；菜单项一份实现，两处共用。
-  const menuItems = useMessageMenuItems({
-    message: item,
-    showRegenerate: item.role === "assistant" && showRegenerate,
-    regenerateDisabled,
-    onQuote,
-    onDelete: onDeleteMessage,
-    onEdit: onEditMessage && item.role === "user" ? () => setEditing(true) : undefined,
-    editDisabled: regenerateDisabled,
-    onRegenerate,
-    onEnterSelecting,
-    onSaveKnowledge:
-      item.role === "assistant" && item.content.trim() ? knowledge.openModal : undefined,
-  });
-
-  // T01-A：写操作终态的派生回写渲染成一行状态提示，不再是普通助手气泡——
-  // 它不代表模型说话，只代表"那次写入最后怎么样了"。
-  const proposalResult = item.context.proposal_result;
-  if (item.kind === "proposal_result" && proposalResult) {
-    return <ProposalResultNote result={proposalResult} />;
-  }
-
-  return (
-    <RowContextMenu items={menuItems}>
-      <article
-        className={`assistant-message assistant-message--${item.role}${
-          selected ? " assistant-message--selected" : ""
-        }`}
-      >
-        <div className="assistant-message-head">
-          <Typography.Text strong>
-            {item.role === "user" ? t("assistantUi.messageList.role.self") : assistantLabel}
-          </Typography.Text>
-          <Typography.Text type="secondary" className="assistant-message-time">
-            {formatDateTime(item.created_at)}
-          </Typography.Text>
-        </div>
-        {item.context.quoted ? (
-          <div className="assistant-quoted-block">
-            <span className="assistant-quoted-label">
-              {item.context.quoted.role === "user"
-                ? t("assistantComposer.quote.user")
-                : t("assistantComposer.quote.assistant")}
-            </span>
-            <span className="assistant-quoted-text">{item.context.quoted.excerpt}</span>
-          </div>
-        ) : null}
-        {/* F36：本轮引用的岗位/简历（快照标题，可点击跳到岗位/简历详情）。 */}
-        {item.role === "user" ? (
-          <MessageReferences refs={item.context} onOpenReference={onOpenReference} />
-        ) : null}
-        {/* 思考过程置顶（A2）：先给思考，再给正文——用户最关心"它想清楚没"。 */}
-        <MessageReasoning
-          reasoning={item.context.reasoning}
-          truncated={item.context.reasoning_truncated}
-        />
-        {/* #13B 长回答折叠：只对助手消息生效，折叠不影响复制（复制取完整正文）。 */}
-        {editing && onEditMessage ? (
-          <MessageEditBox
-            initialText={item.content}
-            onSubmit={(text) => onEditMessage(item, text)}
-            onCancel={() => setEditing(false)}
-          />
-        ) : (
-          <MessageCollapse enabled={item.role === "assistant"} content={item.content}>
-            <AssistantMessageContent content={item.content} sourceMap={item.context.source_map} />
-          </MessageCollapse>
-        )}
-        <MessageAttachments attachments={item.attachments} />
-        <MessageSources sources={item.context.sources ?? []} />
-        <MessageToolCalls calls={item.context.tool_calls ?? []} />
-        {/* #33 这一轮花了多少：数字全部来自后端落库的 context，老消息没有就不渲染。 */}
-        {item.role === "assistant" ? (
-          <MessageRoundStats
-            durationMs={item.context.duration_ms}
-            toolCallsCount={item.context.tool_calls_count}
-          />
-        ) : null}
-        {/* T24 可追溯：这条**用户消息**发送时用了哪些技能（消息级，只记名字）。
-            F36：与「本轮引用」同款 chip；前缀写「使用」——技能只作用于这一条消息。 */}
-        {item.role === "user" ? <MessageSkills skills={item.context.skills ?? []} /> : null}
-        {/* T23：这一轮注入过哪些记忆（一行小字，可展开快照）。 */}
-        {item.role === "assistant" ? (
-          <MemoryReferenceNote memories={item.context.memories} />
-        ) : null}
-        {item.status === "error" && item.error ? (
-          <Alert
-            type="error"
-            title={item.error}
-            action={
-              (item.context.tool_calls ?? []).some((call) => call.changed) ? (
-                <Typography.Text type="secondary">
-                  {t("assistantUi.messageList.retryWriteBlocked")}
-                </Typography.Text>
-              ) : onRegenerate ? (
-                <Button
-                  size="small"
-                  disabled={regenerateDisabled}
-                  onClick={() => onRegenerate(item)}
-                >
-                  {t("assistantUi.messageList.retry")}
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : null}
-        {/* #29B 保存结果：一行「已存：标题」链接，不是操作行。 */}
-        {knowledge.savedLink}
-        {/* F37 窄档（≤767px）的操作入口：桌面只用右键，触屏没有右键。 */}
-        <MessageActionsMore items={menuItems} />
-        {knowledge.modal}
-      </article>
-    </RowContextMenu>
-  );
-});
 
 export default function AssistantMessageList({
   assistantLabel,
@@ -443,52 +257,58 @@ export default function AssistantMessageList({
       )}
       {activeStream && (pendingUserText || pendingUserAttachments.length > 0) && (
         <article className="assistant-message assistant-message--user">
-          <div className="assistant-message-head">
-            <Typography.Text strong>{t("assistantUi.messageList.role.self")}</Typography.Text>
-            <Typography.Text type="secondary" className="assistant-message-time">
-              {formatDateTime(pendingSentAt)}
-            </Typography.Text>
+          <div className="assistant-message-body">
+            {/* F36 乐观气泡：发送后输入区已清空，引用的岗位/简历靠发送瞬间的快照显示。 */}
+            <MessageReferences refs={pendingUserRefs ?? {}} onOpenReference={onOpenReference} />
+            <MessageSkills skills={pendingUserSkills} />
+            <AssistantMessageContent content={pendingUserText} />
+            <MessageAttachments attachments={pendingUserAttachments} />
           </div>
-          {/* F36 乐观气泡：发送后输入区已清空，引用的岗位/简历靠发送瞬间的快照显示。 */}
-          <MessageReferences refs={pendingUserRefs ?? {}} onOpenReference={onOpenReference} />
-          <MessageSkills skills={pendingUserSkills} />
-          <AssistantMessageContent content={pendingUserText} />
-          <MessageAttachments attachments={pendingUserAttachments} />
+          <div className="assistant-message-foot">
+            <span />
+            <div className="assistant-message-foot-meta">
+              <time className="assistant-message-time" dateTime={pendingSentAt}>
+                {formatDateTime(pendingSentAt)}
+              </time>
+            </div>
+          </div>
         </article>
       )}
       {activeStream && sending && (
         <article className="assistant-message assistant-message--assistant">
           <div className="assistant-message-head">
-            <Typography.Text strong>{resolvedAssistantLabel}</Typography.Text>
-            <Typography.Text type="secondary" className="assistant-message-time">
-              {formatDateTime(pendingSentAt)}
-            </Typography.Text>
+            <span className="assistant-message-author">{resolvedAssistantLabel}</span>
           </div>
-          <MessageReasoning reasoning={streamingReasoning} active />
-          <AssistantMessageContent
-            content={streamingText || progressText || t("assistantUi.messageList.thinking")}
-            sourceMap={streamingSourceMap}
-          />
-          <StreamingStatus
-            message={
-              streamingText
-                ? t("assistantUi.messageList.streaming")
-                : progressText || t("assistantUi.messageList.preparing")
-            }
-          />
-          {/* #13C 步骤视图：只报「已执行 N 步 · 当前 xxx」。后端没有 plan 事件，
-              所以不写「第 N/M 步」这种没有分母的假进度。 */}
-          {streamingTools.length > 0 ? (
-            <div className="assistant-steps-hint" data-testid="assistant-steps-hint">
-              {t("assistantUi.steps.executed", {
-                count: streamingTools.length,
-                current:
-                  progressText.trim() || toolLabel(streamingTools[streamingTools.length - 1].name),
-              })}
+          <div className="assistant-message-body">
+            {/* 流式期间也走同一条过程块：标题显示「进行中 · N 个步骤」，
+                进度文字由下方 StreamingStatus 承担（#13C 不再单独占一行）。 */}
+            <MessageProcess
+              calls={streamingTools}
+              reasoning={streamingReasoning}
+              reasoningActive
+              active
+            />
+            <AssistantMessageContent
+              content={streamingText || progressText || t("assistantUi.messageList.thinking")}
+              sourceMap={streamingSourceMap}
+            />
+            <StreamingStatus
+              message={
+                streamingText
+                  ? t("assistantUi.messageList.streaming")
+                  : progressText || t("assistantUi.messageList.preparing")
+              }
+            />
+            <MessageSources sources={streamingSources} />
+          </div>
+          <div className="assistant-message-foot">
+            <span />
+            <div className="assistant-message-foot-meta">
+              <time className="assistant-message-time" dateTime={pendingSentAt}>
+                {formatDateTime(pendingSentAt)}
+              </time>
             </div>
-          ) : null}
-          <MessageSources sources={streamingSources} />
-          <MessageToolCalls calls={streamingTools} />
+          </div>
         </article>
       )}
       {activeStream && streamError && <Alert type="error" showIcon title={streamError} />}

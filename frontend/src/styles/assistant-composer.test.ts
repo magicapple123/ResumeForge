@@ -86,7 +86,14 @@ describe("设置页权限卡 2×2（11-1）", () => {
     // 都会顺手影响 `.settings-card` 里其它卡的 Space（副作用面远超这张卡）。
     const style = bare();
     expect(style).not.toContain("display: contents");
-    expect(style).not.toContain(":has(");
+    // `:has()` 的禁令只针对**这张权限卡**（以及包着它的 `.settings-card`）里的定位写法——
+    // 那才是 11-1 出事的形态，副作用会溢出到同卡槽的其它卡。
+    // 输入区自己的焦点环 `.assistant-composer:has(textarea:focus)` 不属此类：选择器只落在
+    // 输入区容器上，影响面就是它自己；换成 `:focus-within` 会把「点工具栏按钮（+ / 权限 / 发送）」
+    // 也点亮，而那正是上方注释要排除的行为，写不出等价效果。整文件一刀切会把这条合法用法一起判红，
+    // 于是一年多来第一次有人在输入区用 `:has()` 时，红的信息指向的是"权限卡"，而不是真正的风险点。
+    expect(style).not.toMatch(/\.assistant-permission[^{]*:has\(/);
+    expect(style).not.toMatch(/\.settings-card[^{]*:has\(/);
   });
 
   it("按容器宽度分档：卡片内容区 ≤620px 塌单列（不用视口媒体查询）", () => {
@@ -96,5 +103,18 @@ describe("设置页权限卡 2×2（11-1）", () => {
     const narrow =
       /@container rf-permission \(max-width: 620px\) \{([\s\S]*?)\n\}/.exec(style)?.[1] ?? "";
     expect(narrow).toContain("grid-template-columns: minmax(0, 1fr)");
+  });
+
+  it("assistant-composer.css 的 `:has(` 只允许 1 处（输入区焦点环），新增必须先想清楚", () => {
+    // 上面两条定点断言只守住"权限卡别用 `:has()` 定位"，拦不住"在别处再写一个宽 `:has()`"：
+    // 往 `.assistant-composer-utility` 注入 `:has(.ant-btn:hover)` 时，那三条守卫全绿放行。
+    // 这里补一条**计数棘轮**（与 `theme/breakpointGuard.test.ts` 的 LEGACY 计数同一范式）：
+    // 数量只许降不许升——想加第二处就必须先改这个数字，等于强制一次显式决策。
+    // 计数前先剥注释（`bare()`）：注释里出现 `:has(` 会被正则误算。本文件当前注释里没有
+    // （实测剥与不剥都是 1），但这条防线是为"以后有人在注释里举例写 `:has()`"准备的。
+    // 注意这条只数个数、不认是哪一处：焦点环本身该不该在，由上面那条"不做宽选择器"的注释说明。
+    const style = bare();
+    const hits = style.match(/:has\(/g) ?? [];
+    expect(hits.length, "本文件只允许输入区焦点环那一处 `:has()`").toBe(1);
   });
 });

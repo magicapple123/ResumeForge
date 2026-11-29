@@ -16,12 +16,15 @@
   border-radius: 7px;
 }
 
+/* 侧栏底色加深后，选中行必须"提亮"才分得出来：白卡 + 一层极淡的投影，
+   对应参考图里"灰色左栏 + 白色当前项"的层次。悬停则是半透明白，轻于选中。 */
 .assistant-conversation-row:hover {
-  background: var(--rf-fill-tertiary);
+  background: color-mix(in srgb, var(--rf-surface) 60%, transparent);
 }
 
 .assistant-conversation-row.is-active {
-  background: #eef3f9;
+  background: var(--rf-surface);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 8%);
 }
 
 .assistant-conversation-row.is-active .assistant-conversation-title {
@@ -29,6 +32,8 @@
 }
 
 .assistant-conversation-item {
+  display: flex;
+  align-items: center;
   min-height: 40px;
 }
 
@@ -50,24 +55,6 @@
   font-size: 11.5px;
 }
 
-.assistant-conversation-flags {
-  display: inline-flex;
-  align-items: center;
-  margin: 0;
-  color: var(--rf-favorite);
-  font-size: 9px;
-  line-height: 1;
-  vertical-align: 0;
-}
-
-.assistant-conversation-flags .anticon {
-  font-size: 9px;
-}
-
-.assistant-conversation-flags .anticon-pushpin {
-  color: var(--rf-info);
-}
-
 .assistant-conversation-list .listy-item-actions {
   opacity: 0;
   pointer-events: none;
@@ -75,14 +62,17 @@
 }
 
 .assistant-conversation-list .assistant-conversation-row:hover .listy-item-actions,
-.assistant-conversation-list .assistant-conversation-row:focus-within .listy-item-actions,
-.assistant-conversation-list .assistant-conversation-row.is-active .listy-item-actions {
+.assistant-conversation-list
+  .assistant-conversation-row:has(.listy-item-actions:focus-within)
+  .listy-item-actions {
   opacity: 1;
   pointer-events: auto;
 }
 
 .assistant-conversation-list .assistant-conversation-row:hover .assistant-conversation-meta,
-.assistant-conversation-list .assistant-conversation-row:focus-within .assistant-conversation-meta {
+.assistant-conversation-list
+  .assistant-conversation-row:has(.listy-item-actions:focus-within)
+  .assistant-conversation-meta {
   visibility: hidden;
 }
 
@@ -129,33 +119,24 @@
   padding-inline-start: 6px;
 }
 
-.assistant-group-section-head--band {
-  height: 40px;
-  min-height: 40px;
-  padding: 0 8px;
-  border-radius: 8px;
-  background: var(--rf-fill-tertiary);
-}
-
-.assistant-group-section-head--band .assistant-section-label {
-  color: var(--rf-text-body);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.assistant-group-section-toggle {
-  width: 24px;
-  height: 24px;
-  color: var(--rf-text-secondary);
-}
-
 /* 「查看更多」在列表下方，与标题左对齐（不是在段头右侧）。 */
 .assistant-section-more {
-  height: 32px;
-  padding-inline: 4px 10px;
-  color: var(--rf-text-secondary);
+  /* 它是**动作**，不是区段标签：用品牌色 + 悬停底色，与「分组 / 最近」
+     那行 11.5px 三级灰的静态小标题明确区分（用户反馈"收起和分组长得太像"）。 */
+  height: 26px;
+  margin-top: 4px;
+  padding-inline: 6px;
+  border-radius: 7px;
+  color: var(--rf-brand);
   font-size: 12px;
+  font-weight: 500;
   text-align: left;
+}
+
+.assistant-section-more:hover,
+.assistant-section-more:focus-visible {
+  color: var(--rf-brand);
+  background: color-mix(in srgb, var(--rf-brand) 8%, transparent);
 }
 
 /* --- 组头：高 32、圆角 7；文件夹图标 15px；气泡/⋯ 悬停才出现 --- */
@@ -176,17 +157,20 @@
   padding-inline: 4px;
 }
 
+/* #4 antd 文字按钮自带的 hover 底色只盖到组名，和整行淡底拼出一条分界线；
+   统一交给表头那一层，按钮本身始终透明。 */
+.assistant-conversation-group-head .assistant-conversation-group-toggle.ant-btn,
+.assistant-conversation-group-head .assistant-conversation-group-toggle.ant-btn:hover,
+.assistant-conversation-group-head .assistant-conversation-group-toggle.ant-btn:focus-visible,
+.assistant-conversation-group-head .assistant-conversation-group-toggle.ant-btn:active {
+  background: transparent;
+}
+
 .assistant-conversation-group-toggle .anticon {
   font-size: 15px;
 }
 
-.assistant-conversation-group-toggle .anticon-down,
-.assistant-conversation-group-toggle .anticon-right {
-  font-size: 10px;
-  color: var(--rf-text-tertiary);
-}
-
-.assistant-conversation-group-head .assistant-group-tools {
+.assistant-group-tools {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -196,7 +180,7 @@
 }
 
 .assistant-conversation-group-head:hover .assistant-group-tools,
-.assistant-conversation-group-head:focus-within .assistant-group-tools {
+.assistant-conversation-group-head:has(.assistant-group-tools:focus-within) .assistant-group-tools {
   opacity: 1;
 }
 
@@ -235,6 +219,9 @@
   flex: 1;
   height: 36px;
   border-radius: 8px 0 0 8px;
+  /* Space.Compact 给非末项压了 -1px，两段重叠会让 2px 底影叠成一条更深的竖线；
+     拼成一颗按钮后不需要重叠，归零。 */
+  margin-inline-end: 0;
 }
 
 .assistant-new-conversation-bar .ant-btn-primary .anticon {
@@ -242,7 +229,8 @@
 }
 
 /* 0,3,0 压过 antd 的 .ant-btn.ant-btn-icon-only（0,2,0）：否则宽高会被顶回 40。
-   箭头块与主按钮同底色、同高，只靠一条浅分隔线区分，看起来是一颗按钮的两段。 */
+   箭头块与主按钮同底色、同高、同一条底影，接缝处不画竖线——三段拼成一颗按钮，
+   不再像"右边单独贴了一块"（用户截图反馈"红框处和左侧没对接好"）。 */
 .assistant-new-conversation-bar .assistant-new-conversation-caret.ant-btn {
   flex: none;
   width: 30px;
@@ -251,8 +239,12 @@
   color: #fff;
   background: var(--rf-brand);
   border-color: var(--rf-brand);
-  border-left: 1px solid rgb(255 255 255 / 28%);
+  /* 保留 1px 宽度只为几何不变，颜色透明 → 不留缝也不画分隔线 */
+  border-left-color: transparent;
   border-radius: 0 8px 8px 0;
+  /* 主按钮的底影来自 antd 计算值（rgb(2 15 25 / 43%)），这里显式对齐，
+     否则接缝正下方会出现"左边有影、右边没有"的台阶。 */
+  box-shadow: 0 2px 0 rgb(2 15 25 / 43%);
 }
 
 /* 仓库没有 --rf-brand-strong：用品牌色压暗 12% 当 hover，不引入新 token。 */
@@ -261,6 +253,25 @@
   color: #fff;
   background: color-mix(in srgb, var(--rf-brand) 88%, #000);
   border-color: color-mix(in srgb, var(--rf-brand) 88%, #000);
+}
+
+/* 悬停主按钮时 antd 会把左段提亮（实测 #16365c → #2a4869），右段若不变就又"缺一角"。
+   用 9% 白覆盖层跟着提亮（亮/暗主题都适用），边框取同一档，接缝处不留色差。 */
+.assistant-new-conversation-split:has(.ant-btn-primary:hover)
+  .assistant-new-conversation-caret.ant-btn {
+  background-image: linear-gradient(rgb(255 255 255 / 9%), rgb(255 255 255 / 9%));
+  border-color: color-mix(in srgb, var(--rf-brand) 91%, #fff);
+}
+
+.assistant-new-conversation-split .ant-btn:focus-visible {
+  outline: none;
+}
+
+/* 只有键盘焦点才画环。`:focus-within` 会把鼠标点击也算进来——用户点一下「新对话」
+   就出现一圈蓝边（2026-11-30 截图反馈），那不是键盘可达性，是噪声。 */
+.assistant-new-conversation-split:has(.ant-btn:focus-visible) {
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px var(--rf-focus-ring);
 }
 
 .assistant-new-conversation-bar .assistant-sidebar-search-button.ant-btn {

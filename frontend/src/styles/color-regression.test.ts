@@ -22,8 +22,6 @@ function readCss(...segments: string[]): string {
 
 const designTokensRaw = readCss("theme", "design-tokens.css");
 const jobsRaw = readCss("styles", "jobs.css");
-// 侧栏整段（含会话旗标）已拆到 assistant-sidebar.css；flags 规则按分片读。
-const assistantSidebarRaw = readCss("styles", "assistant-sidebar.css");
 const assistantContentRaw = readCss("styles", "assistant-content.css");
 
 /** 取某条选择器的声明块；找不到直接抛错（改名/删规则时测试会立刻红）。 */
@@ -58,11 +56,11 @@ describe("颜色回归：装饰色不被正文色取代", () => {
     }
   });
 
-  it("助手会话旗标使用收藏琥珀色", () => {
-    const block = ruleBlock(assistantSidebarRaw, ".assistant-conversation-flags");
-    expect(block).toContain("var(--rf-favorite)");
-    expect(block).not.toContain("--rf-warning-text");
-  });
+  // 助手会话行上的「旗标」(`.assistant-conversation-flags`，置顶/收藏的琥珀色图标) 已在
+  // #34 侧栏改版里整块删除：行压成单行后置顶改由「置顶」分区表达（`.assistant-pinned-section`
+  // 的标题用 `--rf-text-tertiary`，本来就是文字色，不涉及装饰色），收藏标记也随之下线，
+  // 所以这条断言的对象已不存在。`--rf-favorite` 的「装饰色不被正文色取代」仍由上面
+  // 收藏星标那条守着；将来若把旗标加回来，这条要连同 §4.13 的文案口径一起补。
 
   it("助手富文本链接 hover 保持链接色而不是正文色", () => {
     const block = ruleBlock(assistantContentRaw, ".assistant-message-content--rich a:hover");

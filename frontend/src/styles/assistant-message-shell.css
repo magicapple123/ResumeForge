@@ -1,0 +1,174 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * #23 对话排版重做：助手回答不再包气泡。
+ * 参考主流对话产品的三条共识——AI 正文直接铺在页面上、用户消息才用气泡、
+ * 每条消息末尾给一行「动作 + 用量 + 时间」。
+ *
+ * 结构：article（行，透明）> [head 署名] + body（用户态才是气泡）+ foot（末尾信息）。
+ *
+ * 单独成片（#26）：本次改造把这一整块行排版加进来后 `assistant-content.css`
+ * 越过 500 行预算。这里是自洽的"一行消息的外壳"，与正文排版（Markdown、
+ * 来源、附件）互不依赖，搬出来即可让两片各自有增长空间。
+ */
+.assistant-message {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* 用户消息：整行右对齐，气泡只包正文（时间落到气泡下方）。 */
+.assistant-message--user {
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+
+.assistant-message--user .assistant-message-body {
+  width: fit-content;
+  max-width: min(86%, 720px);
+  padding: 9px 14px;
+  border: 1px solid var(--rf-border);
+  border-radius: 14px;
+  /* #26 气泡原来用 `--rf-surface-alt`，与页面底色是**同一个值**（#f6f8fb），
+     整颗气泡只剩 1px 边框在撑。改成白色 + 极淡投影：与输入卡片同族，
+     亮色是"浮起来的一张卡"，暗色走 `--rf-surface` 自动变深、投影随 scrim 淡出。 */
+  background: var(--rf-surface);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--rf-scrim) 10%, transparent),
+    0 2px 8px color-mix(in srgb, var(--rf-scrim) 6%, transparent);
+}
+
+/* 气泡里第一块内容不再顶上多出 6px（MessageCollapse 外面还包了一层，要落到 content 上）。 */
+.assistant-message--user .assistant-message-content {
+  margin-top: 0;
+}
+
+/* 助手署名：12px 三级灰，只是"谁在说话"，不再抢正文。 */
+.assistant-message-head {
+  justify-content: flex-start;
+  margin-bottom: 6px;
+}
+
+.assistant-message-author {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* ===== 末尾信息行：左动作、右用量与时间 ===== */
+.assistant-message-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+  margin-top: 4px;
+}
+
+/* #24 助手消息的末尾信息整体靠左：动作图标后面紧接「用量 + 时间」，
+   右侧留白（用户消息不套这条，时间仍贴在气泡下方右缘）。 */
+.assistant-message--assistant .assistant-message-foot {
+  justify-content: flex-start;
+}
+
+.assistant-message--assistant .assistant-message-foot-meta {
+  margin-inline-start: 0;
+  gap: 12px;
+}
+
+.assistant-message-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.55;
+  transition: opacity 0.12s ease;
+}
+
+.assistant-message:hover .assistant-message-foot-actions,
+.assistant-message-foot-actions:focus-within {
+  opacity: 1;
+}
+
+.assistant-message-foot-btn.ant-btn {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-message-foot-btn.ant-btn:hover {
+  color: var(--rf-text-body);
+  background: var(--rf-surface-alt);
+}
+
+.assistant-message-foot-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.assistant-message-round-stats {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/*
+ * 多选模式：勾选框在气泡左侧，整行可点。
+ *
+ * 用户消息的气泡是 `margin-left: auto` 靠右的，所以整行也要跟着变成 flex 才排得整齐；
+ * 勾选框 `align-items: flex-start` 对齐到气泡顶部，消息很高时不用滚到底才能勾。
+ */
+.assistant-message-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* 勾选框自己撑满一行会把气泡挤窄，固定宽度让它只占该占的位置。 */
+.assistant-message-pick > .ant-checkbox-wrapper,
+.assistant-message-pick > .ant-checkbox {
+  flex: 0 0 auto;
+  margin-top: 14px;
+}
+
+.assistant-message-pick .assistant-message {
+  flex: 1 1 auto;
+}
+
+/* 多选态画在正文上：助手行已经没有边框，画在 article 上会拉出一条通栏框。 */
+.assistant-message--selected {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.assistant-message--selected .assistant-message-body {
+  border-radius: 10px;
+  outline: 2px solid var(--rf-info);
+  outline-offset: 3px;
+}
+
+/* 多选操作条：**贴着一行消息**，不占一整块版面。
+   此前它是独立的一整条浅蓝卡片，下面还没有任何内容时就先支起一个大框（截图反馈），
+   看上去像页面坏了。改成与消息列表同宽的一行轻量工具条：左边报数、右边动作。 */
+.assistant-select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 6px 2px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--rf-border-subtle);
+  background: none;
+}

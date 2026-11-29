@@ -29,6 +29,11 @@ export interface MenuDismissOptions {
   closeOnOutsidePointer?: boolean;
 }
 
+/** 事件源是否落在菜单/浮层自身（portal 到 body，不能用 contains 判断）。 */
+export function isInsideMenuSurface(target: EventTarget | null): boolean {
+  return target instanceof Element && !!target.closest(MENU_SURFACES.join(","));
+}
+
 export function useMenuDismiss(
   open: boolean,
   onClose: () => void,
@@ -44,12 +49,17 @@ export function useMenuDismiss(
       close();
     };
     // capture：内部容器（.document-editor 等）的滚动也要关——scroll 不冒泡。
-    window.addEventListener("scroll", close, true);
+    // 但菜单**自身**的滚动容器要排除：在菜单里滚轮翻项不应该把菜单关掉（#15）。
+    const onScroll = (event: Event) => {
+      if (isInsideMenuSurface(event.target)) return;
+      close();
+    };
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
     window.addEventListener("blur", close);
     if (closeOnOutsidePointer) window.addEventListener("pointerdown", onPointerDown, true);
     return () => {
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", close);
       window.removeEventListener("blur", close);
       if (closeOnOutsidePointer) window.removeEventListener("pointerdown", onPointerDown, true);

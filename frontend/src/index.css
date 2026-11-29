@@ -5,9 +5,14 @@
 @import "./styles/assistant-layout.css";
 /* 侧栏样式单独成片：assistant-layout.css 已贴 500 行预算，侧栏改版要有独立增长空间。 */
 @import "./styles/assistant-sidebar.css";
+/* #23/#26 一行消息的外壳（article / 用户气泡 / 署名 / 末尾信息 / 多选态）。
+   必须排在 assistant-content.css **之前**：正文排版依赖外壳先定好盒模型。 */
+@import "./styles/assistant-message-shell.css";
 @import "./styles/assistant-content.css";
 /* #13 消息级操作单独成片：assistant-content.css 已贴 500 行预算。 */
 @import "./styles/assistant-message-actions.css";
+/* #26 执行过程（思考 + 工具调用时间线）：与消息排版分开，content 已超 500 行预算。 */
+@import "./styles/assistant-process.css";
 @import "./styles/assistant-composer.css";
 /* 待发队列胶囊（#30）：纯搬迁自 assistant-composer.css，那边已贴 500 行预算。 */
 @import "./styles/assistant-composer-queue.css";

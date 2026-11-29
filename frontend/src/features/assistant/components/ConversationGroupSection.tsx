@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 侧栏「分组」区：段头带 + 组头 + 折叠 + 组内会话（条目 34 / L-11）。 */
 import {
-  DownOutlined,
+  EllipsisOutlined,
   FolderAddOutlined,
   FolderOpenOutlined,
   FolderOutlined,
   MessageOutlined,
-  MoreOutlined,
-  RightOutlined,
 } from "@ant-design/icons";
 import { Button, Dropdown, Tooltip, Typography } from "antd";
 import { useState, type ReactNode } from "react";
@@ -22,9 +20,6 @@ interface Props {
   groups: ConversationGroup[];
   collapsed: string[];
   onToggle: (name: string) => void;
-  /** 段头 ▾：一次收起或展开全部组。 */
-  allCollapsed: boolean;
-  onToggleAll: () => void;
   renderRow: (conversation: AssistantConversationBrief) => ReactNode;
   onCreate: () => void;
   /** 组头气泡（以及空组链接）：在该组新建对话（L-11 / L-12）。 */
@@ -37,8 +32,6 @@ export default function ConversationGroupSection({
   groups,
   collapsed,
   onToggle,
-  allCollapsed,
-  onToggleAll,
   renderRow,
   onCreate,
   onCreateInGroup,
@@ -56,40 +49,21 @@ export default function ConversationGroupSection({
 
   return (
     <section className="assistant-group-section" aria-label={t("assistantUi.sidebar.groups")}>
-      <div className="assistant-group-section-head assistant-group-section-head--band">
-        <Tooltip
-          title={
-            allCollapsed
-              ? t("assistantUi.sidebar.group.expandAllAria")
-              : t("assistantUi.sidebar.group.collapseAllAria")
-          }
-        >
-          <Button
-            type="text"
-            size="small"
-            className="assistant-group-section-toggle"
-            aria-expanded={!allCollapsed}
-            aria-label={
-              allCollapsed
-                ? t("assistantUi.sidebar.group.expandAllAria")
-                : t("assistantUi.sidebar.group.collapseAllAria")
-            }
-            icon={allCollapsed ? <RightOutlined /> : <DownOutlined />}
-            onClick={onToggleAll}
-          />
-        </Tooltip>
+      <div className="assistant-group-section-head">
         <span className="assistant-section-label">{t("assistantUi.sidebar.groups")}</span>
         <span style={{ flex: 1 }} />
-        <Tooltip title={t("assistantUi.sidebar.group.new")}>
-          <Button
-            type="text"
-            size="small"
-            className="assistant-group-tool"
-            aria-label={t("assistantUi.sidebar.group.new")}
-            icon={<FolderAddOutlined />}
-            onClick={onCreate}
-          />
-        </Tooltip>
+        <span className="assistant-group-tools">
+          <Tooltip title={t("assistantUi.sidebar.group.new")}>
+            <Button
+              type="text"
+              size="small"
+              className="assistant-group-tool"
+              aria-label={t("assistantUi.sidebar.group.new")}
+              icon={<FolderAddOutlined />}
+              onClick={onCreate}
+            />
+          </Tooltip>
+        </span>
       </div>
       {groups.length === 0 ? (
         <Typography.Text type="secondary" className="assistant-group-empty">
@@ -112,7 +86,6 @@ export default function ConversationGroupSection({
                   aria-expanded={!isCollapsed}
                   onClick={() => onToggle(group.name)}
                 >
-                  {isCollapsed ? <RightOutlined /> : <DownOutlined />}
                   {isCollapsed ? <FolderOutlined /> : <FolderOpenOutlined />}
                   <span className="assistant-conversation-group-name">{group.name}</span>
                 </Button>
@@ -151,7 +124,7 @@ export default function ConversationGroupSection({
                       type="text"
                       size="small"
                       className="assistant-group-tool"
-                      icon={<MoreOutlined />}
+                      icon={<EllipsisOutlined />}
                       aria-label={t("assistantUi.sidebar.group.moreAria", { name: group.name })}
                     />
                   </Dropdown>

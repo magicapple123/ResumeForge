@@ -6,11 +6,10 @@
  */
 import {
   ClockCircleOutlined,
+  EllipsisOutlined,
   FolderOutlined,
   MessageOutlined,
   MonitorOutlined,
-  MoreOutlined,
-  PushpinFilled,
   SaveOutlined,
 } from "@ant-design/icons";
 import { Button, Checkbox, Input, Popconfirm, Popover, Tooltip } from "antd";
@@ -24,6 +23,9 @@ import { useLocale } from "../../../i18n/i18nContext";
 import { relativeConversationTime } from "./conversationGroups";
 import { useConversationStreaming } from "../hooks/useConversationStreaming";
 import { clearConversationFinished, useFinishedConversations } from "../hooks/assistantStreamStore";
+
+/** 标题跑马灯速度（px/s）。13px 中文约 4.9 字/秒，比原来的 ≈38px/s 快一档（#13）。 */
+const MARQUEE_SPEED = 64;
 
 interface ConversationSidebarRowProps {
   conversation: AssistantConversationBrief;
@@ -46,6 +48,8 @@ interface ConversationSidebarRowProps {
   onSelect: () => void;
   /** 置顶/最近区允许显示完成态蓝点；分组区不重复显示。 */
   allowDoneDot?: boolean;
+  /** 任一行菜单（右键 / ⋯）打开时为 true：抑制悬停信息卡，避免两张浮层叠加（#14）。 */
+  hoverCardSuppressed?: boolean;
 }
 
 export default function ConversationSidebarRow({
@@ -63,6 +67,7 @@ export default function ConversationSidebarRow({
   onFinishEditing,
   onSelect,
   allowDoneDot = false,
+  hoverCardSuppressed = false,
 }: ConversationSidebarRowProps) {
   // 本组件用模块级 t()：必须订阅语言变化。
   useLocale();
@@ -71,12 +76,20 @@ export default function ConversationSidebarRow({
   const done = finishedIds.has(conversation.id);
 
   // #7 标题循环滚动：常态静止并右侧渐隐；只有悬停且标题真的溢出才启动。
-  // 时长 (w+36)/38 秒；离开标题立即停下，避免静止时被动画裁掉开头几个字。
+  // 时长按真实位移 (w + 27) 与 64px/s 计算；离开标题立即停下，避免静止时被动画裁掉开头几个字。
   const titleContainerRef = useRef<HTMLSpanElement | null>(null);
   const titleCopyRef = useRef<HTMLSpanElement | null>(null);
   const [overflowing, setOverflowing] = useState(false);
   const [marqueeRun, setMarqueeRun] = useState(false);
   const [marqueeDuration, setMarqueeDuration] = useState(8);
+  // 悬停信息卡受控：菜单打开时被全局抑制（#14）。
+  const [infoOpen, setInfoOpen] = useState(false);
+  const hoverCardBlocked = menuOpen || hoverCardSuppressed;
+  useEffect(() => {
+    // 菜单打开是外部状态：必须把卡的内部开合也置回 false，否则菜单关闭后它会“报复性”弹回来。
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 与外部浮层状态同步，不是派生渲染
+    if (hoverCardBlocked) setInfoOpen(false);
+  }, [hoverCardBlocked]);
 
   useEffect(() => {
     const container = titleContainerRef.current;
@@ -85,7 +98,7 @@ export default function ConversationSidebarRow({
     const measure = () => {
       const overflow = copy.offsetWidth > container.clientWidth;
       setOverflowing(overflow);
-      if (overflow) setMarqueeDuration((copy.offsetWidth + 36) / 38);
+      if (overflow) setMarqueeDuration((copy.offsetWidth + 27) / MARQUEE_SPEED);
       else setMarqueeRun(false);
     };
     measure();
@@ -205,7 +218,7 @@ export default function ConversationSidebarRow({
                     size="small"
                     aria-label={t("assistantUi.sidebar.moreAria")}
                     className="assistant-conversation-more-button"
-                    icon={<MoreOutlined />}
+                    icon={<EllipsisOutlined />}
                   />
                 </Tooltip>
               </Popover>,
@@ -238,7 +251,10 @@ export default function ConversationSidebarRow({
           placement="right"
           mouseEnterDelay={0.32}
           overlayClassName="assistant-conversation-info-popover"
-          open={menuOpen ? false : undefined}
+          open={hoverCardBlocked ? false : infoOpen}
+          onOpenChange={(open) => {
+            if (!hoverCardBlocked) setInfoOpen(open);
+          }}
         >
           <div className="assistant-conversation-item">
             <div className="assistant-conversation-line">
@@ -275,15 +291,7 @@ export default function ConversationSidebarRow({
                 </button>
               </span>
               <span className="assistant-conversation-meta">
-                {conversation.pinned ? (
-                  <span className="assistant-conversation-flags" aria-hidden="true">
-                    <PushpinFilled />
-                  </span>
-                ) : null}
-                <time
-                  className="assistant-conversation-time"
-                  dateTime={conversation.updated_at}
-                >
+                <time className="assistant-conversation-time" dateTime={conversation.updated_at}>
                   {relativeConversationTime(conversation.updated_at)}
                 </time>
               </span>
@@ -294,15 +302,77 @@ export default function ConversationSidebarRow({
                   aria-label={t("assistantUi.sidebar.row.info.streaming")}
                   title={t("assistantUi.sidebar.row.info.streaming")}
                 >
-                  <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 16 16"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
                     <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity="1" />
-                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".86" transform="rotate(45 8 8)" />
-                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".72" transform="rotate(90 8 8)" />
-                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".58" transform="rotate(135 8 8)" />
-                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".44" transform="rotate(180 8 8)" />
-                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".32" transform="rotate(225 8 8)" />
-                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".22" transform="rotate(270 8 8)" />
-                    <rect x="7.15" y="0.9" width="1.7" height="4" rx=".85" opacity=".12" transform="rotate(315 8 8)" />
+                    <rect
+                      x="7.15"
+                      y="0.9"
+                      width="1.7"
+                      height="4"
+                      rx=".85"
+                      opacity=".86"
+                      transform="rotate(45 8 8)"
+                    />
+                    <rect
+                      x="7.15"
+                      y="0.9"
+                      width="1.7"
+                      height="4"
+                      rx=".85"
+                      opacity=".72"
+                      transform="rotate(90 8 8)"
+                    />
+                    <rect
+                      x="7.15"
+                      y="0.9"
+                      width="1.7"
+                      height="4"
+                      rx=".85"
+                      opacity=".58"
+                      transform="rotate(135 8 8)"
+                    />
+                    <rect
+                      x="7.15"
+                      y="0.9"
+                      width="1.7"
+                      height="4"
+                      rx=".85"
+                      opacity=".44"
+                      transform="rotate(180 8 8)"
+                    />
+                    <rect
+                      x="7.15"
+                      y="0.9"
+                      width="1.7"
+                      height="4"
+                      rx=".85"
+                      opacity=".32"
+                      transform="rotate(225 8 8)"
+                    />
+                    <rect
+                      x="7.15"
+                      y="0.9"
+                      width="1.7"
+                      height="4"
+                      rx=".85"
+                      opacity=".22"
+                      transform="rotate(270 8 8)"
+                    />
+                    <rect
+                      x="7.15"
+                      y="0.9"
+                      width="1.7"
+                      height="4"
+                      rx=".85"
+                      opacity=".12"
+                      transform="rotate(315 8 8)"
+                    />
                   </svg>
                 </span>
               ) : null}

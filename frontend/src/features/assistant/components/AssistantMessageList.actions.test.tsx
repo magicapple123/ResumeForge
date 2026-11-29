@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 消息操作（F37）：桌面只剩右键菜单，窄档一颗「⋯」，两处菜单项同源。
+ * 消息操作（F37 + #23）：动作一份定义，右键菜单与末尾「⋯」共用。
+ *
+ * #23 起「⋯」进入每条消息的末尾信息行，**所有宽度都显示**（不再只是 ≤767 的兜底），
+ * 与平铺的复制 / 引用 / 重新生成同一行；危险动作仍只在菜单里。
  *
  * 旧断言按行内操作条的 `button` 取；现在改用 `fireEvent.contextMenu(bubble)` 打开菜单后
  * 按 `menuitem` 取——三件事必须仍然成立：重新生成只在最后一条助手回答、
@@ -281,13 +284,12 @@ describe("message actions css guard (F37)", () => {
     expect(css).not.toContain("assistant-message-actions:hover");
   });
 
-  it("shows the narrow ⋯ trigger only at ≤767px", () => {
-    const queries = css.match(/@media\s*\(max-width:\s*767px\)/g) ?? [];
-    expect(queries.length).toBeGreaterThan(0);
-    expect(css).toMatch(
-      /@media\s*\(max-width:\s*767px\)\s*\{[\s\S]*\.assistant-message-actions-more/,
+  it("shows the ⋯ trigger at every width (message footer, #23)", () => {
+    // 末尾信息行统一：宽档也显示「⋯」。
+    expect(css).toMatch(/\.assistant-message-actions-more\s*\{[\s\S]*?display:\s*flex;/);
+    // 旧的"宽档隐藏"不能复活：它会让桌面丢掉菜单入口（只剩右键，触屏设备没有任何入口）。
+    expect(css).not.toMatch(
+      /\.assistant-message-actions-more\s*\{[\s\S]*?display:\s*none;[\s\S]*?\}/,
     );
-    // 宽档默认隐藏。
-    expect(css).toMatch(/\.assistant-message-actions-more\s*\{[\s\S]*?display:\s*none;[\s\S]*?\}/);
   });
 });

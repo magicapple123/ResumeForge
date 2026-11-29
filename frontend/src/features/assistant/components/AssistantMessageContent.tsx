@@ -13,6 +13,7 @@ import type { AssistantAttachment, AssistantSource, AssistantSourceNumber } from
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { MarkdownBlock } from "../../../components/common/MarkdownBlock";
+import MessageProcess from "./MessageProcess";
 import { MessageToolCalls } from "./MessageToolCalls";
 
 import { canPreviewImage } from "../assistantUtils";
@@ -157,14 +158,12 @@ export function MessageAttachments({
 /**
  * 模型的思考过程；开启思考强度后才有内容。
  *
- * 照抄 `MessageSources` 的折叠面板模式：**默认折叠**（不传 `defaultActiveKey`），
- * 标题「思考过程」，用户点开即可查看。**没有内容时整块不渲染**——这是安全降级：
- * 不开思考、或更早存下的历史消息里没有 `reasoning` 字段时，界面与加这个功能之前
- * 完全一致，不会凭空多出一个空面板。
+ * #26 起不再单独用 antd Collapse：并入「执行过程」的同一个视觉体系（只有思考、
+ * 没有工具时，它就是一块只剩「思考过程」标题的过程块）。**没有内容时整块不渲染**——
+ * 不开思考、或更早存下的历史消息里没有 `reasoning` 字段时，界面与加这个功能之前完全一致。
  *
- * 无障碍：折叠头由 antd 渲染成可聚焦的 `role="button"`，本身支持回车/空格开关；
- * 这里额外挂 `aria-label` 固定名称、并用 `data-testid` 提供给测试，避免依赖会被
- * antd 自动插入空格的中文可见文本（两字中文标签会被拆开，按文本查询会找不到）。
+ * 无障碍：折叠头带固定 `aria-label`（「思考过程」）与 `data-testid`，不依赖会被 antd
+ * 插空格的中文可见文本；测试按这两个名称取。
  */
 export function MessageReasoning({
   reasoning,
@@ -176,40 +175,8 @@ export function MessageReasoning({
   /** 正在流式思考时为 true：标题旁亮脉冲点，思考结束后停（A2）。 */
   active?: boolean;
 }) {
-  useLocale();
-  if (!reasoning || !reasoning.trim()) return null;
   return (
-    <Collapse
-      className={`assistant-reasoning${active ? " assistant-reasoning--active" : ""}`}
-      size="small"
-      data-testid="message-reasoning"
-      items={[
-        {
-          key: "reasoning",
-          label: (
-            <span
-              className="assistant-reasoning-label"
-              aria-label={t("assistantUi.reasoning.title")}
-            >
-              {t("assistantUi.reasoning.title")}
-              {active && <span className="assistant-reasoning-dot" aria-hidden="true" />}
-            </span>
-          ),
-          children: (
-            <div className="assistant-reasoning-body">
-              <div className="assistant-reasoning-text" style={{ whiteSpace: "pre-wrap" }}>
-                {reasoning}
-              </div>
-              {truncated && (
-                <Typography.Text type="secondary" className="assistant-reasoning-truncated">
-                  {t("assistantUi.reasoning.truncated")}
-                </Typography.Text>
-              )}
-            </div>
-          ),
-        },
-      ]}
-    />
+    <MessageProcess reasoning={reasoning} reasoningTruncated={truncated} reasoningActive={active} />
   );
 }
 

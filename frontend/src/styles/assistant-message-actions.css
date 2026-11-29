@@ -6,17 +6,25 @@
 /* ===== 消息操作（F37）：桌面只有右键菜单；窄档（≤767px）一颗「⋯」 =====
    行内 hover 操作条已删除：同一批动作曾经两处渲染，菜单只覆盖三项，「重新生成」与
    「存为知识」被锁在操作条里。现在菜单项由 useMessageMenuItems 一份生成。 */
+/* #23 末尾信息条统一：宽档也显示「⋯」（其余动作在菜单里），
+   与 foot 里平铺的复制 / 引用 / 重新生成同一行。 */
 .assistant-message-actions-more {
-  /* 宽档不占位：桌面用户用右键（RowContextMenu 已提供键盘等价 Shift+F10）。 */
-  display: none;
+  display: flex;
+  align-items: center;
+  margin: 0;
 }
 
-@media (max-width: 767px) {
-  .assistant-message-actions-more {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 4px;
-  }
+.assistant-message-actions-more .ant-btn {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-message-actions-more .ant-btn:hover {
+  color: var(--rf-text-body);
+  background: var(--rf-surface-alt);
 }
 
 /* ===== 本轮引用（F36）：与输入区 chip 同款，岗位片可点跳转 ===== */
@@ -151,19 +159,24 @@
   left: 0;
   height: 64px;
   pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--rf-surface));
+  /* #26 渐隐要融进**页面底色**（surface-alt）。原来写 surface（白）会在灰底上
+     留一条发白的带子——这也是"生硬"的一部分。 */
+  background: linear-gradient(to bottom, transparent, var(--rf-surface-alt));
 }
 
-.assistant-message-collapse-toggle {
-  margin-top: 4px;
-  color: var(--rf-info);
-}
-
-/* ===== 13C 步骤视图：已执行 N 步 · 当前 xxx（没有分母，不造假进度） ===== */
-.assistant-steps-hint {
+.assistant-message-collapse-toggle.ant-btn {
+  /* #26 与执行过程的步骤行同一套语言：12.5px 三级灰、无按钮底色，悬停才变品牌色。
+     原来是一颗蓝色实心箭头按钮，夹在正文和折叠面板之间，比正文还抢眼。 */
+  height: 24px;
   margin-top: 2px;
-  color: var(--rf-text-secondary);
-  font-size: 12px;
+  padding: 0 6px 0 0;
+  color: var(--rf-text-tertiary);
+  font-size: 12.5px;
+}
+
+.assistant-message-collapse-toggle.ant-btn:hover {
+  color: var(--rf-brand);
+  background: transparent;
 }
 
 /* ===== 13C 工具参数 / 13D diff + 撤销 ===== */

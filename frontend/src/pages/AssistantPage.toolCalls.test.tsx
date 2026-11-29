@@ -119,13 +119,15 @@ describe("AssistantPage 工具调用", () => {
 
     // 助手改动了数据这件事必须一眼可见：现在记录默认折叠了，但改动项被提到折叠标题里，
     // 所以不展开也能看到"改动了 1 项"——原来的"必须一眼可见"由标题摘要保住，而不是丢掉。
-    expect(await screen.findByText(/助手做了什么（1）/)).toBeInTheDocument();
+    expect(await screen.findByTestId("message-process-toggle")).toBeInTheDocument();
     expect(screen.getByText(/改动了 1 项/)).toBeInTheDocument();
     // 逐条明细仍在折叠面板内，展开后可见，且「前往查看」跳转不变。
     expect(screen.queryByText("新建岗位")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /助手做了什么（1）/ }));
+    fireEvent.click(screen.getByTestId("message-process-toggle"));
     expect(await screen.findByText("新建岗位")).toBeInTheDocument();
     expect(screen.getByText("新增岗位「字节跳动后端实习」")).toBeInTheDocument();
+    // 「前往查看」在这一步的展开明细里（#26 每一步单独展开）。
+    fireEvent.click(screen.getByTestId("message-process-step-0"));
     expect(screen.getByRole("link", { name: "前往查看" })).toHaveAttribute("href", "/jobs");
   });
 
@@ -156,7 +158,7 @@ describe("AssistantPage 工具调用", () => {
     // 失败不能被折叠藏起来：失败计数写在折叠标题里，不展开也能看到出了问题。
     expect(await screen.findByText(/1 项失败/)).toBeInTheDocument();
     // 展开后能看到具体是哪一条、为什么失败。
-    fireEvent.click(screen.getByRole("button", { name: /助手做了什么（1）/ }));
+    fireEvent.click(screen.getByTestId("message-process-toggle"));
     expect(await screen.findByText(/失败：岗位 999 不存在/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "前往查看" })).not.toBeInTheDocument();
   });
@@ -179,7 +181,7 @@ describe("AssistantPage 工具调用", () => {
       />,
     );
 
-    expect(screen.getByText(/助手做了什么（1）/)).toBeInTheDocument();
+    expect(screen.getByTestId("message-process-toggle")).toBeInTheDocument();
     expect(screen.queryByText(/改动了/)).not.toBeInTheDocument();
     expect(screen.queryByText(/项失败/)).not.toBeInTheDocument();
   });

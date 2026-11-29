@@ -384,7 +384,8 @@ export default function AssistantComposer({
           <Input.TextArea
             ref={textAreaRef}
             value={content}
-            autoSize={{ minRows: compact ? 2 : 3, maxRows: 8 }}
+            // 初始只要一行，随内容长到 8 行；高度完全由 autoSize 决定，CSS 不再锁死。
+            autoSize={{ minRows: 1, maxRows: 8 }}
             placeholder={t("assistantComposer.placeholder.content")}
             // 面板的三条无障碍接线：展开态、列表 id、当前高亮项（读屏跟着 ↑↓ 走）。
             aria-expanded={slash.isOpen}
