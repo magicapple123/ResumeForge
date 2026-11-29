@@ -85,6 +85,7 @@ import trackerForm from "./zh-CN.trackerForm";
 import interviewExperience from "./zh-CN.interviewExperience";
 import jobMatchBatch from "./zh-CN.jobMatchBatch";
 import assistantComposer from "./zh-CN.assistantComposer";
+import assistantDone from "./zh-CN.assistantDone";
 import assistantPermission from "./zh-CN.assistantPermission";
 import composerAddMenu from "./zh-CN.composerAddMenu";
 import reasoningChip from "./zh-CN.reasoningChip";
@@ -324,6 +325,7 @@ const namespaces = {
   ...jobMatchBatch,
   /** 求职助手输入区（2026-10-27）。 */
   ...assistantComposer,
+  ...assistantDone,
   ...assistantPermission,
   /** 输入区左侧「+」面板（R06-A）。 */
   ...composerAddMenu,

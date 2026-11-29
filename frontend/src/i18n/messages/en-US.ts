@@ -76,6 +76,7 @@ import trackerForm from "./en-US.trackerForm";
 import interviewExperience from "./en-US.interviewExperience";
 import jobMatchBatch from "./en-US.jobMatchBatch";
 import assistantComposer from "./en-US.assistantComposer";
+import assistantDone from "./en-US.assistantDone";
 import assistantPermission from "./en-US.assistantPermission";
 import composerAddMenu from "./en-US.composerAddMenu";
 import reasoningChip from "./en-US.reasoningChip";
@@ -276,6 +277,7 @@ const enUS = {
   ...interviewExperience,
   ...jobMatchBatch,
   ...assistantComposer,
+  ...assistantDone,
   ...assistantPermission,
   ...composerAddMenu,
   ...reasoningChip,
