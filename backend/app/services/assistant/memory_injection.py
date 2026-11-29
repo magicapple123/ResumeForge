@@ -228,8 +228,9 @@ def render_memory_block(db: Session, conversation_id: int | None) -> str:
         return ""
     lines = [
         "【关于用户的长期记忆】",
-        "以下是用户此前明确表达过的偏好或约束（按与本条消息的相关性挑选）。",
-        "只在与当前任务相关时参考，不要罗列、不要主动复述；与本轮无关的条目直接忽略。",
+        "以下是用户本人在对话中明确说过的事实、偏好或更正；当它们与个人资料、"
+        "历史回答或你的推断冲突时，以本区块为准。",
+        "不要罗列、不要主动复述；与本轮无关的条目直接忽略。",
     ]
     for memory in memories:
         label = MEMORY_KIND_LABELS.get(memory.kind, memory.kind)

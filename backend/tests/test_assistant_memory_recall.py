@@ -56,6 +56,16 @@ def test_constraint_memories_are_injected_every_round(db_session):
     assert not any(item.kind == "city" for item in injected)
 
 
+def test_memory_block_states_memory_takes_priority_over_profile(db_session):
+    """记忆与个人资料冲突时，区块文案必须声明以记忆为准（#22 实测回修）。"""
+    conversation = _conversation(db_session)
+    memory.create_memory(db_session, kind="constraint", value="我叫果果", key="name")
+    _message(db_session, conversation, "user", "我叫什么名字")
+
+    block = memory.render_memory_block(db_session, conversation.id)
+    assert "以本区块为准" in block
+
+
 def test_memory_query_words_recall_all_active_memories(db_session):
     """#22：元问题命中意图词 → 召回生效记忆，不走字面命中阈值；无关消息仍返回空。"""
     for value in ("杭州", "上海", "北京"):
