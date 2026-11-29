@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 FRONTEND_SRC = Path(__file__).resolve().parents[2] / "frontend" / "src"
@@ -27,6 +28,8 @@ ORB_CSS_PARTS = (
 )
 CARD_CSS = FRONTEND_SRC / "features" / "tou-tou" / "tou-tou-assistant.css"
 COMPOSER_CSS = FRONTEND_SRC / "styles" / "assistant-composer.css"
+# 输入区高度的唯一真源（`autoSize` 行内高就写在这里，CSS 不再管高度）。
+COMPOSER_TSX = FRONTEND_SRC / "features" / "assistant" / "components" / "AssistantComposer.tsx"
 THEME_PROVIDER_TSX = FRONTEND_SRC / "components" / "ThemeProvider.tsx"
 APP_THEME_TS = FRONTEND_SRC / "theme" / "appTheme.ts"
 DARK_THEME_TS = FRONTEND_SRC / "theme" / "darkTheme.ts"
@@ -95,22 +98,34 @@ def test_floating_panel_layout_prerequisites_stay_in_place():
     assert "box-sizing: border-box" in stylesheet
 
 
-def test_full_page_composer_height_rule_targets_the_real_dom():
-    """整页的 104px 规则必须落在真实 DOM 上，且"锁高 + 内部滚动"两件套齐全。
+def test_composer_height_belongs_to_autosize_not_css():
+    """输入区的高度只归 TSX 的 ``autoSize``，CSS 里不许再把它钉死。
 
-    那条规则曾串着 `.ant-input-textarea`（antd 5 不渲染这层包装）静默失效了很久——
-    浮窗的同款修复时顺手把它救活，这里钉住两件事防止回归：选择器里**不许再出现**
-    那层包装类；高度必须上下同时锁死并允许内部滚动，否则 autoSize 写的内联样式
-    会把长文本粘贴时的输入框重新撑开。
+    这条守卫原来是钉 `min-height/max-height: 104px !important` 的「锁高 + 内部滚动」
+    两件套。#26（`2458a11e`）把输入区改成**单层卡片**后，边框/底色/阴影归卡片、输入框
+    只负责文字，高度改由 `autoSize={{ minRows: 1, maxRows: 8 }}` 的行内样式给出——104px
+    锁高是按设计删掉的，不是丢了。所以不变量换成"高度归属唯一"：
+
+    1. 选择器仍**不许**串上 `.ant-input-textarea` 那层历史包装：antd 6 的 textarea 父节点
+       就是 `.assistant-composer`，串上中间层整条规则会静默失效（这条规则曾因此死了很久）；
+    2. CSS 里**不许**再给 textarea 写 `min-height` / `max-height`（不分是否 `!important`）：
+       行内 `autoSize` 高与 CSS 高一起存在就是当初那种"两处争高"的 bug 形态，表现为
+       长文本粘贴后输入框被重新撑开或钉死；
+    3. 高度真源落在 `AssistantComposer.tsx` 的 `autoSize={{ minRows: 1, maxRows: 8 }}`。
     """
     stylesheet = " ".join(COMPOSER_CSS.read_text(encoding="utf-8").split())
 
-    height_rule = stylesheet[stylesheet.index(".assistant-composer textarea.ant-input") :]
-    assert "min-height: 104px !important" in height_rule
-    assert "max-height: 104px !important" in height_rule
-    assert "overflow-y: auto !important" in height_rule
-    # 修复后的文件里不允许再有任何 `.ant-input-textarea` 选择器。
+    # 1) 输入框规则还在（删了就等于把外观交给 antd 默认值），且不串历史包装层。
+    assert ".assistant-composer textarea.ant-input {" in stylesheet
     assert ".ant-input-textarea" not in stylesheet
+
+    # 2) 任何落在 textarea 上的规则都不许抢高度：min/max-height 一处都不许有（含 !important）。
+    height_locks = re.findall(r"textarea[^{}]*\{[^{}]*(?:min|max)-height[^{}]*\}", stylesheet)
+    assert height_locks == [], f"CSS 不该再给输入框钉高度（归 autoSize）：{height_locks}"
+
+    # 3) 高度真源：TSX 里必须是 1 行起、最多长到 8 行。
+    composer = COMPOSER_TSX.read_text(encoding="utf-8")
+    assert "autoSize={{ minRows: 1, maxRows: 8 }}" in composer
 
 
 def test_peek_and_petted_presentations_stay_retrievable():

@@ -28,14 +28,17 @@ from app.services.assistant_tools import _TOOLS, execute_tool, tool_names
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 PROMPT_MD = BACKEND_DIR / "app" / "prompts" / "assistant_system.md"
-LABELS_TSX = (
+# 工具中文标签的唯一来源。`2458a11e` 把它从 `MessageToolCalls.tsx` 拆到了这里（#26
+# 「执行过程」时间线要复用它，独立成模块避免循环引用）；`MessageToolCalls.tsx` 现在只是
+# 一个转调 `MessageProcess` 的兼容包装，标签表不在那儿，所以守卫读这个文件。
+TOOL_LABELS_TS = (
     BACKEND_DIR.parent
     / "frontend"
     / "src"
     / "features"
     / "assistant"
     / "components"
-    / "MessageToolCalls.tsx"
+    / "toolLabels.ts"
 )
 
 # 分数红线：返回结构里这些键一律不许出现（rank 是按参考分排序派生的名次，同样算泄分）。
@@ -275,7 +278,7 @@ def test_p3_tools_are_wired_into_the_connected_guards():
     for name in ("list_match_analyses", "create_interview_experience", "create_referral"):
         assert name in prompt, f"工具 {name} 没在系统提示里点名"
 
-    labels = LABELS_TSX.read_text(encoding="utf-8")
+    labels = TOOL_LABELS_TS.read_text(encoding="utf-8")
     for name in ("list_match_analyses", "create_interview_experience", "create_referral"):
         assert f"{name}:" in labels, f"工具 {name} 缺中文标签"
 

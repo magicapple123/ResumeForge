@@ -251,27 +251,35 @@ def test_web_search_tool_description_follows_the_page_fetch_setting(client, monk
 
 
 def test_every_tool_has_a_chinese_label_in_the_ui():
-    """后端注册的每个工具都要在助手界面里有中文说法。
+    """后端注册的每个工具都要在助手界面里有中文说法，且标签表只有一份。
 
     「助手做了什么」那一行是用户用来确认助手改动的地方：漏标一个工具，那里就会
     露出 `import_candidate_job` 这种内部名字。两边隔着一个仓库，只能靠测试拴住。
+
+    标签表在 `2458a11e` 从 `MessageToolCalls.tsx` 拆到了 `toolLabels.ts`（#26 的
+    「执行过程」时间线要复用它）；`MessageToolCalls.tsx` 现在是 12 行的兼容包装，
+    只转调 `MessageProcess`。所以这里读 `toolLabels.ts`，并额外钉住"包装层不许再长出
+    第二份标签表"——两份并存时，改了一份另一份会静静留着旧说法。
     """
     from pathlib import Path
 
     from app.services import assistant_tools
 
-    labels_source = (
+    components = (
         Path(__file__).resolve().parents[2]
         / "frontend"
         / "src"
         / "features"
         / "assistant"
         / "components"
-        / "MessageToolCalls.tsx"
-    ).read_text(encoding="utf-8")
+    )
+    labels_source = (components / "toolLabels.ts").read_text(encoding="utf-8")
+    wrapper_source = (components / "MessageToolCalls.tsx").read_text(encoding="utf-8")
 
     missing = [tool.name for tool in assistant_tools._TOOLS if f"{tool.name}:" not in labels_source]
     assert missing == []
+    # 标签表只许有一份：兼容包装层里不该再出现任何 `toolLabel.*` 的键映射。
+    assert "toolLabel." not in wrapper_source
 
 
 def test_system_prompt_does_not_deny_capabilities_the_tools_provide():
