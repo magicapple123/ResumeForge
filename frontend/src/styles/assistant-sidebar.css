@@ -1,0 +1,168 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 侧栏（历史会话）样式：2026-11-29 从 assistant-layout.css 原样搬出。
+ * 只含 .assistant-sidebar 及其后代（会话列表 / 分组 / 行 / 标题溢出）；
+ * 工作区、消息区与输入区仍在 assistant-layout.css。侧栏改版在这里增长。 */
+
+.assistant-sidebar {
+  min-width: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--rf-border-subtle);
+}
+
+.assistant-conversation-list {
+  margin-top: 12px;
+}
+
+/* 条目 34：两个区（最近 / 分组）。同一会话会在两区各出现一次，这是有意的。 */
+.assistant-conversation-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.assistant-group-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding-inline: 4px;
+}
+
+.assistant-group-section {
+  min-width: 0;
+}
+
+.assistant-recent-section {
+  min-width: 0;
+}
+
+.assistant-group-empty {
+  display: block;
+  padding: 6px 4px 2px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.assistant-conversation-group {
+  min-width: 0;
+}
+
+.assistant-conversation-group-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+
+.assistant-conversation-group-toggle {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding-inline: 4px;
+  color: var(--rf-text-body);
+}
+
+.assistant-conversation-group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-conversation-group-count {
+  flex: 0 0 auto;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.assistant-conversation-group-items {
+  min-width: 0;
+  padding-inline-start: 8px;
+}
+
+/*
+ * 去分页后列表全量渲染：页面形态让列表自身滚动（新对话/搜索/筛选留在视口内），
+ * 不把整页撑长；浮窗抽屉（.assistant-sidebar--floating）整体 overflow 滚动，
+ * 再嵌一层内滚会出现双滚动条，故排除。
+ */
+.assistant-sidebar:not(.assistant-sidebar--floating) .assistant-conversation-list {
+  max-height: calc(var(--rf-viewport-h) - 300px);
+  overflow-y: auto;
+}
+
+/*
+ * 「新对话」按钮（及其下的批量操作条）与搜索输入框之间的呼吸间距。
+ * 两者原本零间距贴死（用户截图反馈）；10px 落在 8-12px 的建议带内，
+ * 与下方 Segmented 的 margin-top: 12px 同一节奏。整页与浮窗窄板共用。
+ */
+.assistant-conversation-search {
+  margin-top: 10px;
+}
+
+.assistant-conversation-filter {
+  margin-top: 12px;
+}
+
+/* List → Listy 迁移：行外壳类名由 .ant-list-item 换成 .ant-listy-item，
+   「当前对话」高亮经 :has() 作用到行外壳，行内布局（ListyItem）自带 flex。 */
+.assistant-conversation-list .ant-listy-item {
+  padding: 8px 4px;
+  border-radius: 6px;
+}
+
+.assistant-conversation-list .ant-listy-item:has(.is-active) {
+  background: var(--rf-surface-alt);
+}
+
+.assistant-conversation-list .listy-item-actions {
+  gap: 0;
+}
+
+.assistant-conversation-more-button {
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-conversation-more-button:hover,
+.assistant-conversation-list .ant-listy-item:has(.is-active) .assistant-conversation-more-button {
+  color: var(--rf-info);
+}
+
+.assistant-conversation-button {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rf-text-body);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.assistant-conversation-title {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.assistant-conversation-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  color: var(--rf-favorite);
+  font-size: 12px;
+  vertical-align: 1px;
+}
+
+.assistant-conversation-flags .anticon-pushpin {
+  color: var(--rf-info);
+}
+
+.assistant-conversation-title.is-overflowing {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 30px), transparent);
+}
