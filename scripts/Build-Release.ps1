@@ -97,6 +97,10 @@ $RequiredFiles = @(
     "backend/app/prompts/application_status.md",
     "backend/app/prompts/apply_greeting.md",
     "backend/app/prompts/assistant_system.md",
+    # Session-title prompts: the app summarises a conversation title on first save
+    # and refuses to start when the prompt is missing (preflight lists both).
+    "backend/app/prompts/assistant_title.md",
+    "backend/app/prompts/assistant_title_en.md",
     "backend/app/prompts/assistant_welcome.md",
     "backend/app/prompts/claim_draft.md",
     "backend/app/prompts/company_research_brief.md",
