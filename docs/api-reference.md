@@ -139,6 +139,12 @@
 - 响应与消息快照回显实际解析到的 `resume_ref`（可能是旧写法），前端据此显示或校正 chip。
 - 助手只读工具 `run_resume_quality_check` 同样接受 `resume_ref`，`resume_id` 不再是必填。
 
+## 助手会话的工具结果
+
+`GET /api/assistant/conversations/{id}` 和 `GET /api/assistant/conversations/{id}/messages/earlier` 默认从 `context.tool_calls` 的每项省略 `result_text`。可读取完整结果的项带有 `has_result_text: true`。客户端展开技术细节时可加 `with_tool_results=1` 读取已保存的纯文本结果。
+
+`PATCH /api/assistant/conversations/{id}` 更新标题等会话属性时保留 `updated_at`。新消息写入时推进会话时间和排序。
+
 ## 模拟面试：外部简历怎么进请求
 
 `POST /api/interview` **没有** `external_resume_id` 字段。选外部简历时，界面把它的正文投影成
