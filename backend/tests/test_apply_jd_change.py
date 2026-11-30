@@ -32,7 +32,14 @@ from app.services.apply._queue import list_queue
 from app.services.apply._records import list_batch_items, list_record_batches, list_records
 from app.services.apply.lifecycle import jd_change_of, seens_for_job
 
-NOW = datetime(2026, 11, 11, 12, 0, 0)
+# 采样的"现在"：取**真实的现在**（分钟以下抹掉），不再钉死在 2026-11-11。
+# 用例只关心"10 天前 / 1 天前"这种**相对**关系，``seen_at`` 与端点期望值都由 NOW 推导；
+# 一旦基准是过去的固定日期，随着真实时间往前走，采样就变成"很久以前"，
+# 任何按墙钟跑的过期体检/窗口判断都会改变行为，用例迟早偶发红或必红。
+# 保留 naive 语义（``JobSeen.seen_at`` 全库口径无时区），**不要**给基准加 tzinfo。
+# 同族用例已按同一口径修好：`test_reminder_task_recycle.py` / `test_reminder_delivery.py`
+# / `test_reminder_occurrence.py`（后者只在验本机墙钟语义的局部用例里保留钉死时钟）。
+NOW = datetime.now().replace(microsecond=0)
 BEFORE_JD = "负责订单系统的后端开发，要求熟悉 Python。"
 AFTER_JD = "负责订单系统与结算平台的后端开发，要求熟悉 Python 与 Go。"
 

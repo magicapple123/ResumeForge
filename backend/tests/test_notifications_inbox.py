@@ -21,7 +21,13 @@ from app.models.notification import (
 from app.models.profile import utcnow
 from app.services import notifications
 
-NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
+# 注入时钟：窗口边界全部按"NOW ± N 天"构造，基准取**真实的现在**（分钟以下抹掉），
+# 不再钉死在 2026-11-25。一旦基准是过去某个固定日期，随着真实时间往前走，这些行就
+# 变成"很久以前的通知"——任何按墙钟跑的 30 天窗口/过期体检都会改变行为，用例迟早
+# 偶发红或必红（原基准在 2026-11-27 就撞过，见下方 HTTP 读侧的注释）。
+# 同族用例已按同一口径修好：`test_reminder_task_recycle.py` / `test_reminder_delivery.py`
+# / `test_reminder_occurrence.py`（后者只在验本机墙钟语义的局部用例里保留钉死时钟）。
+NOW = datetime.now(UTC).replace(microsecond=0)
 
 
 def _row(
@@ -81,11 +87,11 @@ def test_retention_window_uses_created_at_with_injectable_now(client, db_session
     rewound = notifications.list_notifications(db_session, now=NOW - timedelta(days=1))
     assert {int(row.id) for row in rewound} == {int(old.id), int(fresh.id)}
 
-    # HTTP 读侧与 service 同一口径。**时钟必须一起冻结在 NOW**：上面两行是按固定 NOW
-    # 造的，而接口读侧用的是真实 `utcnow()`——日历每往后走一天，那两条 29/31 天的行就
-    # 往窗外多漂一天。实测 2026-11-27 这条断言就在**没有任何代码改动**的情况下变红
-    # （29 天前那条按真实时间已经是 31 天前，被 30 天窗口滤掉了）。这不是用例松紧问题，
-    # 是用例自带的时间炸弹：固定 NOW 就必须连时钟一起固定。
+    # HTTP 读侧与 service 同一口径。**时钟必须一起冻结在 NOW**：上面两行是按模块级 NOW
+    # 造的，而接口读侧默认用真实 `utcnow()`；不冻结就是两条时间线，29/31 天的边界会
+    # 随执行时刻漂移。原实现把 NOW 钉死在 2026-11-25 又没冻结读侧，2026-11-27 这条断言
+    # 就在**没有任何代码改动**的情况下变红（29 天前那条按真实时间已变成 31 天前，
+    # 被 30 天窗口滤掉）。现在 NOW 取真实时刻，但冻结仍是同一口径的要求，不是放宽。
     monkeypatch.setattr(notifications, "utcnow", lambda: NOW)
     _row(
         db_session,

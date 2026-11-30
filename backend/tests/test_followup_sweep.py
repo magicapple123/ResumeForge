@@ -56,9 +56,15 @@ from app.services.followup_sweep import (
 )
 from app.services.settings_service import save_agent_task_events_enabled
 
-# 注入时钟：naive UTC（全库口径）。2026-11-07 是 ISO 周 2026-W45 的周六，
-# 常见时区上换算成本地日期仍是同一周——周键断言不随 CI 机器时区漂移。
-NOW = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
+# 注入时钟：``now=NOW`` 取**真实的现在**（分钟以下抹掉），不再钉死在 2026-11-07。
+# 这里的用例只关心"7.5 天 / 22 天 / 2 天前"这种**相对**关系；一旦基准是过去某个
+# 固定日期，随着真实时间往前走，这些岗位就变成"很久以前没动"——任何按墙钟跑的
+# 过期体检/窗口判断都会改变行为，用例迟早偶发红或必红（11-07 到 11-30 已过去 23 天）。
+# 周键仍由服务按**本地日期**的 ISO 周算，但断言只验格式与两桶同周，不断言具体是哪一周，
+# 所以不再需要挑一个"周六"来规避时区跨周。
+# 同族用例已按同一口径修好：`test_reminder_task_recycle.py` / `test_reminder_delivery.py`
+# / `test_reminder_occurrence.py`（后者只在验本机墙钟语义的局部用例里保留钉死时钟）。
+NOW = datetime.now(UTC).replace(microsecond=0)
 NOW_NAIVE = NOW.replace(tzinfo=None)
 WEEK_KEY_RE = re.compile(r"^\d{4}-W\d{2}$")
 FOLLOWUP = AGENT_TASK_SOURCE_REF_STALLED_FOLLOWUP

@@ -31,7 +31,13 @@ from app.models.tracker import (
 )
 from app.services.followup_sweep import scan_stalled_tracks
 
-NOW = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
+# 注入时钟：扫描用的 ``now=NOW`` 取**真实的现在**（分钟以下抹掉），不再钉死在 2026-11-07。
+# 这里只关心"8 天前没动过"这种**相对**关系；一旦基准是过去某个固定日期，随着真实时间
+# 往前走，这些岗位就变成"很久以前没动"——任何按墙钟跑的过期体检/窗口判断都会改变行为
+# （例如巡检的 7d/21d 分桶、提醒侧的 7 天归档），用例迟早偶发红或必红。
+# 同族用例已按同一口径修好：`test_reminder_task_recycle.py` / `test_reminder_delivery.py`
+# / `test_reminder_occurrence.py`（后者只在验本机墙钟语义的局部用例里保留钉死时钟）。
+NOW = datetime.now(UTC).replace(microsecond=0)
 URL = "/api/followups/decisions"
 
 
@@ -42,7 +48,9 @@ def _track(db, *, company: str, title: str = "后端开发", status: str = STATU
         company_key=normalize_key(company),
         title_key=normalize_key(title),
         status=status,
-        next_action_date="2026-11-01",
+        # 这里只做"决策前后不许动这一列"的快照，字段本身不参与巡检筛选；仍从 NOW
+        # 推导，免得用例里同时存在两个不同的基准日期（原来写死 2026-11-01）。
+        next_action_date=(NOW - timedelta(days=6)).date().isoformat(),
         updated_at=(NOW - timedelta(days=8)).replace(tzinfo=None),
     )
     db.add(record)

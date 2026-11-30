@@ -34,7 +34,15 @@ from app.services.browser.boss_keepalive import (
 )
 from sqlalchemy.orm import Session
 
-NOW = datetime(2026, 11, 23, 22, 30, 0)
+# 保活时钟：``_keepalive`` 注入的 ``clock`` 取**真实的现在**（分钟以下抹掉），不再钉死在
+# 2026-11-23 22:30。用例只关心"1 小时前 / 刚好 24 小时 / 3 天退避"这种**相对**关系；
+# 一旦基准是过去某个固定日期，随着真实时间往前走，状态就变成"很久没访问"——
+# 任何按墙钟跑的过期体检/窗口判断都会改变行为，用例迟早偶发红或必红。
+# 保留 naive 语义（产品代码 ``datetime.now()`` / ``fromisoformat`` 都是无时区的本地墙钟），
+# **不要**给基准加 tzinfo；写库与断言里的时刻字符串统一从 NOW 推导。
+# 同族用例已按同一口径修好：`test_reminder_task_recycle.py` / `test_reminder_delivery.py`
+# / `test_reminder_occurrence.py`（后者只在验本机墙钟语义的局部用例里保留钉死时钟）。
+NOW = datetime.now().replace(microsecond=0)
 
 READY_STATE: dict[str, Any] = {
     "url": "https://www.zhipin.com/",
@@ -300,7 +308,8 @@ def test_settings_roundtrip_in_the_database(db_session: Session):
     write_result(db_session, RESULT_OK, now=NOW)
     state = read_state(db_session)
     assert state.last_result == RESULT_OK
-    assert state.last_at.startswith("2026-11-23T22:30")
+    # 期望值从 NOW 推导（原来是写死的 "2026-11-23T22:30"）：仍是精确到分钟的前缀比对。
+    assert state.last_at.startswith(f"{NOW:%Y-%m-%dT%H:%M}")
 
     write_enabled(db_session, False)
     assert read_state(db_session).enabled is False
@@ -312,11 +321,14 @@ def test_unknown_result_value_is_rejected(db_session: Session):
 
 
 def test_notice_is_delivered_only_once(db_session: Session):
+    # 首次访问时刻是样例数据，但也从 NOW 推导（原来写死 "2026-11-23T22:30:00"），
+    # 免得同一个用例里出现两个互不相干的日期基准；精度仍是秒。
+    first_visit_at = NOW.isoformat(timespec="seconds")
     assert read_notice(db_session) == ""
-    db_session.add(AppSetting(key="apply.boss_keepalive.notice", value="2026-11-23T22:30:00"))
+    db_session.add(AppSetting(key="apply.boss_keepalive.notice", value=first_visit_at))
     db_session.commit()
 
-    assert read_notice(db_session) == "2026-11-23T22:30:00"
+    assert read_notice(db_session) == first_visit_at
     assert mark_notice_delivered(db_session) is True
     assert mark_notice_delivered(db_session) is False
 
