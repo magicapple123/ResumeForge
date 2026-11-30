@@ -4,7 +4,7 @@
  * 参考主流对话产品的三条共识——AI 正文直接铺在页面上、用户消息才用气泡、
  * 每条消息末尾给一行「动作 + 用量 + 时间」。
  *
- * 结构：article（行，透明）> [head 署名] + body（用户态才是气泡）+ foot（末尾信息）。
+ * 结构：article（透明行）> body（用户态才是气泡）+ foot（末尾信息）。
  *
  * 单独成片（#26）：本次改造把这一整块行排版加进来后 `assistant-content.css`
  * 越过 500 行预算。这里是自洽的"一行消息的外壳"，与正文排版（Markdown、
@@ -46,18 +46,6 @@
 /* 气泡里第一块内容不再顶上多出 6px（MessageCollapse 外面还包了一层，要落到 content 上）。 */
 .assistant-message--user .assistant-message-content {
   margin-top: 0;
-}
-
-/* 助手署名：12px 三级灰，只是"谁在说话"，不再抢正文。 */
-.assistant-message-head {
-  justify-content: flex-start;
-  margin-bottom: 6px;
-}
-
-.assistant-message-author {
-  color: var(--rf-text-tertiary);
-  font-size: 12px;
-  font-weight: 500;
 }
 
 /* ===== 末尾信息行：左动作、右用量与时间 ===== */

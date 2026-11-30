@@ -270,8 +270,7 @@ describe("AssistantPage", () => {
     renderPage();
     await openFirstConversation();
     expect(await screen.findByText("消息3")).toBeInTheDocument();
-    // 总条数如实展示；「加载更早」按钮出现。
-    expect(screen.getByText("共 3 条消息")).toBeInTheDocument();
+    expect(screen.queryByText("共 3 条消息")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /加载更早/ }));
 
     // 取 detail 窗口最旧一条之前的消息（before_id=3），加载中不重复发请求。
@@ -280,11 +279,13 @@ describe("AssistantPage", () => {
     );
     expect(await screen.findByText("消息1")).toBeInTheDocument();
     expect(screen.getByText("消息2")).toBeInTheDocument();
-    // has_earlier 变 false：按钮消失，总条数仍在。
+    // 加载完更早的消息后，移除整个分页栏。
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: /加载更早/ })).not.toBeInTheDocument(),
     );
-    expect(screen.getByText("共 3 条消息")).toBeInTheDocument();
+    expect(document.querySelector(".assistant-messages-head")).not.toBeInTheDocument();
+    expect(screen.queryByText("共 3 条消息")).not.toBeInTheDocument();
+    expect(document.querySelector(".assistant-message-author")).not.toBeInTheDocument();
   });
 
   it("positions a loaded conversation at the latest message without smooth scrolling", async () => {
@@ -393,6 +394,13 @@ describe("AssistantPage", () => {
 
     // 这条消息还没写进服务端，没有 created_at；但"什么时候发的"此时就该看得见。
     await screen.findByText("看看这个岗位");
+    await waitFor(() => {
+      const reply = document.querySelector(
+        ".assistant-message--assistant .assistant-message-body p",
+      );
+      expect(reply).toHaveTextContent("正在分析");
+    });
+    expect(document.querySelector(".assistant-message-author")).not.toBeInTheDocument();
     const stamp = await waitFor(() => {
       const node = document.querySelector(".assistant-message--user .assistant-message-time");
       if (!node) throw new Error("正在发送的气泡没有时间标记");

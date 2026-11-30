@@ -18,6 +18,8 @@ import { layer } from "../../theme/tokens";
 export interface RowActionItem {
   key: string;
   label: string;
+  /** Preserve the full text when the caller truncates menu labels. */
+  showFullLabel?: boolean;
   /** 判别字段：普通操作项永不携带 divider，仅为了让 RowMenuItem 成为可判别联合。 */
   type?: undefined;
   danger?: boolean;
@@ -145,6 +147,7 @@ export function useRowActionMenu() {
       disabled,
       icon,
       label,
+      ...(item.showFullLabel ? { title: label } : {}),
       ...(children && children.length > 0
         ? { children: children.map((child) => toMenuItem(child, options)) }
         : {}),

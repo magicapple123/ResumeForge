@@ -77,8 +77,7 @@ function ConversationSidebar({
   const { message, modal } = App.useApp();
   // 批量选择：勾选若干段对话后一次删除。
   const batch = useBatchSelection<number>();
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editingTitle, setEditingTitle] = useState("");
+  const [editingRow, setEditingRow] = useState<string | null>(null);
   /** 「⋯」菜单的宿主行：用「分区:id」而不是裸 id——同一个会话会同时出现在置顶与最近，
    * 只按 id 判断会让两份行同时展开菜单（2026-11-30 截图：点一个 ⋯ 弹出两张卡）。 */
   const [actionMenuKey, setActionMenuKey] = useState<string | null>(null);
@@ -129,19 +128,6 @@ function ConversationSidebar({
   );
 
   // 列表全量渲染（滚动由样式接管）：会话再多也是一屏内滚动，不再分页。
-
-  const startRename = (conversation: AssistantConversationBrief) => {
-    setActionMenuKey(null);
-    setEditingId(conversation.id);
-    setEditingTitle(conversation.title);
-  };
-
-  const saveTitle = (id: number) => {
-    const title = editingTitle.trim();
-    if (!title) return;
-    onRename(id, title);
-    setEditingId(null);
-  };
 
   const copyShareLink = async (conversation: AssistantConversationBrief) => {
     setActionMenuKey(null);
@@ -196,7 +182,10 @@ function ConversationSidebar({
   });
 
   /** 会话的完整操作清单：三点菜单与整行右键共用同一份。 */
-  const actionsFor = (conversation: AssistantConversationBrief): RowActionItem[] => [
+  const actionsFor = (
+    conversation: AssistantConversationBrief,
+    rowKey: string,
+  ): RowActionItem[] => [
     {
       key: "pin",
       label: conversation.pinned
@@ -226,7 +215,10 @@ function ConversationSidebar({
       key: "rename",
       label: t("assistantUi.sidebar.action.rename"),
       icon: <EditOutlined />,
-      onClick: () => startRename(conversation),
+      onClick: () => {
+        setActionMenuKey(null);
+        setEditingRow(rowKey);
+      },
     },
     {
       key: "fork",
@@ -251,6 +243,7 @@ function ConversationSidebar({
     },
     {
       key: "group",
+      showFullLabel: true,
       label: conversation.group_name
         ? t("assistantUi.group.moveCurrent", { name: conversation.group_name })
         : t("assistantUi.group.move"),
@@ -338,6 +331,7 @@ function ConversationSidebar({
     surface: "pinned" | "recent" | "group" | "archive" = "recent",
   ) => {
     const menuKey = `${surface}:${conversation.id}`;
+    const actions = actionsFor(conversation, menuKey);
     return (
       <div
         onContextMenuCapture={() => {
@@ -347,14 +341,9 @@ function ConversationSidebar({
         }}
       >
         <RowContextMenu
+          menuClassName="assistant-conversation-context-menu"
           onOpenChange={(open) => setContextMenuId(open ? conversation.id : null)}
-          items={
-            batch.selecting
-              ? []
-              : onBatchDelete
-                ? [batchSelectAction(), ...actionsFor(conversation)]
-                : actionsFor(conversation)
-          }
+          items={batch.selecting ? [] : onBatchDelete ? [batchSelectAction(), ...actions] : actions}
         >
           <ConversationSidebarRow
             conversation={conversation}
@@ -362,16 +351,18 @@ function ConversationSidebar({
             selecting={batch.selecting}
             selected={batch.isSelected(conversation.id)}
             onToggleSelected={() => batch.toggle(conversation.id)}
-            actions={actionsFor(conversation)}
+            actions={actions}
             menuOpen={actionMenuKey === menuKey}
             onMenuOpenChange={(open) => {
               if (open) closeAllDropdownContextMenus();
               setActionMenuKey(open ? menuKey : null);
             }}
-            editing={editingId === conversation.id}
-            editingTitle={editingTitle}
-            onEditingTitleChange={setEditingTitle}
-            onFinishEditing={() => saveTitle(conversation.id)}
+            editing={editingRow === menuKey}
+            onFinishEditing={(title) => {
+              setEditingRow(null);
+              if (title && title !== conversation.title) onRename(conversation.id, title);
+            }}
+            onCancelEditing={() => setEditingRow(null)}
             onSelect={() =>
               batch.selecting ? batch.toggle(conversation.id) : onSelect(conversation.id)
             }

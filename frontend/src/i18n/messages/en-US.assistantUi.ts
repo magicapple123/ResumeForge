@@ -152,7 +152,6 @@ const assistantUi = {
   "assistantUi.messageList.aria.selectOwn": "Select your message",
   "assistantUi.messageList.aria.selectAssistant": "Select the assistant's message",
   "assistantUi.messageList.loadEarlier": "Load earlier",
-  "assistantUi.messageList.total": "{count} messages in total",
   "assistantUi.messageList.thinking": "Thinking…",
   "assistantUi.messageList.streaming": "Generating the answer",
   "assistantUi.messageList.preparing": "Preparing the answer",
@@ -242,7 +241,6 @@ const assistantUi = {
   "assistantUi.sidebar.row.info.local": "Local",
   "assistantUi.sidebar.row.done": "Done",
   "assistantUi.sidebar.aria.selectConversation": "Select conversation {title}",
-  "assistantUi.sidebar.moreTooltip": "More actions (you can also right-click this conversation)",
   "assistantUi.memory.offTooltip":
     "This conversation reads and writes no assistant memory. Saved memories are kept.",
   "assistantUi.memory.chip": "No memory",

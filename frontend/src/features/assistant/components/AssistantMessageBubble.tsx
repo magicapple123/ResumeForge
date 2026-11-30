@@ -40,7 +40,6 @@ import { useLocale } from "../../../i18n/i18nContext";
 /** 一条消息气泡的全部入参；纯展示 + 回调，不持有数据。 */
 interface BubbleProps {
   item: AssistantMessage;
-  assistantLabel: string;
   selected: boolean;
   /** 只在最后一条助手回答上显示「重新生成」（#13A）。 */
   showRegenerate: boolean;
@@ -58,7 +57,6 @@ interface BubbleProps {
 
 const AssistantMessageBubble = memo(function AssistantMessageBubble({
   item,
-  assistantLabel,
   selected,
   showRegenerate,
   regenerateDisabled,
@@ -113,13 +111,6 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
           selected ? " assistant-message--selected" : ""
         }`}
       >
-        {/* #23：助手回答不再包气泡——只留一行 12px 署名，正文直接铺在页面上；
-            用户消息相反，气泡只包正文，时间落到气泡下方。 */}
-        {item.role === "assistant" ? (
-          <div className="assistant-message-head">
-            <span className="assistant-message-author">{assistantLabel}</span>
-          </div>
-        ) : null}
         <div className="assistant-message-body">
           {item.context.quoted ? (
             <div className="assistant-quoted-block">

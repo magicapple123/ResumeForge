@@ -8,7 +8,7 @@
  */
 
 import { UpOutlined } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Typography } from "antd";
+import { Alert, Button, Checkbox } from "antd";
 import { Fragment } from "react";
 import type { RefObject } from "react";
 import type {
@@ -43,7 +43,6 @@ import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 
 interface Props {
-  assistantLabel?: string;
   emptyVariant?: "page" | "floating";
   /** 页面 / 浮窗：空态的起步提问要按各自 surface 的视角草稿取（#23）。 */
   surface?: AssistantSurface;
@@ -73,8 +72,6 @@ interface Props {
   /** 「加载更早」请求进行中（按钮转圈，防连点）。 */
   earlierLoading?: boolean;
   onLoadEarlier?: () => void;
-  /** 会话消息总数（B5：消息被截断时如实显示全量数；0 = 未知，不显示）。 */
-  messagesTotal?: number;
   enabledSkillCount: number;
   skillsLoaded: boolean;
   onChoosePrompt: (prompt: StarterPrompt) => void;
@@ -101,7 +98,6 @@ interface Props {
 }
 
 export default function AssistantMessageList({
-  assistantLabel,
   emptyVariant = "page",
   surface = "page",
   detail,
@@ -124,7 +120,6 @@ export default function AssistantMessageList({
   hasEarlier = false,
   earlierLoading = false,
   onLoadEarlier,
-  messagesTotal = 0,
   enabledSkillCount,
   skillsLoaded,
   onChoosePrompt,
@@ -142,8 +137,6 @@ export default function AssistantMessageList({
   onOpenReference,
 }: Props) {
   useLocale();
-  // 页面总会传已翻译的显示名；缺省时按整页形态的「求职助手」兜底。
-  const resolvedAssistantLabel = assistantLabel ?? t("responsive.assistant.label");
   const historyMessages = detail?.messages ?? [];
   // #13A：「重新生成」只对**最后一条**助手回答出现——历史回答重跑会打乱后面的上下文。
   const lastAssistantId =
@@ -184,24 +177,16 @@ export default function AssistantMessageList({
         />
       ) : (
         <>
-          {/* B5 按需加载：消息被截断时，顶部提供「加载更早」并如实展示总条数。 */}
-          {(hasEarlier || messagesTotal > 0) && (
+          {hasEarlier && (
             <div className="assistant-messages-head">
-              {hasEarlier && (
-                <Button
-                  size="small"
-                  icon={<UpOutlined />}
-                  loading={earlierLoading}
-                  onClick={onLoadEarlier}
-                >
-                  {t("assistantUi.messageList.loadEarlier")}
-                </Button>
-              )}
-              {messagesTotal > 0 && (
-                <Typography.Text type="secondary">
-                  {t("assistantUi.messageList.total", { count: messagesTotal })}
-                </Typography.Text>
-              )}
+              <Button
+                size="small"
+                icon={<UpOutlined />}
+                loading={earlierLoading}
+                onClick={onLoadEarlier}
+              >
+                {t("assistantUi.messageList.loadEarlier")}
+              </Button>
             </div>
           )}
           {/* T25：锚点不在已加载范围（分页截断）时退化到列表顶部，说明更早的轮次已压缩。 */}
@@ -212,7 +197,6 @@ export default function AssistantMessageList({
             const bubble = (
               <AssistantMessageBubble
                 item={item}
-                assistantLabel={resolvedAssistantLabel}
                 selected={selectedIds.has(item.id)}
                 showRegenerate={item.id === lastAssistantId}
                 regenerateDisabled={sending}
@@ -276,9 +260,6 @@ export default function AssistantMessageList({
       )}
       {activeStream && sending && (
         <article className="assistant-message assistant-message--assistant">
-          <div className="assistant-message-head">
-            <span className="assistant-message-author">{resolvedAssistantLabel}</span>
-          </div>
           <div className="assistant-message-body">
             {/* 流式期间也走同一条过程块：标题显示「进行中 · N 个步骤」，
                 进度文字由下方 StreamingStatus 承担（#13C 不再单独占一行）。 */}
