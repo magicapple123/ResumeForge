@@ -429,6 +429,8 @@ export default function AppHeaderContext({ beforeAvatar }: Props = {}) {
               destroyOnHidden
               zIndex={layer.headerCard}
               classNames={{ root: "app-profile-card-popover" }}
+              // Hide as soon as the leave delay ends while Ant Design finishes unmounting.
+              styles={{ root: { visibility: cardOpen ? undefined : "hidden" } }}
               content={
                 <ProfileHoverCard
                   profile={profile}
