@@ -147,8 +147,8 @@ describe("AssistantPage", () => {
       expect(apiMocks.updateAssistantConversation).toHaveBeenCalledWith(1, { pinned: true }),
     );
     // 原用例在这里还断言了「全部 / 收藏 / 已归档」三个筛选单选。那一整组已随侧栏改版下线
-    // （行内也不再提供"收藏"动作，`assistantUi.sidebar.filter.*` 三个键目前无人引用），
-    // 所以只保留"动作真的接到了接口上 + 会话行照常还在"这两条。
+    // （对应文案键也已清理），所以只保留"动作真的接到了接口上 + 会话行照常还在"这两条；
+    // 收藏动作由 AssistantPage.test.tsx 的「助手侧栏收藏动作」覆盖。
     expect(screen.getByRole("button", { name: "会话二" })).toBeInTheDocument();
   });
 
