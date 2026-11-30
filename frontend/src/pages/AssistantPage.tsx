@@ -402,12 +402,8 @@ export default function AssistantPage({
           hasEarlier={detail?.has_earlier ?? false}
           earlierLoading={earlierLoading}
           onLoadEarlier={() => void handleLoadEarlier()}
-          messagesTotal={detail?.messages_total ?? 0}
           enabledSkillCount={selectedSkills.length}
           skillsLoaded={skillsLoaded}
-          assistantLabel={
-            compact ? t("responsive.assistant.shortLabel") : t("responsive.assistant.label")
-          }
           emptyVariant={compact ? "floating" : "page"}
           surface={surface}
           onChoosePrompt={chooseStarterPrompt}

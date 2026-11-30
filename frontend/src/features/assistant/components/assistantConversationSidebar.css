@@ -388,15 +388,53 @@
   gap: 6px;
 }
 
-/* --- 菜单：两张都限高，避免 12 项把屏幕撑满 --- */
+/* Same viewport limit for the two conversation menus. */
 .assistant-conversation-actions-menu {
   display: flex;
   flex-direction: column;
-  max-height: 340px;
+  max-height: min(420px, 60vh);
   overflow-y: auto;
+}
+
+.assistant-conversation-actions-menu .ant-btn.ant-btn-sm {
+  height: 27px;
+  flex-shrink: 0;
 }
 
 .rf-row-context-menu .ant-dropdown-menu {
   max-height: 340px;
   overflow-y: auto;
+}
+
+/* antd-override: Match the conversation popover layout on the portaled dropdown. */
+.assistant-conversation-context-menu .ant-dropdown-menu {
+  box-sizing: border-box;
+  width: 236px;
+  max-height: min(420px, 60vh);
+  padding: 12px;
+  border-radius: 10px;
+}
+
+.assistant-conversation-context-menu .ant-dropdown-menu .ant-dropdown-menu-item {
+  min-height: 27px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 27px;
+  white-space: nowrap;
+}
+
+.assistant-conversation-context-menu .ant-dropdown-menu .ant-dropdown-menu-item-icon {
+  margin-inline-end: 8px;
+}
+
+.assistant-conversation-context-menu .ant-dropdown-menu .ant-dropdown-menu-title-content {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-conversation-context-menu .ant-dropdown-menu .ant-dropdown-menu-item-divider {
+  margin-block: 2px;
 }

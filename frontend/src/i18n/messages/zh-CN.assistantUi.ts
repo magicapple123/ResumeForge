@@ -141,7 +141,6 @@ const assistantUi = {
   /** 同上：空格保留。 */
   "assistantUi.messageList.aria.selectAssistant": "选择 助手的这条消息",
   "assistantUi.messageList.loadEarlier": "加载更早",
-  "assistantUi.messageList.total": "共 {count} 条消息",
   "assistantUi.messageList.thinking": "正在思考…",
   "assistantUi.messageList.streaming": "正在生成回答",
   "assistantUi.messageList.preparing": "正在准备回答",
@@ -230,7 +229,6 @@ const assistantUi = {
   "assistantUi.sidebar.row.info.local": "本机",
   "assistantUi.sidebar.row.done": "已完成",
   "assistantUi.sidebar.aria.selectConversation": "选择对话 {title}",
-  "assistantUi.sidebar.moreTooltip": "更多操作（也可以直接右键这条对话）",
   "assistantUi.memory.offTooltip": "这段对话不读取也不写入助手记忆；已保存的记忆不会被删除",
   "assistantUi.memory.chip": "不记忆",
   "assistantUi.memory.chipAria": "这段对话不记忆，点击可恢复",

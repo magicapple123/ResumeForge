@@ -245,6 +245,12 @@
   outline-offset: 2px;
 }
 
+/* antd-override: 无障碍补偿。首层 Modal 沿用 3100，打开时页头头像卡退出遮罩区域。 */
+body:has(.ant-modal-wrap:not([style*="display: none"]) [aria-modal="true"])
+  .app-profile-card-popover {
+  visibility: hidden;
+}
+
 .app-dataset-arrow {
   color: var(--rf-text-tertiary);
   font-size: 9px;

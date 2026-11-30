@@ -61,10 +61,6 @@ const responsive = {
 
   /** 助手页头：会话还没有标题时的兜底标题。 */
   "responsive.assistant.defaultTitle": "AI 求职助手",
-  /** 助手消息旁的显示名（整页形态）。 */
-  "responsive.assistant.label": "求职助手",
-  /** 助手消息旁的显示名（浮窗形态，用吉祥物的名字）。 */
-  "responsive.assistant.shortLabel": "投投",
   /** 页头说明：回复用的模型来自设置页。 */
   "responsive.assistant.headerNote": "当前回复由「设置」中的模型配置提供。",
   /** 浮窗历史按钮的无障碍名。 */

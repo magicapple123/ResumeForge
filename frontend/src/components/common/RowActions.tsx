@@ -80,6 +80,7 @@ interface RowContextMenuProps {
   items: RowMenuItem[];
   children: ReactNode;
   disabled?: boolean;
+  menuClassName?: string;
   /** 菜单开合回调：宿主用它抑制悬停信息卡等同屏浮层（#14）。 */
   onOpenChange?: (open: boolean) => void;
 }
@@ -108,6 +109,7 @@ export function RowContextMenu({
   items,
   children,
   disabled = false,
+  menuClassName,
   onOpenChange,
 }: RowContextMenuProps) {
   const buildMenu = useRowActionMenu();
@@ -138,7 +140,9 @@ export function RowContextMenu({
         menu.dropdownProps.onOpenChange(open);
         onOpenChange?.(open);
       }}
-      classNames={{ root: "rf-row-context-menu" }}
+      classNames={{
+        root: menuClassName ? `rf-row-context-menu ${menuClassName}` : "rf-row-context-menu",
+      }}
       menu={{ items: buildMenu(items), onClick: menu.close }}
       placement="bottomLeft"
     >

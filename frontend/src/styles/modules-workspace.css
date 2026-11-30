@@ -277,13 +277,6 @@
 
 /* ===== 助手补充信息 ===== */
 
-.assistant-message-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .assistant-message-time {
   font-size: 12px;
   white-space: nowrap;

@@ -40,10 +40,8 @@ interface ConversationSidebarRowProps {
   menuOpen: boolean;
   onMenuOpenChange: (open: boolean) => void;
   editing: boolean;
-  editingTitle: string;
-  onEditingTitleChange: (value: string) => void;
-  /** 保存重命名（Enter 与对勾按钮共用）。 */
-  onFinishEditing: () => void;
+  onFinishEditing: (title: string) => void;
+  onCancelEditing: () => void;
   /** 行点击：选择模式下切换勾选，否则打开会话。 */
   onSelect: () => void;
   /** 置顶/最近区允许显示完成态蓝点；分组区不重复显示。 */
@@ -62,9 +60,8 @@ export default function ConversationSidebarRow({
   menuOpen,
   onMenuOpenChange,
   editing,
-  editingTitle,
-  onEditingTitleChange,
   onFinishEditing,
+  onCancelEditing,
   onSelect,
   allowDoneDot = false,
   hoverCardSuppressed = false,
@@ -146,72 +143,70 @@ export default function ConversationSidebarRow({
         streaming ? " is-running" : ""
       }`}
       actions={
-        selecting
-          ? [
-              // 多选模式：行动作区换成勾选框，点行（标题）也切换勾选。
-              <Checkbox
-                key="pick"
-                aria-label={t("assistantUi.sidebar.aria.selectConversation", {
-                  title: conversation.title,
-                })}
-                checked={selected}
-                onChange={onToggleSelected}
-              />,
-            ]
-          : [
-              <Popover
-                key="more"
-                trigger="click"
-                placement="bottomRight"
-                arrow={false}
-                align={{ offset: [0, -1] }}
-                open={menuOpen}
-                onOpenChange={onMenuOpenChange}
-                content={
-                  <div className="assistant-conversation-actions-menu">
-                    {actions.map((item) =>
-                      item.confirm ? (
-                        <Popconfirm
-                          key={item.key}
-                          title={item.confirm}
-                          // 这个「···」菜单是手写的 Popover（不走 useRowActionMenu），
-                          // 所以正文要在这里显式传，否则右键菜单有后果段、这里没有。
-                          description={item.confirmBody}
-                          onConfirm={() => {
-                            onMenuOpenChange(false);
-                            item.onClick?.();
-                          }}
-                        >
+        editing
+          ? []
+          : selecting
+            ? [
+                // 多选模式：行动作区换成勾选框，点行（标题）也切换勾选。
+                <Checkbox
+                  key="pick"
+                  aria-label={t("assistantUi.sidebar.aria.selectConversation", {
+                    title: conversation.title,
+                  })}
+                  checked={selected}
+                  onChange={onToggleSelected}
+                />,
+              ]
+            : [
+                <Popover
+                  key="more"
+                  trigger="click"
+                  placement="bottomRight"
+                  arrow={false}
+                  align={{ offset: [0, -1] }}
+                  open={menuOpen}
+                  onOpenChange={onMenuOpenChange}
+                  content={
+                    <div className="assistant-conversation-actions-menu">
+                      {actions.map((item) =>
+                        item.confirm ? (
+                          <Popconfirm
+                            key={item.key}
+                            title={item.confirm}
+                            // 这个「···」菜单是手写的 Popover（不走 useRowActionMenu），
+                            // 所以正文要在这里显式传，否则右键菜单有后果段、这里没有。
+                            description={item.confirmBody}
+                            onConfirm={() => {
+                              onMenuOpenChange(false);
+                              item.onClick?.();
+                            }}
+                          >
+                            <Button
+                              type="text"
+                              size="small"
+                              danger={item.danger}
+                              icon={item.icon}
+                              title={item.label}
+                            >
+                              {item.label}
+                            </Button>
+                          </Popconfirm>
+                        ) : (
                           <Button
+                            key={item.key}
                             type="text"
                             size="small"
                             danger={item.danger}
                             icon={item.icon}
                             title={item.label}
+                            onClick={item.onClick}
                           >
                             {item.label}
                           </Button>
-                        </Popconfirm>
-                      ) : (
-                        <Button
-                          key={item.key}
-                          type="text"
-                          size="small"
-                          danger={item.danger}
-                          icon={item.icon}
-                          title={item.label}
-                          onClick={item.onClick}
-                        >
-                          {item.label}
-                        </Button>
-                      ),
-                    )}
-                  </div>
-                }
-              >
-                <Tooltip
-                  title={t("assistantUi.sidebar.moreTooltip")}
-                  open={menuOpen ? false : undefined}
+                        ),
+                      )}
+                    </div>
+                  }
                 >
                   <Button
                     type="text"
@@ -220,30 +215,15 @@ export default function ConversationSidebarRow({
                     className="assistant-conversation-more-button"
                     icon={<EllipsisOutlined />}
                   />
-                </Tooltip>
-              </Popover>,
-            ]
+                </Popover>,
+              ]
       }
     >
       {editing ? (
-        <Input
-          size="small"
-          value={editingTitle}
-          autoFocus
-          maxLength={128}
-          suffix={
-            <Tooltip title={t("assistantUi.sidebar.saveTitleTooltip")}>
-              <Button
-                type="text"
-                size="small"
-                aria-label={t("assistantUi.sidebar.saveTitleAria")}
-                icon={<SaveOutlined />}
-                onClick={onFinishEditing}
-              />
-            </Tooltip>
-          }
-          onChange={(event) => onEditingTitleChange(event.target.value)}
-          onPressEnter={onFinishEditing}
+        <ConversationTitleEditor
+          title={conversation.title}
+          onSave={onFinishEditing}
+          onCancel={onCancelEditing}
         />
       ) : (
         <Popover
@@ -388,5 +368,60 @@ export default function ConversationSidebarRow({
         </Popover>
       )}
     </ListyItem>
+  );
+}
+
+function ConversationTitleEditor({
+  title,
+  onSave,
+  onCancel,
+}: {
+  title: string;
+  onSave: (title: string) => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(title);
+  const finished = useRef(false);
+  const save = () => {
+    // Enter, the save button and a subsequent blur can all finish one edit.
+    if (finished.current) return;
+    finished.current = true;
+    onSave(draft.trim());
+  };
+
+  return (
+    <div
+      onBlur={(event) => {
+        if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) return;
+        save();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.stopPropagation();
+        finished.current = true;
+        onCancel();
+      }}
+    >
+      <Input
+        size="small"
+        value={draft}
+        aria-label={t("assistantUi.sidebar.action.rename")}
+        autoFocus
+        maxLength={120}
+        suffix={
+          <Tooltip title={t("assistantUi.sidebar.saveTitleTooltip")}>
+            <Button
+              type="text"
+              size="small"
+              aria-label={t("assistantUi.sidebar.saveTitleAria")}
+              icon={<SaveOutlined />}
+              onClick={save}
+            />
+          </Tooltip>
+        }
+        onChange={(event) => setDraft(event.target.value)}
+        onPressEnter={save}
+      />
+    </div>
   );
 }

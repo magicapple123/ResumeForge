@@ -134,12 +134,12 @@ describe("二次确认的正文", () => {
 describe("RowContextMenu 的键盘等价物（问题 25）", () => {
   const items: RowMenuItem[] = [{ key: "edit", label: t("common.action.close"), onClick: vi.fn() }];
 
-  function renderRow() {
+  function renderRow(menuClassName?: string) {
     return render(
       <AntdApp>
         <table>
           <tbody>
-            <RowContextMenu items={items}>
+            <RowContextMenu items={items} menuClassName={menuClassName}>
               <tr>
                 <td>行</td>
               </tr>
@@ -161,6 +161,15 @@ describe("RowContextMenu 的键盘等价物（问题 25）", () => {
     expect(
       await screen.findByRole("menuitem", { name: t("common.action.close") }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("menu").closest(".rf-row-context-menu")).toBeInTheDocument();
+  });
+
+  it("adds the caller's class to the portaled dropdown without replacing the shared class", async () => {
+    renderRow("assistant-conversation-context-menu");
+    fireEvent.keyDown(screen.getByRole("row"), { key: "F10", shiftKey: true });
+
+    const menu = await screen.findByRole("menu");
+    expect(menu.closest(".rf-row-context-menu")).toHaveClass("assistant-conversation-context-menu");
   });
 
   it("键盘打开后 Esc 关闭、焦点回到那一行", async () => {

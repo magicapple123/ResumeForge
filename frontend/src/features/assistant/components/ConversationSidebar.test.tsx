@@ -73,6 +73,81 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("ConversationSidebar title editor", () => {
+  async function editTitle(conversations = CONVERSATIONS, showGroups = false) {
+    const props = sidebarProps(vi.fn(), conversations);
+    render(
+      <AntdApp>
+        <ConversationSidebar
+          {...props}
+          onCreateGroup={showGroups ? vi.fn() : undefined}
+          onRenameGroup={showGroups ? vi.fn() : undefined}
+          onDissolveGroup={showGroups ? vi.fn() : undefined}
+        />
+      </AntdApp>,
+    );
+    if (showGroups) {
+      fireEvent.click(screen.getByText(conversations[0].group_name));
+    }
+    const titleButtons = screen.getAllByRole("button", { name: conversations[0].title });
+    expect(titleButtons).toHaveLength(showGroups ? 2 : 1);
+    const title = titleButtons[0];
+    const row = title.closest(".assistant-conversation-row") as HTMLElement;
+    fireEvent.contextMenu(title);
+    fireEvent.click(await screen.findByText(t("assistantUi.sidebar.action.rename")));
+    const editor = within(row).getByRole("textbox");
+    const save = within(row).getByRole("button", { name: t("assistantUi.sidebar.saveTitleAria") });
+    expect(
+      within(row).queryByRole("button", { name: t("assistantUi.sidebar.moreAria") }),
+    ).toBeNull();
+    return { props, row, editor, save };
+  }
+
+  it("keeps focus inside the editor and saves exactly once when leaving for another conversation", async () => {
+    const { props, row, editor, save } = await editTitle();
+    fireEvent.change(editor, { target: { value: "  Updated title  " } });
+    fireEvent.blur(editor, { relatedTarget: save });
+    expect(props.onRename).not.toHaveBeenCalled();
+    expect(editor).toBeInTheDocument();
+    const other = screen.getByRole("button", { name: CONVERSATIONS[1].title });
+    fireEvent.blur(save, { relatedTarget: other });
+    fireEvent.click(other);
+    expect(props.onRename).toHaveBeenCalledExactlyOnceWith(1, "Updated title");
+    expect(props.onSelect).toHaveBeenCalledExactlyOnceWith(2);
+    expect(props.onRename.mock.invocationCallOrder[0]).toBeLessThan(
+      props.onSelect.mock.invocationCallOrder[0],
+    );
+    expect(within(row).queryByRole("textbox")).toBeNull();
+  });
+
+  it("cancels a blank title on blur", async () => {
+    const { props, row, editor } = await editTitle();
+    fireEvent.change(editor, { target: { value: "   " } });
+    fireEvent.blur(editor);
+    expect(props.onRename).not.toHaveBeenCalled();
+    expect(within(row).queryByRole("textbox")).toBeNull();
+  });
+
+  it("keeps Escape inside the editor and leaves the copy under its group in view mode", async () => {
+    const { props, editor, row } = await editTitle(
+      [conversation({ id: 1, pinned: true, group_name: "Applications" }), CONVERSATIONS[1]],
+      true,
+    );
+    const onEscape = vi.fn();
+    document.addEventListener("keydown", onEscape);
+    try {
+      expect(document.querySelectorAll(".assistant-conversation-row input")).toHaveLength(1);
+      fireEvent.change(editor, { target: { value: "Unsaved" } });
+      fireEvent.keyDown(editor, { key: "Escape" });
+      expect(onEscape).not.toHaveBeenCalled();
+      expect(props.onRename).not.toHaveBeenCalled();
+      expect(within(row).queryByRole("textbox")).toBeNull();
+    } finally {
+      document.removeEventListener("keydown", onEscape);
+    }
+  });
+});
+
 describe("ConversationSidebar 批量选择", () => {
   /** 加载态不是空态：加载中不出现「暂无对话」（用户截图里空态文案 + 转圈图标同屏）；
       加载完成且确实没有会话时才显示空态。 */
