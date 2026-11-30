@@ -32,6 +32,7 @@ from ...schemas.assistant import (
 from .. import trash
 from .assistant_compaction_store import compaction_state_out, load_compaction
 from .assistant_conversation_groups import apply_conversation_group
+from .assistant_message_projection import project_chat_messages
 from .assistant_personas import new_conversation_persona
 from .assistant_skills import (
     PERSONA_SKILL_PREFIX,
@@ -149,14 +150,10 @@ def create_conversation(payload: ChatConversationCreate, db: Session) -> ChatCon
     message_count = 0
     if payload.welcome:
         conversation.title = title[:120] if title != DEFAULT_TITLE else WELCOME_TITLE
-        db.add(
-            ChatMessage(
-                conversation_id=conversation.id,
-                role="assistant",
-                content=welcome_message(),
-                status="complete",
-            )
-        )
+        db.add(ChatMessage(
+            conversation_id=conversation.id, role="assistant",
+            content=welcome_message(), status="complete",
+        ))
         message_count = 1
     db.commit()
     db.refresh(conversation)
@@ -217,6 +214,7 @@ def read_conversation(
     db: Session,
     surface: ConversationSurface = "page",
     message_limit: int = 0,
+    with_tool_results: bool = False,
 ) -> ChatConversationDetail:
     """会话详情；``message_limit > 0`` 时只下发最新 N 条（B5 按需加载）。
 
@@ -259,7 +257,7 @@ def read_conversation(
     compaction_payload = compaction_state_out(load_compaction(db, conversation_id))
     return ChatConversationDetail(
         **brief.model_dump(),
-        messages=[ChatMessageOut.model_validate(row) for row in rows],
+        messages=project_chat_messages(rows, with_tool_results=with_tool_results),
         messages_total=messages_total,
         has_earlier=has_earlier,
         compaction=ContextCompactionStateOut.model_validate(compaction_payload)
@@ -275,6 +273,7 @@ def read_earlier_messages(
     limit: int,
     db: Session,
     surface: ConversationSurface = "page",
+    with_tool_results: bool = False,
 ) -> tuple[list[ChatMessageOut], bool]:
     """取 ``before_id`` 之前（更旧）的最新 ``limit`` 条消息，返回 (消息, 是否还有更早的)。
 
@@ -290,7 +289,7 @@ def read_earlier_messages(
     remaining = query.count()
     rows = query.order_by(ChatMessage.id.desc()).limit(limit).all()
     rows.reverse()
-    return [ChatMessageOut.model_validate(row) for row in rows], remaining > len(rows)
+    return project_chat_messages(rows, with_tool_results=with_tool_results), remaining > len(rows)
 
 
 def conversation_messages(db: Session, conversation_id: int) -> list[ChatMessage]:
@@ -411,15 +410,10 @@ def fork_conversation(
         ]
         if attachment_names:
             content = f"{content}\n\n（原对话附件：{'、'.join(attachment_names)}）".strip()
-        db.add(
-            ChatMessage(
-                conversation_id=conversation.id,
-                role=row.role,
-                content=content,
-                status="complete",
-                model=row.model,
-            )
-        )
+        db.add(ChatMessage(
+            conversation_id=conversation.id, role=row.role, content=content,
+            status="complete", model=row.model,
+        ))
     db.commit()
     db.refresh(conversation)
     return read_conversation(conversation.id, db, _as_surface(source.surface))

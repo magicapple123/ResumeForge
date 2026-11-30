@@ -31,6 +31,26 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
+  /* Q1：桌面非浮窗双栏下，把左栏底色与右分隔线从 .app-content 内边距铺满到导航右缘、
+     页头下沿与窗口底。必须挂在 .assistant-sidebar-resize 上才能继承 --assistant-sidebar-w。 */
+  .assistant-page:not(.assistant-page--floating) .assistant-sidebar-resize {
+    position: relative;
+  }
+
+  .assistant-page:not(.assistant-page--floating) .assistant-sidebar-resize::before {
+    content: "";
+    position: absolute;
+    top: calc(-1 * var(--rf-content-pad, 24px));
+    bottom: calc(-1 * var(--rf-content-pad, 24px));
+    left: calc(-1 * var(--rf-content-pad, 24px));
+    box-sizing: border-box;
+    width: calc(var(--assistant-sidebar-w, 280px) + var(--rf-content-pad, 24px) - 6px);
+    background: color-mix(in srgb, var(--rf-text-body) 3%, var(--rf-surface-alt));
+    border-right: 1px solid var(--rf-border-subtle);
+    pointer-events: none;
+    z-index: 0;
+  }
+
   .assistant-workspace {
     height: 100%;
     max-height: none;
@@ -148,10 +168,10 @@
 
 /* 今日简报/任务条也走同一条 760 列，不能各自贴不同的左缘
    （上方 `.assistant-breadth` 的可压缩/自滚行为保留，这里只补宽度与内边距）。 */
-/* 内容列宽：今日简报 / 消息正文 / 输入区共用同一条列（#1 的 760 → 840 → 900 → 940 阶梯）。
+/* 内容列宽：消息正文与输入区共用一条连续列宽（Q19）。
    写成变量是因为消息区要拿它算居中内边距（见下方 #24）。 */
 .assistant-page:not(.assistant-page--floating) {
-  --rf-assistant-col: 760px;
+  --rf-assistant-col: clamp(840px, 60vw, 1080px);
 }
 
 /* #26 今日简报/任务条与页头共用一条左缘：之前它跟着内容列居中，宽屏下标题顶左、
@@ -192,29 +212,6 @@
   margin: 0 auto;
   /* 内边距归 assistant-composer.css 管（单层卡片后需要上下内边距）；
      这里只负责列宽，别再用 0 26px 覆盖掉它。 */
-}
-
-/* #1 宽屏列宽阶梯：改一个变量，简报 / 消息 / 输入区同时生效。
-   页头已改为通栏贴左（#11），不进这条列。
-   档位值只能用 `theme/breakpoints.ts` 的标准断点（1366 / 1536 / 1920）——
-   `breakpointGuard.test.ts` 会扫所有 @media 数值，非标准值必须登记且带理由，
-   而这条阶梯是新增的，没有存量可登记。 */
-@media (min-width: 1366px) {
-  .assistant-page:not(.assistant-page--floating) {
-    --rf-assistant-col: 840px;
-  }
-}
-
-@media (min-width: 1536px) {
-  .assistant-page:not(.assistant-page--floating) {
-    --rf-assistant-col: 900px;
-  }
-}
-
-@media (min-width: 1920px) {
-  .assistant-page:not(.assistant-page--floating) {
-    --rf-assistant-col: 940px;
-  }
 }
 
 /* 「回到底部」（问题 A）：流式期间用户上翻退出吸底后的悬浮按钮。

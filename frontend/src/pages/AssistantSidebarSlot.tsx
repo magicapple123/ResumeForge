@@ -7,7 +7,7 @@
  * props 接线、新建/切换会话时清空岗位/简历关联（F36）、三种容器形态的摆放。
  */
 import { Drawer } from "antd";
-import { useRef, useState, type Dispatch, SetStateAction } from "react";
+import { useRef, useState, type CSSProperties, type Dispatch, SetStateAction } from "react";
 import ConversationSidebar from "../features/assistant/components/ConversationSidebar";
 import type { Props as ConversationSidebarProps } from "../features/assistant/components/ConversationSidebar.types";
 import { useContextResetOnSwitch } from "../features/assistant/hooks/useAssistantContextSelection";
@@ -175,7 +175,15 @@ export default function AssistantSidebarSlot({
         />
       )}
       {!compact && !drawerVisible ? (
-        <div className="assistant-sidebar-resize" style={{ width: `${sidebarWidth}px` }}>
+        <div
+          className="assistant-sidebar-resize"
+          style={
+            {
+              width: `${sidebarWidth}px`,
+              "--assistant-sidebar-w": `${sidebarWidth}px`,
+            } as CSSProperties
+          }
+        >
           {sidebarNode}
           <div
             ref={gripRef}

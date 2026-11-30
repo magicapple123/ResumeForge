@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * VoiceButton 三态渲染：idle 是 Button、recording 刻意不是 Button（红色脉冲 + mm:ss）、
- * transcribing 转圈 +「识别中」。提示行按"错误 > 录音隐私 > 未配置"的优先级只显示一条。
+ * transcribing 转圈 +「识别中」。提示行优先显示实际错误，其次是设备提示和录音隐私。
  *
  * 状态由注入的 controller 控制：这里测的是渲染与交互，录音状态机本身在
  * hooks/useVoiceInput.test.ts 覆盖。
@@ -23,12 +23,14 @@ function interviewCss(): string {
 
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { App as AntdApp } from "antd";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { VoiceController } from "../../hooks/useVoiceInput";
 import VoiceButton from "./VoiceButton";
+
+afterEach(cleanup);
 
 function controller(overrides: Partial<VoiceController> = {}): VoiceController {
   return {
@@ -101,15 +103,50 @@ describe("VoiceButton", () => {
     expect(voice.start).not.toHaveBeenCalled();
   });
 
-  it("未配置时显示指路文案；点击仍会调用 start（由 hook 出 not_configured，不发请求）", () => {
+  it("未配置时不占行内提示；点击不调 start，并在 tooltip 显示指路文案", async () => {
     const voice = controller({ configured: false, providerHost: "" });
-    renderButton(voice);
-    expect(screen.getByText(new RegExp(t("voiceInput.hint.notConfigured")))).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: t("voiceInput.aria.start") }));
+    const { container } = renderButton(voice);
+    expect(container.querySelector(".voice-input-hint")).toBeNull();
+    expect(screen.queryByText(new RegExp(t("voiceInput.hint.notConfigured")))).toBeNull();
+
+    const button = screen.getByRole("button", { name: t("voiceInput.aria.start") });
+    fireEvent.click(button);
     expect(voice.clearError).toHaveBeenCalledTimes(1);
-    expect(voice.start).toHaveBeenCalledTimes(1);
+    expect(voice.start).not.toHaveBeenCalled();
+
+    const expectedTip = `${t("voiceInput.hint.notConfigured")} · ${t("voiceInput.hint.notConfiguredHelp")}`;
+    expect(await screen.findByText(expectedTip)).toBeInTheDocument();
     // 未配置时不显示隐私提示。
     expect(screen.queryByText(t("voiceInput.hint.privacy", { host: "" }))).toBeNull();
+  });
+
+  it("旧的未配置错误仍可通过键盘打开提示，且不占行内空间", async () => {
+    const voice = controller({
+      configured: false,
+      providerHost: "",
+      error: { code: "not_configured", message: t("voiceInput.error.notConfigured") },
+    });
+    const { container } = renderButton(voice);
+    expect(container.querySelector(".voice-input-hint")).toBeNull();
+
+    fireEvent.focus(screen.getByRole("button", { name: t("voiceInput.aria.start") }));
+    const expectedTip = `${t("voiceInput.hint.notConfigured")} · ${t("voiceInput.hint.notConfiguredHelp")}`;
+    expect(await screen.findByText(expectedTip)).toBeInTheDocument();
+  });
+
+  it("悬停能打开未配置提示，点击后固定提示，再次点击可关闭", async () => {
+    const voice = controller({ configured: false });
+    renderButton(voice);
+    const button = screen.getByRole("button", { name: t("voiceInput.aria.start") });
+
+    fireEvent.mouseEnter(button);
+    const expectedTip = `${t("voiceInput.hint.notConfigured")} · ${t("voiceInput.hint.notConfiguredHelp")}`;
+    expect(await screen.findByText(expectedTip)).toBeInTheDocument();
+    fireEvent.click(button);
+    fireEvent.mouseLeave(button);
+    expect(button).toHaveAttribute("aria-describedby");
+    fireEvent.click(button);
+    expect(button).not.toHaveAttribute("aria-describedby");
   });
 
   it("错误态显示具体原因（不同错误各有独立文案）", () => {
@@ -127,6 +164,21 @@ describe("VoiceButton", () => {
     expect(
       screen.queryByText(t("voiceInput.hint.privacy", { host: "asr.example.com" })),
     ).toBeNull();
+  });
+
+  it("compact 形态把未配置处理交给追问卡，鼠标提示仍显示录音时长", async () => {
+    const voice = controller({ configured: false });
+    const { container } = renderButton(voice, "compact");
+    const button = screen.getByRole("button", { name: t("voiceInput.aria.start") });
+    fireEvent.mouseEnter(button);
+    expect(
+      await screen.findByText(t("voiceInput.tooltip.start", { seconds: 180 })),
+    ).toBeInTheDocument();
+    expect(container.querySelector(".voice-input-hint")).toBeNull();
+
+    fireEvent.click(button);
+    expect(voice.clearError).toHaveBeenCalledTimes(1);
+    expect(voice.start).toHaveBeenCalledTimes(1);
   });
 
   it("提示行不在文档流里：包裹 relative + 提示行 absolute（否则把工具栏顶高）", () => {
@@ -162,12 +214,24 @@ describe("VoiceButton", () => {
     expect(restore).toContain("max-width: none");
   });
 
-  it("空闲态是无边框的文字型控件；录音态的红描边胶囊保持不变", () => {
-    const idle = /\.voice-input-button \{([\s\S]*?)\}/.exec(css())?.[1] ?? "";
-    expect(idle).toContain("border: none");
-    expect(idle).toContain("background: transparent");
+  it("空闲态用 1px 透明边框防悬停抖动；录音态的红描边胶囊保持不变", () => {
+    const style = css();
+    const idle = /\.voice-input-button \{([\s\S]*?)\}/.exec(style)?.[1] ?? "";
+    expect(idle).toContain("border: 1px solid transparent;");
+    expect(idle).not.toContain("border: none");
+    expect(idle).toContain("padding-inline: 14px;");
+    expect(idle).toContain("transition: background-color 0.12s ease;");
+    expect(idle).not.toContain("transition: all");
+    expect(idle).toContain("background: transparent;");
 
-    const recording = /\.voice-recording-button \{([\s\S]*?)\}/.exec(css())?.[1] ?? "";
+    const hover =
+      /\.voice-input-button:not\(:disabled\):hover,\s*\.voice-input-button\.ant-btn:not\(:disabled\):not\(\.ant-btn-disabled\):hover \{([\s\S]*?)\}/.exec(
+        style,
+      )?.[1] ?? "";
+    expect(hover).toContain("border-color: transparent;");
+    expect(hover).toContain("background: var(--rf-surface-alt);");
+
+    const recording = /\.voice-recording-button \{([\s\S]*?)\}/.exec(style)?.[1] ?? "";
     expect(recording).toContain("border: 1px solid var(--rf-danger)");
   });
 });

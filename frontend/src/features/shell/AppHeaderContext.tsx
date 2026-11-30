@@ -39,6 +39,7 @@ import { saveActiveDatasetId } from "../../utils/datasetScope";
 import { datasetDisplayName } from "../../utils/displayNames";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { layer } from "../../theme/tokens";
 import DatasetCreateModal from "../settings/DatasetCreateModal";
 import ProfileHoverCard from "./ProfileHoverCard";
 import { prefetchHeaderVitals } from "./headerVitals";
@@ -426,6 +427,7 @@ export default function AppHeaderContext({ beforeAvatar }: Props = {}) {
               // 关掉就卸载内容：下次悬停从缓存首帧渲染（不重复请求，也不会先闪一下「—」）。
               // 这也是"反复悬停不重复请求"能被用例守住的前提——不卸载的话 effect 根本不会重跑。
               destroyOnHidden
+              zIndex={layer.headerCard}
               classNames={{ root: "app-profile-card-popover" }}
               content={
                 <ProfileHoverCard

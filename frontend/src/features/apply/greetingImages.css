@@ -253,7 +253,7 @@
   line-height: 16px;
   text-align: center;
   color: var(--rf-on-brand);
-  background: var(--rf-brand);
+  background: var(--rf-brand-fill);
 }
 
 .rf-greeting-thumb-used {

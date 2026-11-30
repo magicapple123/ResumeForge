@@ -168,11 +168,133 @@
   font-size: 12.5px;
 }
 
+/* Q13 思考过程去卡片：保留时间线缩进，不用边框与卡片底色。 */
+.assistant-process-detail--reasoning {
+  margin: 2px 0 8px 28px;
+  padding: 2px 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .assistant-process-reasoning {
   max-height: 320px;
   overflow-y: auto;
-  color: var(--rf-text-secondary);
-  line-height: 1.7;
+  color: var(--rf-text-tertiary);
+  font-size: 13px;
+  line-height: 1.85;
+  scrollbar-color: var(--rf-border) transparent;
+  scrollbar-width: thin;
+}
+
+.assistant-process-reasoning::-webkit-scrollbar {
+  width: 6px;
+}
+
+.assistant-process-reasoning::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.assistant-process-reasoning::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--rf-border);
+}
+
+.assistant-process-reasoning p {
+  margin: 0 0 7px;
+}
+
+.assistant-process-reasoning p:last-child {
+  margin-bottom: 0;
+}
+
+/* Q15 工具「技术细节」折叠抽屉：默认收起，参数与纯文本完整返回合并呈现。 */
+.assistant-tool-call-tech {
+  margin-top: 6px;
+}
+
+.assistant-tool-call-tech:first-child {
+  margin-top: 0;
+}
+
+.assistant-tool-call-tech-toggle {
+  gap: 6px;
+  padding: 2px 6px;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.assistant-tool-call-tech-body {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 6px;
+  background: var(--rf-surface-alt);
+}
+
+.assistant-tool-call-tech-section + .assistant-tool-call-tech-section {
+  margin-top: 8px;
+}
+
+.assistant-tool-call-args .ant-descriptions-item-label,
+.assistant-tool-call-args .ant-descriptions-item-content {
+  font-family: var(--rf-font-mono, monospace);
+  font-size: 12px;
+}
+
+.assistant-tool-call-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.assistant-tool-call-copy-btn.ant-btn {
+  height: 22px;
+  padding: 0 6px;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.assistant-tool-call-copy-btn.ant-btn:hover {
+  color: var(--rf-text-body);
+}
+
+.assistant-tool-call-result-status {
+  display: block;
+  font-size: 12px;
+}
+
+.assistant-tool-call-result-pre {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 6px;
+  background: var(--rf-surface);
+  color: var(--rf-text-body);
+  font-family: var(--rf-font-mono, monospace);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  scrollbar-color: var(--rf-border) transparent;
+  scrollbar-width: thin;
+}
+
+.assistant-tool-call-result-pre::-webkit-scrollbar {
+  width: 6px;
+}
+
+.assistant-tool-call-result-pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.assistant-tool-call-result-pre::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--rf-border);
 }
 
 .assistant-process-truncated {

@@ -215,7 +215,7 @@
   min-width: 0;
 }
 
-.assistant-new-conversation-bar .ant-btn-primary {
+.assistant-new-conversation-bar .ant-btn-primary:not(.assistant-new-conversation-caret) {
   flex: 1;
   height: 36px;
   border-radius: 8px 0 0 8px;
@@ -224,43 +224,35 @@
   margin-inline-end: 0;
 }
 
-.assistant-new-conversation-bar .ant-btn-primary .anticon {
+.assistant-new-conversation-bar .ant-btn-primary:not(.assistant-new-conversation-caret) .anticon {
   margin-inline-end: 6px;
 }
 
 /* 0,3,0 压过 antd 的 .ant-btn.ant-btn-icon-only（0,2,0）：否则宽高会被顶回 40。
-   箭头块与主按钮同底色、同高、同一条底影，接缝处不画竖线——三段拼成一颗按钮，
-   不再像"右边单独贴了一块"（用户截图反馈"红框处和左侧没对接好"）。 */
+   箭头块也用 type="primary"，底色/阴影与深浅主题都交给 antd 派生，这里只留几何与透明左缝。 */
 .assistant-new-conversation-bar .assistant-new-conversation-caret.ant-btn {
   flex: none;
   width: 30px;
   height: 36px;
   padding: 0;
-  color: #fff;
-  background: var(--rf-brand);
-  border-color: var(--rf-brand);
   /* 保留 1px 宽度只为几何不变，颜色透明 → 不留缝也不画分隔线 */
   border-left-color: transparent;
   border-radius: 0 8px 8px 0;
-  /* 主按钮的底影来自 antd 计算值（rgb(2 15 25 / 43%)），这里显式对齐，
-     否则接缝正下方会出现"左边有影、右边没有"的台阶。 */
-  box-shadow: 0 2px 0 rgb(2 15 25 / 43%);
 }
 
-/* 仓库没有 --rf-brand-strong：用品牌色压暗 12% 当 hover，不引入新 token。 */
-.assistant-new-conversation-bar .assistant-new-conversation-caret.ant-btn:hover,
-.assistant-new-conversation-bar .assistant-new-conversation-caret.ant-btn:focus-visible {
-  color: #fff;
-  background: color-mix(in srgb, var(--rf-brand) 88%, #000);
-  border-color: color-mix(in srgb, var(--rf-brand) 88%, #000);
+/* antd 6 的 Space.Compact 默认在非首项 primary 按钮的 ::before 画 1px hover 色竖线，
+   去掉它才不会在两段之间出现 1px 接缝（Q2 实机复核）。 */
+.assistant-new-conversation-bar .assistant-new-conversation-caret.ant-btn::before {
+  display: none;
 }
 
-/* 悬停主按钮时 antd 会把左段提亮（实测 #16365c → #2a4869），右段若不变就又"缺一角"。
-   用 9% 白覆盖层跟着提亮（亮/暗主题都适用），边框取同一档，接缝处不留色差。 */
-.assistant-new-conversation-split:has(.ant-btn-primary:hover)
-  .assistant-new-conversation-caret.ant-btn {
-  background-image: linear-gradient(rgb(255 255 255 / 9%), rgb(255 255 255 / 9%));
-  border-color: color-mix(in srgb, var(--rf-brand) 91%, #fff);
+/* 分体按钮的相邻段跟随 antd primary 的悬停与按压色，保持接缝连续。 */
+.assistant-new-conversation-split:has(.ant-btn-primary:hover) .ant-btn-primary:not(:hover) {
+  background-color: var(--ant-color-primary-hover);
+}
+
+.assistant-new-conversation-split:has(.ant-btn-primary:active) .ant-btn-primary:not(:active) {
+  background-color: var(--ant-color-primary-active);
 }
 
 .assistant-new-conversation-split .ant-btn:focus-visible {

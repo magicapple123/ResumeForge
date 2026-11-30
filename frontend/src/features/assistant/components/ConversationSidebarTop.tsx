@@ -88,6 +88,7 @@ export default function ConversationSidebarTop({ search, onSearchChange, onCreat
               }}
             >
               <Button
+                type="primary"
                 className="assistant-new-conversation-caret"
                 icon={<DownOutlined />}
                 aria-label={t("assistantUi.memory.newTemporary")}

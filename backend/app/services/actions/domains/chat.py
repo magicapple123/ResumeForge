@@ -72,6 +72,10 @@ class GetChatConversationInput(BaseModel):
     message_limit: int = Field(
         default=0, ge=0, le=500, description="只取最新 N 条；0 = 全量（仅路由参数）"
     )
+    with_tool_results: bool = Field(
+        default=False,
+        description="为真时保留 tool_calls[*].result_text；默认剥离并标 has_result_text（仅路由参数）",
+    )
 
 
 def _run_list_chat_conversations(db, payload: ListChatConversationsInput) -> ActionOutcome:
@@ -85,7 +89,11 @@ def _run_get_chat_conversation(db, payload: GetChatConversationInput) -> ActionO
     """会话详情：与 ``GET /api/assistant/conversations/{id}`` 同一个服务函数。"""
     return ActionOutcome(
         data=read_conversation_record(
-            payload.conversation_id, db, payload.surface, message_limit=payload.message_limit
+            payload.conversation_id,
+            db,
+            payload.surface,
+            message_limit=payload.message_limit,
+            with_tool_results=payload.with_tool_results,
         )
     )
 

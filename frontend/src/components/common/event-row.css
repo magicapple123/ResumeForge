@@ -118,13 +118,29 @@
 .rf-event-overdue {
   flex: 0 0 auto;
   color: var(--rf-danger);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
-/* 行级操作列：与标题行同高对齐，按钮间距 4px。
-   默认收起（opacity 0）：hover / 键盘聚焦到行内 / 触屏（无 hover）时常驻可见。
-   这条收起规则只挂在 `.has-actions` 下——通知中心行没有操作列，箭头是唯一可点提示，
-   不能被动作的隐藏规则连带藏掉。 */
+/* 右缘侧槽（Q10）：逾期红字与行级操作列叠放在同一网格单元格右下角，
+   默认态显示逾期红字、隐藏动作组；悬停/焦点进入行内时原位淡入动作组取代逾期文案，
+   避免行宽/行高跳动。无动作行不渲染此槽位，箭头与逾期保持旧布局不变。 */
+.rf-event-side {
+  display: grid;
+  justify-items: end;
+  align-items: end;
+  align-self: end;
+  flex: none;
+}
+
+.rf-event-side > * {
+  grid-area: 1 / 1;
+}
+
+/* 行级操作列：按钮间距 4px。
+   默认收起（opacity 0 + pointer-events: none）：hover / 键盘聚焦到行内 / 触屏（无 hover）时可见。
+   这条收起规则只挂在 `.has-actions` / `.rf-event-side` 下——通知中心行没有操作列，
+   箭头是唯一可点提示，不能被动作的隐藏规则连带藏掉。 */
 .rf-event-actions {
   flex: 0 0 auto;
   display: flex;
@@ -132,25 +148,44 @@
   align-items: center;
 }
 
-.rf-event-row.has-actions .rf-event-actions {
-  opacity: 0;
+.rf-event-side .rf-event-overdue {
+  opacity: 1;
   transition: opacity 0.15s ease;
 }
 
-.rf-event-row.has-actions:hover .rf-event-actions,
-.rf-event-row.has-actions:focus-within .rf-event-actions {
+.rf-event-side .rf-event-actions {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.rf-event-row.has-actions:hover .rf-event-side .rf-event-overdue,
+.rf-event-row.has-actions:focus-within .rf-event-side .rf-event-overdue {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rf-event-row.has-actions:hover .rf-event-side .rf-event-actions,
+.rf-event-row.has-actions:focus-within .rf-event-side .rf-event-actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 @media (hover: none) {
-  .rf-event-actions {
+  .rf-event-side .rf-event-actions {
     opacity: 1;
+    pointer-events: auto;
+  }
+
+  .rf-event-side .rf-event-overdue {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 
 /* 右缘箭头：低对比常驻，hover 变深——这是"能点"的唯一视觉承诺。
    不用品牌色：这一页有六条一样的行，箭头亮起来会抢标题。
-   有动作行时箭头排在操作列末位；无动作行时在标题行内。 */
+   有动作行时箭头排在操作列末位并与侧槽贴底对齐；无动作行时在标题行内。 */
 .rf-event-arrow {
   flex: 0 0 auto;
   align-self: center;
@@ -158,6 +193,10 @@
   font-size: 16px;
   line-height: 20px;
   transition: color 0.15s ease;
+}
+
+.rf-event-row.has-actions .rf-event-arrow {
+  align-self: end;
 }
 
 .rf-event-row.is-clickable:hover .rf-event-arrow,
