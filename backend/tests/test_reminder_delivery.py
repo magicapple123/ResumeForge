@@ -165,9 +165,17 @@ def test_rescheduling_rearms_delivery(client, db_session):
 def test_notify_switch_off_has_zero_side_effects(client, db_session):
     _set_cards(client, True)
     _set_flag(db_session, NOTIFY_KEY, False)
-    reminder = _create_reminder(client, remind_at=NOW - timedelta(minutes=5), title="不该提醒")
+    # 建一条**未来**到期的提醒，再注入 now 让它到点：后台调度线程用真实墙钟扫描时
+    # 永远看不到它，建卡只会发生在下面这次显式扫描里。
+    # 原来用 NOW - 5min，NOW 钉死在过去日期时线程按 7 天门槛跳过、用例稳定；NOW 改成
+    # 相对真实时间后 due 落进 24h 补扫窗口，线程会在用例的 _scan 之前抢先把卡建掉，
+    # 于是 created=0（2026-11-30 Backend 3.11 撞到）。
+    # 这里必须**用例运行时**取当前时刻，不能用模块级 NOW：CI 上 import 到执行可能隔
+    # 11 分钟以上，NOW + 5min 相对真实墙钟就又变成过去了，照样被线程抢跑。
+    due = datetime.now(UTC).replace(microsecond=0) + timedelta(minutes=5)
+    reminder = _create_reminder(client, remind_at=due, title="不该提醒")
 
-    result = _scan(db_session)
+    result = _scan(db_session, now=due + timedelta(minutes=1))
 
     assert result["delivered"] == 0 and result["notification_ids"] == []
     # 任务卡段不受通知开关影响。
