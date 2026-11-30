@@ -19,8 +19,9 @@ HR 活跃时间全部 ≥7 天前       +25     **有**该字段的采样全部�
 - 岗位被显式忽略（``Job.ghost_ignored``）→ 不报；
 - 没有采样 / 岗位已删除 → 不报。
 
-「现在」在全部用例里是固定常量 ``NOW``，不读系统时钟：否则"首见 45 天前"会在不同机器、
-不同日期上变成 44 或 46。
+「现在」是模块级的 ``NOW``（取真实当前时刻、分钟以下抹掉），所有 days_ago 都相对它算；
+断言里的"首见 45 天前"由 ``NOW - 45 天`` 推得，不会随日历往前走而漂移。走墙钟链路的
+两条用例另外显式用 ``utcnow()`` 造锚点（见下方各自注释），与这里的基准同源。
 """
 
 from __future__ import annotations
@@ -42,8 +43,14 @@ from app.services.apply.lifecycle import (
 )
 from app.services.apply.preflight import CODE_GHOST_JOB, SEVERITY_WARNING, check_item, preflight
 
-# 固定的"现在"：所有 days_ago 都相对它算。
-NOW = datetime(2026, 11, 11, 12, 0, 0)
+# 注入的"现在"：取**真实的现在**（分钟以下抹掉），不再钉死在 2026-11-11。
+# 这里只关心"首见 45 天前""复采 3 次"这种**相对**关系；一旦基准是过去某个固定日期，
+# 随着真实时间往前走，岗位就变成"很久以前挂着"——任何按墙钟跑的过期体检/窗口判断
+# 都会改变行为（同一批用例里 check_item/preflight 正是按 utcnow() 算的），用例迟早
+# 偶发红或必红。保留 naive 语义（全库时间戳无时区），**不要**给这个基准加 tzinfo。
+# 同族用例已按同一口径修好：`test_reminder_task_recycle.py` / `test_reminder_delivery.py`
+# / `test_reminder_occurrence.py`（后者只在验本机墙钟语义的局部用例里保留钉死时钟）。
+NOW = datetime.now().replace(microsecond=0)
 GOOD_GREETING = "您好，我有三年 Python 后端经验，做过高并发订单系统，想聊聊这个岗位。"
 
 
