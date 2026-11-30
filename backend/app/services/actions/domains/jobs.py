@@ -147,6 +147,7 @@ def _preview_create_job(db: Session, payload: CreateJobInput) -> WritePreview:
 
 
 def _run_create_job(db: Session, payload: CreateJobInput) -> ActionOutcome:
+    from ...assistant_tools.deeplinks import job_deeplink
     from ...job.job_note_images import save_note_image_copies
     from ...job.job_service import create_job_record
     from ...job.job_views import job_out
@@ -157,7 +158,7 @@ def _run_create_job(db: Session, payload: CreateJobInput) -> ActionOutcome:
     return ActionOutcome(
         summary=f"新增岗位「{job.title}」",
         text=json.dumps({"id": job.id, "title": job.title}, ensure_ascii=False),
-        link="/jobs",
+        link=job_deeplink(job.id),
         changed=True,
         data=job_out(job),
     )
@@ -174,6 +175,7 @@ def _preview_update_job(db: Session, payload: UpdateJobInput) -> WritePreview:
 def _run_update_job(db: Session, payload: UpdateJobInput) -> ActionOutcome:
     from ....models.job import Job
     from ... import trash
+    from ...assistant_tools.deeplinks import job_deeplink
     from ...job.job_note_images import save_note_image_copies
     from ...job.job_service import update_job_record
     from ...job.job_views import job_out
@@ -188,7 +190,7 @@ def _run_update_job(db: Session, payload: UpdateJobInput) -> ActionOutcome:
         return ActionOutcome(
             summary=f"未修改岗位「{job.title}」（没有给出要改的字段）",
             text=json.dumps({"id": job.id, "updated": []}, ensure_ascii=False),
-            link="/jobs",
+            link=job_deeplink(job.id),
             changed=False,
             data=job_out(job),
         )
@@ -199,7 +201,7 @@ def _run_update_job(db: Session, payload: UpdateJobInput) -> ActionOutcome:
     return ActionOutcome(
         summary=f"修改了岗位「{updated.title}」",
         text=json.dumps({"id": updated.id, "updated": sorted(fields)}, ensure_ascii=False),
-        link="/jobs",
+        link=job_deeplink(updated.id),
         changed=True,
         data=job_out(updated),
     )

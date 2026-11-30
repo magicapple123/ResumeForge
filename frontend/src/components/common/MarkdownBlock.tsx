@@ -11,8 +11,9 @@
  * 会被当成普通文本画出来，`javascript:` 链接被 `safeExternalUrl` 挡成纯文本。
  */
 import { useMemo } from "react";
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import type { AssistantSourceNumber } from "../../types";
+import { useLocale } from "../../i18n/i18nContext";
 import {
   isMarkdownTableDivider,
   parseMarkdownTableRow,
@@ -65,6 +66,36 @@ function parseMarkdownBlocks(content: string, sourceMap?: AssistantSourceNumber[
     }
 
     const line = lines[index];
+    // 分隔线必须在列表之前判，否则 `***` / `- - -` 会被列表抢走。
+    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+      result.push(<hr key={`rule-${index}`} className="assistant-markdown-rule" />);
+      continue;
+    }
+
+    if (/^\s*>\s?(.*)$/.test(line)) {
+      const quoteLines: string[] = [];
+      let nextIndex = index;
+      while (nextIndex < lines.length) {
+        const quoteMatch = lines[nextIndex].match(/^\s*>\s?(.*)$/);
+        if (!quoteMatch) break;
+        quoteLines.push(quoteMatch[1]);
+        nextIndex += 1;
+      }
+      result.push(
+        <blockquote key={`quote-${index}`} className="assistant-markdown-quote">
+          {quoteLines
+            .filter((quoteLine) => quoteLine.trim().length > 0)
+            .map((quoteLine, quoteIndex) => (
+              <p key={`quote-${index}-${quoteIndex}`}>
+                {renderInlineMarkdown(quoteLine, sourceMap)}
+              </p>
+            ))}
+        </blockquote>,
+      );
+      index = nextIndex - 1;
+      continue;
+    }
+
     const heading = line.match(/^#{1,3}\s+(.+)$/);
     const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
     const ordered = line.match(/^\s*(\d+)[.)]\s+(.+)$/);
@@ -94,17 +125,28 @@ function parseMarkdownBlocks(content: string, sourceMap?: AssistantSourceNumber[
 export function MarkdownBlock({
   content,
   sourceMap,
+  onClick,
 }: {
   content: string;
   /** [来源N] 的「编号 → url」映射；面试页不传，正文里的 [来源N] 保持纯文本。 */
   sourceMap?: AssistantSourceNumber[];
+  onClick?: MouseEventHandler<HTMLDivElement>;
 }) {
+  // 订阅语言切换：无标题的实体引用（`{{job:13}}`）依赖默认译名，切语言后需重新解析。
+  const locale = useLocale();
   // 解析结果按 content 缓存：历史消息的正文不变时，逐行解析（含表格重组）不必重跑。
-  const blocks = useMemo(() => parseMarkdownBlocks(content, sourceMap), [content, sourceMap]);
+  const blocks = useMemo(() => {
+    // `renderInlineMarkdown` 内部用模块级 `t()` 取实体引用默认名，需随 locale 重算。
+    void locale;
+    return parseMarkdownBlocks(content, sourceMap);
+  }, [content, sourceMap, locale]);
   return (
     // 复用助手消息的排版作用域（`styles/assistant-content.css` 里的
     // `.assistant-message-content--rich`）：两处显示的是同一份 Markdown，规则不该有两套。
-    <div className="assistant-message-content assistant-message-content--rich markdown-block">
+    <div
+      className="assistant-message-content assistant-message-content--rich markdown-block"
+      onClick={onClick}
+    >
       {blocks}
     </div>
   );

@@ -41,6 +41,7 @@ from ._shared import (
     int_argument,
 )
 from ._types import ToolResult
+from .deeplinks import resume_deeplink
 
 logger = logging.getLogger(__name__)
 # ===== 模拟面试 =====
@@ -138,7 +139,7 @@ def _tool_update_resume_layout(db: Session, arguments: dict) -> ToolResult:
             ensure_ascii=False,
         ),
         summary=f"调整了简历「{record.title}」的版式",
-        link="/resumes",
+        link=resume_deeplink(record.id),
         changed=True,
     )
 

@@ -54,6 +54,48 @@
   color: var(--rf-info-strong);
 }
 
+.assistant-message-content--rich a.assistant-entity-ref {
+  color: var(--rf-brand);
+  background: transparent;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.assistant-message-content--rich a.assistant-entity-ref:hover {
+  color: var(--rf-brand);
+  background: color-mix(in srgb, var(--rf-brand) 6%, transparent);
+  border-radius: 3px;
+}
+
+.assistant-markdown-rule {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--rf-border-subtle);
+}
+
+.assistant-message-content--rich .assistant-markdown-quote {
+  margin: 8px 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--rf-border);
+  color: var(--rf-text-secondary);
+}
+
+.assistant-message-content--rich .assistant-markdown-quote p {
+  margin: 0 0 6px;
+}
+
+.assistant-message-content--rich .assistant-markdown-quote p:last-child {
+  margin-bottom: 0;
+}
+
+/* 引用内的 inline code 去壳，避免盒子里套盒子。 */
+.assistant-message-content--rich .assistant-markdown-quote code {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .assistant-markdown-list-item {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr);

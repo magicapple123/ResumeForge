@@ -27,6 +27,7 @@ from ..resume.preflight import run_preflight
 from ..resume.resume_delivery import canonical_content_sha256
 from ._shared import MAX_LIST_LIMIT
 from ._types import ToolResult
+from .deeplinks import resume_deeplink
 from .document_support import (
     MAX_RESULT_CHARS,
     PAGINATION_PANEL_NAME,
@@ -157,7 +158,7 @@ def _tool_get_resume_status(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False)[:MAX_RESULT_CHARS],
         summary=f"查看了简历「{record.title}」的版面：{reading}",
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )
 
 
@@ -191,7 +192,7 @@ def _tool_list_versions(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"查看了简历「{record.title}」的 {len(payload['versions'])} 个命名版本",
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )
 
 
@@ -225,7 +226,7 @@ def _tool_list_variants(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"查看了简历「{record.title}」的 {len(payload['variants'])} 个岗位变体",
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )
 
 
@@ -275,5 +276,5 @@ def _tool_get_entry(db: Session, arguments: dict) -> ToolResult:
         # 摘要只写人话；内部 path 只进回给模型的 text（不把 ob_ 对象 id 露到界面）。
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=summary,
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )

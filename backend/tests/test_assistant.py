@@ -200,6 +200,38 @@ def test_conversation_list_places_pinned_items_first_and_supports_partial_flags(
     # original order is restored after unpinning.
 
 
+def test_rename_conversation_keeps_updated_at_until_new_message(client, db_session, monkeypatch):
+    from datetime import timedelta
+
+    _configure_llm(client)
+    _successful_provider(monkeypatch)
+    older = _create_conversation(client, "较早对话")
+    newer = _create_conversation(client, "较新对话")
+
+    older_row = db_session.get(ChatConversation, older["id"])
+    newer_row = db_session.get(ChatConversation, newer["id"])
+    assert older_row is not None and newer_row is not None
+    older_row.updated_at = newer_row.updated_at - timedelta(minutes=5)
+    db_session.commit()
+    original_older_updated_at = older_row.updated_at
+
+    renamed = client.patch(
+        f"/api/assistant/conversations/{older['id']}", json={"title": "重命名后的旧对话"}
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "重命名后的旧对话"
+    db_session.expire_all()
+    assert db_session.get(ChatConversation, older["id"]).updated_at == original_older_updated_at
+    listed = client.get("/api/assistant/conversations").json()
+    assert [item["id"] for item in listed[:2]] == [newer["id"], older["id"]]
+
+    _send(client, older["id"], "继续讨论这道面试题")
+    db_session.expire_all()
+    assert db_session.get(ChatConversation, older["id"]).updated_at > original_older_updated_at
+    listed_after_send = client.get("/api/assistant/conversations").json()
+    assert [item["id"] for item in listed_after_send[:2]] == [older["id"], newer["id"]]
+
+
 def test_first_message_generates_truncated_local_title(client, monkeypatch):
     _configure_llm(client)
     _successful_provider(monkeypatch)

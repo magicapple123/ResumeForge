@@ -336,6 +336,10 @@ const assistantUi = {
   "assistantUi.messageActions.delete": "删除",
   // F36 用户气泡里的「本轮引用」（岗位 / 简历）。
   "assistantUi.messageRefs.label": "本轮引用",
+  // Q23 实体引用缺省标题的默认名。
+  "assistantUi.entityRef.job": "岗位",
+  "assistantUi.entityRef.resume": "简历",
+  "assistantUi.entityRef.external": "外部简历",
   // #29B 助手长回答「存为知识条目」（回流入口之一）。
   "assistantUi.saveKnowledge.button": "存为知识条目",
   "assistantUi.saveKnowledge.modalTitle": "存为知识条目",

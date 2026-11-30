@@ -40,6 +40,7 @@ from ._shared import (
     _trim,
 )
 from ._types import ToolResult
+from .deeplinks import job_deeplink, resume_deeplink
 
 logger = logging.getLogger(__name__)
 # ===== 读工具 =====
@@ -118,7 +119,7 @@ def _tool_get_job(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False),
         summary=f"查看了岗位「{job.title}」",
-        link="/jobs",
+        link=job_deeplink(job.id),
     )
 
 
@@ -199,7 +200,7 @@ def _tool_get_resume(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=_trim(json.dumps(payload, ensure_ascii=False), MAX_JOB_RESULT_CHARS),
         summary=f"查看了简历「{record.title}」",
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )
 
 
@@ -233,7 +234,7 @@ def _tool_create_job(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps({"id": job.id, "title": job.title}, ensure_ascii=False),
         summary=f"新增岗位「{job.title}」",
-        link="/jobs",
+        link=job_deeplink(job.id),
         changed=True,
     )
 
@@ -252,7 +253,7 @@ def _tool_update_job(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps({"id": job.id, "title": job.title}, ensure_ascii=False),
         summary=f"修改了岗位「{job.title}」",
-        link="/jobs",
+        link=job_deeplink(job.id),
         changed=True,
     )
 
@@ -292,7 +293,7 @@ def _tool_update_resume(db: Session, arguments: dict) -> ToolResult:
             ensure_ascii=False,
         ),
         summary=f"更新了简历「{record.title}」的收藏/备注",
-        link="/resumes",
+        link=resume_deeplink(record.id),
         changed=True,
     )
 

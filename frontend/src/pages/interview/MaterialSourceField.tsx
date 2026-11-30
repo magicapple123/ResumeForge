@@ -22,7 +22,7 @@
  */
 import { DeleteOutlined, FileTextOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { Alert, App, Button, Radio, Space, Tag, Typography, Upload } from "antd";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { extractInterviewMaterial } from "../../api/interview";
 import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
@@ -84,10 +84,48 @@ export function MaterialSourceField({
   onMaterialChange: (material: InterviewMaterialExtract | null) => void;
 }) {
   // 模块级 t()：必须订阅语言变化，否则切语言后这段文案不重渲染。
-  useLocale();
+  const locale = useLocale();
   const { message } = App.useApp();
   const [parsing, setParsing] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const switchRef = useRef<HTMLDivElement | null>(null);
+  const inline = allowFile && mode === "record";
   const busy = parsing || disabled;
+
+  // 记录侧来源开关浮动在 Select 右侧，不同语言按钮宽度差异较大；
+  // 实测开关宽度并写入最近的 .interview-material-field 自定义属性，非记录侧或卸载时清理。
+  useLayoutEffect(() => {
+    const field = rootRef.current?.closest(".interview-material-field") as HTMLElement | null;
+    const switchEl = switchRef.current;
+    if (!inline || !switchEl || !field) {
+      field?.style.removeProperty("--material-switch-w");
+      return;
+    }
+
+    const syncWidth = (entries?: ResizeObserverEntry[]) => {
+      const measured =
+        switchEl.getBoundingClientRect().width ||
+        switchEl.offsetWidth ||
+        entries?.[0]?.contentRect?.width ||
+        0;
+      if (measured > 0) {
+        field.style.setProperty("--material-switch-w", `${Math.ceil(measured)}px`);
+      }
+    };
+
+    syncWidth();
+
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver((entries) => syncWidth(entries));
+    observer?.observe(switchEl);
+
+    return () => {
+      observer?.disconnect();
+      field.style.removeProperty("--material-switch-w");
+    };
+  }, [inline, locale]);
 
   /** 选好文件就立刻上传解析：结果直接是一段可进提示词的文本。 */
   const parse = async (file: File) => {
@@ -138,23 +176,32 @@ export function MaterialSourceField({
       : "interviewPage.setup.material.parsed";
 
   return (
-    <div className="interview-material-source">
+    <div
+      ref={rootRef}
+      className={
+        inline
+          ? "interview-material-source interview-material-source--inline"
+          : "interview-material-source"
+      }
+    >
       {/* 次级开关：`outline` 而不是 `solid`——深蓝实心留给页面唯一的主操作「开始面试」，
-          否则页面上会出现两个同等权重的焦点。`size="small"` 也刻意不追平 32px 的 Select：
-          靠间距分层，不靠高度对齐。岗位侧（`allowFile={false}`）整块不渲染。 */}
+          否则页面上会出现两个同等权重的焦点。记录侧通过 `--inline` 浮到 Select 行对齐，
+          文件侧回正常文档流；岗位侧（`allowFile={false}`）整块不渲染。 */}
       {allowFile && (
-        <Radio.Group
-          size="small"
-          optionType="button"
-          buttonStyle="outline"
-          disabled={disabled}
-          value={mode}
-          onChange={(event) => onModeChange(event.target.value as MaterialSourceMode)}
-          options={[
-            { value: "record", label: t("interviewPage.setup.material.fromRecord") },
-            { value: "file", label: t("interviewPage.setup.material.fromFile") },
-          ]}
-        />
+        <div className="interview-material-switch" ref={switchRef}>
+          <Radio.Group
+            size="small"
+            optionType="button"
+            buttonStyle="outline"
+            disabled={disabled}
+            value={mode}
+            onChange={(event) => onModeChange(event.target.value as MaterialSourceMode)}
+            options={[
+              { value: "record", label: t("interviewPage.setup.material.fromRecord") },
+              { value: "file", label: t("interviewPage.setup.material.fromFile") },
+            ]}
+          />
+        </div>
       )}
       {allowFile && mode === "file" ? (
         <Space size={6} wrap className="interview-material-file">

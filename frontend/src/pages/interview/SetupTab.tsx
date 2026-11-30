@@ -232,6 +232,13 @@ export function SetupTab({
               }
               extra={
                 <>
+                  {/* 「当前材料」（#25）：external 的正文不进下拉的 value（它走 resume_material），
+                      所以这份提示是外部简历选完之后**唯一**常驻的来源说明。放在来源控件之前：
+                      记录侧来源开关浮在 Select 行右侧，不影响排版；文件侧按 Select → 当前材料
+                      → 来源开关 → 上传区的自然读序排列（Q9）。 */}
+                  <Typography.Text type="secondary" className="interview-resume-current">
+                    {currentMaterialText}
+                  </Typography.Text>
                   <MaterialSourceField
                     kind="resume"
                     mode={resumeSource}
@@ -261,11 +268,6 @@ export function SetupTab({
                       setResumeFileOrigin(material ? "file" : null);
                     }}
                   />
-                  {/* 「当前材料」（#25）：external 的正文不进下拉的 value（它走 resume_material），
-                      所以这份提示是外部简历选完之后**唯一**常驻的来源说明。 */}
-                  <Typography.Text type="secondary" className="interview-resume-current">
-                    {currentMaterialText}
-                  </Typography.Text>
                 </>
               }
             >
