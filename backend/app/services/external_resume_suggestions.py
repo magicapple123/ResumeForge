@@ -60,6 +60,9 @@ class SuggestionsPreconditionError(ValueError):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
+        # 接口层只取这个字段：所有构造点传的都是固定文案，不经过 ``str(exc)``，
+        # 避免异常对象上可能携带的栈/链信息被当成 detail 返回（CodeQL #140）。
+        self.message = message
 
 
 def _load_prompt() -> str:
