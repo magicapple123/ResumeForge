@@ -14,6 +14,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import textwrap
+import time
 
 import pytest
 from app.services.mcp import stdio_transport
@@ -101,11 +102,28 @@ def test_initialize_list_and_call_over_stdio(tmp_path):
         assert result["content"][0]["text"] == "stdio:get_weather"
 
 
+def _wait_for_stderr(transport: StdioTransport, needle: str, timeout: float = 5.0) -> str:
+    """等读取线程把这一行收进 tail；超时就返回现状，交给断言精确报错。
+
+    stderr 由 start() 挂的独立线程异步消费，initialize() 只等 stdout 的 initialize 响应。
+    CI 的高负载 worker 上，响应可能先于 stderr 线程读到启动日志到达——2026-11-30 的
+    Backend 3.13 就因此偶发红（`assert 'fake-mcp booted' in ''`）。这里只补到达窗口，
+    不断言放宽：没出现仍以同一条 `needle in tail` 失败。
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        tail = transport.stderr_tail()
+        if needle in tail:
+            return tail
+        time.sleep(0.02)
+    return transport.stderr_tail()
+
+
 def test_stderr_is_collected_separately_from_stdout(tmp_path):
     """stderr 并进 stdout 会把 JSON 消息撕碎，所以必须单独收。"""
     with _transport(tmp_path) as transport:
         transport.initialize()
-        tail = transport.stderr_tail()
+        tail = _wait_for_stderr(transport, "fake-mcp booted")
     assert "fake-mcp booted" in tail
 
 
