@@ -57,7 +57,7 @@ async def suggest_external_resume(external_resume_id: int, db: Session = Depends
     except suggestions.SuggestionsPreconditionError as exc:
         # 前置条件失败：detail 仍是用户可见文案，code 给前端做分支（不并列两份文案）。
         return JSONResponse(
-            status_code=422, content={"detail": str(exc), "code": exc.code}
+            status_code=422, content={"detail": exc.message, "code": exc.code}
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
