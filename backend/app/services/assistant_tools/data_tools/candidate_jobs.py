@@ -16,6 +16,7 @@ from ...candidate_jobs import candidate_brief, candidate_detail_text, mark_candi
 from ...job.job_service import create_job_record
 from .._shared import DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, int_argument
 from .._types import ToolResult
+from ..deeplinks import job_deeplink
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +127,7 @@ def _tool_import_candidate_job(db: Session, arguments: dict) -> ToolResult:
                     ensure_ascii=False,
                 ),
                 summary=f"备选岗位已在岗位广场（id={existing.id}）",
-                link="/jobs",
+                link=job_deeplink(existing.id),
             )
     raw_text = (candidate.raw_text or "").strip()[:20_000]
     payload = JobCreate.model_validate(
@@ -143,6 +144,6 @@ def _tool_import_candidate_job(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps({"job_id": job.id, "title": job.title}, ensure_ascii=False),
         summary=f"把备选岗位导入成正式岗位「{job.title}」",
-        link="/jobs",
+        link=job_deeplink(job.id),
         changed=True,
     )

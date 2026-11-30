@@ -366,9 +366,7 @@ def update_conversation(
     if payload.memory_off is not None:
         # 只切换"以后读不读/写不写"，不动 assistant_memory 里的任何一行。
         conversation.memory_off = payload.memory_off
-    # 标记变化不改变会话的时间排序，取消置顶后仍回到原位置。
-    if payload.title is not None:
-        conversation.updated_at = utcnow()
+    # 本接口只改元数据，任何字段都不更新 updated_at；时间只由消息写入推进（assistant_persistence.py）。
     db.commit()
     db.refresh(conversation)
     count = _message_counts(db, [conversation.id]).get(conversation.id, 0)

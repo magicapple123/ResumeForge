@@ -32,9 +32,10 @@ from ..resume.document_versions import VersionNotFound, compare_versions
 from ..resume.preflight import run_preflight
 from ..resume.resume_delivery import canonical_content_sha256
 from ..resume.resume_risk_rules import scan_local
-from ..resume_ref import ResolvedResume, resolve_resume_ref
+from ..resume_ref import CODE_NOT_FOUND, ResolvedResume, resolve_resume_ref
 from ._shared import MAX_JOB_RESULT_CHARS, _trim, int_argument
 from ._types import ToolResult
+from .deeplinks import external_resume_deeplink, resume_deeplink
 from .document_support import (
     MAX_RESULT_CHARS,
     document_for,
@@ -86,7 +87,8 @@ def _ref_failure_result(resolved: ResolvedResume, *, tool_label: str) -> ToolRes
 
     与"工具失败"分开：这不是系统故障，而是**这份简历确实给不了**——把
     ``resolve_resume_ref`` 的「为什么没有 + 怎么办」原样交给用户（模型也据此改口，
-    不会编一句"简历内容为空"）。落点按来源选：外部简历没有独立路由，只能回列表。
+    不会编一句"简历内容为空"）。落点按来源选：外部简历指向 ``/resumes/external?resume=<id>``，
+    内部简历指向 ``/resumes?resume_id=<id>``（找不到或无效引用回落列表页）。
     """
     payload = {
         "resume_ref": resolved.ref,
@@ -97,10 +99,15 @@ def _ref_failure_result(resolved: ResolvedResume, *, tool_label: str) -> ToolRes
         "reason": resolved.reason,
         "reading": resolved.reason,
     }
+    target_id = resolved.id if resolved.code != CODE_NOT_FOUND else None
+    if resolved.kind == "external":
+        link = external_resume_deeplink(target_id)
+    else:
+        link = resume_deeplink(target_id)
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=_clip(f"{tool_label}没做成：{resolved.reason}", 120),
-        link="/resumes",
+        link=link,
     )
 
 
@@ -167,7 +174,7 @@ def _tool_run_resume_quality_check(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"检测了简历「{record.title}」：{len(points)} 条风险点（本地规则）",
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )
 
 
@@ -220,7 +227,7 @@ def _tool_check_ats_match(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"估算了简历「{record.title}」对岗位「{job.title}」的 ATS 适配度",
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )
 
 
@@ -286,7 +293,7 @@ def _tool_get_resume_preflight(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"检查了简历「{record.title}」：{payload['reading']}",
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )
 
 
@@ -361,7 +368,7 @@ def _tool_compare_resume_versions(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"对比了简历「{record.title}」的版本「{compare.base_name}」与「{compare.against_name}」",
-        link="/resumes",
+        link=resume_deeplink(record.id),
     )
 
 

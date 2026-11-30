@@ -8,7 +8,9 @@ import {
   FileWordOutlined,
 } from "@ant-design/icons";
 import { Collapse, Image, Tag, Tooltip, Typography } from "antd";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import type { MouseEventHandler } from "react";
+import { useInRouterContext, useNavigate } from "react-router-dom";
 import type { AssistantAttachment, AssistantSource, AssistantSourceNumber } from "../../../types";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
@@ -24,9 +26,47 @@ function attachmentIcon(name: string, kind: string) {
   return name.toLowerCase().endsWith(".pdf") ? <FilePdfOutlined /> : <FileWordOutlined />;
 }
 
+function AssistantMessageContentWithRouter({
+  content,
+  sourceMap,
+}: {
+  content: string;
+  sourceMap?: AssistantSourceNumber[];
+}) {
+  const navigate = useNavigate();
+  const handleClick = useCallback<MouseEventHandler<HTMLDivElement>>(
+    (event) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const element =
+        event.target instanceof Element
+          ? event.target
+          : event.target instanceof Node
+            ? event.target.parentElement
+            : null;
+      const anchor = element?.closest("a[data-rf-ref]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      const href = anchor.getAttribute("href");
+      if (!href) return;
+      event.preventDefault();
+      navigate(href);
+    },
+    [navigate],
+  );
+  return <MarkdownBlock content={content} sourceMap={sourceMap} onClick={handleClick} />;
+}
+
 /**
  * 助手消息正文：块级解析已移到 `components/common/MarkdownBlock`（面试页共用同一份）。
- * 这里只保留 memo 与 `sourceMap` 的透传，渲染结果与拆分前逐节点一致。
+ * 这里只保留 memo、`sourceMap` 透传，以及 Router 环境下的实体引用应用内路由拦截。
  */
 function AssistantMessageContentBase({
   content,
@@ -36,6 +76,10 @@ function AssistantMessageContentBase({
   /** [来源N] 的「编号 → url」映射；缺省时正文里的 [来源N] 保持纯文本。 */
   sourceMap?: AssistantSourceNumber[];
 }) {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return <AssistantMessageContentWithRouter content={content} sourceMap={sourceMap} />;
+  }
   return <MarkdownBlock content={content} sourceMap={sourceMap} />;
 }
 

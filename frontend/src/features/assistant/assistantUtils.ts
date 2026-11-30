@@ -3,8 +3,12 @@
 
 import { createElement } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import type { AssistantAttachmentInput, AssistantSourceNumber } from "../../types";
-import { t } from "../../i18n";
+import type {
+  AssistantAttachmentInput,
+  AssistantReferenceKind,
+  AssistantSourceNumber,
+} from "../../types";
+import { t, type MessageKey } from "../../i18n";
 import { safeExternalUrl } from "../../utils/externalUrl";
 
 // 附件限值、类型判定与读取和岗位/资料识别共用，实现在 utils 里；这里保留
@@ -62,13 +66,77 @@ export function resolveSourceUrl(
   return entry ? safeExternalUrl(entry.url) : null;
 }
 
+/**
+ * 岗位 / 简历 / 外部简历实体的应用内跳转地址（F36 / Q23 共用）。
+ *
+ * 外部简历有自己的详情页与深链参数（`?resume=`，见 `useExternalResumeDeepLink`）；
+ * 拿它的 id 去开内部简历详情会打开别人的记录（两张表 id 会撞号）。
+ */
+export function referenceHref(kind: AssistantReferenceKind, id: number): string {
+  if (kind === "job") return `/jobs?job_id=${id}`;
+  if (kind === "external_resume") return `/resumes/external?resume=${id}`;
+  return `/resumes?resume_id=${id}`;
+}
+
+const ENTITY_REF_KIND_MAP: Record<string, AssistantReferenceKind> = {
+  job: "job",
+  resume: "resume",
+  external: "external_resume",
+};
+
+const ENTITY_REF_DEFAULT_KEY: Record<AssistantReferenceKind, MessageKey> = {
+  job: "assistantUi.entityRef.job",
+  resume: "assistantUi.entityRef.resume",
+  external_resume: "assistantUi.entityRef.external",
+};
+
+function renderEntityReference(token: string, key: string): ReactNode {
+  if (token === "}}") return "";
+  const closed = token.startsWith("{{") && token.endsWith("}}");
+  let inner = token.startsWith("{{") ? token.slice(2) : token;
+  if (closed) inner = inner.slice(0, -2);
+  else if (inner.endsWith("}")) inner = inner.slice(0, -1);
+
+  const leadingTrimmed = inner.replace(/^\s+/, "");
+  const spaceIndex = leadingTrimmed.search(/\s/);
+  const head = spaceIndex === -1 ? leadingTrimmed : leadingTrimmed.slice(0, spaceIndex);
+  const rawTitle = spaceIndex === -1 ? "" : leadingTrimmed.slice(spaceIndex + 1);
+  const endedWithBrace = closed || token.endsWith("}");
+  const title = endedWithBrace ? rawTitle.trim() : rawTitle.replace(/^\s+/, "");
+
+  if (closed) {
+    const headMatch = /^(job|resume|external):(\d+)$/.exec(head);
+    if (headMatch) {
+      const rawKind = headMatch[1];
+      const id = positiveId(headMatch[2]);
+      const kind = ENTITY_REF_KIND_MAP[rawKind];
+      if (kind && id !== undefined) {
+        const label = title || t(ENTITY_REF_DEFAULT_KEY[kind]);
+        return createElement(
+          "a",
+          {
+            key,
+            className: "assistant-entity-ref",
+            "data-rf-ref": `${rawKind}:${id}`,
+            href: referenceHref(kind, id),
+          },
+          label,
+        );
+      }
+    }
+  }
+
+  // 解析失败或残缺语法：只保留可提取的标题文本（无标题则为空串），绝不露出 {{ 或 }}。
+  return title.trim() ? title : "";
+}
+
 export function renderInlineMarkdown(
   value: string,
   sourceMap?: AssistantSourceNumber[],
 ): ReactNode[] {
   const tokenPattern =
     // i18n-ok: [来源N] 与 URL 边界字符属于模型输出 / 链接语法，不是界面文案
-    /(\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\[来源(\d+)\]|(https?:\/\/[^\s<，。！？、）】〉》]+))/g;
+    /(\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\[来源(\d+)\]|(https?:\/\/[^\s<，。！？、）】〉》]+)|(\{\{(?:(?!\{\{|\}\}|\n).)*\}\}|\{\{(?:(?!\{\{|\}|\n|`).)*(?:\}|$|(?=\{\{|\n|`))|\}\}))/g;
   const nodes: ReactNode[] = [];
   let cursor = 0;
   let match: RegExpExecArray | null;
@@ -76,7 +144,13 @@ export function renderInlineMarkdown(
   while ((match = tokenPattern.exec(value)) !== null) {
     if (match.index > cursor) nodes.push(value.slice(cursor, match.index));
     if (match[2]) {
-      nodes.push(createElement("strong", { key: `strong-${match.index}` }, match[2]));
+      nodes.push(
+        createElement(
+          "strong",
+          { key: `strong-${match.index}` },
+          ...renderInlineMarkdown(match[2], sourceMap),
+        ),
+      );
     } else if (match[3]) {
       nodes.push(createElement("code", { key: `code-${match.index}` }, match[3]));
     } else if (match[6]) {
@@ -96,6 +170,9 @@ export function renderInlineMarkdown(
             )
           : match[0],
       );
+    } else if (match[8]) {
+      const entityNode = renderEntityReference(match[8], `ref-${match.index}`);
+      if (entityNode !== "") nodes.push(entityNode);
     } else {
       const url = safeExternalUrl(match[5] ?? match[7]);
       nodes.push(

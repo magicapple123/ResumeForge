@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from ...schemas.resume_document import new_object_id
 from ._types import ToolResult
+from .deeplinks import resume_deeplink
 from .document_support import (
     MAX_RESULT_CHARS,
     document_for,
@@ -75,7 +76,7 @@ def _tool_update_resume_field(db: Session, arguments: dict) -> ToolResult:
         # 只进回给模型的 text，不往"助手做了什么"与提案结果里露（与 #20 同一口径）。
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"修改了简历「{record.title}」的「{section_name} · {entry_name}」：{before} → {after}",
-        link="/resumes",
+        link=resume_deeplink(record.id),
         changed=True,
         preview=write_preview(
             record=record, version=version, revision=revision, before=before, after=after
@@ -125,7 +126,7 @@ def _tool_add_resume_entry(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"在简历「{record.title}」的「{payload['section_label']}」新增了一条",
-        link="/resumes",
+        link=resume_deeplink(record.id),
         changed=True,
         # 新增条目没有旧值：before=None 由界面显示成「新增」，撤销仍指回整份简历快照。
         preview=write_preview(
@@ -180,7 +181,7 @@ def _tool_reorder_sections(db: Session, arguments: dict) -> ToolResult:
     return ToolResult(
         text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
         summary=f"调整了简历「{record.title}」的板块顺序：{' → '.join(labels)}",
-        link="/resumes",
+        link=resume_deeplink(record.id),
         changed=True,
         preview=write_preview(
             record=record,
@@ -227,7 +228,7 @@ def _tool_set_entry_layout(db: Session, arguments: dict) -> ToolResult:
             f"调整了简历「{record.title}」里「{section_label(titles, target.section)} · "
             f"{entry_label(entry)}」的条目布局"
         ),
-        link="/resumes",
+        link=resume_deeplink(record.id),
         changed=True,
         preview=write_preview(
             record=record, version=version, revision=revision, before=before, after=after

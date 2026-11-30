@@ -53,8 +53,8 @@ function SetupHarness(props: { onStart: (values: SetupForm) => void }) {
 
 function renderSetup() {
   const onStart = vi.fn();
-  render(<SetupHarness onStart={onStart} />);
-  return { onStart };
+  const { unmount } = render(<SetupHarness onStart={onStart} />);
+  return { onStart, unmount };
 }
 
 /** 简历侧唯一的来源开关（岗位侧已经没有这一组了）。 */
@@ -124,6 +124,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
+  vi.unstubAllGlobals();
 });
 
 describe("面试材料来源（Q3：岗位只从记录选）", () => {
@@ -418,6 +419,8 @@ describe("面试材料行的布局契约（问题 7）", () => {
     expect(wrapper?.querySelector(".interview-setup-hint")).toBeNull();
   });
 
+  const fields = () => document.querySelectorAll<HTMLElement>(".interview-material-field");
+
   it("容器自身是 auto-fit 两列 + align-items: start，不再跨栅格行", () => {
     const rule = css.match(/(?:^|\n)\.interview-setup-materials \{([^}]*)\}/);
     expect(rule, "样式表里找不到 .interview-setup-materials").not.toBeNull();
@@ -426,5 +429,70 @@ describe("面试材料行的布局契约（问题 7）", () => {
     // 第 8 条：外层已不是栅格，grid-column 必须去掉（否则是过时规则）。
     expect(body).toMatch(/align-items:\s*start/);
     expect(body).not.toMatch(/grid-column/);
+    expect(css).not.toContain("calc(100% - 112px)");
+    expect(css).not.toMatch(/\.interview-material-source\s*\{[^}]*top:\s*18px/);
+    expect(css).toMatch(/\.ant-form-item-control\s*\{[^}]*position:\s*relative/);
+    expect(css).toMatch(/:has\(\.interview-material-source--inline\) \.ant-select/);
+    expect(css).toMatch(/--material-switch-w,\s*190px/);
+    expect(css).toMatch(/--inline\s*\{[^}]*top:\s*0;[^}]*height:\s*30px;/);
+  });
+
+  it("Q9：记录侧带 --inline 与开关 wrapper，文件侧回正常流且当前材料前置，岗位侧无 wrapper", () => {
+    renderSetup();
+    const [jobField, resumeField] = fields();
+    expect(jobField.querySelector(".interview-material-switch")).toBeNull();
+    expect(jobField.querySelector(".interview-material-source--inline")).toBeNull();
+
+    const source = resumeField.querySelector(".interview-material-source")!;
+    const current = resumeField.querySelector(".interview-resume-current")!;
+    const currentFirst = () =>
+      Boolean(current.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    expect(source.classList.contains("interview-material-source--inline")).toBe(true);
+    expect(source.querySelector(".interview-material-switch .ant-radio-group")).not.toBeNull();
+    expect(currentFirst()).toBe(true);
+
+    pickResumeFileSource();
+    expect(source.classList.contains("interview-material-source--inline")).toBe(false);
+    expect(currentFirst()).toBe(true);
+  });
+
+  it("Q9：缺席 ResizeObserver 不报错，有宽度时写 --material-switch-w 并在切文件或卸载时清理", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    const noRo = renderSetup();
+    pickResumeFileSource();
+    noRo.unmount();
+
+    const ro = { observe: vi.fn(), disconnect: vi.fn() };
+    vi.stubGlobal(
+      "ResizeObserver",
+      vi.fn(function () {
+        return ro;
+      }),
+    );
+    const proto = HTMLElement.prototype;
+    const origRect = proto.getBoundingClientRect;
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("interview-material-switch")
+        ? ({ width: 164.2 } as DOMRect)
+        : origRect.call(this);
+    });
+
+    const { unmount } = renderSetup();
+    const [jobField, resumeField] = fields();
+    const switchW = (el: HTMLElement) => el.style.getPropertyValue("--material-switch-w");
+    expect(switchW(resumeField)).toBe("165px");
+    expect(switchW(jobField)).toBe("");
+    expect(ro.observe).toHaveBeenCalledTimes(1);
+
+    pickResumeFileSource();
+    expect(switchW(resumeField)).toBe("");
+    expect(ro.disconnect).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(resumeSourceRadio(t("interviewPage.setup.material.fromRecord")));
+    expect(switchW(resumeField)).toBe("165px");
+    unmount();
+    expect(switchW(resumeField)).toBe("");
+    expect(ro.disconnect).toHaveBeenCalledTimes(2);
   });
 });

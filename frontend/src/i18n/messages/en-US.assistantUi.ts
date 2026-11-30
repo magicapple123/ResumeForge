@@ -350,6 +350,10 @@ const assistantUi = {
   "assistantUi.messageActions.regenerate": "Regenerate",
   "assistantUi.messageActions.delete": "Delete",
   "assistantUi.messageRefs.label": "Referenced this turn",
+  // Q23 fallback labels for entity references without a title.
+  "assistantUi.entityRef.job": "Job",
+  "assistantUi.entityRef.resume": "Resume",
+  "assistantUi.entityRef.external": "External resume",
   // #29B save a long assistant answer as a knowledge entry (one of the circulation entrances).
   "assistantUi.saveKnowledge.button": "Save as knowledge",
   "assistantUi.saveKnowledge.modalTitle": "Save as knowledge",

@@ -51,21 +51,39 @@
   height: 26px;
 }
 
-/* 材料来源开关并到 Select 同一行（预览稿的 control 行）：按钮绝对定位在字段右侧，
-   下拉让出 112px。只对带来源开关的简历字段生效，岗位侧宽度不变。 */
-.interview-material-field {
+/* 材料来源开关并到 Select 同一行（Q9，仅记录侧）：antd 的 Form.Item 控件容器
+   （.ant-form-item-control）才是 Select 与 extra 的共同父级，开关相对它 top: 0
+   才能与 Select 顶边齐平（旧写法加 top: 18px 实则相对控件容器下偏 18px）。
+   只限定在 .interview-material-field 内：复盘页与题库页的 MaterialSourceField 在正常流。 */
+/* antd-override: 布局无 token —— 显式固定控件容器为行内开关的相对定位锚点。 */
+.interview-material-field .ant-form-item-control {
   position: relative;
 }
 
-.interview-material-field:has(.ant-radio-group) .ant-select {
-  width: calc(100% - 112px);
+.interview-material-field:has(.interview-material-source--inline) .ant-select {
+  /* 兜底 190 = 英文实测宽度，首帧不会压住；量完只会变小 */
+  width: calc(100% - var(--material-switch-w, 190px) - 8px);
 }
 
-.interview-material-field .interview-material-source {
+/* 只有记录侧把开关浮到 Select 行；文件侧整块回到正常流 */
+.interview-material-field .interview-material-source--inline {
   position: absolute;
-  top: 18px;
+  top: 0;
   right: 0;
   z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+
+.interview-material-switch {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 文件侧「当前材料」前移到来源块之前：在正常流里给来源块留 6px 呼吸间距，不影响记录侧。 */
+.interview-resume-current + .interview-material-source:not(.interview-material-source--inline) {
+  margin-top: 6px;
 }
 
 /* 岗位出口从 30px 按钮压到一行 18px 文本，和「当前材料」同一节奏。 */

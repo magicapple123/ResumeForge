@@ -7,8 +7,8 @@
  *    （面试页曾经直接插值，用户看到的就是一堆星号和短横线）；
  * 2. **安全**：解析结果是 React 节点，`<script>` 与 `javascript:` 都不许被当成可执行内容。
  */
-import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import MarkdownBlock from "./MarkdownBlock";
 
 function renderBlock(content: string) {
@@ -62,6 +62,37 @@ describe("MarkdownBlock 的块级渲染", () => {
     expect(container.querySelectorAll("p")).toHaveLength(2);
     // 空行单独成为一个 spacer，而不是被塞进段落里（否则行距会翻倍）。
     expect(container.querySelectorAll(".assistant-markdown-spacer")).toHaveLength(1);
+  });
+
+  it("--- 与 *** 渲染成分隔线而不被列表抢走", () => {
+    const container = renderBlock("上段\n---\n***\n- - -\n下段");
+    expect(container.querySelectorAll("hr.assistant-markdown-rule")).toHaveLength(3);
+    expect(container.querySelectorAll(".assistant-markdown-list-item")).toHaveLength(0);
+    expect(container.textContent).not.toContain("---");
+  });
+
+  it("连续 > 引用行合并进同一个 blockquote 并去掉 >", () => {
+    const container = renderBlock("> 第一行\n>\n> 第二行");
+    const quotes = container.querySelectorAll("blockquote.assistant-markdown-quote");
+    expect(quotes).toHaveLength(1);
+    expect(quotes[0].querySelectorAll("p")).toHaveLength(2);
+    expect(quotes[0].textContent).toContain("第一行");
+    expect(quotes[0].textContent).toContain("第二行");
+    expect(quotes[0].textContent).not.toContain(">");
+  });
+
+  it("引用内的行内代码渲染在 .assistant-markdown-quote code 内且不露出反引号", () => {
+    const container = renderBlock("> 参考 `npm run test`");
+    const code = container.querySelector(".assistant-markdown-quote code");
+    expect(code?.textContent).toBe("npm run test");
+    expect(container.textContent).not.toContain("`");
+  });
+
+  it("支持透传 onClick 给根容器", () => {
+    const handleClick = vi.fn();
+    const { container } = render(<MarkdownBlock content="hello" onClick={handleClick} />);
+    fireEvent.click(container.firstElementChild as HTMLElement);
+    expect(handleClick).toHaveBeenCalledTimes(1);
   });
 });
 

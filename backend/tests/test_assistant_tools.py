@@ -72,8 +72,9 @@ def test_create_job_validates_through_the_shared_schema(db_session):
     result = execute_tool(db_session, "create_job", {"title": "后端开发实习生", "company": "字节跳动"})
 
     assert result.changed is True
-    assert result.link == "/jobs"
-    assert json.loads(result.text)["title"] == "后端开发实习生"
+    payload = json.loads(result.text)
+    assert payload["title"] == "后端开发实习生"
+    assert result.link == f"/jobs?job_id={payload['id']}"
 
 
 def test_create_job_rejects_invalid_input(db_session):
@@ -89,7 +90,8 @@ def test_update_job_only_changes_the_given_fields(db_session):
         execute_tool(db_session, "create_job", {"title": "原岗位", "company": "原公司"}).text
     )
 
-    execute_tool(db_session, "update_job", {"job_id": created["id"], "company": "新公司"})
+    updated = execute_tool(db_session, "update_job", {"job_id": created["id"], "company": "新公司"})
+    assert updated.link == f"/jobs?job_id={created['id']}"
 
     text = execute_tool(db_session, "get_job", {"job_id": created["id"]}).text
     assert "新公司" in text

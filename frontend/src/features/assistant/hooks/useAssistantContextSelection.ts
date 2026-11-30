@@ -16,7 +16,7 @@ import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { AssistantReferenceKind } from "../../../types";
 import { decodeResumeRef, encodeResumeRef } from "../../../types/resumeRef";
-import { positiveId } from "../assistantUtils";
+import { positiveId, referenceHref } from "../assistantUtils";
 
 /** 一条消息最多关联的岗位 / 简历份数（与后端 schema 上限一致）。 */
 export const MAX_JOB_SELECTIONS = 3;
@@ -71,15 +71,7 @@ export function useAssistantContextSelection(params: URLSearchParams): Assistant
   }, []);
   const openReference = useCallback(
     (kind: AssistantReferenceKind, id: number) => {
-      if (kind === "job") {
-        navigate(`/jobs?job_id=${id}`);
-        return;
-      }
-      // 外部简历有自己的详情页与深链参数（`?resume=`，见 `useExternalResumeDeepLink`）；
-      // 拿它的 id 去开内部简历详情会打开别人的记录（两张表 id 会撞号）。
-      navigate(
-        kind === "external_resume" ? `/resumes/external?resume=${id}` : `/resumes?resume_id=${id}`,
-      );
+      navigate(referenceHref(kind, id));
     },
     [navigate],
   );
