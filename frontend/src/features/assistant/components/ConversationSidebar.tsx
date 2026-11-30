@@ -15,6 +15,7 @@ import {
   SplitCellsOutlined,
   UndoOutlined,
 } from "@ant-design/icons";
+import { StarFilled, StarOutlined } from "@ant-design/icons";
 import { App, Button } from "antd";
 import EmptyState from "../../../components/common/EmptyState";
 import { memo, useEffect, useRef, useState } from "react";
@@ -206,6 +207,14 @@ function ConversationSidebar({
         setActionMenuKey(null);
         onToggleFlag(conversation, "pinned");
       },
+    },
+    {
+      key: "favorite",
+      label: conversation.favorite
+        ? t("assistantUi.sidebar.action.unfavorite")
+        : t("assistantUi.sidebar.action.favorite"),
+      icon: conversation.favorite ? <StarFilled /> : <StarOutlined />,
+      onClick: () => (setActionMenuKey(null), onToggleFlag(conversation, "favorite")),
     },
     {
       key: "link",

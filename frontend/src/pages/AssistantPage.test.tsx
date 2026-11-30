@@ -186,9 +186,8 @@ describe("助手深链", () => {
 
     // 触发一次列表刷新（切换置顶会重新拉列表）。深链若只靠"依赖列表"来判断，
     // 这里就会把用户拽回会话二。
-    // 原先这里点的是「收藏对话」：侧栏改版后行菜单只剩「置顶 / 链接 / 重命名 / 分叉 /
-    // 导出 / 存进资料箱 / 分组 / 复制 id / 归档」，收藏入口已不在菜单里（HEAD 上就没有）。
-    // 用例要验的是"刷新之后别把用户拽回去"，用同样会 `reload` 的「置顶对话」等价。
+    // 原先这里点的是「收藏对话」；收藏入口已恢复，但这里继续用「置顶对话」触发同一条
+    // reload 通路——用例要验的是"刷新之后别把用户拽回去"，不是某个具体动作。
     fireEvent.click(screen.getAllByRole("button", { name: "更多对话操作" })[0]);
     const actionMenu = await waitFor(() => {
       const menu = document.querySelector(".assistant-conversation-actions-menu");
@@ -209,6 +208,64 @@ describe("助手深链", () => {
 
     expect(apiMocks.getAssistantConversation).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("heading", { name: "会话一" })).toBeInTheDocument();
+  });
+});
+
+describe("助手侧栏收藏动作", () => {
+  it("wires the sidebar favorite action and switches its label/icon with favorite", async () => {
+    const favorites = new Set<number>();
+    apiMocks.listAssistantConversations.mockImplementation(async () =>
+      CONVERSATIONS.map((item) => ({ ...item, favorite: favorites.has(item.id) })),
+    );
+    apiMocks.updateAssistantConversation.mockImplementation(async (id: number, patch) => {
+      if (patch.favorite) favorites.add(id);
+      else if (patch.favorite === false) favorites.delete(id);
+      return {
+        ...(CONVERSATIONS.find((item) => item.id === id) ?? CONVERSATIONS[0]),
+        ...patch,
+      };
+    });
+
+    renderPage();
+    await screen.findByRole("button", { name: "会话一" });
+    fireEvent.click(screen.getAllByRole("button", { name: "更多对话操作" })[0]);
+    const actionMenu = await waitFor(() => {
+      const menu = document.querySelector(".assistant-conversation-actions-menu");
+      if (!menu) throw new Error("conversation action menu has not opened");
+      return menu as HTMLElement;
+    });
+    const favoriteButton = within(actionMenu)
+      .getByText(t("assistantUi.sidebar.action.favorite"))
+      .closest("button") as HTMLElement;
+    const iconBefore = favoriteButton.querySelector(".anticon-star svg path")?.getAttribute("d");
+    expect(iconBefore).toBeTruthy();
+
+    fireEvent.click(favoriteButton);
+    await waitFor(() =>
+      expect(apiMocks.updateAssistantConversation).toHaveBeenCalledWith(1, { favorite: true }),
+    );
+
+    // 列表 reload 回来的是收藏后的状态：同一个菜单项要变成「取消收藏」并换成实心星。
+    fireEvent.click(screen.getAllByRole("button", { name: "更多对话操作" })[0]);
+    const unfavoriteButton = await waitFor(() => {
+      const menu = document.querySelector(".assistant-conversation-actions-menu");
+      const node = menu
+        ? within(menu as HTMLElement)
+            .getByText(t("assistantUi.sidebar.action.unfavorite"))
+            .closest("button")
+        : null;
+      if (!node) throw new Error("favorite action label has not switched");
+      return node as HTMLElement;
+    });
+    const iconAfter = unfavoriteButton.querySelector(".anticon-star svg path")?.getAttribute("d");
+    expect(iconAfter).toBeTruthy();
+    expect(iconAfter).not.toBe(iconBefore);
+
+    // 反向动作同样只发一条当前行的接口调用，不碰批量通路。
+    fireEvent.click(unfavoriteButton);
+    await waitFor(() =>
+      expect(apiMocks.updateAssistantConversation).toHaveBeenCalledWith(1, { favorite: false }),
+    );
   });
 });
 

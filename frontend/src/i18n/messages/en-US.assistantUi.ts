@@ -7,7 +7,7 @@
  * (since #23 the bodies live here too — eight perspectives with three questions each;
  * inline Chinese would otherwise be flagged as new product copy by cjkRatchet),
  * the time-based greeting, the skill-name summary, reasoning and sources panels,
- * message context menus and the multi-select bar, sidebar filters/actions/confirms/toasts,
+ * message context menus and the multi-select bar, sidebar actions/confirms/toasts,
  * and the write-proposal statuses and buttons.
  *
  * The module-level tables store keys only (labelKey) and resolve them with t() at render
@@ -212,9 +212,6 @@ const assistantUi = {
   "assistantUi.sidebar.searchAria": "Search conversations",
   "assistantUi.sidebar.searchOpenAria": "Open search",
   "assistantUi.sidebar.searchCloseAria": "Close search",
-  "assistantUi.sidebar.filter.all": "All",
-  "assistantUi.sidebar.filter.favorite": "Favorites",
-  "assistantUi.sidebar.filter.archived": "Archived",
   "assistantUi.sidebar.loading": "Loading conversations…",
   "assistantUi.sidebar.empty": "No conversations",
   "assistantUi.sidebar.pinned": "Pinned",
