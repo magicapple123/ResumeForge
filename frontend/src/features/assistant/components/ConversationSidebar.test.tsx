@@ -177,7 +177,9 @@ describe("ConversationSidebar 临时对话（L-13）", () => {
       </AntdApp>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.memory.newTemporary") }));
+    const caret = screen.getByRole("button", { name: t("assistantUi.memory.newTemporary") });
+    expect(caret).toHaveClass("ant-btn-primary");
+    fireEvent.click(caret);
     fireEvent.click(await screen.findByText(t("assistantUi.memory.newTemporaryHint")));
     expect(onCreate).toHaveBeenCalledWith({ memoryOff: true });
   });

@@ -44,18 +44,31 @@
   padding-bottom: 26px;
 }
 
-/* 空闲态是文字型控件（R06-C）：无边框、透明底，hover 才给浅底——它挨着无边框的
-   ReasoningChip 与圆形发送键，带边框的按钮在那排里格格不入。
+/* 空闲态是文字型控件（R06-C / Q7）：1px 透明边框占位 + 14px 横向内边距保持 44×40
+   外框不变，hover 只改底色、不动边框与尺寸，避免悬停时 2px 抖动；只过渡 background-color。
    录音态不走这里（见下方 .voice-recording-button），那颗红描边胶囊必须保留。 */
 .voice-input-button {
   display: inline-flex;
   align-items: center;
-  border: none;
+  border: 1px solid transparent;
+  padding-inline: 14px;
   background: transparent;
   box-shadow: none;
+  transition: background-color 0.12s ease;
 }
 
-.voice-input-button:hover {
+/* 压过运行时注入的 .ant-btn 与四类选择器 hover（0-4-0），防止悬停时边框/内边距回弹抖动。 */
+.voice-input-button.ant-btn {
+  border: 1px solid transparent;
+  padding-inline: 14px;
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 0.12s ease;
+}
+
+.voice-input-button:not(:disabled):hover,
+.voice-input-button.ant-btn:not(:disabled):not(.ant-btn-disabled):hover {
+  border-color: transparent;
   background: var(--rf-surface-alt);
 }
 

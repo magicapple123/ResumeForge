@@ -230,6 +230,8 @@ class ChatMessageOut(BaseModel):
     # 引用的消息 id（被引用消息删除后为 None，但 context.quoted 里仍有快照）。
     quoted_message_id: int | None = None
     attachments: list[ChatAttachmentOut] = Field(default_factory=list)
+    # Q15：默认接口投影会剥离 context.tool_calls[*].result_text 并补 has_result_text=True；
+    # 传 ?with_tool_results=1 时原样保留 result_text 供前端「技术细节」抽屉按需展开。
     context: dict[str, Any] = Field(default_factory=dict)
     # superseded（#13A）：被「重新生成」取代的旧回答。DB 保留、供审计/导出回看，
     # 但会话消息列表与模型历史都会过滤它，所以正常响应里不会出现这个值。

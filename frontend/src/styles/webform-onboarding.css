@@ -141,7 +141,7 @@
 
 .webform-flow-node.is-current .webform-flow-node-num {
   border-color: transparent;
-  background: var(--rf-brand);
+  background: var(--rf-brand-fill);
   color: #ffffff;
 }
 

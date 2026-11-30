@@ -85,6 +85,39 @@ describe("EventRow 的行结构", () => {
     expect(row.lastElementChild).toBe(arrow);
     expect(container.querySelector(".rf-event-title")?.contains(arrow)).toBe(false);
   });
+
+  it("places overdue inside .rf-event-side instead of .rf-event-subline when actions exist", () => {
+    const { container } = render(
+      <EventRow
+        title="Deadline"
+        meta="Today 14:12"
+        overdueDays={3}
+        onOpen={() => undefined}
+        actions={<button type="button">{t("homePage.reminders.action.done")}</button>}
+      />,
+    );
+
+    const side = container.querySelector(".rf-event-side");
+    expect(side).not.toBeNull();
+    expect(side?.querySelector(".rf-event-overdue")?.textContent).toBe(
+      t("trackerUi.card.overdueDays", { days: 3 }),
+    );
+    expect(side?.querySelector(".rf-event-actions")).not.toBeNull();
+    expect(container.querySelector(".rf-event-subline .rf-event-overdue")).toBeNull();
+
+    cleanup();
+    const { container: noMeta } = render(
+      <EventRow
+        title="Deadline"
+        overdueDays={2}
+        actions={<button type="button">{t("homePage.reminders.action.done")}</button>}
+      />,
+    );
+    expect(noMeta.querySelector(".rf-event-subline")).toBeNull();
+    expect(noMeta.querySelector(".rf-event-side .rf-event-overdue")?.textContent).toBe(
+      t("trackerUi.card.overdueDays", { days: 2 }),
+    );
+  });
 });
 
 describe("EventRow 的可点语义", () => {
@@ -166,5 +199,12 @@ describe("EventRow 样式守卫", () => {
   it("箭头是低对比常驻色，hover 才变深（这是「能点」的唯一视觉承诺）", () => {
     expect(CSS).toMatch(/\.rf-event-arrow\s*\{[^}]*color:\s*#ccd4df/i);
     expect(CSS).toMatch(/\.rf-event-arrow[^{]*\{[^}]*color:\s*#8a94a6/i);
+  });
+
+  it("keeps .rf-event-side grid overlay and bottom-aligned arrow for has-actions rows", () => {
+    expect(CSS).toMatch(/\.rf-event-side\s*\{[^}]*display:\s*grid/);
+    expect(CSS).toMatch(
+      /\.rf-event-row\.has-actions\s+\.rf-event-arrow\s*\{[^}]*align-self:\s*end/,
+    );
   });
 });

@@ -16,11 +16,12 @@
  * 副行（相对时间 · 说明）
  * ```
  *
- * - **动作组是行级操作列**：从副行挪到主内容右侧，与标题行同高对齐；副行只留
- *   相对时间 / 说明 / 逾期红字。原先动作挤在副行右端，标题被压出第二行。
- * - **箭头按条件放**：有动作时箭头排在操作列末位；没有动作（通知中心行）时箭头回到
- *   标题行内。隐藏规则只挂在 `.has-actions` 下——通知中心没有操作列，箭头是唯一可点
- *   提示，绝不能跟着动作一起被藏掉。
+ * - **动作组是行级操作列**：从副行挪到主内容右侧（`.rf-event-side`），与 `.rf-event-overdue`
+ *   共享同一网格槽位；有动作时默认右下角贴底展示逾期红字，悬停/键盘聚焦行内时原位淡入
+ *   动作按钮取代逾期文案（不引发尺寸抖动）。无动作（通知中心行）时逾期仍在副行右端。
+ * - **箭头按条件放**：有动作时箭头排在操作列末位并与之贴底对齐；没有动作（通知中心行）时
+ *   箭头回到标题行内。隐藏规则只挂在 `.has-actions` 下——通知中心没有操作列，箭头是唯一
+ *   可点提示，绝不能跟着动作一起被藏掉。
  *
  * 拍板时明确去掉的两样东西，**不要加回来**：
  *
@@ -56,7 +57,7 @@ export interface EventRowProps {
   actions?: ReactNode;
   /** 未读：字重 600 + 圆点。**已读不靠颜色区分**，靠字重。 */
   unread?: boolean;
-  /** 逾期天数；> 0 才在副行渲染红字，0 / 负数 / 缺省都不渲染。 */
+  /** 逾期天数；> 0 才渲染红字（有动作时落在右缘贴底槽位，无动作时在副行），0 / 负数 / 缺省都不渲染。 */
   overdueDays?: number;
   /** 逾期文案覆盖：调用方已有结构化文案（分钟/小时/天三档）时传入；缺省用 `overdueDays`。 */
   overdueLabel?: ReactNode;
@@ -77,7 +78,12 @@ export default function EventRow({
   useLocale();
   const overdue = typeof overdueDays === "number" && overdueDays > 0;
   const hasActions = Boolean(actions);
-  const hasSubLine = Boolean(meta) || overdue;
+  const hasSubLine = Boolean(meta) || (overdue && !hasActions);
+  const overdueNode = overdue ? (
+    <span className="rf-event-overdue">
+      {overdueLabel ?? t("trackerUi.card.overdueDays", { days: overdueDays })}
+    </span>
+  ) : null;
   const className = [
     "rf-event-row",
     unread ? "is-unread" : "",
@@ -115,15 +121,16 @@ export default function EventRow({
         {hasSubLine && (
           <span className="rf-event-subline">
             {meta && <span className="rf-event-meta">{meta}</span>}
-            {overdue && (
-              <span className="rf-event-overdue">
-                {overdueLabel ?? t("trackerUi.card.overdueDays", { days: overdueDays })}
-              </span>
-            )}
+            {!hasActions && overdueNode}
           </span>
         )}
       </div>
-      {hasActions && <span className="rf-event-actions">{actions}</span>}
+      {hasActions && (
+        <span className="rf-event-side">
+          {overdueNode}
+          <span className="rf-event-actions">{actions}</span>
+        </span>
+      )}
       {/* 有动作行：箭头排在操作列末位，与动作组共用同一条右缘。 */}
       {hasActions && onOpen && (
         <span className="rf-event-arrow" aria-hidden="true">

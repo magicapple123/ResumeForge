@@ -1,16 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Tool card details (#13C arguments / #13D diff + undo): render, confirm wording, success and rollback. */
+/**
+ * Tool process & details (Q13 reasoning paragraphs / Q14 empty args card removal /
+ * Q15 tech details drawer, lazy ?with_tool_results=1 fetch & cache, plain-text copy /
+ * #13D diff + undo).
+ */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssistantToolCall } from "../../../types";
+import type { AssistantConversationDetail, AssistantToolCall } from "../../../types";
 import { t } from "../../../i18n";
+import * as clipboard from "../../../utils/clipboard";
 
 const restoreVersion = vi.fn();
 vi.mock("../../resume/versions/versionsApi", () => ({
   restoreVersion: (...args: unknown[]) => restoreVersion(...args),
 }));
 
+const getAssistantConversation = vi.fn();
+vi.mock("../../../api/assistant", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../api/assistant")>()),
+  getAssistantConversation: (...args: unknown[]) => getAssistantConversation(...args),
+}));
+
+let datasetScope: string | null = null;
+vi.mock("../../../api/datasetScope", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../api/datasetScope")>()),
+  currentDatasetScope: () => datasetScope,
+}));
+
+import MessageProcess from "./MessageProcess";
 import { MessageToolCalls } from "./MessageToolCalls";
 import { resetUndoneVersions } from "./resumeUndoState";
 
@@ -36,19 +54,66 @@ function call(overrides: Partial<AssistantToolCall> = {}): AssistantToolCall {
   };
 }
 
-function renderCalls(calls: AssistantToolCall[]) {
-  return render(
+function renderCalls(
+  calls: AssistantToolCall[],
+  options: { conversationId?: number; messageId?: number; floating?: boolean } = {},
+) {
+  const inner = (
     <AntdApp>
-      <MessageToolCalls calls={calls} />
-    </AntdApp>,
+      <MessageProcess
+        calls={calls}
+        conversationId={options.conversationId}
+        messageId={options.messageId}
+      />
+    </AntdApp>
+  );
+  return render(
+    options.floating ? (
+      <div className="assistant-page assistant-page--floating">{inner}</div>
+    ) : (
+      inner
+    ),
   );
 }
 
-async function expandPanel() {
-  // #26：工具调用并入「执行过程」——先展开过程块，再展开第一步。
+function conversationWithToolResult(
+  conversationId: number,
+  messageId: number,
+  calls: AssistantToolCall[],
+): AssistantConversationDetail {
+  return {
+    id: conversationId,
+    title: "conv",
+    surface: "page",
+    pinned: false,
+    favorite: false,
+    archived: false,
+    group_name: "",
+    message_count: 1,
+    created_at: "2026-11-30T10:00:00",
+    updated_at: "2026-11-30T10:00:00",
+    messages: [
+      {
+        id: messageId,
+        conversation_id: conversationId,
+        role: "assistant",
+        content: "done",
+        quoted_message_id: null,
+        attachments: [],
+        context: { tool_calls: calls },
+        status: "complete",
+        error: "",
+        model: "test",
+        created_at: "2026-11-30T10:00:00",
+      },
+    ],
+  };
+}
+
+async function expandStep(stepIndex = 0) {
+  // #26：工具调用并入「执行过程」——先展开过程块，再展开目标步骤。
   fireEvent.click(screen.getByTestId("message-process-toggle"));
-  fireEvent.click(screen.getByTestId("message-process-step-0"));
-  await screen.findByText(t("assistantUi.toolCalls.args"));
+  fireEvent.click(screen.getByTestId(`message-process-step-${stepIndex}`));
 }
 
 /** Icon aria-labels prefix the accessible name, so match the translated text as a regex. */
@@ -59,19 +124,27 @@ function buttonName(key: Parameters<typeof t>[0]) {
 beforeEach(() => {
   restoreVersion.mockReset();
   restoreVersion.mockResolvedValue({});
-  // 「已撤销」记忆是模块级的（同一处写入会出现在工具明细与本轮汇总两张卡上），
-  // 用例之间必须清掉，否则前一条撤销过的版本会让这一条的点不到按钮。
+  getAssistantConversation.mockReset();
+  datasetScope = null;
+  // 「已撤销」记忆是模块级的，用例之间必须清掉。
   resetUndoneVersions();
 });
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 describe("tool card details", () => {
-  it("renders the whitelisted arguments and hides non-whitelisted values", async () => {
+  it("keeps tech details collapsed by default and hides non-whitelisted values inside it", async () => {
     renderCalls([call()]);
-    await expandPanel();
+    await expandStep();
+    const toggle = screen.getByTestId("tool-call-tech-toggle-0");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("resume_id")).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("resume_id")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
     // path is internal locating info (contains object ids): name only, never the value.
@@ -80,15 +153,30 @@ describe("tool card details", () => {
     expect(screen.getByText("value")).toBeTruthy();
   });
 
-  it("shows the no-public-arguments hint instead of an empty table", async () => {
-    renderCalls([call({ args_preview: [{ key: "path" }, { key: "value" }], preview: null })]);
-    await expandPanel();
-    expect(screen.getByText(t("assistantUi.toolCalls.noPublicArgs"))).toBeTruthy();
+  it("hides the empty args card and empty detail box when there are no public args or output", async () => {
+    const { container } = render(
+      <AntdApp>
+        <MessageToolCalls
+          calls={[
+            call({
+              args_preview: [{ key: "path" }, { key: "value" }],
+              preview: null,
+              changed: false,
+              link: "",
+            }),
+          ]}
+        />
+      </AntdApp>,
+    );
+    await expandStep();
+    expect(screen.queryByText(t("assistantUi.toolCalls.noPublicArgs"))).toBeNull();
+    expect(screen.queryByTestId("tool-call-tech-toggle-0")).toBeNull();
+    expect(container.querySelector(".assistant-process-detail")).toBeNull();
   });
 
   it("shows old -> new values and the undo entry for document writes", async () => {
     renderCalls([call()]);
-    await expandPanel();
+    await expandStep();
     expect(screen.getByText(t("assistantUi.toolCalls.diffBefore"))).toBeTruthy();
     expect(screen.getByText(t("assistantUi.toolCalls.diffAfter"))).toBeTruthy();
     expect(screen.getByText("3.8/4.0")).toBeTruthy();
@@ -100,7 +188,7 @@ describe("tool card details", () => {
 
   it("confirm wording states the whole resume is restored; success marks it undone", async () => {
     renderCalls([call()]);
-    await expandPanel();
+    await expandStep();
     fireEvent.click(screen.getByRole("button", { name: buttonName("assistantUi.toolCalls.undo") }));
     // The semantics must be explicit: restore the whole resume, not just this field.
     expect(
@@ -116,13 +204,12 @@ describe("tool card details", () => {
   it("rolls the card state back and reports the error when restore fails", async () => {
     restoreVersion.mockRejectedValue(new Error("version deleted"));
     renderCalls([call()]);
-    await expandPanel();
+    await expandStep();
     fireEvent.click(screen.getByRole("button", { name: buttonName("assistantUi.toolCalls.undo") }));
     fireEvent.click(
       await screen.findByRole("button", { name: t("assistantUi.toolCalls.undoConfirmOk") }),
     );
     expect(await screen.findByText("version deleted")).toBeTruthy();
-    // Back to the undoable state (not stuck on "undoing", not pretending it worked).
     expect(
       screen.getByRole("button", { name: buttonName("assistantUi.toolCalls.undo") }),
     ).toBeTruthy();
@@ -133,10 +220,158 @@ describe("tool card details", () => {
     renderCalls([
       call({ name: "update_profile", preview: null, args_preview: [], summary: "Updated profile" }),
     ]);
-    await expandPanel();
+    await expandStep();
     expect(screen.getByText(t("assistantUi.toolCalls.undoUnsupported"))).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: buttonName("assistantUi.toolCalls.undo") }),
     ).toBeNull();
+  });
+
+  it("renders reasoning as paragraphs with --reasoning modifier class and no pre-wrap style", () => {
+    const { container } = render(
+      <AntdApp>
+        <MessageProcess reasoning={"First paragraph\n\nSecond paragraph"} />
+      </AntdApp>,
+    );
+    fireEvent.click(screen.getByTestId("message-reasoning"));
+    const detail = container.querySelector(".assistant-process-detail--reasoning");
+    expect(detail).toBeTruthy();
+    const body = container.querySelector(".assistant-process-reasoning");
+    expect(body).toBeTruthy();
+    expect((body as HTMLElement).style.whiteSpace).toBe("");
+    const paragraphs = Array.from(body!.querySelectorAll("p")).map((node) => node.textContent);
+    expect(paragraphs).toEqual(["First paragraph", "Second paragraph"]);
+  });
+
+  it("lazily fetches result_text on first tech-details expand, caches by messageId, renders plain text, and copies", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    const plainPayload = "UNTRUSTED\n<script>alert(1)</script>\n**not-markdown**";
+    getAssistantConversation.mockResolvedValue(
+      conversationWithToolResult(77, 1001, [
+        call({ preview: null, changed: false, result_text: plainPayload }),
+      ]),
+    );
+
+    renderCalls(
+      [
+        call({
+          preview: null,
+          changed: false,
+          args_preview: [{ key: "job_id", value: "27" }],
+          has_result_text: true,
+        }),
+      ],
+      { conversationId: 77, messageId: 1001 },
+    );
+
+    await expandStep();
+    expect(getAssistantConversation).not.toHaveBeenCalled();
+
+    const techToggle = screen.getByTestId("tool-call-tech-toggle-0");
+    fireEvent.click(techToggle);
+
+    await waitFor(() =>
+      expect(getAssistantConversation).toHaveBeenCalledWith(77, "page", {
+        with_tool_results: true,
+      }),
+    );
+    const pre = await screen.findByText(/<script>alert\(1\)<\/script>/);
+    expect(pre.tagName).toBe("PRE");
+    expect(document.querySelector("script")).toBeNull();
+
+    // Copy button writes full plain text and updates feedback text.
+    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.toolCalls.copyResult") }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(plainPayload));
+    expect(await screen.findByText(t("assistantUi.toolCalls.copiedResult"))).toBeTruthy();
+
+    // Collapse & re-expand (plus remount same messageId): cache hits without duplicate request.
+    fireEvent.click(techToggle);
+    fireEvent.click(techToggle);
+    cleanup();
+    renderCalls(
+      [
+        call({
+          preview: null,
+          changed: false,
+          args_preview: [{ key: "job_id", value: "27" }],
+          has_result_text: true,
+        }),
+      ],
+      { conversationId: 77, messageId: 1001 },
+    );
+    await expandStep();
+    fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
+    expect(await screen.findByText(/<script>alert\(1\)<\/script>/)).toBeTruthy();
+    expect(getAssistantConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it("detects floating surface and shows loadResultFailed when fetch rejects", async () => {
+    getAssistantConversation.mockRejectedValue(new Error("network down"));
+
+    renderCalls(
+      [
+        call({
+          preview: null,
+          changed: false,
+          args_preview: [],
+          has_result_text: true,
+        }),
+      ],
+      { conversationId: 88, messageId: 1002, floating: true },
+    );
+
+    await expandStep();
+    fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
+
+    await waitFor(() =>
+      expect(getAssistantConversation).toHaveBeenCalledWith(88, "floating", {
+        with_tool_results: true,
+      }),
+    );
+    expect(await screen.findByText(t("assistantUi.toolCalls.loadResultFailed"))).toBeTruthy();
+  });
+
+  it("fetches the correct output when datasets share the same message ID", async () => {
+    const projectedCall = call({ preview: null, changed: false, has_result_text: true });
+    const context = { conversationId: 80, messageId: 1003 };
+    getAssistantConversation
+      .mockResolvedValueOnce(
+        conversationWithToolResult(80, 1003, [{ ...projectedCall, result_text: "First dataset" }]),
+      )
+      .mockResolvedValueOnce(
+        conversationWithToolResult(80, 1003, [{ ...projectedCall, result_text: "Second dataset" }]),
+      );
+
+    datasetScope = "first";
+    renderCalls([projectedCall], context);
+    await expandStep();
+    fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
+    expect(await screen.findByText("First dataset")).toBeInTheDocument();
+
+    cleanup();
+    datasetScope = "second";
+    renderCalls([projectedCall], context);
+    await expandStep();
+    fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
+    expect(await screen.findByText("Second dataset")).toBeInTheDocument();
+    expect(screen.queryByText("First dataset")).toBeNull();
+    expect(getAssistantConversation).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a copy error when the clipboard helpers cannot copy the result", async () => {
+    vi.spyOn(clipboard, "copyText").mockResolvedValueOnce(false);
+    renderCalls([call({ preview: null, changed: false, result_text: "Plain result" })]);
+    await expandStep();
+    fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
+    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.toolCalls.copyResult") }));
+
+    expect(
+      await screen.findByText(t("assistantUi.messageList.toast.copyFailed")),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(t("assistantUi.toolCalls.copiedResult"))).toBeNull();
   });
 });

@@ -40,6 +40,21 @@ interface Props {
   reasoningActive?: boolean;
   /** 流式执行中：标题显示「进行中」并转圈。 */
   active?: boolean;
+  /** Q15：按需拉取工具完整输出时使用（历史消息由气泡传入）。 */
+  conversationId?: number;
+  messageId?: number;
+}
+
+function hasToolStepDetail(call: AssistantToolCall): boolean {
+  const hasPublicArgs = (call.args_preview ?? []).some((item) => Boolean(item.value));
+  const hasResult = Boolean(call.result_text) || call.has_result_text === true;
+  return (
+    Boolean(call.preview) ||
+    call.changed === true ||
+    hasPublicArgs ||
+    hasResult ||
+    Boolean(call.ok && call.link)
+  );
 }
 
 export default function MessageProcess({
@@ -48,6 +63,8 @@ export default function MessageProcess({
   reasoningTruncated = false,
   reasoningActive = false,
   active = false,
+  conversationId,
+  messageId,
 }: Props) {
   useLocale();
   const [open, setOpen] = useState(false);
@@ -68,10 +85,17 @@ export default function MessageProcess({
       current.includes(index) ? current.filter((item) => item !== index) : [...current, index],
     );
 
+  const reasoningParagraphs = (reasoning ?? "")
+    .trim()
+    .split(/\r?\n\s*\r?\n+/)
+    .filter(Boolean);
+
   const reasoningBody = (
-    <div className="assistant-process-detail">
-      <div className="assistant-process-reasoning" style={{ whiteSpace: "pre-wrap" }}>
-        {reasoning}
+    <div className="assistant-process-detail assistant-process-detail--reasoning">
+      <div className="assistant-process-reasoning">
+        {reasoningParagraphs.map((paragraph, index) => (
+          <p key={index}>{paragraph}</p>
+        ))}
       </div>
       {reasoningTruncated && (
         <Typography.Text type="secondary" className="assistant-process-truncated">
@@ -189,6 +213,7 @@ export default function MessageProcess({
               const isMcp = Boolean(mcpServer);
               const labelName = parsedMcp?.tool || call.name;
               const expanded = openSteps.includes(index);
+              const showDetail = hasToolStepDetail(call);
               return (
                 <div className="assistant-process-step" key={`${call.name}-${index}`}>
                   <button
@@ -224,9 +249,14 @@ export default function MessageProcess({
                     )}
                     {chevron(expanded)}
                   </button>
-                  {expanded && (
+                  {expanded && showDetail && (
                     <div className="assistant-process-detail">
-                      <MessageToolCallDetails call={call} />
+                      <MessageToolCallDetails
+                        call={call}
+                        callIndex={index}
+                        conversationId={conversationId}
+                        messageId={messageId}
+                      />
                       {call.ok && call.link && (
                         <a className="assistant-process-link" href={call.link}>
                           {t("toolCalls.view")}

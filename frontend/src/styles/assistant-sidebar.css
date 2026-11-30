@@ -138,6 +138,15 @@
     flex-direction: column;
   }
 
+  /* Q1：铺底层已由 .assistant-sidebar-resize::before 贯通整列，桌面非浮窗侧栏自身退为透明，
+     避免与铺底层叠出双线；< 1093px 抽屉与 .assistant-sidebar--floating 保持原样。 */
+  .assistant-sidebar:not(.assistant-sidebar--floating) {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+    border-right-color: transparent;
+  }
+
   .assistant-sidebar:not(.assistant-sidebar--floating) > .assistant-conversation-list {
     flex: 1 1 auto;
     min-height: 0;
@@ -337,6 +346,7 @@
 
 .assistant-sidebar-grip {
   position: relative;
+  z-index: 1;
   display: flex;
   flex: none;
   width: 6px;

@@ -37,8 +37,11 @@ from .assistant_persistence import update_message_context
 
 logger = logging.getLogger(__name__)
 
-# #13C 工具参数预览：白名单比黑名单可靠——只有这几类键的**值**会进「助手做了什么」
-# 的参数区；其余键只留名字，敏感键连名字都不留。值统一截断到 120 字符。
+# #13C / Q14 工具参数预览：白名单比黑名单可靠——只有这几类键以及 `*_id` 的**值**会进参数预览；
+# 其余键只留名字，敏感键连名字都不留。值统一截断到 120 字符。
+# 边界：`_is_sensitive_arg_key` 在前面先拦截 api_key / token / password / secret / phone /
+# email / id_card / id_number 等敏感键；`*_id`（如 job_id / resume_id / entry_id）仅是
+# 数据库行号，不含用户资料正文，因此可安全放行带值。
 ARG_PREVIEW_KEYS = ("query", "entry_id", "field", "section", "resume_id", "url")
 ARG_PREVIEW_MAX_VALUE_CHARS = 120
 # 敏感参数：值绝不外露，名字也不进预览（前端与消息 context 都是用户可见/可导出的）。
@@ -83,17 +86,18 @@ def _arg_value_text(value: Any) -> str:
 
 
 def build_args_preview(arguments: dict[str, Any]) -> list[dict[str, str]]:
-    """工具参数的安全预览（#13C）：白名单键带值（截 120 字），其余键只留名字。
+    """工具参数的安全预览（#13C / Q14）：白名单键或 ``*_id`` 带值（截 120 字），其余只留名字。
 
     一处实现（本函数）服务全部工具：工具实现里不再各自拼一份参数说明，
     否则白名单口径必然漂移。敏感键整条跳过——名字带出去也会被导出与回放。
+    注：``_is_sensitive_arg_key`` 拦截在先，``*_id`` 仅是数据库行号，不含用户资料正文。
     """
     preview: list[dict[str, str]] = []
     for key, value in arguments.items():
         name = str(key)
         if _is_sensitive_arg_key(name):
             continue
-        if name in ARG_PREVIEW_KEYS and value not in (None, ""):
+        if (name in ARG_PREVIEW_KEYS or name.endswith("_id")) and value not in (None, ""):
             preview.append({"key": name, "value": _arg_value_text(value)})
         else:
             preview.append({"key": name})

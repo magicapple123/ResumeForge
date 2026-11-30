@@ -38,6 +38,7 @@ from ..schemas.material import (
 )
 from ..services.actions import add_action_route
 from ..services.actions.catalog import registered_action
+from ..services.assistant import assistant_conversations as _conversations
 from ..services.assistant.assistant_compaction_settings import get_compaction_settings
 from ..services.assistant.assistant_compaction_store import (
     compaction_state_out,
@@ -63,34 +64,6 @@ from ..services.assistant.assistant_conversation_groups import (
 )
 from ..services.assistant.assistant_conversation_groups import (
     rename_conversation_group as rename_conversation_group_record,
-)
-from ..services.assistant.assistant_conversations import (
-    conversation_messages,
-    conversation_or_404,
-)
-from ..services.assistant.assistant_conversations import (
-    create_conversation as create_conversation_record,
-)
-from ..services.assistant.assistant_conversations import (
-    delete_conversation as delete_conversation_record,
-)
-from ..services.assistant.assistant_conversations import (
-    delete_messages as delete_message_records,
-)
-from ..services.assistant.assistant_conversations import (
-    fork_conversation as fork_conversation_record,
-)
-from ..services.assistant.assistant_conversations import (
-    list_conversations as list_conversation_records,
-)
-from ..services.assistant.assistant_conversations import (
-    read_conversation as read_conversation_record,
-)
-from ..services.assistant.assistant_conversations import (
-    read_earlier_messages as read_earlier_messages_record,
-)
-from ..services.assistant.assistant_conversations import (
-    update_conversation as update_conversation_record,
 )
 from ..services.assistant.assistant_persistence import latest_assistant_message
 from ..services.assistant.assistant_service import history_messages_for_model
@@ -149,7 +122,7 @@ register_regenerate_routes(router)
 
 @router.post("/conversations", response_model=ChatConversationBrief, status_code=201)
 def create_conversation(payload: ChatConversationCreate, db: Session = Depends(get_db)):
-    return create_conversation_record(payload, db)
+    return _conversations.create_conversation(payload, db)
 
 
 add_action_route(router, registered_action("list_chat_conversations"), route_path="/conversations")
@@ -167,7 +140,7 @@ def list_conversations(
     （助手动作 ``list_chat_conversations`` 调同一个函数）。
     """
     # P0-2：上限解封到 500 并新增 keyword（标题/首条消息），旧会话靠搜索可达。
-    return list_conversation_records(limit, db, surface, keyword=keyword)
+    return _conversations.list_conversations(limit, db, surface, keyword=keyword)
 
 
 @router.get(
@@ -217,6 +190,10 @@ def read_conversation(
     message_limit: int = Query(
         default=0, ge=0, le=500, description="只取最新 N 条；0 = 全量（旧行为）"
     ),
+    with_tool_results: bool = Query(
+        default=False,
+        description="为真时保留 tool_calls[*].result_text；默认剥离并标 has_result_text",
+    ),
     db: Session = Depends(get_db),
 ):
     """会话详情；``message_limit > 0`` 时只取最新 N 条。
@@ -224,7 +201,13 @@ def read_conversation(
     薄壳：查询与投影都在 ``services.assistant.assistant_conversations.read_conversation``
     （助手动作 ``get_chat_conversation`` 调同一个函数）。
     """
-    return read_conversation_record(conversation_id, db, surface, message_limit=message_limit)
+    return _conversations.read_conversation(
+        conversation_id,
+        db,
+        surface,
+        message_limit=message_limit,
+        with_tool_results=with_tool_results,
+    )
 
 
 @router.get(
@@ -236,11 +219,20 @@ def read_earlier_messages(
     before_id: int = Query(ge=1, description="取 id 小于该值（更旧）的消息"),
     limit: int = Query(default=50, ge=1, le=500),
     surface: ConversationSurface = Query(default="page"),
+    with_tool_results: bool = Query(
+        default=False,
+        description="为真时保留 tool_calls[*].result_text；默认剥离并标 has_result_text",
+    ),
     db: Session = Depends(get_db),
 ):
     """「加载更早」（B5 按需加载）：取 before_id 之前最新的 limit 条消息（正序返回）。"""
-    items, has_earlier = read_earlier_messages_record(
-        conversation_id, before_id, limit, db, surface
+    items, has_earlier = _conversations.read_earlier_messages(
+        conversation_id,
+        before_id,
+        limit,
+        db,
+        surface,
+        with_tool_results=with_tool_results,
     )
     return ChatEarlierMessagesOut(items=items, has_earlier=has_earlier)
 
@@ -280,7 +272,7 @@ def rename_conversation(
     surface: ConversationSurface = Query(default="page"),
     db: Session = Depends(get_db),
 ):
-    return update_conversation_record(conversation_id, payload, db, surface)
+    return _conversations.update_conversation(conversation_id, payload, db, surface)
 
 
 @router.get("/conversations/{conversation_id}/context-usage", response_model=ContextUsageOut)
@@ -299,7 +291,7 @@ def read_context_usage(
     无法回溯，所以不是"精确度差一点"，而是**结构性缺失**——前端因此显示「部分数据」，
     不把它当成完整口径。
     """
-    conversation_or_404(db, conversation_id, surface)
+    _conversations.conversation_or_404(db, conversation_id, surface)
     # 压缩状态与用量一起下发（#10）：用户在问「占了多少」时，同一屏要能回答
     # 「压过什么、还能不能还原」。没有压缩过就是 null。
     compaction_state = compaction_state_out(load_compaction(db, conversation_id)) or None
@@ -336,7 +328,7 @@ def delete_conversation(
     surface: ConversationSurface = Query(default="page"),
     db: Session = Depends(get_db),
 ):
-    delete_conversation_record(conversation_id, db, surface)
+    _conversations.delete_conversation(conversation_id, db, surface)
 
 
 @router.post(
@@ -351,7 +343,7 @@ def fork_conversation(
     db: Session = Depends(get_db),
 ):
     """「在新对话中继续」：带着这段对话最近的上下文开一段新会话。"""
-    return fork_conversation_record(conversation_id, payload, db, surface)
+    return _conversations.fork_conversation(conversation_id, payload, db, surface)
 
 
 @router.get("/conversations/{conversation_id}/export")
@@ -366,9 +358,9 @@ def export_conversation(
     导出内容包含消息正文、时间、附件名、助手做过的操作与参考来源——用户要的是
     "带得走的记录"，不是只有一问一答。
     """
-    conversation = conversation_or_404(db, conversation_id, surface)
+    conversation = _conversations.conversation_or_404(db, conversation_id, surface)
     media_type, builder = EXPORT_FORMATS[format]
-    body = builder(conversation, conversation_messages(db, conversation_id))
+    body = builder(conversation, _conversations.conversation_messages(db, conversation_id))
     filename = build_conversation_filename(conversation, format)
     return Response(
         body,
@@ -392,8 +384,10 @@ def conversation_to_material(
 
     存进去的是导出的 Markdown：助手之后能直接读它、总结它，或按用户要求整理进个人资料。
     """
-    conversation = conversation_or_404(db, conversation_id, surface)
-    markdown = conversation_to_markdown(conversation, conversation_messages(db, conversation_id))
+    conversation = _conversations.conversation_or_404(db, conversation_id, surface)
+    markdown = conversation_to_markdown(
+        conversation, _conversations.conversation_messages(db, conversation_id)
+    )
     truncated = len(markdown) > MAX_MATERIAL_CONTENT_CHARS
     if truncated:
         markdown = markdown[:MAX_MATERIAL_CONTENT_CHARS]
@@ -426,7 +420,7 @@ def delete_messages(
     db: Session = Depends(get_db),
 ):
     """批量删除消息（前端勾选多条后走这里；单条删除见下面的 DELETE 路由）。"""
-    deleted = delete_message_records(db, conversation_id, payload.message_ids, surface)
+    deleted = _conversations.delete_messages(db, conversation_id, payload.message_ids, surface)
     if deleted == 0:
         raise HTTPException(status_code=404, detail="消息不存在或已被删除")
     return ChatMessageDeleteResult(deleted=deleted)
@@ -440,7 +434,7 @@ def delete_message(
     db: Session = Depends(get_db),
 ):
     """删除单条消息（引用它的消息会解除引用，正文里的引用快照保留）。"""
-    if delete_message_records(db, conversation_id, [message_id], surface) == 0:
+    if _conversations.delete_messages(db, conversation_id, [message_id], surface) == 0:
         raise HTTPException(status_code=404, detail="消息不存在或已被删除")
 
 

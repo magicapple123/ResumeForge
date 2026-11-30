@@ -142,6 +142,8 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
               calls={item.context.tool_calls ?? []}
               reasoning={item.context.reasoning}
               reasoningTruncated={item.context.reasoning_truncated}
+              conversationId={item.conversation_id}
+              messageId={item.id}
             />
           ) : null}
           {/* #13B 长回答折叠：只对助手消息生效，折叠不影响复制（复制取完整正文）。 */}

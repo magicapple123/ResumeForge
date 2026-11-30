@@ -154,17 +154,21 @@ export function createAssistantConversation(
 }
 
 /**
- * 会话详情（B5 按需加载）：`options.message_limit > 0` 时后端只下发最新 N 条
- * （`has_earlier` 标记还有更早的，`messages_total` 如实给全量数）；不传 = 全量（旧行为）。
+ * 会话详情（B5 按需加载 / Q15 工具完整输出按需拉取）：`options.message_limit > 0` 时后端只下发最新 N 条
+ * （`has_earlier` 标记还有更早的，`messages_total` 如实给全量数）；`options.with_tool_results` 为真时
+ * 附带 `with_tool_results=1` 保留 `tool_calls[*].result_text`。
  */
 export function getAssistantConversation(
   id: number,
   surface: AssistantSurface = "page",
-  options: { message_limit?: number } = {},
+  options: { message_limit?: number; with_tool_results?: boolean } = {},
 ): Promise<AssistantConversationDetail> {
-  const query = options.message_limit
+  let query = options.message_limit
     ? `${surfaceQuery(surface)}&message_limit=${options.message_limit}`
     : surfaceQuery(surface);
+  if (options.with_tool_results) {
+    query = `${query}&with_tool_results=1`;
+  }
   return request(`/assistant/conversations/${id}?${query}`);
 }
 
