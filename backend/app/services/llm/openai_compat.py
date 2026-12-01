@@ -15,6 +15,7 @@ import httpx
 
 from ...runtime.operation_budget import OperationCancelled
 from ...schemas.setting import LLMConfig
+from .. import net_proxy
 from . import payload as payload_rules
 from . import retry
 from .base import (
@@ -41,6 +42,7 @@ from .openai_compat_helpers import (
 from .openai_compat_helpers import (
     _InternalToolsMixin,
 )
+from .openai_stream_fallback import StreamFallbackMixin, _TransportDisconnected
 from .openai_stream_frames import (
     _accumulate_tool_calls,
     _extract_reasoning,
@@ -88,7 +90,7 @@ _MAX_CHAT_RESPONSE_BYTES = 2 * 1024 * 1024
 # 白名单（_OVERRIDABLE_KEYS）均已下沉到 payload 模块（协议静态规则），见其模块说明。
 
 
-class OpenAICompatProvider(_InternalToolsMixin, OpenAITransport):
+class OpenAICompatProvider(StreamFallbackMixin, _InternalToolsMixin, OpenAITransport):
     def __init__(
         self,
         config: LLMConfig,
@@ -117,7 +119,20 @@ class OpenAICompatProvider(_InternalToolsMixin, OpenAITransport):
         429/5xx 在状态码阶段按 §2.4 重试（429 最多 2 次、5xx 最多 1 次，退避见
         ``retry.retry_backoff_seconds``）；非法输出/400/其余 4xx 不重试。用量经
         ``last_usage`` 暴露：返回前写入，异常路径也要有记录（finish_reason=error）。
+
+        传输层断连降级（外部贡献 #77，2026-12-02）：部分 OpenAI 兼容网关/中转站会在
+        **非流式**请求的长静默期掐断连接（httpx ReadError，约 20~33 秒；同一提示词走
+        SSE 稳定成功）。非流式路径没有向调用方产出过任何字节，因此重发安全：断连时
+        以同参数走一次 SSE 流、聚合全文返回，对用户透明。超时与取消不降级（结果未知
+        时重放违反安全点规则 §2.4），代理/证书错误维持各自既有文案。
         """
+        try:
+            return await self._chat_nonstream(messages, thinking=thinking)
+        except _TransportDisconnected as exc:
+            logger.warning("非流式调用被网关掐断，降级为 SSE 流式重试：%s", exc)
+        return await self._chat_via_stream(messages, thinking=thinking)
+
+    async def _chat_nonstream(self, messages: list[dict], *, thinking: bool) -> str:
         payload = self._build_payload(messages, stream=False, thinking=thinking)
         started = time.monotonic()
         # 活预算（PR-07-2）：门在每次决策时经 _deadline_remaining() 重算剩余。
@@ -173,7 +188,13 @@ class OpenAICompatProvider(_InternalToolsMixin, OpenAITransport):
                     raise timeout_error() from exc
                 except NETWORK_ERRORS as exc:
                     # T02：代理/直连、socks、证书、超时四类分开说（net_path 随错误下发）。
-                    raise self._network_error(exc) from exc
+                    network_error = self._network_error(exc)
+                    # 直连口径的传输层断连（ReadError / ConnectError 等）没有向调用方
+                    # 产出任何字节，交给 chat() 用同参数走一次流式重取；代理、证书是
+                    # 配置问题，超时是结果未知，重放没有意义，维持既有报错。
+                    if network_error.net_path == net_proxy.NET_PATH_CONNECT:
+                        raise _TransportDisconnected(network_error) from exc
+                    raise network_error from exc
                 try:
                     data = json.loads(body)
                 except (ValueError, UnicodeError) as exc:
