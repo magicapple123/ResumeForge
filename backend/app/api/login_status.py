@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..services import login_status, login_status_sites
 from ..services.browser import session_cookie_keepalive
+from ..services.login_status_probe import BrowserProbeBusy, browser_operation, open_apply_target
 from ..services.webform import browser as webform_browser
 
 router = APIRouter(prefix="/api/login-status", tags=["login-status"])
@@ -187,11 +188,14 @@ def read_webform_sites(db: Session = Depends(get_db)) -> WebFormSiteListOut:
 @router.post("/webform-sites/check", response_model=WebFormSiteOut)
 def check_webform_site(payload: SiteIn, db: Session = Depends(get_db)) -> WebFormSiteOut:
     try:
-        row = login_status_sites.check_webform_site(db, payload.host)
+        with browser_operation("webform_browser"):
+            row = login_status_sites.check_webform_site(db, payload.host)
     except KeyError as error:
         raise HTTPException(status_code=404, detail="该站点不在网申站点清单里") from error
     except login_status.LoginStatusBusy as error:
         raise HTTPException(status_code=429, detail=str(error)) from error
+    except BrowserProbeBusy as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     return WebFormSiteOut(**row)
 
 
@@ -200,16 +204,21 @@ def relogin_webform_site(payload: SiteIn, db: Session = Depends(get_db)) -> Relo
     site = login_status_sites.find_webform_site(db, payload.host)
     if site is None:
         raise HTTPException(status_code=404, detail="该站点不在网申站点清单里")
-    url = site["probe_url"]
+    source = f"webform_site:{site['host']}"
+    url = login_status_sites.site_relogin_url(site)
     if not url:
         raise HTTPException(status_code=409, detail="没有可用的探测地址")
     try:
-        webform_browser.open_url(db, url)
+        with browser_operation("webform_browser"):
+            webform_browser.open_url(db, url)
+            login_status.allow_recheck(source)
+    except BrowserProbeBusy as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except Exception as error:  # noqa: BLE001 - 起不来要说清原因，不能 500
         raise HTTPException(
             status_code=503, detail=f"浏览器没能打开登录页（{type(error).__name__}）"
         ) from error
-    return ReloginOut(id=f"webform_site:{site['host']}", action="opened", url=url)
+    return ReloginOut(id=source, action="opened", url=url)
 
 
 @router.get("/accounts/{host}", response_model=AccountNoteOut)
@@ -237,10 +246,13 @@ def check_login_status(source: str, db: Session = Depends(get_db)) -> LoginStatu
     if source not in login_status.source_ids():
         raise HTTPException(status_code=404, detail="未知的登录来源")
     try:
-        login_status.check(db, source)
+        with browser_operation(source):
+            login_status.check(db, source)
     except login_status.LoginStatusBusy as error:
         # 429 + 剩余秒数：界面要能显示"还剩 N 秒"，不能只说"太快了"。
         raise HTTPException(status_code=429, detail=str(error)) from error
+    except BrowserProbeBusy as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     # 回读统一走 `list_statuses`：字段只在那里列一次，避免两个出口漏字段/给出不一致的值。
     item = next(row for row in login_status.list_statuses(db) if row["id"] == source)
     return LoginStatusOut(**item)
@@ -254,13 +266,15 @@ def relogin(source: str, db: Session = Depends(get_db)) -> ReloginOut:
     if not url:
         raise HTTPException(status_code=409, detail="没有可用的探测地址")
     try:
-        if source == "webform_browser":
-            webform_browser.open_url(db, url)
-        else:
-            from ..services.apply import get_browser_manager
-
-            manager = get_browser_manager(db)
-            manager.start(url)
+        with browser_operation(source):
+            if source == "webform_browser":
+                webform_browser.open_url(db, url)
+            else:
+                with open_apply_target(db, url) as client:
+                    client.ensure_page_visible()
+            login_status.allow_recheck(source)
+    except BrowserProbeBusy as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except Exception as error:  # noqa: BLE001 - 起不来要说清原因，不能 500
         raise HTTPException(
             status_code=503, detail=f"浏览器没能打开登录页（{type(error).__name__}）"

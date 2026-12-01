@@ -24,18 +24,18 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
-from .browser.page_ready import ReadyWait, wait_for_page_state
 from .login_status import (
     LoginStatusValue,
     _host_of,
-    _judge,
     _now,
     _parse_status_record,
     _read_setting,
     _take_cooldown,
     _write_setting,
+    judge_probe_state,
     read_account_note,
 )
+from .login_status_probe import page_failure, read_probe_state
 
 #: 清单上限：超出按最近使用截断，界面提示"还有 N 个没列出来"。
 MAX_WEBFORM_SITES = 12
@@ -52,15 +52,14 @@ GATED_PROBE: dict[str, str] = {
     "jobs.bytedance.com": "/campus/position/application",
 }
 
-#: 受限页 404/空壳的特征（站点改版时首选落 `unknown`，不能因为"没看到登录页"又回到 `ok`）。
-_MISSING_PAGE_MARKERS = ("404", "页面不存在", "页面未找到", "not found", "page not found")
-
-#: 页面脚本：一次拿齐"最终地址 / 正文 / 是否有密码框"（判定只看这三样）。
-_PROBE_SCRIPT = (
-    "(() => ({ ready: document.readyState === 'complete',"
-    " href: location.href,"
-    " text: ((document.body && document.body.innerText) || '').slice(0, 6000),"
-    " hasPassword: !!document.querySelector('input[type=\"password\"]') }))()"
+# A working application page has a record heading or an explicit empty record state.
+_APPLICATION_MARKERS = (
+    "投递记录",
+    "应聘记录",
+    "申请记录",
+    "我的投递",
+    "application history",
+    "my applications",
 )
 
 
@@ -170,25 +169,13 @@ def _save_site_status(
     return payload
 
 
-class _ProbeTimeout(Exception):
-    """页面一直没就绪：带上最后一次观测，交给判定逻辑按证据说话。"""
-
-    def __init__(self, state: dict[str, Any]) -> None:
-        super().__init__("probe timeout")
-        self.state = state
-
-
 def _judge_site(state: dict[str, Any]) -> tuple[LoginStatusValue, str]:
     """站点判定＝与 Cookie / 投递浏览器**同一份** ``_judge``（I-29）。
 
     公开页即使正文完整也不会再给 `ok`：`ok` 只能来自账号标记，或受限页可访问
     （见 :func:`_probe_gated_site`）。
     """
-    return _judge(
-        str(state.get("text") or ""),
-        href=str(state.get("href") or ""),
-        has_password=bool(state.get("hasPassword")),
-    )
+    return judge_probe_state(state)
 
 
 def _read_state(db: Session, url: str) -> dict[str, Any] | str:
@@ -211,15 +198,15 @@ def _read_state(db: Session, url: str) -> dict[str, Any] | str:
             else webform_browser.get_browser_manager(db).client()
         )
         try:
-            try:
-                return wait_for_page_state(
-                    lambda: client.evaluate(_PROBE_SCRIPT),
-                    is_ready=lambda value: bool(value.get("ready")),
-                    on_timeout=_ProbeTimeout,
-                    config=ReadyWait(timeout=10.0),
-                )
-            except _ProbeTimeout as timeout:
-                return timeout.state
+            restricted = urlsplit(url).path == GATED_PROBE.get(_host_of(url))
+            return read_probe_state(
+                client,
+                url,
+                has_evidence=lambda state: (
+                    (_judge_gated_state(state, url) if restricted else _judge_site(state))[0]
+                    != "unknown"
+                ),
+            )
         finally:
             client.close()
     except Exception as error:  # noqa: BLE001 - 起不来就是"无法判断"，不是"已失效"
@@ -245,33 +232,36 @@ def _gated_url(probe_url: str, host: str, path: str) -> str:
     return url if _host_of(url) == host else ""
 
 
-def _looks_like_missing_page(text: str) -> bool:
-    lowered = text.lower()
-    return len(text) < 600 and any(marker in lowered for marker in _MISSING_PAGE_MARKERS)
+def site_relogin_url(site: dict[str, Any]) -> str:
+    path = GATED_PROBE.get(site["host"])
+    return _gated_url(site["probe_url"], site["host"], path) if path else site["probe_url"]
+
+
+def _judge_gated_state(state: dict[str, Any], url: str) -> tuple[LoginStatusValue, str]:
+    if failure := page_failure(state):
+        return "unknown", failure
+    status, detail = _judge_site(state)
+    if status == "logged-out":
+        return status, detail
+    href = str(state.get("href") or "")
+    if _host_of(href) != _host_of(url) or (
+        urlsplit(href).path.rstrip("/") != urlsplit(url).path.rstrip("/")
+    ):
+        return "unknown", "未进入受限投递记录页，请检查跳转后再检测"
+    lines = str(state.get("text") or "").casefold().splitlines()
+    if any(marker in line for line in lines for marker in _APPLICATION_MARKERS):
+        return "ok", "受限页可访问"
+    return "unknown", "受限页未显示投递记录，请等页面打开后再检测"
 
 
 def _probe_gated_site(db: Session, site: dict[str, Any]) -> tuple[LoginStatusValue, str]:
-    """探测登录后才可见的受限页：跳登录 → `logged-out`；出内容 → `ok`；打不开 → `unknown`。
-
-    受限页上"有内容"本身就是登录证据，所以这里可以给 `ok`（detail 明写"受限页可访问"）。
-    """
-    path = GATED_PROBE.get(site["host"], "")
-    url = _gated_url(site["probe_url"], site["host"], path) if path else ""
+    url = site_relogin_url(site)
     if not url:
         return "unknown", "受限页地址无效"
     state = _read_state(db, url)
     if isinstance(state, str):
         return "unknown", state
-    text = str(state.get("text") or "")
-    status, detail = _judge_site(state)
-    if status == "logged-out":
-        return "logged-out", detail or "停在登录页"
-    if len(text.strip()) < 20:
-        return "unknown", "受限页内容过少，无法判断"
-    if _looks_like_missing_page(text):
-        # 站点改版后受限页可能 404：宁可"无法判断"，也不能因为"没看到登录页"又回到 ok。
-        return "unknown", "受限页可能不存在（站点改版？）"
-    return "ok", "受限页可访问"
+    return _judge_gated_state(state, url)
 
 
 def find_webform_site(db: Session, host: str) -> dict[str, Any] | None:

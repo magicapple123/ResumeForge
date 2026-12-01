@@ -11,7 +11,7 @@
  * | --- | --- | --- |
  * | 站点 | 42% | 主行站点名（与域名相同时**只写一次**）+ 次行域名 + 备注文字按钮 |
  * | 状态 | 96 | 状态胶囊（`unknown` 一律「无法判断」，绝不写「已失效」） |
- * | 上次检测 | auto | `时间 · detail`，超长省略 + `title` 全文（不截断字符串） |
+ * | 上次检测 | auto | 时间与可换行的检测原因 |
  * | 操作 | 100 | 只有「检测」；「重新登录」收进 `⋯` |
  *
  * ## 为什么「重新登录」收进 `⋯`
@@ -54,7 +54,7 @@ interface ActionsProps {
   moreLabel: string;
   /** 这一行正在跑动作（按钮进 loading，避免"点了没反应"）。 */
   loading: boolean;
-  /** 没有探测地址：整组置灰（不是只置灰其中一颗）。 */
+  /** 当前不可检测或重登时整组置灰。 */
   disabled: boolean;
   /** 置灰原因：挂在整组的 `title` 上，鼠标停在任意一处都能看到"先去哪儿"。 */
   disabledHint?: string;
@@ -90,7 +90,7 @@ export function LoginStatusActions({
         <Button
           size="small"
           loading={loading}
-          disabled={disabled}
+          disabled={disabled || undefined}
           aria-label={checkLabel}
           onClick={onCheck}
         >
@@ -101,9 +101,15 @@ export function LoginStatusActions({
             menu={{ items: buildMenu(more) }}
             trigger={["click"]}
             placement="bottomRight"
-            disabled={disabled}
+            disabled={disabled || undefined}
           >
-            <Button type="text" size="small" aria-label={moreLabel} icon={<MoreOutlined />} />
+            <Button
+              type="text"
+              size="small"
+              aria-label={moreLabel}
+              icon={<MoreOutlined />}
+              disabled={disabled || undefined}
+            />
           </Dropdown>
         ) : null}
       </Space>
@@ -115,6 +121,7 @@ interface Props {
   sites: LoginStatusSite[];
   /** 正在跑的单个动作：`site:<host>`（与抽屉里其它动作共用一个 busyKey）。 */
   busyKey: string | null;
+  actionsBusy: boolean;
   onCheck: (host: string) => void;
   onRelogin: (site: LoginStatusSite) => void;
   /** 备注保存成功后的就地刷新（按 host 双处同步由调用方负责）。 */
@@ -147,16 +154,10 @@ function siteNameCell(site: LoginStatusSite, onAccountSaved: Props["onAccountSav
   );
 }
 
-/** 「上次检测」文案：`时间 · 原因`。没有检测过时只写「还没检测过」。 */
-function checkedText(site: LoginStatusSite): string {
-  if (!site.checked_at) return t("applyUi.loginStatus.never");
-  const time = isoTimeText(site.checked_at);
-  return site.detail ? `${time} · ${site.detail}` : time;
-}
-
 export default function LoginStatusSiteTable({
   sites,
   busyKey,
+  actionsBusy,
   onCheck,
   onRelogin,
   onAccountSaved,
@@ -184,16 +185,14 @@ export default function LoginStatusSiteTable({
       title: t("applyUi.loginStatus.column.checked"),
       key: "checked",
       // 自适应：站点名与状态都是定宽，剩下的宽度给这句最长的文字。
-      render: (_, site) => {
-        const text = checkedText(site);
-        return (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            <span style={{ ...ELLIPSIS, display: "block" }} title={text}>
-              {text}
-            </span>
-          </Typography.Text>
-        );
-      },
+      render: (_, site) => (
+        <Typography.Text type="secondary" style={{ fontSize: 12, overflowWrap: "anywhere" }}>
+          <span style={{ display: "block" }}>
+            {site.checked_at ? isoTimeText(site.checked_at) : t("applyUi.loginStatus.never")}
+          </span>
+          {site.checked_at && site.detail ? <span>{site.detail}</span> : null}
+        </Typography.Text>
+      ),
     },
     {
       title: t("applyUi.loginStatus.column.action"),
@@ -205,13 +204,13 @@ export default function LoginStatusSiteTable({
           checkLabel={t("applyUi.loginStatus.site.check")}
           moreLabel={t("applyUi.loginStatus.site.more")}
           loading={busyKey === `site:${site.host}`}
-          disabled={!site.probe_url}
+          disabled={actionsBusy || !site.probe_url}
           onCheck={() => onCheck(site.host)}
           more={[
             {
               key: "relogin",
               label: t("applyUi.loginStatus.site.relogin"),
-              disabled: !site.probe_url,
+              disabled: actionsBusy || !site.probe_url,
               onClick: () => onRelogin(site),
             },
           ]}

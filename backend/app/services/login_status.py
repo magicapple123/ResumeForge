@@ -63,6 +63,7 @@ from urllib.parse import urlsplit
 from sqlalchemy.orm import Session
 
 from .login_page import looks_like_login_page
+from .login_status_probe import open_apply_target, read_probe_state
 
 # KV 原语与账号备注的存取都在 `login_status_store`（拆开的理由是行数预算）。
 # 名字保留 `_read_setting` / `_write_setting` / `_now`：`login_status_sites` 与既有测试
@@ -374,6 +375,11 @@ def reset_cooldowns() -> None:
         _cooldowns.clear()
 
 
+def allow_recheck(source: str) -> None:
+    with _cooldown_lock:
+        _cooldowns.pop(source, None)
+
+
 def _has_login_cta(text: str) -> bool:
     """页面上是否有一个**独立的**「登录」入口（按钮 / 链接，整行只有它）。
 
@@ -418,25 +424,29 @@ def _judge(
     return "unknown", UNKNOWN_NO_MARKER_DETAIL
 
 
+def judge_probe_state(state: dict[str, Any]) -> tuple[LoginStatusValue, str]:
+    return _judge(
+        str(state.get("text") or ""),
+        href=str(state.get("href") or ""),
+        has_password=bool(state.get("hasPassword")),
+    )
+
+
 def _probe_browser(db: Session, source: str, url: str) -> tuple[LoginStatusValue, str]:
     if not url:
         return "unknown", "没有可用的探测地址"
+    if source == "webform_browser":
+        from .login_status_sites import _probe_webform_site
+
+        return _probe_webform_site(db, url)
     try:
-        if source == "webform_browser":
-            from .webform import browser as webform_browser
-
-            manager = webform_browser.get_browser_manager(db)
-        else:
-            from .apply import get_browser_manager
-
-            manager = get_browser_manager(db)
-        manager.start(url)
-        client = manager.client()
-        client.navigate(url)
-        text = client.evaluate("(document.body && document.body.innerText) || ''")
+        with open_apply_target(db, url) as client:
+            state = read_probe_state(
+                client, url, has_evidence=lambda state: judge_probe_state(state)[0] != "unknown"
+            )
     except Exception as error:  # noqa: BLE001 - 起不来就是"无法判断"，不是"已失效"
         return "unknown", f"浏览器没能打开探测页（{type(error).__name__}）"
-    return _judge(str(text or ""))
+    return ("unknown", state) if isinstance(state, str) else judge_probe_state(state)
 
 
 def check(db: Session, source: str) -> dict[str, Any]:
