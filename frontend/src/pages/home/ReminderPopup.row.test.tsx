@@ -177,15 +177,23 @@ describe("ReminderPopup 的行内动作收敛", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: t("common.rowActions.more") }));
 
-    // 预设来自共用菜单：这里断言三个预设 + 自定义入口都在，而不是只断言"有个下拉"。
     expect(
-      await screen.findByRole("menuitem", { name: t("reminder.snooze.oneHour") }),
+      await screen.findByRole("menuitem", { name: t("reminder.snooze.fifteenMinutes") }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("menuitem", { name: t("reminder.snooze.tonight") }),
+      screen.getByRole("menuitem", { name: t("reminder.snooze.oneHour") }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("menuitem", { name: t("reminder.snooze.tomorrowMorning") }),
+      screen.getByRole("menuitem", {
+        name: new RegExp(
+          `${t("reminder.snooze.thisMorning")}|${t("reminder.snooze.tomorrowMorning")}`,
+        ),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", {
+        name: new RegExp(`${t("reminder.snooze.tonight")}|${t("reminder.snooze.tomorrowEvening")}`),
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: t("reminder.snooze.custom") })).toBeInTheDocument();
     // 忽略也在这份菜单里（通过 extraItems 追加，没有第二个下拉）。

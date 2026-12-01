@@ -104,9 +104,12 @@ const reminder = {
 
   /** 稍后提醒（CR-28）：预设按本机时区在后端解析，前端只发预设名。 */
   "reminder.snooze.action": "稍后",
+  "reminder.snooze.fifteenMinutes": "15 分钟后",
   "reminder.snooze.oneHour": "1 小时后",
+  "reminder.snooze.thisMorning": "今早 09:00",
+  "reminder.snooze.tomorrowMorning": "明早 09:00",
   "reminder.snooze.tonight": "今晚 20:00",
-  "reminder.snooze.tomorrowMorning": "明早 9:00",
+  "reminder.snooze.tomorrowEvening": "明晚 20:00",
   "reminder.snooze.custom": "自定义时间…",
   "reminder.snooze.customTitle": "稍后提醒到",
   "reminder.snooze.toast": "已推迟到 {time}",
