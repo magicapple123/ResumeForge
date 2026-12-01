@@ -31,7 +31,7 @@ pypdfium2==5.14.0
 # so it cannot say where a line sits or how big it is. PyMuPDF/iText are AGPL and therefore
 # not usable (see the license rule in AGENTS.md). Its cryptography dependency (Apache-2.0)
 # only unlocks encrypted PDFs, which we reject anyway, and ships as a wheel - no compiler.
-pdfminer.six==20251230
+pdfminer.six==20260107
 # Server-side PDF export: fpdf2 embeds a system CJK font so the resume PDF can be
 # downloaded directly. fonttools is its font-parsing backend; pinning it keeps
 # the first-run install reproducible. 4.66+ requires Python >=3.11, which is
