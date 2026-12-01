@@ -141,7 +141,7 @@ export default function ConversationSidebarRow({
     <ListyItem
       className={`assistant-conversation-row${conversation.id === activeId ? " is-active" : ""}${
         streaming ? " is-running" : ""
-      }`}
+      }${selecting ? " is-selecting" : ""}`}
       actions={
         editing
           ? []

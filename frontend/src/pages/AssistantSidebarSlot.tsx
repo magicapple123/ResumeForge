@@ -189,8 +189,12 @@ export default function AssistantSidebarSlot({
             ref={gripRef}
             className="assistant-sidebar-grip"
             role="separator"
+            tabIndex={0}
             aria-orientation="vertical"
             aria-label={t("assistantUi.sidebar.resizeAria")}
+            aria-valuemin={SIDEBAR_MIN_WIDTH}
+            aria-valuemax={SIDEBAR_MAX_WIDTH}
+            aria-valuenow={sidebarWidth}
             onMouseDown={startResize}
             onDoubleClick={() => persistSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
             onKeyDown={onGripKeyDown}
