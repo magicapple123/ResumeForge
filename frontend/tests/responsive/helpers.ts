@@ -106,6 +106,10 @@ export async function collectMetrics(
       // 刻意的单行省略（`ellipsis + nowrap`）不是"内容被裁"：列表标题、卡片标题都是这种形态。
       if (style.textOverflow === "ellipsis" && style.whiteSpace === "nowrap") continue;
       if (node.closest('[aria-hidden="true"]')) continue;
+      // 视觉隐藏、只给读屏软件看的文案（`.rf-sr-only`：1px + overflow hidden）是刻意
+      // 裁掉的，读者本来就不是眼睛。不跳过它，页面还在加载时残留的一句 aria-live 状态
+      // 就会让 2048×1280 的 /assistant 偶发变红（2026-12-02 实测，同一提交重跑即绿）。
+      if (node.closest(".rf-sr-only")) continue;
       if (hasScrollableAncestor(node)) continue;
       if (!node.textContent?.trim()) continue;
       // 表单控件不算：`<input>` 的 scrollWidth 永远 ≥ clientWidth（文本在框内滚动），
