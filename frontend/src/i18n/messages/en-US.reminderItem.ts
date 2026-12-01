@@ -19,7 +19,7 @@ const reminderItem = {
   "reminderItem.tag.overdue": "{days}d overdue",
   /* #19: consequences of the three actions, matching the backend semantics. */
   "reminderItem.hint.snooze":
-    "Postpone this occurrence: 1 hour, tonight 20:00, tomorrow 9:00, or a custom time. It does not mark the reminder done and does not cancel the plan.",
+    "Postpone this occurrence. The reminder stays open and the plan continues.",
   "reminderItem.hint.skip":
     "Skip this occurrence only; it is not counted as done. Recurring reminders still run their next occurrence; one-off reminders are archived and can be restored.",
   "reminderItem.hint.done":

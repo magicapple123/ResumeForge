@@ -103,9 +103,12 @@ const reminder = {
 
   /** Snooze: presets are resolved in the user's local time zone by the backend. */
   "reminder.snooze.action": "Snooze",
+  "reminder.snooze.fifteenMinutes": "In 15 minutes",
   "reminder.snooze.oneHour": "In 1 hour",
+  "reminder.snooze.thisMorning": "Today at 09:00",
+  "reminder.snooze.tomorrowMorning": "Tomorrow at 09:00",
   "reminder.snooze.tonight": "Tonight at 20:00",
-  "reminder.snooze.tomorrowMorning": "Tomorrow at 9:00",
+  "reminder.snooze.tomorrowEvening": "Tomorrow at 20:00",
   "reminder.snooze.custom": "Custom time…",
   "reminder.snooze.customTitle": "Snooze until",
   "reminder.snooze.toast": "Snoozed until {time}",

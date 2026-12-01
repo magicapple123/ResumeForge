@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-/**
- * 「稍后」动作的共用入口（CR-28）：1 小时 / 今晚 20:00 / 明早 9:00 / 自定义时刻。
- *
- * 三处提醒界面（求职进度列表行、首页启动弹窗、助手任务卡）共用这份菜单，避免同一个
- * 动作在三处各写一套预设、彼此漂移。预设只发名字（`one_hour` / `tonight` /
- * `tomorrow_morning`），绝对时刻按**用户本机时区**在后端解析——前端不自己算 20:00。
- *
- * `onSnooze` 由宿主提供（它才知道是列表行还是弹窗、成功后要不要刷新），本组件只负责
- * 收起菜单、收自定义时刻、把 promise 的失败交给宿主提示。
- */
+/** Shared reminder menu. Calendar shortcuts save the same local time their labels describe. */
 import { ClockCircleOutlined, EllipsisOutlined } from "@ant-design/icons";
 import { Button, DatePicker, Dropdown, Modal, Space, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import type { ReminderSnoozePayload, ReminderSnoozePreset } from "../../types";
+import type { ReminderSnoozePayload } from "../../types";
 
 /**
  * 追加到同一份菜单尾部的动作项（T25 / R24）。
@@ -26,7 +17,7 @@ import type { ReminderSnoozePayload, ReminderSnoozePreset } from "../../types";
  * 再抄一遍预设——预设只有本组件一份。
  */
 export interface ReminderSnoozeExtraItem {
-  /** 菜单项 key；不许与 `one_hour` / `tonight` / `tomorrow_morning` / `custom` 重名。 */
+  /** Menu item key, distinct from the shortcut keys and "custom". */
   key: string;
   label: string;
   onSelect: () => void;
@@ -53,7 +44,21 @@ interface Props {
 
 /** 自定义时刻的默认值：1 小时后（与预设"1 小时后"同一落点，用户只需微调）。 */
 function defaultCustomAt(): Dayjs {
-  return dayjs().add(1, "hour").second(0);
+  return dayjs().add(1, "hour").startOf("minute");
+}
+
+const MINUTE_MS = 60_000;
+
+function nextDailyTime(now: number, hour: number) {
+  const target = new Date(now);
+  const tomorrow = target.getHours() >= hour;
+  if (tomorrow) target.setDate(target.getDate() + 1);
+  target.setHours(hour, 0, 0, 0);
+  return { target, tomorrow };
+}
+
+function delayedTime(minutes: number) {
+  return new Date(Date.now() + minutes * MINUTE_MS).toISOString();
 }
 
 export default function ReminderSnoozeMenu({
@@ -69,8 +74,28 @@ export default function ReminderSnoozeMenu({
   useLocale();
   const [customOpen, setCustomOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuTime, setMenuTime] = useState(() => Date.now());
   const [customAt, setCustomAt] = useState<Dayjs | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    let timer: number;
+    const refreshClock = () => {
+      const now = Date.now();
+      setMenuTime(now);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refreshClock, MINUTE_MS - (now % MINUTE_MS));
+    };
+    timer = window.setTimeout(refreshClock, MINUTE_MS - (Date.now() % MINUTE_MS));
+    window.addEventListener("focus", refreshClock);
+    document.addEventListener("visibilitychange", refreshClock);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", refreshClock);
+      document.removeEventListener("visibilitychange", refreshClock);
+    };
+  }, [menuOpen]);
 
   const run = async (payload: ReminderSnoozePayload) => {
     if (submitting) return;
@@ -82,14 +107,31 @@ export default function ReminderSnoozeMenu({
     }
   };
 
-  const presets: { key: ReminderSnoozePreset; label: string }[] = [
-    { key: "one_hour", label: t("reminder.snooze.oneHour") },
-    { key: "tonight", label: t("reminder.snooze.tonight") },
-    { key: "tomorrow_morning", label: t("reminder.snooze.tomorrowMorning") },
+  const morning = nextDailyTime(menuTime, 9);
+  const evening = nextDailyTime(menuTime, 20);
+  const shortcuts = [
+    {
+      key: "fifteen_minutes",
+      label: t("reminder.snooze.fifteenMinutes"),
+      until: () => delayedTime(15),
+    },
+    { key: "one_hour", label: t("reminder.snooze.oneHour"), until: () => delayedTime(60) },
+    {
+      key: "morning",
+      label: t(
+        morning.tomorrow ? "reminder.snooze.tomorrowMorning" : "reminder.snooze.thisMorning",
+      ),
+      until: () => morning.target.toISOString(),
+    },
+    {
+      key: "evening",
+      label: t(evening.tomorrow ? "reminder.snooze.tomorrowEvening" : "reminder.snooze.tonight"),
+      until: () => evening.target.toISOString(),
+    },
   ];
 
   const items: MenuProps["items"] = [
-    ...presets.map((preset) => ({ key: preset.key, label: preset.label })),
+    ...shortcuts.map(({ key, label }) => ({ key, label })),
     { type: "divider" as const },
     { key: "custom", label: t("reminder.snooze.custom") },
     // 追加动作与预设之间也有一条分隔线：一面是"推迟到什么时候"，一面是"不推迟了"。
@@ -102,6 +144,7 @@ export default function ReminderSnoozeMenu({
   ];
 
   const onClick: MenuProps["onClick"] = ({ key }) => {
+    setMenuOpen(false);
     // 追加动作先行：它们不属于预设，直接交给宿主执行。
     const extra = extraItems.find((item) => item.key === key);
     if (extra) {
@@ -113,7 +156,8 @@ export default function ReminderSnoozeMenu({
       setCustomOpen(true);
       return;
     }
-    void run({ preset: key as ReminderSnoozePreset });
+    const shortcut = shortcuts.find((item) => item.key === key);
+    if (shortcut) void run({ until: shortcut.until() });
   };
 
   const confirmCustom = async () => {
@@ -133,9 +177,12 @@ export default function ReminderSnoozeMenu({
       <Dropdown
         menu={{ items, onClick }}
         trigger={["click"]}
-        disabled={disabled}
+        disabled={disabled || undefined}
         open={menuOpen}
-        onOpenChange={setMenuOpen}
+        onOpenChange={(open) => {
+          if (open) setMenuTime(Date.now());
+          setMenuOpen(open);
+        }}
       >
         <Tooltip
           title={tooltip}
@@ -160,9 +207,12 @@ export default function ReminderSnoozeMenu({
         title={t("reminder.snooze.customTitle")}
         onCancel={() => setCustomOpen(false)}
         onOk={() => void confirmCustom()}
-        okText={t("common.action.confirm")}
+        okText={t("common.action.save")}
         cancelText={t("common.action.cancel")}
         confirmLoading={submitting}
+        mask={{ closable: false }}
+        keyboard={!submitting}
+        closable={!submitting}
         destroyOnHidden
       >
         <Space orientation="vertical" style={{ width: "100%" }}>

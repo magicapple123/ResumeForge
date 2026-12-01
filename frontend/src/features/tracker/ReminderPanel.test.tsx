@@ -320,16 +320,20 @@ describe("ReminderPanel", () => {
   });
   // ===== CR-28：重复规则与稍后提醒 =====
 
-  it("「稍后」菜单的三个预设都走同一个接口，1 小时发 preset=one_hour", async () => {
+  it("「稍后」菜单将 1 小时后的绝对时刻提交给提醒接口", async () => {
     renderPanel();
     await screen.findByText(ITEM_TITLE);
 
     fireEvent.click(screen.getByRole("button", { name: t("reminder.snooze.action") }));
-    fireEvent.click(await screen.findByText(t("reminder.snooze.oneHour")));
+    const oneHour = await screen.findByText(t("reminder.snooze.oneHour"));
+    const beforeClick = Date.now();
+    fireEvent.click(oneHour);
+    const afterClick = Date.now();
 
-    await waitFor(() =>
-      expect(apiMocks.snoozeReminder).toHaveBeenCalledWith(1, { preset: "one_hour" }),
-    );
+    expect(apiMocks.snoozeReminder).toHaveBeenCalledWith(1, { until: expect.any(String) });
+    const until = Date.parse(apiMocks.snoozeReminder.mock.calls[0][1].until);
+    expect(until).toBeGreaterThanOrEqual(beforeClick + 3_600_000);
+    expect(until).toBeLessThanOrEqual(afterClick + 3_600_000);
   });
 
   it("重复提醒标完成后提示下一次的时间（回显 status=active + 新 remind_at）", async () => {
