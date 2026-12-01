@@ -11,7 +11,7 @@
  * 3. **分页**：只有超过一页才出现分页器，否则每几份简历就多一行控件。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExternalResumeItem } from "../../api/externalResumes";
@@ -237,7 +237,7 @@ describe("ExternalResumeFileTable · 分页（R9）", () => {
     const { container } = renderTable(table({ total: 120, onPageChange }));
 
     expect(container.querySelector(".ant-pagination")).not.toBeNull();
-    fireEvent.click(screen.getByTitle("2"));
+    fireEvent.click(within(screen.getByTitle("2")).getByText("2"));
 
     // antd 的 `onChange` 带两个参数（页码 + 每页条数），面板只关心第一个。
     expect(onPageChange.mock.calls[0][0]).toBe(2);

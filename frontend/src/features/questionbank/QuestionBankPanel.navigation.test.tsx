@@ -7,7 +7,7 @@
  */
 import { App as AntdApp } from "antd";
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { QuestionBankRecord } from "../../types";
 import { QUESTION_BANK_TYPES } from "../../types";
@@ -71,7 +71,7 @@ it("detail hides the mounted list and returns to its page, selection and scroll"
   await screen.findByText("History 1");
   expect(document.querySelector(".ant-collapse")).toBeNull();
   expect(screen.queryByText("Question 1")).toBeNull();
-  fireEvent.click(screen.getByTitle("2"));
+  fireEvent.click(within(screen.getByTitle("2")).getByText("2"));
   const title = await screen.findByText("History 11");
   fireEvent.contextMenu(title);
   fireEvent.click(await screen.findByText(t("common.action.batchSelect")));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 内推管理面板：列表 + 转化率卡 + 删除（软删）+ 状态分色 + 图片备注上传。 */
 import { App as AntApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ReferralPanel from "./ReferralPanel";
 import { REFERRAL_STATUS_COLORS } from "../../types";
@@ -252,7 +252,7 @@ describe("ReferralPanel", () => {
       10,
     );
 
-    fireEvent.click(screen.getByTitle("2"));
+    fireEvent.click(within(screen.getByTitle("2")).getByText("2"));
     await waitFor(() => {
       expect(apiMocks.listReferralsPage).toHaveBeenLastCalledWith(
         { status: undefined, keyword: "" },

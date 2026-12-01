@@ -5,7 +5,7 @@
  */
 import { App as AntApp } from "antd";
 import dayjs from "dayjs";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { REMINDER_KIND_LABEL_KEYS, REMINDER_STATUS_LABEL_KEYS } from "../../i18n/enum/reminder";
@@ -310,7 +310,8 @@ describe("ReminderPanel", () => {
 
     // 翻到第 2 页，再应用「已逾期」筛选：页码必须回到 1（否则逾期项在第 1 页看不到）。
     await screen.findByText(OVERDUE_TITLE);
-    fireEvent.click(screen.getByTitle("2"));
+    fireEvent.click(within(screen.getByTitle("2")).getByText("2"));
+    expect(screen.getByTitle("2")).toHaveClass("ant-pagination-item-active");
     fireEvent.mouseDown(screen.getByLabelText(t("reminder.filter.range.placeholder")));
     fireEvent.click(await screen.findByTitle(t("reminder.filter.range.overdue")));
 

@@ -7,7 +7,7 @@
  */
 
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CandidateJobDetail, Job, JobList } from "../types";
@@ -261,7 +261,7 @@ describe("从备选岗位导入", () => {
     // 翻页：中途不点任何条目的勾选框，选择集应当原样保留。
     const pageTwoButton = document.querySelector(".ant-pagination-item-2");
     expect(pageTwoButton).not.toBeNull();
-    fireEvent.click(pageTwoButton as HTMLElement);
+    fireEvent.click(within(pageTwoButton as HTMLElement).getByText("2"));
     expect(await screen.findByText("候选-13")).toBeInTheDocument();
     expect(candidateMocks.listCandidateJobsPage).toHaveBeenLastCalledWith({}, 2, 12);
 

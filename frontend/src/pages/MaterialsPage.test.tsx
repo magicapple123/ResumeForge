@@ -6,7 +6,7 @@
  * 所以"点得开"这件事必须有测试守着——它是这一页唯一的阅读入口。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Material } from "../types";
 import { t } from "../i18n";
@@ -204,7 +204,7 @@ describe("MaterialsPage", () => {
     expect(await screen.findByText("资料-1")).toBeInTheDocument();
     expect(screen.queryByText("护士执业资格证")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
 
     await waitFor(() => {
       expect(apiMocks.listMaterialsPage).toHaveBeenLastCalledWith(
@@ -236,7 +236,7 @@ describe("MaterialsPage", () => {
     renderPage();
 
     expect(await screen.findByText("资料-1")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
     await screen.findByText("护士执业资格证");
 
     const searchInput = screen.getByPlaceholderText("搜索标题、正文、备注或附件内容");

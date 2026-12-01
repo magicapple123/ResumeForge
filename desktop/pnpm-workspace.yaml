@@ -25,6 +25,10 @@ overrides:
   # 一起升才会真的破）。
   minimatch@9: 11.0.8
   minimatch@10: 11.0.8
+  # GHSA-3xgq-45jj-v275：Windows 下拼接 .bat/.cmd 参数时未加引号导致命令注入。
+  # 7.1.0 与 7.0.6 的依赖和 engines 完全一致，是纯补丁升级；由 electron-builder
+  # 工具链（builder-util / @malept/cross-spawn-promise）引入，按 override 钉死。
+  cross-spawn: 7.1.0
 
 allowBuilds:
   # electron-builder-squirrel-windows → electron-winstaller 的 install 脚本
