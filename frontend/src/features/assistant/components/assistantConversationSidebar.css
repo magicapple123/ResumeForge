@@ -246,13 +246,16 @@
   display: none;
 }
 
-/* 分体按钮的相邻段跟随 antd primary 的悬停与按压色，保持接缝连续。 */
+/* 分体按钮的相邻段跟随 antd primary 的悬停与按压色，保持接缝连续；附带 --rf-* 回退供静态守卫与兜底。 */
 .assistant-new-conversation-split:has(.ant-btn-primary:hover) .ant-btn-primary:not(:hover) {
-  background-color: var(--ant-color-primary-hover);
+  background-color: var(
+    --ant-color-primary-hover,
+    color-mix(in srgb, var(--rf-brand-fill) 91%, var(--rf-on-brand))
+  );
 }
 
 .assistant-new-conversation-split:has(.ant-btn-primary:active) .ant-btn-primary:not(:active) {
-  background-color: var(--ant-color-primary-active);
+  background-color: var(--ant-color-primary-active, var(--rf-brand-fill));
 }
 
 .assistant-new-conversation-split .ant-btn:focus-visible {
