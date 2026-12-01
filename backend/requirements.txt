@@ -30,13 +30,10 @@ pypdfium2==5.14.0
 # only maintained pure-Python PDF layout analyser: pypdf extracts text without coordinates,
 # so it cannot say where a line sits or how big it is. PyMuPDF/iText are AGPL and therefore
 # not usable (see the license rule in AGENTS.md). Its cryptography dependency (Apache-2.0)
-# only unlocks encrypted PDFs, which we reject anyway.
+# only unlocks encrypted PDFs, which we reject anyway. cryptography ships a wheel for
+# Windows, Linux and Apple silicon, but not for Intel macOS since 50.x - see the known
+# limitation in CHANGELOG.md (2.4.0 ships no Intel macOS build).
 pdfminer.six==20260107
-# cryptography 必须钉在 46.x：50.0.2 在 PyPI 上的 macOS wheel 只剩 arm64，Intel Mac 会
-# 退化成源码构建、要求 Rust 工具链，桌面版首次运行装依赖直接失败（2026-12-02 实测：
-# 2.4.0 的 x64 dmg 卡在 "Cargo, the Rust package manager, is not installed"）。
-# 46.0.3 仍提供 macosx_10_9_universal2 wheel，且满足 pdfminer.six 的 cryptography>=36。
-cryptography==46.0.3
 # Server-side PDF export: fpdf2 embeds a system CJK font so the resume PDF can be
 # downloaded directly. fonttools is its font-parsing backend; pinning it keeps
 # the first-run install reproducible. 4.66+ requires Python >=3.11, which is
