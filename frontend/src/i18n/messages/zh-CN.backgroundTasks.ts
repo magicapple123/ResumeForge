@@ -8,6 +8,7 @@ const backgroundTasks = {
   "backgroundTasks.aria.viewTasks": "查看后台任务",
   "backgroundTasks.popover.title": "正在进行的任务",
   "backgroundTasks.status.preparing": "正在准备…",
+  "backgroundTasks.progress.title": "任务进度",
   "backgroundTasks.status.unknown": "任务状态未知",
   "backgroundTasks.progress.received": "已接收 {count} 字",
   "backgroundTasks.progress.processed": "已处理 {done}/{total} 个岗位",

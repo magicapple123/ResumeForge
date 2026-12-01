@@ -12,7 +12,7 @@
 import { MoreOutlined } from "@ant-design/icons";
 import { Button, Dropdown, Space, Tooltip } from "antd";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
-import { cloneElement, isValidElement } from "react";
+import { cloneElement, isValidElement, useEffect, useEffectEvent } from "react";
 import { useRowActionMenu, type RowActionItem, type RowMenuItem } from "./rowActionMenu";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
@@ -114,6 +114,14 @@ export function RowContextMenu({
 }: RowContextMenuProps) {
   const buildMenu = useRowActionMenu();
   const menu = useDropdownContextMenu();
+  const open = menu.open && !disabled && items.length > 0;
+  const notifyOpenChange = useEffectEvent((next: boolean) => onOpenChange?.(next));
+  useEffect(() => {
+    if (!open) return;
+    notifyOpenChange(true);
+    return () => notifyOpenChange(false);
+  }, [open]);
+
   if (disabled || items.length === 0) return <>{children}</>;
 
   const trigger = isHostElement(children) ? (
@@ -136,10 +144,6 @@ export function RowContextMenu({
   return (
     <Dropdown
       {...menu.dropdownProps}
-      onOpenChange={(open) => {
-        menu.dropdownProps.onOpenChange(open);
-        onOpenChange?.(open);
-      }}
       classNames={{
         root: menuClassName ? `rf-row-context-menu ${menuClassName}` : "rf-row-context-menu",
       }}

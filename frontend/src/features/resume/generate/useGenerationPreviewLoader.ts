@@ -6,9 +6,11 @@ import { getResume, renderResume } from "../../../api/resumes";
 import { t } from "../../../i18n";
 import type { ResumeDetail, ResumeLayout } from "../../../types";
 import type { GenerateResult } from "./GenerationPreviewStage";
+import { layoutFromDetail } from "../document/resumeDocumentHost";
 
 interface Args {
   layoutRef: RefObject<ResumeLayout>;
+  setRestoredLayout?: (layout: ResumeLayout) => void;
   setResult: (result: GenerateResult | null) => void;
   setPreviewHtml: (html: string) => void;
   setStage: (stage: "preview" | "error") => void;
@@ -17,6 +19,7 @@ interface Args {
 
 export function useGenerationPreviewLoader({
   layoutRef,
+  setRestoredLayout,
   setResult,
   setPreviewHtml,
   setStage,
@@ -26,7 +29,9 @@ export function useGenerationPreviewLoader({
     async (resumeId: number) => {
       try {
         const detail: ResumeDetail = await getResume(resumeId);
-        const html = await renderResume(detail.content, layoutRef.current);
+        const layout = setRestoredLayout ? layoutFromDetail(detail) : layoutRef.current;
+        const html = await renderResume(detail.content, layout);
+        setRestoredLayout?.(layout);
         setResult({ detail });
         setPreviewHtml(html);
         setStage("preview");
@@ -35,6 +40,6 @@ export function useGenerationPreviewLoader({
         setErrorMsg(err instanceof Error ? err.message : t("generate.loadResultFailed"));
       }
     },
-    [layoutRef, setErrorMsg, setPreviewHtml, setResult, setStage],
+    [layoutRef, setErrorMsg, setPreviewHtml, setRestoredLayout, setResult, setStage],
   );
 }

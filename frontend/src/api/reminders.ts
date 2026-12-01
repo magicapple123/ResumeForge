@@ -33,8 +33,7 @@ export function updateReminder(id: number, payload: Partial<ReminderPayload>): P
 /**
  * 稍后提醒（CR-28）：只推移"这一次"的到期时刻，不新建提醒。
  *
- * 预设按**本机时区**解释（今晚 20:00 / 明早 9:00 说的是用户自己的钟点），所以在后端算，
- * 前端不自己换算——两端口径只留一份。
+ * 当前菜单提交其显示的绝对时刻 `until`；服务端保留对旧客户端 `preset` 的支持。
  */
 export function snoozeReminder(id: number, payload: ReminderSnoozePayload): Promise<Reminder> {
   return request(`/reminders/${id}/snooze`, { method: "POST", body: JSON.stringify(payload) });

@@ -150,6 +150,7 @@ function applyUpdate(key: string, latest: BackgroundTaskUpdate): void {
   if (!existing) return;
   const next: BackgroundTask = {
     ...existing,
+    jobId: latest.jobId ?? existing.jobId,
     status: latest.status,
     message: latest.message,
     progressPercent: latest.progressPercent,

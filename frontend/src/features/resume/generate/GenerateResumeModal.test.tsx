@@ -328,6 +328,19 @@ describe("GenerateResumeModal 生成进度条", () => {
 });
 
 describe("GenerateResumeModal 后台生成任务", () => {
+  it("reopens the original generation when the task has already completed", async () => {
+    apiMocks.getResumeGenerateTask.mockResolvedValue(
+      makeTask({ id: 23, status: "completed", resume_id: 7 }),
+    );
+    apiMocks.getResume.mockResolvedValue(RESUME_DETAIL);
+    apiMocks.renderResume.mockResolvedValue("<div>Resumed preview</div>");
+    renderModal({ reopenTaskId: 23 });
+
+    await waitFor(() => expect(apiMocks.getResume).toHaveBeenCalledWith(7));
+    expect(apiMocks.getResumeGenerateTask).toHaveBeenCalledWith(23);
+    expect(apiMocks.startResumeGeneration).not.toHaveBeenCalled();
+  });
+
   it("completes and opens the preview after polling a completed task", async () => {
     // 首次轮询返回 running、之后才 completed：忠实于"任务跑了一段时间后完成"的
     // 真实时序。watchResumeTask 注册时会立刻拉一次（刚启动不该等下一个间隔），

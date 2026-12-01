@@ -243,6 +243,31 @@ describe("tool card details", () => {
     expect(paragraphs).toEqual(["First paragraph", "Second paragraph"]);
   });
 
+  it.each(["Reasoning first line", "Reasoning first line\n\nReasoning second paragraph"])(
+    "shows the first line only once while expanding and collapsing reasoning: %s",
+    (reasoning) => {
+      render(
+        <AntdApp>
+          <MessageProcess calls={[call()]} reasoning={reasoning} active />
+        </AntdApp>,
+      );
+      fireEvent.click(screen.getByTestId("message-process-toggle"));
+      const toggle = screen.getByTestId("message-process-reasoning");
+      expect(toggle).toHaveTextContent("Reasoning first line");
+      fireEvent.click(toggle);
+      expect(toggle).not.toHaveTextContent("Reasoning first line");
+      expect(screen.getAllByText("Reasoning first line")).toHaveLength(1);
+      if (reasoning.includes("\n")) {
+        expect(screen.getByText("Reasoning second paragraph")).toBeVisible();
+      }
+      fireEvent.click(screen.getByTestId("message-process-step-0"));
+      expect(screen.getByTestId("message-process-step-0")).toHaveAttribute("aria-expanded", "true");
+      fireEvent.click(toggle);
+      expect(toggle).toHaveTextContent("Reasoning first line");
+      expect(screen.getAllByText("Reasoning first line")).toHaveLength(1);
+    },
+  );
+
   it("lazily fetches result_text on first tech-details expand, caches by messageId, renders plain text, and copies", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

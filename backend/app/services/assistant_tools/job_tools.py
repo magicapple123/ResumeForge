@@ -23,6 +23,7 @@ from ...schemas.profile import (
 )
 from .. import trash
 from ..assistant.assistant_skills import read_skill_knowledge
+from ..assistant_resume_photo import resume_content_without_photo
 from ..favorites import update_favorite
 from ..job.job_service import create_job_record, update_job_record
 from ..profile.profile_relevance import build_job_prompt_text
@@ -161,8 +162,7 @@ def _tool_get_resume(db: Session, arguments: dict) -> ToolResult:
     record = trash.get_live(db, ResumeRecord, int(arguments["resume_id"]))
     if record is None:
         raise ValueError(f"简历 {arguments['resume_id']} 不存在")
-    content = dict(record.content or {})
-    content.pop("photo", None)
+    content = resume_content_without_photo(record.content or {})
 
     payload: dict[str, Any] = {
         "id": record.id,

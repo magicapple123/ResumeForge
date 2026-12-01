@@ -82,9 +82,9 @@ function ConversationSidebar({
    * 只按 id 判断会让两份行同时展开菜单（2026-11-30 截图：点一个 ⋯ 弹出两张卡）。 */
   const [actionMenuKey, setActionMenuKey] = useState<string | null>(null);
   // 右键菜单当前开在哪一行；与「⋯」菜单一起用于抑制悬停信息卡（#14）。
-  const [contextMenuId, setContextMenuId] = useState<number | null>(null);
+  const [contextMenuKey, setContextMenuKey] = useState<string | null>(null);
   /** 悬停信息卡在任意行菜单打开时全局抑制，避免菜单与卡片叠在一起。 */
-  const hoverCardSuppressed = actionMenuKey !== null || contextMenuId !== null;
+  const hoverCardSuppressed = actionMenuKey !== null || contextMenuKey !== null;
   /** 侧栏列表滚动容器：维护 data-at-end，滚到底时取消底部渐隐（#8）。 */
   const listRef = useRef<HTMLDivElement | null>(null);
   const [recentExpanded, setRecentExpanded] = useState(loadRecentExpanded);
@@ -100,9 +100,7 @@ function ConversationSidebar({
 
   /**
    * 右键落点在任何地方之前，先把侧栏里已开的菜单全关掉（2026-11-30 用户截图：
-   * 两张行菜单叠在一起）。行的 `onContextMenuCapture` 只覆盖"被点的那一行及其祖先"，
-   * 管不到"另一行还开着"；改到 document 捕获阶段就与落点无关了——先清场，
-   * 再由目标行自己的 Dropdown 重新打开，任何时刻最多一张。
+   * 两张行菜单叠在一起）。在 document 捕获阶段先清场，再由目标行的 Dropdown 打开。
    */
   useEffect(() => {
     const closeMenusBeforeOpen = () => {
@@ -333,16 +331,13 @@ function ConversationSidebar({
     const menuKey = `${surface}:${conversation.id}`;
     const actions = actionsFor(conversation, menuKey);
     return (
-      <div
-        onContextMenuCapture={() => {
-          // 右键与「⋯」是两套菜单：右键时先收起行内菜单，避免两张卡叠在一起（L-11）。
-          setActionMenuKey(null);
-          closeAllDropdownContextMenus();
-        }}
-      >
+      <div>
         <RowContextMenu
           menuClassName="assistant-conversation-context-menu"
-          onOpenChange={(open) => setContextMenuId(open ? conversation.id : null)}
+          onOpenChange={(open) => {
+            if (open) setActionMenuKey(null);
+            setContextMenuKey((current) => (open ? menuKey : current === menuKey ? null : current));
+          }}
           items={batch.selecting ? [] : onBatchDelete ? [batchSelectAction(), ...actions] : actions}
         >
           <ConversationSidebarRow
@@ -355,7 +350,9 @@ function ConversationSidebar({
             menuOpen={actionMenuKey === menuKey}
             onMenuOpenChange={(open) => {
               if (open) closeAllDropdownContextMenus();
-              setActionMenuKey(open ? menuKey : null);
+              setActionMenuKey((current) =>
+                open ? menuKey : current === menuKey ? null : current,
+              );
             }}
             editing={editingRow === menuKey}
             onFinishEditing={(title) => {

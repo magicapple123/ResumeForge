@@ -73,6 +73,9 @@ describe("AssistantSidebarSlot width variable sync (Q1)", () => {
     expect(resizeBox?.style.getPropertyValue("--assistant-sidebar-w")).toBe("280px");
 
     const grip = screen.getByRole("separator", { name: t("assistantUi.sidebar.resizeAria") });
+    expect(grip).toHaveAttribute("tabindex", "0");
+    grip.focus();
+    expect(grip).toHaveFocus();
 
     fireEvent.keyDown(grip, { key: "ArrowRight" });
     expect(resizeBox?.style.width).toBe("296px");

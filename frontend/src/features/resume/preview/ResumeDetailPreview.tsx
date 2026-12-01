@@ -8,7 +8,7 @@
  */
 import type { Props } from "./ResumeDetailPreview.types";
 import { Button, Popover, Space, Tooltip, Typography } from "antd";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { useNavigate } from "react-router-dom";
@@ -92,6 +92,24 @@ export default function ResumeDetailPreview({
   // 预览口径（草稿 / 精确）住在这一层：主预览与「简历制作台」共用它，任何一处切换，
   // 另一处和制作台都会跟着走（2026-10-21 用户要求）。
   const [previewMode, setPreviewMode] = useState<PreviewMode>("draft");
+  const [typographyOpen, setTypographyOpen] = useState(false);
+  const previewRootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!typographyOpen) return;
+    const root = previewRootRef.current;
+    if (!root) return;
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        (target.contains(root) || root.querySelector(".resume-preview-body")?.contains(target))
+      ) {
+        setTypographyOpen(false);
+      }
+    };
+    document.addEventListener("scroll", onScroll, true);
+    return () => document.removeEventListener("scroll", onScroll, true);
+  }, [typographyOpen]);
   /**
    * 画布上报的页数（问题 3）。左栏结构面板的「按当前设置约需 N 页」必须与黄条、画布同源，
    * 而页数的口径从"浏览器测量"换成了"服务端分页报告"——报告只有画布那条链路在取，
@@ -151,7 +169,7 @@ export default function ResumeDetailPreview({
   // 事实来源标注（RF-13）：证据面板用它列出"这条内容从哪来"；预览上的悬停角标随编辑模式一起去掉了（2026-10-21），标注数据本身仍然有效。
   const factAnnotations = useMemo(() => detail.fact_annotations ?? [], [detail.fact_annotations]);
   return (
-    <div className="resume-detail-preview">
+    <div className="resume-detail-preview" ref={previewRootRef}>
       {/* 元信息一行 + 诊断条一行（问题 8）：12 段元信息压成两行，纸面回到首屏。
           内容一块没删——次要项降级成小字，四段诊断进弹层（详见 ResumeDetailHead）。 */}
       <ResumeDetailHead
@@ -211,6 +229,9 @@ export default function ResumeDetailPreview({
                 <Popover
                   trigger="click"
                   placement="bottomRight"
+                  open={typographyOpen}
+                  onOpenChange={setTypographyOpen}
+                  destroyOnHidden
                   content={
                     <div className="resume-more-typography-body">
                       <ResumeMeasureControls

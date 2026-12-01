@@ -159,7 +159,7 @@ const applyUi = {
   // 整改 #16：`probeHint` 与 `siteHint` 合成一句（两句都在说"检测怎么跑"）。
   // 上面两条键保留在语言包里（中英成对，删一条会与 en 侧失配），只是不再渲染。
   "applyUi.loginStatus.probeAndSiteHint":
-    "检测会真的拉起对应浏览器并访问一次站点，所以只在你点的时候才跑；网申浏览器按站点逐项检测，一个站点掉线不影响其它站点。",
+    "检测会打开目标网页，等页面就绪后判断登录状态。网申站点逐项检测。",
   // 站点表格四列（整改 #16）。
   "applyUi.loginStatus.column.site": "站点",
   "applyUi.loginStatus.column.status": "状态",
@@ -180,13 +180,13 @@ const applyUi = {
   "applyUi.loginStatus.cookiePlaceholder": "粘贴门户 Cookie（留空并保存 = 清除）",
   "applyUi.loginStatus.cookieSave": "保存并复检",
   "applyUi.loginStatus.cookieSaved": "Cookie 已保存并复检",
-  "applyUi.loginStatus.opened": "已在浏览器里打开登录页，登录完关掉窗口再点一次检测",
+  "applyUi.loginStatus.opened": "已打开登录页，登录后点检测",
   "applyUi.loginStatus.rateLimited": "刚检测过，{seconds} 秒后可以再检测",
   "applyUi.loginStatus.unknownHint":
     "「无法判断」= 页面上没有账号标记，或该站点没有「登录后才可见」的页面。想确认就点「重新登录」登一次再检测。",
   "applyUi.loginStatus.localOnlyHint": "登录状态只保存在本机；换电脑或重装后需要重新登录。",
   "applyUi.loginStatus.keepSessionNotice":
-    "「保持登录」已生效：会话 Cookie 最长续到 {days} 天。登录状态只在本机，换电脑或重装后仍需重新登录。",
+    "本机会话 Cookie 最长续期 {days} 天，实际登录时长由站点决定。换电脑或重装后需重新登录。",
   // ===== 账号备注（原条目 8 A1）=====
   "applyUi.loginStatus.accountLabel": "账号备注",
   "applyUi.loginStatus.accountLabel.empty": "未填写",
@@ -197,7 +197,7 @@ const applyUi = {
   "applyUi.loginStatus.accountLabel.save": "保存",
   "applyUi.loginStatus.accountLabel.saved": "已保存账号备注",
   "applyUi.loginStatus.accountLabel.hint": "你自己填的备注，不会自动跟随账号变化",
-  "applyUi.loginStatus.checkAllHint": "全部检测是**串行**的：同时拉起两个浏览器会互相抢焦点。",
+  "applyUi.loginStatus.checkAllHint": "全部检测依次检查投递浏览器和列表中的网申站点。",
   "applyUi.loginStatus.progress": "正在检测 {done}/{total}",
   "applyUi.loginStatus.siteHint": "网申浏览器按站点逐项检测：一个站点掉线不影响其它站点。",
   "applyUi.loginStatus.siteTruncated": "还有 {count} 个站点未列出（按最近使用只显示前 12 个）。",

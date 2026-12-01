@@ -89,6 +89,7 @@ function aiStatusToTaskStatus(status: AiTaskStatus): BackgroundTaskStatus {
 /** 简历生成任务 → 统一更新（深链在这里算，组件不要手拼地址）。 */
 export function updateFromResumeTask(task: ResumeGenerateTask): BackgroundTaskUpdate {
   return {
+    jobId: task.job_id,
     status: resumeStatusToTaskStatus(task.status),
     message: task.message,
     // 简历生成的总长未知，没有可信百分比；用已接收字数单独展示。
@@ -140,6 +141,7 @@ export function updateFromAiTask(task: AiTaskSnapshot): BackgroundTaskUpdate {
   const jobId = positiveRef(ref?.job_id);
   const status = aiStatusToTaskStatus(task.status);
   return {
+    jobId,
     status,
     message: task.message,
     progressPercent: status === "completed" ? 100 : Math.max(0, Math.min(100, task.progress)),

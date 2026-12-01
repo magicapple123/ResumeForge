@@ -148,6 +148,29 @@ describe("ConversationSidebar title editor", () => {
   });
 });
 
+describe("ConversationSidebar context menu", () => {
+  it.each(["escape", "outside", "scroll", "keyboard"] as const)(
+    "restores the next hover card after closing by %s",
+    async (path) => {
+      renderSidebar(vi.fn());
+      const opener = screen.getByRole("button", { name: CONVERSATIONS[0].title });
+      const target = screen.getByRole("button", { name: CONVERSATIONS[1].title });
+      if (path === "keyboard") fireEvent.keyDown(opener, { key: "F10", shiftKey: true });
+      else fireEvent.contextMenu(opener);
+      await screen.findByRole("menu");
+      if (path === "outside") fireEvent.pointerDown(document.body);
+      else if (path === "scroll") fireEvent.scroll(document);
+      else fireEvent.keyDown(document, { key: "Escape" });
+      fireEvent.mouseEnter(target.closest(".assistant-conversation-item")!);
+      await waitFor(() => {
+        const card = document.querySelector(".assistant-hovercard-title");
+        expect(card).toHaveTextContent(CONVERSATIONS[1].title);
+        expect(card).toBeVisible();
+      });
+    },
+  );
+});
+
 describe("ConversationSidebar 批量选择", () => {
   /** 加载态不是空态：加载中不出现「暂无对话」（用户截图里空态文案 + 转圈图标同屏）；
       加载完成且确实没有会话时才显示空态。 */
@@ -172,6 +195,18 @@ describe("ConversationSidebar 批量选择", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: title }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /批量选择/ }));
   }
+
+  it("displays selection controls for every row as soon as selection mode starts", async () => {
+    renderSidebar(vi.fn());
+    await enterSelectingViaContextMenu(CONVERSATIONS[0].title);
+    for (const item of CONVERSATIONS) {
+      const row = screen
+        .getByRole("button", { name: item.title })
+        .closest(".assistant-conversation-row");
+      expect(row).toHaveClass("is-selecting");
+      expect(within(row as HTMLElement).getByRole("checkbox")).not.toBeChecked();
+    }
+  });
 
   it("右键菜单进入多选 → 勾 2 项 → 删除所选 → 确认 → 把 id 列表交给父级", async () => {
     const onBatchDelete = vi.fn();

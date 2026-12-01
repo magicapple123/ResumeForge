@@ -35,13 +35,25 @@
   pointer-events: none;
 }
 
-/* 提示行落在卡片底边之外 8px（按钮底 859 / 卡片底 872 / 提示行高 16.8）。
-   `:has()` 只在**真的有提示行时**给卡片多留一条的位置：没有提示行时输入区高度一点不变，
-   有提示行时文字落在卡片内、不压在页面背景上。
-   浏览器不支持 `:has()` 时会退回上面的 12px 内边距——结果是提示行略微溢出卡片，
-   仍然单行、不遮挡发送键，属于可接受的降级。 */
-.assistant-composer:has(.voice-input-hint) {
-  padding-bottom: 26px;
+/* 助手输入区贴在页面底部，提示行改锚在麦克风**上方**：下方没有空间可借用，
+   往上长既有位置折行，也不会压住发送键。宽度按输入区容器宽度（`cqw`）收，
+   卡片高度因此完全不受提示影响（旧实现靠 `:has()` 给卡片加 26px 下内边距）。 */
+.assistant-composer .voice-input-hint {
+  top: auto;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+  max-width: min(340px, 70cqw);
+  padding: 4px 8px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .assistant-composer .voice-input-hint {
+    max-width: 50cqw;
+  }
 }
 
 /* 空闲态是文字型控件（R06-C / Q7）：1px 透明边框占位 + 14px 横向内边距保持 44×40
@@ -132,4 +144,23 @@
 .voice-recording-button--compact,
 .voice-input-button--compact {
   height: 32px;
+}
+
+/* 空闲、加载、录音三种控件占同一个工具栏槽位：宽度固定、底边对齐，
+   切换时右侧按钮不会左右跳动，也不把输入框挤到换行。 */
+.assistant-composer .voice-input {
+  flex: 0 0 92px;
+  align-items: flex-end;
+}
+
+.assistant-composer .voice-input > .voice-input-button,
+.assistant-composer .voice-input > .voice-recording-button {
+  max-width: 100%;
+  height: 32px;
+  padding-inline: 8px;
+}
+
+.assistant-composer .voice-input > .voice-input-button {
+  gap: 4px;
+  font-size: 12px;
 }

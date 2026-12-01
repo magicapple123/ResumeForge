@@ -28,6 +28,7 @@ export interface BackgroundTask {
   kind: BackgroundTaskKind;
   /** 后端任务 id（简历生成任务 id / ai_task.id）。 */
   id: number;
+  jobId?: number | null;
   /** 人话说明这是谁的任务，例如「为「前端开发」生成简历」。 */
   label: string;
   status: BackgroundTaskStatus;
@@ -71,6 +72,7 @@ export type BackgroundTaskListener = (tasks: BackgroundTask[]) => void;
  * 让主循环长出分支。
  */
 export interface BackgroundTaskUpdate {
+  jobId?: number | null;
   status: BackgroundTaskStatus;
   message: string;
   progressPercent: number | null;

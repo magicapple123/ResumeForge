@@ -34,7 +34,7 @@ const userGuideFlow = {
     "The dialog shows a stage bar — “Organize material → Select material → Call the model → Validate and repair → Done” — and a live “N characters received” count. There is no percentage, because the model emits text token by token and the total length is unknown.",
   "userGuideFlow.resume.step1.point7.lead": "You can close the dialog",
   "userGuideFlow.resume.step1.point7.text":
-    "Close it while generating and the task continues in the background; when it finishes a “Resume generated” notification opens the result directly. Only “Cancel generation” really stops it, and a cancelled run saves no half-finished output.",
+    "Generation continues after you close the dialog. Select the task name in the top task bar or Background tasks to return to its page and view progress. The completion notification opens the result.",
   "userGuideFlow.resume.step1.point8.lead": "Length and font size",
   "userGuideFlow.resume.step1.point8.text":
     "Before generating you can pick a maximum length (1–3 A4 pages) and a font size (5–18px in 0.1px steps; below 8px you are warned it may not print legibly), defaulting to one page at the standard size; “Font” next to it picks a downloaded or imported font for this Resume (the built-in Source Han Sans must be downloaded in Settings first).",

@@ -237,6 +237,23 @@ def test_gated_probe_empty_shell_is_unknown_not_ok(db_session, monkeypatch):
     )
 
 
+def test_gated_probe_with_server_error_has_no_login_evidence(db_session, monkeypatch):
+    _visit(db_session, "https://jobs.bytedance.com/campus/position", "ByteDance", minutes=1)
+    _stub_state(
+        monkeypatch,
+        {
+            "href": "https://jobs.bytedance.com/campus/position/application",
+            "text": "My applications\nService unavailable. Please try again later.",
+            "responseStatus": 503,
+        },
+        [],
+    )
+
+    row = login_status_sites.check_webform_site(db_session, "jobs.bytedance.com")
+    assert row["status"] == "unknown"
+    assert row["detail"]
+
+
 def test_fallback_public_page_never_reports_ok(db_session, monkeypatch):
     """未配置受限页的站点退回岗位页：内容再正常也只能「无法判断」。"""
     _visit(db_session, "https://plain.example.com/jobs", "某站", minutes=1)

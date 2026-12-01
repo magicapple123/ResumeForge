@@ -26,6 +26,7 @@ import {
 } from "../../utils/jobMatchBackgroundTasks";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { matchBatchProgress, openTaskProgress } from "./taskProgressRoute";
 
 /** 一枚 chip：图标 + 名称 + 一句进度 + 查看 + 取消。 */
 function TaskChip({
@@ -46,9 +47,15 @@ function TaskChip({
     <Tag className="background-task-bar-chip">
       <Space size={6}>
         <LoadingOutlined className="background-task-bar-spin" />
-        <Typography.Text strong className="background-task-bar-label">
-          {label}
-        </Typography.Text>
+        {onView ? (
+          <Button size="small" type="link" className="background-task-bar-label" onClick={onView}>
+            {label}
+          </Button>
+        ) : (
+          <Typography.Text strong className="background-task-bar-label">
+            {label}
+          </Typography.Text>
+        )}
         <Typography.Text type="secondary" className="background-task-bar-meta">
           {meta}
         </Typography.Text>
@@ -131,9 +138,7 @@ export default function BackgroundTaskBar() {
           label={task.label}
           meta={task.message || t("backgroundTasks.bar.generating")}
           busy={busy}
-          // 有深链就落到那条记录上（简历/岗位），没有就退回简历中心：
-          // 地址由 taskDeepLinks 生成，这里不手拼。
-          onView={task.deepLink ? () => navigate(task.deepLink ?? "/resumes") : undefined}
+          onView={task.unknown ? undefined : () => openTaskProgress(navigate, task)}
           // 状态未知（后端都不认识这个任务了）不给取消：再发一次请求只会再吃一个错误，
           // 该做的是从页头详情面板里移除它。
           onCancel={task.unknown ? undefined : () => void cancelResume(task)}
@@ -148,7 +153,7 @@ export default function BackgroundTaskBar() {
             total: task.requestedCount,
           })}
           busy={busy}
-          onView={() => navigate("/jobs?match_batch=history")}
+          onView={() => openTaskProgress(navigate, matchBatchProgress(task))}
           onCancel={() => void cancelJobMatch(task)}
         />
       ))}

@@ -9,7 +9,7 @@
  * 1. **打开面板只读缓存**，不发任何检测请求——浏览器类检测会真的弹窗并抢焦点；
  * 2. `unknown` 显示成「无法判断」，**绝不写成「已失效」**（误报会逼用户反复重登）；
  * 3. 「全部检测」**串行**：同时拉起两个浏览器会互相抢焦点，也更容易触发站点风控；
- * 4. 重新登录后**自动复检一次**，否则用户登完了面板还显示旧状态；
+ * 4. 重新登录打开目标网页，登录完成后由用户手动复检；
  * 5. 网申是按 **host 逐站点**检测的（F07）：一个站点掉线不能让整行笼统报"正常"。
  *
  * ## 整改 #16：这页"太乱"的三件事
@@ -25,7 +25,7 @@
  * 面板上还有一条固定的 `unknownHint` 说明"为什么可能判不出来 + 能怎么做"。
  */
 import { Alert, App, Button, Drawer, Space, Tag, Typography } from "antd";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ackKeepSessionNotice,
   checkLoginStatus,
@@ -71,6 +71,7 @@ export default function LoginStatusDrawer({
   /** 正在跑的单个动作：`<source>` 或 `site:<host>`。 */
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [checkingAll, setCheckingAll] = useState(false);
+  const browserAction = useRef(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   /**
    * 「保持登录」的一次性说明（T1）：数据 + 「本次打开里是否已被用户关掉」。
@@ -138,10 +139,11 @@ export default function LoginStatusDrawer({
       ...current,
       items: current.items.map((site) => (site.host === next.host ? next : site)),
     }));
-    // 父行的汇总/状态由后端算：站点变了就重取一次来源列表，避免两处各算一份。
-    void listLoginStatuses()
-      .then(setRows)
-      .catch(() => undefined);
+  };
+
+  const refreshSiteSummary = async () => {
+    const updated = await listLoginStatuses().catch(() => undefined);
+    if (updated) setRows(updated);
   };
 
   /**
@@ -160,70 +162,50 @@ export default function LoginStatusDrawer({
     );
   };
 
-  const runCheck = async (id: string) => {
-    setBusyKey(id);
+  const runBrowserAction = async (key: string, action: () => Promise<void>) => {
+    if (browserAction.current) return;
+    browserAction.current = true;
+    setBusyKey(key);
     try {
-      replaceRow(await checkLoginStatus(id));
+      await action();
     } catch (error) {
       message.error(error instanceof Error ? error.message : String(error));
     } finally {
       setBusyKey(null);
+      browserAction.current = false;
     }
   };
 
-  const runSiteCheck = async (host: string) => {
-    setBusyKey(`site:${host}`);
-    try {
+  const runCheck = (id: string) =>
+    runBrowserAction(id, async () => replaceRow(await checkLoginStatus(id)));
+
+  const runSiteCheck = (host: string) =>
+    runBrowserAction(`site:${host}`, async () => {
       replaceSite(await checkWebformSite(host));
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusyKey(null);
-    }
-  };
+      await refreshSiteSummary();
+    });
 
-  const runRelogin = async (row: LoginStatusRow) => {
-    setBusyKey(row.id);
-    try {
+  const runRelogin = (row: LoginStatusRow) =>
+    runBrowserAction(row.id, async () => {
       const result = await relogin(row.id);
-      if (result.action === "opened") {
-        message.info(t("applyUi.loginStatus.opened"));
-        // 用户关掉登录窗口后由他自己再点一次检测；这里不假装成功。
-        await load();
-      }
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusyKey(null);
-    }
-  };
+      if (result.action === "opened") message.info(t("applyUi.loginStatus.opened"));
+    });
 
-  const runSiteRelogin = async (site: LoginStatusSite) => {
-    setBusyKey(`site:${site.host}`);
-    try {
+  const runSiteRelogin = (site: LoginStatusSite) =>
+    runBrowserAction(`site:${site.host}`, async () => {
       const result = await reloginWebformSite(site.host);
-      if (result.action === "opened") {
-        message.info(t("applyUi.loginStatus.opened"));
-        await load();
-      }
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusyKey(null);
-    }
-  };
+      if (result.action === "opened") message.info(t("applyUi.loginStatus.opened"));
+    });
 
-  /**
-   * 全部检测：**串行**跑（不是 Promise.all）。
-   *
-   * 顺序是「投递浏览器 → 各站点 → 网申父行」：浏览器类先跑完，用户能看着它逐个出结果；
-   * 有站点清单时**跳过网申父行**（它只汇总，探测交给站点，F07）。
-   */
+  /** 检测投递、可见网申站点，或在没有站点清单时检测网申来源。 */
   const checkAll = async () => {
+    if (browserAction.current) return;
     const hasSites = sites.items.length > 0;
     // 先排投递浏览器，再排各站点，最后才是其它来源：一条平铺的任务队列，
     // 顺序就是用户看到的执行顺序。
-    const sources = rows.filter((row) => row.id !== "webform_browser" || !hasSites);
+    const sources = rows.filter(
+      (row) => row.probe_url && (row.id !== "webform_browser" || !hasSites),
+    );
     const ordered: Array<
       { kind: "source"; row: LoginStatusRow } | { kind: "site"; site: LoginStatusSite }
     > = [
@@ -235,6 +217,7 @@ export default function LoginStatusDrawer({
         .filter((row) => row.id !== "apply_browser")
         .map((row) => ({ kind: "source" as const, row })),
     ];
+    browserAction.current = true;
     setCheckingAll(true);
     setProgress({ done: 0, total: ordered.length });
     try {
@@ -252,7 +235,9 @@ export default function LoginStatusDrawer({
           message.error(error instanceof Error ? error.message : String(error));
         }
       }
+      if (hasSites) await refreshSiteSummary();
     } finally {
+      browserAction.current = false;
       setCheckingAll(false);
       setProgress(null);
     }
@@ -262,6 +247,8 @@ export default function LoginStatusDrawer({
   const showNotice = notice.data.days > 0 && !notice.data.delivered && !notice.dismissed;
   /** 有站点时，网申父行只汇总（探测交给各站点），不给它一排动作。 */
   const hasSites = sites.items.length > 0;
+  const actionsBusy = checkingAll || busyKey !== null;
+  const hasProbe = hasSites || rows.some((row) => row.probe_url);
 
   return (
     <Drawer
@@ -270,7 +257,11 @@ export default function LoginStatusDrawer({
       size="large"
       title={t("applyUi.loginStatus.title")}
       extra={
-        <Button loading={checkingAll} onClick={() => void checkAll()}>
+        <Button
+          loading={checkingAll}
+          disabled={busyKey !== null || loading || !hasProbe || undefined}
+          onClick={() => void checkAll()}
+        >
           {progress
             ? t("applyUi.loginStatus.progress", { done: progress.done, total: progress.total })
             : t("applyUi.loginStatus.action.checkAll")}
@@ -319,14 +310,14 @@ export default function LoginStatusDrawer({
                   checkLabel={t("applyUi.loginStatus.action.check")}
                   moreLabel={t("applyUi.loginStatus.action.more")}
                   loading={busyKey === row.id}
-                  disabled={!row.probe_url}
+                  disabled={actionsBusy || !row.probe_url}
                   disabledHint={row.probe_url ? undefined : noProbeHint(row.id)}
                   onCheck={() => void runCheck(row.id)}
                   more={[
                     {
                       key: "relogin",
                       label: t("applyUi.loginStatus.action.relogin"),
-                      disabled: !row.probe_url,
+                      disabled: actionsBusy || !row.probe_url,
                       onClick: () => void runRelogin(row),
                     },
                   ]}
@@ -357,6 +348,7 @@ export default function LoginStatusDrawer({
                 <LoginStatusSiteTable
                   sites={sites.items}
                   busyKey={busyKey}
+                  actionsBusy={actionsBusy}
                   onCheck={(host) => void runSiteCheck(host)}
                   onRelogin={(site) => void runSiteRelogin(site)}
                   onAccountSaved={applyAccount}

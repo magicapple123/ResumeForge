@@ -10,6 +10,7 @@
    过滤——列表里看不到的岗位/简历/资料，只要知道 id 就能被助手读出来、甚至继续改。
    这与 P5 承诺的"回收站里的内容不会出现在其它任何地方"直接冲突。
 """
+
 import json
 
 import pytest
@@ -18,6 +19,8 @@ from app.models.material import Material
 from app.models.resume import ResumeRecord
 from app.services import trash
 from app.services.assistant_tools import execute_tool
+from app.services.llm.base import LLMDelta
+from tests.test_assistant import _configure_llm, _create_conversation, _ScriptedProvider, _tool_call
 
 
 def _resume(db_session, **overrides) -> ResumeRecord:
@@ -77,8 +80,48 @@ def test_get_resume_returns_the_layout_and_source_fields(db_session):
     # 生成留下的警告要给到模型，它才能如实说"有几处需要你确认"。
     assert payload["warnings"] == ["第 2 段经历缺少量化结果"]
     # 正文里的照片不进上下文（既有隐私取舍）。
-    assert "photo" not in payload["content"]
+    assert payload["content"]["photo"] == "照片已省略"
+    assert record.content["photo"] == "data:image/png;base64,AAAA"
     assert payload["content"]["name"] == "张三"
+
+
+def test_get_resume_omits_header_photo_before_the_model_context_budget(
+    client, db_session, monkeypatch
+):
+    photo = "data:image/png;base64," + "A" * 40_000
+    record = _resume(
+        db_session,
+        content={
+            "header": {"items": [{"key": "photo", "placement": "photo", "value": photo}]},
+            "sections": [{"title": "Evidence after the photo", "entries": []}],
+        },
+    )
+    _configure_llm(client)
+    provider = _ScriptedProvider(
+        [
+            [_tool_call("get_resume", {"resume_id": record.id})],
+            [LLMDelta(text="Done")],
+        ]
+    )
+    monkeypatch.setattr("app.api.assistant.create_provider", lambda _config: provider)
+    conversation = _create_conversation(client)
+
+    sent = client.post(
+        f"/api/assistant/conversations/{conversation['id']}/messages",
+        json={"content": "Read the requested resume"},
+    )
+
+    assert sent.status_code == 200
+    result = next(
+        message["content"]
+        for message in provider.requests[1]["messages"]
+        if message["role"] == "tool"
+    )
+    assert "data:image" not in result
+    assert "Evidence after the photo" in result
+    assert json.loads(result)["content"]["header"]["items"][0]["value"] == "照片已省略"
+    db_session.refresh(record)
+    assert record.content["header"]["items"][0]["value"] == photo
 
 
 def test_a_normal_resume_is_not_reported_as_omitted(db_session):
@@ -90,6 +133,14 @@ def test_a_normal_resume_is_not_reported_as_omitted(db_session):
     assert "content_omitted_sections" not in payload
     assert "note" not in payload
     assert payload["content"]["summary"] == "后端开发"
+
+
+def test_nonempty_legacy_photo_is_omitted_even_without_a_data_url(db_session):
+    record = _resume(db_session, content={"name": "Legacy", "photo": "aGVsbG8="})
+
+    payload = _payload(db_session, "get_resume", {"resume_id": record.id})
+
+    assert payload["content"]["photo"] == "照片已省略"
 
 
 def test_oversized_resume_content_is_omitted_by_section_not_cut_in_the_middle(db_session):

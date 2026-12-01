@@ -1,7 +1,12 @@
-/* L-11：会话侧栏紧凑密度（40px 行）/ 段头 / 搜索 / 骨架 / 深色悬停卡。
+/* L-11：会话侧栏行距 / 段头 / 搜索 / 骨架 / 深色悬停卡。
    放在组件旁而非全局 styles/：这一批选择器只服务侧栏，避免继续膨胀 modules-workspace.css。 */
 
-/* --- 行：40px、无分隔线、8px 圆角；组内缩进 24px --- */
+/* --- 行：36px、无分隔线；组内一级缩进 --- */
+.assistant-sidebar {
+  --assistant-conversation-row-height: 36px;
+  --assistant-conversation-group-height: 30px;
+}
+
 .assistant-sidebar .assistant-conversation-list .ant-listy-item {
   min-height: 0;
   padding: 0;
@@ -11,7 +16,7 @@
 }
 
 .assistant-conversation-row {
-  height: 40px;
+  height: var(--assistant-conversation-row-height);
   padding: 0 6px;
   border-radius: 7px;
 }
@@ -34,11 +39,11 @@
 .assistant-conversation-item {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--assistant-conversation-row-height);
 }
 
 .assistant-sidebar .assistant-conversation-group-items {
-  padding-inline-start: 20px;
+  padding-inline-start: 16px;
 }
 
 /* --- 右槽：默认时间 / 置顶收藏；悬停时让位给「⋯」 --- */
@@ -64,14 +69,24 @@
 .assistant-conversation-list .assistant-conversation-row:hover .listy-item-actions,
 .assistant-conversation-list
   .assistant-conversation-row:has(.listy-item-actions:focus-within)
-  .listy-item-actions {
+  .listy-item-actions,
+.assistant-conversation-list .assistant-conversation-row.is-selecting .listy-item-actions {
   opacity: 1;
   pointer-events: auto;
 }
 
-.assistant-conversation-list .assistant-conversation-row:hover .assistant-conversation-meta,
+.assistant-conversation-list .assistant-conversation-row.is-selecting .listy-item-actions {
+  position: static;
+  justify-content: center;
+  min-width: 24px;
+  transform: none;
+}
+
 .assistant-conversation-list
-  .assistant-conversation-row:has(.listy-item-actions:focus-within)
+  .assistant-conversation-row:not(.is-selecting):hover
+  .assistant-conversation-meta,
+.assistant-conversation-list
+  .assistant-conversation-row:not(.is-selecting):has(.listy-item-actions:focus-within)
   .assistant-conversation-meta {
   visibility: hidden;
 }
@@ -139,10 +154,10 @@
   background: color-mix(in srgb, var(--rf-brand) 8%, transparent);
 }
 
-/* --- 组头：高 32、圆角 7；文件夹图标 15px；气泡/⋯ 悬停才出现 --- */
+/* --- 组头：30px；文件夹图标 15px；气泡/⋯ 悬停才出现 --- */
 .assistant-conversation-group-head {
   gap: 4px;
-  height: 32px;
+  height: var(--assistant-conversation-group-height);
   padding-inline: 4px;
   border-radius: 7px;
 }
@@ -153,7 +168,7 @@
 }
 
 .assistant-conversation-group-toggle {
-  height: 32px;
+  height: var(--assistant-conversation-group-height);
   padding-inline: 4px;
 }
 
@@ -303,7 +318,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 40px;
+  height: var(--assistant-conversation-row-height);
   padding: 0 8px;
   border-radius: 8px;
 }
@@ -321,7 +336,7 @@
 .assistant-conversation-skeleton-band {
   display: flex;
   align-items: center;
-  height: 40px;
+  height: var(--assistant-conversation-group-height);
   padding: 0 8px;
   border-radius: 8px;
   background: var(--rf-fill-tertiary);
@@ -331,11 +346,15 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px 0 0 24px;
+  padding: 4px 0 0 16px;
 }
 
 .assistant-conversation-skeleton-group .assistant-conversation-skeleton-row {
   padding-inline: 4px;
+}
+
+.assistant-conversation-skeleton-group .assistant-conversation-skeleton-group-head {
+  height: var(--assistant-conversation-group-height);
 }
 
 @keyframes assistant-conversation-skeleton-shimmer {
