@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/**
- * 简历中心「外部简历」区块：空态 / 列表 / 删除撤销 / 用于面试的两种结局。
- *
- * 断言一律走 role 或 `t()`（不用中文 `*ByText`）：测试里的中文断言也计入 i18n 棘轮。
- * 删除是**软删 + Toast 撤销**（不弹二次确认），这里连点撤销一起钉住。
- */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
@@ -19,6 +13,7 @@ const apiMocks = vi.hoisted(() => ({
   deleteExternalResume: vi.fn(),
   getExternalResume: vi.fn(),
   getExternalResumeAnalysis: vi.fn(),
+  setExternalResumeFavorite: vi.fn(),
   externalResumeFileUrl: (id: number) => `/api/external-resumes/${id}/file`,
 }));
 const trashMocks = vi.hoisted(() => ({ restoreTrashItem: vi.fn(), restoreTrashItems: vi.fn() }));
@@ -71,6 +66,7 @@ beforeEach(() => {
     .mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100 });
   apiMocks.deleteExternalResume.mockReset().mockResolvedValue(undefined);
   apiMocks.uploadExternalResume.mockReset();
+  apiMocks.setExternalResumeFavorite.mockReset();
   jobMocks.listJobs.mockReset().mockResolvedValue({ items: [], total: 0 });
   jobMocks.getJob.mockReset().mockResolvedValue(null);
   trashMocks.restoreTrashItem.mockReset().mockResolvedValue(undefined);
@@ -82,6 +78,44 @@ afterEach(() => {
 });
 
 describe("ExternalResumePanel", () => {
+  it("allows concurrent favorites and rolls back only the failed row", async () => {
+    apiMocks.listExternalResumes.mockResolvedValue({
+      items: [externalResume(), externalResume({ id: 2, name: "external-b.txt" })],
+      total: 2,
+      page: 1,
+      page_size: 100,
+    });
+    let rejectFirst!: (error: Error) => void;
+    let resolveSecond!: () => void;
+    const first = new Promise<void>((_resolve, reject) => {
+      rejectFirst = reject;
+    });
+    const second = new Promise<void>((resolve) => {
+      resolveSecond = resolve;
+    });
+    apiMocks.setExternalResumeFavorite.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    renderPanel();
+    const star = (file: string, favorite: boolean) =>
+      within(screen.getByRole("row", { name: new RegExp(file) })).getByRole("button", {
+        name: t(favorite ? "resumes.list.favoriteRemove" : "resumes.list.favoriteAdd"),
+      });
+    await screen.findByText("external-a.txt");
+    fireEvent.click(star("external-a", false));
+    fireEvent.click(star("external-a", true));
+    expect(star("external-b", false)).toBeEnabled();
+    fireEvent.click(star("external-b", false));
+    expect(apiMocks.setExternalResumeFavorite.mock.calls).toEqual([
+      [1, true],
+      [2, true],
+    ]);
+    await act(async () => {
+      resolveSecond();
+      rejectFirst(new Error("test failure"));
+    });
+    expect(star("external-a", false)).toBeEnabled();
+    expect(star("external-b", true)).toBeEnabled();
+  });
+
   it("没有外部简历时给空态，空态里自带上传主按钮", async () => {
     renderPanel();
 
@@ -403,20 +437,6 @@ describe("ExternalResumePanel · 关联岗位可点（#4）", () => {
   });
 });
 
-/**
- * #21：行菜单「设置目标岗位」→ 开详情抽屉，目标岗位弹层自动展开一次并拉候选。
- *
- * 链路上的三段各有归属：菜单回调在 `externalResumeRowActions`、默认页签在
- * `useExternalResumeDetail.defaultDetailTab`、自动展开在 `ExternalResumeJobLink`；
- * 这里钉端到端：点菜单后抽屉加载详情，且弹层一开就拉岗位候选。
- */
-/**
- * 排序状态住在 **URL** 里（T09 / R9-3）。
- *
- * 守三件事：URL 上的 `?sort=&order=` 能被读出来下推给接口（刷新/分享保持）；点列头把
- * 新排序**写回 URL**；非法值回落默认、不把 `?sort=xxx` 原样发给后端换 422。
- * 三态箭头本身由 `ExternalResumeFileTable` 自己的测试覆盖。
- */
 describe("ExternalResumePanel · 排序写回 URL（R9-3）", () => {
   function oneItem() {
     apiMocks.listExternalResumes.mockResolvedValue({

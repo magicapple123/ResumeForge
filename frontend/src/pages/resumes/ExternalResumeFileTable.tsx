@@ -168,7 +168,7 @@ interface Props {
   /** 切换收藏（T28）：写作与刷新列表都在面板，表格只报"哪一行被点了"。 */
   onToggleFavorite: (item: ExternalResumeItem) => void;
   /** 正在等收藏接口返回的那一条（其余星标禁用）。 */
-  favoritePendingId: number | null;
+  pendingFavoriteIds: ReadonlySet<number>;
   /** 打开重命名弹窗（#23）。 */
   onRename: (item: ExternalResumeItem) => void;
   /** #21：行菜单「设置目标岗位」→ 开详情并自动展开岗位弹层。 */
@@ -229,7 +229,7 @@ export default function ExternalResumeFileTable({
   onUseForInterview,
   onDelete,
   onToggleFavorite,
-  favoritePendingId,
+  pendingFavoriteIds,
   onRename,
   onOpenJobLink,
 }: Props) {
@@ -304,8 +304,8 @@ export default function ExternalResumeFileTable({
       render: (_, item) => (
         <ResumeFavoriteButton
           favorite={Boolean(item.favorite)}
-          loading={favoritePendingId === item.id}
-          disabled={favoritePendingId != null || batch.selecting}
+          loading={pendingFavoriteIds.has(item.id) || undefined}
+          disabled={pendingFavoriteIds.has(item.id) || batch.selecting || undefined}
           onToggle={() => onToggleFavorite(item)}
         />
       ),

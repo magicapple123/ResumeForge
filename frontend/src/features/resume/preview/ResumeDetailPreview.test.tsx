@@ -13,7 +13,7 @@
  * （2026-11 行数预算）；`vi.mock` 仍留在本文件——vitest 的 mock 注册是文件级的。
  */
 import { t } from "../../../i18n";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
 import type { ReactNode } from "react";
@@ -143,6 +143,20 @@ describe("ResumeDetailPreview 的工具栏两行插槽", () => {
     // 缺省值虽然是 false，但调用点必须**显式**写出来——否则将来把缺省改成 true 时，
     // 这里会静默地多出四行滑杆。
     expect(mockMeasureProps.current?.showMarginSides).toBe(false);
+  });
+
+  it("closes the layout popover when the preview host scrolls", async () => {
+    const { container } = renderPreview();
+    const trigger = screen.getByRole("button", { name: t("resume.measure.moreAria") });
+    fireEvent.click(trigger);
+    const controls = await screen.findByTestId("measure-controls");
+    fireEvent.scroll(controls);
+    expect(controls).toBeInTheDocument();
+
+    fireEvent.scroll(container);
+    await waitFor(() => expect(controls).not.toBeInTheDocument());
+    fireEvent.click(trigger);
+    expect(await screen.findByTestId("measure-controls")).toBeInTheDocument();
   });
 });
 

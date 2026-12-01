@@ -29,7 +29,7 @@
  */
 import { UploadOutlined } from "@ant-design/icons";
 import { App, Button, Card, Flex, Space, Tag, Typography } from "antd";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { restoreTrashItem } from "../../api/trash";
 import type { ExternalResumeItem } from "../../api/externalResumes";
@@ -171,16 +171,22 @@ export default function ExternalResumePanel({
    * 收藏切换（#33 / T28）：先乐观补丁本地这一条，再写服务端；失败回滚并提示。
    *
    * 不再 `reload()` 整表：收藏只是标记位，整表重载会把当页滚动位置与正在看的行冲掉。
-   * `favoritePendingId` 只锁"在飞那一条"，其余星标照常可点。
+   * 每个 ID 独立锁定，连续点击同一个星标时只发一条请求。
    */
-  const [favoritePendingId, setFavoritePendingId] = useState<number | null>(null);
+  const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
+  const pendingFavoriteIdsRef = useRef(new Set<number>());
   const handleToggleFavorite = async (item: ExternalResumeItem): Promise<void> => {
+    const pending = pendingFavoriteIdsRef.current;
+    if (pending.has(item.id)) return;
+    pending.add(item.id);
+    setPendingFavoriteIds(new Set(pending));
     const nextFavorite = !item.favorite;
     patchItem(item.id, {
       favorite: nextFavorite,
       favorited_at: nextFavorite ? new Date().toISOString() : null,
     });
-    setFavoritePendingId(item.id);
     try {
       await setExternalResumeFavorite(item.id, nextFavorite);
     } catch {
@@ -188,7 +194,8 @@ export default function ExternalResumePanel({
       patchItem(item.id, { favorite: item.favorite, favorited_at: item.favorited_at });
       message.error(t("resumesPage.external.favoriteFailed"));
     } finally {
-      setFavoritePendingId(null);
+      pending.delete(item.id);
+      setPendingFavoriteIds(new Set(pending));
     }
   };
 
@@ -385,7 +392,7 @@ export default function ExternalResumePanel({
         onUseForInterview={handleUseForInterview}
         onDelete={(item) => void handleDelete(item)}
         onToggleFavorite={(item) => void handleToggleFavorite(item)}
-        favoritePendingId={favoritePendingId}
+        pendingFavoriteIds={pendingFavoriteIds}
         // #23：列表行的「重命名 / 关联岗位」都进详情抽屉——动作条在页签上方常驻，
         // 改名弹窗与岗位选择器都在那里，不在列表侧另起一套弹窗。
         onRename={(item) => openDetail(item, "original")}
