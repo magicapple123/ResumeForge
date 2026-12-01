@@ -238,9 +238,12 @@ describe("F07 登录状态：网申逐站点", () => {
     apiMocks.listLoginStatuses.mockResolvedValue(baseRows(sites));
     apiMocks.listWebformSites.mockResolvedValue(payload(sites));
     const order: string[] = [];
+    let finishFirst: (row: LoginStatusRow) => void = () => undefined;
     apiMocks.checkLoginStatus.mockImplementation((id: string) => {
       order.push(`source:${id}`);
-      return Promise.resolve(baseRows(sites).find((row) => row.id === id));
+      return new Promise<LoginStatusRow>((resolve) => {
+        finishFirst = resolve;
+      });
     });
     apiMocks.checkWebformSite.mockImplementation((host: string) => {
       order.push(`site:${host}`);
@@ -250,6 +253,18 @@ describe("F07 登录状态：网申逐站点", () => {
     renderDrawer();
     await screen.findByText("moka.example.com");
     fireEvent.click(screen.getByRole("button", { name: t("applyUi.loginStatus.action.checkAll") }));
+    const checkButtons = screen.getAllByRole("button", { name: CHECK_NAME });
+    expect(checkButtons).toHaveLength(3);
+    checkButtons.forEach((button) => expect(button).toBeDisabled());
+    screen
+      .getAllByRole("button", { name: t("applyUi.loginStatus.site.more") })
+      .forEach((button) => {
+        expect(button).toBeDisabled();
+        fireEvent.click(button);
+      });
+    fireEvent.click(checkButtons[1]);
+    expect(apiMocks.checkWebformSite).not.toHaveBeenCalled();
+    finishFirst(baseRows(sites)[0]);
 
     await waitFor(() => expect(apiMocks.checkWebformSite).toHaveBeenCalledTimes(2));
     // 有站点时网申父行只汇总、不单独探测（F07），所以它不出现在执行顺序里。
@@ -267,21 +282,22 @@ describe("原条目 7 A1：「无法判断」必须可解释", () => {
     const rows = baseRows([]);
     // detail 用 ASCII：这条验的是"后端下发的 detail 原样显示"，与那句话用什么语言写无关；
     // 中文断言会让 `cjkRatchet` 的 tests 口径多计一行（该守卫只降不升）。
-    const REASON = "no account marker found on the page";
+    const reason = "no account marker found on the page";
+    apiMocks.listWebformSites.mockResolvedValue(
+      payload([{ ...site("plain.example.com", "unknown"), detail: reason }]),
+    );
     apiMocks.listLoginStatuses.mockResolvedValue([
-      {
-        ...rows[0],
-        status: "unknown" as const,
-        detail: REASON,
-      },
+      { ...rows[0], status: "unknown", detail: reason },
       rows[1],
     ]);
 
     renderDrawer();
 
     // 后端下发的 detail 原样显示（前端不再自造原因）。
-    await waitFor(() => expect(screen.getAllByText(new RegExp(REASON)).length).toBeGreaterThan(0));
-    // `unknown` 的两行各给一条说明（apply_browser 与无站点的网申父行），所以用 AllBy。
+    expect(await screen.findByText(new RegExp(` · ${reason}`))).toBeVisible();
+    expect(
+      within(await screen.findByRole("row", { name: /plain.example.com/ })).getByText(reason),
+    ).toBeVisible();
     expect(screen.getAllByText(t("applyUi.loginStatus.unknownHint")).length).toBeGreaterThan(0);
     // 措辞不许被改成「已失效」：`unknown` 的文案必须还是「无法判断」。
     expect(screen.getAllByText(t("applyUi.loginStatus.status.unknown")).length).toBeGreaterThan(0);
