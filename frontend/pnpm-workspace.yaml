@@ -9,6 +9,10 @@ pmOnFail: ignore
 
 overrides:
   minimatch: ^11.0.1
+  # GHSA-3xgq-45jj-v275：Windows 下拼接 .bat/.cmd 参数时未加引号导致命令注入。
+  # 7.1.0 与 7.0.6 的依赖和 engines 完全一致，是纯补丁升级；由 eslint →
+  # @eslint-community/eslint-utils 引入，无法直接改顶层依赖，按 override 钉死。
+  cross-spawn: 7.1.0
 
 allowBuilds:
   # 传递依赖（code-inspector-plugin → node-pty）。自带 win32-x64 prebuild，
