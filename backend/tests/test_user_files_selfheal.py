@@ -53,30 +53,30 @@ def _data_url(content: bytes = PNG_BYTES) -> str:
 def _seed_material(db_session, name: str = "证书.png") -> UserFile:
     """一条"原件在库、副本落盘"的常规状态。
 
-    按 id 水位取"**本次**新建的那一行"，而不是 ``query(UserFile).one()``：xdist 的同一个
-    worker 里多个用例共享同一个文件型测试库（``tests/conftest.py`` 每个进程一个
-    ``resume_forge.db``），表里可能已有前序用例留下的行——全表 ``.one()`` 会在那种情况下
-    抛 ``MultipleResultsFound``（全量跑时真实发生过，单独跑本文件则绿）。水位收窄后仍用
-    ``.one()``：断言力保留"这一次只应该新增一行"，不放过"一次落了两行"的回归。
+    按本次新建资料的 ``source_ref`` 精确取行，而不是按 id 水位或全表 ``.one()``：
+    xdist 的同一个 worker 里多个用例共享同一个文件型测试库（``tests/conftest.py``
+    每个进程一个 ``resume_forge.db``），``backfill_missing_copies`` 会扫描**所有**
+    资料补副本（autouse fixture 每例都清空磁盘目录），于是前序用例留下的资料也会
+    新建 ``UserFile`` 行，仅仅用 id 水位收窄仍可能拿到多行而抛 ``MultipleResultsFound``
+    （全量跑时真实发生过两次）。按 ``source_ref`` 过滤只认本次资料，同时用 ``.one()``
+    保留"这次只应新增一行"的断言力，不放过"一次落了两行"的回归。
     """
-    watermark = db_session.query(func.max(UserFile.id)).scalar() or 0
-    db_session.add(
-        Material(
-            title="证书",
-            files=[
-                {
-                    "name": name,
-                    "mime_type": "image/png",
-                    "size_bytes": len(PNG_BYTES),
-                    "text": "",
-                    "data_url": _data_url(),
-                }
-            ],
-        )
+    material = Material(
+        title="证书",
+        files=[
+            {
+                "name": name,
+                "mime_type": "image/png",
+                "size_bytes": len(PNG_BYTES),
+                "text": "",
+                "data_url": _data_url(),
+            }
+        ],
     )
+    db_session.add(material)
     db_session.commit()
     backfill_missing_copies(db_session)
-    return db_session.query(UserFile).filter(UserFile.id > watermark).one()
+    return db_session.query(UserFile).filter(UserFile.source_ref == f"material:{material.id}").one()
 
 
 def _manifest(archive: Path) -> dict:
