@@ -312,9 +312,8 @@ def update_reminder(db: Session, reminder: Reminder, payload: ReminderUpdate) ->
         _cancel_tasks_for_reminder(db, reminder.id, raw_status, due_at=settled.get("due_at"))
     elif raw_status in ("active", "pending"):
         archive_reminder(db, reminder, archived=False)
-    elif raw_status == REMINDER_STATUS_ARCHIVED:
-        if archive_reminder(db, reminder, archived=True):
-            _cancel_tasks_for_reminder(db, reminder.id, REMINDER_STATUS_ARCHIVED)
+    elif raw_status == REMINDER_STATUS_ARCHIVED and archive_reminder(db, reminder, archived=True):
+        _cancel_tasks_for_reminder(db, reminder.id, REMINDER_STATUS_ARCHIVED)
     db.commit()
     db.refresh(reminder)
     _attach_external_resume_names(db, [reminder])

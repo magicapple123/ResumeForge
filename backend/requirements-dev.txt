@@ -14,7 +14,7 @@ pytest-rerunfailures==16.7
 # Windows ships no system tz database: zoneinfo (timezone regression tests)
 # must resolve on every CI matrix entry.
 tzdata==2026.5
-ruff==0.16.10
+ruff==0.17.6
 pip-audit==2.10.1
 # Third-party notices / dependency list for releases (scripts/Generate-Sbom.ps1).
 pip-licenses==5.5.5
@@ -34,4 +34,4 @@ pyright==1.1.414
 # requirements.txt), so it only existed in hand-built dev venvs. Any clean
 # environment therefore degraded the parity tests to a skip -- which reads like
 # "no browser available" while the actual cause is a missing declaration.
-playwright==1.64.1
+playwright==1.65.2
