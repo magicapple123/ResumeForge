@@ -25,6 +25,11 @@ overrides:
   # 一起升才会真的破）。
   minimatch@9: 11.0.8
   minimatch@10: 11.0.8
+  # GHSA-25mm-r35j-6hgm（high，node-tar 解包失败后 PEND/UNPEND 失衡，UnpackSync 不再返回）：
+  # 7.5.22 起受影响，唯一修复版是 8.0.0。只被打包工具链（app-builder-lib / node-gyp）在
+  # 构建期解包仓库自己产生的归档时使用，运行时不加载；8.x 要求 Node >=22，而 CI 全部作业
+  # 已是 22，desktop/package.json 的 engines 同步抬到 >=22。
+  tar: 8.0.4
   # GHSA-3xgq-45jj-v275：Windows 下拼接 .bat/.cmd 参数时未加引号导致命令注入。
   # 7.1.0 与 7.0.6 的依赖和 engines 完全一致，是纯补丁升级；由 electron-builder
   # 工具链（builder-util / @malept/cross-spawn-promise）引入，按 override 钉死。
