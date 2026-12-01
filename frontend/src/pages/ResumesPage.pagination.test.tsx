@@ -124,7 +124,9 @@ describe("ResumesPage 分页越界（R5 / T04）", () => {
     await waitFor(() => expect(activePage()).toBe("2"), { timeout: 5000 });
 
     // 从第 2 页点回第 1 页：antd 的 onChange 必须真的被触发。
-    fireEvent.click(document.querySelector(".ant-pagination-item-1") as HTMLElement);
+    fireEvent.click(
+      within(document.querySelector(".ant-pagination-item-1") as HTMLElement).getByText("1"),
+    );
     await waitFor(() => expect(activePage()).toBe("1"), { timeout: 3000 });
     expect(await screen.findByText(resumeTitle(1))).toBeInTheDocument();
   });

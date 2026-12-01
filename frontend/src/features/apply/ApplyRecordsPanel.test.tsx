@@ -128,7 +128,7 @@ describe("ApplyRecordsPanel (grouped by batch)", () => {
     fireEvent.click(batchHead(7));
     expect((await screen.findAllByText("全栈工程师")).length).toBeGreaterThan(0);
     // total=22 > 20：批内分页器出现，翻到第 2 页携带 page=2。
-    fireEvent.click(await screen.findByTitle("2"));
+    fireEvent.click(within(await screen.findByTitle("2")).getByText("2"));
     await waitFor(() => {
       const calls = apiMocks.listRecordBatchItems.mock.calls;
       expect(calls[calls.length - 1]).toEqual([7, expect.objectContaining({ page: 2 })]);

@@ -44,7 +44,7 @@ describe("投递记录分页器", () => {
     await renderPanel();
     expect(await screen.findByTitle("2")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTitle("2"));
+    fireEvent.click(within(screen.getByTitle("2")).getByText("2"));
     await waitFor(() => {
       const calls = apiMocks.listRecordBatches.mock.calls;
       expect(calls[calls.length - 1][0]).toMatchObject({ page: 2 });
