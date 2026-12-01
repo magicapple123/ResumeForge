@@ -85,6 +85,57 @@ def test_second_check_within_cooldown_is_rejected(db_session, monkeypatch):
     assert info.value.remaining > 0
 
 
+def test_apply_probe_waits_for_the_target_and_async_content(db_session, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services import apply
+
+    url = "https://www.zhipin.com/web/geek/job"
+    signed_in = {"href": url, "ready": True, "text": "我的投递\n退出登录"}
+    pages = [
+        {"href": "https://elsewhere.example/profile", "ready": True, "text": "个人中心"},
+        {"href": url, "ready": True, "text": "Loading"},
+        signed_in,
+        signed_in,
+    ]
+    client = SimpleNamespace(
+        navigate=lambda *args, **kwargs: {},
+        evaluate=lambda *args, **kwargs: pages.pop(0),
+        close=lambda: None,
+    )
+    manager = SimpleNamespace(start=lambda *args, **kwargs: None, client=lambda: client)
+    monkeypatch.setattr(apply, "get_browser_manager", lambda _db: manager)
+
+    assert login_status._probe_browser(db_session, "apply_browser", url)[0] == "ok"
+    assert pages == []
+
+
+def test_apply_relogin_navigates_running_browser_and_allows_manual_recheck(
+    db_session, client, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from app.services import apply
+
+    target = "https://www.zhipin.com/web/geek/job"
+    login_status.set_probe_url(db_session, "apply_browser", target)
+    login_status._take_cooldown("apply_browser")
+    opened = []
+    browser_client = SimpleNamespace(
+        navigate=lambda url, **kwargs: opened.append(url) or {},
+        ensure_page_visible=lambda **kwargs: True,
+        close=lambda: None,
+    )
+    manager = SimpleNamespace(start=lambda *args, **kwargs: None, client=lambda: browser_client)
+    monkeypatch.setattr(apply, "get_browser_manager", lambda _db: manager)
+    monkeypatch.setattr(login_status, "_probe_browser", lambda *args: ("ok", ""))
+
+    response = client.post("/api/login-status/apply_browser/relogin")
+    assert response.status_code == 200
+    assert opened == [target]
+    assert client.post("/api/login-status/apply_browser/check").json()["status"] == "ok"
+
+
 def test_unknown_source_is_rejected(db_session):
     with pytest.raises(KeyError):
         login_status.check(db_session, "nope")

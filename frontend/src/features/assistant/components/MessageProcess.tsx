@@ -199,9 +199,11 @@ export default function MessageProcess({
                   <span className="assistant-process-step-verb">
                     {t("assistantUi.process.thinking")}
                   </span>
-                  <span className="assistant-process-step-text">
-                    {(reasoning ?? "").trim().split("\n")[0]}
-                  </span>
+                  {!openReasoning && (
+                    <span className="assistant-process-step-text">
+                      {(reasoning ?? "").trim().split("\n")[0]}
+                    </span>
+                  )}
                   {chevron(openReasoning)}
                 </button>
                 {openReasoning && reasoningBody}

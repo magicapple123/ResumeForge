@@ -66,12 +66,12 @@ export function listLoginStatuses(): Promise<LoginStatusRow[]> {
 
 /** 跑一次检测。同一来源 60 秒内重复点会被后端 429 拒绝（带剩余秒数）。 */
 export function checkLoginStatus(id: string): Promise<LoginStatusRow> {
-  return request(`/login-status/${id}/check`, { method: "POST" });
+  return request(`/login-status/${id}/check`, { method: "POST", budget: "task" });
 }
 
 /** 重新登录：打开该来源的登录页，返回 `opened`。 */
 export function relogin(id: string): Promise<{ id: string; action: string; url: string }> {
-  return request(`/login-status/${id}/relogin`, { method: "POST" });
+  return request(`/login-status/${id}/relogin`, { method: "POST", budget: "task" });
 }
 
 /** 网申站点清单（只读缓存）：`total` / `truncated` 用来提示"还有几个没列出来"。 */
@@ -83,6 +83,7 @@ export function listWebformSites(): Promise<WebFormSiteList> {
 export function checkWebformSite(host: string): Promise<LoginStatusSite> {
   return request("/login-status/webform-sites/check", {
     method: "POST",
+    budget: "task",
     body: JSON.stringify({ host }),
   });
 }
@@ -93,6 +94,7 @@ export function reloginWebformSite(
 ): Promise<{ id: string; action: string; url: string }> {
   return request("/login-status/webform-sites/relogin", {
     method: "POST",
+    budget: "task",
     body: JSON.stringify({ host }),
   });
 }

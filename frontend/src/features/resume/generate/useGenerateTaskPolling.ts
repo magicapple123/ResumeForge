@@ -9,6 +9,7 @@ import { App } from "antd";
 import { useEffect, useRef } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { cancelResumeGenerateTask, getResumeGenerateTask } from "../../../api/resumes";
+import { ApiError } from "../../../api/apiError";
 import { t } from "../../../i18n";
 import type { RagRetrieval, ResumeGenerateTask } from "../../../types";
 import { attachTaskUi, resumeTaskKey } from "../../../utils/backgroundTasks";
@@ -27,6 +28,7 @@ interface Options {
   setRagAudit: Dispatch<SetStateAction<RagRetrieval | null>>;
   setErrorMsg: Dispatch<SetStateAction<string>>;
   setStage: (stage: Stage) => void;
+  closeCancelled?: () => void;
 }
 
 export function useGenerateTaskPolling({
@@ -40,6 +42,7 @@ export function useGenerateTaskPolling({
   setRagAudit,
   setErrorMsg,
   setStage,
+  closeCancelled,
 }: Options) {
   // 轮询后台任务：进入终态前每 1.5s 拉一次状态（弹窗内的进度显示用它）。
   // 与 `utils/backgroundTasks` 的分工：**这一份只管弹窗里的进度显示**，"关掉弹窗之后
@@ -53,8 +56,12 @@ export function useGenerateTaskPolling({
       try {
         const updated = await getResumeGenerateTask(taskId);
         if (!disposed) setTask(updated);
-      } catch {
-        // 轮询失败（后端短暂不可用）不打断，等下一轮自愈。
+      } catch (err) {
+        if (!disposed && err instanceof ApiError && err.status === 404) {
+          setTaskId(null);
+          setErrorMsg(err.message);
+          setStage("error");
+        }
       }
     };
     void poll();
@@ -72,7 +79,7 @@ export function useGenerateTaskPolling({
       window.clearInterval(timer);
       unsubscribeVisibility();
     };
-  }, [setTask, taskId]);
+  }, [setErrorMsg, setStage, setTask, setTaskId, taskId]);
 
   // 弹窗开着时声明"界面在看这个任务"：完成后用右上角卡片提醒，不弹居中弹窗打断用户。
   // detach 只跟随弹窗关闭，不跟随 taskId 置空：任务进入终态时弹窗收尾会把 taskId
@@ -119,12 +126,23 @@ export function useGenerateTaskPolling({
       setTask(null);
       setStage("config");
       message.info(t("generate.cancelled"));
+      closeCancelled?.();
     } else if (task.status === "failed") {
       setTaskId(null);
       setErrorMsg(task.error || t("generate.failed"));
       setStage("error");
     }
-  }, [loadPreview, message, setErrorMsg, setRagAudit, setStage, setTask, setTaskId, task]);
+  }, [
+    closeCancelled,
+    loadPreview,
+    message,
+    setErrorMsg,
+    setRagAudit,
+    setStage,
+    setTask,
+    setTaskId,
+    task,
+  ]);
 
   const handleCancelGenerate = async () => {
     if (taskId == null) return;

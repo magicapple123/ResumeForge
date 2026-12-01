@@ -59,15 +59,22 @@ interface Props {
   open: boolean;
   /** 通用简历的初始名称，留空则后端按「姓名-通用简历-时间戳」命名。 */
   initialTitle?: string;
+  reopenTaskId?: number;
   onClose: () => void;
 }
 
-export default function GenerateResumeModal({ job, open, initialTitle = "", onClose }: Props) {
+export default function GenerateResumeModal({
+  job,
+  open,
+  initialTitle = "",
+  reopenTaskId,
+  onClose,
+}: Props) {
   useLocale();
   const { message } = App.useApp();
   const navigate = useNavigate();
-  const [stage, setStage] = useState<Stage>("config");
-  const [title, setTitle] = useState("");
+  const [stage, setStage] = useState<Stage>(reopenTaskId === undefined ? "config" : "generating");
+  const [title, setTitle] = useState(initialTitle);
   const [enhance, setEnhance] = useState(false);
   const [enhancementLevel, setEnhancementLevel] = useState<EnhancementLevel>("balanced");
   const [layout, setLayout] = useState<ResumeLayout>(newResumeLayout);
@@ -86,7 +93,7 @@ export default function GenerateResumeModal({ job, open, initialTitle = "", onCl
   const [modelName, setModelName] = useState("");
   const [llmReady, setLlmReady] = useState(true);
   // 生成改为后台任务：taskId 驱动轮询，task 是最近一次轮询到的状态。
-  const [taskId, setTaskId] = useState<number | null>(null);
+  const [taskId, setTaskId] = useState<number | null>(reopenTaskId ?? null);
   const [task, setTask] = useState<ResumeGenerateTask | null>(null);
   // #30：任务终态会被清空（下面收尾会把 task 置 null），审计行要在那之前捕获下来。
   const [ragAudit, setRagAudit] = useState<RagRetrieval | null>(null);
@@ -181,12 +188,12 @@ export default function GenerateResumeModal({ job, open, initialTitle = "", onCl
         setSectionOptions(defaults.sectionOptions);
         setBuiltInSectionOrder(defaults.builtInSectionOrder);
         setProfileSectionOrder(defaults.profileSectionOrder);
-        setLayout(defaults.applyTo);
+        if (reopenTaskId === undefined) setLayout(defaults.applyTo);
       })
       .catch(() => {
         // 取不到目录就用内置默认值，不影响生成。
       });
-  }, [open]);
+  }, [open, reopenTaskId]);
 
   const reset = useCallback(() => {
     setStage("config");
@@ -207,6 +214,7 @@ export default function GenerateResumeModal({ job, open, initialTitle = "", onCl
 
   const loadPreview = useGenerationPreviewLoader({
     layoutRef: generationLayoutRef,
+    setRestoredLayout: reopenTaskId === undefined ? undefined : setLayout,
     setResult,
     setPreviewHtml,
     setStage,
@@ -214,7 +222,7 @@ export default function GenerateResumeModal({ job, open, initialTitle = "", onCl
   });
 
   const startGenerate = async () => {
-    if (!open) return;
+    if (!open || reopenTaskId !== undefined) return;
     generationLayoutRef.current = layout;
     setStage("generating");
     setTaskId(null);
@@ -262,6 +270,7 @@ export default function GenerateResumeModal({ job, open, initialTitle = "", onCl
     setStage,
     message,
     loadPreview,
+    closeCancelled: reopenTaskId === undefined ? undefined : onClose,
   });
 
   const handleClose = () => {
@@ -399,13 +408,14 @@ export default function GenerateResumeModal({ job, open, initialTitle = "", onCl
         />
       )}
 
-      {stage === "error" && (
+      {stage === "error" && reopenTaskId === undefined && (
         <GenerationErrorStage
           errorMsg={errorMsg}
           onReset={reset}
           onRegenerate={() => void startGenerate()}
         />
       )}
+      {stage === "error" && reopenTaskId !== undefined && <p role="alert">{errorMsg}</p>}
     </Modal>
   );
 }

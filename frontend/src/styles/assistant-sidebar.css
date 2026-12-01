@@ -15,15 +15,12 @@
   border-right: 1px solid var(--rf-border-subtle);
 }
 
-.assistant-conversation-list {
-  margin-top: 12px;
-}
-
 /* #7 / #8 只作用于**真正的滚动容器**（侧栏的直接子节点）。
    坑：每个区段内部的 `.ant-listy` 也带 `assistant-conversation-list` 类，
    用后代选择器会命中它们 —— 于是「置顶」这类短列表自己也被 mask 渐隐，
    滚动条样式/负边距也重复套在每个区段上。一律用 `>` 限定。 */
 .assistant-sidebar > .assistant-conversation-list {
+  margin-top: 12px;
   /* 贴右：把 12px 右留白从容器外挪到容器内（行宽不变），滚动条落在侧栏边线上 */
   margin-right: -12px;
   padding-right: 12px;
@@ -49,7 +46,7 @@
 .assistant-conversation-sections {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .assistant-group-section-head {
@@ -201,8 +198,9 @@
   transition: opacity 0.1s ease;
 }
 
-.assistant-conversation-row:hover .assistant-conversation-time,
-.assistant-conversation-row:has(.listy-item-actions:focus-within) .assistant-conversation-time {
+.assistant-conversation-row:not(.is-selecting):hover .assistant-conversation-time,
+.assistant-conversation-row:not(.is-selecting):has(.listy-item-actions:focus-within)
+  .assistant-conversation-time {
   opacity: 0;
 }
 
@@ -273,7 +271,7 @@
   overflow-x: hidden;
 }
 
-.assistant-conversation-row.is-running .assistant-conversation-line {
+.assistant-conversation-row.is-running:not(.is-selecting) .assistant-conversation-line {
   padding-right: 26px;
 }
 
@@ -323,8 +321,8 @@
 }
 
 .assistant-conversation-row.is-running:hover .assistant-row-spinner,
-.assistant-conversation-row.is-running:has(.listy-item-actions:focus-within)
-  .assistant-row-spinner {
+.assistant-conversation-row.is-running:has(.listy-item-actions:focus-within) .assistant-row-spinner,
+.assistant-conversation-row.is-selecting .assistant-row-spinner {
   display: none;
 }
 

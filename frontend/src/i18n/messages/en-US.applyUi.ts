@@ -169,7 +169,7 @@ const applyUi = {
   "applyUi.loginStatus.probeHint":
     "A check really opens that browser and visits the site, so it only runs when you click.",
   "applyUi.loginStatus.probeAndSiteHint":
-    "A check really opens that browser and visits the site, so it only runs when you click. Web-form sites are checked one at a time, so one site dropping out does not affect the others.",
+    "Each check opens the target page and waits for it to load. Web-form sites are checked one at a time.",
   "applyUi.loginStatus.column.site": "Site",
   "applyUi.loginStatus.column.status": "Status",
   "applyUi.loginStatus.column.checked": "Last checked",
@@ -189,14 +189,14 @@ const applyUi = {
   "applyUi.loginStatus.cookiePlaceholder": "Paste the portal cookie (save empty to clear)",
   "applyUi.loginStatus.cookieSave": "Save and re-check",
   "applyUi.loginStatus.cookieSaved": "Cookie saved and re-checked",
-  "applyUi.loginStatus.opened": "The login page is open in the browser; close it and check again",
+  "applyUi.loginStatus.opened": "Login page opened. Check again after signing in",
   "applyUi.loginStatus.rateLimited": "Checked just now - try again in {seconds}s",
   "applyUi.loginStatus.unknownHint":
     "Unknown means the page shows no account marker, or the site has no page that requires signing in. To confirm, click Log in again, then check once more.",
   "applyUi.loginStatus.localOnlyHint":
     "Login state is stored on this computer only; you need to sign in again on another computer or after reinstalling.",
   "applyUi.loginStatus.keepSessionNotice":
-    "Keep signed in is on: session cookies last up to {days} days. Login state stays on this computer; another computer or a reinstall needs a sign-in.",
+    "Local session cookies can be extended up to {days} days. Each site controls the actual sign-in duration. Sign in again on another computer or after reinstalling.",
   // ===== Account note (issue 8, A1) =====
   "applyUi.loginStatus.accountLabel": "Account note",
   "applyUi.loginStatus.accountLabel.empty": "Not set",
@@ -208,7 +208,7 @@ const applyUi = {
   "applyUi.loginStatus.accountLabel.hint":
     "Your own note; it does not follow account changes automatically.",
   "applyUi.loginStatus.checkAllHint":
-    "Check all runs in series: two browsers at once steal focus from each other.",
+    "Check all runs through the apply browser and the listed web-form sites in order.",
   "applyUi.loginStatus.progress": "Checking {done}/{total}",
   "applyUi.loginStatus.siteHint":
     "The web-form browser is checked per site: one site expiring does not affect the others.",

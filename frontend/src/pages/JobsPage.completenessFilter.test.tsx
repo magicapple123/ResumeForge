@@ -88,8 +88,11 @@ describe("JobsPage 数据完整度筛选", () => {
 
     fireEvent.click(filterCheckbox());
 
-    expect(await screen.findByText(SUSPICIOUS_TITLE)).toBeTruthy();
-    expect(screen.queryByText(HEALTHY_TITLE)).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByText(HEALTHY_TITLE)).toBeNull();
+      expect(screen.getByText(SUSPICIOUS_TITLE)).toBeTruthy();
+      expect(screen.getByTestId("job-completeness-count").textContent).toContain("1");
+    });
     await waitFor(() =>
       expect(apiMocks.listJobs).toHaveBeenLastCalledWith(
         expect.objectContaining({ incomplete_only: true }),
@@ -100,7 +103,6 @@ describe("JobsPage 数据完整度筛选", () => {
         new URLSearchParams(screen.getByTestId("location").textContent ?? "").get("incomplete"),
       ).toBe("1"),
     );
-    expect(screen.getByTestId("job-completeness-count").textContent).toContain("1");
   });
 
   it("从 ?incomplete=1 进入时直接是筛选态", async () => {

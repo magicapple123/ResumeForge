@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 首次加载的侧栏骨架：6 行 40px + 分组带 + 两组缩进行（L-11）。
+/** 首次加载的侧栏骨架：会话行、分组横条与组内缩进行（L-11）。
  *
  * 行高与真实行一致，数据回来后列表不跳；比整块 LoadingBlock 更接近最终布局。
  */
@@ -28,7 +28,7 @@ export default function ConversationSidebarSkeleton() {
       </div>
       {[0, 1].map((group) => (
         <div key={group} className="assistant-conversation-skeleton-group">
-          <div className="assistant-conversation-skeleton-row">
+          <div className="assistant-conversation-skeleton-row assistant-conversation-skeleton-group-head">
             <i style={{ width: 84 }} />
             <i style={{ width: 18 }} />
           </div>

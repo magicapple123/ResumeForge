@@ -11,6 +11,7 @@ import DesktopTitleBar from "../desktop/DesktopTitleBar";
 import { OPEN_USER_GUIDE_EVENT } from "../desktop/desktopShellBridge";
 import AnnouncementBar from "../../components/common/AnnouncementBar";
 import BackgroundTaskBar from "./BackgroundTaskBar";
+import BackgroundTaskProgress from "./BackgroundTaskProgress";
 import BulkAiFloatingBar from "./BulkAiFloatingBar";
 import { useUpdateAnnouncement } from "../announcements/useUpdateAnnouncement";
 import StartupUpdatePrompt from "../updates/StartupUpdatePrompt";
@@ -449,6 +450,7 @@ export default function AppShell() {
             <Content className="app-content" id="main-content" role="main" tabIndex={-1}>
               <Suspense fallback={<PageSkeleton rows={8} />}>
                 <Outlet />
+                <BackgroundTaskProgress />
               </Suspense>
             </Content>
           </Layout>

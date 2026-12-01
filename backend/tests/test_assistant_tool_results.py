@@ -172,6 +172,29 @@ def test_earlier_messages_also_respect_with_tool_results_param(client, db_sessio
     assert call_full["result_text"] == "较早消息的工具完整返回"
 
 
+def test_historical_resume_photo_is_omitted_in_full_and_truncated_results(client, db_session):
+    conversation, msgs = _seed_conversation_with_tool_results(db_session)
+    full = '{"content":{"header":{"items":[{"value":"data:image/png;base64,iVBORw=="}]}},"tail":"kept"}'
+    truncated = '{"content":{"photo":"data:IMAGE/JPEG;BASE64,/9j/4AAQ…'
+    for row, result_text in zip(msgs, (full, truncated), strict=True):
+        row.context = {"tool_calls": [{"name": "get_resume", "result_text": result_text}]}
+    db_session.commit()
+
+    response = client.get(
+        f"/api/assistant/conversations/{conversation.id}", params={"with_tool_results": 1}
+    )
+    assert response.status_code == 200
+    results = [
+        row["context"]["tool_calls"][0]["result_text"] for row in response.json()["messages"]
+    ]
+    assert results == [
+        full.replace("data:image/png;base64,iVBORw==", "照片已省略"),
+        truncated.replace("data:IMAGE/JPEG;BASE64,/9j/4AAQ", "照片已省略"),
+    ]
+    db_session.expire_all()
+    assert [row.context["tool_calls"][0]["result_text"] for row in msgs] == [full, truncated]
+
+
 def test_with_tool_results_is_hidden_from_agent_tool_schema():
     tool = get_tool("get_chat_conversation")
     assert tool is not None

@@ -55,6 +55,7 @@ import { useTouTouPopupExemption } from "../../../tou-tou/touTouPopupExemption";
 import { SkillPicker } from "./SkillChips";
 import AssistantToolsEntryRow from "../../tools/AssistantToolsEntryRow";
 import AssistantToolsDrawer from "../../tools/AssistantToolsDrawer";
+import AssistantMcpDrawer from "../../tools/AssistantMcpDrawer";
 import { useAssistantMcpServers } from "../../tools/useAssistantMcpServers";
 import type { AssistantSkill } from "../../../../types";
 import type {
@@ -147,7 +148,7 @@ export default function AddMenu({
   const [open, setOpen] = useState(false);
   // #17：MCP 启用台数只在面板打开后拉；点开抽屉看明细。
   const mcp = useAssistantMcpServers(open);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [drawer, setDrawer] = useState<"tools" | "mcp" | null>(null);
   const {
     skillsOpen,
     skillQuery,
@@ -432,7 +433,7 @@ export default function AddMenu({
         onClick={() => {
           setOpen(false);
           closeSkills();
-          setToolsOpen(true);
+          setDrawer("mcp");
         }}
       >
         {t("assistantTools.mcpEntry", { count: mcp.enabledCount })}
@@ -441,7 +442,7 @@ export default function AddMenu({
         onOpen={() => {
           setOpen(false);
           closeSkills();
-          setToolsOpen(true);
+          setDrawer("tools");
         }}
       />
     </>
@@ -486,7 +487,8 @@ export default function AddMenu({
           </Dropdown>
         </span>
       </Tooltip>
-      <AssistantToolsDrawer open={toolsOpen} onClose={() => setToolsOpen(false)} />
+      <AssistantToolsDrawer open={drawer === "tools"} onClose={() => setDrawer(null)} />
+      <AssistantMcpDrawer open={drawer === "mcp"} onClose={() => setDrawer(null)} />
     </>
   );
 }

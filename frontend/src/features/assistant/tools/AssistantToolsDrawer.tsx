@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useMemo, useState } from "react";
-import { Button, Checkbox, Collapse, Drawer, Input, Space, Tag, Typography } from "antd";
-import { useNavigate } from "react-router-dom";
+import { Checkbox, Collapse, Drawer, Input, Space, Tag, Typography } from "antd";
 import type { AssistantTool } from "../../../api/assistant";
 import { formatErrorGuidance } from "../../../api/errorGuidance";
 import EmptyState from "../../../components/common/EmptyState";
@@ -10,7 +9,6 @@ import LoadingBlock from "../../../components/common/LoadingBlock";
 import { t, type MessageKey } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { useAssistantTools } from "./useAssistantTools";
-import { useAssistantMcpServers } from "./useAssistantMcpServers";
 import "./assistantTools.css";
 
 const CATEGORY_LABELS: Record<string, MessageKey> = {
@@ -70,10 +68,7 @@ export default function AssistantToolsDrawer({
   onClose: () => void;
 }) {
   useLocale();
-  const navigate = useNavigate();
   const inventory = useAssistantTools(open);
-  // #17：抽屉顶部的 MCP 服务器只读分区；管理动作在设置页。
-  const mcp = useAssistantMcpServers(open);
   const [query, setQuery] = useState("");
   const [writableOnly, setWritableOnly] = useState(false);
   const groups = useMemo(() => {
@@ -95,44 +90,9 @@ export default function AssistantToolsDrawer({
       title={t("assistantTools.title")}
       size="large"
       className="assistant-tools-drawer"
-      footer={
-        <Space style={{ justifyContent: "space-between", width: "100%" }}>
-          <Typography.Text type="secondary">{t("assistantTools.footer")}</Typography.Text>
-          <Button type="link" size="small" onClick={() => navigate("/settings?tab=connections")}>
-            {t("assistantTools.mcpManage")}
-          </Button>
-        </Space>
-      }
+      footer={<Typography.Text type="secondary">{t("assistantTools.footer")}</Typography.Text>}
     >
       <Typography.Paragraph>{t("assistantTools.intro")}</Typography.Paragraph>
-      {mcp.servers.length > 0 ? (
-        <section className="assistant-mcp-section">
-          <Typography.Title level={5}>{t("assistantTools.mcpSection")}</Typography.Title>
-          {mcp.servers.map((server) => (
-            <div
-              key={server.id}
-              className={`assistant-mcp-row${server.enabled ? "" : " is-disabled"}`}
-              data-mcp-server={server.name}
-            >
-              <span
-                className={`assistant-mcp-dot${server.enabled ? " is-enabled" : " is-disabled"}`}
-                aria-hidden="true"
-              />
-              <Space wrap size={6}>
-                <Typography.Text strong>{server.name}</Typography.Text>
-                <Tag>
-                  {server.transport === "stdio"
-                    ? t("assistantTools.mcpTransportStdio")
-                    : t("assistantTools.mcpTransportHttp")}
-                </Tag>
-                <Typography.Text type="secondary">
-                  {t("assistantTools.mcpToolCount", { count: server.visible_tool_count })}
-                </Typography.Text>
-              </Space>
-            </div>
-          ))}
-        </section>
-      ) : null}
       <div className="assistant-tools-filters">
         <Input
           allowClear

@@ -32,7 +32,12 @@ vi.mock("../../utils/backgroundTasks", async (importOriginal) => {
 
 function LocationProbe() {
   const location = useLocation();
-  return <div data-testid="location">{location.pathname + location.search}</div>;
+  return (
+    <>
+      <div data-testid="location">{location.pathname + location.search}</div>
+      <div data-testid="task-id">{location.state?.taskProgress?.id}</div>
+    </>
+  );
 }
 
 function renderBar() {
@@ -129,7 +134,8 @@ describe("BackgroundTaskBar", () => {
     expect(screen.getByText("生成中…")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "查看" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("/jobs?job_id=12&analysis=1");
+    expect(screen.getByTestId("location")).toHaveTextContent("/jobs");
+    expect(screen.getByTestId("task-id")).toHaveTextContent("12");
   });
 
   it("「取消」走统一取消入口（真的是让后端任务停下，不是删掉本地条目）", async () => {
@@ -145,13 +151,19 @@ describe("BackgroundTaskBar", () => {
     // 并发上限之后会有「运行中 + 排队中」并存；pending 的文案由后端 message 给出，
     // 组件原样展示即可（不在这里编排队状态）。
     sourceMocks.tasks = [
-      resumeTask(1),
+      resumeTask(1, { jobId: 7 }),
       resumeTask(2, { status: "pending", message: "排队中，等待空闲生成槽位" }),
     ];
     const { container } = renderBar();
 
     expect(container.querySelectorAll(".background-task-bar-chip")).toHaveLength(2);
     expect(screen.getByRole("status").textContent).toContain("排队中，等待空闲生成槽位");
+    fireEvent.click(screen.getByRole("button", { name: resumeTask(1).label }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/jobs");
+    expect(screen.getByTestId("task-id")).toHaveTextContent("1");
+    fireEvent.click(screen.getByRole("button", { name: resumeTask(2).label }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/resumes");
+    expect(screen.getByTestId("task-id")).toHaveTextContent("2");
   });
 
   it("批量匹配任务也在条上（进度以「已处理 N/M」表示）", () => {

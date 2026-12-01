@@ -40,6 +40,8 @@ import {
 import { startVisibilityPolling } from "../../utils/visibility";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { jobAnalysisDeepLink } from "../../utils/taskDeepLinks";
+import { matchBatchProgress, openTaskProgress } from "./taskProgressRoute";
 
 /** 助手任务的待确认/进行中轮询：与铃铛同一档（可见 30s / 隐藏 120s）。 */
 const AGENT_POLL_VISIBLE_MS = 30_000;
@@ -51,10 +53,12 @@ function TaskRow({
   task,
   onCancel,
   onDismiss,
+  onView,
 }: {
   task: BackgroundTask;
   onCancel: () => void;
   onDismiss: () => void;
+  onView: () => void;
 }) {
   useLocale();
   if (task.unknown) {
@@ -96,9 +100,9 @@ function TaskRow({
       <Space size={8} align="start">
         <LoadingOutlined className="background-task-spin" />
         <div>
-          <Typography.Text strong className="background-task-label">
+          <Button type="link" size="small" className="background-task-label" onClick={onView}>
             {task.label}
-          </Typography.Text>
+          </Button>
           <Typography.Text type="secondary" className="background-task-progress">
             {progress || t("backgroundTasks.status.preparing")}
           </Typography.Text>
@@ -114,9 +118,11 @@ function TaskRow({
 function JobMatchTaskRow({
   task,
   onCancel,
+  onView,
 }: {
   task: JobMatchBackgroundTaskView;
   onCancel: () => void;
+  onView: () => void;
 }) {
   useLocale();
   const progress = [
@@ -135,9 +141,9 @@ function JobMatchTaskRow({
       <Space size={8} align="start">
         <LoadingOutlined className="background-task-spin" />
         <div>
-          <Typography.Text strong className="background-task-label">
+          <Button type="link" size="small" className="background-task-label" onClick={onView}>
             {task.label}
-          </Typography.Text>
+          </Button>
           <Typography.Text type="secondary" className="background-task-progress">
             {progress || t("backgroundTasks.status.preparing")}
           </Typography.Text>
@@ -154,9 +160,11 @@ function JobMatchTaskRow({
 function JobAnalysisTaskRow({
   entry,
   onCancel,
+  onView,
 }: {
   entry: JobAnalysisEntry;
   onCancel: () => void;
+  onView: () => void;
 }) {
   useLocale();
   const label = [t("backgroundTasks.jobAnalysis.label"), entry.state.company, entry.state.title]
@@ -167,9 +175,9 @@ function JobAnalysisTaskRow({
       <Space size={8} align="start">
         <LoadingOutlined className="background-task-spin" />
         <div>
-          <Typography.Text strong className="background-task-label">
+          <Button type="link" size="small" className="background-task-label" onClick={onView}>
             {label}
-          </Typography.Text>
+          </Button>
           <Typography.Text type="secondary" className="background-task-progress">
             {t("backgroundTasks.jobAnalysis.running")}
           </Typography.Text>
@@ -190,7 +198,10 @@ export default function BackgroundTasksIndicator() {
   const tasks = useBackgroundTasks();
   const matchTasks = useJobMatchBackgroundTasks();
   // 第三源（T1）：岗位解读。此前它只活在弹窗里，关掉弹窗就彻底看不见了。
-  const analyses = useRunningJobAnalyses();
+  const analyses = useRunningJobAnalyses().filter(
+    (entry) => !tasks.some((task) => task.kind === "job_analysis" && task.jobId === entry.jobId),
+  );
+  const [panelOpen, setPanelOpen] = useState(false);
   const [cancelling, setCancelling] = useState<number | string | null>(null);
   // CR-29：这个按钮的角标 = 运行中 + 待确认。助手任务的状态在服务端，按可见性轮询。
   const [agentRunning, setAgentRunning] = useState(0);
@@ -282,6 +293,10 @@ export default function BackgroundTasksIndicator() {
         <TaskRow
           key={task.key}
           task={task}
+          onView={() => {
+            setPanelOpen(false);
+            openTaskProgress(navigate, task);
+          }}
           onCancel={() => void cancel(task)}
           onDismiss={() => {
             dismissBackgroundTask(task.key);
@@ -290,12 +305,25 @@ export default function BackgroundTasksIndicator() {
         />
       ))}
       {matchTasks.map((task) => (
-        <JobMatchTaskRow key={task.id} task={task} onCancel={() => void cancelMatchTask(task)} />
+        <JobMatchTaskRow
+          key={task.id}
+          task={task}
+          onCancel={() => void cancelMatchTask(task)}
+          onView={() => {
+            setPanelOpen(false);
+            openTaskProgress(navigate, matchBatchProgress(task));
+          }}
+        />
       ))}
       {analyses.map((entry) => (
         <JobAnalysisTaskRow
           key={`analysis-${entry.jobId}`}
           entry={entry}
+          onView={() => {
+            setPanelOpen(false);
+            const link = jobAnalysisDeepLink(entry.jobId);
+            if (link) void navigate(link);
+          }}
           onCancel={() => {
             cancelJobAnalysis(entry.jobId);
             message.info(t("backgroundTasks.toast.jobAnalysisCancelled"));
@@ -310,6 +338,8 @@ export default function BackgroundTasksIndicator() {
 
   return (
     <Popover
+      open={panelOpen}
+      onOpenChange={setPanelOpen}
       content={content}
       title={t("backgroundTasks.popover.title")}
       trigger="click"

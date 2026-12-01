@@ -8,6 +8,7 @@ import type { McpServer } from "../../../api/mcp";
 import { listMcpServers } from "../../../api/mcp";
 import { t } from "../../../i18n";
 import AssistantToolsCard from "./AssistantToolsCard";
+import AssistantMcpDrawer from "./AssistantMcpDrawer";
 import AssistantToolsDrawer from "./AssistantToolsDrawer";
 import AssistantToolsEntryRow from "./AssistantToolsEntryRow";
 
@@ -154,7 +155,7 @@ describe("assistant tool inventory", () => {
     render(
       <MemoryRouter>
         <AntdApp>
-          <AssistantToolsDrawer open onClose={vi.fn()} />
+          <AssistantMcpDrawer open onClose={vi.fn()} />
         </AntdApp>
       </MemoryRouter>,
     );
@@ -162,33 +163,38 @@ describe("assistant tool inventory", () => {
     expect(screen.getByText(t("assistantTools.mcpTransportHttp"))).toBeInTheDocument();
     expect(screen.getByText(t("assistantTools.mcpTransportStdio"))).toBeInTheDocument();
     expect(screen.getByText(t("assistantTools.mcpToolCount", { count: 2 }))).toBeInTheDocument();
+    expect(screen.getByText(t("assistantTools.mcpDisabled"))).toBeInTheDocument();
+    expect(listAssistantTools).not.toHaveBeenCalled();
     expect(
       document.querySelector('[data-mcp-server="Files"]')?.classList.contains("is-disabled"),
     ).toBe(true);
   });
 
-  it("footer manage link opens the connections settings panel", async () => {
+  it("empty connector list opens the MCP settings section", async () => {
     function LocationProbe() {
-      const { pathname, search } = useLocation();
+      const { pathname, search, hash } = useLocation();
       return (
         <span data-testid="location-probe">
           {pathname}
           {search}
+          {hash}
         </span>
       );
     }
     render(
       <MemoryRouter initialEntries={["/assistant"]}>
         <AntdApp>
-          <AssistantToolsDrawer open onClose={vi.fn()} />
+          <AssistantMcpDrawer open onClose={vi.fn()} />
         </AntdApp>
         <LocationProbe />
       </MemoryRouter>,
     );
-    await screen.findByText("shared_read");
+    await screen.findByText(t("assistantTools.mcpEmpty"));
     fireEvent.click(screen.getByRole("button", { name: t("assistantTools.mcpManage") }));
     await waitFor(() =>
-      expect(screen.getByTestId("location-probe")).toHaveTextContent("/settings?tab=connections"),
+      expect(screen.getByTestId("location-probe")).toHaveTextContent(
+        "/settings?tab=connections#mcp-servers",
+      ),
     );
   });
 
