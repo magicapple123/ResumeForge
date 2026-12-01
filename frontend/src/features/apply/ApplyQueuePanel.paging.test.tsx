@@ -132,7 +132,7 @@ describe("ApplyQueuePanel 分页与刷新", () => {
     expect(document.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(10);
 
     // 翻到第二页能看到第 11 条。
-    fireEvent.click(screen.getByTitle("2"));
+    fireEvent.click(within(screen.getByTitle("2")).getByText("2"));
     expect(await screen.findByText("岗位 11")).toBeInTheDocument();
   });
 

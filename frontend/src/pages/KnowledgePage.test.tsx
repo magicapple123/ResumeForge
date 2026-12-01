@@ -158,7 +158,7 @@ describe("KnowledgePage", () => {
     renderPage();
 
     expect(await screen.findByText("条目-1")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
     expect(await screen.findByText("第 16 条")).toBeInTheDocument();
 
     const combobox = screen.getByRole("combobox", { name: "标签筛选" });
@@ -312,7 +312,7 @@ describe("KnowledgePage", () => {
     expect(await screen.findByText("条目-1")).toBeInTheDocument();
     expect(screen.queryByText("第 16 条")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
 
     await waitFor(() => {
       expect(apiMocks.listKnowledgePage).toHaveBeenLastCalledWith(
@@ -396,7 +396,7 @@ describe("KnowledgePage", () => {
     renderPage();
 
     expect(await screen.findByText("条目-1")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
     expect(await screen.findByText("末页孤条")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "更多操作" }));

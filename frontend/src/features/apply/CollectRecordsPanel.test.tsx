@@ -7,7 +7,7 @@
  * 各自正确，且互不串味。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApplyTask } from "../../types";
@@ -116,7 +116,7 @@ describe("CollectRecordsPanel", () => {
     expect(await screen.findByText("共 110 次采集")).toBeInTheDocument();
     expect(apiMocks.listApplyTasksPage).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("listitem", { name: "2" }));
+    fireEvent.click(within(screen.getByRole("listitem", { name: "2" })).getByText("2"));
 
     expect(await screen.findByText("已暂存 100 个，重复 2 个")).toBeInTheDocument();
     expect(apiMocks.listApplyTasksPage).toHaveBeenLastCalledWith("collect", 2, 20);

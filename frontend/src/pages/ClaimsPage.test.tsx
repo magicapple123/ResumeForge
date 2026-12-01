@@ -6,7 +6,7 @@
  * 会造成真实后果的失误（用户照着它投出带【待补】的简历）。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
@@ -283,7 +283,7 @@ describe("ClaimsPage", () => {
     expect(await screen.findByText("条目-1")).toBeInTheDocument();
     expect(screen.queryByText("第 21 条")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
 
     await waitFor(() => {
       expect(apiMocks.listClaimsPage).toHaveBeenLastCalledWith(
@@ -307,7 +307,7 @@ describe("ClaimsPage", () => {
     renderPage();
 
     expect(await screen.findByText("条目-1")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
     await screen.findByText("第 21 条");
 
     fireEvent.mouseDown(screen.getAllByRole("combobox")[0]);

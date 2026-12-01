@@ -268,7 +268,7 @@ describe("TrackerPage", () => {
     expect(await screen.findByText("公司-001")).toBeInTheDocument();
     expect(screen.queryByText("深层历史公司")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
 
     await waitFor(() => {
       expect(apiMocks.listTracksPage).toHaveBeenLastCalledWith({ status: "", keyword: "" }, 2, 20);
@@ -385,7 +385,7 @@ describe("TrackerPage", () => {
     await screen.findByText(/还没有进度记录/);
 
     // 先翻到第 2 页，再换筛选：页码必须归位，否则会拿着第 2 页去请求新筛选。
-    fireEvent.click(screen.getAllByTitle("2")[0]);
+    fireEvent.click(within(screen.getAllByTitle("2")[0]).getByText("2"));
     await waitFor(() => {
       expect(apiMocks.listTracksPage).toHaveBeenLastCalledWith({ status: "", keyword: "" }, 2, 20);
     });
