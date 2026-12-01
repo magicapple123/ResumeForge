@@ -236,7 +236,7 @@ describe("AddMenu 四组内容", () => {
     expect(label.closest("button")).toBeDisabled();
   });
 
-  it("shows enabled MCP server count and opens the tool drawer", async () => {
+  it("shows enabled MCP server count and opens the connector drawer", async () => {
     const server = (id: number, enabled: boolean) => ({
       id,
       name: `server-${id}`,
@@ -263,9 +263,9 @@ describe("AddMenu 四组内容", () => {
       name: t("assistantTools.mcpEntry", { count: 2 }),
     });
     fireEvent.click(entry);
-    await waitFor(() =>
-      expect(document.querySelectorAll(".assistant-tools-drawer")).toHaveLength(1),
-    );
+    expect(await screen.findByText(t("assistantTools.mcpSection"), { exact: true })).toBeVisible();
+    expect(await screen.findByText("server-3")).toBeInTheDocument();
+    expect(document.querySelector(".assistant-tools-drawer")).toBeNull();
   });
 });
 
