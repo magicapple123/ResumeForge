@@ -37,7 +37,9 @@
 
 /* 助手输入区贴在页面底部，提示行改锚在麦克风**上方**：下方没有空间可借用，
    往上长既有位置折行，也不会压住发送键。宽度按输入区容器宽度（`cqw`）收，
-   卡片高度因此完全不受提示影响（旧实现靠 `:has()` 给卡片加 26px 下内边距）。 */
+   卡片高度因此完全不受提示影响（旧实现靠 `:has()` 给卡片加 26px 下内边距）。
+   不另设断点：宽度已按容器单位（`cqw`）收窄，`.assistant-composer` 自身是容器，
+   420px 视口断点既非标准档位、也与容器宽度无关（左栏可拖窄，视口宽不代表容器窄）。 */
 .assistant-composer .voice-input-hint {
   top: auto;
   bottom: calc(100% + 6px);
@@ -48,12 +50,6 @@
   border-radius: var(--rf-radius-control);
   background: var(--rf-surface);
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 420px) {
-  .assistant-composer .voice-input-hint {
-    max-width: 50cqw;
-  }
 }
 
 /* 空闲态是文字型控件（R06-C / Q7）：1px 透明边框占位 + 14px 横向内边距保持 44×40

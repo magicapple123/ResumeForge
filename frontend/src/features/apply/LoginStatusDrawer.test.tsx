@@ -296,7 +296,7 @@ describe("原条目 7 A1：「无法判断」必须可解释", () => {
     // 后端下发的 detail 原样显示（前端不再自造原因）。
     expect(await screen.findByText(new RegExp(` · ${reason}`))).toBeVisible();
     expect(
-      within(await screen.findByRole("row", { name: /plain.example.com/ })).getByText(reason),
+      within(await screen.findByRole("row", { name: /plain\.example\.com/ })).getByText(reason),
     ).toBeVisible();
     expect(screen.getAllByText(t("applyUi.loginStatus.unknownHint")).length).toBeGreaterThan(0);
     // 措辞不许被改成「已失效」：`unknown` 的文案必须还是「无法判断」。
