@@ -127,6 +127,7 @@ export default function McpServersCard() {
 
   return (
     <Card
+      id="mcp-servers"
       title={tMcp("mcp.title")}
       className="settings-card"
       extra={
