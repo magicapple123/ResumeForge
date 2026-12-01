@@ -10,6 +10,7 @@ const backgroundTasks = {
   "backgroundTasks.aria.viewTasks": "View background tasks",
   "backgroundTasks.popover.title": "Tasks in progress",
   "backgroundTasks.status.preparing": "Preparing…",
+  "backgroundTasks.progress.title": "Task progress",
   "backgroundTasks.status.unknown": "Task status unknown",
   "backgroundTasks.progress.received": "Received {count} characters",
   "backgroundTasks.progress.processed": "Processed {done}/{total} jobs",
