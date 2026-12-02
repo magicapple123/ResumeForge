@@ -14,7 +14,7 @@
  */
 import { Alert, App, Button, Card, Checkbox, Flex, Segmented, Space, Tag, Typography } from "antd";
 import { useCallback, useEffect, useState } from "react";
-import { getAssistantDataScope, saveAssistantDataScope } from "../../api/settingsDataScope";
+import { getAssistantDataScope, saveAssistantDataScope } from "../../api/settingsAssistantScope";
 import type { AssistantDataScopeKey, AssistantDataScopeSetting } from "../../types";
 import type { MessageKey } from "../../i18n";
 import { t } from "../../i18n";

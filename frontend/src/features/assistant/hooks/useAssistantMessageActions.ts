@@ -62,6 +62,9 @@ export function useAssistantMessageActions({
   const removeMessage = useCallback(
     async (target: AssistantMessage) => {
       if (!activeId) return;
+      // 生成中禁止删除：流还在往这条消息里写，后端也会 409；菜单已置灰，这里是第二道闸
+      // （快捷键/程序化调用不经过菜单）。
+      if (sending) return;
       try {
         if (surface === "page") await deleteAssistantMessage(activeId, target.id);
         else await deleteAssistantMessage(activeId, target.id, surface);
@@ -73,7 +76,7 @@ export function useAssistantMessageActions({
         );
       }
     },
-    [activeId, loadDetail, message, surface],
+    [activeId, loadDetail, message, sending, surface],
   );
 
   /** 消息右键菜单「批量选择」的动作（页头按钮已收进这里，R8）。

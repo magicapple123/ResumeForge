@@ -45,6 +45,8 @@ interface BubbleProps {
   showRegenerate: boolean;
   /** 流式生成中：重新生成按钮 disabled，避免两条流同时写同一会话。 */
   regenerateDisabled: boolean;
+  /** 流式生成中禁止删除（后端同样 409）；缺省沿用 ``regenerateDisabled``。 */
+  deleteDisabled?: boolean;
   onQuote: (message: AssistantMessage) => void;
   onDeleteMessage: (message: AssistantMessage) => void;
   onEditMessage?: (message: AssistantMessage, text: string) => void;
@@ -60,6 +62,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   selected,
   showRegenerate,
   regenerateDisabled,
+  deleteDisabled = regenerateDisabled,
   onQuote,
   onDeleteMessage,
   onEditMessage,
@@ -76,6 +79,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
     message: item,
     showRegenerate: item.role === "assistant" && showRegenerate,
     regenerateDisabled,
+    deleteDisabled,
     onQuote,
     onDelete: onDeleteMessage,
     onEdit: onEditMessage && item.role === "user" ? () => setEditing(true) : undefined,

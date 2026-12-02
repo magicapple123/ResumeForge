@@ -8,12 +8,20 @@ import { useLocale } from "../../../i18n/i18nContext";
 
 interface Props {
   disabled: boolean;
+  /** 流式生成中：整批删除同样禁用（后端会 409）。 */
+  sending?: boolean;
   onDelete: () => Promise<void>;
   onExit: () => void;
   selectedCount: number;
 }
 
-export default function AssistantSelectBar({ disabled, onDelete, onExit, selectedCount }: Props) {
+export default function AssistantSelectBar({
+  disabled,
+  sending = false,
+  onDelete,
+  onExit,
+  selectedCount,
+}: Props) {
   useLocale();
   const { modal } = App.useApp();
   return (
@@ -26,14 +34,14 @@ export default function AssistantSelectBar({ disabled, onDelete, onExit, selecte
           danger
           size="small"
           icon={<DeleteOutlined />}
-          disabled={disabled}
+          disabled={disabled || sending}
           onClick={() =>
             modal.confirm({
               title: t("assistantUi.selectBar.confirm.title"),
-              // 删除后果的唯一出处是 common.note.hardDelete（语言包），这里只做拼接。
+              // 删除后果的唯一出处是语言包（软删除进回收站 + 摘要/记忆来源清理），这里只做拼接。
               content: t("assistantUi.selectBar.confirm.content", {
                 count: selectedCount,
-                note: t("common.note.hardDelete"),
+                note: t("assistantUi.messageList.confirm.deleteNote"),
               }),
               okText: t("common.action.delete"),
               okButtonProps: { danger: true },

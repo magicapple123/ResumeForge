@@ -373,6 +373,7 @@ export default function AssistantPage({
           selectedIds={selectedIds}
           removeSelected={removeSelected}
           exitSelecting={exitSelecting}
+          sending={sending}
           title={detail?.title || t("responsive.assistant.defaultTitle")}
           conversationId={activeId}
           surface={surface}

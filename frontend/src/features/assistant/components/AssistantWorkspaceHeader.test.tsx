@@ -53,3 +53,21 @@ describe("AssistantWorkspaceHeader 临时对话胶囊（L-13）", () => {
     expect(onResumeMemory).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("多选删除在生成中禁用（#12）", () => {
+  // 按钮的可访问名会带上图标的 aria-label（"delete 删除所选"），按可见文案取按钮节点。
+  const deleteSelected = () =>
+    screen
+      .getByText(t("assistantUi.selectBar.deleteSelected"))
+      .closest("button") as HTMLButtonElement | null;
+
+  it("生成中「删除所选」不可点（后端同样 409）", () => {
+    renderHeader({ selecting: true, selectedIds: new Set([1]), sending: true });
+    expect(deleteSelected()).toBeDisabled();
+  });
+
+  it("不在生成中且有勾选时可以删", () => {
+    renderHeader({ selecting: true, selectedIds: new Set([1]) });
+    expect(deleteSelected()).not.toBeDisabled();
+  });
+});

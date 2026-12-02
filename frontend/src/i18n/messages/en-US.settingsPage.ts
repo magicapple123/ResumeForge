@@ -42,6 +42,7 @@ const settingsPage = {
     "Affects the assistant and web forms only, never the model configuration",
   "settings.memorySkills.intro":
     "Which job-search facts the assistant remembers, when it creates task cards on its own, and which skills it may read. Memory and skills follow the current dataset.",
+  "settings.memorySkills.sourceMessageDeleted": "Source message deleted",
   "settings.voice.intro":
     "Transcription service, the timbre and pacing of live calls, and the camera used in interviews. These stay on this machine and do not switch with datasets.",
   "settings.appearance.intro":

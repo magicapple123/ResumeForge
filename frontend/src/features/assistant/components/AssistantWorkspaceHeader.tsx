@@ -28,6 +28,8 @@ interface Props {
   selectedIds: ReadonlySet<number>;
   removeSelected: () => Promise<void>;
   exitSelecting: () => void;
+  /** 流式生成中：多选工具条的删除按钮禁用（后端会 409）。 */
+  sending?: boolean;
   title: string;
   /**
    * 当前会话 id（`null` = 草稿态）。视角下拉要挂在这一段会话上，
@@ -54,6 +56,7 @@ export default function AssistantWorkspaceHeader({
   selectedIds,
   removeSelected,
   exitSelecting,
+  sending = false,
   title,
   conversationId = null,
   surface = "page",
@@ -117,6 +120,7 @@ export default function AssistantWorkspaceHeader({
         <AssistantSelectBar
           selectedCount={selectedIds.size}
           disabled={selectedIds.size === 0}
+          sending={sending}
           onDelete={removeSelected}
           onExit={exitSelecting}
         />

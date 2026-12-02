@@ -31,6 +31,8 @@ interface Options {
   showRegenerate: boolean;
   /** 生成中：重新生成置灰，避免两条流同时写同一会话。 */
   regenerateDisabled: boolean;
+  /** 生成中禁止删除（后端同样 409）：流还在往这条消息里写，删了会被收尾写回。 */
+  deleteDisabled?: boolean;
   onQuote: (message: AssistantMessage) => void;
   onDelete: (message: AssistantMessage) => void;
   /** #30：只有用户消息提供「编辑」；不传表示这条消息不能编辑。 */
@@ -46,6 +48,7 @@ export function useMessageMenuItems({
   message,
   showRegenerate,
   regenerateDisabled,
+  deleteDisabled = false,
   onQuote,
   onDelete,
   onEdit,
@@ -117,9 +120,11 @@ export function useMessageMenuItems({
       label: t("assistantUi.messageActions.delete"),
       icon: <DeleteOutlined />,
       danger: true,
-      // 删除不可撤销（不进回收站）：三段式确认写清后果，再执行。
+      // 删除是软删除（进回收站，可恢复）：确认框说清"能找回"，同时说明摘要/记忆来源
+      // 这类派生数据会被清理——文案必须与后端行为一致。
+      disabled: deleteDisabled || undefined,
       confirm: t("assistantUi.messageList.confirm.delete"),
-      confirmBody: t("common.note.hardDelete"),
+      confirmBody: t("assistantUi.messageList.confirm.deleteNote"),
       confirmOkText: t("assistantUi.messageList.action.delete"),
       confirmCancelText: t("common.action.cancel"),
       onClick: () => onDelete(message),

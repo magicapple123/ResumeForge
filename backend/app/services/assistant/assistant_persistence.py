@@ -110,10 +110,14 @@ def elapsed_ms_since(start: Any) -> int | None:
 def update_message_context(
     message_id: int, context: dict[str, Any], *, factory: Any = None
 ) -> None:
-    """整体替换一条消息的 context；``factory`` 缺省用全局会话（非流式调用方）。"""
+    """整体替换一条消息的 context；``factory`` 缺省用全局会话（非流式调用方）。
+
+    已软删（进回收站）的消息直接跳过：收尾/回写发生在流结束后，用户可能刚把这条
+    消息删掉；写回去会让"删了又回来"。
+    """
     with (factory or SessionLocal)() as db:
         message = db.get(ChatMessage, message_id)
-        if message is None:
+        if message is None or message.deleted_at is not None:
             return
         message.context = context
         db.commit()
@@ -144,6 +148,9 @@ def finish_assistant_message(
         message = db.get(ChatMessage, message_id)
         if message is None:
             return None
+        # 已软删：用户删了这条消息，收尾不得把它（连同正文/状态）写回去。
+        if message.deleted_at is not None:
+            return None
         message.content = content
         message.status = status
         message.error = error
@@ -170,7 +177,7 @@ def cancel_pending_assistant_message(message_id: int, content: str, *, factory: 
     """Persist an interrupted stream without overwriting an existing terminal state."""
     with (factory or SessionLocal)() as db:
         message = db.get(ChatMessage, message_id)
-        if message is None or message.status != "pending":
+        if message is None or message.status != "pending" or message.deleted_at is not None:
             return
         message.content = content
         message.status = "cancelled"
@@ -221,7 +228,7 @@ def load_assistant_message_scope(
 ) -> tuple[ChatMessage, ChatConversation] | None:
     """校验助手消息归属的会话、surface 与未软删状态；不匹配返回 None。"""
     message = db.get(ChatMessage, message_id)
-    if message is None or message.role != "assistant":
+    if message is None or message.role != "assistant" or message.deleted_at is not None:
         return None
     if conversation_id is not None and message.conversation_id != conversation_id:
         return None

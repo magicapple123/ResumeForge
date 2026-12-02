@@ -69,7 +69,12 @@ def _regenerable_pair(
 ) -> tuple[ChatMessage, ChatMessage]:
     """校验"可以重跑"，并取回 (旧回答, 它对应的用户问题)。"""
     target = db.get(ChatMessage, message_id)
-    if target is None or target.conversation_id != conversation_id:
+    # db.get 绕过软删除过滤：已在回收站里的消息不能再被重新生成（否则会凭空长出一条新回答）。
+    if (
+        target is None
+        or target.deleted_at is not None
+        or target.conversation_id != conversation_id
+    ):
         raise HTTPException(status_code=404, detail="消息不存在或不在当前会话")
     if target.role != "assistant" or target.kind == "proposal_result":
         raise HTTPException(status_code=422, detail="只能重新生成助手的回答")
