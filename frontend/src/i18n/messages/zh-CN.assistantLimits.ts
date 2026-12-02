@@ -24,6 +24,11 @@ const assistantLimits = {
   "assistantLimits.settings.budget.unit": "秒",
   "assistantLimits.settings.budget.hint":
     "覆盖全部工具轮次与模型输出，到期即中止本次回复。改动在下次提问时生效。",
+  "assistantLimits.settings.search.label": "联网搜索次数",
+  "assistantLimits.settings.search.unit": "次",
+  "assistantLimits.settings.search.hint":
+    "一轮回答里最多执行几次联网搜索，默认 5 次。用完助手会先给阶段性总结并停下，由你决定是否继续；实际生效值不会超过「工具调用轮次上限 − 2」（要给整理结论留轮次）。",
+  "assistantLimits.settings.search.rangeHint": "联网搜索次数必须在 {min}–{max} 之间。",
   "assistantLimits.settings.compaction.title": "上下文压缩",
   "assistantLimits.settings.compaction.intro":
     "对话占用的窗口达到阈值时，助手会自动压缩旧上下文：先遮蔽早期工具结果的正文，还压不下来就把更早的历史写成摘要。两者都不删除本地消息，原文随时可还原。",
@@ -47,6 +52,18 @@ const assistantLimits = {
   "assistantLimits.settings.saveFailed": "保存设置失败，请稍后重试",
   "assistantLimits.continue.hint": "已达到 {rounds} 轮工具调用上限，助手先停在这里。",
   "assistantLimits.continue.action": "继续",
+  "assistantLimits.paused.title": "联网搜索已用完（已搜索 {used} 次，本次上限 {limit} 次）",
+  "assistantLimits.paused.queries": "已查：{queries}",
+  "assistantLimits.paused.querySeparator": "、",
+  "assistantLimits.paused.queriesMore": " 等 {count} 项",
+  "assistantLimits.paused.hint":
+    "助手已先给出阶段性总结。继续会沿用已用次数、并注入上面这些查询，不会从头再搜一遍。",
+  "assistantLimits.paused.resume": "继续搜索",
+  "assistantLimits.paused.resumeWithQuota": "继续搜索 +{count} 次",
+  "assistantLimits.paused.dismiss": "就此结束",
+  "assistantLimits.paused.streamNote": "联网搜索额度已用完，已附阶段性总结",
+  "assistantLimits.paused.busy": "还有一条回答正在生成，请等它结束后再继续。",
+  "assistantLimits.paused.resumeFailed": "继续搜索失败，请稍后重试",
 } as const;
 
 export default assistantLimits;

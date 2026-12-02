@@ -194,6 +194,13 @@ export function createAssistantStreamEventHandler(options: StreamEventHandlerOpt
     } else if (event.type === "round_limit") {
       // 撞到轮次上限：留着轮数，流收尾后仍要给用户一个「继续」入口（下一轮发送时复位）。
       patchAssistantStream({ roundLimitRounds: event.rounds, ...seqPatch });
+    } else if (event.type === "budget_paused") {
+      // 搜索额度用完：本轮仍会正常收尾（`done`），暂停卡片由收尾重拉的详情按
+      // `context.search_budget` 渲染；这里只补一行说明，别让用户以为是回答被截断。
+      patchAssistantStream({
+        progressText: t("assistantLimits.paused.streamNote"),
+        ...seqPatch,
+      });
     } else if (event.type === "context_usage") {
       // 归到发送时那个会话：面板只在"这条会话"上显示，切换会话时不串号。
       patchAssistantStream({

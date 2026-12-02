@@ -17,6 +17,12 @@ const assistantLimits = {
   "assistantLimits.settings.budget.unit": "seconds",
   "assistantLimits.settings.budget.hint":
     "Covers every tool round plus the model output; the reply is aborted when it runs out. Changes apply to your next message.",
+  "assistantLimits.settings.search.label": "Web searches per reply",
+  "assistantLimits.settings.search.unit": "searches",
+  "assistantLimits.settings.search.hint":
+    "How many web searches one reply may run; defaults to 5. When they run out the assistant posts a progress summary and stops so you can decide whether to continue. The effective value never exceeds the tool-round limit minus 2 (two rounds are kept for wrapping up).",
+  "assistantLimits.settings.search.rangeHint":
+    "Web searches per reply must stay between {min} and {max}.",
   "assistantLimits.settings.compaction.title": "Context compaction",
   "assistantLimits.settings.compaction.intro":
     "When the conversation fills the window past a threshold the assistant compacts old context: it first masks the body of early tool results, and if that is not enough it summarises older history. Nothing is deleted locally — the original text can always be restored.",
@@ -42,6 +48,18 @@ const assistantLimits = {
   "assistantLimits.continue.hint":
     "Reached the {rounds}-round tool-calling limit, so the assistant stopped here.",
   "assistantLimits.continue.action": "Continue",
+  "assistantLimits.paused.title": "Web search budget used up ({used} of {limit} searches)",
+  "assistantLimits.paused.queries": "Searched: {queries}",
+  "assistantLimits.paused.querySeparator": ", ",
+  "assistantLimits.paused.queriesMore": " and {count} more",
+  "assistantLimits.paused.hint":
+    "The assistant already posted a progress summary. Continuing keeps the used count and reuses the queries above instead of starting over.",
+  "assistantLimits.paused.resume": "Continue searching",
+  "assistantLimits.paused.resumeWithQuota": "Continue searching +{count}",
+  "assistantLimits.paused.dismiss": "Stop here",
+  "assistantLimits.paused.streamNote": "Web search budget used up — a progress summary was added",
+  "assistantLimits.paused.busy": "Another reply is still generating; please wait for it to finish.",
+  "assistantLimits.paused.resumeFailed": "Failed to continue searching, please retry later",
 } as const;
 
 export default assistantLimits;

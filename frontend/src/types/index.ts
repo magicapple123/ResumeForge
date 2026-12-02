@@ -26,6 +26,7 @@ export * from "./reminder";
 export * from "./referral";
 export * from "./analytics";
 export * from "./assistant";
+export * from "./assistantSearch";
 export * from "./attachment";
 export * from "./skill";
 export * from "./settings";

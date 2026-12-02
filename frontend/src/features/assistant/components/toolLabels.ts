@@ -26,6 +26,9 @@ const TOOL_LABELS: Record<string, MessageKey> = {
   get_job: "toolLabel.get_job",
   list_resumes: "toolLabel.list_resumes",
   get_resume: "toolLabel.get_resume",
+  // 外部简历（用户上传的 PDF）两条只读工具：与内置简历分开说，避免混淆。
+  list_external_resumes: "toolLabel.list_external_resumes",
+  get_external_resume: "toolLabel.get_external_resume",
   get_profile: "toolLabel.get_profile",
   create_job: "toolLabel.create_job",
   update_job: "toolLabel.update_job",
