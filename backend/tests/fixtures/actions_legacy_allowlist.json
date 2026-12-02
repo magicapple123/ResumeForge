@@ -112,6 +112,16 @@
       "reason": "assistant_only_aggregate",
       "note": "助手把『公司资料卡片』与『带引用简报』两路结果合成一条摘要返回，不是单一资源动作；路由 POST /api/research/company 是长耗时聚合（并发搜索 + 生成），直接映射成动作会把计费与失败语义切碎。",
       "review_after": "2027-06-30"
+    },
+    "list_external_resumes": {
+      "reason": "not_yet_migrated",
+      "note": "#3 外部简历枚举（只读）：虽然接口层有 GET /api/external-resumes 列表路由，但工具输出（id/resume_ref/字数/有无文字层/关联岗位/收藏/更新时间）是给模型挑版本的助手视图，还受 external_resumes 数据范围开关控制，与路由分页 DTO 不同形；本轮静态声明，T28 迁移下一批前逐一登记。",
+      "review_after": "2027-06-30"
+    },
+    "get_external_resume": {
+      "reason": "not_yet_migrated",
+      "note": "#3 外部简历读正文（只读）：工具按 external id 返回当前版本正文（按 MAX_MATERIAL_TEXT_CHARS 截断并标注原字数）+ 版本数/岗位/备注，并对不存在与无文字层给出结构化 code/reason 与深链，和路由 GET /api/external-resumes/{id} 的 DTO 不同形且额外受数据范围开关约束；需先统一契约再迁移，本轮按静态声明登记。",
+      "review_after": "2027-06-30"
     }
   }
 }
