@@ -280,44 +280,53 @@ FunctionEnd
 # 给「重试 / 跳过这一步」。`/S` 下永不弹框 —— 更新器用 ExecWait 等这个进程。
 #
 # 出参：$RFAppStillRunning = "1"（还在跑，别卸旧）/ "0"（已退出，可以卸）。
-# 全程用裸标签（函数作用域内唯一，本宏每处只展开一次），与 RF_WaitForAppExit 同风格；
-# 不用 `${__LINE__}` 拼标签，那个在宏体里是定义行常量，展开两次会撞。
+#
+# 标签前缀 `TAG`（2026-12-02，第 17 条）：本宏现在有**两个**调用点，而且都在同一个
+# 函数（`.onInit` 里的 customInit）里展开 —— 装前的「等应用退出」（customInit 顶部）
+# 与桥的「卸旧之前」。NSIS 的裸标签是函数作用域的，同一函数里展开两次就是死写
+# "label already defined"，`-WX` 直接打包失败。所以每个调用点自带前缀：
+#   桥            -> ""（保持既有标签名不变，既有用例按原名断言）
+#   装前等待      -> "preinstall_"
+# 不用 `${__LINE__}` 拼标签，那个在宏体里是定义行常量，展开两次照样会撞
+# （与 RF_WRITE_PROBE 的 TAG 同一个理由，见 wizard.nsh）。
 # ----------------------------------------------------------------------------
-!macro RF_WAIT_APP_EXIT_SOFT
+!macro RF_WAIT_APP_EXIT_SOFT TAG
   StrCpy $RFAppStillRunning "0"
   StrCpy $R1 "0"
   StrCpy $R4 "10"
-  StrCmp $RFSilent "1" 0 rf_soft_wait_loop
+  StrCmp $RFSilent "1" 0 ${TAG}rf_soft_wait_loop
   StrCpy $R4 "60"
 
-  rf_soft_wait_loop:
+  ${TAG}rf_soft_wait_loop:
     nsExec::Exec 'cmd /c tasklist /FI "IMAGENAME eq ${PRODUCT_FILENAME}.exe" /NH | find /I "${PRODUCT_FILENAME}.exe" >nul'
     Pop $R2
-    StrCmp $R2 "0" 0 rf_soft_wait_exited
+    StrCmp $R2 "0" 0 ${TAG}rf_soft_wait_exited
     IntOp $R1 $R1 + 1
-    IntCmp $R1 $R4 rf_soft_wait_timeout
+    IntCmp $R1 $R4 ${TAG}rf_soft_wait_timeout
     Sleep 1000
-    Goto rf_soft_wait_loop
+    Goto ${TAG}rf_soft_wait_loop
 
-  rf_soft_wait_timeout:
-    StrCmp $RFSilent "1" 0 rf_soft_wait_ask
-      !insertmacro RF_LOG "app still running after $R4s: ${PRODUCT_FILENAME}.exe -> skipping the pre-uninstall (registration kept)"
+  ${TAG}rf_soft_wait_timeout:
+    StrCmp $RFSilent "1" 0 ${TAG}rf_soft_wait_ask
+      # 第 17 条之后本宏有两个调用点（customInit 的"装前等应用退出"与桥的"卸旧之前"），
+      # 所以这两条日志只说事实、不替调用方下结论——各自的地方会补自己的那一行。
+      !insertmacro RF_LOG "app still running after $R4s: ${PRODUCT_FILENAME}.exe -> not waiting any longer"
       StrCpy $RFAppStillRunning "1"
-      Goto rf_soft_wait_done
+      Goto ${TAG}rf_soft_wait_done
 
-  rf_soft_wait_ask:
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(RF_BRIDGE_APP_RUNNING)" IDRETRY rf_soft_wait_retry
-      !insertmacro RF_LOG "user skipped the pre-uninstall (app still running)"
+  ${TAG}rf_soft_wait_ask:
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(RF_BRIDGE_APP_RUNNING)" IDRETRY ${TAG}rf_soft_wait_retry
+      !insertmacro RF_LOG "user chose to continue while the app is still running"
       StrCpy $RFAppStillRunning "1"
-      Goto rf_soft_wait_done
-  rf_soft_wait_retry:
+      Goto ${TAG}rf_soft_wait_done
+  ${TAG}rf_soft_wait_retry:
     StrCpy $R1 "0"
-    Goto rf_soft_wait_loop
+    Goto ${TAG}rf_soft_wait_loop
 
-  rf_soft_wait_exited:
+  ${TAG}rf_soft_wait_exited:
     StrCpy $RFAppStillRunning "0"
-    !insertmacro RF_LOG "app exited: ${PRODUCT_FILENAME}.exe gone after $R1s, safe to remove the old version"
-  rf_soft_wait_done:
+    !insertmacro RF_LOG "app exited: ${PRODUCT_FILENAME}.exe gone after $R1s, safe to touch files"
+  ${TAG}rf_soft_wait_done:
 !macroend
 
 # ----------------------------------------------------------------------------
@@ -438,7 +447,7 @@ FunctionEnd
           #   * 已退出 → 照常卸旧；
           #   * 还在跑 → **放弃卸旧**（保留登记、交给模板原路径），安装继续。
           #     "宁可退回旧行为，也不要在应用运行时删它的目录"。
-          !insertmacro RF_WAIT_APP_EXIT_SOFT
+          !insertmacro RF_WAIT_APP_EXIT_SOFT ""
           ${If} $RFAppStillRunning == "1"
             !insertmacro RF_LOG "pre-uninstall: skipped, app still running (registration kept for the template path)"
             DetailPrint "[ResumeForge] ResumeForge is still running; the previous version is left for the template to remove"
@@ -485,6 +494,21 @@ FunctionEnd
   # initMultiUser 定好，所以要在 preInit 之外再打一次。
   !insertmacro RF_LOG_OPEN "customInit"
   !insertmacro RF_LOG_ENV
+
+  # 第 17 条：**安装器自己等应用退出**（2026-12-02）。
+  # 更新不再由一条脱离的 PowerShell / cmd.exe 等待链拉起（那条链就是更新时那个黑框），
+  # 应用退出后安装器是被**直接** spawn 的，所以"等应用退干净再动文件"这一步必须由
+  # 安装器自己补上，而且必须早于本文件的**任何文件操作**（下面的 RF_WRITE_PROBE 就会
+  # 往 $INSTDIR 写文件，更早一步的 File 指令会撞上仍被占用的 exe 句柄）。
+  #
+  # 用 SOFT 版本，不用 RF_WaitForAppExit（硬超时）：那一版超时后 `SetErrorLevel` + `Quit`，
+  # 用在安装段开头（模板的 CHECK_APP_RUNNING 也在安装段开头，installSection.nsh:33，
+  # 它自己还有一次硬等待）会让"应用还没退完"直接变成一次失败的升级。这里超时的后果
+  # 只是"不等了、照常安装"——应用通常几百毫秒内就退完，实测一般第一轮就过。
+  #
+  # 交互模式下这一问会弹我们自己的「重试 / 跳过」（$(RF_BRIDGE_APP_RUNNING)），
+  # 它发生在目录页之前：用户此刻还能取消，取消什么都不会被改。
+  !insertmacro RF_WAIT_APP_EXIT_SOFT "preinstall_"
 
   # $installMode 的**快照**必须在这里就落地，不能等 RF_INSTALL_INIT：下面的写探针
   # 要按安装方式选降级目标（per-machine 不许降到用户目录，Low 1），而 RF_INSTALL_INIT

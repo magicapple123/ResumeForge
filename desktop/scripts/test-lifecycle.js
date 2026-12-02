@@ -136,14 +136,14 @@ test("update install: installer spawns only AFTER backend.stop() completes", asy
     assert.strictEqual(loaded.events.spawnCalls.length, 1, "installer should have spawned");
     const spawn = loaded.events.spawnCalls[0];
     // 2026-10 实测缺陷③：NSIS /S 安装若在 Electron 退出前启动，会撞上未释放的
-    // exe 句柄而静默失败。现在派生的是"等待主进程退出再安装"的脱离等待进程。
-    assert.strictEqual(spawn.file, "powershell");
-    assert.ok(spawn.options.detached, "the wait-and-install helper must survive our exit");
-    const script = spawn.args[spawn.args.length - 1];
-    assert.match(script, /Wait-Process -Id \d+/, "the helper must wait for the shell's pid");
-    assert.match(script, /Start-Process -FilePath 'C:\/temp\/ResumeForge-Setup-0\.19\.0\.exe'/,
-      "the verified installer path must be handed to Start-Process verbatim");
-    assert.match(script, /-ArgumentList '\/S'/, "the NSIS install must stay silent");
+    // exe 句柄而静默失败。第 17 条之后这条等待由**安装器自己**承担（NSIS 的
+    // customInit 先跑 RF_WAIT_APP_EXIT_SOFT），所以这里拉开的是安装器本体
+    // （GUI 子系统，不弹黑框），不再是 powershell / cmd 等待链。
+    assert.strictEqual(spawn.file, "C:/temp/ResumeForge-Setup-0.19.0.exe",
+      "the verified installer itself must be the spawned executable");
+    assert.ok(spawn.options.detached, "the installer must survive our exit");
+    assert.deepStrictEqual(spawn.args, ["/S", "--force-run"],
+      "silent install + --force-run so NSIS restarts the app when it is done");
 
     const stopCompleteIndex = loaded.events.order.indexOf("stop-complete");
     const spawnIndex = loaded.events.order.indexOf("installer-spawn");

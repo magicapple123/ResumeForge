@@ -3,10 +3,10 @@
 
 // 「更新尝试」标记 + 下次启动对账（2026-11-20，第 9.2 条）。
 //
-// 为什么需要它：拉起 NSIS 安装器的是一个**脱离的**PowerShell 等待进程
-// （lib/quit-lifecycle.js::spawnPendingInstaller 用 detached + stdio:"ignore"），主进程拿不到
-// 也检查不了它的退出码。安装失败时用户看到的现象只有"应用关了，再也没起来"，
-// 日志里也只有一条 install-spawned。
+// 为什么需要它：安装器是**脱离**拉起的（lib/quit-lifecycle.js::spawnPendingInstaller
+// 用 detached + stdio:"ignore"；第 17 条之后拉起的直接是安装器本体，不再有 PowerShell
+// 等待层），主进程拿不到也检查不了它的退出码。安装失败时用户看到的现象只有"应用关了，
+// 再也没起来"，日志里也只有一条 install-spawned。
 //
 // 为什么不用 `Start-Process -Wait -PassThru` 读退出码（评估后否决）：
 //   1. `-Wait` 会等整棵进程树；9.1 修好 `--force-run` 之后，NSIS 装完会把应用拉起来，

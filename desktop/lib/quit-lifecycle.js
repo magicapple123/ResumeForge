@@ -97,7 +97,7 @@ function createQuitTimeline(startedAt, emit) {
  * @param {function(): any} deps.getRestartTimer Returns the pending crash-restart timer.
  * @param {function(boolean): void} deps.setQuitting Writes main.js' `quitting` flag.
  * @param {function(string, number): {file: string, args: string[]}} deps.installerWaitCommand
- *     Builds the detached "wait for this pid, then run the installer" command.
+ *     Builds the launch for the verified installer (the .exe itself, `/S --force-run`).
  * @param {function(): object} deps.requireChildProcess Lazy accessor for child_process.
  * @param {function(Function, number): any} deps.setTimeout Timer venue of the caller.
  * @param {function(any): void} deps.clearTimeout Timer venue of the caller.
@@ -209,10 +209,17 @@ function createQuitLifecycle(deps) {
     const installerPath = getPendingInstallerPath();
     setPendingInstallerPath(null);
     try {
-      // NSIS 静默安装会覆盖 shell 的程序文件；在 Electron 还没退出、exe 句柄未
-      // 释放时直接 spawn 会撞锁静默失败。改为派生一个**脱离的等待进程**：先等
-      // 本主进程退出，再启动安装器（命令构造在 updater.installerWaitCommand，
-      // 可离线单测）。后台停机已经在本函数被调用之前完成，顺序不变。
+      // 第 17 条：这里的 file 已经是**安装器自己**（GUI 子系统，没有控制台），
+      // args 是 `/S --force-run`。此前是一条脱离的 powershell / cmd.exe 等待链，
+      // 那也是更新时那个黑框的来源，已整体删除。
+      //
+      // 等应用退出这件事现在由安装器承担：NSIS 的 customInit 里先跑一次
+      // RF_WAIT_APP_EXIT_SOFT（nsis/legacy-data-rescue.nsh），确认 ResumeForge.exe
+      // 退干净才动文件；超时只是放弃等待、不中止安装。所以"不能撞上仍被占用的
+      // exe 句柄"这条约束没变，只是执行者换了。
+      //
+      // spawn 选项保持原样：detached + stdio:"ignore" 让安装器脱离本进程的
+      // 生命周期（主进程马上要退出），windowsHide 对 GUI 子系统无副作用。
       const { file, args } = installerWaitCommand(installerPath, process.pid);
       const child = requireChildProcess().spawn(file, args, {
         detached: true,
@@ -230,7 +237,7 @@ function createQuitLifecycle(deps) {
           );
         } catch {}
       });
-      logLine(`install-spawned ${installerPath} (waits for shell pid ${process.pid})`);
+      logLine(`install-spawned ${installerPath} (NSIS will wait for shell pid ${process.pid} itself)`);
     } catch (err) {
       logLine(`install-spawn-failed ${installerPath}: ${err}`);
     }

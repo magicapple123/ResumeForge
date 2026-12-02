@@ -122,18 +122,16 @@ test("only the app's top-level frame can authorize the displayed release", () =>
   assert.equal(starts, 1);
 });
 
-test("the shell dispatches PowerShell through a detached Windows command host", () => {
+test("the shell launches the verified installer itself, with no console helper", () => {
+  // 第 17 条：原来这里断言的是 `cmd.exe /c powershell -EncodedCommand …` 那条
+  // "等 pid 退出再 Start-Process"的等待链 —— 那两个进程都是控制台子系统程序，
+  // 用户点完「立即更新」看到的就是它们那个黑框。现在 spawn 的目标是安装器本体
+  // （GUI 子系统），等待交给 NSIS 的 customInit（RF_WAIT_APP_EXIT_SOFT）。
   const updater = loadUpdater({ module: { exports: {} }, Buffer, process }, {});
   const installer = "C:/Alice & Bob/100%/it's ready/ResumeForge-Setup-2.2.3.exe";
   const {file, args} = updater.installerWaitCommand(installer, 42);
-  assert.match(file, /[\\/]System32[\\/]cmd\.exe$/i);
-  assert.equal(args.includes("/d"), true);
-  assert.equal(args.includes(installer), false);
-  const script = Buffer.from(args.at(-1), "base64").toString("utf16le");
-  assert.match(script, /Wait-Process -Id 42/);
-  assert.ok(script.includes("Start-Process -FilePath 'C:/Alice & Bob/100%/it''s ready/ResumeForge-Setup-2.2.3.exe'"));
-  assert.match(script, /\/S --force-run/);
-  assert.match(script, /\.WaitForExit\(\)/);
-  assert.match(script, /'2\.2\.3','2\.2\.3\.0'/);
-  assert.ok(script.includes(process.execPath.replace(/'/g, "''")));
+  assert.equal(file, installer, "the installer is the executable: a console helper would flash a black window");
+  // Array.from：这个数组来自 VM 里的另一个 realm，跨 realm 的 deepEqual 会因原型不同而失败。
+  assert.deepEqual(Array.from(args), ["/S", "--force-run"],
+    "silent install, and --force-run so NSIS restarts the app when it is done");
 });

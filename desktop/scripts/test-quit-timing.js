@@ -73,7 +73,9 @@ function makeHarness(overrides = {}) {
     getRestartTimer: () => null,
     setQuitting: () => {},
     getLocale: () => "zh",
-    installerWaitCommand: (installerPath) => ({ file: "cmd", args: [installerPath] }),
+    // 第 17 条之后的契约：spawn 的目标就是安装器本身（GUI 子系统，没有黑框），
+    // 等待由安装器 customInit 里的 RF_WAIT_APP_EXIT_SOFT 完成。
+    installerWaitCommand: (installerPath) => ({ file: installerPath, args: ["/S", "--force-run"] }),
     requireChildProcess: () => ({
       spawn(file, args) {
         order.push("installer-spawn");
@@ -194,7 +196,8 @@ test("a quit with no backend reports n/a instead of inventing numbers (R3-04)", 
 
 test("install path still hides first and spawns only after the stop completes", async () => {
   const { lifecycle, order, spawned } = makeHarness();
-  lifecycle.setPendingInstallerPath("C:/temp/ResumeForge-Setup-0.19.0.exe");
+  const installer = "C:/temp/ResumeForge-Setup-0.19.0.exe";
+  lifecycle.setPendingInstallerPath(installer);
   quit(lifecycle);
   assert.deepStrictEqual(order.slice(0, 2), ["hide", "stop"],
     "the install path hides first, exactly like a plain quit");
@@ -202,6 +205,9 @@ test("install path still hides first and spawns only after the stop completes", 
   assert.strictEqual(spawned.length, 1, "the installer is still spawned after the stop");
   assert.ok(order.indexOf("installer-spawn") > order.indexOf("stop"),
     `installer must spawn after the stop (order: ${order.join(" -> ")})`);
+  // 第 17 条：拉起的是安装器本体，不是任何控制台等待进程（那才是黑框的来源）。
+  assert.strictEqual(spawned[0].file, installer);
+  assert.deepStrictEqual(spawned[0].args, ["/S", "--force-run"]);
 });
 
 test("A1：补杀监听进程的那一行证据确实进了 desktop-main.log", async () => {
