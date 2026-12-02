@@ -9,9 +9,10 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session, sessionmaker
 
 from ...database import SessionLocal
@@ -211,7 +212,9 @@ def interrupt_orphaned_assistant_messages(db: Session) -> int:
         .values(status="interrupted", error=INTERRUPTED_MESSAGE_REASON)
         .execution_options(synchronize_session=False)
     )
-    result = db.execute(statement)
+    # 条件写必须读 rowcount；显式收窄成 DML 的运行时真实类型（同
+    # agent_task_core.py 的条件写）。
+    result = cast("CursorResult[Any]", db.execute(statement))
     db.commit()
     recovered = int(result.rowcount or 0)
     if recovered:
