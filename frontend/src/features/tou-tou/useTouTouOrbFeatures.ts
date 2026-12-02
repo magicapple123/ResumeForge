@@ -18,7 +18,7 @@ import {
   askTouTouSideQuestion,
   type TouTouSideAskAction,
 } from "./touTouSideAsk";
-import { copyTextToClipboard } from "./touTouClipboard";
+import { copyTextToClipboard } from "../../utils/clipboard";
 import { duplicateAnchorsFromProfile, findDuplicatePairs } from "./touTouDuplicateCriteria";
 import { touTouActionById, type TouTouActionRuntime } from "./touTouActions";
 import {

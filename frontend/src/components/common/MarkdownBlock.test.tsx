@@ -7,15 +7,22 @@
  *    （面试页曾经直接插值，用户看到的就是一堆星号和短横线）；
  * 2. **安全**：解析结果是 React 节点，`<script>` 与 `javascript:` 都不许被当成可执行内容。
  */
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import MarkdownBlock from "./MarkdownBlock";
+
+// 代码块「复制」走公共剪贴板工具；这里只看它拿到了什么、按钮怎么反馈。
+const clipboard = vi.hoisted(() => ({ copyTextToClipboard: vi.fn() }));
+vi.mock("../../utils/clipboard", () => clipboard);
 
 function renderBlock(content: string) {
   return render(<MarkdownBlock content={content} />).container;
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  clipboard.copyTextToClipboard.mockReset();
+});
 
 describe("MarkdownBlock 的块级渲染", () => {
   it("把 **粗体** 渲染成 strong，页面上不留星号", () => {
@@ -93,6 +100,98 @@ describe("MarkdownBlock 的块级渲染", () => {
     const { container } = render(<MarkdownBlock content="hello" onClick={handleClick} />);
     fireEvent.click(container.firstElementChild as HTMLElement);
     expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("MarkdownBlock 的代码围栏（#2）", () => {
+  it("闭合围栏渲染成 pre code，页面上不留反引号，并带语言标签", () => {
+    const container = renderBlock("```python\nprint('hi')\n```");
+    expect(container.querySelectorAll("pre")).toHaveLength(1);
+    expect(container.querySelector("pre code")?.textContent).toBe("print('hi')");
+    expect(container.querySelector(".assistant-code-block-lang")?.textContent).toBe("python");
+    expect(container.textContent).not.toContain("```");
+  });
+
+  it("没有语言标签时用占位标签，仍然是代码块", () => {
+    const container = renderBlock("```\nplain\n```");
+    expect(container.querySelector("pre code")?.textContent).toBe("plain");
+    expect(container.querySelector(".assistant-code-block-lang")?.textContent).toBeTruthy();
+  });
+
+  it("围栏未闭合（流式输出中途）时把剩余内容继续当代码，不解析成标题/表格/粗体", () => {
+    const container = renderBlock("```python\n# 注释\n| a | b |\n**不该变粗**");
+    expect(container.querySelectorAll("pre")).toHaveLength(1);
+    expect(container.querySelector("h4")).toBeNull();
+    expect(container.querySelector("table")).toBeNull();
+    expect(container.querySelector("strong")).toBeNull();
+    const code = container.querySelector("pre code")?.textContent ?? "";
+    expect(code).toContain("# 注释");
+    expect(code).toContain("**不该变粗**");
+  });
+
+  it("四个反引号围栏里的三个反引号不是闭合，内容原样保留", () => {
+    const container = renderBlock("````markdown\n```js\nconst a = 1;\n```\n````");
+    expect(container.querySelectorAll("pre")).toHaveLength(1);
+    const code = container.querySelector("pre code")?.textContent ?? "";
+    expect(code).toContain("```js");
+    expect(code).toContain("const a = 1;");
+    expect(container.querySelector(".assistant-code-block-lang")?.textContent).toBe("markdown");
+  });
+
+  it("~~~ 围栏同样生效，反引号行不能闭合它", () => {
+    const container = renderBlock("~~~javascript\n```\nkeep\n~~~");
+    expect(container.querySelectorAll("pre")).toHaveLength(1);
+    expect(container.querySelector(".assistant-code-block-lang")?.textContent).toBe("javascript");
+    const code = container.querySelector("pre code")?.textContent ?? "";
+    expect(code).toContain("```");
+    expect(code).toContain("keep");
+  });
+
+  it("代码里的 # ** | 与 URL 一律按原文显示（不走行内解析）", () => {
+    // 表格那两行是**完整的** Markdown 表格（表头 + 分隔行）：围栏分支只要晚于表格分支，
+    // 这两行就会被抢成一张真表格——这条用例守的就是"先判围栏"这个顺序。
+    const source = "# 标题\n**粗体**\n| a | b |\n| --- | --- |\n| 1 | 2 |\nhttps://example.com";
+    const container = renderBlock("```\n" + source + "\n```");
+    // 先看 `|`：围栏一旦被段落兜底抢走，表头 + 分隔行就会拼出一张真表格。
+    expect(container.querySelector("table")).toBeNull();
+    expect(container.querySelector("h4")).toBeNull();
+    expect(container.querySelector("strong")).toBeNull();
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.querySelector("pre code")?.textContent).toBe(source);
+  });
+
+  it("围栏里的 <script> 仍然只是文本", () => {
+    const container = renderBlock("```html\n<script>alert(1)</script>\n```");
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.querySelector("pre code")?.textContent).toContain("<script>");
+  });
+
+  it("围栏后面的内容仍按正常块解析（不会把整篇都吞进代码）", () => {
+    const container = renderBlock("```\ncode\n```\n\n正文");
+    expect(container.querySelectorAll("pre")).toHaveLength(1);
+    expect(container.querySelector("p")?.textContent).toBe("正文");
+  });
+
+  it("复制按钮把整段代码交给剪贴板（不裁空白），成功后切到已复制态", async () => {
+    clipboard.copyTextToClipboard.mockResolvedValue(true);
+    const container = renderBlock("```py\n  indented = True\n```");
+    fireEvent.click(container.querySelector(".assistant-code-block-copy") as HTMLElement);
+    await waitFor(() =>
+      expect(container.querySelector(".assistant-code-block-copy--copied")).not.toBeNull(),
+    );
+    expect(clipboard.copyTextToClipboard).toHaveBeenCalledWith("  indented = True", document, {
+      trim: false,
+    });
+  });
+
+  it("复制失败时按钮换成失败态，代码本身照旧可读可手动选中", async () => {
+    clipboard.copyTextToClipboard.mockResolvedValue(false);
+    const container = renderBlock("```py\nprint(1)\n```");
+    fireEvent.click(container.querySelector(".assistant-code-block-copy") as HTMLElement);
+    await waitFor(() =>
+      expect(container.querySelector(".assistant-code-block-copy--failed")).not.toBeNull(),
+    );
+    expect(container.querySelector("pre code")?.textContent).toBe("print(1)");
   });
 });
 

@@ -1,0 +1,129 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * 代码块（#2）：围栏块的卡片壳、语言标签、复制按钮与滚动区。
+ *
+ * 为什么另起一片：`assistant-content.css` 已贴 480 行预算（正文排版、表格、来源都在那），
+ * 再塞 70 行就顶到 500 的硬线。本片由 `assistant-content.css` 顶部 `@import` 引入——它
+ * 属于"正文长什么样"的一部分，跟着内容片一起加载，不需要单独的入口。
+ *
+ * 选择器带 `.assistant-message-content--rich` 前缀是有意的：`@import` 会被提到文件最前面，
+ * 本片规则因此排在 `assistant-content.css` 的 `.assistant-message-content--rich code`
+ * （行内 code 的 padding / border / 背景）**之前**；同权重比不过，必须提高一级
+ * 才能把行内 code 的壳清干净（否则代码块里再套一层小盒子）。
+ */
+
+.assistant-code-block {
+  margin: 10px 0;
+  overflow: hidden;
+  border: 1px solid var(--rf-border-strong);
+  border-radius: 6px;
+  background: var(--rf-surface-alt);
+}
+
+.assistant-code-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 10px;
+  border-bottom: 1px solid var(--rf-border-subtle);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 语言标签可能很长（`typescriptreact`）；截断比把复制按钮挤出去好。 */
+.assistant-code-block-lang {
+  overflow: hidden;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-code-block-copy {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 4px;
+  color: var(--rf-text-secondary);
+  background: transparent;
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.assistant-code-block-copy:hover {
+  border-color: var(--rf-border-strong);
+  color: var(--rf-text-body);
+}
+
+/* 复制结果就地反馈：成功/失败各自一个颜色，按钮文字同步换成「已复制 / 复制失败」。 */
+.assistant-code-block-copy--copied {
+  border-color: var(--rf-success-text);
+  color: var(--rf-success-text);
+}
+
+.assistant-code-block-copy--failed {
+  border-color: var(--rf-warning-text);
+  color: var(--rf-warning-text);
+}
+
+/*
+ * 长代码：横向 `pre` 不折行（折了缩进就乱，贴回编辑器也不能用），纵向封顶 60vh
+ * 内部滚动——一段代码不该把整条回答的操作条顶到几屏之外。
+ */
+.assistant-message-content--rich .assistant-code-block-pre {
+  max-height: 60vh;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  color: var(--rf-text-body);
+  background: transparent;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre;
+  tab-size: 2;
+}
+
+.assistant-message-content--rich .assistant-code-block-pre:focus-visible {
+  outline: 2px solid var(--rf-focus-visible);
+  outline-offset: -2px;
+}
+
+/* 清掉行内 code 的壳（padding / border / 背景 / 字号）——代码块里是"内容"，不是"标记"。 */
+.assistant-message-content--rich .assistant-code-block-pre code {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  white-space: inherit;
+}
+
+/* 细滚动条：默认那条十几像素的灰条比代码本身还抢眼。 */
+.assistant-code-block-pre::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.assistant-code-block-pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.assistant-code-block-pre::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--rf-border-strong);
+}
+
+.assistant-code-block-pre::-webkit-scrollbar-thumb:hover {
+  background: var(--rf-text-secondary);
+}
+
+/* 窄档：气泡本身已贴着屏幕边，纵向再让一点给输入区。 */
+@media (max-width: 720px) {
+  .assistant-message-content--rich .assistant-code-block-pre {
+    max-height: 52vh;
+    font-size: 12px;
+  }
+}

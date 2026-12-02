@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 安全 Markdown 子集（块级）：标题 / 列表 / 管道表格 / 段落，行内交给
+ * 安全 Markdown 子集（块级）：代码围栏 / 标题 / 列表 / 管道表格 / 段落，行内交给
  * `renderInlineMarkdown`（粗体、代码、链接、[来源N]、裸 URL）。
  *
  * 为什么要有这一个组件：助手页与面试页都在显示模型输出，而模型输出是 Markdown。
@@ -10,15 +10,109 @@
  * 安全边界：输出的是 React 节点，**没有** `dangerouslySetInnerHTML`——`<script>` 之类
  * 会被当成普通文本画出来，`javascript:` 链接被 `safeExternalUrl` 挡成纯文本。
  */
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEventHandler, ReactNode } from "react";
 import type { AssistantSourceNumber } from "../../types";
+import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { copyTextToClipboard } from "../../utils/clipboard";
 import {
   isMarkdownTableDivider,
   parseMarkdownTableRow,
   renderInlineMarkdown,
 } from "../../features/assistant/assistantUtils";
+
+interface FenceOpen {
+  /** 围栏字符：反引号或波浪号（两者不能互相闭合）。 */
+  marker: "`" | "~";
+  /** 开围栏的长度（≥3）；闭合必须同字符且不短于它。 */
+  length: number;
+  /** info string：只当语言标签用，不接受其它字符（见 `FENCE_OPEN`）。 */
+  language: string;
+}
+
+/**
+ * 开围栏：最多 3 格缩进 + 连续 ≥3 个同字符 + 可选 info string。
+ *
+ * info string 只认 `[A-Za-z0-9_+#.-]`：模型偶尔会在围栏后写一整句解释，那不该变成
+ * 语言标签，也不该被复制按钮带进 class 名——认不出的行按普通段落处理，行为可预期。
+ */
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})\s*([A-Za-z0-9_+#.-]*)\s*$/;
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/;
+
+function parseFenceOpen(line: string): FenceOpen | null {
+  const match = FENCE_OPEN.exec(line);
+  if (!match) return null;
+  return {
+    marker: match[1][0] as "`" | "~",
+    length: match[1].length,
+    language: (match[2] ?? "").toLowerCase(),
+  };
+}
+
+function isFenceClose(line: string, open: FenceOpen): boolean {
+  const match = FENCE_CLOSE.exec(line);
+  if (!match) return false;
+  return match[1][0] === open.marker && match[1].length >= open.length;
+}
+
+type CopyState = "idle" | "copied" | "failed";
+const COPY_FEEDBACK_MS = 2000;
+
+/**
+ * 代码块：语言标签 + 一键复制 + 等宽正文。
+ *
+ * 正文**不走** `renderInlineMarkdown`：代码里的 `#` / `**` / `|` / URL 都是原文，
+ * 一旦交给行内解析就会变成标题、粗体、表格和链接（这正是加围栏之前的老毛病）。
+ */
+function CodeBlock({ code, language }: { code: string; language: string }) {
+  useLocale();
+  const [copyState, setCopyState] = useState<CopyState>("idle");
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const handleCopy = async () => {
+    // 不裁空白：首行缩进是代码的一部分。
+    const copied = await copyTextToClipboard(code, document, { trim: false });
+    setCopyState(copied ? "copied" : "failed");
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setCopyState("idle"), COPY_FEEDBACK_MS);
+  };
+
+  const label =
+    copyState === "copied"
+      ? t("assistantUi.codeBlock.copied")
+      : copyState === "failed"
+        ? t("assistantUi.codeBlock.copyFailed")
+        : t("assistantUi.codeBlock.copy");
+
+  return (
+    <div className="assistant-code-block">
+      <div className="assistant-code-block-head">
+        <span className="assistant-code-block-lang">
+          {language || t("assistantUi.codeBlock.plainText")}
+        </span>
+        <button
+          type="button"
+          className={`assistant-code-block-copy assistant-code-block-copy--${copyState}`}
+          onClick={handleCopy}
+          aria-label={t("assistantUi.codeBlock.copy")}
+        >
+          {label}
+        </button>
+      </div>
+      <pre className="assistant-code-block-pre" tabIndex={0}>
+        <code className={language ? `language-${language}` : undefined}>{code}</code>
+      </pre>
+    </div>
+  );
+}
 
 /** 逐行解析成块级节点；每个块都带 key，列表与表格的兄弟节点才不会每次重建 DOM。 */
 function parseMarkdownBlocks(content: string, sourceMap?: AssistantSourceNumber[]): ReactNode[] {
@@ -26,6 +120,29 @@ function parseMarkdownBlocks(content: string, sourceMap?: AssistantSourceNumber[
   const result: ReactNode[] = [];
 
   for (let index = 0; index < lines.length; index += 1) {
+    // 围栏必须最先判：开围栏那一行本身不是表格行 / 标题 / 列表项，真正会把它抢走的是
+    // **段落兜底**（无条件分支）——一旦落到那里，围栏就失效，后面每一行都会被当成普通
+    // Markdown，代码里的管道表格会真的渲染成表格。放在最前面也让"围栏内一律不解析"
+    // 成为一条无条件的规则，不依赖后面分支怎么写。
+    // 未闭合时把剩下的全部当代码（流式输出里围栏常常还没来）——宁可多一块代码，
+    // 也不要在生成途中把半段代码解析成标题和表格，等闭合再重排一次。
+    const fence = parseFenceOpen(lines[index]);
+    if (fence) {
+      const codeLines: string[] = [];
+      let nextIndex = index + 1;
+      while (nextIndex < lines.length && !isFenceClose(lines[nextIndex], fence)) {
+        codeLines.push(lines[nextIndex]);
+        nextIndex += 1;
+      }
+      result.push(
+        <CodeBlock key={`code-${index}`} code={codeLines.join("\n")} language={fence.language} />,
+      );
+      // 闭围栏那一行也要跳过（`nextIndex` 此时正停在它上面）；未闭合时 `nextIndex`
+      // 已到末尾，把 index 推到末尾让循环结束。减一因为 for 循环还会自增一次。
+      index = nextIndex < lines.length ? nextIndex : lines.length - 1;
+      continue;
+    }
+
     // 表格要先于段落判：表头行本身也是一行普通文本，顺序反了就会被当成段落。
     const tableHeader = parseMarkdownTableRow(lines[index]);
     if (tableHeader && isMarkdownTableDivider(lines[index + 1] ?? "", tableHeader.length)) {
