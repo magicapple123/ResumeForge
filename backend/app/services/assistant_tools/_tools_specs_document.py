@@ -26,8 +26,7 @@ from .document_write_tools import (
 )
 
 _STATELESS_READ_NOTE = (
-    "回答简历状态/页数/溢出/断页这类问题必须先调用 get_resume_status 取真实读数，"
-    "不要凭 get_resume 的正文推测页数。"
+    "回答页数/溢出/断页这类问题先调 get_resume_status 取真实读数，不要凭正文推测。"
 )
 
 DOCUMENT_TOOLS: tuple[Tool, ...] = (
@@ -61,10 +60,10 @@ DOCUMENT_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="update_resume_field",
         description=(
-            "修改简历里**已存在的一个字段**的值（正文某一条的一个字段，不是版式）。"
+            "修改简历里**已存在的一个字段**的值（正文里的字段，不是版式）。"
             "需要先 get_entry 确认 path（条目序号从 1 开始，如 education.1.gpa）。"
             "path 必须指向**一个字段**：指向整条条目或整份简历会被拒绝——整条布局用 "
-            "set_entry_layout，整篇重写请改为逐块调用。不能传整份文档 content。"
+            "set_entry_layout，整篇重写请改为逐块调用。"
             + _STATELESS_READ_NOTE
             + "这是写入工具：会先给用户看 before/after 差异，用户确认后才执行；执行前自动留"
             "「助手修改前」版本，可在版本面板恢复。"
@@ -89,10 +88,8 @@ DOCUMENT_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="add_resume_entry",
         description=(
-            "在某份简历的板块末尾**追加一条**条目（教育经历/实习工作/项目/校园经历/奖项等）。"
-            "section 传板块 key（education / experience / projects / campus_experience / awards）"
-            "或中文标题；entry.fields 传标量字段（如 school/major/gpa/start_date/end_date），"
-            "entry.body 传正文要点数组，entry.layout 可选。"
+            "在某份简历的板块末尾**追加一条**条目（如教育经历/项目）。"
+            "section 传板块 key 或中文标题，entry 传 {fields, body, layout}。"
             "只在用户明确要求「加一条经历/项目」时调用；写入前先给差异预览，用户确认后才执行。"
         ),
         parameters={
@@ -155,8 +152,7 @@ DOCUMENT_TOOLS: tuple[Tool, ...] = (
         name="set_entry_layout",
         description=(
             "设置简历里**某一条条目**的条目级布局：head（split/stacked/meta_first）、"
-            "columns（1/2/3）、align（equal/flow）、gap、start_on_new_page（该条另起一页）、"
-            "keep_together（整条不跨页）。path 传条目路径，序号从 1 开始（如 education.1 或 education.<条目id>）。"
+            "columns（1/2/3）、align（equal/flow）、gap、start_on_new_page、keep_together。"
             "用户说「让这一条从新页开始」「这条别被拆到两页」时用。"
             "写入前给差异预览，用户确认后才执行；不改全局版式参数。"
         ),

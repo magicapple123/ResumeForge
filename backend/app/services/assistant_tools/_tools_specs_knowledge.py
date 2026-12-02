@@ -22,11 +22,11 @@ KNOWLEDGE_SEARCH_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="search_knowledge",
         description=(
-            "在知识库（面经总结/简历技巧/求职策略等成文笔记）里做混合检索，返回命中的"
+            "在知识库（面经/简历技巧/求职策略等笔记）里做混合检索，返回命中的"
             "条目 id、标题、摘要与相关度分数。用户问「我笔记里有没有讲过…」"
             "「之前存的面经里怎么说的」「有没有关于 XX 的经验」时先用它定位；"
-            "拿到 id 后再用 get_knowledge 读正文（不要把整个知识库塞进上下文）。"
-            "浏览全部条目用 list_knowledge，本工具只负责相关度检索。"
+            "拿到 id 后再用 get_knowledge 读正文（浏览全部条目用 list_knowledge，"
+            "不要把整个知识库塞进上下文）。"
         ),
         parameters={
             "type": "object",

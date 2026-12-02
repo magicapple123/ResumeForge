@@ -56,27 +56,10 @@ def _consistent_percents(tokens_list: list[int], window_tokens: int) -> tuple[li
     return [unit / _PERCENT_STEP for unit in units], total_scaled / _PERCENT_STEP
 
 
-def build_context_usage(
-    parts: dict[str, str],
-    *,
-    window_tokens: int,
-    usage_actual: int | None = None,
-    partial: bool = False,
-) -> dict[str, Any]:
-    """把五段原始文本折算成前端契约的用量载荷。
-
-    Args:
-        parts: 五个桶的**原始文本**；缺失键按空串处理（空文本 = 0 token）。
-        window_tokens: 当前模型的上下文窗口；``0`` = 用户没设置（不算占比）。
-        usage_actual: 上一轮服务商实测的 ``prompt_tokens``；``None`` = 未报告。
-        partial: 是否为"旧消息估算出来的部分数据"（只有 system 与 conversation 可信）。
-
-    Returns:
-        ``{"buckets": [{"key", "tokens", "percent"}, ...], "total", "window",
-        "percent", "partial", "usage_actual"}``——字段名即前端契约，不要改名。
-    """
-    tokens_list = [estimate_tokens(str(parts.get(key) or "")) for key in BUCKET_KEYS]
-    total = sum(tokens_list)
+def _buckets_payload(
+    tokens_list: list[int], window_tokens: int
+) -> tuple[list[dict[str, Any]], float | None]:
+    """五个桶的 ``{"key", "tokens", "percent"}`` + 总占比（唯一的口径计算处）。"""
     percent: float | None
     if window_tokens > 0:
         percents, percent = _consistent_percents(tokens_list, window_tokens)
@@ -89,14 +72,45 @@ def build_context_usage(
         {"key": key, "tokens": tokens, "percent": bucket_percent}
         for key, tokens, bucket_percent in zip(BUCKET_KEYS, tokens_list, percents, strict=True)
     ]
-    return {
+    return buckets, percent
+
+
+def build_context_usage(
+    parts: dict[str, str],
+    *,
+    window_tokens: int,
+    usage_actual: int | None = None,
+    partial: bool = False,
+    tools_detail: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    """把五段原始文本折算成前端契约的用量载荷。
+
+    Args:
+        parts: 五个桶的**原始文本**；缺失键按空串处理（空文本 = 0 token）。
+        window_tokens: 当前模型的上下文窗口；``0`` = 用户没设置（不算占比）。
+        usage_actual: 上一轮服务商实测的 ``prompt_tokens``；``None`` = 未报告。
+        partial: 是否为"旧消息估算出来的部分数据"（只有 system 与 conversation 可信）。
+        tools_detail: 「工具」桶的两段拆分（``schema_tokens`` / ``result_tokens``）；
+            ``None`` = 这条消息没有这个字段（旧消息），前端据此不显示小字。
+
+    Returns:
+        ``{"buckets": [{"key", "tokens", "percent"}, ...], "total", "window",
+        "percent", "partial", "usage_actual"[, "tools_detail"]}``——字段名即前端契约，
+        不要改名。
+    """
+    tokens_list = [estimate_tokens(str(parts.get(key) or "")) for key in BUCKET_KEYS]
+    buckets, percent = _buckets_payload(tokens_list, window_tokens)
+    payload: dict[str, Any] = {
         "buckets": buckets,
-        "total": total,
+        "total": sum(tokens_list),
         "window": window_tokens,
         "percent": percent,
         "partial": partial,
         "usage_actual": usage_actual,
     }
+    if tools_detail is not None:
+        payload["tools_detail"] = dict(tools_detail)
+    return payload
 
 
 def message_text(content: Any) -> str:
@@ -131,6 +145,21 @@ def conversation_text(messages: list[dict[str, Any]]) -> str:
     )
 
 
+def tool_parts(tools: Any, messages: list[dict[str, Any]]) -> tuple[str, str]:
+    """「工具」桶的**两段**原始文本：``(schema, results)``。
+
+    面板要在"工具定义与结果"这一行下面再拆一句「定义 x% · 结果 y%」，所以取数时就分开
+    取——事后再从拼好的字符串里切是切不出来的（schema 与结果之间只隔一个空行）。
+    """
+    schema = "" if tools is None else json.dumps(tools, ensure_ascii=False)
+    results = "\n\n".join(
+        message_text(message.get("content"))
+        for message in messages
+        if message.get("role") == "tool"
+    )
+    return schema, results
+
+
 def tools_text(tools: Any, messages: list[dict[str, Any]]) -> str:
     """工具定义与结果桶：本轮工具 schema + 已经回填进 messages 的工具结果。
 
@@ -138,13 +167,26 @@ def tools_text(tools: Any, messages: list[dict[str, Any]]) -> str:
     调用方每轮算一次并复用，绝不在每个 delta 里重算（工具 schema 是上下文中最大的
     单个静态块）。
     """
-    schema = "" if tools is None else json.dumps(tools, ensure_ascii=False)
-    tool_results = "\n\n".join(
-        message_text(message.get("content"))
-        for message in messages
-        if message.get("role") == "tool"
-    )
-    return "\n\n".join(part for part in (schema, tool_results) if part)
+    schema, results = tool_parts(tools, messages)
+    return _join_parts(schema, results)
+
+
+def tools_detail(tools: Any, messages: list[dict[str, Any]]) -> dict[str, int]:
+    """「工具」桶的拆分读数：定义（schema）与结果各估多少 token。
+
+    两段各自估、相加就是桶的 estimate（不是从桶总量里按比例摊的），面板因此可以
+    直接写「定义 x% · 结果 y%」而不用再猜。
+    """
+    schema, results = tool_parts(tools, messages)
+    return {
+        "schema_tokens": estimate_tokens(schema),
+        "result_tokens": estimate_tokens(results),
+    }
+
+
+def _join_parts(*parts: str) -> str:
+    """按 ``\\n\\n`` 连接非空部件（空部件跳过，不留出多余的空行）。"""
+    return "\n\n".join(part for part in parts if part)
 
 
 def attachment_text(attachments: list[dict[str, Any]] | None) -> str:
@@ -172,6 +214,74 @@ def connectors_text(
         for part in (client_block, "\n\n".join(model_context), attachment_text(attachments))
         if part
     )
+
+
+def conversation_after_compaction(
+    messages: list[dict[str, Any]], *, bare_user_text: str | None = None
+) -> str:
+    """压缩后的「对话消息」桶文本：摘要块 + 历史 + **当前用户消息的裸文本**。
+
+    为什么要单独一个函数：压缩会改写 ``messages``（摘要块插在 pin 之后、旧工具结果换成
+    占位），用压缩前的文本算出来的桶就不代表真正发出去的东西了。同时当前用户消息里还
+    混着技能提示词、显式上下文与附件——那三样在别的桶里已经算过，这里只取正文与引用
+    上文（``bare_user_text``），否则同一个字会被算两遍。
+
+    ``bare_user_text=None`` 是给"没有拆分出裸文本"的调用方（库层直调、单测）的兜底：
+    退回当前用户消息的全文，口径与历史行为一致。
+    """
+    summary_parts = [
+        message_text(message.get("content"))
+        for message in messages[1:]
+        if message.get("role") == "system"
+    ]
+    last_user = max(
+        (index for index, message in enumerate(messages) if message.get("role") == "user"),
+        default=None,
+    )
+    history_parts = [
+        message_text(message.get("content"))
+        for index, message in enumerate(messages)
+        if index != last_user and message.get("role") in {"user", "assistant"}
+    ]
+    if last_user is not None:
+        history_parts.append(
+            bare_user_text
+            if bare_user_text is not None
+            else message_text(messages[last_user].get("content"))
+        )
+    return _join_parts(*summary_parts, *history_parts)
+
+
+def rebuild_usage(
+    usage: dict[str, Any],
+    *,
+    conversation_source: str,
+    tools: Any,
+    messages: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """压缩后用**压缩后的 messages** 重算 ``conversation`` / ``tools`` 两桶。
+
+    压缩前算出来的 token 数到了压缩后就是错的（还被送去 ``with_window_policy`` 只重算
+    百分比，于是面板上"压完还是那么多"）。其余三桶（系统提示词 / 技能 / 连接器）不受
+    压缩影响，沿用原值——它们的**输入部件**在压缩后已经拿不到了，重算反而会掉成 0。
+    """
+    original = {
+        str(bucket.get("key")): int(bucket.get("tokens") or 0)
+        for bucket in usage.get("buckets", [])
+    }
+    schema, results = tool_parts(tools, messages)
+    tokens = {key: original.get(key, 0) for key in BUCKET_KEYS}
+    tokens["conversation"] = estimate_tokens(conversation_source)
+    tokens["tools"] = estimate_tokens(_join_parts(schema, results))
+    tokens_list = [tokens[key] for key in BUCKET_KEYS]
+    buckets, percent = _buckets_payload(tokens_list, int(usage.get("window") or 0))
+    rebuilt = {**usage, "buckets": buckets, "total": sum(tokens_list), "percent": percent}
+    if "tools_detail" in usage:
+        rebuilt["tools_detail"] = {
+            "schema_tokens": estimate_tokens(schema),
+            "result_tokens": estimate_tokens(results),
+        }
+    return rebuilt
 
 
 def turn_usage(
@@ -208,6 +318,8 @@ def turn_usage(
         },
         window_tokens=window_tokens,
         usage_actual=usage_actual,
+        # 可选字段：面板在「工具定义与结果」行下面显示「定义 x% · 结果 y%」。
+        tools_detail=tools_detail(tools, messages),
     )
 
 
@@ -216,8 +328,12 @@ __all__ = [
     "attachment_text",
     "build_context_usage",
     "connectors_text",
+    "conversation_after_compaction",
     "conversation_text",
     "message_text",
+    "rebuild_usage",
+    "tool_parts",
+    "tools_detail",
     "tools_text",
     "turn_usage",
 ]

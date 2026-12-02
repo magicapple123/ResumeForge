@@ -90,6 +90,22 @@ export default function ContextUsagePopover({
     : buckets.filter((bucket) => bucket.tokens > 0);
   const zeroCount = usage?.partial ? 0 : buckets.filter((bucket) => bucket.tokens <= 0).length;
   const empty = !usage?.partial && buckets.length > 0 && visibleBuckets.length === 0;
+  /**
+   * 「工具」桶的两段拆分（#5 B）：分母是**这个桶自己**（定义 + 结果），不是窗口——
+   * 小字回答的是"工具这一块里，多少是每次请求都要发出去的 schema"，不是"占窗口多少"
+   * （后者已经写在同行的百分比里）。旧消息没有这个字段就不显示，不拼一句 0%。
+   */
+  const toolsDetail = usage?.tools_detail ?? null;
+  const toolsDetailShares = (() => {
+    if (!toolsDetail) return null;
+    const total = toolsDetail.schema_tokens + toolsDetail.result_tokens;
+    if (total <= 0) return null;
+    const round = (value: number) => Math.round((value / total) * 1000) / 10;
+    return {
+      schema: round(toolsDetail.schema_tokens),
+      result: round(toolsDetail.result_tokens),
+    };
+  })();
 
   const closeDialog = () => {
     setDialog(null);
@@ -209,6 +225,14 @@ export default function ContextUsagePopover({
                         {t("assistantTools.mcpOmitted", { count: mcpOmitted })}
                       </span>
                     ) : null}
+                    {bucket.key === "tools" && toolsDetailShares ? (
+                      <span className="assistant-context-usage-legend-hint">
+                        {t("assistantUi.contextUsageToolsDetail", {
+                          schema: formatPercent(toolsDetailShares.schema),
+                          result: formatPercent(toolsDetailShares.result),
+                        })}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="assistant-context-usage-legend-percent">
                     {formatPercent(bucket.percent)}
@@ -261,6 +285,9 @@ export default function ContextUsagePopover({
           ? t("contextUsage.actualUnknown")
           : t("contextUsage.actual", { tokens: formatExactTokens(usage.usage_actual) })}
       </p>
+
+      {/* 估算口径的实话（#5 D）：常数没改，但偏差有多大、真账去哪看要说清楚。 */}
+      <p className="assistant-context-window-hint">{t("assistantUi.contextUsageEstimateNote")}</p>
 
       <ContextUsageSettingsSection
         usage={usage}

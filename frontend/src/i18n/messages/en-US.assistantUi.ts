@@ -411,6 +411,9 @@ const assistantUi = {
   "toolLabel.get_resume_preflight": "Resume preflight",
   "toolLabel.compare_resume_versions": "Version compare",
   "toolLabel.diagnose_recent_errors": "Error diagnosis",
+  "assistantUi.contextUsageToolsDetail": "Definitions {schema} · Results {result}",
+  "assistantUi.contextUsageEstimateNote":
+    "Estimates assume 1 token per Chinese character, which typically overshoots Chinese text by 20–30%; check your provider's usage for exact billing",
 } as const;
 
 export default assistantUi;

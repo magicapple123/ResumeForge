@@ -116,9 +116,22 @@ async def compact_turn_context(
     provider: Any,
     history: list[dict[str, Any]],
     history_count: int,
+    tools: Any = None,
+    bare_user_text: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
+    """压缩这一轮要发出去的 messages，并把用量重算成**压缩后**的读数。
+
+    ``usage`` 是压缩前算的（那时 messages 还是原样）。压缩改了 messages——摘要块插进来、
+    旧工具结果换成占位——所以 ``conversation`` / ``tools`` 两桶必须用压缩后的 messages
+    重算；只调 ``with_window_policy`` 只会把百分比换成分母，token 数还是压缩前的，
+    面板上就会出现"压完还是那么多"的假读数。
+
+    ``tools`` 是本轮下发（压缩不改它）的工具 schema，``bare_user_text`` 是当前用户消息
+    里**只用于计量**的那部分（正文 + 引用上文）——不传就退回该消息全文（库层直调）。
+    """
     from .assistant_compaction_settings import get_compaction_settings
     from .assistant_compaction_store import compact_before_model
+    from .assistant_context_usage import conversation_after_compaction, rebuild_usage
 
     with factory() as db:
         default_limits = request_compaction_limits(
@@ -141,4 +154,12 @@ async def compact_turn_context(
     )
     if oversized:
         ensure_context_fits(current, window.tokens, extra_tokens)
-    return current, flags, with_window_policy(usage, window, limits, default_limits)
+    # 重算顺序：先按压缩后的 messages 重算两桶（tokens），再由 with_window_policy 重算
+    # 百分比与窗口来源——反过来会把新 tokens 套在旧分母上。
+    rebuilt = rebuild_usage(
+        usage,
+        conversation_source=conversation_after_compaction(current, bare_user_text=bare_user_text),
+        tools=tools,
+        messages=current,
+    )
+    return current, flags, with_window_policy(rebuilt, window, limits, default_limits)

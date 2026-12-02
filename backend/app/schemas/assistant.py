@@ -343,6 +343,17 @@ class ContextUsageBucket(BaseModel):
     percent: float | None = None
 
 
+class ContextUsageToolsDetail(BaseModel):
+    """「工具」桶的两段拆分（需求 #5 B）：定义（schema）与结果各占多少 token。
+
+    只做展示用的小字（前端按两者之和算"定义 x% · 结果 y%"），不参与总量计算——
+    总量仍以 ``buckets[tools].tokens`` 为准。
+    """
+
+    schema_tokens: int = 0
+    result_tokens: int = 0
+
+
 class ContextUsageOut(BaseModel):
     """``GET /api/assistant/conversations/{id}/context-usage`` 的载荷。
 
@@ -365,6 +376,8 @@ class ContextUsageOut(BaseModel):
     usage_actual: int | None = None
     # L-15b：本轮被 MCP 工具声明字符预算挡下、未下发给模型的工具数；0 = 没有被挡。
     mcp_omitted_tools: int = 0
+    # #5 B：「工具」桶的定义/结果拆分；null = 旧消息没有这个字段（前端不显示小字）。
+    tools_detail: ContextUsageToolsDetail | None = None
     # 压缩状态（#10）：null = 这个会话从来没压缩过。
     compaction: ContextCompactionStateOut | None = None
 

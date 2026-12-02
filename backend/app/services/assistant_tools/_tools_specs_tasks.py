@@ -29,8 +29,8 @@ TASK_TOOLS: tuple[Tool, ...] = (
         name="task_create",
         description=(
             "把跨轮批量活建成 Agent 任务卡（多步、可暂停/取消、重启后进度仍在）："
-            "只用于预计工具调用超过 20 次的活，单轮能做完的直接做，只改一个字段不要建任务。"
-            "提案卡会写明将处理 N 条、预计 M 步。" + _TASK_KIND_HINT
+            "只用于预计工具调用超过 20 次的活，单轮能做完的直接做。"
+            + _TASK_KIND_HINT
         ),
         parameters={
             "type": "object",
