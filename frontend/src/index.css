@@ -28,6 +28,8 @@
 @import "./styles/apply-density.css";
 /* #15A/#15B 决策辅助徽标与 JD diff：apply.css 已到 458/500，另起一片（同 apply-density 的理由）。 */
 @import "./styles/apply-insights.css";
+/* #15 投递设置弹窗的表单密度：只收紧间距（控件仍 40px），必须排在 apply.css 之后。 */
+@import "./styles/apply-settings-density.css";
 @import "./styles/tracker.css";
 /* #13 快速编辑卡：tracker.css 的分片已到 483 行预算，入口与浮层另起一片。 */
 @import "./styles/tracker-quick-edit.css";
