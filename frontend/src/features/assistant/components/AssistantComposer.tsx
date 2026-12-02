@@ -465,6 +465,9 @@ export default function AssistantComposer({
               <VoiceButton
                 maxSeconds={180}
                 disabled={sending}
+                // #9：这里不排第二行提示（浮层会压住输入框文字），隐私告知走 Tooltip
+                // 与录音胶囊的 title/aria-label。面试页不传，保持 inline。
+                recordingHint="tooltip"
                 onTranscribed={(text) => onContentChange(appendTranscript(content, text))}
               />
             </div>

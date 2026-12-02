@@ -15,6 +15,13 @@
  * （面试追问的 Space.Compact 里）只给控件本身，提示与错误由所在卡片排版——紧凑容器里
  * 塞不下一行提示。
  *
+ * #9：`recordingHint` 决定录音隐私告知落在哪。
+ * - `"inline"`（默认，面试页）：录音中在控件下方排一行提示；
+ * - `"tooltip"`（助手输入区）：**不渲染**那一行——助手输入区是绝对定位的浮层，提示会
+ *   压在输入框文字上（实测浮层顶到 textarea 里）。隐私告知改挂到空闲态麦克风 Tooltip
+ *   与录音胶囊的 `title`/`aria-label` 上，读屏与悬停都能拿到 host。
+ *   错误与设备提示两条在任何模式下都照常渲染：它们是"出了事必须看见"的信息。
+ *
  * R06-C：inline 形态的空间提示行是**绝对定位**的（见 `styles/voice-input.css`），不再
  * 参与 `.voice-input` 的高度计算——此前它作为第二行子元素把整个包裹撑高，而工具栏是
  * `align-items: center`，于是麦克风被顶得比同级控件高出一截。
@@ -33,7 +40,13 @@ import { formatVoiceSeconds } from "./voiceFormat";
 import "../../styles/voice-input.css";
 
 /** 提示行：错误优先（未配置已收进 Tooltip 不再占行），其次一次性提示，然后是录音中的隐私告知。 */
-function VoiceHint({ voice }: { voice: VoiceController }) {
+function VoiceHint({
+  voice,
+  recordingHint = "inline",
+}: {
+  voice: VoiceController;
+  recordingHint?: "inline" | "tooltip";
+}) {
   if (voice.error && voice.error.code !== "not_configured") {
     return (
       <Typography.Text type="danger" className="voice-input-hint">
@@ -49,6 +62,8 @@ function VoiceHint({ voice }: { voice: VoiceController }) {
       </Typography.Text>
     );
   }
+  // #9：tooltip 模式下隐私告知挂在胶囊的 title / aria-label 上，这里不再占一行。
+  if (recordingHint === "tooltip") return null;
   if (voice.status === "recording") {
     if (!voice.providerHost) return null;
     return (
@@ -67,6 +82,11 @@ export interface VoiceButtonProps {
   disabled?: boolean;
   /** inline = 自带提示行（答题框/助手输入区）；compact = 只给控件（Space.Compact 内）。 */
   variant?: "inline" | "compact";
+  /**
+   * 录音中隐私告知的位置（#9）：inline = 控件下方一行（面试页）；tooltip = 挂到 Tooltip
+   * 与胶囊的 title/aria-label（助手输入区，那里没有第二行的位置）。
+   */
+  recordingHint?: "inline" | "tooltip";
   /** 外层已持有 controller 时注入（面试页要据此禁用提交 / 拦截 Enter）。 */
   voice?: VoiceController;
 }
@@ -76,6 +96,7 @@ export function VoiceButton({
   maxSeconds = 180,
   disabled,
   variant = "inline",
+  recordingHint = "inline",
   voice,
 }: VoiceButtonProps) {
   useLocale();
@@ -92,6 +113,12 @@ export function VoiceButton({
   // disabled + 有明确文案：否则"点一下没反应"会让用户再点一下，正是 #8 的根因。
   const starting = active.status === "starting";
 
+  // #9：tooltip 模式下录音胶囊自己要把隐私告知说清楚（title 给鼠标、aria-label 给读屏）。
+  const stopLabel =
+    recordingHint === "tooltip" && active.providerHost
+      ? t("voiceInput.recording.stopWithHost", { host: active.providerHost })
+      : t("voiceInput.aria.stop");
+
   if (recording) {
     const recordingButton = (
       <button
@@ -101,8 +128,8 @@ export function VoiceButton({
             ? "voice-recording-button voice-recording-button--compact"
             : "voice-recording-button"
         }
-        aria-label={t("voiceInput.aria.stop")}
-        title={t("voiceInput.aria.stop")}
+        aria-label={stopLabel}
+        title={stopLabel}
         onClick={active.stop}
       >
         <span className="voice-recording-dot" aria-hidden="true" />
@@ -112,9 +139,10 @@ export function VoiceButton({
     );
     if (variant === "compact") return recordingButton;
     return (
-      <span className="voice-input">
+      // #8：这个分支只在录音时渲染，`is-recording` 因此恒为真——槽位按它锁回 92px 定宽。
+      <span className="voice-input is-recording">
         {recordingButton}
-        <VoiceHint voice={active} />
+        <VoiceHint voice={active} recordingHint={recordingHint} />
       </span>
     );
   }
@@ -124,7 +152,10 @@ export function VoiceButton({
   const guidancePinned = guidance === "pinned";
   const tooltipTitle = showSetupGuidance
     ? `${t("voiceInput.hint.notConfigured")} · ${t("voiceInput.hint.notConfiguredHelp")}`
-    : t("voiceInput.tooltip.start", { seconds: maxSeconds });
+    : // #9：tooltip 模式把"音频发到哪"写进悬停提示——那是助手输入区里唯一的告知位置。
+      recordingHint === "tooltip" && active.providerHost
+      ? t("voiceInput.tooltip.startPrivacy", { seconds: maxSeconds, host: active.providerHost })
+      : t("voiceInput.tooltip.start", { seconds: maxSeconds });
 
   const button = (
     <Tooltip
@@ -175,7 +206,7 @@ export function VoiceButton({
   return (
     <span className="voice-input">
       {button}
-      <VoiceHint voice={active} />
+      <VoiceHint voice={active} recordingHint={recordingHint} />
     </span>
   );
 }

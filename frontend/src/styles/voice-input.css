@@ -142,11 +142,19 @@
   height: 32px;
 }
 
-/* 空闲、加载、录音三种控件占同一个工具栏槽位：宽度固定、底边对齐，
-   切换时右侧按钮不会左右跳动，也不把输入框挤到换行。 */
+/* #8：空闲槽位**按内容宽**，录音态才占 92px 定宽槽位。
+   旧写法一律 `flex: 0 0 92px`：空闲时那颗 30px 的麦克风被撑成 92px 宽的空槽，
+   在 1440 视口下就是 chip 与发送键之间 62px 的空白（工具栏还因此在窄栏里换行）。
+   `auto` 让槽位随控件收缩；录音胶囊自带 mm:ss、宽度本就接近 92px，单独锁回去，
+   这样开始/结束录音时发送键不动、只有左侧 chip 平移（约 58px）。
+   两种状态都用 `align-items: flex-end` 保持底边对齐。 */
 .assistant-composer .voice-input {
-  flex: 0 0 92px;
+  flex: 0 0 auto;
   align-items: flex-end;
+}
+
+.assistant-composer .voice-input.is-recording {
+  flex: 0 0 92px;
 }
 
 .assistant-composer .voice-input > .voice-input-button,

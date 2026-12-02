@@ -47,11 +47,21 @@ function controller(overrides: Partial<VoiceController> = {}): VoiceController {
   };
 }
 
-function renderButton(voice: VoiceController, variant?: "inline" | "compact") {
+function renderButton(
+  voice: VoiceController,
+  variant?: "inline" | "compact",
+  recordingHint?: "inline" | "tooltip",
+) {
   const onTranscribed = vi.fn();
   const view = render(
     <AntdApp>
-      <VoiceButton voice={voice} variant={variant} maxSeconds={180} onTranscribed={onTranscribed} />
+      <VoiceButton
+        voice={voice}
+        variant={variant}
+        recordingHint={recordingHint}
+        maxSeconds={180}
+        onTranscribed={onTranscribed}
+      />
     </AntdApp>,
   );
   return { ...view, onTranscribed };
@@ -233,5 +243,91 @@ describe("VoiceButton", () => {
 
     const recording = /\.voice-recording-button \{([\s\S]*?)\}/.exec(style)?.[1] ?? "";
     expect(recording).toContain("border: 1px solid var(--rf-danger)");
+  });
+});
+
+/**
+ * #8：助手输入区的语音槽位此前一律 `flex: 0 0 92px`——空闲时那颗 30px 麦克风被撑成
+ * 92px 宽的空白，chip 与发送键之间多出 62px，窄栏里还把工具栏挤成两行。改成空闲按内容宽、
+ * 录音态锁回 92px 之后，开始/结束录音只有 chip 平移，发送键不动。
+ *
+ * #9：助手输入区不排第二行提示（绝对定位的提示会压在 textarea 文字上），隐私告知改挂
+ * 空闲态 Tooltip 与录音胶囊的 title/aria-label；错误与设备提示两种模式都照常渲染。
+ */
+describe("VoiceButton 槽位宽度与隐私告知位置（#8 / #9）", () => {
+  const host = "asr.example.com";
+
+  it("录音态的包裹带 is-recording，空闲态不带（CSS 靠这个类锁回定宽）", () => {
+    const idle = renderButton(controller());
+    expect(idle.container.querySelector(".voice-input")).not.toBeNull();
+    expect(idle.container.querySelector(".voice-input.is-recording")).toBeNull();
+    cleanup();
+
+    const recording = renderButton(controller({ status: "recording", seconds: 5 }));
+    const wrapper = recording.container.querySelector(".voice-input");
+    expect(wrapper?.className).toContain("is-recording");
+  });
+
+  it("槽位 CSS：空闲按内容宽、录音态 92px 定宽，两种状态都底边对齐", () => {
+    const idle = /\.assistant-composer \.voice-input \{([\s\S]*?)\}/.exec(css())?.[1] ?? "";
+    expect(idle).toContain("flex: 0 0 auto");
+    expect(idle).not.toContain("flex: 0 0 92px");
+    expect(idle).toContain("align-items: flex-end");
+
+    const recording =
+      /\.assistant-composer \.voice-input\.is-recording \{([\s\S]*?)\}/.exec(css())?.[1] ?? "";
+    expect(recording).toContain("flex: 0 0 92px");
+  });
+
+  it("默认 inline 模式录音时仍渲染行内隐私提示（面试页不回归）", () => {
+    const voice = controller({ status: "recording", seconds: 3 });
+    renderButton(voice);
+    expect(screen.getByText(t("voiceInput.hint.privacy", { host }))).toBeInTheDocument();
+  });
+
+  it("tooltip 模式不渲染行内隐私提示，改挂空闲 Tooltip 与录音胶囊的 title/aria-label", async () => {
+    const idle = renderButton(controller(), undefined, "tooltip");
+    const mic = screen.getByRole("button", { name: t("voiceInput.aria.start") });
+    fireEvent.mouseEnter(mic);
+    expect(
+      await screen.findByText(t("voiceInput.tooltip.startPrivacy", { seconds: 180, host })),
+    ).toBeInTheDocument();
+    // 空闲态本来也没有提示行，这里钉住的是"隐私告知已经换了位置"。
+    expect(idle.container.querySelector(".voice-input-hint")).toBeNull();
+    cleanup();
+
+    const recording = renderButton(
+      controller({ status: "recording", seconds: 9 }),
+      undefined,
+      "tooltip",
+    );
+    const label = t("voiceInput.recording.stopWithHost", { host });
+    const capsule = screen.getByRole("button", { name: label });
+    expect(capsule).toHaveAttribute("title", label);
+    expect(recording.container.querySelector(".voice-input-hint")).toBeNull();
+    expect(recording.container.textContent).not.toContain(t("voiceInput.hint.privacy", { host }));
+  });
+
+  it("tooltip 模式下错误与设备提示照常渲染（出事必须看见）", () => {
+    const failed = renderButton(
+      controller({
+        error: { code: "permission_denied", message: t("voiceInput.error.permissionDenied") },
+      }),
+      undefined,
+      "tooltip",
+    );
+    expect(failed.container.querySelector(".voice-input-hint")?.textContent).toContain(
+      t("voiceInput.error.permissionDenied"),
+    );
+    cleanup();
+
+    // 设备提示来自 hook（不是语言包），这里只要它照常出现。
+    const noticeText = "Microphone fallback notice";
+    const notice = renderButton(
+      controller({ status: "recording", seconds: 4, notice: noticeText }),
+      undefined,
+      "tooltip",
+    );
+    expect(notice.container.querySelector(".voice-input-hint")?.textContent).toContain(noticeText);
   });
 });
