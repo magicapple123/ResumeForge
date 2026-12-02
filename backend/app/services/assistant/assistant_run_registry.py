@@ -23,10 +23,10 @@ import contextlib
 import json
 import logging
 from collections import deque
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import anyio
 
@@ -257,17 +257,20 @@ class AssistantRunRegistry:
                 terminal_status = "cancelled"
         except asyncio.CancelledError:
             terminal_status = "cancelled"
-            if hasattr(stream, "aclose"):
+            # hasattr 不会让 pyright 收窄出 aclose；取一次可调用对象再判 callable。
+            closer = getattr(stream, "aclose", None)
+            if callable(closer):
                 with contextlib.suppress(asyncio.CancelledError):
-                    await asyncio.shield(stream.aclose())
+                    await asyncio.shield(cast("Callable[[], Awaitable[Any]]", closer)())
             raise
         except Exception:  # noqa: BLE001 - 后台任务兜底，不让未捕获异常留下幽灵 running 状态
             logger.exception("助手后台运行任务异常 message_id=%s", run.assistant_message_id)
             terminal_status = "error"
         finally:
-            if hasattr(stream, "aclose"):
+            closer = getattr(stream, "aclose", None)
+            if callable(closer):
                 with contextlib.suppress(BaseException):
-                    await asyncio.shield(stream.aclose())
+                    await asyncio.shield(cast("Callable[[], Awaitable[Any]]", closer)())
             final_cancelled = terminal_status == "cancelled" or run.cancel_requested
             if final_cancelled:
                 # 兜底：若任务在进入 _stream_message_events 之前被取消，仍把 pending 落为 cancelled。
