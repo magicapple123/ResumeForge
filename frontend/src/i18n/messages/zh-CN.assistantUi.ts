@@ -143,7 +143,7 @@ const assistantUi = {
   "assistantUi.messageList.toast.copyFailed": "复制失败，可以手动选中",
   "assistantUi.messageList.confirm.delete": "删除这条消息？",
   "assistantUi.messageList.confirm.deleteNote":
-    "会移入回收站，可在「回收站」里恢复。引用它的提问仍会保留引用内容；这条消息若已被压缩进摘要或作为记忆来源，相关摘要会被清除、记忆来源会标为「来源消息已删除」。",
+    "移入回收站后可恢复。引用它的提问仍保留引用内容；若它已进摘要或作为记忆来源，相关摘要会清除、记忆来源标为「来源消息已删除」。",
   "assistantUi.messageList.role.self": "你",
   /** 空格是既有渲染结果（页面测试按无障碍名逐字查找勾选框），不要顺手删掉。 */
   "assistantUi.messageList.aria.selectOwn": "选择 你的这条消息",

@@ -20,7 +20,7 @@ const assistantLimits = {
   "assistantLimits.settings.search.label": "Web searches per reply",
   "assistantLimits.settings.search.unit": "searches",
   "assistantLimits.settings.search.hint":
-    "How many web searches one reply may run; defaults to 5. When they run out the assistant posts a progress summary and stops so you can decide whether to continue. The effective value never exceeds the tool-round limit minus 2 (two rounds are kept for wrapping up).",
+    "Web searches per reply (default 5). Used up: you get a progress summary and can continue. Cap = tool rounds minus 2, kept for the conclusion.",
   "assistantLimits.settings.search.rangeHint":
     "Web searches per reply must stay between {min} and {max}.",
   "assistantLimits.settings.compaction.title": "Context compaction",
