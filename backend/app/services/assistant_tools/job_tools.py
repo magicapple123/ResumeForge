@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from ...models.external_resume import ExternalResume
 from ...models.job import JOB_STATUSES, Job
 from ...models.resume import ResumeRecord, saved_only
 from ...schemas.job import JobCreate, JobOut, JobUpdate
@@ -70,6 +71,12 @@ def _tool_get_overview(db: Session, _arguments: dict) -> ToolResult:
             db.query(ResumeRecord)
             .filter(trash.live_only(ResumeRecord), saved_only())
             .count()
+        )
+    # 外部简历（#3）：与列表同一口径——**只数未软删**的；范围关掉时不出现这个键
+    # （下方 disabled_scopes 已如实说明"不是 0 条"），不要在这里补一个 0。
+    if "external_resumes" in scopes:
+        counts["外部简历"] = (
+            db.query(ExternalResume).filter(trash.live_only(ExternalResume)).count()
         )
     recent_jobs = (
         [

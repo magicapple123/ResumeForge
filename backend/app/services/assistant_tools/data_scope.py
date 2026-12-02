@@ -40,9 +40,11 @@
 归 ``applications``（读的是投递/网申失败与后台任务日志）、``list_share_packages`` 归
 ``outreach``（对外分享的简历快照）、版式模板归 ``resumes``（只服务于简历排版）。
 
-``external_resumes`` 没有自己的工具（外部简历只能经 ``resume_ref`` 访问），所以它在
-**引用层**生效：请求级 ``resume_ref`` 与 ``run_resume_quality_check`` 的 ``resume_ref``
-都会在解析出 ``kind == "external"`` 后被拦下并给出结构化错误。
+``external_resumes`` 有两条**只读**工具（``list_external_resumes`` / ``get_external_resume``，
+#3：助手可以自己发现并读当前版本正文），它们归本范围、范围关掉即不下发且直呼被拒；
+**写入**不随之上线：请求级 ``resume_ref`` 与 ``run_resume_quality_check`` 的 ``resume_ref``
+解析出 ``kind == "external"`` 后在写路径上仍被拦下并给出结构化错误
+（``rewrite_policy.EXTERNAL_READ_ONLY``），外部简历对助手只读这条口径不变。
 """
 
 from __future__ import annotations
@@ -203,6 +205,9 @@ TOOL_SCOPE: dict[str, str | None] = {
     "task_create": None,
     "task_status": None,
     "task_cancel": None,
+    # —— external_resume（#3 外部简历只读枚举与正文读取）——
+    "list_external_resumes": "external_resumes",
+    "get_external_resume": "external_resumes",
 }
 
 

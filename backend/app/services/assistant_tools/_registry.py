@@ -21,6 +21,7 @@ from ._tools_specs_core import CORE_TOOLS
 from ._tools_specs_data import DATA_TOOLS
 from ._tools_specs_diagnosis import DIAGNOSIS_TOOLS
 from ._tools_specs_document import DOCUMENT_TOOLS
+from ._tools_specs_external_resume import EXTERNAL_RESUME_TOOLS
 from ._tools_specs_quality import QUALITY_TOOLS
 from ._tools_specs_relaxed import RELAXED_TOOLS
 from ._tools_specs_report import REPORT_TOOLS
@@ -34,7 +35,8 @@ logger = logging.getLogger(__name__)
 
 # 工具严格按原文件顺序拼接：core → data → relaxed（放宽模式，位置与拆分前一致）→
 # report → search → document（#38 简历文档：版面读数/版本变体/单条读写）→ quality
-# （T29 只读质检：质量检测/ATS/统一检查/版本对比）→ diagnosis（T31 只读错误诊断）。
+# （T29 只读质检：质量检测/ATS/统一检查/版本对比）→ diagnosis（T31 只读错误诊断）
+# → web（#16 链接抓取/导入）→ tasks（18A 长任务）→ external_resume（#3 外部简历只读两条）。
 # 顺序是行为契约
 # （tool_definitions 输出顺序 = 发给模型的工具列表顺序），不得重排。
 _TOOL_GROUPS: tuple[tuple[str, tuple[Tool, ...]], ...] = (
@@ -51,6 +53,8 @@ _TOOL_GROUPS: tuple[tuple[str, tuple[Tool, ...]], ...] = (
     ("web", WEB_TOOLS),
     # 18A 长任务工具（task_create / task_status / task_cancel），同样追加在末尾。
     ("tasks", TASK_TOOLS),
+    # #3 外部简历只读两条（枚举 + 读正文），追加在末尾，不重排既有分组。
+    ("external_resume", EXTERNAL_RESUME_TOOLS),
 )
 _TOOLS: tuple[Tool, ...] = tuple(tool for _, group in _TOOL_GROUPS for tool in group)
 
