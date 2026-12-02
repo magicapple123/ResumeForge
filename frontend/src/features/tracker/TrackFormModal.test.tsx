@@ -225,6 +225,49 @@ describe("TrackFormModal 的岗位预填", () => {
   });
 });
 
+/** 从岗位广场「添加到求职进度」进来（PR-16）：已有条数只提示，不拦保存。 */
+describe("TrackFormModal 的重复添加提示", () => {
+  it("已有 N 条时给出条数与查看入口，保存按钮照常可用", async () => {
+    vi.mocked(createTrack).mockResolvedValue({ ...LISTED_ROW, created: true });
+    render(
+      <AntdApp>
+        <TrackFormModal
+          open
+          track={null}
+          initial={{ company: COMPANY, title: JOB_TITLE, job_id: 11 }}
+          existingCount={2}
+          onClose={() => {}}
+          onSaved={() => {}}
+        />
+      </AntdApp>,
+    );
+
+    expect(
+      await screen.findByText(t("trackerForm.existing.count", { count: 2 })),
+    ).toBeInTheDocument();
+    // 「查看」直接落到该岗位筛过的进度列表。
+    expect(screen.getByRole("link", { name: t("trackerForm.existing.view") })).toHaveAttribute(
+      "href",
+      "/tracker?job_id=11",
+    );
+
+    // 同一岗位多轮投递是常态：提示归提示，保存按钮不能灰。
+    const save = screen.getByRole("button", { name: new RegExp(t("trackerForm.action.save")) });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(createTrack).toHaveBeenCalledTimes(1));
+  });
+
+  it("没有已有进度时不出现提示（默认 0 条）", async () => {
+    renderModal();
+
+    await screen.findByLabelText(t("trackerForm.field.company"));
+    expect(
+      screen.queryByText(t("trackerForm.existing.count", { count: 0 })),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("TrackFormModal 的投递日期", () => {
   it("说明留空的后果，而不是只写个格式", async () => {
     renderModal();

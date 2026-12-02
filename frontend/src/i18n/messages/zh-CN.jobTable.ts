@@ -23,6 +23,7 @@ const jobTable = {
   "jobTable.action.detail": "详情",
   "jobTable.action.generate": "生成简历",
   "jobTable.action.write": "自行编写",
+  "jobTable.action.addToTrack": "添加到求职进度",
   "jobTable.action.resumes": "相关简历",
   "jobTable.action.resumeGraph": "查看简历关系图",
   "jobGraph.wide": "大屏显示",

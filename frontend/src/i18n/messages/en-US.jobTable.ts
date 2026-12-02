@@ -25,6 +25,7 @@ const jobTable = {
   "jobTable.action.detail": "Details",
   "jobTable.action.generate": "Generate resume",
   "jobTable.action.write": "Write it myself",
+  "jobTable.action.addToTrack": "Add to job tracker",
   "jobTable.action.resumes": "Related resumes",
   "jobTable.action.resumeGraph": "View resume relationships",
   "jobGraph.wide": "Full screen",
