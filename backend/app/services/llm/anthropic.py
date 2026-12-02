@@ -53,6 +53,11 @@ from .anthropic_messages import (
 from .anthropic_messages import (
     uses_adaptive_thinking as uses_adaptive_thinking,
 )
+from .anthropic_usage import (
+    cache_hit_tokens_from_usage,
+    merge_usage,
+    prompt_tokens_from_usage,
+)
 from .base import (
     NETWORK_ERRORS,
     BaseLLMProvider,
@@ -158,6 +163,10 @@ class AnthropicProvider(BaseLLMProvider):
         self._stream_prompt_tokens: int | None = None
         self._stream_completion_tokens: int | None = None
         self._stream_stop_reason: str | None = None
+        # ``message_start`` 与 ``message_delta`` 各自只带一部分 usage，合并后再重算
+        # （缓存读/写可能只在其中一条里出现）。
+        self._stream_usage: dict[str, Any] = {}
+        self._stream_cache_hit_tokens: int | None = None
 
     # ===== 公共入口 =====
 
@@ -229,21 +238,12 @@ class AnthropicProvider(BaseLLMProvider):
                     raise LLMError("模型返回了无法解析的响应格式") from exc
                 usage = data.get("usage") if isinstance(data, dict) else None
                 if isinstance(usage, dict):
-                    input_tokens = usage.get("input_tokens")
                     output_tokens = usage.get("output_tokens")
-                    # Anthropic 的 prompt cache 命中数单独给：cache_read_input_tokens。
-                    # 认不出就保持 None（不把"全部未命中"说成事实）。
-                    cache_read = usage.get("cache_read_input_tokens")
-                    cache_hit_tokens = (
-                        cache_read
-                        if isinstance(cache_read, int) and not isinstance(cache_read, bool)
-                        else None
-                    )
-                    prompt_tokens = (
-                        input_tokens
-                        if isinstance(input_tokens, int) and not isinstance(input_tokens, bool)
-                        else None
-                    )
+                    # prompt_tokens 要把 prompt cache 的读写算进去（缓存命中的前缀不再
+                    # 出现在 input_tokens 里）；口径在 anthropic_usage 一处定义。
+                    prompt_tokens = prompt_tokens_from_usage(usage)
+                    # 缓存命中数单独给（cache_read_input_tokens）；认不出保持 None。
+                    cache_hit_tokens = cache_hit_tokens_from_usage(usage)
                     completion_tokens = (
                         output_tokens
                         if isinstance(output_tokens, int) and not isinstance(output_tokens, bool)
@@ -297,6 +297,8 @@ class AnthropicProvider(BaseLLMProvider):
                 self._stream_prompt_tokens = None
                 self._stream_completion_tokens = None
                 self._stream_stop_reason = None
+                self._stream_usage = {}
+                self._stream_cache_hit_tokens = None
                 try:
                     # 整次传输尝试包进硬墙钟（PR-07-3）：首字前静默、只发心跳的流
                     # 也会被 asyncio.timeout 硬切；到期时 async with 退出即关闭 response。
@@ -359,6 +361,7 @@ class AnthropicProvider(BaseLLMProvider):
                 prompt_tokens=self._stream_prompt_tokens,
                 completion_tokens=self._stream_completion_tokens,
                 retries=gate.retries,
+                cache_hit_tokens=self._stream_cache_hit_tokens,
             )
 
     # ===== 内部实现 =====
@@ -389,19 +392,24 @@ class AnthropicProvider(BaseLLMProvider):
             event_type = event.get("type")
 
             if event_type == "message_start":
-                # usage 遥测（RF-14 §2.2-3）：message_start 自带 input_tokens。缺失不臆造。
+                # usage 遥测（RF-14 §2.2-3）：message_start 自带 input_tokens 与缓存读写。
+                # 合并后再算 prompt_tokens（缓存命中的前缀不重复出现在 input_tokens 里）。
                 message = event.get("message")
                 usage = message.get("usage") if isinstance(message, dict) else None
                 if isinstance(usage, dict):
-                    input_tokens = usage.get("input_tokens")
-                    if isinstance(input_tokens, int) and not isinstance(input_tokens, bool):
-                        self._stream_prompt_tokens = input_tokens
+                    self._stream_usage = merge_usage(self._stream_usage, usage)
+                    self._stream_prompt_tokens = prompt_tokens_from_usage(self._stream_usage)
+                    self._stream_cache_hit_tokens = cache_hit_tokens_from_usage(self._stream_usage)
                 continue
 
             if event_type == "message_delta":
                 # message_delta 自带 output_tokens 与 stop_reason（流收尾时到达）。
                 usage = event.get("usage")
                 if isinstance(usage, dict):
+                    self._stream_usage = merge_usage(self._stream_usage, usage)
+                    # 若 delta 里补了缓存字段，prompt 口径要跟着重算（不是只加 output）。
+                    self._stream_prompt_tokens = prompt_tokens_from_usage(self._stream_usage)
+                    self._stream_cache_hit_tokens = cache_hit_tokens_from_usage(self._stream_usage)
                     output_tokens = usage.get("output_tokens")
                     if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
                         self._stream_completion_tokens = output_tokens
