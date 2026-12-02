@@ -67,6 +67,19 @@ TYPE_LABELS = {
     "interview_experience": "面经",
 }
 
+#: selected.type → 助手「数据范围」键（``data_scope.SCOPE_KEYS``）。新增类型必须同时
+#: 在这里登记：没登记的类型**不进门禁**，等于一个静默的越权出口（守卫测试逐个比对）。
+SELECTION_SCOPES: dict[str, str] = {
+    "job": "jobs",
+    "resume": "resumes",
+    "material": "materials",
+    "claim": "profile_claims",
+    "knowledge": "knowledge",
+    "tracker": "applications",
+    "reminder": "outreach",
+    "interview_experience": "interview",
+}
+
 
 def _title_of(record: Any) -> str:
     """服务端标题：只从库里记录的字段取，截断 40 字；前端传来的标题不参与。"""
@@ -78,9 +91,18 @@ def _title_of(record: Any) -> str:
 
 
 def build_client_context_block(db: Session, client_context: AssistantClientContext | None) -> str:
-    """渲染注入进系统提示的界面上下文；没有任何可用字段时返回空串（不注入）。"""
+    """渲染注入进系统提示的界面上下文；没有任何可用字段时返回空串（不注入）。
+
+    助手「数据范围」关闭某类对象时，**选中项直接丢弃**（不查库、不带标题），只留一句
+    "这类数据已被关闭"：模型不会因为"用户点了它"就以为能读到它，也不会编造内容。
+    路由/视图两行不含数据类型，照旧保留——否则模型会失去"用户在哪一页"这个位置线索。
+    """
     if client_context is None:
         return ""
+    # 函数级导入：``assistant_tools`` 包在导入期会拉起 ``assistant`` 包（本模块的父包）。
+    from ..assistant_tools.data_scope import SCOPE_LABELS, get_enabled_scopes
+
+    scopes = get_enabled_scopes(db)
     lines: list[str] = []
     route = (client_context.route or "").strip()
     if route and ROUTE_PATTERN.match(route):
@@ -91,20 +113,29 @@ def build_client_context_block(db: Session, client_context: AssistantClientConte
 
     selection = client_context.selected
     if selection is not None:
-        model = SELECTION_MODELS.get(selection.type)
-        record = trash.get_live(db, model, selection.id) if model is not None else None
         label = TYPE_LABELS.get(selection.type, selection.type)
-        if record is None:
-            # 查不到（含跨数据集、已软删、伪造 id）：如实写"失效"，严禁编造对象信息。
+        scope_key = SELECTION_SCOPES.get(selection.type)
+        if scope_key is not None and scope_key not in scopes:
+            # 数据范围已关闭：不查库、不带标题，只说明"这次读不到"。
+            scope_label = SCOPE_LABELS.get(scope_key, scope_key)
             lines.append(
-                f"用户声称选中的{label}（id={selection.id}）在当前数据集里查不到："
-                "它可能已被删除、不属于当前数据集，或前端传了伪造 id。"
-                "不要编造它的内容；需要时请用户重新选择。"
+                f"用户选中的{label}（id={selection.id}）属于已被关闭的数据范围「{scope_label}」，"
+                "本轮没有读取它的任何内容：不要描述、猜测或补全它。"
             )
         else:
-            title = _title_of(record)
-            suffix = f"「{title}」" if title else ""
-            lines.append(f"用户当前选中的{label}{suffix}（id={selection.id}）。")
+            model = SELECTION_MODELS.get(selection.type)
+            record = trash.get_live(db, model, selection.id) if model is not None else None
+            if record is None:
+                # 查不到（含跨数据集、已软删、伪造 id）：如实写"失效"，严禁编造对象信息。
+                lines.append(
+                    f"用户声称选中的{label}（id={selection.id}）在当前数据集里查不到："
+                    "它可能已被删除、不属于当前数据集，或前端传了伪造 id。"
+                    "不要编造它的内容；需要时请用户重新选择。"
+                )
+            else:
+                title = _title_of(record)
+                suffix = f"「{title}」" if title else ""
+                lines.append(f"用户当前选中的{label}{suffix}（id={selection.id}）。")
     elif lines:
         # 路由/视图有效、但没有 selected：这是"本轮确实没选中"，不是"前端没传"。
         # 只有 `lines` 非空（即确实收到了一页身份）时才否定；空 context 仍走"不注入"。
@@ -126,6 +157,7 @@ __all__ = [
     "MAX_TITLE_CHARS",
     "NO_SELECTION_LINE",
     "SELECTION_MODELS",
+    "SELECTION_SCOPES",
     "TYPE_LABELS",
     "build_client_context_block",
 ]

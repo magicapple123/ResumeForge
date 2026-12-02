@@ -43,6 +43,7 @@ const CARD_IDS: Record<string, string> = {
   SettingsProvenanceSection: "provenance",
   SearchCard: "search",
   AssistantRelaxedModeCard: "relaxed",
+  AssistantDataScopeCard: "data-scope",
   AssistantLimitCard: "limits",
   AssistantToolsCard: "tools",
   JobPreferenceCard: "job-preference",

@@ -2,7 +2,8 @@
 """求职助手系统提示词装配（从 ``api/assistant.py`` 下沉的公共实现）。
 
 每次请求现拼：基础提示（``app/prompts/assistant_system.md``）+ 平台事实 + 能力地图 +
-放宽模式说明 + 写操作状态 + 求职偏好注入块（期二）+ 本地时间 + 视角 + 界面上下文（T25）。
+放宽模式说明 + 数据范围说明（仅在用户关掉某些范围时出现）+ 写操作状态 + 求职偏好注入块
+（期二）+ 本地时间 + 视角 + 界面上下文（T25）。
 T24 起技能提示词不在这里：它按消息挂在用户消息正文之前（见 ``message_dispatch``）。
 不缓存是刻意的——改提示词不必重启，启用的技能与新状态即时生效。
 
@@ -23,6 +24,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from ..assistant_tools.data_scope import get_enabled_scopes, scope_notice_block
 from ..assistant_tools.proposal_store import status_block as _proposal_status_block
 from ..feature_catalog import build_capability_map
 from ..job_preference_prompt import render_preference_block
@@ -97,6 +99,10 @@ def build_system_prompt_parts(
         build_platform_note(),
         build_capability_map(),
         _RELAXED_MODE_NOTE if relaxed else "",
+        # 助手「数据范围」：只有真的关了某个范围才产生这一段（全部开启时是空串，
+        # 因此升级后默认的提示词逐字不变）。与工具门禁同源，防止"工具没了但模型还在
+        # 承诺帮用户查"。
+        scope_notice_block(get_enabled_scopes(db)),
         _proposal_status_block(db, conversation_id),
         # 18A：何时建长任务的规则块（与 task_* 三个工具同批；0 条时也是稳定文本）。
         build_task_rules_block(),

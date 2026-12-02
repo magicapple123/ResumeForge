@@ -55,6 +55,36 @@ export interface AssistantRelaxedModeSetting {
 }
 
 /**
+ * 助手「可读取的数据范围」的 9 个稳定键（与后端 `data_scope.SCOPE_KEYS` 逐字一致）。
+ *
+ * 这是**数据出网边界**：关掉某个范围后界面照旧能看能改，只是助手读不到它。
+ */
+export type AssistantDataScopeKey =
+  | "jobs"
+  | "applications"
+  | "outreach"
+  | "resumes"
+  | "external_resumes"
+  | "profile_claims"
+  | "materials"
+  | "knowledge"
+  | "interview";
+
+/** 一个预设（键名 + 成员）。集合由后端给，前端不复制一份以免两边漂移。 */
+export interface AssistantDataScopePreset {
+  key: string;
+  scopes: AssistantDataScopeKey[];
+}
+
+/** `GET/PUT /settings/assistant-data-scope` 的整份响应（`preset` 是匹配到的预设）。 */
+export interface AssistantDataScopeSetting {
+  scopes: AssistantDataScopeKey[];
+  preset: string;
+  scope_keys: AssistantDataScopeKey[];
+  presets: AssistantDataScopePreset[];
+}
+
+/**
  * 求职助手的两条运行上限：一次回复的工具轮次上限与整链时间预算（秒）。
  *
  * 默认 30 轮 / 1800 秒，与后端 `services/assistant_limits` 的常量一致。两项**一起 PUT**：

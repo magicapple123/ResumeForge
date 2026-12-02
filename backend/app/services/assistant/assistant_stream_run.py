@@ -26,6 +26,7 @@ from ..assistant_limits import (
 from ..assistant_run_trace import utcnow
 from ..assistant_tools import policy as tool_policy
 from ..assistant_tools import tool_definitions
+from ..assistant_tools.data_scope import get_enabled_scopes
 from ..llm.base import BaseLLMProvider
 from ..llm.tool_messages import assistant_tool_call_message
 from ..mcp import dispatch as mcp_dispatch
@@ -199,6 +200,9 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             # 详册 #5 的 5.3 L1：单条工具结果上限。与轮次同一个读口，设置页改完
             # 下一轮就生效；0 = 不限。
             tool_result_limit = get_tool_result_max_chars(db)
+            # 助手「数据范围」：与轮次上限同一个读口——用户中途关掉某个范围，下一轮
+            # 工具列表里就不会再出现它（撤销不依赖模型自觉，也不依赖请求开始时的快照）。
+            data_scopes = get_enabled_scopes(db)
             relaxed_now = resolve_assistant_relaxed_mode(db, run.payload.relaxed_mode)
             search_config_now = get_search_config(db)
             fetch_pages_now = search_config_now.fetch_pages
@@ -213,6 +217,7 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             max_results=max_results_now,
             relaxed=relaxed_now,
             writable=run.payload.allow_write,
+            scopes=data_scopes,
         )
         # 写类工具按需下发（AI 提速）：闲聊轮只带查询类工具，用户消息命中写入
         # 意图（或放宽模式）才全量下发——写工具的描述体积大，常驻每轮请求会
