@@ -259,7 +259,7 @@ export default function AssistantDataScopeCard() {
         </div>
 
         {enabled.length === 0 ? (
-          <Alert type="warning" showIcon message={t("assistantScope.settings.emptyWarn")} />
+          <Alert type="warning" showIcon title={t("assistantScope.settings.emptyWarn")} />
         ) : null}
 
         <Flex align="center" gap={12} wrap>
