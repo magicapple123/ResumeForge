@@ -77,6 +77,15 @@ def test_web_search_results_are_cited_context_and_search_does_not_create_jobs(cl
     ]["context"]
     assert context["sources"] == sources_event["sources"]
 
+    # #7 来源归属：同一次检索也要落在**助手**这条消息上（刷新后来源面板挂在回答下方），
+    # 用户那条保留一份作为断流兜底。
+    messages = client.get(f"/api/assistant/conversations/{conversation['id']}").json()["messages"]
+    assistant_context = next(
+        message["context"] for message in messages if message["role"] == "assistant"
+    )
+    assert assistant_context["sources"] == sources_event["sources"]
+    assert assistant_context["source_map"] == sources_event["source_map"]
+
 
 def test_web_search_failure_degrades_without_claiming_sources(client, monkeypatch):
     """搜索失败的降级：把原因如实回给模型，但绝不伪造来源。"""

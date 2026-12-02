@@ -29,6 +29,11 @@ async def finish_success(run: StreamRun) -> AsyncGenerator[str, None]:
     # 而不是拿"去重后的参考来源"下标去对——那会跳错来源。即使这轮没有工具调用/
     # 思考，只要工具搜到过来源，也要在结束前写回。
     run.assistant_context["source_map"] = run.numberer.mapping()
+    # #7 来源归属：`sources` 原先只写在**用户**那条消息的 context 上（见
+    # `assistant_stream_run` 的来源分支），刷新后来源面板会挂在提问一侧。这里在同一条
+    # 助手消息上再写一份，与 `source_map` 同处落库；用户那条**保留**，作为断流 /
+    # 搜索失败时前端兜底读取的副本（那时助手消息可能还没写到这里）。
+    run.assistant_context["sources"] = list(run.metadata.get("sources") or [])
     await run_sync(
         update_message_context,
         run.assistant_message_id,

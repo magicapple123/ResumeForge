@@ -15,7 +15,7 @@
  */
 import { Alert, Button, Tooltip, Typography } from "antd";
 import { memo, useState } from "react";
-import type { AssistantMessage, AssistantReferenceKind } from "../../../types";
+import type { AssistantMessage, AssistantReferenceKind, AssistantSource } from "../../../types";
 import { formatDateTime } from "../../../utils/format";
 import { RowContextMenu } from "../../../components/common/RowActions";
 import MessageActionsMore from "./MessageActionsMore";
@@ -41,6 +41,11 @@ import { useLocale } from "../../../i18n/i18nContext";
 interface BubbleProps {
   item: AssistantMessage;
   selected: boolean;
+  /**
+   * 旧会话的来源兜底（#7）：历史版本把 `sources` 只写在用户消息上，助手消息自己没有。
+   * 列表按顺序把"上一条用户消息带的那份"传进来，拿不到就是 undefined（不跨页猜）。
+   */
+  fallbackSources?: AssistantSource[];
   /** 只在最后一条助手回答上显示「重新生成」（#13A）。 */
   showRegenerate: boolean;
   /** 流式生成中：重新生成按钮 disabled，避免两条流同时写同一会话。 */
@@ -60,6 +65,7 @@ interface BubbleProps {
 const AssistantMessageBubble = memo(function AssistantMessageBubble({
   item,
   selected,
+  fallbackSources,
   showRegenerate,
   regenerateDisabled,
   deleteDisabled = regenerateDisabled,
@@ -78,6 +84,13 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   // 还是 pending 时同样不能删——重新打开页面时流可能已不在，`sending` 是 false，
   // 但那条消息仍在服务端生成中（后端同样会 409）。
   const deleteLocked = deleteDisabled || item.status === "pending";
+  // #7 来源归属：来源讲的是"这条回答参考了哪些公开来源"，所以只挂在助手消息下面。
+  // 助手自己没有时（旧会话）才用列表传进来的兜底；两边都有时以助手那份为准，不重复。
+  const ownSources = item.context.sources ?? [];
+  const sources = ownSources.length > 0 ? ownSources : (fallbackSources ?? []);
+  // 搜索失败 / 断流：来源仍然列出来，但要标成「上次检索到的来源」，并放到错误提示下方。
+  const failed =
+    item.status === "error" || item.status === "interrupted" || item.status === "cancelled";
   // 每条消息的操作只在右键 / 窄档「⋯」里出现（F37）；菜单项一份实现，两处共用。
   const menuItems = useMessageMenuItems({
     message: item,
@@ -158,7 +171,8 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
             </MessageCollapse>
           )}
           <MessageAttachments attachments={item.attachments} />
-          <MessageSources sources={item.context.sources ?? []} />
+          {/* 正常回答：来源就在回答下方（用户气泡不再出现来源卡）。 */}
+          {item.role === "assistant" && !failed ? <MessageSources sources={sources} /> : null}
           {/* T24 可追溯：这条**用户消息**发送时用了哪些技能（消息级，只记名字）。
             F36：与「本轮引用」同款 chip；前缀写「使用」——技能只作用于这一条消息。 */}
           {item.role === "user" ? <MessageSkills skills={item.context.skills ?? []} /> : null}
@@ -204,6 +218,9 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
             }
             return <Alert type="error" title={item.error} action={retryAction} />;
           })()}
+          {/* #7 失败态：这一轮没跑完，但检索确实发生过——来源放在错误提示**下方**，
+              并标明它是「上次检索到的来源」，不要读成这轮失败结论的出处。 */}
+          {item.role === "assistant" && failed ? <MessageSources sources={sources} stale /> : null}
           {/* #29B 保存结果：一行「已存：标题」链接，不是操作行。 */}
           {knowledge.savedLink}
         </div>
