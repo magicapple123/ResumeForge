@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 投递设置弹窗（`ApplySettingsModal` 的「投递节奏」页签）的表单密度（#15A）。
+ *
+ * 只收紧**垂直间距**，不动控件本身：`InputNumber` / `Select` / `TextArea` / `Switch`
+ * 都保持 40px 高——高度是触控与错点成本，间距才是纯排版开销（原来一屏只能看到四个字段，
+ * 改完多出两行）。分隔线（`Divider`）在 12px 的行距里已经多余，改由
+ * `.apply-settings-group-gap` 的 8px 上边距表达"换了组"。
+ *
+ * 所有选择器都挂在 `.apply-settings-form` 作用域下：`apply.css` 是全局片，这里的规则
+ * 一旦漏出去会把投递台其它表单（采集条件、批量投递）一起压扁。
+ */
+.apply-settings-form .ant-form-item {
+  margin-bottom: 12px;
+}
+
+/* 标题行 24px（20px 文本 + 4px 下边距；antd 默认 30px = 22.4 行高 + 8px）。
+   选择器要比 antd 运行时注入的 `.ant-form-vertical .ant-form-item-label`（0,2,0）更具体，
+   否则 CSS-in-JS 后插入会盖掉这几行。 */
+.apply-settings-form.ant-form-vertical .ant-form-item-label {
+  padding-bottom: 4px;
+  line-height: 20px;
+}
+
+.apply-settings-form.ant-form-vertical .ant-form-item-label > label {
+  height: 20px;
+  line-height: 20px;
+}
+
+/* 「默认：N 秒」这行说明：12/16 两行足够，留出 `margin-top: 2px` 与控件区分。 */
+.apply-settings-form .ant-form-item-extra {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  min-height: 0;
+}
+
+/* 段首说明（`Typography.Paragraph`）：与下面第一个字段同属一块，别用 16px 段距。 */
+.apply-settings-form .ant-typography {
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 分组间距：替代原来的两条 `Divider`（「招呼语」与「目标站点 / 浏览器」各起一段）。 */
+.apply-settings-form .apply-settings-group-gap {
+  margin-top: 8px;
+}
