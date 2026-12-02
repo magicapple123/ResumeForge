@@ -51,6 +51,7 @@ import type {
 import { RowActions, RowContextMenu } from "../../components/common/RowActions";
 import type { RowActionItem, RowMenuItem } from "../../components/common/RowActions";
 import { ExternalResumeFileCell } from "../../features/external-resume/ExternalResumeFileCell";
+import { PAGE_SIZE_OPTIONS } from "../../features/external-resume/useExternalResumes";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { t } from "../../i18n";
@@ -144,6 +145,20 @@ function sortDirectionsFor(columnKey: SortColumnKey): SortOrder[] {
     : ["descend", "ascend"];
 }
 
+/**
+ * 分页状态与回调（服务端分页）。
+ *
+ * 四个值合成一个对象只为一件事：面板透传时不必逐个展开（`ExternalResumePanel` 贴着
+ * 500 行硬线）。`onChange` 一次给两个值——antd 的 `Pagination` 切每页条数时也走它，
+ * 分页器分不清"翻页"和"换条数"，所以**面板**按 `nextSize !== pageSize` 分流。
+ */
+export interface ExternalPaging {
+  page: number;
+  pageSize: number;
+  total: number;
+  onChange: (page: number, pageSize: number) => void;
+}
+
 interface Props {
   items: ExternalResumeItem[];
   loading: boolean;
@@ -155,11 +170,8 @@ interface Props {
   /** 当前排序（受控；面板从 URL 解析后传下来）。 */
   sortState: ExternalSortState;
   onSortChange: (next: ExternalSortState) => void;
-  /** 服务端分页：页码/总数都由面板与 hook 决定，这里只渲染分页器。 */
-  page: number;
-  pageSize: number;
-  total: number;
-  onPageChange: (page: number) => void;
+  /** 服务端分页：页码 / 条数 / 总数 / 回调都由面板与 hook 决定，这里只渲染分页器。 */
+  paging: ExternalPaging;
   onOpenText: (item: ExternalResumeItem) => void;
   onOpenOriginal: (item: ExternalResumeItem) => void;
   onOpenCheck: (item: ExternalResumeItem) => void;
@@ -219,10 +231,7 @@ export default function ExternalResumeFileTable({
   navigate,
   sortState,
   onSortChange,
-  page,
-  pageSize,
-  total,
-  onPageChange,
+  paging,
   onOpenText,
   onOpenOriginal,
   onOpenCheck,
@@ -445,21 +454,22 @@ export default function ExternalResumeFileTable({
           },
         }}
       />
-      {/* 服务端分页：只有超过一页才出现（几份简历时不该多一行控件）。
-          用独立的 `Pagination` 而不是 Table 自带分页：`dataSource` 只是**当前页**，
-          交给 Table 再切一次会把当页数据切空。 */}
-      {total > pageSize ? (
-        <div className="external-resume-pagination">
-          <Pagination
-            size="small"
-            current={page}
-            pageSize={pageSize}
-            total={total}
-            showSizeChanger={false}
-            onChange={onPageChange}
-          />
-        </div>
-      ) : null}
+      {/* 服务端分页**常驻**（与内部简历列表同口径）：几份简历时也给出「共 N 份」与每页
+          条数，用户才知道列表是完整的、也能自己调密度。用独立的 `Pagination` 而不是
+          Table 自带分页：`dataSource` 只是**当前页**，交给 Table 再切一次会把当页切空。 */}
+      <div className="external-resume-pagination">
+        <Pagination
+          size="small"
+          current={paging.page}
+          pageSize={paging.pageSize}
+          total={paging.total}
+          showSizeChanger
+          pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
+          // 复用筛选栏那条「共 N 份」：同一句话只留一份译文，两处口径天然一致。
+          showTotal={(count) => t("resumesPage.external.total", { count })}
+          onChange={paging.onChange}
+        />
+      </div>
     </div>
   );
 }

@@ -2,8 +2,9 @@
 /**
  * 外部简历列表的筛选条：关键词 + 关联岗位 + 清除 + 计数。
  *
- * 计数分两种文案：有关键词/岗位时是「筛出 N 条」，否则是「共 N 条」——用户要能分清
- * 「库里只有这么多」和「被筛掉了」。
+ * 计数只在**筛选中**出现（「筛选后 N 份」）：用户要能分清「库里只有这么多」和「被筛掉了」。
+ * 没有筛选时总数只由表格下方的分页器写一次（`showTotal` 的「共 N 份」）——同一句话在筛选条
+ * 与分页器各写一遍，用户读到的是两次同样的数字，还以为是两个不同的量。
  *
  * 这里**不再**写「只显示前 N 条」：列表改成服务端分页之后，每页就是 20 条，翻页控件在表格
  * 下方（`ExternalResumeFileTable`）。此前那行判断是 `total > shown`，而调用方传的正是
@@ -49,11 +50,11 @@ export default function ExternalResumeFiltersBar({
         {filtered ? (
           <Button onClick={() => onChange({})}>{t("resumesPage.external.clearFilters")}</Button>
         ) : null}
-        <Typography.Text type="secondary" style={{ marginInlineStart: "auto" }}>
-          {t(filtered ? "resumesPage.external.filteredTotal" : "resumesPage.external.total", {
-            count: total,
-          })}
-        </Typography.Text>
+        {filtered ? (
+          <Typography.Text type="secondary" style={{ marginInlineStart: "auto" }}>
+            {t("resumesPage.external.filteredTotal", { count: total })}
+          </Typography.Text>
+        ) : null}
       </Flex>
       {fallbackToCreated ? (
         <Typography.Text type="secondary">

@@ -12,11 +12,12 @@
  * 跟着改成 20 + 页码。
  */
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_PAGE_SIZE,
   DEFAULT_SORT_KEY,
   DEFAULT_SORT_ORDER,
-  PAGE_SIZE,
+  MAX_PAGE_SIZE,
   useExternalResumes,
 } from "./useExternalResumes";
 
@@ -32,11 +33,15 @@ beforeEach(() => {
       items: [],
       total: params.keyword ? 1 : 101,
       page: params.page ?? 1,
-      page_size: PAGE_SIZE,
+      page_size: DEFAULT_PAGE_SIZE,
     }),
   );
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // URL 种子只在挂载时读一次：用例之间必须清干净，否则 `?page_size=` 会漏到下一条。
+  window.history.replaceState({}, "", "/");
+});
 
 /** 一次请求的四个必要参数：筛选两项 + 分页两项 + 排序两项。 */
 function expected(overrides: Record<string, unknown> = {}) {
@@ -44,7 +49,7 @@ function expected(overrides: Record<string, unknown> = {}) {
     keyword: undefined,
     job_id: undefined,
     page: 1,
-    page_size: PAGE_SIZE,
+    page_size: DEFAULT_PAGE_SIZE,
     sort: DEFAULT_SORT_KEY,
     order: DEFAULT_SORT_ORDER,
     ...overrides,
@@ -92,4 +97,58 @@ it("passes the sort down and goes back to page 1 when it changes", async () => {
   await waitFor(() =>
     expect(api.listExternalResumes).toHaveBeenLastCalledWith(expected({ sort: "name" })),
   );
+});
+
+describe("每页条数（pageSize）", () => {
+  it("默认 20 条一页", async () => {
+    const { result } = renderHook(() => useExternalResumes());
+    await waitFor(() => expect(result.current.pageSize).toBe(DEFAULT_PAGE_SIZE));
+    expect(api.listExternalResumes).toHaveBeenLastCalledWith(expected());
+  });
+
+  it("改条数同时回第 1 页：只发一次请求，参数是新条数 + page 1", async () => {
+    const { result } = renderHook(() => useExternalResumes());
+    await waitFor(() => expect(result.current.page).toBe(1));
+
+    result.current.setPage(3);
+    await waitFor(() =>
+      expect(api.listExternalResumes).toHaveBeenLastCalledWith(expected({ page: 3 })),
+    );
+
+    const before = api.listExternalResumes.mock.calls.length;
+    result.current.setPageSize(10);
+    await waitFor(() =>
+      expect(api.listExternalResumes).toHaveBeenLastCalledWith(expected({ page_size: 10 })),
+    );
+    // 一次点击只多一次取数：先"旧条数 + 新页码"再"新条数"会白翻一页。
+    expect(api.listExternalResumes.mock.calls.length).toBe(before + 1);
+    expect(result.current.page).toBe(1);
+  });
+
+  it("非法条数被忽略（0 / 负数 / 小数 / 超过上限）", async () => {
+    const { result } = renderHook(() => useExternalResumes());
+    await waitFor(() => expect(result.current.pageSize).toBe(DEFAULT_PAGE_SIZE));
+
+    for (const bad of [0, -10, 10.5, MAX_PAGE_SIZE + 1]) result.current.setPageSize(bad);
+
+    expect(result.current.pageSize).toBe(DEFAULT_PAGE_SIZE);
+    expect(api.listExternalResumes).toHaveBeenCalledTimes(1);
+  });
+
+  it("URL 的 ?page_size=10 作为初始条数；越界或非数字回落默认", async () => {
+    window.history.replaceState({}, "", "/resumes/external?page_size=10");
+    const first = renderHook(() => useExternalResumes());
+    await waitFor(() =>
+      expect(api.listExternalResumes).toHaveBeenLastCalledWith(expected({ page_size: 10 })),
+    );
+    expect(first.result.current.pageSize).toBe(10);
+    first.unmount();
+
+    for (const bad of ["abc", "", "0", String(MAX_PAGE_SIZE + 1)]) {
+      window.history.replaceState({}, "", `/resumes/external?page_size=${bad}`);
+      const view = renderHook(() => useExternalResumes());
+      expect(view.result.current.pageSize).toBe(DEFAULT_PAGE_SIZE);
+      view.unmount();
+    }
+  });
 });

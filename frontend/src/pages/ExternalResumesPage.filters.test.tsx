@@ -125,7 +125,7 @@ it("filtered zero results show a clear action instead of upload guidance", async
 
 it("shows the server total and renders pagination for the rest", async () => {
   // 服务端分页之后，"只显示最近 100 份"那句提示已经没有意义了：每页 20 条，其余在翻页里。
-  // 这一条改成钉住新契约——总数来自服务端（不是当页条数），且超过一页时出翻页控件。
+  // 这一条改成钉住新契约——总数来自服务端（不是当页条数），分页器常驻并自己写明「共 N 份」。
   api.listExternalResumes.mockResolvedValue({
     items: Array.from({ length: 20 }, (_, index) => ({
       ...ITEM,
@@ -139,8 +139,12 @@ it("shows the server total and renders pagination for the rest", async () => {
     await screen.findByText(t("resumesPage.external.total", { count: 101 })),
   ).toBeInTheDocument();
   // 101 条 / 每页 20 → 6 页；控件存在即说明用户能翻到其余 81 条。
-  expect(document.querySelector(".external-resume-pagination")).not.toBeNull();
-  expect(screen.getByText(t("resumesPage.external.total", { count: 101 }))).toBeInTheDocument();
+  const pagination = document.querySelector(".external-resume-pagination");
+  expect(pagination).not.toBeNull();
+  // 没有筛选时总数只写在这一处（筛选条不再重复一遍同样的数字）。
+  expect(
+    within(pagination as HTMLElement).getByText(t("resumesPage.external.total", { count: 101 })),
+  ).toBeInTheDocument();
 });
 
 it("clears filters after upload and tells the user why the list changed", async () => {
