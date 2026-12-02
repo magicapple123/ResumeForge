@@ -38,6 +38,16 @@ const voiceMemo = {
   "voiceInput.settings.provider.deepseek": "DeepSeek",
   "voiceInput.settings.provider.note.deepseek": "No model to pick, WAV only, 120 seconds per clip",
 
+  // ── Recording privacy notice in the assistant composer (#9) ─────────
+  //
+  // The composer cannot afford a second hint line (an absolutely positioned one lands on top
+  // of the textarea), so "where the audio goes" moves to two places: the idle microphone
+  // tooltip, and the recording capsule's title / aria-label (readable by screen readers).
+  // Still written here: keys under the `voiceInput.` prefix are appended by this line.
+  "voiceInput.tooltip.startPrivacy":
+    "Click to start dictation (up to {seconds} seconds per clip) · audio will be sent to {host}",
+  "voiceInput.recording.stopWithHost": "Stop recording; audio will be sent to {host}",
+
   // ── Speech provider tiers ───────────────────────────────────────────
   "ttsProvider.label": "Speech service",
   "ttsProvider.hint": "Each tier keeps its own voices; switching leaves the other one alone",

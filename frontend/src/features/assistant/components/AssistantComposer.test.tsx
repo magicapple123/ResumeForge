@@ -238,6 +238,42 @@ describe("AssistantComposer 输入区上方", () => {
     const send = screen.getByRole("button", { name: t("assistantComposer.aria.send") });
     expect(mic.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  /**
+   * #9：助手输入区不排第二行提示（绝对定位的提示压在 textarea 文字上），隐私告知改挂
+   * 空闲态 Tooltip。这里钉的是"助手确实传了 recordingHint='tooltip'"：inline 模式的
+   * Tooltip 文案里没有 host，只有 tooltip 模式才有。
+   */
+  it("麦克风的悬停提示带出隐私告知：音频会发送到已配置的服务商", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const body = url.includes("/transcribe/status")
+          ? { configured: true, provider_host: "asr.example.com" }
+          : {};
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+    try {
+      renderComposer();
+      const mic = screen.getByRole("button", { name: t("voiceInput.aria.start") });
+      fireEvent.mouseEnter(mic);
+      expect(
+        await screen.findByText(
+          t("voiceInput.tooltip.startPrivacy", { seconds: 180, host: "asr.example.com" }),
+          {},
+          { timeout: 3000 },
+        ),
+      ).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

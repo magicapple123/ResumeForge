@@ -48,6 +48,15 @@ const voiceMemo = {
   "voiceInput.settings.provider.deepseek": "DeepSeek",
   "voiceInput.settings.provider.note.deepseek": "没有模型可选，只收 WAV，单段 120 秒",
 
+  // ── 助手输入区的录音隐私告知（#9）────────────────────────────────
+  //
+  // 助手输入区不排第二行提示（绝对定位的提示会压在输入框文字上），所以「音频发到哪」
+  // 改挂两处：空闲态麦克风的悬停提示，与录音胶囊的 title / aria-label（读屏可拿到）。
+  // 仍写在 voiceMemo：`voiceInput.` 前缀的 key 归这条线追加，主命名空间不动。
+  "voiceInput.tooltip.startPrivacy":
+    "点击开始语音输入（单段最长 {seconds} 秒）· 音频会发送到 {host}",
+  "voiceInput.recording.stopWithHost": "结束录音；音频会发送到 {host}",
+
   // ── 合成服务档位（面试官语音）────────────────────────────────────
   "ttsProvider.label": "合成服务",
   "ttsProvider.hint": "两档音色各自独立，切换不改动另一档的设置",
