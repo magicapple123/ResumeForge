@@ -7,6 +7,11 @@
  * 两片在 `index.css` 里相邻引入，**顺序不可调换**（这里的选择器依赖外壳先定好盒模型）。
  */
 
+/* #2 代码块（围栏、语言标签、复制、滚动区）：本片已贴 480 行预算，拆成独立一片。
+   @import 必须排在所有规则之前；选择器在那一侧多带一级 `.assistant-message-content--rich`，
+   这样被提前引入后仍然压得住本片的行内 `code` 规则。 */
+@import "./markdown-code.css";
+
 .assistant-message-content {
   margin-top: 6px;
   line-height: 1.75;
@@ -189,6 +194,23 @@
   flex: 1 1 100%;
   font-size: 12px;
   color: var(--rf-warning-text);
+}
+
+/* #7 来源块：外面这层只为给「上次检索到的来源」那行标注留个位置（正常回答时只有它
+   和折叠面板两个子元素里的后者，视觉上等价于原来直接挂 Collapse）。 */
+.assistant-sources-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.assistant-sources-block .assistant-sources.ant-collapse {
+  margin-top: 0;
+}
+
+.assistant-sources-stale {
+  font-size: 12px;
 }
 
 .assistant-sources.ant-collapse {

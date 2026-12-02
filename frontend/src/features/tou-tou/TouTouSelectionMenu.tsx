@@ -18,7 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import { copyTextToClipboard } from "./touTouClipboard";
+import { copyTextToClipboard } from "../../utils/clipboard";
 import {
   REGION_LABEL_KEYS,
   SELECTION_MENU_GAP,

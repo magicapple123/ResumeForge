@@ -224,43 +224,60 @@ export function MessageReasoning({
   );
 }
 
-export function MessageSources({ sources }: { sources: AssistantSource[] }) {
+export function MessageSources({
+  sources,
+  stale = false,
+}: {
+  sources: AssistantSource[];
+  /**
+   * 「上次检索到的来源」（#7）：这一轮搜索失败 / 流断了，但上一刻真的检索到过东西。
+   * 来源照常列出来，只是必须标明它不是本轮结论的依据，免得读成"它就是答案的出处"。
+   */
+  stale?: boolean;
+}) {
   useLocale();
   if (!sources.length) return null;
   return (
-    <Collapse
-      className="assistant-sources"
-      size="small"
-      items={[
-        {
-          key: "sources",
-          label: t("assistantUi.sources.header", { count: sources.length }),
-          children: (
-            <ol>
-              {sources.map((source) => (
-                <li key={source.url}>
-                  <Typography.Link
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="assistant-source-title"
-                  >
-                    {source.title || source.url}
-                    {/* 标题默认就是一段普通文字，用户不会想到能点。外链图标把"可跳转"摆在
+    <div className="assistant-sources-block">
+      {stale ? (
+        <Typography.Text type="secondary" className="assistant-sources-stale">
+          {t("assistantUi.sources.stale")}
+        </Typography.Text>
+      ) : null}
+      <Collapse
+        className="assistant-sources"
+        size="small"
+        items={[
+          {
+            key: "sources",
+            label: t("assistantUi.sources.header", { count: sources.length }),
+            children: (
+              <ol>
+                {sources.map((source) => (
+                  <li key={source.url}>
+                    <Typography.Link
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="assistant-source-title"
+                    >
+                      {source.title || source.url}
+                      {/* 标题默认就是一段普通文字，用户不会想到能点。外链图标把"可跳转"摆在
                         明面上；aria-hidden 是因为图标自带 aria-label（"export"），不隐藏
                         会并进链接的无障碍名称，读屏时在"招聘官网"后面念一句"export"没意义。 */}
-                    <ExportOutlined aria-hidden className="assistant-source-icon" />
-                  </Typography.Link>
-                  {source.snippet && (
-                    <Typography.Text type="secondary">{source.snippet}</Typography.Text>
-                  )}
-                </li>
-              ))}
-            </ol>
-          ),
-        },
-      ]}
-    />
+                      <ExportOutlined aria-hidden className="assistant-source-icon" />
+                    </Typography.Link>
+                    {source.snippet && (
+                      <Typography.Text type="secondary">{source.snippet}</Typography.Text>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
 
