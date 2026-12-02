@@ -18,8 +18,8 @@
  *
  * - **排序**：列头三态箭头 → `sort`/`order` 参数**下推服务端**，状态存 URL
  *   （`?sort=name&order=asc`），刷新与分享都保持；默认排序时把参数删干净。
- * - **分页**：条数、页码由 `useExternalResumes` 管（每页 20），超过一页才出现分页器；
- *   之前"一次取 100 条 + 不分页"在超过 100 份时会静默丢掉后面的。
+ * - **分页**：条数、页码由 `useExternalResumes` 管（默认 20 / 可选 10·20·50），分页器
+ *   **常驻**并显示「共 N 份」；之前"一次取 100 条 + 不分页"超过 100 份会静默丢掉后面的。
  * - **字数/排序刷新**：详情抽屉的写操作（编辑 / 恢复 / 重命名 / 收藏）通过
  *   `onChanged` + `refreshKey`（CONTRACT 第 1 节）把列表打脏，字数与排序位置跟着变。
  * - 文件名可点、左缘白带消失见 `ExternalResumeFileTable`。
@@ -42,7 +42,10 @@ import LoadingBlock from "../../components/common/LoadingBlock";
 import type { RowActionItem } from "../../components/common/RowActions";
 import ExternalResumeDetailDrawer from "../../features/resume/list/ExternalResumeDetailDrawer";
 import ExternalResumeUploadModal from "../../features/resume/list/ExternalResumeUploadModal";
-import { useExternalResumes } from "../../features/external-resume/useExternalResumes";
+import {
+  DEFAULT_PAGE_SIZE,
+  useExternalResumes,
+} from "../../features/external-resume/useExternalResumes";
 import type { ExternalResumeFilters } from "../../features/external-resume/useExternalResumes";
 import ExternalResumeFileTable, { parseExternalSort } from "./ExternalResumeFileTable";
 import type { ExternalSortState } from "./ExternalResumeFileTable";
@@ -101,6 +104,7 @@ export default function ExternalResumePanel({
     page,
     pageSize,
     setPage,
+    setPageSize,
     reload,
     uploading,
     upload,
@@ -113,10 +117,8 @@ export default function ExternalResumePanel({
   const { detail, openDetail, openJobLink, openDeepLinkedResume, clearDetailFocus, closeDetail } =
     useExternalResumeDetail();
   /**
-   * 详情抽屉里的写操作（编辑 / 恢复 / 重命名 / 收藏）都把列表打脏一次：
-   * `changeTick` 与列表里那条的 `file_id` 一起构成 `refreshKey`，抽屉据此重取历史版本，
-   * 列表据此重取字数与排序位置。两个信号都要——编辑后 `file_id` 变（本地列表还没刷新时
-   * 靠 tick 立刻触发），收藏/重命名只改名字与时间（`file_id` 不变，只能靠 tick）。
+   * 详情抽屉里的写操作（编辑 / 恢复 / 重命名 / 收藏）都把列表打脏一次：`changeTick` 与
+   * 那条的 `file_id` 合成 `refreshKey`（编辑后 `file_id` 变；收藏/重命名只变 tick）。
    */
   const [changeTick, setChangeTick] = useState(0);
   const handleChanged = useCallback(() => {
@@ -124,9 +126,8 @@ export default function ExternalResumePanel({
     void reload();
   }, [reload]);
   /**
-   * 深链 `?resume=<id>`（T31 续）：提醒 / 收藏页 / 求职进度都往这里跳，之前没人读这个
-   * 参数，点过去只落在列表上。命中就开详情并把参数消费掉；不存在的 id **不静默**，
-   * 给一条可关的提示（规则与取舍见 `useExternalResumeDeepLink.ts` 的文档串）。
+   * 深链 `?resume=<id>`（T31 续）：提醒 / 收藏页 / 求职进度都往这里跳。命中就开详情并把
+   * 参数消费掉；不存在的 id **不静默**（规则见 `useExternalResumeDeepLink.ts` 的文档串）。
    */
   const reportMissingResume = useCallback(() => {
     // 用 notification 而不是 message：这条要有说明文字、要能被用户主动关掉（duration 0），
@@ -232,11 +233,8 @@ export default function ExternalResumePanel({
   };
 
   /**
-   * 排序写回 URL。
-   *
-   * - 回到默认排序时**删掉**两个参数：URL 干净，且与"从没排过"完全等价（后端默认值就是
-   *   `created_at desc`）；
-   * - `replace: true`：排序不该进浏览器历史，否则连点几次列头后按返回要退好几层才离开列表。
+   * 排序写回 URL：回到默认排序时**删掉**两个参数（与"从没排过"等价，后端默认值就是
+   * `created_at desc`）；`replace: true` 让排序不进历史（否则按返回要退好几层）。
    */
   const handleSortChange = (next: ExternalSortState): void => {
     const params = new URLSearchParams(searchParams);
@@ -250,12 +248,20 @@ export default function ExternalResumePanel({
     setSearchParams(params, { replace: true });
   };
 
-  /** 页码写回 URL（#36，与排序同口径）：刷新 / 分享保持所在页；第 1 页删掉参数。 */
-  const handlePageChange = (next: number): void => {
-    setPage(next);
+  // 分页写回 URL（#36）：翻页写 `?page=`、切条数写 `?page_size=`，默认值删参数。切条数走
+  // `setPageSize`（它同时回第 1 页），与翻页分支分开——照抄翻页分支会多发一次请求。
+  const handlePagingChange = (nextPage: number, nextSize: number): void => {
     const params = new URLSearchParams(searchParams);
-    if (next <= 1) params.delete("page");
-    else params.set("page", String(next));
+    if (nextSize !== pageSize) {
+      setPageSize(nextSize);
+      params.delete("page");
+      if (nextSize === DEFAULT_PAGE_SIZE) params.delete("page_size");
+      else params.set("page_size", String(nextSize));
+    } else {
+      setPage(nextPage);
+      if (nextPage <= 1) params.delete("page");
+      else params.set("page", String(nextPage));
+    }
     setSearchParams(params, { replace: true });
   };
 
@@ -316,16 +322,13 @@ export default function ExternalResumePanel({
   );
 
   /**
-   * 独立页的标题行（`bare` 变体专用）：标题 + 标签 + 副标题，上传按钮挂在标题同一行的右端。
+   * 独立页的标题行（`bare` 变体专用）：标题 + 标签 + 副标题，上传按钮挂在同一行右端。
    *
-   * 为什么标题行放在面板里而不是宿主页（07-1）：按钮必须在**列表为空时消失**
-   * （只留 `EmptyState` 里那一颗，避免两颗同名按钮），而条数在 `useExternalResumes` 里，
-   * 宿主页拿不到。放在同一个组件里，这个判断就是 `items.length > 0` 一行。
-   * 宿主页（`ExternalResumesPage`）只保留页面级返回链接——「标题不进 `Card title`」的
-   * 版式约束（清单 §1.9）依然成立：这一行不在 `.ant-card-head` 里。
+   * 放在面板里而不是宿主页：按钮要在**列表为空时消失**（只留 `EmptyState` 那一颗），而
+   * 条数在 `useExternalResumes` 里。这一行不在 `.ant-card-head` 里，版式约束（§1.9）成立。
    *
-   * 对齐：按钮与标题同一行、`align="center"`（按钮 40px / 标题 28px，中心线差 0）。
-   * 改之前按钮在卡片里单独占一行，中心比标题低 85px，把列表推下去 77px。
+   * 对齐：`align="center"`（按钮 40px / 标题 28px，中心线差 0）；改之前按钮单独占一行，
+   * 中心比标题低 85px，把列表推下去 77px。
    */
   const bareHeader = (
     <div className="external-resume-header">
@@ -382,10 +385,8 @@ export default function ExternalResumePanel({
         navigate={navigate}
         sortState={effectiveSort}
         onSortChange={handleSortChange}
-        page={page}
-        pageSize={pageSize}
-        total={total}
-        onPageChange={handlePageChange}
+        // 分页四项合成一个对象透传：本文件贴着 500 行硬线，逐个展开会多三行。
+        paging={{ page, pageSize, total, onChange: handlePagingChange }}
         onOpenText={(item) => openDetail(item, "text")}
         onOpenOriginal={(item) => openDetail(item, "original")}
         onOpenCheck={(item) => openDetail(item, "check")}

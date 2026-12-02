@@ -8,7 +8,8 @@
  *    必然是一片空白）；
  * 2. **列头三态**：无序 → 升 → 降 → 回默认，方向序列必须与列的默认方向一致（时间列
  *    默认降序，否则第一次点击会被 antd 当成"取消排序"，用户看到的是"点了没反应"）；
- * 3. **分页**：只有超过一页才出现分页器，否则每几份简历就多一行控件。
+ * 3. **分页**：分页器常驻（与内部简历列表同口径），显示「共 N 份」与每页条数；
+ *    切条数与翻页都只上报一次，条数变化必须落在 `(1, 新条数)`。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -79,10 +80,7 @@ function table(overrides: Record<string, unknown> = {}) {
       navigate={noop}
       sortState={DEFAULT_EXTERNAL_SORT_STATE}
       onSortChange={noop}
-      page={1}
-      pageSize={20}
-      total={1}
-      onPageChange={noop}
+      paging={{ page: 1, pageSize: 20, total: 1, onChange: noop }}
       onOpenText={noop}
       onOpenOriginal={noop}
       onOpenCheck={noop}
@@ -226,21 +224,59 @@ describe("ExternalResumeFileTable · 列头三态（R9-3）", () => {
   });
 });
 
-describe("ExternalResumeFileTable · 分页（R9）", () => {
-  it("一页装得下就不出现分页器", () => {
-    const { container } = renderTable(table({ total: 20 }));
-    expect(container.querySelector(".ant-pagination")).toBeNull();
+describe("ExternalResumeFileTable · 分页（R9 / 与内部简历对齐）", () => {
+  /**
+   * 常驻：**9 条也出现分页器**并写明「共 9 份」。旧实现是 `total > pageSize` 才渲染，
+   * 几份简历时用户既看不到总数、也不知道列表是不是被截断过。
+   */
+  it("9 条数据也有分页器，并显示「共 9 份」", () => {
+    const { container } = renderTable(
+      table({ paging: { page: 1, pageSize: 20, total: 9, onChange: noop } }),
+    );
+
+    const pagination = container.querySelector(".external-resume-pagination");
+    expect(pagination).not.toBeNull();
+    expect(
+      within(pagination as HTMLElement).getByText(t("resumesPage.external.total", { count: 9 })),
+    ).toBeInTheDocument();
   });
 
-  it("超过一页才出现，翻页把页码回传给面板", () => {
-    const onPageChange = vi.fn();
-    const { container } = renderTable(table({ total: 120, onPageChange }));
+  /**
+   * 每页条数可选（10 / 20 / 50）：切条数**只上报一次**，第二个参数是新条数。
+   *
+   * 分页器不负责回第 1 页（它只会给出"当前页 + 新条数"），回第 1 页是面板按
+   * `nextSize !== pageSize` 分流后调 `setPageSize` 的事——面板用例里钉那条。
+   */
+  it("每页条数可选：切 10 只上报一次", async () => {
+    const onChange = vi.fn();
+    // 总数 9（不到 antd「超过 50 条才默认给条数选择器」的阈值）：这一段必须靠
+    // `showSizeChanger` 显式打开，去掉它这条会红。
+    const { container } = renderTable(
+      table({ paging: { page: 1, pageSize: 20, total: 9, onChange } }),
+    );
+
+    // 条数选择器是 `showSizeChanger` 才有的那一段（去掉它这条会红）。
+    const selector = container.querySelector(".ant-pagination-options .ant-select");
+    expect(selector).not.toBeNull();
+    fireEvent.mouseDown(selector as Element);
+    // 选项文案随语言变（「10 条/页」/「10 / page」），按值匹配。
+    fireEvent.click(await screen.findByRole("option", { name: /^10\b/ }));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0].slice(0, 2)).toEqual([1, 10]);
+  });
+
+  it("翻页把页码与当前条数一起回传给面板", () => {
+    const onChange = vi.fn();
+    const { container } = renderTable(
+      table({ paging: { page: 1, pageSize: 20, total: 120, onChange } }),
+    );
 
     expect(container.querySelector(".ant-pagination")).not.toBeNull();
     fireEvent.click(within(screen.getByTitle("2")).getByText("2"));
 
-    // antd 的 `onChange` 带两个参数（页码 + 每页条数），面板只关心第一个。
-    expect(onPageChange.mock.calls[0][0]).toBe(2);
+    // antd 的 `onChange` 带两个参数（页码 + 每页条数）；条数没变，面板按翻页处理。
+    expect(onChange.mock.calls[0]).toEqual([2, 20]);
   });
 });
 

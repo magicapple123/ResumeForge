@@ -9,10 +9,10 @@
  * 删除是软删（进回收站），所以这里只负责调 delete 接口；"撤销"由面板用
  * `restoreTrashItem` 提供——恢复是回收站的语义，不属于本 hook。
  *
- * **分页与排序（T09）都在服务端**：列表一次只取 `PAGE_SIZE` 条，排序下推 SQL。
- * 之前的 `PAGE_SIZE = 100` + `pagination={false}` 是"外部简历只有几份"的假设，一旦
- * 用户攒到 100 份以上，第 101 份起就永远看不见（也不会报错，只是"少了几份"）；
- * 而前端排序只能排到当页，翻页就露馅。页码/排序都进请求参数，翻页只换数据。
+ * **分页与排序（T09）都在服务端**：列表一次只取 `page_size` 条（默认 20，可选 10/20/50），
+ * 排序下推 SQL。之前的 `PAGE_SIZE = 100` + `pagination={false}` 是"外部简历只有几份"的
+ * 假设，一旦用户攒到 100 份以上，第 101 份起就永远看不见（也不会报错，只是"少了几份"）；
+ * 而前端排序只能排到当页，翻页就露馅。页码 / 条数 / 排序都进请求参数，翻页只换数据。
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -32,9 +32,12 @@ import { useApi } from "../../hooks/useApi";
  * 每页条数。
  *
  * 20 与简历中心内部列表、岗位广场同口径：外部简历是"用户手动上传的几份"，20 条一屏
- * 已经够看；超过 20 份时给分页器（而不是"一次取 100 条然后什么都看不到"）。
+ * 已经够看。分页器常驻、条数可选（10 / 20 / 50），与内部简历列表一致——`MAX_PAGE_SIZE`
+ * 是后端 `page_size` 的上限（100），URL 里超过它的值一律回落默认，不发给后端换 422。
  */
-export const PAGE_SIZE = 20;
+export const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE_SIZE = 100;
+export const PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 50];
 
 /** 默认排序：最近上传在前（与后端缺省值 `created_at desc` 一致）。 */
 export const DEFAULT_SORT_KEY: ExternalResumeSortKey = "created_at";
@@ -61,6 +64,15 @@ function pageSeedFromUrl(): number {
   return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
 }
 
+/** 每页条数种子：URL `?page_size=N`；非整数 / 小于 1 / 超过上限一律回落默认。 */
+function pageSizeSeedFromUrl(): number {
+  if (typeof window === "undefined") return DEFAULT_PAGE_SIZE;
+  const parsed = Number(new URLSearchParams(window.location.search).get("page_size"));
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_PAGE_SIZE
+    ? parsed
+    : DEFAULT_PAGE_SIZE;
+}
+
 export interface ExternalResumesApi {
   items: ExternalResumeItem[];
   total: number;
@@ -68,8 +80,11 @@ export interface ExternalResumesApi {
   error: string;
   /** 当前页（1 基）。删到当前页空了由调用方夹取，见面板的 `useEffect`。 */
   page: number;
+  /** 每页条数（用户可从 10 / 20 / 50 里选）；写进请求的 `page_size`。 */
   pageSize: number;
   setPage: (page: number) => void;
+  /** 改每页条数**同时回第 1 页**：停在"第 3 页 + 新条数"会让这页看起来是空的。 */
+  setPageSize: (pageSize: number) => void;
   reload: () => Promise<void>;
   /** 就地补丁某一行（不重取列表）：收藏这类"标记位"切换用，避免整表重载。 */
   patchItem: (id: number, patch: Partial<ExternalResumeItem>) => void;
@@ -87,6 +102,17 @@ export function useExternalResumes({
   order = DEFAULT_SORT_ORDER,
 }: ExternalResumeFilters = {}): ExternalResumesApi {
   const [page, setPage] = useState(pageSeedFromUrl);
+  const [pageSize, setPageSizeState] = useState(pageSizeSeedFromUrl);
+
+  /**
+   * 改每页条数必须**同时回第 1 页**：否则"第 3 页 + 新条数"会落到一页空集上。
+   * 非法值（非整数 / 越界）直接忽略，避免把 0 或 500 之类的值发给后端。
+   */
+  const setPageSize = useCallback((next: number) => {
+    if (!Number.isInteger(next) || next < 1 || next > MAX_PAGE_SIZE) return;
+    setPageSizeState(next);
+    setPage(1);
+  }, []);
 
   /**
    * 筛选或排序一变就回第一页。
@@ -105,11 +131,11 @@ export function useExternalResumes({
         keyword: keyword.trim() || undefined,
         job_id: jobId,
         page,
-        page_size: PAGE_SIZE,
+        page_size: pageSize,
         sort,
         order,
       }),
-    [keyword, jobId, page, sort, order],
+    [keyword, jobId, page, pageSize, sort, order],
   );
   const { reload, setData } = listing;
   const [uploading, setUploading] = useState(false);
@@ -127,9 +153,9 @@ export function useExternalResumes({
    */
   useEffect(() => {
     if (listing.loading || loaded > 0 || total === 0 || page === 1) return;
-    const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const lastPage = Math.max(1, Math.ceil(total / pageSize));
     if (page > lastPage) setPage(lastPage);
-  }, [listing.loading, loaded, total, page]);
+  }, [listing.loading, loaded, total, page, pageSize]);
 
   const upload = useCallback(
     async (file: File, options: ExternalResumeUploadOptions = {}) => {
@@ -197,8 +223,9 @@ export function useExternalResumes({
     loading: listing.loading,
     error: listing.error,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     setPage,
+    setPageSize,
     reload,
     patchItem,
     uploading,
