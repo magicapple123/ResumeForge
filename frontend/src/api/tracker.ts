@@ -84,6 +84,29 @@ export function patchTrackStatus(id: number, status: TrackStatus, statusDate = "
   });
 }
 
+/**
+ * 就地改「阶段说明 / 下一步 / 截止日期」（#13 快速编辑卡）。
+ *
+ * 请求体**只有这三个键**：整份 `PUT /tracker/{id}` 要求 job_id / resume_id / channel /
+ * link / applied_at 全量回传，改一句话就会把别人刚改的字段覆盖成前端手里的旧快照。
+ * 三个键都必填（后端 `extra="forbid"`）——漏传会被读成"清空"，所以这里不做可选字段。
+ */
+export interface TrackQuickFieldsPayload {
+  stage_note: string;
+  next_action: string;
+  next_action_date: string;
+}
+
+export function patchTrackQuickFields(
+  id: number,
+  payload: TrackQuickFieldsPayload,
+): Promise<Track> {
+  return request(`/tracker/${id}/quick-fields`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function deleteTrack(id: number): Promise<void> {
   return request(`/tracker/${id}`, { method: "DELETE" });
 }
