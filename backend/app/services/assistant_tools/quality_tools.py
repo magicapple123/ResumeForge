@@ -111,6 +111,39 @@ def _ref_failure_result(resolved: ResolvedResume, *, tool_label: str) -> ToolRes
     )
 
 
+def _external_resume_scope_enabled(db: Session, resolved: ResolvedResume) -> bool:
+    """「外部简历」范围是否开着（内部简历不受它影响，反之亦然）。"""
+    from .data_scope import get_enabled_scopes
+
+    if resolved.kind != "external":
+        return True
+    return "external_resumes" in get_enabled_scopes(db)
+
+
+def _scope_refusal_result(resolved: ResolvedResume, *, tool_label: str) -> ToolResult:
+    """被「数据范围」挡下时的结构化结果：**不含正文**，只有引用与原因。
+
+    与 ``_ref_failure_result`` 的区别只在原因来源（这不是"读不出"，是"用户不让读"），
+    所以模型该引导用户去设置里打开，而不是建议换一份简历。
+    """
+    from .data_scope import denied_detail
+
+    reason = denied_detail("external_resumes")
+    payload = {
+        "resume_ref": resolved.ref,
+        "kind": resolved.kind,
+        "available": False,
+        "reason": reason,
+        "reading": reason,
+        "disabled_scope": "external_resumes",
+    }
+    return ToolResult(
+        text=json.dumps(payload, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS],
+        summary=_clip(f"{tool_label}没做成：外部简历范围已被关闭", 120),
+        link=external_resume_deeplink(None),
+    )
+
+
 def _tool_run_resume_quality_check(db: Session, arguments: dict) -> ToolResult:
     """简历质量检测（本地规则五类，不调模型、不改正文）。
 
@@ -125,6 +158,11 @@ def _tool_run_resume_quality_check(db: Session, arguments: dict) -> ToolResult:
         resolved = resolve_resume_ref(db, ref_value, "document")
         if not resolved.ok:
             return _ref_failure_result(resolved, tool_label="质量检测")
+        # 助手「数据范围」：外部简历是独立范围。关掉它时这个工具仍然下发（它属于
+        # 「内部简历」），所以必须在**读到正文之前**按 kind 拦下——否则"关了外部简历"
+        # 只是界面上不加一个勾，模型仍能把上传的 PDF 全文读走。
+        if not _external_resume_scope_enabled(db, resolved):
+            return _scope_refusal_result(resolved, tool_label="质量检测")
         record = trash.get_live(db, ResumeRecord, resolved.id)
         if record is None:
             # 刚解析到就消失（并发删除）：按"不存在"如实说，不静默换成别的简历。

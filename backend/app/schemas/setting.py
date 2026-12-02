@@ -244,6 +244,60 @@ class AutoBackupIntervalSetting(BaseModel):
     interval_days: int = Field(default=7, ge=1, le=365)
 
 
+#: 助手「可读取的数据范围」的 9 个稳定键（#4）。**这里是不重复定义的那一份**：
+#: 请求模型用它做校验（拼错一个词 → 422），服务层 ``assistant_tools.data_scope`` 用
+#: ``get_args`` 从它派生 ``SCOPE_KEYS``。为什么定义在 schemas：``test_import_direction``
+#: 禁止 schemas 反过来依赖 services，而"哪些键合法"本身就是接口契约。
+#: 顺序 = 界面上 9 个开关的顺序（前端直接用后端返回的 ``scope_keys``）。
+AssistantDataScopeKey = Literal[
+    "jobs",
+    "applications",
+    "outreach",
+    "resumes",
+    "external_resumes",
+    "profile_claims",
+    "materials",
+    "knowledge",
+    "interview",
+]
+
+
+class AssistantDataScopeSetting(BaseModel):
+    """求职助手「可读取的数据范围」：9 个稳定键的**子集**（空数组 = 全关）。
+
+    这是**数据出网边界**（哪些数据可以进模型上下文），不是界面过滤——关掉某个范围后
+    界面照旧能看能改，只是助手读不到。请求只接受 :data:`AssistantDataScopeKey` 里的键：
+    拼错一个词会被 422 拒绝，而不是静默变成"没勾上"（后者用户以为关掉了、实际没关，
+    或以为开着、其实关着，两种都更糟）。
+    """
+
+    scopes: list[AssistantDataScopeKey] = Field(default_factory=list, max_length=9)
+
+    @field_validator("scopes")
+    @classmethod
+    def scopes_must_be_unique(
+        cls, value: list[AssistantDataScopeKey]
+    ) -> list[AssistantDataScopeKey]:
+        # 合法性由 Literal 保证；这里只去重（同一个键勾两次不该产生两条记录）。
+        return list(dict.fromkeys(value))
+
+
+class AssistantDataScopePresetOut(BaseModel):
+    """一个预设（键名 + 它包含的范围）。前端只用键名取文案，不自己复制一份集合。"""
+
+    key: str
+    scopes: list[str]
+
+
+class AssistantDataScopeOut(BaseModel):
+    """当前生效的数据范围 + 匹配到的预设（都不匹配 = ``custom``）。"""
+
+    scopes: list[str]
+    preset: str
+    scope_keys: list[str] = Field(default_factory=list)
+    presets: list[AssistantDataScopePresetOut] = Field(default_factory=list)
+
+
 class AssistantLimitSetting(BaseModel):
     """求职助手的两条运行上限：工具轮次上限与整链时间预算。
 
@@ -296,6 +350,7 @@ class NavigationVisibility(BaseModel):
     def hidden_must_be_unique_and_safe(cls, value: list[str]) -> list[str]:
         cleaned = [str(item).strip() for item in value if str(item).strip()]
         return list(dict.fromkeys(cleaned))
+
 
 class AgentTaskEventsSetting(BaseModel):
     """提醒到期自动生成任务卡开关（默认关；只建卡、不执行任何写操作）。"""

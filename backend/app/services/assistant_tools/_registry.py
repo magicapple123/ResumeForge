@@ -15,6 +15,7 @@ import logging
 from sqlalchemy.orm import Session
 
 from ..assistant.assistant_sources import SourceNumberer
+from . import policy as tool_policy
 from . import rewrite_policy
 from ._tools_specs_core import CORE_TOOLS
 from ._tools_specs_data import DATA_TOOLS
@@ -96,7 +97,9 @@ def tool_definitions(
         )
     definitions = []
     for tool in _TOOLS:
-        if not tool_visible(tool, web_search=ctx.web_search, relaxed=ctx.relaxed):
+        if not tool_visible(
+            tool, web_search=ctx.web_search, relaxed=ctx.relaxed, scopes=ctx.scopes
+        ):
             continue
         description = (
             web_search_description(ctx.fetch_pages, ctx.max_results)
@@ -159,7 +162,11 @@ def _ensure_allowed(
     """
     if ctx is not None:
         if not is_allowed(ctx, name):
-            return _refuse(name, "未在本次请求的授权清单里")
+            # 先看是不是"数据范围关了"：这是用户能自己改回来的一种拒绝，模型该如实
+            # 说明而不是换工具再试。
+            return _refuse(
+                name, tool_policy.scope_refusal_reason(ctx, name) or "未在本次请求的授权清单里"
+            )
         tool = get_tool(name)
         if tool is not None and tool.writes and not ctx.writable:
             return _refuse(name, "写入操作未获用户确认")

@@ -37,6 +37,7 @@ from app.services.assistant_permission import (
     get_assistant_permission,
     get_assistant_relaxed_mode,
 )
+from app.services.assistant_tools.data_scope import get_enabled_scopes
 from app.services.batch_operation import read_batch_operation_config
 from app.services.llm_settings import get_dataset_llm_config
 from app.services.notification_settings import read_notification_settings
@@ -96,6 +97,8 @@ _READERS: dict[str, Callable[[Session], Any]] = {
     "assistant_tool_result_max_chars": get_tool_result_max_chars,
     "assistant_memory_auto_extract": auto_extract_enabled,
     "assistant_memory_inject": memory_injection_enabled,
+    # #4 数据范围：读口是范围集合，注册表出厂值按排序后的 9 个键比对（顺序无意义）。
+    "assistant_data_scopes": lambda db: sorted(get_enabled_scopes(db)),
     "agent_task_events_enabled": settings_service.get_agent_task_events_enabled,
     "notify_reminder_due": settings_service.get_notify_reminder_due,
     "notify_task_waiting": lambda db: read_notification_settings(db).task_waiting,

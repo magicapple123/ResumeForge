@@ -12,8 +12,21 @@ from .browser.session_cookie_keepalive import (
 )
 from .settings_default_types import SettingDefault
 
-REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (
-    # —— 卡：AI 模型（scope=model）——
+
+def _all_scope_keys() -> list[str]:
+    """助手 9 个数据范围的键（**延迟到取值时**再导入）。
+
+    为什么不在模块顶层 import：``assistant_tools`` 包在导入期会一路拉起
+    ``settings_service``，而本文件正是 ``settings_service`` 的依赖——顶层导入会成环
+    （ImportError: partially initialized module）。``SettingDefault.default`` 支持无参
+    可调用，延迟求值即可，语义不变。
+    """
+    from .assistant_tools.data_scope import SCOPE_KEYS
+
+    return sorted(SCOPE_KEYS)
+
+
+REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（scope=model）——
     SettingDefault(
         key="llm_config",
         scope="model",
@@ -115,6 +128,16 @@ REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (
         scope="assistant",
         default=True,
         note="记忆注入总开关（T23）：默认开，升级不改变既有行为",
+    ),
+    # 助手「可读取的数据范围」（#4）：缺键 = 全部开启（升级后行为逐项不变），空数组 =
+    # 全关。默认值写成排序后的 9 个键，与 `data_scope.get_enabled_scopes` 的空库读回值
+    # 逐项相等（守卫见 tests/test_settings_defaults.py 的 _READERS 与
+    # tests/test_assistant_data_scope.py）。
+    SettingDefault(
+        key="assistant_data_scopes",
+        scope="assistant",
+        default=_all_scope_keys,
+        note="9 个范围全开；关掉的范围不再进入模型上下文（数据出网边界）",
     ),
     SettingDefault(
         key="agent_task_events_enabled",

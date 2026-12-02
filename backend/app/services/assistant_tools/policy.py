@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass
 
 from ...runtime import dataset_scope
+from . import data_scope
 from ._types import Tool
 
 
@@ -28,7 +29,8 @@ class ToolExecutionContext:
     """一次工具执行的权限快照（请求级开关 + 数据集身份）。
 
     ``web_search`` 来自请求体的联网开关（每次请求由前端显式带上）；
-    ``relaxed`` / ``fetch_pages`` / ``max_results`` 是全局设置，每轮工具循环重读；
+    ``relaxed`` / ``fetch_pages`` / ``max_results`` / ``scopes`` 是全局设置，每轮工具
+    循环重读；
     ``writable`` 是用户对**本次请求**显式同意写入的唯一通道（请求级
     ``allow_write``，默认 False）——模型文本声称"用户已确认"不会改变它；
     ``dataset_id`` / ``dataset_generation`` 来自 dataset_scope：切换数据集后
@@ -45,6 +47,10 @@ class ToolExecutionContext:
     # 工具描述里不写具体条数。
     max_results: int = 0
     request_id: str = ""
+    # 助手「数据范围」（9 个范围门禁）：``None`` = 不做范围过滤（受信调用方 / 测试，
+    # 与"全部开启"等价但**与缺键不同**——缺键由 ``data_scope.get_enabled_scopes``
+    # 读出全部 9 个再显式传进来）。执行层与下发层共用这一份快照。
+    scopes: frozenset[str] | None = None
 
 
 class ToolNotAuthorizedError(Exception):
@@ -93,11 +99,14 @@ def build_context(
     relaxed: bool = False,
     writable: bool = False,
     request_id: str = "",
+    scopes: frozenset[str] | None = None,
 ) -> ToolExecutionContext:
     """构建当前轮次的执行上下文。
 
-    每轮工具循环调用一次：``relaxed``/``fetch_pages``/``max_results`` 由调用方重读
-    设置后传入，数据集身份在这里快照。**不要**把一条流的全部轮次共用同一份上下文。
+    每轮工具循环调用一次：``relaxed``/``fetch_pages``/``max_results``/``scopes`` 由
+    调用方重读设置后传入，数据集身份在这里快照。**不要**把一条流的全部轮次共用同一份
+    上下文。``scopes`` 不传 = 不做范围过滤（受信调用方与既有测试）；模型路径必须传
+    ``data_scope.get_enabled_scopes(db)`` 的结果。
     """
     return ToolExecutionContext(
         dataset_id=dataset_scope.current_dataset_id(),
@@ -108,16 +117,30 @@ def build_context(
         writable=writable,
         max_results=max_results,
         request_id=request_id,
+        scopes=scopes,
     )
 
 
-def tool_visible(tool: Tool, *, web_search: bool, relaxed: bool) -> bool:
+def tool_visible(
+    tool: Tool,
+    *,
+    web_search: bool,
+    relaxed: bool,
+    scopes: frozenset[str] | None = None,
+) -> bool:
     """单条工具的可见性判断（``allowed_tools`` 的唯一实现）。
 
     语义与历史行为一致：关联网搜索不下发联网工具、关放宽模式不下发敏感读取
     工具——只是判断逻辑从 ``_registry`` 搬到这里，让下发与执行共用。
+
+    新增第三道：**助手数据范围**（``data_scope``）。``scopes is None`` 表示不做范围
+    过滤（受信调用方缺省）；否则工具所属范围不在集合内就不下发。归属表是集中的
+    ``data_scope.TOOL_SCOPE``——**不在 92 处工具声明里各写一遍**，否则漏一处就是一个
+    静默的越权出口。
     """
     if tool.requires_web_search and not web_search:
+        return False
+    if scopes is not None and not data_scope.is_tool_in_scope(tool.name, scopes):
         return False
     return not (tool.requires_relaxed and not relaxed)
 
@@ -129,7 +152,9 @@ def allowed_tools(ctx: ToolExecutionContext) -> list[str]:
     return [
         tool.name
         for tool in _TOOLS
-        if tool_visible(tool, web_search=ctx.web_search, relaxed=ctx.relaxed)
+        if tool_visible(
+            tool, web_search=ctx.web_search, relaxed=ctx.relaxed, scopes=ctx.scopes
+        )
     ]
 
 
@@ -139,8 +164,24 @@ def is_allowed(ctx: ToolExecutionContext, name: str) -> bool:
 
     for tool in _TOOLS:
         if tool.name == name:
-            return tool_visible(tool, web_search=ctx.web_search, relaxed=ctx.relaxed)
+            return tool_visible(
+                tool, web_search=ctx.web_search, relaxed=ctx.relaxed, scopes=ctx.scopes
+            )
     return False
+
+
+def scope_refusal_reason(ctx: ToolExecutionContext, name: str) -> str | None:
+    """被「数据范围」挡下时给模型的具体原因（否则返回 ``None``）。
+
+    执行层拒绝必须说清是"范围关了"而不是泛泛的"未授权"：模型据此改口向用户解释，
+    而不是换一个工具反复试。
+    """
+    if ctx.scopes is None:
+        return None
+    scope = data_scope.tool_scope(name)
+    if scope is None or scope in ctx.scopes:
+        return None
+    return f"数据范围「{data_scope.SCOPE_LABELS.get(scope, scope)}」已被用户关闭"
 
 
 # 「写类工具」的按需下发：写入意图的动词很少在闲聊里出现——把 20+ 个写工具的定义

@@ -31,7 +31,13 @@ from ..profile.profile_service import (
     project_legacy_profile_from_consumed,
 )
 from ..resume.resume_inline_style import strip_style_markers
-from ..resume_ref import CODE_INVALID_REF, CODE_NOT_FOUND, ResolvedResume, resolve_resume_ref
+from ..resume_ref import (
+    CODE_INVALID_REF,
+    CODE_NOT_FOUND,
+    ResolvedResume,
+    parse_resume_ref,
+    resolve_resume_ref,
+)
 from .assistant_error_detail import AssistantInputError
 
 MAX_JOB_CONTEXT_CHARS = 16_000
@@ -154,6 +160,13 @@ def load_local_context(
     relaxed: bool = False,
     context_window: int | None = None,
 ) -> tuple[list[str], dict[str, Any]]:
+    # 助手「数据范围」：被关范围里的对象**不能被本地上下文带进模型**。这里不是
+    # "悄悄跳过"——用户明明在界面上选了它，静默忽略会让他以为助手看见了。所以
+    # 显式抛结构化错误（409 + 固定文案，正文不含任何用户数据）。
+    # 函数级导入：``assistant_tools`` 包在导入期会拉起本模块所在的 ``assistant`` 包。
+    from ..assistant_tools.data_scope import denied_detail, get_enabled_scopes
+
+    scopes = get_enabled_scopes(db)
     blocks: list[str] = []
     metadata: dict[str, Any] = {
         "job_id": payload.job_id,
@@ -181,6 +194,8 @@ def load_local_context(
         for job_id in dict.fromkeys([*(payload.job_ids or []), payload.job_id])
         if job_id is not None
     ]
+    if job_ids and "jobs" not in scopes:
+        raise AssistantInputError(409, denied_detail("jobs"))
     job_titles: list[str] = []
     job_item_budget = (
         min(MAX_JOB_CONTEXT_CHARS, job_budget // len(job_ids)) if job_ids else 0
@@ -238,6 +253,8 @@ def load_local_context(
     )
     if payload.resume_id is not None and not resume_ref_values:
         # 旧通道：只发单表 id 的客户端 / 旧会话重放走这里（行为与 T29 之前逐字相同）。
+        if "resumes" not in scopes:
+            raise AssistantInputError(409, denied_detail("resumes"))
         resume = db.get(ResumeRecord, payload.resume_id)
         if resume is None:
             raise AssistantInputError(404, RESUME_REF_MISSING_DETAIL)
@@ -246,6 +263,14 @@ def load_local_context(
         take(resume_context(resume, max_chars=resume_item_budget))
     for index, resume_ref_value in enumerate(resume_ref_values, start=1):
         # T29：复合引用**优先**于 resume_id（旧客户端只发 resume_id，两条路各走各的）。
+        # 范围门禁放在解析**之前**，按引用前缀判 kind：内部简历与外部简历是两个独立
+        # 范围，关掉外部简历不该连内部简历一起停用（反之亦然）。先判范围再查记录，
+        # "引用了被关范围里已被删除的记录"也能得到"范围已关闭"这个可操作的原因。
+        parsed_kind = parse_resume_ref(resume_ref_value)
+        if parsed_kind is not None:
+            scope_key = "external_resumes" if parsed_kind[0] == "external" else "resumes"
+            if scope_key not in scopes:
+                raise AssistantInputError(409, denied_detail(scope_key))
         resolved = resolve_resume_ref(db, resume_ref_value, "text")
         # 「写错」与「记录没了」是客户端错误（用户在界面上指了一个不存在的东西）；
         # 「记录在但读不出正文」不是——那一段要交给模型如实转述（见 resume_ref_context）。
@@ -283,11 +308,14 @@ def load_local_context(
         metadata["resume_refs"] = resume_ref_snapshot
     # 个人资料是助手的默认本地上下文，不再由前端开关控制。这样用户直接问“按我的资料…”
     # 时不会因为忘记勾选而得到一份脱离真实资料的回答。放宽模式时携带身份字段（见 profile_context）。
-    take(
-        profile_context(
-            db, relaxed=relaxed, max_chars=min(MAX_PROFILE_CONTEXT_CHARS, max(remaining, 0))
+    # 数据范围关掉「个人资料与事实台账」时这块**不再注入**：它同样是把用户资料发给模型，
+    # 与工具门禁是同一条边界；系统提示里已写明该范围被关闭（见 data_scope.scope_notice_block）。
+    if "profile_claims" in scopes:
+        take(
+            profile_context(
+                db, relaxed=relaxed, max_chars=min(MAX_PROFILE_CONTEXT_CHARS, max(remaining, 0))
+            )
         )
-    )
     return blocks, metadata
 
 
