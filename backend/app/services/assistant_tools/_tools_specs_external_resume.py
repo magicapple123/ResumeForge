@@ -173,21 +173,22 @@ EXTERNAL_RESUME_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="list_external_resumes",
         description=(
-            "列出用户**上传的外部简历**（PDF/DOCX 原件 + 上传时本地提取的正文），可按名称/正文搜索。"
-            "返回 id、名称、字数、有无文字层、关联岗位、是否收藏、更新时间。"
-            "用户说“我的外部简历 / 我上传的简历”时先调它拿 id，再用 get_external_resume 读正文；"
-            "不要凭记忆或凭字数推断内容。"
+            # 描述只写模型做决定所需的最小集：这两条是新工具，描述每多一句就挤占每轮
+            # 固定成本（见 test_worst_case_prompt_estimate_stays_bounded 的工具 schema 闸门）。
+            "列出用户上传的外部简历（PDF/DOCX + 提取正文），可按名称/正文搜。"
+            "返回 id、名称、字数、文字层、关联岗位、收藏、更新时间。"
+            "说“我的外部简历”先拿 id，再调 get_external_resume 读正文；别凭记忆/字数猜。"
         ),
         parameters={
             "type": "object",
             "properties": {
                 "limit": {
                     "type": "integer",
-                    "description": "可选，最多返回多少份（默认 20，上限 50）",
+                    "description": "可选，最多几份（默认 20，≤50）",
                 },
                 "keyword": {
                     "type": "string",
-                    "description": "可选，按名称或正文过滤（与外部简历列表页同一套搜索口径）",
+                    "description": "可选，按名称/正文过滤（同列表页口径）",
                 },
             },
             "required": [],
@@ -199,16 +200,16 @@ EXTERNAL_RESUME_TOOLS: tuple[Tool, ...] = (
     Tool(
         name="get_external_resume",
         description=(
-            "读一份外部简历的**当前版本正文**（上传时提取的文字，扫描件会标注“无文字层”），"
-            "同时返回名称、关联岗位、版本数与收藏/备注。id 必须来自 list_external_resumes 或用户显式引用。"
-            "外部简历对助手**只读**：不要试图改写它，要改只给逐段建议。"
+            "读外部简历当前版本正文（上传时提取，扫描件标“无文字层”），"
+            "并回名称/岗位/版本数/收藏备注。id 来自 list_external_resumes 或用户引用；"
+            "对助手只读，不改写，只给逐段建议。"
         ),
         parameters={
             "type": "object",
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "外部简历 id（list_external_resumes 返回的那个 id，不是内部简历 id）",
+                    "description": "外部简历 id（来自 list_external_resumes，非内部）",
                 }
             },
             "required": ["id"],

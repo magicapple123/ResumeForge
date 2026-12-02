@@ -33,7 +33,10 @@ async def finish_success(run: StreamRun) -> AsyncGenerator[str, None]:
     # `assistant_stream_run` 的来源分支），刷新后来源面板会挂在提问一侧。这里在同一条
     # 助手消息上再写一份，与 `source_map` 同处落库；用户那条**保留**，作为断流 /
     # 搜索失败时前端兜底读取的副本（那时助手消息可能还没写到这里）。
-    run.assistant_context["sources"] = list(run.metadata.get("sources") or [])
+    # `StreamRun` 生产路径总有 metadata；收尾边界单测用最小 SimpleNamespace 假 run，
+    # 没有这个字段——用 getattr 兜底取空，有 metadata 时行为完全不变。
+    metadata = getattr(run, "metadata", None) or {}
+    run.assistant_context["sources"] = list(metadata.get("sources") or [])
     await run_sync(
         update_message_context,
         run.assistant_message_id,
