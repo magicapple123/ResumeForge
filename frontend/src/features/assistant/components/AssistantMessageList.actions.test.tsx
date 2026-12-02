@@ -181,6 +181,24 @@ describe("message list actions (F37)", () => {
     );
   });
 
+  it("keeps delete disabled while generating（#12：后端同样 409）", async () => {
+    renderList({ sending: true });
+    const menu = await openMenu(2);
+    expect(menuItem(menu, "assistantUi.messageActions.delete")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("确认框说清是移入回收站、可恢复，而不是永久删除（#12）", async () => {
+    renderList();
+    const menu = await openMenu(2);
+    fireEvent.click(menuItem(menu, "assistantUi.messageActions.delete"));
+    expect(
+      await screen.findByText(t("assistantUi.messageList.confirm.deleteNote")),
+    ).toBeInTheDocument();
+  });
+
   it("does not offer save/regenerate on user messages", async () => {
     renderList();
     const menu = await openMenu(2);

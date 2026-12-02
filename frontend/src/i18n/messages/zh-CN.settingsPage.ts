@@ -49,6 +49,7 @@ const settingsPage = {
   "settings.assistant.group.hint": "只影响助手与网申行为，不改模型配置",
   "settings.memorySkills.intro":
     "助手记住哪些求职事实、什么时候主动建任务卡，以及它能读哪些技能。记忆与技能都跟着当前数据集走。",
+  "settings.memorySkills.sourceMessageDeleted": "来源消息已删除",
   "settings.voice.intro":
     "语音转写服务、实时通话的音色与节奏，以及面试时的镜头。这些参数存在本机，不随数据集切换。",
   "settings.appearance.intro":

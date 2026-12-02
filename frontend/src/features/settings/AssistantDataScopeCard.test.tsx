@@ -9,7 +9,7 @@ const apiMocks = vi.hoisted(() => ({
   saveAssistantDataScope: vi.fn(),
 }));
 
-vi.mock("../../api/settingsDataScope", () => apiMocks);
+vi.mock("../../api/settingsAssistantScope", () => apiMocks);
 
 import AssistantDataScopeCard from "./AssistantDataScopeCard";
 import { t } from "../../i18n";

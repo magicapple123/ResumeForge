@@ -14,8 +14,16 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import (
+    Mapped,
+    ORMExecuteState,
+    Session,
+    mapped_column,
+    relationship,
+    with_loader_criteria,
+)
 
 from ..database import Base
 from .profile import utcnow
@@ -93,10 +101,25 @@ class ChatMessage(Base):
         String(16), default="normal", nullable=False, server_default="normal"
     )
     proposal_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # 软删除时间戳（#12）：NULL = 没删。删除消息不再是物理删除，而是移入回收站；
+    # 读取侧由本模块末尾的 ``do_orm_execute`` 监听统一追加 ``deleted_at IS NULL``，
+    # 回收站/写入收尾用 ``execution_options(include_deleted_chat_messages=True)`` 显式绕过。
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
 
     conversation: Mapped[ChatConversation] = relationship(back_populates="messages")
 
     __table_args__ = (Index("uq_chat_message_proposal_kind", "proposal_id", "kind", unique=True),)
+
+    @property
+    def trash_subtitle(self) -> str:
+        """回收站行上的副标题：所属会话标题。
+
+        回收站注册表按 ``subtitle_field`` 取纯属性，而"会话标题"在关联行上；把这次
+        关联读取收成模型属性，比在回收站里为一种类型开特例更省事（惰性加载，读的会话
+        与消息在同一会话内，不会触发额外事务）。
+        """
+        conversation = self.conversation
+        return str(conversation.title or "") if conversation is not None else ""
 
 
 class AssistantSkill(Base):
@@ -236,3 +259,36 @@ class AssistantWriteProposal(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     executed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     batch_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+# ===== 软删除消息的统一读取口径（#12）=====
+
+#: ``execution_options`` 里显式绕过软删除过滤的开关（回收站读、写入收尾读原行）。
+INCLUDE_DELETED_CHAT_MESSAGES = "include_deleted_chat_messages"
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _exclude_deleted_chat_messages(state: ORMExecuteState) -> None:
+    """所有 ORM SELECT 自动排除软删消息（``chat_message.deleted_at IS NOT NULL``）。
+
+    为什么挂在会话事件上而不是逐处加 where：消息有十几条读取路径（历史快照、会话详情、
+    计数、首条预览、导出、工具回读、记忆抽取、标题判定……），漏一处就是"删了还能读到"。
+    在这里加一次 ``with_loader_criteria`` 覆盖全部实体查询（含关系懒加载），语义只有一份。
+
+    两个刻意的例外：
+    - 写入收尾（``finish_assistant_message`` 等）用 ``Session.get`` 取原行——``get``
+      走身份映射/主键直查，不经过查询过滤；它们自己判 ``deleted_at`` 后跳过；
+    - 回收站用 ``execution_options(include_deleted_chat_messages=True)`` 显式放行。
+
+    **不覆盖列级查询**（如 ``query(ChatMessage.id)`` / ``func.count``）：这类语句没有
+    选中实体，loader criteria 无从附着。少数几处聚合/标量查询在调用点自己补
+    ``ChatMessage.deleted_at.is_(None)``，见 ``_message_counts`` 等处的注释。
+    """
+    if not state.is_select:
+        return
+    if state.execution_options.get(INCLUDE_DELETED_CHAT_MESSAGES, False):
+        return
+    state.statement = state.statement.options(
+        with_loader_criteria(ChatMessage, ChatMessage.deleted_at.is_(None))
+    )
+

@@ -214,6 +214,7 @@ export default function AssistantMessageList({
                 selected={selectedIds.has(item.id)}
                 showRegenerate={item.id === lastAssistantId}
                 regenerateDisabled={sending}
+                deleteDisabled={sending}
                 onQuote={onQuote}
                 onDeleteMessage={onDeleteMessage}
                 onEditMessage={onEditMessage}

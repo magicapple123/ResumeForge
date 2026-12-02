@@ -6,7 +6,6 @@
 长在接口层。``api/assistant_conversations.py`` 现在是再导出壳，既有取用点行为不变。
 """
 
-import logging
 from datetime import datetime
 from pathlib import Path
 from typing import get_args
@@ -16,8 +15,6 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ...models.assistant import ChatConversation, ChatMessage
-from ...models.profile import utcnow
-from ...runtime.log_fields import safe_log_text
 from ...schemas.assistant import (
     ChatConversationBrief,
     ChatConversationCreate,
@@ -43,7 +40,6 @@ from .assistant_skills import (
     validate_conversation_skill_ids,
 )
 
-logger = logging.getLogger(__name__)
 DEFAULT_TITLE = "新对话"
 WELCOME_TITLE = "开始使用求职助手"
 # 「重新生成」把旧回答标记成 superseded（#13A）：DB 保留，但列表/历史/计数都当它
@@ -444,33 +440,14 @@ def delete_messages(
     message_ids: list[int],
     surface: ConversationSurface = "page",
 ) -> int:
-    """删除会话里的若干条消息，返回实际删除的条数。
+    """移入回收站（实现迁到 ``assistant_message_delete``，这里只为调用方保持导出名）。
 
-    引用关系要显式解除：`quoted_message_id` 没有外键（SQLite 不支持给已有表加外键列），
-    所以这里先把指向被删消息的引用置空——否则界面上会出现指向不存在消息的引用块。
-    引用消息的 `context.quoted` 快照保留，正文里的引用内容仍然可读。
+    删除语义（软删除 / 生成中 409 / 清理摘要与记忆来源）都在那个模块里，本模块不再
+    复制一份，避免两处规则漂移。
     """
-    conversation = conversation_or_404(db, conversation_id, surface)
-    rows = (
-        db.query(ChatMessage)
-        .filter(
-            ChatMessage.conversation_id == conversation_id,
-            ChatMessage.id.in_(message_ids),
-        )
-        .all()
-    )
-    if not rows:
-        return 0
-    ids = [row.id for row in rows]
-    db.query(ChatMessage).filter(ChatMessage.quoted_message_id.in_(ids)).update(
-        {ChatMessage.quoted_message_id: None}, synchronize_session=False
-    )
-    for row in rows:
-        db.delete(row)
-    conversation.updated_at = utcnow()
-    db.commit()
-    logger.info("已删除消息 conversation_id=%s count=%s", safe_log_text(conversation_id), len(rows))
-    return len(rows)
+    from .assistant_message_delete import delete_messages as _delete_messages
+
+    return _delete_messages(db, conversation_id, message_ids, surface)
 
 
 __all__ = [

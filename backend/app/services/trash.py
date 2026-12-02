@@ -64,6 +64,11 @@ MAX_TRASH_ITEMS = 500
 # 绑定具体模型（以后同类表只要也有 state='active' 这一约定就自动适用）。
 _ACTIVE_STATE = "active"
 
+# 回收站读的永远是**已软删的行**，而 ORM 会话默认给所有查询追加
+# ``deleted_at IS NULL``（见 ``models/assistant.py`` 的 do_orm_execute 监听）。
+# 这里逐个显式放行，否则回收站里"查已删"会拿到空集。
+_INCLUDE_DELETED = {"include_deleted_chat_messages": True}
+
 
 def spec_or_none(key: str) -> TrashSpec | None:
     return TRASH_SPEC_BY_KEY.get((key or "").strip())
@@ -146,7 +151,9 @@ def counts(db: Session) -> dict[str, int]:
     ]
     totals = {spec.key: 0 for spec in TRASH_SPECS}
     if parts:
-        for type_key, total in db.execute(union_all(*parts)).all():
+        for type_key, total in db.execute(
+            union_all(*parts).execution_options(**_INCLUDE_DELETED)
+        ).all():
             totals[str(type_key)] = int(total)
     return totals
 
@@ -165,6 +172,7 @@ def list_trashed(
     for one in specs:
         rows = (
             db.query(one.model)
+            .execution_options(**_INCLUDE_DELETED)
             .filter(trash_only(one.model))
             .order_by(one.model.deleted_at.desc())
             .limit(max(1, limit))
@@ -259,7 +267,7 @@ def restore(db: Session, key: str, item_id: int) -> bool:
     spec = spec_or_none(key)
     if spec is None:
         return False
-    item = db.get(spec.model, item_id)
+    item = db.get(spec.model, item_id, execution_options=_INCLUDE_DELETED)
     if item is None or not is_deleted(item):
         return False
     conflict = _restore_conflict_detail(db, spec, item)
@@ -289,7 +297,7 @@ def restore_many(db: Session, items: list[dict[str, Any]]) -> dict[str, Any]:
         ok = False
         spec = spec_or_none(key)
         if spec is not None and isinstance(item_id, int):
-            candidate = db.get(spec.model, item_id)
+            candidate = db.get(spec.model, item_id, execution_options=_INCLUDE_DELETED)
             if candidate is not None and is_deleted(candidate):
                 conflict = _restore_conflict_detail(db, spec, candidate)
                 if conflict is not None:
@@ -318,7 +326,7 @@ def purge(db: Session, key: str, item_id: int) -> bool:
     spec = spec_or_none(key)
     if spec is None:
         return False
-    item = db.get(spec.model, item_id)
+    item = db.get(spec.model, item_id, execution_options=_INCLUDE_DELETED)
     if item is None or not is_deleted(item):
         return False
     # 同事务内先解除快照引用，再删行：不留下"指向已删简历"的悬空快照。
@@ -339,7 +347,7 @@ def purge_many(db: Session, items: list[dict[str, Any]]) -> dict[str, Any]:
         ok = False
         spec = spec_or_none(key)
         if spec is not None and isinstance(item_id, int):
-            candidate = db.get(spec.model, item_id)
+            candidate = db.get(spec.model, item_id, execution_options=_INCLUDE_DELETED)
             if candidate is not None and is_deleted(candidate):
                 release_snapshot_references(db, key, [int(candidate.id)])
                 db.delete(candidate)
@@ -357,7 +365,12 @@ def empty(db: Session, *, key: str = "") -> int:
     specs = (spec,) if spec else TRASH_SPECS
     removed = 0
     for one in specs:
-        rows = db.query(one.model).filter(trash_only(one.model)).all()
+        rows = (
+            db.query(one.model)
+            .execution_options(**_INCLUDE_DELETED)
+            .filter(trash_only(one.model))
+            .all()
+        )
         release_snapshot_references(db, one.key, [int(row.id) for row in rows])
         for row in rows:
             db.delete(row)

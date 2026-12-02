@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""回收站注册表：二十四类软删内容的描述、展示名与顺序（services/trash.py 的静态一半）。
+"""回收站注册表：二十五类软删内容的描述、展示名与顺序（services/trash.py 的静态一半）。
 
 **为什么单独成模块**：trash.py 已贴 500 行硬闸门，而注册表是**纯数据 + 两个展示辅助
 函数**——与软删/恢复/彻底删除的行为无关。拆出去后 trash.py 只需保留行为；注册表本身
@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..models.apply import ApplyTaskItem
-from ..models.assistant import ChatConversation
+from ..models.assistant import ChatConversation, ChatMessage
 from ..models.claim import ClaimRecord
 from ..models.external_resume import ExternalResume
 from ..models.glossary import ResumeGlossaryTerm
@@ -81,6 +81,18 @@ def _referral_title(item: Any) -> str:
     return " · ".join(part for part in parts if part) or "（无标题）"
 
 
+#: 助手消息没有标题列：取正文前 40 字（压掉换行），纯附件消息退回角色名。
+_CHAT_MESSAGE_ROLE_LABELS: dict[str, str] = {"user": "我", "assistant": "求职助手"}
+
+
+def _chat_message_title(item: Any) -> str:
+    text = " ".join(str(getattr(item, "content", "") or "").split())
+    if text:
+        return text[:40]
+    role = str(getattr(item, "role", "") or "")
+    return _CHAT_MESSAGE_ROLE_LABELS.get(role, role or "消息")
+
+
 # 顺序即回收站的展示顺序（越靠前越常用）。
 # 前六类来自迁移 0016，中四类来自迁移 0018，后三类来自迁移 0019，再两类来自迁移 0027
 # （``apply_record`` / ``web_form_record``），最后是 0050 的 ``candidate_job`` 与
@@ -101,6 +113,16 @@ TRASH_SPECS: tuple[TrashSpec, ...] = (
     TrashSpec("job_preference", "求职偏好", JobPreference, "kind"),
     TrashSpec("material", "资料箱材料", Material, "title", "category"),
     TrashSpec("conversation", "助手会话", ChatConversation, "title"),
+    # 0038（#12）：单条助手消息也进回收站。紧挨会话：用户找它时想的是同一件事
+    # （"刚才那段对话里删掉的那句去哪了"），副标题给会话标题便于定位。
+    TrashSpec(
+        "chat_message",
+        "助手消息",
+        ChatMessage,
+        "content",
+        "trash_subtitle",
+        title_builder=_chat_message_title,
+    ),
     TrashSpec("interview_experience", "面经", InterviewExperience, "title", "company"),
     TrashSpec(
         "referral", "内推", Referral, "referrer_name", "company", title_builder=_referral_title
@@ -152,6 +174,7 @@ TRASH_LABELS_EN: dict[str, str] = {
     "job_preference": "Job preferences",
     "material": "Material library",
     "conversation": "Assistant chats",
+    "chat_message": "Assistant messages",
     "interview_experience": "Interview notes",
     "referral": "Referrals",
     "reminder": "Reminders",
