@@ -363,22 +363,13 @@ function loadMain(options = {}) {
       return false;
     },
     runManualUpdateCheck() {},
-    // Deterministic stand-in for the real installerWaitCommand(): the pure
-    // function itself is unit-tested against the real module in
-    // test-updater.js; here we only need main.js's spawn wiring to be
-    // observable.
-    installerWaitCommand(installerPath, mainPid) {
-      return {
-        file: "powershell",
-        args: [
-          "-NoProfile",
-          "-WindowStyle",
-          "Hidden",
-          "-Command",
-          `Wait-Process -Id ${mainPid} -ErrorAction SilentlyContinue; ` +
-            `Start-Process -FilePath '${installerPath}' -ArgumentList '/S'`,
-        ],
-      };
+    // Deterministic stand-in for the real installerWaitCommand(): the real one
+    // is a pure function unit-tested against the module in
+    // test-installer-command.js; here we only need main.js's spawn wiring to be
+    // observable. The contract since item 17: `file` is the installer itself
+    // (no console helper), `args` are the two NSIS switches.
+    installerWaitCommand(installerPath) {
+      return { file: installerPath, args: ["/S", "--force-run"] };
     },
   };
 

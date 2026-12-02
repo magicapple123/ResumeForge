@@ -256,11 +256,13 @@ test("the soft wait probes by image name only, and gives up instead of aborting"
   // 有界轮询：静默上限 60 秒（题干要求 ≤60s），交互先给 10 秒再问人。
   assert.match(body, /StrCpy \$R4 "60"/, "the silent bound must be 60 seconds");
   assert.match(body, /StrCpy \$R4 "10"/, "interactive runs ask after a short grace period");
-  assert.match(body, /IntCmp \$R1 \$R4 rf_soft_wait_timeout/, "the loop must be bounded by that value");
+  // 第 17 条：宏多了一个标签前缀参数（装前的等待与桥的等待都展开在 .onInit 里，
+  // 裸标签会撞 "label already defined"）。桥这一处传空串，所以标签名本体不变。
+  assert.match(body, /IntCmp \$R1 \$R4 \$\{TAG\}rf_soft_wait_timeout/, "the loop must be bounded by that value");
   assert.match(body, /Sleep 1000/, "polling interval");
 
   // 静默分支：不弹框、不中止 —— 只把"应用仍在运行"写进日志并放弃。
-  const silentAt = body.indexOf('StrCmp $RFSilent "1" 0 rf_soft_wait_ask');
+  const silentAt = body.indexOf('StrCmp $RFSilent "1" 0 ${TAG}rf_soft_wait_ask');
   const askAt = body.indexOf("rf_soft_wait_ask:");
   assert.ok(silentAt > 0 && askAt > silentAt, "the silent branch must be a separate, clearly delimited block");
   const silent = body.slice(silentAt, askAt);
@@ -272,12 +274,12 @@ test("the soft wait probes by image name only, and gives up instead of aborting"
   // 交互分支：我们自己的提示 + 重试（重试要重置计数，否则第二次提问立刻超时）。
   assert.match(
     body,
-    /MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "\$\(RF_BRIDGE_APP_RUNNING\)" IDRETRY rf_soft_wait_retry/,
+    /MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "\$\(RF_BRIDGE_APP_RUNNING\)" IDRETRY \$\{TAG\}rf_soft_wait_retry/,
     "the interactive prompt must be ours and offer retry",
   );
   const retryAt = body.indexOf("rf_soft_wait_retry:");
   assert.ok(retryAt > askAt, "the retry label must exist");
-  assert.match(body.slice(retryAt), /StrCpy \$R1 "0"\s*\n\s*Goto rf_soft_wait_loop/, "a retry restarts the bounded wait");
+  assert.match(body.slice(retryAt), /StrCpy \$R1 "0"\s*\n\s*Goto \$\{TAG\}rf_soft_wait_loop/, "a retry restarts the bounded wait");
   assert.match(body, /StrCpy \$RFAppStillRunning "0"[\s\S]*?RF_LOG "app exited/, "a clean exit must be logged too");
 });
 

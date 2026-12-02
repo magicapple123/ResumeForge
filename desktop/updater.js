@@ -16,9 +16,10 @@
 //     replaces the candidate installer after the sha256 sidecar verifies.
 //   - install = hand the verified installer to main.js's installAndQuit(),
 //     which quits the app; main's before-quit stops the backend and schedules
-//     the installer only after the stop completes. The installer itself runs
-//     from a detached wait-for-pid PowerShell helper (installerWaitCommand)
-//     so the NSIS /S run never races the live shell's file handles.
+//     the installer only after the stop completes. The installer is spawned
+//     directly (installerWaitCommand = the .exe itself, no console helper);
+//     NSIS's customInit waits for the shell to exit before it touches files,
+//     so the /S run still never races the live shell's file handles.
 //   - One confirmation up front authorizes the whole download->verify->install->restart
 //     flow; a second blocking dialog after the checksum used to strand the install when
 //     the user was away or the window sat in the tray. Its body also states that the
@@ -41,7 +42,11 @@ const { MAX_DOWNLOAD_BYTES, downloadToFile, sha256File, timeoutSignal } = requir
 // 用户可见的对话框 / 进度条 / 启动对账（第 9.2 9.3 9.4 条）。
 const { createUpdateFeedback } = require("./lib/update-feedback");
 // 安装器命令（第 9.1 条）：本文件 re-export，main.js 与 quit-lifecycle 的入口不变。
-const { installerWaitCommand: powershellWaitCommand } = require("./lib/installer-command");
+// 2026-12-02（第 17 条）：这里原先还有一层 `cmd.exe /c powershell -EncodedCommand`
+// 包装（等安装器退出、核对 ProductVersion 后才由 PowerShell 拉起应用）。那一层正是
+// 更新时黑框的来源，且它的重新启动职责已经由 `--force-run` 交给了 NSIS
+// （installSection.nsh 的 doStartApp），所以整层删除，直接 re-export 纯函数。
+const { installerWaitCommand } = require("./lib/installer-command");
 // 更新尝试标记（第 9.2 条）：纯文件读写，不 require("electron")，可离线断言。
 const { clearUpdateAttempt, reconcileUpdateAttempt, recordUpdateAttempt } = require("./lib/update-attempt");
 const { createDesktopUpdateSession } = require("./lib/desktop-update-session");
@@ -80,38 +85,6 @@ const CHECK_DELAY_MS = 30_000;
 // 启动后的一次检查可能赶上机器离线（Wi-Fi 未连、VPN 未拨）：之后每 6 小时补查
 // 一次，失败静默记日志。unref 保证定时器不会阻止应用退出。
 const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-
-// Windows PowerShell 5.1 can exit 0 without executing any script when it is
-// itself started with DETACHED_PROCESS. cmd.exe survives detachment and starts
-// PowerShell as a regular child. Only fixed switches and a UTF-16LE argument
-// pass through cmd, so installer paths (including %, &, spaces and Unicode)
-// never become command-interpreter syntax. /d ignores command-processor AutoRun.
-function installerWaitCommand(installerPath, mainPid) {
-  const { args } = powershellWaitCommand(installerPath, mainPid);
-  // NSIS asks Explorer to open its Start-menu shortcut. A stale shortcut can
-  // open a different installation. Wait for the actual setup exit, then use
-  // the original executable only if the expected version is on disk and that
-  // exact installation hasn't already restarted.
-  const version = /^ResumeForge-Setup-(\d+\.\d+\.\d+)\.exe$/i.exec(path.win32.basename(installerPath))?.[1];
-  const executable = process.execPath.replace(/'/g, "''");
-  const confirmRelaunch = version ? [
-    `$exe='${executable}'`,
-    `$installed=(Get-Item -LiteralPath $exe -ErrorAction Stop).VersionInfo.ProductVersion`,
-    `if ($installed -notin @('${version}','${version}.0')) { exit 1 }`,
-    "$name=[IO.Path]::GetFileNameWithoutExtension($exe)",
-    "for ($i=0; $i -lt 10; $i++) { if (Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { exit 0 }; Start-Sleep -Milliseconds 300 }",
-    "Start-Process -FilePath $exe",
-  ] : [];
-  const script = [args.at(-1) + " -PassThru | ForEach-Object { $_.WaitForExit(); if ($_.ExitCode -ne 0) { exit $_.ExitCode } }",
-    ...confirmRelaunch].join("; ");
-  const command = Buffer.from(script, "utf16le").toString("base64");
-  const system32 = path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32");
-  return {
-    file: path.win32.join(system32, "cmd.exe"),
-    args: ["/d", "/v:off", "/c", "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-      "-NoLogo", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", command],
-  };
-}
 
 /**
  * "只有版本号"的 release：`assets` 为空 → 走既有的 `missing` 分支
@@ -301,7 +274,7 @@ async function installOffer(offer, parentWindow, deps, report = () => {}) {
   }
   if (typeof deps.installAndQuit === "function") {
     // 第 9.2 条：**拉起安装器之前**先写下"更新尝试"标记。安装进程是脱离的
-    // PowerShell（stdio:"ignore"），主进程读不到它的退出码，唯一能判断"装成了没有"
+    // （detached + stdio:"ignore"），主进程读不到它的退出码，唯一能判断"装成了没有"
     // 的办法就是下次启动时对账（reconcileUpdateAttempt）。
     // 只在真的会去 spawn 安装器时写：没有 installAndQuit 的调用方只会 app.quit()，
     // 那时写标记会让下次启动误报"更新没有装成"。
@@ -317,6 +290,11 @@ async function installOffer(offer, parentWindow, deps, report = () => {}) {
     // main.js owns the install sequencing: quit -> before-quit stops the
     // backend -> installer spawns after the stop completes.
     report({ phase: "installing" });
+    // 第 17 条：状态先推一帧再走。安装器一 spawn、主进程就开始退出（几百毫秒），
+    // 这条"正在安装"的推送如果和退出挤在同一个事件循环节拍里，渲染层根本没机会
+    // 画出来——用户看到的就是窗口忽然消失、什么都没说。150ms 够一帧渲染，
+    // 又不足以让人感到迟疑。
+    await new Promise((resolve) => setTimeout(resolve, 150));
     deps.installAndQuit(installerPath);
   } else {
     // Fallback (direct entry/tests): request the quit and let main's

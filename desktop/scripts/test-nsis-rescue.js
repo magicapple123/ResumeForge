@@ -101,6 +101,43 @@ test("both electron-builder hooks are defined", () => {
   assert.match(source, /^!macro customInstall$/m, "customInstall restores the data afterwards");
 });
 
+test("customInit waits for the app to exit before its first file operation (item 17)", () => {
+  // 第 17 条之后，"等应用退出"改由安装器自己承担：拉起它的不再是那条 PowerShell /
+  // cmd.exe 等待链（那正是更新时的黑框），所以这一步必须排在 customInit 的**任何**
+  // 文件操作之前——RF_WRITE_PROBE 会往 $INSTDIR 写探针，再往下是旧数据抢救
+  // （CreateDirectory / FileOpen / CopyFiles）。应用还在跑时动这些文件，轻则探针
+  // 误判成"目录不可写"而降级，重则和运行中的 exe 抢句柄。
+  const source = readRescue();
+  const start = source.indexOf("!macro customInit");
+  const end = source.indexOf("!macroend", start);
+  assert.ok(start >= 0 && end > start, "customInit must exist");
+  const body = source.slice(start, end);
+
+  const waitAt = body.indexOf('!insertmacro RF_WAIT_APP_EXIT_SOFT "preinstall_"');
+  assert.ok(waitAt > 0, "customInit must do the app-exit wait itself");
+  assert.strictEqual(
+    (body.match(/!insertmacro RF_WAIT_APP_EXIT_SOFT/g) || []).length,
+    1,
+    "exactly one wait in customInit (the bridge's own expansion is elsewhere)",
+  );
+  const envAt = body.indexOf("!insertmacro RF_LOG_ENV");
+  assert.ok(envAt > 0 && waitAt > envAt, "the environment snapshot comes first, the wait right after it");
+
+  for (const firstFileOp of ["!insertmacro RF_WRITE_PROBE", "InitPluginsDir", "Call RF_CopyTree", "FileOpen"]) {
+    const at = body.indexOf(firstFileOp);
+    assert.ok(at > 0, `${firstFileOp} should still be in customInit`);
+    assert.ok(at > waitAt, `${firstFileOp} must run after the app-exit wait`);
+  }
+
+  // 必须是 SOFT 档：硬档（RF_WaitForAppExit）超时会 SetErrorLevel + Quit，把"应用还没
+  // 退完"直接变成一次失败的升级，而那时用户手里还是老版本。
+  const softAt = source.indexOf("!macro RF_WAIT_APP_EXIT_SOFT");
+  const softBody = source.slice(softAt, source.indexOf("!macroend", softAt));
+  assert.ok(softAt > 0 && softBody.includes("StrCpy $RFAppStillRunning"), "the soft wait is the one that reports a state");
+  assert.doesNotMatch(softBody, /SetErrorLevel/, "the soft wait must never set an error level");
+  assert.doesNotMatch(softBody, /^\s*Quit\s*$/m, "and never quit the install halfway");
+});
+
 test("the rescue is keyed on resume_forge.db and never overwrites an existing database", () => {
   const source = readRescue();
   assert.match(source, /resume_forge\.db/, "the migration criterion is the database file");
