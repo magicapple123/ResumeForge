@@ -120,8 +120,8 @@
   background: var(--rf-text-secondary);
 }
 
-/* 窄档：气泡本身已贴着屏幕边，纵向再让一点给输入区。 */
-@media (max-width: 720px) {
+/* 窄档（phone 767）：气泡本身已贴着屏幕边，纵向再让一点给输入区。 */
+@media (max-width: 767px) {
   .assistant-message-content--rich .assistant-code-block-pre {
     max-height: 52vh;
     font-size: 12px;

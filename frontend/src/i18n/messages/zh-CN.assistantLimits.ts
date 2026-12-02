@@ -27,7 +27,7 @@ const assistantLimits = {
   "assistantLimits.settings.search.label": "联网搜索次数",
   "assistantLimits.settings.search.unit": "次",
   "assistantLimits.settings.search.hint":
-    "一轮回答里最多执行几次联网搜索，默认 5 次。用完助手会先给阶段性总结并停下，由你决定是否继续；实际生效值不会超过「工具调用轮次上限 − 2」（要给整理结论留轮次）。",
+    "一轮回答最多执行几次联网搜索，默认 5 次。用完助手先给阶段性总结并停下，你决定是否继续；实际生效值不超过「工具调用轮次上限 − 2」（要给整理结论留轮次）。",
   "assistantLimits.settings.search.rangeHint": "联网搜索次数必须在 {min}–{max} 之间。",
   "assistantLimits.settings.compaction.title": "上下文压缩",
   "assistantLimits.settings.compaction.intro":

@@ -10,7 +10,7 @@
 const assistantScope = {
   "assistantScope.settings.title": "Assistant · Data scope",
   "assistantScope.settings.intro":
-    "This decides which data the assistant can read. It is an egress boundary: once a scope is off, its data no longer enters the model context — its tools are not offered to the model, and the object you selected in the UI is not injected either.",
+    "Choose what the assistant can read. An off scope keeps its data out of the model: no tools, no injected selection. Your own pages and records stay visible.",
   "assistantScope.settings.boundary":
     "This is not a UI filter: turning a scope off hides no page, button or record. You can still open and edit everything yourself — only the assistant loses access.",
   "assistantScope.settings.presets": "Presets",

@@ -153,7 +153,7 @@ const assistantUi = {
   "assistantUi.messageList.toast.copyFailed": "Could not copy — select the text manually",
   "assistantUi.messageList.confirm.delete": "Delete this message?",
   "assistantUi.messageList.confirm.deleteNote":
-    "It moves to Trash and can be restored there. Questions that quote it keep the quoted content; if this message was folded into a summary or used as a memory source, that summary is cleared and the memory source is marked as deleted.",
+    "Moves to Trash (restorable). Quotes in other questions stay; if it fed a summary or memory, the summary is cleared and the source marked deleted.",
   "assistantUi.messageList.role.self": "You",
   "assistantUi.messageList.aria.selectOwn": "Select your message",
   "assistantUi.messageList.aria.selectAssistant": "Select the assistant's message",

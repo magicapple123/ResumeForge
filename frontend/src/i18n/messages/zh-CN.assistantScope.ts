@@ -12,7 +12,7 @@
 const assistantScope = {
   "assistantScope.settings.title": "求职助手 · 数据范围",
   "assistantScope.settings.intro":
-    "这里决定助手能读到哪些数据。这是数据出网边界：关掉某个范围后，它的数据不会再进入模型上下文——相关工具不会交给模型，你在界面上选中的对象也不会被注入。",
+    "助手能读哪些数据由你定。这是数据出网边界：关掉某个范围后，它的数据不再进入模型上下文——相关工具不下发，你在界面上选中的对象也不会注入。",
   "assistantScope.settings.boundary":
     "这不是界面过滤：关闭不会隐藏任何页面、按钮或数据，你自己照旧能看能改；只是助手读不到。",
   "assistantScope.settings.presets": "预设",
