@@ -24,6 +24,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from ..assistant_limits import get_max_web_searches
 from ..assistant_tools.data_scope import get_enabled_scopes, scope_notice_block
 from ..assistant_tools.proposal_store import status_block as _proposal_status_block
 from ..feature_catalog import build_capability_map
@@ -53,6 +54,19 @@ def _local_time_note() -> str:
         f"【当前时间】{now:%Y-%m-%d %H:%M} {weekday}（用户本地时间）。"
         "你可以自然地结合时段给出合适建议（例如深夜或凌晨时分提醒用户适当休息），"
         "但不要生硬重复。"
+    )
+
+
+def _search_budget_note(db: Session) -> str:
+    """本次回答最多能搜几次（设置页可调，默认 5）。
+
+    写进提示是为了让模型**先规划再搜索**：撞到上限才发现还有一半公司没查，用户拿到的
+    就是一段半截结论。数字取自与编排层同一个读口（``assistant_limits``），改设置后
+    下一次请求即生效，不需要重启。
+    """
+    return (
+        f"【联网搜索额度】本次回答最多执行 {get_max_web_searches(db)} 次 web_search；"
+        "用完就停下来给结论，不要用同一个问题反复换词重搜。"
     )
 
 
@@ -94,6 +108,8 @@ def build_system_prompt_parts(
     # 不必再改这里的装配顺序或手写提示词。
     parts = [
         base_text,
+        # 联网搜索额度：把"这次最多能搜几次"写进提示，模型据此自己分配额度。
+        _search_budget_note(db),
         # 启动/升级/平台支持事实从 product_knowledge 单一来源取：改口径只动那份
         # 快照，提示词正文（assistant_system.md）不重复维护一份会漂移的副本。
         build_platform_note(),
@@ -182,6 +198,7 @@ __all__ = [
     "_RELAXED_MODE_NOTE",
     "_local_time_note",
     "_proposal_status_block",
+    "_search_budget_note",
     "_system_prompt",
     "build_system_prompt_parts",
 ]

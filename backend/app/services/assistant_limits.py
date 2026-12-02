@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""求职助手的运行上限设置（工具轮次上限 + 整链时间预算）。
+"""求职助手的运行上限设置（工具轮次上限 + 整链时间预算 + 联网搜索额度）。
 
-两条上限都由用户在设置页调整，存进 ``AppSetting``（JSON，零迁移）：
-``assistant_max_tool_rounds``（默认 30）与 ``assistant_stream_budget_seconds``（默认 1800）。
+三条上限都由用户在设置页调整，存进 ``AppSetting``（JSON，零迁移）：
+``assistant_max_tool_rounds``（默认 30）、``assistant_stream_budget_seconds``（默认 1800）
+与 ``assistant_max_web_searches``（默认 5、范围 1–50）。
 
 **为什么单独成一个模块**：``settings_service`` 与 ``api/settings`` 都已贴近 500 行硬
 预算，而这两条上限恰好被编排层读到（``services/assistant/assistant_stream_turns``），
 放这里既不给两个大文件继续加长，也让编排层只依赖一个小而稳的读口。
 
 **读取纪律**：
-- 轮次上限在**每一轮工具循环开始时重读**——用户在生成途中改小，下一轮立即生效；
+- 轮次上限与搜索额度在**每一轮工具循环开始时重读**——用户在生成途中改小，下一轮立即生效；
 - 时间预算在**请求开始时读一次**——它决定整条流的硬墙钟，跑到一半改它没有意义。
 
 DB 缺省 / 损坏 / 越界一律回落到默认值：宁可回到已验证的默认，也不要拿着脏值把一次
@@ -113,6 +114,35 @@ def save_stream_budget_seconds(db: Session, seconds: int) -> int:
     return seconds
 
 
+# ===== 联网搜索额度（一轮回答最多执行几次 web_search）=====
+#
+# 与轮次上限**同一个读口、同样每轮重读**：生成途中改它，下一轮立即按新值判断。
+# 为什么默认 5：查清一家公司通常要「官网 + 招聘页 + 2~3 条第三方线索」，5 次够用；
+# 再多会把一轮回答拖成十几次网络往返，用户等到的往往是零散摘要而不是结论。
+# 为什么上限 50 而不是更多：工具轮次上限默认 30，搜索超过它本来也执行不到。
+MAX_WEB_SEARCHES_KEY = "assistant_max_web_searches"
+DEFAULT_MAX_WEB_SEARCHES = 5
+MIN_WEB_SEARCHES = 1
+MAX_WEB_SEARCHES_LIMIT = 50
+
+
+def get_max_web_searches(db: Session) -> int:
+    """一轮回答最多执行几次联网搜索（默认 5）。**每轮工具循环都会调用它**。"""
+    value = _read_int(
+        db,
+        MAX_WEB_SEARCHES_KEY,
+        minimum=MIN_WEB_SEARCHES,
+        maximum=MAX_WEB_SEARCHES_LIMIT,
+    )
+    return DEFAULT_MAX_WEB_SEARCHES if value is None else value
+
+
+def save_max_web_searches(db: Session, count: int) -> int:
+    """保存搜索额度。越界由请求模型拒绝（422），这里不做静默夹取。"""
+    _write_int(db, MAX_WEB_SEARCHES_KEY, count)
+    return count
+
+
 # ===== L1 单条工具结果上限（详册 #5 的 5.3）=====
 #
 # 为什么单条要单独限：一次 `list_profile_entries` 可能回 500 条、一条 JD 正文可能几万字。
@@ -161,18 +191,24 @@ def truncate_tool_result(text: str, limit: int) -> str:
 
 __all__ = [
     "DEFAULT_MAX_TOOL_ROUNDS",
+    "DEFAULT_MAX_WEB_SEARCHES",
     "DEFAULT_TOOL_RESULT_MAX_CHARS",
     "MAX_TOOL_ROUNDS_KEY",
     "MAX_TOOL_ROUNDS_LIMIT",
     "MAX_STREAM_BUDGET_SECONDS",
+    "MAX_WEB_SEARCHES_KEY",
+    "MAX_WEB_SEARCHES_LIMIT",
     "MIN_TOOL_ROUNDS",
     "MIN_STREAM_BUDGET_SECONDS",
+    "MIN_WEB_SEARCHES",
     "STREAM_BUDGET_SECONDS_KEY",
     "get_max_tool_rounds",
+    "get_max_web_searches",
     "get_tool_result_max_chars",
     "get_stream_budget_override",
     "get_stream_budget_seconds",
     "save_max_tool_rounds",
+    "save_max_web_searches",
     "save_tool_result_max_chars",
     "save_stream_budget_seconds",
     "truncate_tool_result",

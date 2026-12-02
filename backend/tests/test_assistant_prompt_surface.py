@@ -2,9 +2,11 @@
 """AI 求职助手的提示表面：思考开关隔离、技能注入、联网搜索承诺与提示守卫。
 
 拆分自 test_assistant.py——凡是"发给模型的 system 消息 / 工具描述里写了什么"的用例
-都收在这里：设置页思考开关不得泄漏进助手、技能提示词注入与停用、联网搜索 3 次上限、
+都收在这里：设置页思考开关不得泄漏进助手、技能提示词注入与停用、联网搜索额度、
 工具中文标签与系统提示守卫。
 """
+
+import json
 
 from app.schemas.setting import LLMConfig
 from app.services.llm.base import LLMDelta
@@ -151,13 +153,11 @@ def test_knowledge_files_are_listed_but_not_preloaded(client, monkeypatch):
 
 
 def test_web_search_never_exceeds_the_documented_limit(client, monkeypatch):
-    """系统提示、README 与使用指南都写着"一次回答最多 3 次"，这里验证它真的是上限。
+    """一轮回答里的搜索次数上限来自**设置项**（默认 5），到上限就暂停，不塞假工具结果。
 
-    此前那句话只活在提示词里：代码侧真正的约束是 5 轮工具调用，而且每轮可以并行发多个
-    搜索请求，用户按 3 次的预期可能会多花几倍。
-
-    R08 起这 3 次**全部来自工具调用**：打开开关不再先自动预搜一次（替身只替换工具路径，
-    预搜那条路径已经不存在了），所以这里的计数就是从 0 起算的纯工具上限。
+    旧实现在代码里写死 3 次，并把"次数已用完"当成一条工具结果回给模型——模型会以为搜索
+    失败、换个词再来一轮。现在额度是可调的设置（``assistant_max_web_searches``）：用完
+    就**不执行**下一次搜索、本轮正常收尾，并在 ``done`` 前下发 ``budget_paused``。
     """
     from app.api.assistant_stream import MAX_TOOL_ROUNDS, MAX_WEB_SEARCHES
 
@@ -185,14 +185,19 @@ def test_web_search_never_exceeds_the_documented_limit(client, monkeypatch):
     )
 
     assert response.status_code == 200
-    # 3 次全部是工具发起的搜索，没有一步是"打开开关就先搜"。
+    # 默认 5 次，全部由工具发起（没有"打开开关就先搜"那一步）。
+    assert MAX_WEB_SEARCHES == 5
     assert len(executed) == MAX_WEB_SEARCHES
-    # 确实是被搜索上限拦下的，而不是因为工具轮次用尽才停。
+    # 确实是被搜索额度拦下的，而不是因为工具轮次用尽才停。
     assert MAX_WEB_SEARCHES < MAX_TOOL_ROUNDS
-    # 超预算时模型要收到"次数已用完"，而不是这次调用被静默丢掉（那会让它以为搜索失败，
-    # 换个词再烧一轮）。这里只断言"传达到了"：同一轮的消息会在后续每一轮的请求里重复出现，
-    # 数出现次数没有意义。
-    assert any(
+    events = [
+        json.loads(line.removeprefix("data: "))
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert any(event.get("type") == "budget_paused" for event in events)
+    # 第 N+1 次搜索**不执行**，也不再往对话里塞一条"次数已用完"的假工具结果。
+    assert not any(
         "次数已用完" in str(message.get("content", ""))
         for request in provider.requests
         for message in request["messages"]

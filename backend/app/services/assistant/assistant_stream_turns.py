@@ -18,7 +18,7 @@ from typing import Any
 from ...runtime.operation_budget import OperationCancelled
 from ...schemas.assistant import AssistantMessageCreate
 from .. import settings_service
-from ..assistant_limits import DEFAULT_MAX_TOOL_ROUNDS
+from ..assistant_limits import DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_MAX_WEB_SEARCHES
 from ..assistant_limits import truncate_tool_result as truncate_tool_result
 from ..llm.base import BaseLLMProvider, LLMError
 from ..llm.usage import FINISH_BUDGET_EXHAUSTED
@@ -36,10 +36,12 @@ logger = logging.getLogger(__name__)
 # services/assistant_limits），循环里逐轮重读；保留这个模块级常量是因为
 # api/assistant_stream 与既有测试按模块属性取符号，它同时是 DB 缺省时的兜底。
 MAX_TOOL_ROUNDS = DEFAULT_MAX_TOOL_ROUNDS
-# 一轮回答里最多搜几次网，**全部由 web_search 工具发起**。系统提示、README 与使用指南
-# 都写着"最多 3 次"，这里把它变成真的：此前只有提示词里那句话，代码侧真正的约束是 5 轮
-# 工具调用，而且每轮可以并行发多个搜索——用户按文档预期 3 次，实际可能多花好几倍。
-MAX_WEB_SEARCHES = 3
+# 一轮回答里最多搜几次网，**全部由 web_search 工具发起**。真正的上限来自设置项
+# `assistant_max_web_searches`（默认 5、可调 1–50）：编排层每轮重读，并取
+# `min(设置值, 工具轮次上限 - 2)`（见 `assistant_search_budget.effective_search_limit`）。
+# 这个模块级常量只是**默认值的再导出**——api 层与既有测试按模块属性取符号用，
+# 运行时的判断不读它。
+MAX_WEB_SEARCHES = DEFAULT_MAX_WEB_SEARCHES
 # 失败收尾的固定脱敏文案（异常原文绝不能进 SSE 与落库，CodeQL stack-trace-exposure
 # 修复的一部分）；预算路径的"结束原因如实记 budget_exhausted"由 usage_finish_reason 表达。
 BUDGET_EXHAUSTED_EVENT = {"type": "error", "message": "回复超出时间预算，已中止"}

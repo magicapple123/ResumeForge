@@ -106,6 +106,12 @@ REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（s
         note="与 assistant_limits.DEFAULT_MAX_TOOL_ROUNDS 一致",
     ),
     SettingDefault(
+        key="assistant_max_web_searches",
+        scope="assistant",
+        default=5,
+        note="与 assistant_limits.DEFAULT_MAX_WEB_SEARCHES 一致；实际生效值还受工具轮次上限约束",
+    ),
+    SettingDefault(
         key="assistant_stream_budget_seconds",
         scope="assistant",
         default=lambda: get_settings().assistant_stream_budget_seconds,
