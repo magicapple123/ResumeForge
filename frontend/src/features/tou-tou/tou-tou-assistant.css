@@ -162,6 +162,18 @@
   max-width: min(92%, 600px);
 }
 
+/*
+ * #11 多选：浮窗消息区左右只有 8px 内边距，勾选框（页面形态下在 `left:-26px`）会被裁掉。
+ * 多选态把左内边距补到 26px（正好放下 18px 的圆框），框改回贴正文左缘（`left:0`）。
+ */
+.tt-assistant-card .assistant-page--floating .assistant-workspace.is-selecting .assistant-messages {
+  padding-left: 26px;
+}
+
+.tt-assistant-card .assistant-page--floating .assistant-message-pick > .ant-checkbox-wrapper {
+  left: 0;
+}
+
 .tt-assistant-card .assistant-page--floating .assistant-header {
   padding-right: 56px;
   padding-bottom: 10px;

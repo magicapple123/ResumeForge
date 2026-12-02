@@ -111,39 +111,97 @@
 }
 
 /*
- * 多选模式：勾选框在气泡左侧，整行可点。
+ * #11 多选：一条消息的外壳。
  *
- * 用户消息的气泡是 `margin-left: auto` 靠右的，所以整行也要跟着变成 flex 才排得整齐；
- * 勾选框 `align-items: flex-start` 对齐到气泡顶部，消息很高时不用滚到底才能勾。
+ * 恒定为同一个 `<div>`：多选态只追加一个 class 和一个绝对定位的勾选框，
+ * 元素类型与 key 都不变，React 复用同一个 DOM 节点。此前普通态是 `<Fragment>`、
+ * 多选态换成 `<label>`，一进多选整张列表被重建成新节点——滚动容器被夹回 0
+ * （"点批量选择就跳顶"），「展开全文」与思考过程的展开态也一并丢掉。
+ *
+ * 不用 `<label>` 包普通态：用户消息的编辑态里是 textarea，label 会把行内任意点击
+ * 转发成聚焦输入框。
  */
+.assistant-message-slot {
+  display: block;
+  /* 勾选框要往左伸进消息区的留白里，给它一个定位基准。 */
+  position: relative;
+}
+
 .assistant-message-pick {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
   cursor: pointer;
 }
 
-/* 勾选框自己撑满一行会把气泡挤窄，固定宽度让它只占该占的位置。 */
-.assistant-message-pick > .ant-checkbox-wrapper,
-.assistant-message-pick > .ant-checkbox {
-  flex: 0 0 auto;
-  margin-top: 14px;
+/*
+ * 勾选框不参与排版：绝对定位到正文左缘之外，正文宽度逐像素不变。
+ * （此前是 `display:flex; gap:8px` + 20px 复选框，把正文从 812 压到 784。）
+ *
+ * `left` 取消息区自己的左右内边距（assistant-layout.css：`padding-inline: 26px`）：
+ * 18px 的框正好落在这条留白里，距正文 8px。再往左（-30px）会探出 4px 到容器外，
+ * 滚动容器（`overflow-y:auto`）就会多出一条横向滚动条。
+ * 浮窗 / 窄屏那种只剩 8px 留白的形态另见 `tou-tou-assistant.css` 的回退。
+ *
+ * antd 6 没有 `.ant-checkbox-inner`：圆框直接画在 `.ant-checkbox` 上
+ * （默认 20×20、`border-radius:6px`、品牌色填充），这里按 18px 的圆重新定义。
+ */
+.assistant-message-pick > .ant-checkbox-wrapper {
+  position: absolute;
+  left: -26px;
+  top: 1px;
+  margin: 0;
 }
 
-.assistant-message-pick .assistant-message {
-  flex: 1 1 auto;
+.assistant-message-pick .ant-checkbox-wrapper {
+  cursor: pointer;
 }
 
-/* 多选态画在正文上：助手行已经没有边框，画在 article 上会拉出一条通栏框。 */
-.assistant-message--selected {
-  border-color: transparent;
-  box-shadow: none;
+/* antd 的 checked+hover 规则嵌在 `@media (hover)` 里、还带两个 `:not()`，
+   特异性到 0,5,0——直接覆盖要堆一长串类名。这里就这三个属性，用 `!important`
+   压过去比堆类名好读，也只作用于多选态。 */
+.assistant-message-pick .ant-checkbox {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--rf-border-strong) !important;
+  border-radius: 50%;
+  background: transparent !important;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease;
 }
 
+/* hover：只亮边框，不填色（没勾选时填色会让人以为已经选中）。 */
+.assistant-message-pick .ant-checkbox:hover {
+  border-color: var(--rf-brand-fill) !important;
+}
+
+/* 选中：品牌色实心圆 + 白色勾。 */
+.assistant-message-pick .ant-checkbox-checked,
+.assistant-message-pick .ant-checkbox-checked:hover {
+  border-color: var(--rf-brand-fill) !important;
+  background: var(--rf-brand-fill) !important;
+}
+
+/* 勾：宽高比沿用 antd 的 5/14 × 8/14，18px 框下收成 5×9；
+   位置改成"未旋转的框先在 padding box 里居中、再绕自身中心转 45°"——antd 原式里的
+   `translate(-50%,-50%)` 是配 16px 框的，套到 18px 会偏左下。 */
+.assistant-message-pick .ant-checkbox::after {
+  top: calc(50% - 4.5px);
+  inset-inline-start: calc(50% - 2.5px);
+  width: 5px;
+  height: 9px;
+  border-width: 1.6px;
+  border-top-width: 0;
+  border-inline-start-width: 0;
+  transform: rotate(45deg) scale(1);
+}
+
+/*
+ * 选中态：只把正文染成品牌淡底，不画通栏描边（助手行本来就没有边框，
+ * 画在 article 上会拉出一条贯穿整行的框，看着像表格）。
+ */
 .assistant-message--selected .assistant-message-body {
-  border-radius: 10px;
-  outline: 2px solid var(--rf-info);
-  outline-offset: 3px;
+  border-radius: 12px;
+  outline: none;
+  background: var(--rf-brand-tint);
 }
 
 /* 多选操作条：**贴着一行消息**，不占一整块版面。
