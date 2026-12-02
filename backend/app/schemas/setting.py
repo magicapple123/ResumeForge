@@ -310,6 +310,20 @@ class AssistantLimitSetting(BaseModel):
     stream_budget_seconds: int = Field(default=1800, ge=1, le=86400)
 
 
+class AssistantSearchLimitSetting(BaseModel):
+    """一轮回答最多执行几次联网搜索（默认 5，范围 1–50）。
+
+    独立成一条设置而不是塞进 ``AssistantLimitSetting``：那样一次保存会把「轮次 / 预算」
+    两项与搜索额度绑在一起，用户在别的卡上改一个数字也可能顺手改掉搜索额度。
+
+    实际生效值还要再受工具轮次上限约束（``min(设置值, 工具轮次上限 - 2)``）——这里只
+    校验用户填的数字本身；越界直接 422，不静默夹到边界（用户以为设成了 50 而实际被夹成
+    1，比报错更糟）。
+    """
+
+    max_web_searches: int = Field(default=5, ge=1, le=50)
+
+
 class ExportSaveLocationIn(BaseModel):
     """导出产物保存位置的控制请求；目录只能由本机原生选择器提供。"""
 

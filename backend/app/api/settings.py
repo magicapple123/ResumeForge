@@ -94,6 +94,7 @@ from ..services.settings_service import (
 from .assistant_compaction_api import register_compaction_setting_routes
 from .model_window_api import register_model_window_routes
 from .settings_assistant_scope import register_assistant_data_scope_routes
+from .settings_assistant_search import register_assistant_search_routes
 from .settings_inline_format_preview import router as inline_format_preview_router
 from .settings_notifications import router as notifications_router
 from .settings_reset_api import register_settings_reset_routes
@@ -117,6 +118,8 @@ register_model_window_routes(router)
 register_settings_reset_routes(router)
 # 助手「数据范围」（9 个范围 / 3 个预设）：同上，本文件只留注册一行。
 register_assistant_data_scope_routes(router)
+# 助手「一轮最多搜几次」：同上，本文件只留注册一行（额度判断见 assistant_search_budget）。
+register_assistant_search_routes(router)
 
 
 def _is_loopback_request(request: Request) -> bool:

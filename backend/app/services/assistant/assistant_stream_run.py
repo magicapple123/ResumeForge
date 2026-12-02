@@ -43,6 +43,12 @@ from .assistant_persistence import (
     format_sse,
     update_message_context,
 )
+from .assistant_search_budget import (
+    budget_from_metadata,
+    effective_search_limit,
+    pause_with_summary,
+    record_budget,
+)
 from .assistant_service import current_user_message_parts, history_messages_for_model
 from .assistant_stream_budget import AssistantStreamBudget
 from .assistant_stream_finish import (
@@ -118,10 +124,9 @@ def _open_stream_run(
 
 async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
     """下发 start 事件、装配 messages/上下文用量，再跑模型轮次与工具调用循环。"""
-    # patch 锚点：既有测试 monkeypatch 的是 assistant_stream_turns.truncate_tool_result，
-    # MAX_WEB_SEARCHES 的公开 import 路径也在那个模块；运行期从原模块取，直接绑定到本
-    # 模块会让注入静默失效（用例仍绿，但守的东西没了）。
-    from .assistant_stream_turns import MAX_WEB_SEARCHES, truncate_tool_result
+    # patch 锚点：既有测试 monkeypatch 的是 assistant_stream_turns.truncate_tool_result；
+    # 运行期从原模块取，直接绑定到本模块会让注入静默失效（用例仍绿，但守的东西没了）。
+    from .assistant_stream_turns import truncate_tool_result
 
     yield format_sse(
         {
@@ -185,10 +190,12 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
     # 工具里搜到的来源合并展示，按 URL 去重。
     collected_sources: list[dict[str, Any]] = list(run.metadata.get("sources") or [])
     seen_source_urls = {str(item.get("url", "")) for item in collected_sources}
-    # 已用掉的搜索次数从 0 起算，且**只有工具调用会加**：打开联网开关不再自动预搜
-    # （R08），所以"最多 3 次"就是模型自己最多能搜 3 次，与系统提示、README、
-    # 使用指南里写的数字一致。
-    web_searches_used = 0
+    # 搜索额度：上限 = min(全局设置, 工具轮次上限 - 2)，**每轮重读**；「继续」过的消息
+    # 从 context.search_budget 接着数（base），已用次数不会清零。
+    search_budget = budget_from_metadata(run.metadata)
+    # 种子只用于恢复计数：留着会被「来源回写」带到用户消息的 context 上（前端会当成
+    # 又一条暂停消息）。暂停后的真实状态由 assistant_context 重新写入助手消息。
+    run.metadata.pop("search_budget", None)
     # token 估算遥测（RF-14 §2.5）：组装完 messages 后估算，只进 estimated_* 遥测字段。
     run.budget.estimate_prompt_tokens(messages)
     # 轮次上限**逐轮重读**（需求 #5）：用户生成途中把它改小，下一轮立刻按新值收尾。
@@ -202,6 +209,8 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
         # 请求开始时的旧快照）。下发集合与执行白名单同源（policy）。
         with run.factory() as db:
             rounds_allowed = get_max_tool_rounds(db)
+            # 搜索额度与轮次同一个读口、同样每轮重读；base 是「继续」前已用掉的次数。
+            search_budget.limit = search_budget.base + effective_search_limit(db, rounds_allowed)
             # 详册 #5 的 5.3 L1：单条工具结果上限。与轮次同一个读口，设置页改完
             # 下一轮就生效；0 = 不限。
             tool_result_limit = get_tool_result_max_chars(db)
@@ -324,22 +333,14 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             )
         )
         for call in calls:
-            if is_web_search(call) and web_searches_used >= MAX_WEB_SEARCHES:
-                # 超预算时**明确告诉模型**次数用完了，而不是静默丢掉这次调用：
-                # 静默丢弃会让它以为搜索失败、换个词再来一轮，白烧一轮调用。
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": call.get("id") or "",
-                        "content": (
-                            f"本轮联网搜索次数已用完（最多 {MAX_WEB_SEARCHES} 次）。"
-                            "请基于已经拿到的结果作答，并说明信息可能不完整。"
-                        ),
-                    }
-                )
-                continue
+            if is_web_search(call) and search_budget.blocks_search():
+                # 额度用完：这次搜索**不执行**，也不再塞一条"次数已用完"的假工具结果
+                # （那会让模型以为搜索失败、换个词再来一轮）。本轮正常收尾，随后补一段
+                # 阶段性总结并在 done 前发 budget_paused，由前端给「继续」入口。
+                search_budget.paused = True
+                break
             if is_web_search(call):
-                web_searches_used += 1
+                search_budget.record_search(call)
             # RF-14 §2.1.b 检查点 2：每个工具调用发起前（运行中的工具不强制中断）。
             run.budget.check()
             step_started = utcnow()
@@ -414,6 +415,15 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             dict(run.assistant_context),
             factory=run.factory,
         )
+        if search_budget.paused:
+            break
+    if search_budget.paused:
+        # 暂停：补一段无工具的阶段性总结，并在 done 前下发 budget_paused。
+        async for event in pause_with_summary(run, messages, search_budget):
+            yield event
+    elif search_budget.used:
+        # 「继续」后正常答完：也把用了几次记下来，卡片据此显示「已搜索 N 次」。
+        await record_budget(run, search_budget)
     if hit_round_limit:
         # 到达轮次上限：停止继续调用工具，让用户看到已经做了什么，并由前端给一个
         # 「继续」入口（复用现有发送链路，不新开端点）。

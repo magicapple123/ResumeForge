@@ -30,6 +30,7 @@ from app.services.assistant.assistant_compaction_settings import get_compaction_
 from app.services.assistant.memory import auto_extract_enabled, memory_injection_enabled
 from app.services.assistant_limits import (
     get_max_tool_rounds,
+    get_max_web_searches,
     get_stream_budget_seconds,
     get_tool_result_max_chars,
 )
@@ -93,6 +94,7 @@ _READERS: dict[str, Callable[[Session], Any]] = {
     "assistant_permission": get_assistant_permission,
     "assistant_relaxed_mode": get_assistant_relaxed_mode,
     "assistant_max_tool_rounds": get_max_tool_rounds,
+    "assistant_max_web_searches": get_max_web_searches,
     "assistant_stream_budget_seconds": get_stream_budget_seconds,
     "assistant_tool_result_max_chars": get_tool_result_max_chars,
     "assistant_memory_auto_extract": auto_extract_enabled,

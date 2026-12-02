@@ -214,6 +214,11 @@ def _prepare_regeneration(
 
 def register_regenerate_routes(router: APIRouter) -> None:
     """把重新生成路由挂到已存在的 /api/assistant router 上。"""
+    # 「继续搜索」（搜索额度暂停后接续）与本模块同一骨架（不插用户消息、只建新回答），
+    # 一并在这里注册——`api/assistant.py` 已贴 500 行预算，不再多一行 import。
+    from .assistant_resume_api import register_resume_routes
+
+    register_resume_routes(router)
 
     @router.post("/conversations/{conversation_id}/messages/{message_id}/regenerate")
     async def regenerate_message(
