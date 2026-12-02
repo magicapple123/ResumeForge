@@ -74,12 +74,16 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   const [editing, setEditing] = useState(false);
   // #29B：保存弹窗与「已存」链接挂在这条气泡上，菜单项只负责调 openModal。
   const knowledge = useSaveKnowledge(item);
+  // 生成中禁止删除：除了「整个会话正在生成」（`deleteDisabled`），**这条消息自己**
+  // 还是 pending 时同样不能删——重新打开页面时流可能已不在，`sending` 是 false，
+  // 但那条消息仍在服务端生成中（后端同样会 409）。
+  const deleteLocked = deleteDisabled || item.status === "pending";
   // 每条消息的操作只在右键 / 窄档「⋯」里出现（F37）；菜单项一份实现，两处共用。
   const menuItems = useMessageMenuItems({
     message: item,
     showRegenerate: item.role === "assistant" && showRegenerate,
     regenerateDisabled,
-    deleteDisabled,
+    deleteDisabled: deleteLocked,
     onQuote,
     onDelete: onDeleteMessage,
     onEdit: onEditMessage && item.role === "user" ? () => setEditing(true) : undefined,
