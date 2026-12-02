@@ -8,15 +8,20 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
-from sqlalchemy.orm import Session
+from sqlalchemy import update
+from sqlalchemy.orm import Session, sessionmaker
 
 from ...database import SessionLocal
 from ...models.assistant import ChatConversation, ChatMessage
 from ...models.profile import utcnow
-from ...schemas.assistant import ChatMessageOut
+from ...schemas.assistant import ChatMessageOut, ConversationSurface
 from .assistant_sse import format_sse as format_sse
+
+logger = logging.getLogger(__name__)
+INTERRUPTED_MESSAGE_REASON = "应用重启导致回复中断"
 
 # 历史消息的字符预算：条数上限（20 条）挡不住"每条都很长"的无界增长——
 # 20 条 5 千字回答就是 10 万字上下文，单轮 prompt 会被历史吃掉大半。
@@ -176,14 +181,72 @@ def cancel_pending_assistant_message(message_id: int, content: str, *, factory: 
         db.commit()
 
 
+def cancel_pending_assistant_message_with_bind(
+    bind: Any, message_id: int, content: str = ""
+) -> None:
+    """绑定指定 engine 取消遗留 pending 消息（供路由在不持有请求 Session 时使用）。"""
+    factory = sessionmaker(bind=bind, autoflush=False, expire_on_commit=False)
+    cancel_pending_assistant_message(message_id, content, factory=factory)
+
+
+def interrupt_orphaned_assistant_messages(db: Session) -> int:
+    """启动恢复：把进程重启前遗留 ``status='pending'`` 的助手消息标成 ``interrupted``。
+
+    服务端后台 run 只活在单进程内存中；进程重启后这些消息永远不会再被推进，必须如实标成
+    ``interrupted``，避免前端误以为仍在生成中（同时保留已落库的部分思考/工具状态）。
+    """
+    statement = (
+        update(ChatMessage)
+        .where(
+            ChatMessage.role == "assistant",
+            ChatMessage.status == "pending",
+        )
+        .values(status="interrupted", error=INTERRUPTED_MESSAGE_REASON)
+        .execution_options(synchronize_session=False)
+    )
+    result = db.execute(statement)
+    db.commit()
+    recovered = int(result.rowcount or 0)
+    if recovered:
+        logger.warning("清理了 %s 条中断的助手消息", recovered)
+    return recovered
+
+
+def load_assistant_message_scope(
+    db: Session,
+    message_id: int,
+    *,
+    surface: ConversationSurface,
+    conversation_id: int | None = None,
+) -> tuple[ChatMessage, ChatConversation] | None:
+    """校验助手消息归属的会话、surface 与未软删状态；不匹配返回 None。"""
+    message = db.get(ChatMessage, message_id)
+    if message is None or message.role != "assistant":
+        return None
+    if conversation_id is not None and message.conversation_id != conversation_id:
+        return None
+    conversation = db.get(ChatConversation, message.conversation_id)
+    if (
+        conversation is None
+        or conversation.deleted_at is not None
+        or conversation.surface != surface
+    ):
+        return None
+    return message, conversation
+
+
 __all__ = [
+    "INTERRUPTED_MESSAGE_REASON",
     "MAX_HISTORY_CHARS",
     "MAX_HISTORY_MESSAGES",
     "cancel_pending_assistant_message",
+    "cancel_pending_assistant_message_with_bind",
     "elapsed_ms_since",
     "finish_assistant_message",
     "format_sse",
     "history_snapshot",
+    "interrupt_orphaned_assistant_messages",
     "latest_assistant_message",
+    "load_assistant_message_scope",
     "update_message_context",
 ]

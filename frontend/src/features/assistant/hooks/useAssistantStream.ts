@@ -20,10 +20,11 @@ import type {
 import type { PendingAttachment } from "../assistantUtils";
 import { useTouTou } from "../../tou-tou/touTouContext";
 import {
-  abortAssistantStream,
   getAssistantStreamState,
   registerAssistantStreamInstance,
+  registerAssistantStreamTouTouSetter,
   sendAssistantStreamMessage,
+  stopAssistantStream,
   subscribeAssistantStream,
 } from "./assistantStreamStore";
 
@@ -83,6 +84,10 @@ export function useAssistantStream(options: Options) {
     () => registerAssistantStreamInstance({ activeIdRef, reloadConversations, loadDetail }),
     [activeIdRef, loadDetail, reloadConversations],
   );
+  useEffect(() => {
+    registerAssistantStreamTouTouSetter(setTouTouStatus);
+    return () => registerAssistantStreamTouTouSetter(null);
+  }, [setTouTouStatus]);
   const send = useCallback(
     (text: string, clearContent: () => void, contextRefs?: AssistantMessageReferences) =>
       sendAssistantStreamMessage(text, clearContent, {
@@ -175,6 +180,8 @@ export function useAssistantStream(options: Options) {
       webSearch,
     ],
   );
-  const stop = useCallback(() => abortAssistantStream(), []);
+  const stop = useCallback(() => {
+    void stopAssistantStream();
+  }, []);
   return { ...state, send, stop, regenerate };
 }

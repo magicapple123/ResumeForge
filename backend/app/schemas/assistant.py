@@ -235,7 +235,8 @@ class ChatMessageOut(BaseModel):
     context: dict[str, Any] = Field(default_factory=dict)
     # superseded（#13A）：被「重新生成」取代的旧回答。DB 保留、供审计/导出回看，
     # 但会话消息列表与模型历史都会过滤它，所以正常响应里不会出现这个值。
-    status: Literal["pending", "complete", "error", "cancelled", "superseded"]
+    # interrupted（#10）：进程重启前未完成而残留的 pending 回答，启动恢复标记为此态。
+    status: Literal["pending", "complete", "error", "cancelled", "interrupted", "superseded"]
     error: str = ""
     model: str = ""
     # 消息类别（T01）：normal = 普通对话；proposal_result = 写操作终态的派生回写。
@@ -366,3 +367,29 @@ class ContextUsageOut(BaseModel):
     mcp_omitted_tools: int = 0
     # 压缩状态（#10）：null = 这个会话从来没压缩过。
     compaction: ContextCompactionStateOut | None = None
+
+
+AssistantRunStatus = Literal["running", "done", "error", "cancelled"]
+
+
+class AssistantActiveRunOut(BaseModel):
+    """后台运行中的助手回复快照（#10：断流重连与全局生成中入口共用）。"""
+
+    conversation_id: int
+    conversation_title: str = ""
+    surface: ConversationSurface = "page"
+    message_id: int
+    status: AssistantRunStatus
+    last_seq: int = 0
+    truncated: bool = False
+    tool_steps: int = 0
+    created_at: datetime
+    finished_at: datetime | None = None
+
+
+class AssistantRunCancelOut(BaseModel):
+    """显式停止后台助手回复的响应契约（#10）。"""
+
+    message_id: int
+    status: Literal["pending", "complete", "error", "cancelled", "interrupted", "superseded"]
+    cancelled: bool = False

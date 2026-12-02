@@ -50,6 +50,8 @@ interface Props {
   showLoading: boolean;
   activeStream: boolean;
   sending: boolean;
+  /** 当前正在流式生成/重连的助手消息 id（防止刷新重连期间重复渲染占位的 pending 气泡）。 */
+  activeMessageId?: number | null;
   pendingUserText: string;
   /** 正在发送的那条消息的发出时刻（服务端时间戳还没有）。 */
   pendingSentAt: string;
@@ -104,6 +106,7 @@ export default function AssistantMessageList({
   showLoading,
   activeStream,
   sending,
+  activeMessageId = null,
   pendingUserText,
   pendingSentAt,
   pendingUserAttachments,
@@ -137,7 +140,18 @@ export default function AssistantMessageList({
   onOpenReference,
 }: Props) {
   useLocale();
-  const historyMessages = detail?.messages ?? [];
+  const rawHistoryMessages = detail?.messages ?? [];
+  const historyMessages =
+    activeStream && sending && activeMessageId !== null
+      ? rawHistoryMessages.filter(
+          (item) =>
+            !(
+              item.role === "assistant" &&
+              item.status === "pending" &&
+              item.id === activeMessageId
+            ),
+        )
+      : rawHistoryMessages;
   // #13A：「重新生成」只对**最后一条**助手回答出现——历史回答重跑会打乱后面的上下文。
   const lastAssistantId =
     [...historyMessages]

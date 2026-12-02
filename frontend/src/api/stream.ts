@@ -80,30 +80,104 @@ export function parseSSEChunk(
   return { state: { buffer, dataLines }, events };
 }
 
-function dispatchEvents<T>(events: string[], onEvent: (event: T) => void): void {
-  for (const data of events) {
+export interface SSEFrameParserState {
+  buffer: string;
+  dataLines: string[];
+  currentId?: string;
+}
+
+export interface SSEFrame {
+  data: string;
+  id?: string;
+}
+
+export function createSSEFrameParserState(): SSEFrameParserState {
+  return { buffer: "", dataLines: [] };
+}
+
+export function parseSSEFrames(
+  previous: SSEFrameParserState,
+  chunk: string,
+  endOfStream = false,
+): { state: SSEFrameParserState; frames: SSEFrame[] } {
+  const source = previous.buffer + chunk;
+  const dataLines = [...previous.dataLines];
+  let currentId = previous.currentId;
+  const frames: SSEFrame[] = [];
+  let lineStart = 0;
+  let cursor = 0;
+
+  const flushFrame = () => {
+    if (dataLines.length > 0) {
+      frames.push({ data: dataLines.join("\n"), id: currentId });
+    }
+    dataLines.length = 0;
+    currentId = undefined;
+  };
+
+  const processLine = (line: string) => {
+    if (line === "") {
+      flushFrame();
+      return;
+    }
+    if (line.startsWith(":")) return;
+    const colonIndex = line.indexOf(":");
+    const field = colonIndex === -1 ? line : line.slice(0, colonIndex);
+    let value = colonIndex === -1 ? "" : line.slice(colonIndex + 1);
+    if (value.startsWith(" ")) value = value.slice(1);
+    if (field === "id") {
+      currentId = value;
+      return;
+    }
+    if (field === "data") dataLines.push(value);
+  };
+
+  while (cursor < source.length) {
+    const character = source[cursor];
+    if (character === "\n") {
+      processLine(source.slice(lineStart, cursor));
+      cursor += 1;
+      lineStart = cursor;
+      continue;
+    }
+    if (character === "\r") {
+      if (cursor + 1 >= source.length && !endOfStream) break;
+      processLine(source.slice(lineStart, cursor));
+      cursor += source[cursor + 1] === "\n" ? 2 : 1;
+      lineStart = cursor;
+      continue;
+    }
+    cursor += 1;
+  }
+
+  let buffer = source.slice(lineStart);
+  if (endOfStream) {
+    if (buffer) processLine(buffer);
+    buffer = "";
+    flushFrame();
+  }
+  return { state: { buffer, dataLines, currentId }, frames };
+}
+
+function dispatchFrames<T>(
+  frames: SSEFrame[],
+  onEvent: (event: T, eventId?: string) => void,
+): void {
+  for (const frame of frames) {
     let event: T;
     try {
-      event = JSON.parse(data) as T;
+      event = JSON.parse(frame.data) as T;
     } catch {
       throw new ApiError(t("apiErrors.stream.malformed"));
     }
-    onEvent(event);
+    onEvent(event, frame.id);
   }
 }
 
-export async function consumeSSE<T>(
-  url: string,
-  body: unknown,
-  onEvent: (event: T) => void,
-  signal?: AbortSignal,
+async function readSSEResponse<T>(
+  resp: Response,
+  onEvent: (event: T, eventId?: string) => void,
 ): Promise<void> {
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: datasetScopeHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify(body),
-    signal,
-  });
   if (!resp.ok) {
     throw new ApiError(await extractError(resp), resp.status);
   }
@@ -113,15 +187,49 @@ export async function consumeSSE<T>(
 
   const reader = resp.body.getReader();
   const decoder = new TextDecoder("utf-8");
-  let parserState = createSSEParserState();
+  let parserState: SSEFrameParserState = { buffer: "", dataLines: [] };
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    const parsed = parseSSEChunk(parserState, decoder.decode(value, { stream: true }));
+    const parsed = parseSSEFrames(parserState, decoder.decode(value, { stream: true }));
     parserState = parsed.state;
-    dispatchEvents(parsed.events, onEvent);
+    dispatchFrames(parsed.frames, onEvent);
   }
 
-  const final = parseSSEChunk(parserState, decoder.decode(), true);
-  dispatchEvents(final.events, onEvent);
+  const final = parseSSEFrames(parserState, decoder.decode(), true);
+  dispatchFrames(final.frames, onEvent);
+}
+
+export async function consumeSSE<T>(
+  url: string,
+  body: unknown,
+  onEvent: (event: T, eventId?: string) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: datasetScopeHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+    signal,
+  });
+  return readSSEResponse(resp, onEvent);
+}
+
+/** GET 型 SSE 消费（#10 断流重连）：支持携带 ``Last-Event-ID`` 请求头并透传每帧 ``id:``。 */
+export async function consumeSSEGet<T>(
+  url: string,
+  onEvent: (event: T, eventId?: string) => void,
+  signal?: AbortSignal,
+  lastEventId?: number,
+): Promise<void> {
+  const extraHeaders: Record<string, string> = {};
+  if (typeof lastEventId === "number" && lastEventId > 0) {
+    extraHeaders["Last-Event-ID"] = String(lastEventId);
+  }
+  const resp = await fetch(url, {
+    method: "GET",
+    headers: datasetScopeHeaders(extraHeaders),
+    signal,
+  });
+  return readSSEResponse(resp, onEvent);
 }

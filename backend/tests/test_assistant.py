@@ -349,29 +349,30 @@ def test_model_failure_emits_error_and_persists_failed_message(client, monkeypat
 
 
 @pytest.mark.asyncio
-async def test_closing_stream_after_start_marks_pending_message_cancelled(client, monkeypatch):
+async def test_closing_stream_after_start_keeps_run_alive_until_complete(client, monkeypatch):
+    """#10：客户端断开 SSE 只退订，后台 run 继续跑完并落库为 complete。"""
+    import asyncio
+
+    from app.database import SessionLocal
+    from app.services.assistant.assistant_run_registry import get_assistant_run_registry
+
     _configure_llm(client)
     _successful_provider(monkeypatch)
     conversation = _create_conversation(client)
-
-    from app.database import SessionLocal
-
-    db = SessionLocal()
     response = await send_message(
-        conversation["id"],
-        AssistantMessageCreate(content="帮我分析岗位"),
-        db,
+        conversation["id"], AssistantMessageCreate(content="帮我分析岗位"), SessionLocal()
     )
     stream = response.body_iterator
     first_event = await anext(stream)
     assert '"type": "start"' in first_event
+    msg_id = json.loads(first_event.split("data: ", 1)[1])["assistant_message_id"]
     await stream.aclose()
 
-    assistant = client.get(f"/api/assistant/conversations/{conversation['id']}").json()["messages"][
-        1
-    ]
-    assert assistant["status"] == "cancelled"
-    assert assistant["error"] == "回复已中断"
+    run = get_assistant_run_registry().get_run(msg_id)
+    assert run is not None
+    await asyncio.wait_for(run.done_event.wait(), timeout=3.0)
+    assistant = client.get(f"/api/assistant/conversations/{conversation['id']}").json()["messages"][1]
+    assert assistant["status"] == "complete" and assistant["content"] == "建议内容"
 
 
 def _import_skill(client, name: str, prompt: str, files: dict[str, str] | None = None) -> dict:

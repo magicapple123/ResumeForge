@@ -66,6 +66,7 @@ from ..services.assistant.assistant_conversation_groups import (
     rename_conversation_group as rename_conversation_group_record,
 )
 from ..services.assistant.assistant_persistence import latest_assistant_message
+from ..services.assistant.assistant_run_registry import start_dispatch_run
 from ..services.assistant.assistant_service import history_messages_for_model
 from ..services.assistant.assistant_system_prompt import (
     _RELAXED_MODE_NOTE as _RELAXED_MODE_NOTE,
@@ -103,6 +104,7 @@ from ..services.settings_service import (
 from .assistant_compaction_api import register_compaction_routes
 from .assistant_conversation_skills import register_conversation_skill_routes
 from .assistant_regenerate_api import register_regenerate_routes
+from .assistant_runs_api import register_run_routes
 from .assistant_stream import history_snapshot
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
@@ -113,6 +115,8 @@ register_conversation_skill_routes(router)
 register_compaction_routes(router)
 # #13A 重新生成回答：POST /conversations/{id}/messages/{mid}/regenerate。
 register_regenerate_routes(router)
+# #10 后台 run 查询、断流重连与取消：GET/POST /runs/* 与 active-run。
+register_run_routes(router)
 
 # 系统提示词装配（基础提示 + 平台事实 + 能力地图 + 联网/放宽模式说明 + 写操作状态 +
 # 本地时间 + 本对话技能 + 界面上下文）已下沉到
@@ -488,7 +492,7 @@ async def send_message(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     set_ambient_scope(**dispatch.audit_scope)
     return StreamingResponse(
-        dispatch.event_stream(),
+        await start_dispatch_run(dispatch, surface=surface),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

@@ -6,19 +6,31 @@
  * flush、订阅入口、手动停止与测试重置。发送生命周期与 SSE 事件处理仍在
  * assistantStreamStore.ts，通过这里导出的 patch/flag/缓冲访问函数读写状态。
  */
-import type { RefObject } from "react";
+import { useSyncExternalStore, type RefObject } from "react";
 import type {
   AssistantSource,
   AssistantSourceNumber,
+  AssistantSurface,
   AssistantToolCall,
   ContextUsage,
 } from "../../../types";
 import type { PendingAttachment } from "../assistantUtils";
+import type { TouTouStatus } from "../../tou-tou/touTouTypes";
 
 /** 对外暴露的流式会话状态（与原 useAssistantStream 的 useState 一一对应）。 */
 export interface AssistantStreamState {
   sending: boolean;
   sendingConversationId: number | null;
+  /** 当前运行中的助手消息 id（收到 start 或重连恢复时写入）。 */
+  activeMessageId: number | null;
+  /** 当前 run 所属窗口：page 或 floating。 */
+  activeSurface: AssistantSurface | null;
+  /** 全局运行条与完成卡片复用的会话标题快照。 */
+  activeConversationTitle: string;
+  /** 已处理到的最大后台 run 事件序号（from 1；用于重连 after=seq 去重）。 */
+  runSeq: number;
+  /** 当前轮已收到的工具调用步数（全局生成条直接读它）。 */
+  toolSteps: number;
   pendingUserText: string;
   pendingSentAt: string;
   pendingUserAttachments: PendingAttachment[];
@@ -47,6 +59,11 @@ export interface AssistantStreamState {
 const initialState: AssistantStreamState = {
   sending: false,
   sendingConversationId: null,
+  activeMessageId: null,
+  activeSurface: null,
+  activeConversationTitle: "",
+  runSeq: 0,
+  toolSteps: 0,
   pendingUserText: "",
   pendingSentAt: "",
   pendingUserAttachments: [],
@@ -79,8 +96,11 @@ let abortController: AbortController | null = null;
 /** 发送互斥标记（原 sendingRef 的全局化形态）。 */
 let sending = false;
 let requestErrored = false;
+let stopRequested = false;
+let touTouStatusSetter: ((status: TouTouStatus) => void) | null = null;
 const listeners = new Set<() => void>();
 const instances = new Set<AssistantStreamInstance>();
+const resetHooks = new Set<() => void>();
 
 /*
  * delta/reasoning 文本缓冲（T02 流式渲染性能）：这两类事件高频到达（每 token 一发），
@@ -91,6 +111,7 @@ const instances = new Set<AssistantStreamInstance>();
  */
 let pendingTextDelta = "";
 let pendingReasoningDelta = "";
+let pendingRunSeq = 0;
 let flushScheduled = false;
 let flushTimerId: ReturnType<typeof setTimeout> | null = null;
 
@@ -103,12 +124,14 @@ function flushStreamText(): void {
   }
   const textDelta = pendingTextDelta;
   const reasoningDelta = pendingReasoningDelta;
-  if (!textDelta && !reasoningDelta) return;
+  const nextRunSeq = pendingRunSeq > state.runSeq ? pendingRunSeq : state.runSeq;
+  if (!textDelta && !reasoningDelta && nextRunSeq === state.runSeq) return;
   pendingTextDelta = "";
   pendingReasoningDelta = "";
   patchAssistantStream({
     streamingText: state.streamingText + textDelta,
     streamingReasoning: state.streamingReasoning + reasoningDelta,
+    runSeq: nextRunSeq,
   });
 }
 
@@ -132,18 +155,21 @@ function emit(): void {
 
 /** 并入状态并通知订阅者（发送生命周期模块用它写所有低频状态）。 */
 export function patchAssistantStream(next: Partial<AssistantStreamState>): void {
+  if (next.runSeq === 0) pendingRunSeq = 0;
   state = { ...state, ...next };
   emit();
 }
 
 /** 缓冲里的文本增量（delta 事件）。 */
-export function appendAssistantStreamTextDelta(text: string): void {
+export function appendAssistantStreamTextDelta(text: string, seq?: number | null): void {
   pendingTextDelta += text;
+  if (seq && seq > pendingRunSeq) pendingRunSeq = seq;
 }
 
 /** 缓冲里的推理增量（reasoning 事件）。 */
-export function appendAssistantStreamReasoningDelta(text: string): void {
+export function appendAssistantStreamReasoningDelta(text: string, seq?: number | null): void {
   pendingReasoningDelta += text;
+  if (seq && seq > pendingRunSeq) pendingRunSeq = seq;
 }
 
 /** 安排一次合并 flush（rAF 或 50ms 兜底，谁先到谁触发）。 */
@@ -214,6 +240,78 @@ export function setAssistantStreamAbortController(controller: AbortController | 
   abortController = controller;
 }
 
+/** 用户是否在本地主动点击过停止（含 `start` 抵达前的抢先停止）。 */
+export function isAssistantStreamStopRequested(): boolean {
+  return stopRequested;
+}
+
+export function setAssistantStreamStopRequested(value: boolean): void {
+  stopRequested = value;
+}
+
+/** 注册最近一次挂载的 TouTou 状态 setter，供后台重连/停止复用。 */
+export function registerAssistantStreamTouTouSetter(
+  setter: ((status: TouTouStatus) => void) | null,
+): void {
+  touTouStatusSetter = setter;
+}
+
+export function notifyAssistantStreamTouTouStatus(status: TouTouStatus): void {
+  touTouStatusSetter?.(status);
+}
+
+/** 注册测试重置钩子（例如重连去重缓存）。 */
+export function registerAssistantStreamResetHook(hook: () => void): () => void {
+  resetHooks.add(hook);
+  return () => {
+    resetHooks.delete(hook);
+  };
+}
+
+let finishedConversationIds: ReadonlySet<number> = new Set<number>();
+const finishedListeners = new Set<() => void>();
+
+function emitFinished(): void {
+  for (const listener of finishedListeners) listener();
+}
+
+/** 标记某条会话已有完成未读提醒（侧栏蓝点）。 */
+export function markConversationFinished(id: number): void {
+  finishedConversationIds = new Set(finishedConversationIds).add(id);
+  emitFinished();
+}
+
+/** 用户点开该会话后清除完成未读标记。 */
+export function clearConversationFinished(id: number): void {
+  const next = new Set(finishedConversationIds);
+  next.delete(id);
+  finishedConversationIds = next;
+  emitFinished();
+}
+
+function subscribeFinished(listener: () => void): () => void {
+  finishedListeners.add(listener);
+  return () => {
+    finishedListeners.delete(listener);
+  };
+}
+
+/** 订阅完成未读集合；快照引用只在增删时替换，符合 useSyncExternalStore 不变性约定。 */
+export function useFinishedConversations(): ReadonlySet<number> {
+  return useSyncExternalStore(
+    subscribeFinished,
+    () => finishedConversationIds,
+    () => finishedConversationIds,
+  );
+}
+
+/** 仅供测试：清空完成未读集合与订阅。 */
+export function resetFinishedConversationsForTests(): void {
+  finishedConversationIds = new Set<number>();
+  finishedListeners.clear();
+  emitFinished();
+}
+
 /**
  * 仅供测试：把 store 重置回空闲。某个用例把流挂起时避免污染同文件后续用例。
  * 同时清空文本缓冲与挂起的 flush 定时器——否则上一个用例欠下的 flush 会在
@@ -223,13 +321,17 @@ export function resetAssistantStreamForTests(): void {
   abortController = null;
   sending = false;
   requestErrored = false;
+  stopRequested = false;
+  touTouStatusSetter = null;
   pendingTextDelta = "";
   pendingReasoningDelta = "";
+  pendingRunSeq = 0;
   flushScheduled = false;
   if (flushTimerId !== null) {
     clearTimeout(flushTimerId);
     flushTimerId = null;
   }
   state = initialState;
+  for (const hook of resetHooks) hook();
   emit();
 }

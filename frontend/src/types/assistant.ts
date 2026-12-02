@@ -297,8 +297,9 @@ export interface AssistantMessage {
     /** #33 这一轮的工具调用次数（后端按 `tool_calls` 计数）；缺失同上。 */
     tool_calls_count?: number;
   };
-  /** superseded（#13A）：被「重新生成」取代的旧回答，后端过滤后不会下发，仅作类型完整。 */
-  status: "pending" | "complete" | "error" | "cancelled" | "superseded";
+  /** superseded（#13A）：被「重新生成」取代的旧回答，后端过滤后不会下发，仅作类型完整。
+   *  interrupted（#10）：进程重启导致后台生成中断的遗留回答。 */
+  status: "pending" | "complete" | "error" | "cancelled" | "interrupted" | "superseded";
   /**
    * 消息类别（T01）：normal = 普通对话；proposal_result = 写操作终态的派生回写。
    * 可选：更早存下的历史消息没有这个字段，按 normal 处理。
@@ -444,4 +445,20 @@ export const CONTEXT_USAGE_BUCKET_KEYS = [
  * 文件里最独立的一块。**导入路径不变**——这里转出，既有
  * `from ".../types/assistant"` 的引用全部照常工作。
  */
+export type AssistantRunStatus = "running" | "done" | "error" | "cancelled";
+
+/** 服务端后台运行中的助手回复快照（#10：断流重连与全局生成中入口共用）。 */
+export interface AssistantActiveRun {
+  conversation_id: number;
+  conversation_title: string;
+  surface: AssistantSurface;
+  message_id: number;
+  status: AssistantRunStatus;
+  last_seq: number;
+  truncated: boolean;
+  tool_steps: number;
+  created_at: string;
+  finished_at?: string | null;
+}
+
 export type { AssistantStreamEvent } from "./assistantStreamEvents";

@@ -420,6 +420,11 @@ def activate_dataset(dataset_id: str, bind: Engine) -> dict[str, Any]:
         _preview_target(target)
         _commit_switch(dataset_id, target)
 
+    # 切换成功后清理旧数据集已结束的助手 run 缓冲（运行中的已被 _wait_for_idle 挡住）。
+    from .assistant.assistant_run_registry import get_assistant_run_registry
+
+    get_assistant_run_registry().clear_finished_runs()
+
     # 新数据集的备份节奏独立计算：切换后立即唤醒备份调度做一次到期检查（RF-05）。
     from .data_backup import scheduler as auto_backup_scheduler
 

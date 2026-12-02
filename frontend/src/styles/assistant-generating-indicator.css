@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* ===== #10 跨页助手生成中全局指示条 =====
+   独立拆分（assistant-layout.css 已达 470/500 行预算）：挂载在 GlobalOverlays，
+   非 /assistant 路由右上角（避开右下角 TouTou 悬浮球与引导卡）显示，颜色全部走 --rf-* 主题令牌。 */
+.assistant-generating-card {
+  position: fixed;
+  top: 72px;
+  right: 24px;
+  z-index: 40;
+  width: 300px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  background: var(--rf-surface);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--rf-brand) 16%, transparent);
+}
+
+.assistant-generating-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.assistant-generating-card-icon {
+  flex: 0 0 auto;
+  color: var(--rf-info);
+}
+
+.assistant-generating-card-title {
+  flex: 1 1 auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rf-text-body);
+}
+
+.assistant-generating-card-body {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--rf-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-generating-card-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+.assistant-generating-card-actions {
+  margin-top: 4px;
+  display: flex;
+  justify-content: flex-end;
+}
