@@ -9,6 +9,10 @@
 helper 留在那儿，新文件单向导入）。
 """
 
+import json
+
+import pytest
+from app.database import SessionLocal
 from app.models.assistant import ChatMessage
 from app.schemas.setting import LLMConfig
 from app.services.assistant.assistant_context_usage import (
@@ -16,11 +20,13 @@ from app.services.assistant.assistant_context_usage import (
     attachment_text,
     build_context_usage,
     connectors_text,
+    conversation_after_compaction,
     conversation_text,
     message_text,
     tools_text,
     turn_usage,
 )
+from app.services.assistant.assistant_service import current_user_message_parts
 from app.services.llm.token_estimate import estimate_tokens
 from test_assistant import _create_conversation, _events, _send, _successful_provider
 
@@ -234,3 +240,156 @@ def test_stream_emits_context_usage_event(client, monkeypatch):
     assert event_types.index("context_usage") < event_types.index("done")
     if "delta" in event_types:
         assert event_types.index("context_usage") < event_types.index("delta")
+
+
+# ===== 需求 #5 A：准确性（重复计数 / 压缩后不重算） =====
+
+
+def test_bare_user_text_keeps_each_marker_in_exactly_one_bucket():
+    """A1 反证：唯一标记（技能 / 附件 / 显式上下文 / 引用 / 正文）各进各的桶，只算一遍。
+
+    反证方式：``conversation`` 桶**精确等于**裸文本的估算。旧实现把整条当前用户消息
+    塞进对话桶（``conversation_text([*history, user_message])``），技能与附件会在
+    「对话」里再算一遍，这条断言就会因为多出 Z7SKILL / Z7ATTACH 而变红。
+    """
+    quoted = {"role": "assistant", "excerpt": "Z7QUOTE 引用原文"}
+    skill_prompt = "[已导入的技能]\nZ7SKILL 技能提示词"
+    attachment = {"kind": "document", "name": "jd.docx", "text": "Z7ATTACH 附件正文"}
+    context_blocks = ["Z7CTX 显式上下文"]
+    message, bare = current_user_message_parts(
+        "Z7USER 正文", [attachment], context_blocks, quoted, skill_prompt
+    )
+    full = message_text(message.get("content"))
+    for marker in ("Z7SKILL", "Z7ATTACH", "Z7CTX", "Z7QUOTE", "Z7USER"):
+        assert marker in full
+    # 裸文本只留"用户自己写的"：正文 + 引用上文（引用也是对话内容）。
+    assert "Z7QUOTE" in bare and "Z7USER" in bare
+    for marker in ("Z7SKILL", "Z7ATTACH", "Z7CTX"):
+        assert marker not in bare
+
+    connectors = connectors_text("", context_blocks, [attachment])
+    tools = [{"type": "function", "function": {"name": "get_job", "description": "读岗位"}}]
+    usage = turn_usage(
+        prompt_parts={"base": "Z7SYSTEM 系统提示词"},
+        connectors_source=connectors,
+        conversation_source=conversation_after_compaction(
+            [{"role": "system", "content": "Z7SYSTEM 系统提示词"}, message],
+            bare_user_text=bare,
+        ),
+        tools=tools,
+        messages=[{"role": "system", "content": "Z7SYSTEM 系统提示词"}, message],
+        window_tokens=WINDOW,
+        usage_actual=None,
+        skill_prompt=skill_prompt,
+    )
+    buckets = _buckets(usage)
+    assert buckets["conversation"]["tokens"] == estimate_tokens(bare)
+    assert buckets["skills"]["tokens"] == estimate_tokens(skill_prompt)
+    assert buckets["connectors"]["tokens"] == estimate_tokens(connectors)
+    assert buckets["system"]["tokens"] == estimate_tokens("Z7SYSTEM 系统提示词")
+    assert buckets["tools"]["tokens"] == estimate_tokens(json.dumps(tools, ensure_ascii=False))
+    # 总量 = 各桶之和，且各桶都是"只算一遍"的那一份。
+    assert usage["total"] == sum(bucket["tokens"] for bucket in usage["buckets"])
+    # 工具桶的两段拆分也在同一口径上（#5 B）。
+    assert usage["tools_detail"] == {
+        "schema_tokens": estimate_tokens(json.dumps(tools, ensure_ascii=False)),
+        "result_tokens": 0,
+    }
+
+
+def test_conversation_bucket_of_stream_never_counts_the_whole_user_message(
+    client, db_session, monkeypatch
+):
+    """A1 端到端：面板的对话桶 < 「整条当前用户消息 + 历史」的估算（旧口径会相等）。
+
+    用真实一轮（带消息级技能）走完流，拿 provider 实际收到的 messages 反推：
+    对话桶如果还包含技能提示词，就会正好等于 ``conversation_text(messages[1:])``。
+    """
+    from app.models.assistant import AssistantSkill
+
+    _configure_llm_with_window(client)
+    captured: dict = {}
+    _successful_provider(monkeypatch, captured)
+    conversation = _create_conversation(client)
+    skill = AssistantSkill(
+        name="语义标记技能",
+        description="测试用的消息级技能",
+        prompt="Z7SKILL 技能提示词正文" * 5,
+        source_name="测试技能",
+    )
+    db_session.add(skill)
+    db_session.commit()
+    db_session.refresh(skill)
+
+    response = client.post(
+        f"/api/assistant/conversations/{conversation['id']}/messages",
+        json={"content": "Z7USER 正文内容", "skill_ids": [skill.id]},
+    )
+    usage = next(event["usage"] for event in _events(response) if event["type"] == "context_usage")
+    buckets = _buckets(usage)
+    whole_message = estimate_tokens(conversation_text(captured["messages"][1:]))
+    assert buckets["conversation"]["tokens"] < whole_message
+    # 技能只算进技能桶：它与裸文本的差值就来自那句提示词。
+    assert buckets["skills"]["tokens"] > estimate_tokens("Z7SKILL")
+    assert usage["total"] == sum(bucket["tokens"] for bucket in usage["buckets"])
+
+
+@pytest.mark.asyncio
+async def test_compaction_recomputes_tool_bucket_from_compacted_messages(client, monkeypatch):
+    """A2 反证：压缩后 tokens 必须按**压缩后的 messages** 重算，而不是只换百分比。
+
+    压缩把工具结果换成一行占位；如果只调 ``with_window_policy``（旧实现），
+    ``tools.tokens`` 还是压缩前那个大数字，这条断言会直接变红。
+    """
+    from unittest.mock import AsyncMock
+
+    from app.services.assistant import assistant_compaction_store as store
+    from app.services.assistant.assistant_compaction import placeholder_for
+    from app.services.assistant.assistant_context_policy import compact_turn_context
+    from app.services.model_context_windows import ModelWindow
+
+    tools = [{"type": "function", "function": {"name": "get_job", "description": "读岗位"}}]
+    big_result = "岗位结果" * 2_000
+    messages = [
+        {"role": "system", "content": "pinned"},
+        {"role": "user", "content": "用户问题：\n查岗位"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "function": {"name": "get_job"}}]},
+        {"role": "tool", "tool_call_id": "c1", "content": big_result},
+    ]
+    bare = "用户问题：\n查岗位"
+    before = turn_usage(
+        prompt_parts={"base": "pinned"},
+        connectors_source="",
+        conversation_source=conversation_after_compaction(messages, bare_user_text=bare),
+        tools=tools,
+        messages=messages,
+        window_tokens=1_000_000,
+        usage_actual=None,
+    )
+    compacted = [
+        *messages[:-1],
+        {"role": "tool", "tool_call_id": "c1", "content": placeholder_for("get_job", len(big_result))},
+    ]
+    monkeypatch.setattr(
+        store, "compact_before_model", AsyncMock(return_value=(compacted, {"compacted": True}))
+    )
+    current, flags, after = await compact_turn_context(
+        messages,
+        usage=before,
+        window=ModelWindow(1_000_000, "manual"),
+        threshold_tokens=None,
+        factory=SessionLocal,
+        conversation_id=None,
+        provider=None,
+        history=[],
+        history_count=0,
+        tools=tools,
+        bare_user_text=bare,
+    )
+    assert current == compacted and flags["compacted"] is True
+    assert _buckets(after)["tools"]["tokens"] < _buckets(before)["tools"]["tokens"]
+    # 「工具」桶变小、其余桶不变：总量因此下降，而百分比仍按窗口重算过。
+    assert _buckets(after)["conversation"]["tokens"] == _buckets(before)["conversation"]["tokens"]
+    assert after["total"] < before["total"]
+    assert after["percent"] == round(after["total"] / 1_000_000 * 100, 1)
+

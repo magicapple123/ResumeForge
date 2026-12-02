@@ -397,6 +397,11 @@ const assistantUi = {
   "toolLabel.get_resume_preflight": "检查简历",
   "toolLabel.compare_resume_versions": "版本对比",
   "toolLabel.diagnose_recent_errors": "错误诊断",
+  /** 「工具定义与结果」这一行下面的小字（#5 B）：两段各占**这个桶**的比例。 */
+  "assistantUi.contextUsageToolsDetail": "定义 {schema} · 结果 {result}",
+  /** 估算口径的实话（#5 D）：常数不改，但用户有权知道偏差有多大、账单看谁。 */
+  "assistantUi.contextUsageEstimateNote":
+    "估算按 1 个汉字 ≈ 1 token 计，中文内容通常偏高 20–30%；精确账单看服务商用量",
 } as const;
 
 export default assistantUi;

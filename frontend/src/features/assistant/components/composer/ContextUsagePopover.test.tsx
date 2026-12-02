@@ -230,6 +230,42 @@ describe("口径与结构", () => {
     renderPopover({ ...USAGE, usage_actual: null });
     expect(screen.getByText(t("contextUsage.actualUnknown"))).toBeInTheDocument();
   });
+
+  it("工具桶下显示「定义 x% · 结果 y%」（分母是这个桶自己）；旧消息缺字段则不显示", () => {
+    const { unmount } = renderPopover({
+      ...USAGE,
+      // 定义 6,000 / 结果 4,000：定义占 60%，结果占 40%。
+      tools_detail: { schema_tokens: 6_000, result_tokens: 4_000 },
+    });
+    const detail = screen.getByText(
+      t("assistantUi.contextUsageToolsDetail", {
+        schema: formatPercent(60),
+        result: formatPercent(40),
+      }),
+    );
+    expect(detail).toBeInTheDocument();
+    // 小字只挂在「工具定义与结果」那一行，其余四行不带。
+    const toolsRow = [...legendRows()].find((row) =>
+      row.textContent?.includes(t("contextUsage.bucket.tools")),
+    );
+    expect(toolsRow).toContainElement(detail);
+    unmount();
+
+    renderPopover(USAGE);
+    expect(
+      screen.queryByText(
+        t("assistantUi.contextUsageToolsDetail", {
+          schema: formatPercent(60),
+          result: formatPercent(40),
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it("说明估算偏差与真账去处（常数没改，但口径要讲实话）", () => {
+    renderPopover(USAGE);
+    expect(screen.getByText(t("assistantUi.contextUsageEstimateNote"))).toBeInTheDocument();
+  });
 });
 
 describe("窗口未设置", () => {

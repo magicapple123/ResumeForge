@@ -346,6 +346,18 @@ export interface AssistantAttachmentInput {
 }
 
 /**
+ * 「工具」桶的两段拆分（需求 #5 B）。
+ *
+ * 后端按**构造**分别估算工具定义（schema）与已回填的工具结果，面板在「工具定义与结果」
+ * 这一行下面用一句小字把它们各自占这个桶的比例写出来——用户在问"工具怎么占这么多"
+ * 时，答案往往是 schema（每次请求都要发），而不是结果。
+ */
+export interface ContextUsageToolsDetail {
+  schema_tokens: number;
+  result_tokens: number;
+}
+
+/**
  * 上下文用量的一个桶（需求 #6）。
  *
  * `key` 是协议值（system / tools / conversation / connectors / skills），**不翻译**：
@@ -353,8 +365,7 @@ export interface AssistantAttachmentInput {
  */
 export interface ContextUsageBucket {
   key: string;
-  /** 估算 token（后端 `estimate_tokens` 口径，不是服务商口径，禁止用于计费）。 */
-  tokens: number;
+  /** 估算 token（后端 `estimate_tokens` 口径，不是服务商口径，禁止用于计费）。 */ tokens: number;
   /** 该桶占上下文窗口的百分比；窗口未设置时是 `null`（不是 0——没有分母就不猜）。 */
   percent: number | null;
 }
@@ -404,6 +415,13 @@ export interface ContextUsage {
   usage_actual: number | null;
   /** L-15b：本轮被 MCP 工具声明预算挡下、未下发的工具数；缺省 / 0 = 没有被挡。 */
   mcp_omitted_tools?: number;
+  /**
+   * 需求 #5 B：「工具」桶的两段拆分（定义 schema / 结果）。
+   *
+   * 缺省 = 这条消息生成时还没有这个字段（旧消息），面板据此**不显示**小字，
+   * 而不是按 0 拼出一句「定义 0% · 结果 0%」。
+   */
+  tools_detail?: ContextUsageToolsDetail | null;
   /** 压缩状态（#10）；`null` / 缺省 = 这个会话从来没压缩过。 */
   compaction?: ContextCompactionState | null;
 }
