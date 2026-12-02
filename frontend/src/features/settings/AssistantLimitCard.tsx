@@ -23,6 +23,11 @@ import {
   saveAssistantCompactionSetting,
   saveAssistantLimitSetting,
 } from "../../api/settings";
+import {
+  getAssistantSearchLimit,
+  saveAssistantSearchLimit,
+} from "../../api/settingsAssistantSearch";
+import type { AssistantSearchLimitSetting } from "../../types/assistantSearch";
 import type { AssistantCompactionSetting, AssistantLimitSetting } from "../../types";
 import SettingsResetButton from "./SettingsResetButton";
 import { useSettingsResetListener } from "./useSettingsResetListener";
@@ -34,6 +39,9 @@ const ROUNDS_MIN = 1;
 const ROUNDS_MAX = 100;
 const BUDGET_MIN = 1;
 const BUDGET_MAX = 86400;
+// 联网搜索额度：与后端 `AssistantSearchLimitSetting`（ge=1/le=50）逐项一致。
+const SEARCH_MIN = 1;
+const SEARCH_MAX = 50;
 // 压缩阈值是"窗口占用百分比"，后端同样限定 1–99（0% 会每次请求都压缩，100% 永远不触发）。
 const PERCENT_MIN = 1;
 const PERCENT_MAX = 99;
@@ -50,6 +58,9 @@ const LIMIT_DEFAULTS: AssistantLimitSetting = {
   stream_budget_seconds: 1800,
 };
 
+/** 后端缺省值（`assistant_limits.DEFAULT_MAX_WEB_SEARCHES`）；读失败时占位用。 */
+const SEARCH_DEFAULTS: AssistantSearchLimitSetting = { max_web_searches: 5 };
+
 /**
  * I-10：这张卡能恢复默认的键。
  *
@@ -60,6 +71,7 @@ const LIMIT_DEFAULTS: AssistantLimitSetting = {
 const LIMIT_RESET_KEYS = [
   "assistant_max_tool_rounds",
   "assistant_stream_budget_seconds",
+  "assistant_max_web_searches",
   "assistant_tool_result_max_chars",
   "assistant_compaction_model",
   "assistant_compaction_mask_percent",
@@ -73,6 +85,9 @@ export default function AssistantLimitCard() {
   const [rounds, setRounds] = useState(LIMIT_DEFAULTS.max_tool_rounds);
   const [budget, setBudget] = useState(LIMIT_DEFAULTS.stream_budget_seconds);
   const [savedLimits, setSavedLimits] = useState<AssistantLimitSetting>(LIMIT_DEFAULTS);
+  // 联网搜索额度单独一条设置（独立接口）：与上面两项并行读写，互不覆盖。
+  const [searches, setSearches] = useState(SEARCH_DEFAULTS.max_web_searches);
+  const [savedSearches, setSavedSearches] = useState(SEARCH_DEFAULTS);
   const [model, setModel] = useState(COMPACTION_DEFAULTS.model);
   const [maskPercent, setMaskPercent] = useState(COMPACTION_DEFAULTS.mask_percent);
   const [summaryPercent, setSummaryPercent] = useState(COMPACTION_DEFAULTS.summary_percent);
@@ -104,6 +119,13 @@ export default function AssistantLimitCard() {
     } catch {
       // 同上：压缩设置读失败只影响这一块，保持默认值让用户仍可改。
     }
+    try {
+      const search = await getAssistantSearchLimit();
+      setSearches(search.max_web_searches);
+      setSavedSearches(search);
+    } catch {
+      // 同上：搜索额度读失败保持默认 5 次，用户仍可改并保存。
+    }
   }, []);
 
   // Compiler 规范：挂载加载用内联 async IIFE（setState 在自身回调里应用）。
@@ -129,7 +151,8 @@ export default function AssistantLimitCard() {
     trimmedModel !== savedCompaction.model ||
     maskPercent !== savedCompaction.mask_percent ||
     summaryPercent !== savedCompaction.summary_percent;
-  const dirty = limitsDirty || compactionDirty;
+  const searchDirty = searches !== savedSearches.max_web_searches;
+  const dirty = limitsDirty || compactionDirty || searchDirty;
 
   // 与后端同口径的两条前端校验：范围 + 顺序。范围提示挂在**越界那个字段**下方，
   // 顺序提示挂在摘要字段下方——错误出现在用户要改的那一格旁边，而不是按钮上方。
@@ -138,9 +161,12 @@ export default function AssistantLimitCard() {
   const percentsInRange = !maskOutOfRange && !summaryOutOfRange;
   const percentsOrdered = summaryPercent > maskPercent;
   const thresholdsValid = percentsInRange && percentsOrdered;
+  // 搜索额度越界：后端会 422，前端先挡一层并在该字段下方说明范围（不做静默夹取）。
+  const searchOutOfRange = searches < SEARCH_MIN || searches > SEARCH_MAX;
+  const canSave = dirty && thresholdsValid && !searchOutOfRange;
 
   const onSave = async () => {
-    if (saving || !dirty || !thresholdsValid) return;
+    if (saving || !canSave) return;
     setSaving(true);
     try {
       // 只有真的改过的那一组才发请求：没改还 PUT 一次会白白重写一遍全局设置。
@@ -167,6 +193,12 @@ export default function AssistantLimitCard() {
         setMaskPercent(current.mask_percent);
         setSummaryPercent(current.summary_percent);
         setSavedCompaction(current);
+      }
+      if (searchDirty) {
+        // 越界不夹取：用户填 80 就发 80，由后端 422 说清范围（本地已先挡住保存）。
+        const current = await saveAssistantSearchLimit({ max_web_searches: searches });
+        setSearches(current.max_web_searches);
+        setSavedSearches(current);
       }
       message.success(t("assistantLimits.settings.saved"));
     } catch (err) {
@@ -243,6 +275,37 @@ export default function AssistantLimitCard() {
                   <p className="assistant-limits-hint">
                     {t("assistantLimits.settings.budget.hint")}
                   </p>
+                </div>
+              </div>
+              <div className="assistant-limits-row">
+                <label className="assistant-limits-label" htmlFor="assistant-limit-searches">
+                  {t("assistantLimits.settings.search.label")}
+                </label>
+                <div className="assistant-limits-field">
+                  <InputNumber
+                    id="assistant-limit-searches"
+                    className="assistant-limits-number is-searches"
+                    min={SEARCH_MIN}
+                    max={SEARCH_MAX}
+                    step={1}
+                    precision={0}
+                    value={searches}
+                    disabled={saving}
+                    suffix={t("assistantLimits.settings.search.unit")}
+                    aria-label={t("assistantLimits.settings.search.label")}
+                    onChange={(value) => setSearches(asNumber(value, searches))}
+                  />
+                  <p className="assistant-limits-hint">
+                    {t("assistantLimits.settings.search.hint")}
+                  </p>
+                  {searchOutOfRange && (
+                    <p className="assistant-limits-error" role="alert">
+                      {t("assistantLimits.settings.search.rangeHint", {
+                        min: SEARCH_MIN,
+                        max: SEARCH_MAX,
+                      })}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -352,12 +415,7 @@ export default function AssistantLimitCard() {
           {dirty ? (
             <span className="assistant-limits-dirty">{t("assistantLimits.settings.dirty")}</span>
           ) : null}
-          <Button
-            type="primary"
-            loading={saving}
-            disabled={!dirty || !thresholdsValid}
-            onClick={() => void onSave()}
-          >
+          <Button type="primary" loading={saving} disabled={!canSave} onClick={() => void onSave()}>
             {t("assistantLimits.settings.save")}
           </Button>
         </div>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** AI 求职助手会话、消息和流式事件类型。 */
 
+import type { AssistantSearchBudget } from "./assistantSearch";
 import type { ResumeKind } from "./resumeRef";
 
 export interface AssistantConversationBrief {
@@ -296,6 +297,11 @@ export interface AssistantMessage {
     duration_ms?: number;
     /** #33 这一轮的工具调用次数（后端按 `tool_calls` 计数）；缺失同上。 */
     tool_calls_count?: number;
+    /**
+     * 联网搜索额度快照（#搜索额度）：额度用完暂停时 `paused=true`，前端在气泡下方
+     * 渲染暂停卡片；「继续」后旧消息写 `resumed_by` 指向新回答，卡片不再出现。
+     */
+    search_budget?: AssistantSearchBudget;
   };
   /** superseded（#13A）：被「重新生成」取代的旧回答，后端过滤后不会下发，仅作类型完整。
    *  interrupted（#10）：进程重启导致后台生成中断的遗留回答。 */

@@ -13,6 +13,8 @@ const toolCalls = {
   "toolLabel.get_job": "查看岗位详情",
   "toolLabel.list_resumes": "查询简历",
   "toolLabel.get_resume": "查看简历详情",
+  "toolLabel.list_external_resumes": "查询外部简历",
+  "toolLabel.get_external_resume": "查看外部简历详情",
   "toolLabel.get_profile": "查看个人资料",
   "toolLabel.create_job": "新建岗位",
   "toolLabel.update_job": "修改岗位",

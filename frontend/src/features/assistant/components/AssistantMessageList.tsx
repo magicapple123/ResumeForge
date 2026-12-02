@@ -37,6 +37,7 @@ import {
   StreamingStatus,
 } from "./AssistantMessageContent";
 import MessageProcess from "./MessageProcess";
+import SearchBudgetPausedCard from "./SearchBudgetPausedCard";
 import type { PendingAttachment } from "../assistantUtils";
 import type { StarterPrompt } from "../assistantTypes";
 import { t } from "../../../i18n";
@@ -223,15 +224,35 @@ export default function AssistantMessageList({
                 onOpenReference={onOpenReference}
               />
             );
+            // 搜索额度用完的暂停卡片挂在这条回答下方：状态来自消息 context，
+            // 刷新后仍在，必须整块（气泡 + 卡片）一起被压缩边界/多选包裹。
+            const pauseCard =
+              item.role === "assistant" && item.context.search_budget?.paused ? (
+                <SearchBudgetPausedCard
+                  budget={item.context.search_budget}
+                  conversationId={item.conversation_id}
+                  messageId={item.id}
+                  surface={surface}
+                  disabled={sending}
+                />
+              ) : null;
+            const bubbleWithPause = pauseCard ? (
+              <>
+                {bubble}
+                {pauseCard}
+              </>
+            ) : (
+              bubble
+            );
             // T25：摘要覆盖到的最后一条消息下方画边界（不是上方：边界之后的消息仍然在上下文里）。
             const content =
               compaction && anchorVisible && item.id === anchorId ? (
                 <>
-                  {bubble}
+                  {bubbleWithPause}
                   <CompactionBoundary conversationId={detail?.id ?? 0} compaction={compaction} />
                 </>
               ) : (
-                bubble
+                bubbleWithPause
               );
             // 多选时不挂右键菜单：那套操作（引用、复制）此时都用不上，右键还要和勾选抢交互。
             if (selecting) {

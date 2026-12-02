@@ -16,13 +16,21 @@ const apiMocks = vi.hoisted(() => ({
   saveAssistantCompactionSetting: vi.fn(),
 }));
 
+const searchApiMocks = vi.hoisted(() => ({
+  getAssistantSearchLimit: vi.fn(),
+  saveAssistantSearchLimit: vi.fn(),
+}));
+
 vi.mock("../../api/settings", () => apiMocks);
+// 搜索额度走独立接口（`api/settingsAssistantSearch.ts`）：不 mock 会真的发一次 fetch。
+vi.mock("../../api/settingsAssistantSearch", () => searchApiMocks);
 
 import AssistantLimitCard from "./AssistantLimitCard";
 import { t } from "../../i18n";
 
 const LIMIT_DEFAULTS = { max_tool_rounds: 30, stream_budget_seconds: 1800 };
 const COMPACTION_DEFAULTS = { model: "", mask_percent: 60, summary_percent: 75 };
+const SEARCH_DEFAULTS = { max_web_searches: 5 };
 
 function renderCard() {
   return render(
@@ -71,6 +79,10 @@ beforeEach(() => {
   apiMocks.getAssistantCompactionSetting.mockResolvedValue(COMPACTION_DEFAULTS);
   apiMocks.saveAssistantCompactionSetting.mockReset();
   apiMocks.saveAssistantCompactionSetting.mockImplementation(async (setting) => setting);
+  searchApiMocks.getAssistantSearchLimit.mockReset();
+  searchApiMocks.getAssistantSearchLimit.mockResolvedValue(SEARCH_DEFAULTS);
+  searchApiMocks.saveAssistantSearchLimit.mockReset();
+  searchApiMocks.saveAssistantSearchLimit.mockImplementation(async (setting) => setting);
 });
 
 afterEach(cleanup);
@@ -203,6 +215,59 @@ describe("AssistantLimitCard 上下文压缩", () => {
 
     expect(await screen.findByText(failure)).toBeInTheDocument();
     expect(summaryInput()).toHaveValue("80");
+    expect(screen.queryByText(t("assistantLimits.settings.saved"))).toBeNull();
+  });
+});
+
+describe("AssistantLimitCard web search budget", () => {
+  function searchInput() {
+    return screen.getByRole("spinbutton", { name: t("assistantLimits.settings.search.label") });
+  }
+
+  it("shows the backend value and only PUTs the search endpoint when that is the only edit", async () => {
+    searchApiMocks.saveAssistantSearchLimit.mockResolvedValue({ max_web_searches: 8 });
+    renderCard();
+    await waitFor(() => expect(searchInput()).toHaveValue("5"));
+
+    fireEvent.change(searchInput(), { target: { value: "8" } });
+    fireEvent.click(saveButton());
+
+    await waitFor(() =>
+      expect(searchApiMocks.saveAssistantSearchLimit).toHaveBeenCalledWith({ max_web_searches: 8 }),
+    );
+    expect(await screen.findByText(t("assistantLimits.settings.saved"))).toBeInTheDocument();
+    // 另外两组没脏：不该被顺手重写一遍（否则一次保存会覆盖别人的改动）。
+    expect(apiMocks.saveAssistantLimitSetting).not.toHaveBeenCalled();
+    expect(apiMocks.saveAssistantCompactionSetting).not.toHaveBeenCalled();
+  });
+
+  it("does not clamp an out-of-range stored value: shows the range hint and blocks saving", async () => {
+    // antd 会把输入夹在 1–50，所以这条真正防的是「库里已有一份越界值」。
+    searchApiMocks.getAssistantSearchLimit.mockResolvedValue({ max_web_searches: 80 });
+    renderCard();
+    await waitFor(() => expect(searchInput()).toHaveValue("80"));
+
+    expect(
+      screen.getByText(t("assistantLimits.settings.search.rangeHint", { min: 1, max: 50 })),
+    ).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+    fireEvent.click(saveButton());
+    expect(searchApiMocks.saveAssistantSearchLimit).not.toHaveBeenCalled();
+  });
+
+  it("surfaces the backend 422 text instead of a generic failure", async () => {
+    searchApiMocks.saveAssistantSearchLimit.mockRejectedValue(
+      new Error("max_web_searches must be between 1 and 50"),
+    );
+    renderCard();
+    await waitFor(() => expect(searchInput()).toHaveValue("5"));
+
+    fireEvent.change(searchInput(), { target: { value: "9" } });
+    fireEvent.click(saveButton());
+
+    expect(
+      await screen.findByText("max_web_searches must be between 1 and 50"),
+    ).toBeInTheDocument();
     expect(screen.queryByText(t("assistantLimits.settings.saved"))).toBeNull();
   });
 });

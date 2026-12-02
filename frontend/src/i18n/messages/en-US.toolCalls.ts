@@ -13,6 +13,8 @@ const toolCalls = {
   "toolLabel.get_job": "View Job details",
   "toolLabel.list_resumes": "List Resumes",
   "toolLabel.get_resume": "View Resume details",
+  "toolLabel.list_external_resumes": "List external resumes",
+  "toolLabel.get_external_resume": "View external resume details",
   "toolLabel.get_profile": "View the Profile",
   "toolLabel.create_job": "Create a Job",
   "toolLabel.update_job": "Update a Job",

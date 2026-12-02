@@ -22,6 +22,7 @@ import type {
   AssistantWriteProposal,
   ContextUsage,
 } from "./assistant";
+import type { AssistantSearchBudget } from "./assistantSearch";
 
 export type AssistantStreamEvent = (
   | {
@@ -54,6 +55,13 @@ export type AssistantStreamEvent = (
   | { type: "context_usage"; usage: ContextUsage }
   // 工具轮次到顶：后端先停下并如实上报轮数，前端据此给「继续」入口（需求 #5）。
   | { type: "round_limit"; rounds: number }
+  /**
+   * 搜索额度用完、本轮收尾前下发（`done` 之前）。
+   *
+   * 暂停卡片不靠这个事件渲染——它从消息 `context.search_budget` 还原，刷新后照样在；
+   * 事件只用于在流式期间就能提示用户「停在这里、可以继续」。
+   */
+  | { type: "budget_paused"; budget: AssistantSearchBudget }
   /**
    * #1：首轮会话标题的语义总结已回填（早于 `done` 下发）。
    *
