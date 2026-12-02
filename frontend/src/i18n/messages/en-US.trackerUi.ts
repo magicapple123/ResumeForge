@@ -66,6 +66,30 @@ const trackerUi = {
   /** CR-19: last "contacted" follow-up (month-day). */
   "trackerUi.card.followup": "Contacted · {date}",
 
+  /** Quick-edit card (#13): edit stage note / next step / due date in place. */
+  "trackerUi.quick.action": "Quick edit",
+  "trackerUi.quick.addStageNote": "+ Stage note",
+  "trackerUi.quick.addNextAction": "+ Add next step (date optional)",
+  "trackerUi.quick.field.stageNote": "Stage note",
+  "trackerUi.quick.field.nextAction": "Next step",
+  "trackerUi.quick.field.date": "Due date",
+  "trackerUi.quick.placeholder.stageNote": "One line on where this stands",
+  "trackerUi.quick.placeholder.nextAction": "e.g. Confirm the second-round time",
+  "trackerUi.quick.placeholder.date": "Pick a date",
+  "trackerUi.quick.dialogLabel": "Quick edit stage note and next step for {name}",
+  /** Accessible names for the entries: must contain the visible text (`{text}`). */
+  "trackerUi.quick.aria.editStage": "Edit stage note: {text}",
+  "trackerUi.quick.aria.addStage": "Add a stage note: {name}",
+  "trackerUi.quick.aria.editNext": "Edit next step: {text}",
+  "trackerUi.quick.aria.addNext": "Add a next step: {name}",
+  "trackerUi.quick.aria.editDate": "Edit due date: {text}",
+  "trackerUi.quick.save": "Save",
+  "trackerUi.quick.cancel": "Cancel",
+  "trackerUi.quick.saved": "To-do details updated",
+  "trackerUi.quick.undone": "Quick edit undone",
+  "trackerUi.quick.saveFailed": "Couldn't save, please retry",
+  "trackerUi.quick.undoFailed": "Undo failed — the record keeps the edited values",
+
   "trackerUi.source.apply": "Auto-logged from the apply console",
   "trackerUi.source.manual": "Added manually",
   "trackerUi.source.recognized": "Imported from messages",

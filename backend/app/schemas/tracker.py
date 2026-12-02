@@ -237,6 +237,49 @@ class TrackStatusPatch(BaseModel):
         return cleaned
 
 
+class TrackQuickFieldsPatch(BaseModel):
+    """``PATCH /api/tracker/{id}/quick-fields`` 的请求体（#13 快速编辑卡）。
+
+    只带"阶段说明 + 下一步（文本与截止日期）"三项，语义是**整体覆盖这三个字段**：
+    前端 Popover 卡里三个输入框始终同时提交，所以三个键都必填（``...``）——
+    给默认值会让"调用方漏传 ``next_action``"被静默读成"清空下一步"，把用户的
+    待办抹掉而不报错。
+
+    为什么不用 ``TrackUpdate``：那是整份替换，要求 job_id/resume_id/channel/link/
+    applied_at 全量回传，既会撞上"内外简历互斥"校验，也会用前端手里的旧快照覆盖
+    别人刚改的字段。这里三个字段与 status / 简历关联 / 投递渠道互不相干。
+
+    校验复用常量与 :func:`_is_date_or_empty`；``extra="forbid"`` 挡住"以为能顺手改
+    status"的调用方（改状态有自己的端点，它要写事件）。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    stage_note: str = Field(max_length=MAX_TRACK_STAGE_NOTE_CHARS)
+    next_action: str = Field(max_length=MAX_TRACK_NEXT_ACTION_CHARS)
+    # 空串 = 没有截止日期（只有文本也合法）；``2026-02-31`` 这类不存在的日历日 → 422。
+    next_action_date: str = Field(max_length=MAX_TRACK_DATE_CHARS)
+
+    @field_validator("next_action_date")
+    @classmethod
+    def date_must_be_real(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if not _is_date_or_empty(cleaned):
+            raise ValueError("日期要写成 2026-09-18 这样的真实日期，或留空")
+        return cleaned
+
+    @model_validator(mode="after")
+    def strip_text_fields(self) -> TrackQuickFieldsPatch:
+        """两端空白去掉再落库：用户手打的东西几乎总带一个尾随空格。
+
+        与 ``TrackRecordIn`` 同一口径（那里也 ``strip()``），否则"清空"会变成
+        "存了一个空格"——卡片上不显示内容，但字段非空，空态入口就不出现了。
+        """
+        self.stage_note = self.stage_note.strip()
+        self.next_action = self.next_action.strip()
+        return self
+
+
 class TrackOut(TrackCreate):
     model_config = ConfigDict(from_attributes=True)
 
@@ -384,6 +427,7 @@ __all__ = [
     "TrackOut",
     "TrackParseOut",
     "TrackParseRequest",
+    "TrackQuickFieldsPatch",
     "TrackRecordIn",
     "TrackStatsOut",
     "TrackStatusPatch",

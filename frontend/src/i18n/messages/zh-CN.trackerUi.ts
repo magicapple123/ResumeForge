@@ -65,6 +65,30 @@ const trackerUi = {
   /** CR-19：最近一次「已联系」跟进（`{date}` 是月-日）。 */
   "trackerUi.card.followup": "已联系 · {date}",
 
+  /** 快速编辑卡（#13）：行内改「阶段说明 / 下一步 / 截止日期」。 */
+  "trackerUi.quick.action": "快速编辑",
+  "trackerUi.quick.addStageNote": "+ 阶段说明",
+  "trackerUi.quick.addNextAction": "+ 添加下一步（可带截止日期）",
+  "trackerUi.quick.field.stageNote": "阶段说明",
+  "trackerUi.quick.field.nextAction": "下一步",
+  "trackerUi.quick.field.date": "截止日期",
+  "trackerUi.quick.placeholder.stageNote": "一句话说明现在到哪一步",
+  "trackerUi.quick.placeholder.nextAction": "例如：确认二面时间",
+  "trackerUi.quick.placeholder.date": "选择日期",
+  "trackerUi.quick.dialogLabel": "快速编辑 {name} 的阶段说明与下一步",
+  /** 入口的读屏名：必须**含可见文字**（`{text}` 就是行上展示的那一句），否则 axe 判名不一致。 */
+  "trackerUi.quick.aria.editStage": "编辑阶段说明：{text}",
+  "trackerUi.quick.aria.addStage": "添加阶段说明：{name}",
+  "trackerUi.quick.aria.editNext": "编辑下一步：{text}",
+  "trackerUi.quick.aria.addNext": "添加下一步：{name}",
+  "trackerUi.quick.aria.editDate": "编辑截止日期：{text}",
+  "trackerUi.quick.save": "保存",
+  "trackerUi.quick.cancel": "取消",
+  "trackerUi.quick.saved": "待办信息已更新",
+  "trackerUi.quick.undone": "已撤销这次快速编辑",
+  "trackerUi.quick.saveFailed": "没保存上，请重试",
+  "trackerUi.quick.undoFailed": "撤销没成功，记录仍是修改后的内容",
+
   "trackerUi.source.apply": "投递台自动记录",
   "trackerUi.source.manual": "手动添加",
   "trackerUi.source.recognized": "识别导入",

@@ -30,6 +30,7 @@ from ..schemas.tracker import (
     TRACK_NOTE_PREVIEW_CHARS,
     TrackCreate,
     TrackOut,
+    TrackQuickFieldsPatch,
     TrackRecordIn,
     TrackUpdate,
 )
@@ -74,6 +75,7 @@ __all__ = [
     "preview_merges",
     "record_applied",
     "save_track_record",
+    "set_track_quick_fields",
     "set_track_status",
     "summarize",
     "to_csv",
@@ -335,6 +337,45 @@ def record_applied(
                 job_title=title,
                 idempotency_key=attempt_key,
             )
+
+
+def set_track_quick_fields(
+    db: Session, record: ApplicationTrack, payload: TrackQuickFieldsPatch
+) -> ApplicationTrack:
+    """就地改「阶段说明 / 下一步 / 截止日期」（#13 快速编辑卡）。
+
+    与 ``set_track_status``（只碰 status）并列的第二个窄端点：用户在卡片上改一句
+    阶段说明或一条下一步，不该为此把整条记录 PUT 回去——那会用本地旧快照覆盖别人
+    刚改的备注/简历关联，也会撞上整份替换才有的互斥校验。
+
+    三条口径：
+
+    1. **只碰这三个字段**：status / job_id / resume_id / channel / link / applied_at
+       一个都不动，因此时间线索性、投递血缘、漏斗统计都不会被这次编辑扰动；
+    2. **不写 ``track_event``**：时间线记录的是"阶段变化"（``record_status_change``），
+       改一句说明不是一次状态迁移。写进去只会把时间线变成编辑日志；
+    3. **三个字段整体覆盖，含清空**：三个都空 = 清掉这条记录的待办信息；
+       只有文本没有日期也合法（"催一下 HR" 不一定要挑日子）。
+
+    三个值都没变时直接返回、不 commit：避免把 ``updated_at`` 往前推（"停滞提醒"读它），
+    也让重复保存不再产生一次无意义的写入。
+    """
+    if (
+        record.stage_note == payload.stage_note
+        and record.next_action == payload.next_action
+        and record.next_action_date == payload.next_action_date
+    ):
+        return record
+    record.stage_note = payload.stage_note
+    record.next_action = payload.next_action
+    record.next_action_date = payload.next_action_date
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    db.refresh(record)
+    return record
 
 
 def track_out(record: ApplicationTrack) -> TrackOut:

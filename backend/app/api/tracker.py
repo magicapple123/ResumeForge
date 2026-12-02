@@ -29,6 +29,7 @@ from ..schemas.tracker import (
     TrackOut,
     TrackParseOut,
     TrackParseRequest,
+    TrackQuickFieldsPatch,
     TrackStatsOut,
     TrackStatusPatch,
     TrackUpdate,
@@ -59,6 +60,7 @@ from ..services.tracker import (
     list_tracks_page,
     preview_merges,
     save_track_record,
+    set_track_quick_fields,
     set_track_status,
     summarize,
     to_json,
@@ -345,6 +347,31 @@ def patch_track_status(track_id: int, payload: TrackStatusPatch, db: Session = D
     if record is None:
         raise HTTPException(status_code=404, detail="进度记录不存在或已被删除")
     return track_out(set_track_status(db, record, payload.status, payload.status_date))
+
+
+@router.patch("/{track_id}/quick-fields", response_model=TrackOut)
+def patch_track_quick_fields(
+    track_id: int, payload: TrackQuickFieldsPatch, db: Session = Depends(get_db)
+):
+    """就地改「阶段说明 / 下一步 / 截止日期」（#13 快速编辑卡）。
+
+    第三个窄端点（第一个是 ``/status``，第二个是整份 PUT）：卡片上的 Popover 只提交
+    这三个字段，**不碰** status / job_id / resume_id / channel / link / applied_at——
+    所以不会触发整份校验，也不会用本地旧快照覆盖别人刚改的字段。
+
+    三条口径与 ``services.tracker.set_track_quick_fields`` 一致：
+
+    - 三个字段整体覆盖，三个都空 = 清掉这条记录的待办信息（只有文本没日期也合法）；
+    - **不写 ``track_event``**：时间线只记阶段变化，改一句说明不是一次迁移；
+    - 记录不存在或已软删 → 404（与详情、状态端点同一口径）。
+
+    非法长度/日期 → 422（由 ``TrackQuickFieldsPatch`` 校验：stage_note ≤64、
+    next_action ≤255、日期必须是真实的 ``YYYY-MM-DD``）。
+    """
+    record = track_or_none(db, track_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="进度记录不存在或已被删除")
+    return track_out(set_track_quick_fields(db, record, payload))
 
 
 @router.delete("/{track_id}", status_code=204)

@@ -30,6 +30,8 @@ import { useRowActionMenu } from "../../components/common/rowActionMenu";
 import { safeExternalUrl } from "../../utils/externalUrl";
 import { formatServerTime } from "../../utils/serverTime";
 import { daysOverdue } from "./trackDates";
+import type { QuickEditBinding, QuickFocusField } from "./TrackQuickEditCard";
+import { TrackQuickEditTrigger } from "./TrackQuickEditCard";
 
 interface Props {
   track: Track;
@@ -49,6 +51,13 @@ interface Props {
   highlighted?: boolean;
   /** 长列表每 10 行的分组起点：加一条 2px 细分隔，不重新加回卡片。 */
   groupStart?: boolean;
+  /**
+   * 快速编辑（#13）：就地改「阶段说明 / 下一步 / 截止日期」。不传则这一行退化成纯文本
+   * （只读复用场景），⋮ 菜单里也不出现「快速编辑」。
+   */
+  onQuickFields?: QuickEditBinding["save"];
+  /** 这一行正在保存快速编辑：浮层里的按钮进 loading，且不响应第二次提交。 */
+  quickSaving?: boolean;
 }
 
 /** 元信息只留「月-日」：`2026-10-15` → `10-15`，完整日期在 tooltip/表单里仍可查。 */
@@ -87,6 +96,8 @@ export default function TrackCard({
   statusPending = false,
   highlighted = false,
   groupStart = false,
+  onQuickFields,
+  quickSaving = false,
 }: Props) {
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后行内容停在旧文案。
   useLocale();
@@ -171,6 +182,16 @@ export default function TrackCard({
   // 展开态自己持有：`aria-expanded` 必须跟着真实展开状态走（读屏要能报"已展开"）。
   const [statusOpen, setStatusOpen] = useState(false);
   const statusInteractive = Boolean(onStatusChange) && !statusPending;
+  // 快速编辑只维护"哪一栏开着"：三处入口（说明 / 下一步文本 / 日期 chip）共用这一张卡，
+  // 同时只可能开一张（各自 `open={focus === 自己的栏}`）。
+  const [quickFocus, setQuickFocus] = useState<QuickFocusField | null>(null);
+  const quick: QuickEditBinding = {
+    enabled: Boolean(onQuickFields),
+    focus: quickFocus,
+    setFocus: setQuickFocus,
+    saving: quickSaving,
+    save: onQuickFields,
+  };
 
   return (
     // data-stage-index 注入阶段色（--rf-stage-color/--rf-stage-bar，见 tracker-board.css）：
@@ -199,7 +220,21 @@ export default function TrackCard({
           ) : (
             <Typography.Text type="secondary">{jobTitle}</Typography.Text>
           )}
-          {track.stage_note && <span className="track-stage-note">{track.stage_note}</span>}
+          {track.stage_note ? (
+            <TrackQuickEditTrigger quick={quick} track={track} variant="stage" name={displayName}>
+              {track.stage_note}
+            </TrackQuickEditTrigger>
+          ) : (
+            // 空态入口：虚线胶囊，悬停这一行才出现（触屏没有 hover，走 ⋮ 菜单的「快速编辑」）。
+            <TrackQuickEditTrigger
+              quick={quick}
+              track={track}
+              variant="stageEmpty"
+              name={displayName}
+            >
+              {t("trackerUi.quick.addStageNote")}
+            </TrackQuickEditTrigger>
+          )}
           {/* 关联链接：`target="_blank"` 必须配 `rel="noopener noreferrer"`，
               否则新页面能通过 `window.opener` 反向操纵本页。 */}
           {link && (
@@ -252,6 +287,16 @@ export default function TrackCard({
                 // 来源是系统字段：收进菜单顶部，不与「投递/更新」这些业务日期同级。
                 { key: "source", label: t(TRACK_SOURCE_LABEL_KEYS[track.source]), disabled: true },
                 { key: "source-divider", type: "divider" },
+                // 触屏没有 hover，空态虚线胶囊永远不显形：这是唯一一条不必悬停也能进的入口。
+                ...(onQuickFields
+                  ? [
+                      {
+                        key: "quick",
+                        label: t("trackerUi.quick.action"),
+                        onClick: () => setQuickFocus("stage"),
+                      },
+                    ]
+                  : []),
                 { key: "edit", label: t("trackerUi.card.action.edit"), onClick: onEdit },
                 {
                   key: "delete",
@@ -305,15 +350,29 @@ export default function TrackCard({
             {evidence}
           </span>
         )}
+        {/* 没有下一步时也留一个入口，但不占一行：虚线胶囊并进元信息行，悬停才显形。 */}
+        {!track.next_action && !track.next_action_date && (
+          <TrackQuickEditTrigger quick={quick} track={track} variant="nextEmpty" name={displayName}>
+            {t("trackerUi.quick.addNextAction")}
+          </TrackQuickEditTrigger>
+        )}
       </div>
 
       {(track.next_action || track.next_action_date) && (
         <div className={`track-card-next${overdue ? " is-overdue" : ""}`}>
           <span className="track-card-next-label">{t("trackerUi.card.nextStep")}</span>
           <span className="track-card-next-body">
-            <span>{track.next_action || t("trackerUi.card.emptyNextAction")}</span>
+            {track.next_action ? (
+              <TrackQuickEditTrigger quick={quick} track={track} variant="next" name={displayName}>
+                {track.next_action}
+              </TrackQuickEditTrigger>
+            ) : (
+              <span>{t("trackerUi.card.emptyNextAction")}</span>
+            )}
             {track.next_action_date && (
-              <span className="track-card-date-chip">{shortDate(track.next_action_date)}</span>
+              <TrackQuickEditTrigger quick={quick} track={track} variant="chip" name={displayName}>
+                {shortDate(track.next_action_date)}
+              </TrackQuickEditTrigger>
             )}
             {overdue && (
               <span className="track-card-overdue">

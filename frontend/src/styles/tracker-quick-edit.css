@@ -1,0 +1,120 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 求职进度 · 快速编辑卡（#13）：行内「阶段说明 / 下一步 / 截止日期」的入口与浮层。
+   只放这一件事的样式——tracker-board.css 已到 483 行的预算，不再往里塞。
+   可编辑的文本统一是 <button>，外观必须与原来的 <span> 一字不差（颜色/字号/前置圆点
+   都仍由 tracker-board.css 的 .track-stage-note / .track-card-* 提供），这里只补
+   "它是个按钮"的重置与悬停暗示。*/
+
+.track-quick-trigger {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: text;
+}
+
+/* 悬停/键盘聚焦才提示"这里能改"：虚线在文字下方，不改变行高，也不抢注意力。 */
+.track-quick-trigger:hover,
+.track-quick-trigger:focus-visible {
+  text-decoration: underline dashed var(--rf-border-strong);
+  text-underline-offset: 3px;
+}
+
+.track-quick-trigger:focus-visible {
+  outline: 2px solid var(--rf-info);
+  outline-offset: 2px;
+}
+
+/* 下一步正文：原来是一个 <span>，现在是按钮，排版要一模一样。 */
+.track-card-next-text {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* 日期 chip 也是入口：内容宽度由文字决定，按钮的最小宽度不能把它撑成方块。 */
+.track-quick-chip {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.track-quick-chip:hover,
+.track-quick-chip:focus-visible {
+  color: var(--rf-info);
+}
+
+/* 空态：虚线胶囊。默认透明不占视线，悬停整行（或键盘进入本行）才出现；
+   触屏没有 hover，唯一入口是 ⋮ 菜单里的「快速编辑」。 */
+.track-quick-placeholder {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px dashed var(--rf-border-strong);
+  border-radius: 9px;
+  background: none;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.track-card:hover .track-quick-placeholder,
+.track-card:focus-within .track-quick-placeholder,
+.track-quick-placeholder:focus-visible {
+  opacity: 1;
+}
+
+.track-quick-placeholder:hover,
+.track-quick-placeholder:focus-visible {
+  border-color: var(--rf-info);
+  color: var(--rf-info);
+}
+
+.track-quick-placeholder:focus-visible {
+  outline: 2px solid var(--rf-info);
+  outline-offset: 2px;
+}
+
+/* 浮层内容：三行字段 + 错误 + 动作。宽度钉住，避免 Input 把 Popover 撑成一行长条。 */
+.track-quick-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+}
+
+.track-quick-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.track-quick-field-label {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+/* 日期框与两个输入框同宽：antd 的 Picker 默认按内容宽度。 */
+.track-quick-edit .ant-picker {
+  width: 100%;
+}
+
+.track-quick-error {
+  color: var(--rf-error-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.track-quick-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

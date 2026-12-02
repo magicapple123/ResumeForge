@@ -46,6 +46,7 @@ import { parseTrackSort, trackSortParams } from "../features/tracker/trackSort";
 import { useTrackerDeepLink } from "../features/tracker/useTrackerDeepLink";
 import { useTrackerTrackFocus } from "../features/tracker/useTrackerTrackFocus";
 import { useTrackStatusChange } from "../features/tracker/useTrackStatusChange";
+import { useTrackQuickEdit } from "../features/tracker/useTrackQuickEdit";
 import { useApi } from "../hooks/useApi";
 import { useDeleteUndo } from "../features/trash/useDeleteUndo";
 import { downloadBlob } from "../utils/download";
@@ -219,6 +220,8 @@ export default function TrackerPage() {
   const deleteUndo = useDeleteUndo();
   // 状态就地改（整改 #15）：专端点 + 5 秒撤销，成功后跟删除一样两边一起刷新。
   const statusChange = useTrackStatusChange({ onChanged: reloadAll });
+  // 快速编辑（#13）：只改阶段说明 / 下一步 / 截止日期，成功后与状态改动同一口径刷新。
+  const quickEdit = useTrackQuickEdit({ onChanged: reloadAll });
   const remove = async (track: Track) => {
     try {
       await deleteUndo.run({ type: "track", ids: [track.id] }, () => deleteTrack(track.id), {
@@ -371,6 +374,8 @@ export default function TrackerPage() {
             onDelete={() => void remove(track)}
             onStatusChange={(target, next) => void statusChange.change(target, next)}
             statusPending={statusChange.pendingId === track.id}
+            onQuickFields={quickEdit.save}
+            quickSaving={quickEdit.savingId === track.id}
             highlighted={highlightedTrackId === track.id}
           />
         ))}
