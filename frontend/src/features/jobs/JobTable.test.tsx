@@ -66,6 +66,7 @@ function renderTable(
     onSortChange?: (state: JobSortState) => void;
     selectionMode?: boolean;
     bulkActions?: RowActionItem[];
+    onAddToTrack?: (job: JobList) => void;
   } = {},
 ) {
   const page: Page<JobList> = { items: jobs, total: jobs.length };
@@ -89,6 +90,7 @@ function renderTable(
           onViewResumes={noop}
           onEdit={noop}
           onDelete={noop}
+          onAddToTrack={options.onAddToTrack}
           onEnterSelecting={noop}
           bulkActions={options.bulkActions ?? []}
           onPageChange={noop}
@@ -293,6 +295,50 @@ describe("JobTable 多选态右键", () => {
 
     fireEvent.click(screen.getByText("Bulk export"));
     expect(onBulk).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * 右键「添加到求职进度」（PR-16）。
+ *
+ * 菜单项紧跟「写简历」：两者都是"从岗位出发产生一份材料"，进度就是这次投递本身。
+ * 回调由页面注入，没注入时整项不渲染——菜单里不该有点了没反应的入口。
+ */
+describe("JobTable 右键添加到求职进度（PR-16）", () => {
+  const firstRow = () =>
+    document.querySelector(".jobs-table tbody tr.ant-table-row") as HTMLElement;
+
+  /** 打开整行右键菜单，按渲染顺序返回去重后的菜单项文案。 */
+  async function menuLabels(): Promise<string[]> {
+    fireEvent.contextMenu(firstRow());
+    const items = await screen.findAllByRole("menuitem");
+    return Array.from(new Set(items.map((item) => (item.textContent ?? "").trim())));
+  }
+
+  it("菜单项排在「自行编写」之后、「相关简历」之前", async () => {
+    renderTable([makeJob()], { onAddToTrack: noop });
+
+    const labels = await menuLabels();
+    const add = labels.indexOf(t("jobTable.action.addToTrack"));
+    expect(add).toBe(labels.indexOf(t("jobTable.action.write")) + 1);
+    expect(add).toBeLessThan(labels.indexOf(t("jobTable.action.resumes")));
+  });
+
+  it("点击把该行岗位交给页面入口", async () => {
+    const onAddToTrack = vi.fn();
+    renderTable([makeJob()], { onAddToTrack });
+
+    fireEvent.contextMenu(firstRow());
+    fireEvent.click(await screen.findByText(t("jobTable.action.addToTrack")));
+
+    expect(onAddToTrack).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+  });
+
+  it("没传回调时整项不渲染", async () => {
+    renderTable([makeJob()]);
+
+    await menuLabels();
+    expect(screen.queryByText(t("jobTable.action.addToTrack"))).toBeNull();
   });
 });
 

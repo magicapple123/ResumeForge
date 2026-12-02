@@ -68,6 +68,9 @@ const trackerForm = {
   "trackerForm.toast.saved": "已保存",
   "trackerForm.toast.added": "已添加",
   "trackerForm.toast.existing": "已打开已有求职进度",
+  /** 重复添加（PR-16）：提示已有几条，但**不拦**保存——同一岗位多轮投递是正常事。 */
+  "trackerForm.existing.count": "该岗位已有 {count} 条进度",
+  "trackerForm.existing.view": "查看",
   "trackerForm.error.saveFailed": "保存失败",
   "trackerForm.error.linkInvalid": "请填写完整网址，例如 https://example.com/apply",
   "trackerForm.error.linkProtocol": "只支持 http:// 或 https:// 开头的链接",

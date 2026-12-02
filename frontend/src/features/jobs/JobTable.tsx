@@ -4,6 +4,7 @@
 import {
   ApartmentOutlined,
   CheckSquareOutlined,
+  PlusOutlined,
   StarFilled,
   StarOutlined,
 } from "@ant-design/icons";
@@ -47,6 +48,11 @@ interface Props {
   onOpenDetail: (job: JobList) => void;
   onGenerate: (job: JobList) => void;
   onWrite: (job: JobList) => void;
+  /**
+   * 右键「添加到求职进度」（PR-16）：由页面注入「打开进度表单」的入口。
+   * 不传就不渲染这一项——测试与嵌入场景不该凭空多出一个点了没反应的菜单项。
+   */
+  onAddToTrack?: (job: JobList) => void;
   onViewResumes: (job: JobList) => void;
   onEdit: (job: JobList) => void;
   onDelete: (job: JobList) => void;
@@ -78,6 +84,7 @@ export default function JobTable({
   onOpenDetail,
   onGenerate,
   onWrite,
+  onAddToTrack,
   onViewResumes,
   onEdit,
   onDelete,
@@ -281,6 +288,18 @@ export default function JobTable({
    */
   const secondaryActions = (job: JobList): RowActionItem[] => [
     { key: "write", label: t("jobTable.action.write"), onClick: () => onWrite(job) },
+    // 「添加到求职进度」（PR-16）紧跟「写简历」：两者都是"从岗位出发产生一份材料"，
+    // 而进度是投递动作本身，比下面的查看类动作更靠前。没有回调就整项不渲染。
+    ...(onAddToTrack
+      ? [
+          {
+            key: "track",
+            label: t("jobTable.action.addToTrack"),
+            icon: <PlusOutlined />,
+            onClick: () => onAddToTrack(job),
+          } satisfies RowActionItem,
+        ]
+      : []),
     // 「添加外部简历」放在「写简历」之后、「查看简历」之前：三个动作是同一类
     // （给这个岗位配一份简历），而外部简历是"别处生成、只读快照"，紧挨着写简历更顺。
     {

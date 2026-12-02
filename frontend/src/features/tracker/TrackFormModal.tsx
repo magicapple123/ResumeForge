@@ -9,11 +9,13 @@
  * （招聘页 / 网申页 / 会议链接），列表行上给一个可点的图标。校验与岗位「投递链接」
  * 同一口径（见 ``./linkValidation.ts``）。选择关联岗位时，**链接还空着且是用户自己改的岗位**，
  * 自动带上该岗位的 ``source_url``——打开旧记录编辑不补，避免把历史记录写脏。
+ * 公司 / 岗位名同理（PR-16）：选岗位时**只填空**，已有内容不覆盖、岗位自身为空不造空值，
+ * 清空岗位也不把它们带走。
  *
  * 字段区在 `TrackFormFields.tsx`：这里只保留取值、提交与草稿这些与字段无关的逻辑。
  */
 import { SaveOutlined } from "@ant-design/icons";
-import { App, Form } from "antd";
+import { Alert, App, Form } from "antd";
 import FormModal from "../../components/common/FormModal";
 import { useFormDraft } from "../../hooks/useFormDraft";
 import { useToast } from "../../hooks/useToast";
@@ -81,11 +83,25 @@ interface Props {
   open: boolean;
   track: Track | null;
   initial?: Partial<TrackPayload>;
+  /**
+   * 该岗位已有的进度条数（PR-16）：>0 时在表单顶部给一条提示 + 查看入口。
+   *
+   * **只提示不拦**：同一岗位多轮投递（换个组、换个批次）是常态，挡住保存等于
+   * 逼用户把第二条挂到别的岗位上去。
+   */
+  existingCount?: number;
   onClose: () => void;
   onSaved: (track: Track) => void;
 }
 
-export default function TrackFormModal({ open, track, initial, onClose, onSaved }: Props) {
+export default function TrackFormModal({
+  open,
+  track,
+  initial,
+  existingCount = 0,
+  onClose,
+  onSaved,
+}: Props) {
   useLocale();
   const { message } = App.useApp();
   const [form] = Form.useForm<FormValues>();
@@ -119,24 +135,37 @@ export default function TrackFormModal({ open, track, initial, onClose, onSaved 
     const jobId = value ?? null;
     // 每次改动都递增序号：在途请求回来时序号已过期，结果直接丢弃（防乱序）。
     const seq = ++linkSeqRef.current;
-    // 清空岗位**不动**链接：用户填过的地址不该被"取消关联"这个动作带走。
+    // 清空岗位**不动**链接 / 公司 / 岗位名：用户填过的内容不该被"取消关联"带走。
     if (jobId == null) return;
-    // 链接里已经有内容 = 用户自己的东西，不覆盖。
-    if (String(form.getFieldValue("link") ?? "").trim()) return;
+    /**
+     * 只填空：已经有内容的栏位原样保留（用户写的东西优先），
+     * 岗位自己没填的字段也不替用户造一个空值（选了岗位不该把公司抹成空）。
+     */
+    const fillIfEmpty = (field: "company" | "title", next: string) => {
+      const text = (next ?? "").trim();
+      if (!text) return;
+      if (String(form.getFieldValue(field) ?? "").trim()) return;
+      form.setFieldValue(field, text);
+    };
+    // 链接已有内容时仍要请求：公司 / 岗位名还得靠这次回查带出来。
     void getJob(jobId)
       .then((job) => {
         // 双复核：① 期间没有更晚的岗位改动；② 表单里的岗位仍是这次请求的那个。
         if (seq !== linkSeqRef.current) return;
         if ((form.getFieldValue("job_id") ?? null) !== jobId) return;
+        if (!job) return;
+        // PR-16：选了岗位就把公司 / 岗位名一起填上——这两栏必填，手抄一遍纯属重复劳动。
+        fillIfEmpty("company", job.company);
+        fillIfEmpty("title", job.title);
         // 请求在途时用户自己填了链接：以用户为准。
         if (String(form.getFieldValue("link") ?? "").trim()) return;
-        const url = (job?.source_url ?? "").trim();
+        const url = (job.source_url ?? "").trim();
         // 岗位自己没填投递链接：留空，不替用户猜一个地址。
         if (!url) return;
         form.setFieldValue("link", url);
       })
       .catch(() => {
-        // 回查失败就保持空：链接是选填，不为了自动带出拦住保存。
+        // 回查失败就保持空：链接、公司名都是能补就补的，不为了自动带出拦住保存。
       });
   };
 
@@ -261,6 +290,22 @@ export default function TrackFormModal({ open, track, initial, onClose, onSaved 
       }
       width={720}
     >
+      {/* 重复添加（PR-16）：只说一句「已有几条」，保存按钮照常可用。 */}
+      {existingCount > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          // antd 6 的标题字段是 `title`（`message` 已废弃，只在旧代码里出现）。
+          title={t("trackerForm.existing.count", { count: existingCount })}
+          action={
+            // 用原生 <a> 而不是 <Link>：表单弹窗也被不挂 Router 的测试/嵌入式场景使用。
+            <a href={`/tracker?job_id=${watchedJobId ?? initial?.job_id ?? ""}`}>
+              {t("trackerForm.existing.view")}
+            </a>
+          }
+        />
+      )}
       <TrackFormFields
         form={form}
         jobSelect={jobSelect}

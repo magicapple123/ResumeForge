@@ -21,6 +21,8 @@ import { JobImportModal } from "../features/jobs/JobImportModal";
 import { ImportFromUrlLauncher } from "../features/jobs/ImportFromUrlLauncher";
 import JobCompletenessFilter from "../features/jobs/JobCompletenessFilter";
 import JobTable from "../features/jobs/JobTable";
+import { useJobTrackForm } from "../features/jobs/useJobTrackForm";
+import TrackFormModal from "../features/tracker/TrackFormModal";
 import ErrorState from "../components/common/ErrorState";
 import type { CandidateJobDetail, Job, JobList } from "../types";
 import { BatchToolbar } from "./jobs/BatchToolbar";
@@ -107,6 +109,8 @@ export default function JobsPage() {
   const [importCandidate, setImportCandidate] = useState<CandidateJobDetail | null>(null);
   const [importedCandidateId, setImportedCandidateId] = useState<number | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
+  // 「添加到求职进度」（PR-16）：当前岗位 / 已有条数 / 开关都在 hook 里（页面只接线）。
+  const trackForm = useJobTrackForm();
 
   // R5 快捷键「新建岗位」：App 侧只在 /jobs 派发，这里把它接到既有的新建弹窗上
   // （与点「手动添加」同一条路径：清掉编辑态与导入预填，再打开表单）。
@@ -374,6 +378,7 @@ export default function JobsPage() {
           onOpenDetail={openDetail}
           onGenerate={(job) => void getJob(job.id).then(setGenerateJob)}
           onWrite={(job) => void getJob(job.id).then(setManualResumeJob)}
+          onAddToTrack={trackForm.openFor}
           onViewResumes={(job) => navigate("/resumes?job_id=" + job.id)}
           onEdit={(job) => {
             // 列表项已瘦身（无 JD 全文），编辑前先取全量。
@@ -391,6 +396,17 @@ export default function JobsPage() {
             setPage(nextPage);
             setPageSize(nextPageSize);
           }}
+        />
+      )}
+
+      {trackForm.job && trackForm.initial && (
+        <TrackFormModal
+          open
+          track={null}
+          initial={trackForm.initial}
+          existingCount={trackForm.existingCount}
+          onClose={trackForm.close}
+          onSaved={trackForm.onSaved}
         />
       )}
 

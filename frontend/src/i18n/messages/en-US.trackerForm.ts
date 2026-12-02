@@ -72,6 +72,8 @@ const trackerForm = {
   "trackerForm.error.linkProtocol": "Only links starting with http:// or https:// are allowed",
   "trackerForm.error.linkTooLong": "A link can be at most {max} characters",
   "trackerForm.toast.existing": "Opened the existing tracking record",
+  "trackerForm.existing.count": "This job already has {count} tracker records",
+  "trackerForm.existing.view": "View",
 } as const;
 
 export default trackerForm;
