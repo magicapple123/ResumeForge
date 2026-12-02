@@ -107,6 +107,12 @@
   position: relative;
 }
 
+/* #11 多选：消息内的操作（复制 / 引用 / 重新生成 / ⋯）先收起来——此时整行点击就是勾选，
+   它们既会和勾选抢交互，勾完也马上要被删掉。时间与用量是读数不是动作，照常显示。 */
+.assistant-workspace.is-selecting .assistant-message-foot-actions {
+  display: none;
+}
+
 .assistant-header {
   display: flex;
   flex-wrap: wrap;

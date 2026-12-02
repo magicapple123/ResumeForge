@@ -9,8 +9,7 @@
 
 import { UpOutlined } from "@ant-design/icons";
 import { Alert, Button, Checkbox } from "antd";
-import { Fragment } from "react";
-import type { RefObject } from "react";
+import type { MouseEvent, RefObject } from "react";
 import type {
   AssistantConversationDetail,
   AssistantMessage,
@@ -164,6 +163,25 @@ export default function AssistantMessageList({
   const anchorId = compaction?.covered_until_message_id ?? null;
   const anchorVisible = anchorId !== null && historyMessages.some((item) => item.id === anchorId);
 
+  /**
+   * #11 多选：整行可点，但消息内部的交互元素要放行——点「复制」、展开「思考过程」、
+   * 用户消息的编辑框、勾选框本身都不能顺带把这条勾上（否则一次点击两个动作）。
+   * 勾选框自己的 `onChange` 已经处理了勾选，这里必须把整条 label 链都排除掉。
+   */
+  const handleSlotClick =
+    (item: AssistantMessage) =>
+    (event: MouseEvent<HTMLDivElement>): void => {
+      const target = event.target as HTMLElement;
+      if (
+        target.closest(
+          "a, button, input, textarea, [role='button'], .ant-checkbox, .ant-checkbox-wrapper",
+        )
+      ) {
+        return;
+      }
+      onToggleSelected(item);
+    };
+
   return (
     <div
       className="assistant-messages"
@@ -254,10 +272,17 @@ export default function AssistantMessageList({
               ) : (
                 bubbleWithPause
               );
-            // 多选时不挂右键菜单：那套操作（引用、复制）此时都用不上，右键还要和勾选抢交互。
-            if (selecting) {
-              return (
-                <label key={item.id} className="assistant-message-pick">
+            // #11 多选：包装元素**恒定为同一个 div**，多选态只在里面追加一个勾选框，
+            // 不再在 `<Fragment>` 与 `<label>` 之间切换——元素类型一变，React 会重建整张
+            // 列表的 DOM，滚动容器被夹回顶部、折叠/展开态也全丢（"点批量选择就跳顶"）。
+            // 也不用 `<label>` 包普通态：用户消息编辑态里有 textarea，点哪儿都会被转发成聚焦。
+            return (
+              <div
+                key={item.id}
+                className={`assistant-message-slot${selecting ? " assistant-message-pick" : ""}`}
+                onClick={selecting ? handleSlotClick(item) : undefined}
+              >
+                {selecting ? (
                   <Checkbox
                     checked={selectedIds.has(item.id)}
                     onChange={() => onToggleSelected(item)}
@@ -267,11 +292,10 @@ export default function AssistantMessageList({
                         : t("assistantUi.messageList.aria.selectAssistant")
                     }
                   />
-                  {content}
-                </label>
-              );
-            }
-            return <Fragment key={item.id}>{content}</Fragment>;
+                ) : null}
+                {content}
+              </div>
+            );
           })}
         </>
       )}
