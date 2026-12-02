@@ -9,6 +9,7 @@
 
 import { UpOutlined } from "@ant-design/icons";
 import { Alert, Button, Checkbox } from "antd";
+import { useMemo } from "react";
 import type { MouseEvent, RefObject } from "react";
 import type {
   AssistantConversationDetail,
@@ -164,6 +165,30 @@ export default function AssistantMessageList({
   const anchorVisible = anchorId !== null && historyMessages.some((item) => item.id === anchorId);
 
   /**
+   * #7 旧会话兜底：历史版本把 `sources` 只写在用户消息的 context 上，助手消息没有。
+   * 按顺序记住「最近一条用户消息的来源」，交给紧随其后的助手消息；交过一次就清空，
+   * 不让上一轮的检索结果漏给下一轮回答。分页之外的更早消息不猜——拿不到就不显示。
+   */
+  const legacySources = useMemo(() => {
+    const byAssistantId = new Map<number, AssistantSource[]>();
+    let pendingUserSources: AssistantSource[] = [];
+    for (const message of historyMessages) {
+      if (message.role === "user") {
+        pendingUserSources = message.context.sources ?? [];
+        continue;
+      }
+      if ((message.context.sources ?? []).length > 0) {
+        // 助手自己有来源：以它为准（两边都有时不重复显示）。
+        pendingUserSources = [];
+        continue;
+      }
+      if (pendingUserSources.length > 0) byAssistantId.set(message.id, pendingUserSources);
+      pendingUserSources = [];
+    }
+    return byAssistantId;
+  }, [historyMessages]);
+
+  /**
    * #11 多选：整行可点，但消息内部的交互元素要放行——点「复制」、展开「思考过程」、
    * 用户消息的编辑框、勾选框本身都不能顺带把这条勾上（否则一次点击两个动作）。
    * 勾选框自己的 `onChange` 已经处理了勾选，这里必须把整条 label 链都排除掉。
@@ -231,6 +256,7 @@ export default function AssistantMessageList({
               <AssistantMessageBubble
                 item={item}
                 selected={selectedIds.has(item.id)}
+                fallbackSources={legacySources.get(item.id)}
                 showRegenerate={item.id === lastAssistantId}
                 regenerateDisabled={sending}
                 deleteDisabled={sending}

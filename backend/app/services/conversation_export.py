@@ -69,6 +69,26 @@ def _sources(message: ChatMessage) -> list[dict[str, str]]:
     return collected
 
 
+def _attributed_sources(messages: list[ChatMessage]) -> list[list[dict[str, str]]]:
+    """把来源挂到**助手回答**那一段上（#7，与界面口径一致：助手优先、用户兜底）。
+
+    `sources` 原本写在用户消息的 context 上（那次提问检索到的），新会话助手消息自己也会
+    带一份。导出按「助手有就用助手的，没有就沿用前一条用户消息的」取，用户段不再单独
+    输出来源——导出文件里"参考来源"应当跟着结论走，而不是跟着提问走。
+    """
+    attributed: list[list[dict[str, str]]] = [[] for _ in messages]
+    pending_user: list[dict[str, str]] = []
+    for index, message in enumerate(messages):
+        own = _sources(message)
+        if message.role == "assistant":
+            attributed[index] = own or pending_user
+            # 只用一次：一轮回答的检索结果不该漏给下一轮回答。
+            pending_user = []
+        else:
+            pending_user = own
+    return attributed
+
+
 def conversation_to_markdown(conversation: ChatConversation, messages: list[ChatMessage]) -> str:
     """把一段助手会话导出为 Markdown：标题、逐条消息、附件、工具操作与去重后的来源。"""
     lines = [
@@ -79,7 +99,8 @@ def conversation_to_markdown(conversation: ChatConversation, messages: list[Chat
         "",
     ]
     seen_sources: set[str] = set()
-    for message in messages:
+    attributed = _attributed_sources(messages)
+    for index, message in enumerate(messages):
         lines.append(f"## {_role_label(message.role)} · {_display_time(message.created_at)}")
         if message.content.strip():
             lines.append("")
@@ -96,7 +117,7 @@ def conversation_to_markdown(conversation: ChatConversation, messages: list[Chat
         summaries = _tool_summaries(message)
         if summaries:
             lines.extend(["", "助手操作：", *[f"- {item}" for item in summaries]])
-        sources = _sources(message)
+        sources = attributed[index]
         if sources:
             lines.append("")
             lines.append("参考来源：")
@@ -129,6 +150,7 @@ def conversation_to_text(conversation: ChatConversation, messages: list[ChatMess
 
 def conversation_to_json(conversation: ChatConversation, messages: list[ChatMessage]) -> str:
     """结构化导出：便于用户自己再加工（也方便以后导回来）。"""
+    attributed = _attributed_sources(messages)
     payload: dict[str, Any] = {
         "title": conversation.title,
         "exported_at": datetime.now().isoformat(timespec="seconds"),
@@ -136,6 +158,7 @@ def conversation_to_json(conversation: ChatConversation, messages: list[ChatMess
         if conversation.created_at
         else "",
         "group_name": conversation.group_name,
+        # 来源按消息归属取（助手段），用户段为空——见 `_attributed_sources`。
         "messages": [
             {
                 "role": message.role,
@@ -150,9 +173,9 @@ def conversation_to_json(conversation: ChatConversation, messages: list[ChatMess
                     if isinstance(item, dict)
                 ],
                 "tools": _tool_summaries(message),
-                "sources": _sources(message),
+                "sources": attributed[index],
             }
-            for message in messages
+            for index, message in enumerate(messages)
         ],
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
