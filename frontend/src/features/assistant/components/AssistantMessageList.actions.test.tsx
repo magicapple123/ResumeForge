@@ -190,6 +190,23 @@ describe("message list actions (F37)", () => {
     );
   });
 
+  it("pending 消息即使不在本轮流式发送中也禁用删除（#12：重开页面后仍生成中）", async () => {
+    renderList({
+      detail: {
+        ...DETAIL,
+        messages: [
+          message({ id: 1, role: "user", content: "问" }),
+          message({ id: 2, role: "assistant", content: "", status: "pending" }),
+        ],
+      },
+    });
+    const menu = await openMenu(1);
+    expect(menuItem(menu, "assistantUi.messageActions.delete")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
   it("确认框说清是移入回收站、可恢复，而不是永久删除（#12）", async () => {
     renderList();
     const menu = await openMenu(2);
