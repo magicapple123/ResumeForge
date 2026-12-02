@@ -158,27 +158,44 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
           {item.role === "assistant" ? (
             <MemoryReferenceNote memories={item.context.memories} />
           ) : null}
-          {item.status === "error" && item.error ? (
-            <Alert
-              type="error"
-              title={item.error}
-              action={
-                (item.context.tool_calls ?? []).some((call) => call.changed) ? (
-                  <Typography.Text type="secondary">
-                    {t("assistantUi.messageList.retryWriteBlocked")}
-                  </Typography.Text>
-                ) : onRegenerate ? (
-                  <Button
-                    size="small"
-                    disabled={regenerateDisabled}
-                    onClick={() => onRegenerate(item)}
-                  >
-                    {t("assistantUi.messageList.retry")}
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : null}
+          {(() => {
+            if (
+              item.status !== "error" &&
+              item.status !== "interrupted" &&
+              item.status !== "cancelled"
+            ) {
+              return null;
+            }
+            if (item.status === "error" && !item.error) return null;
+            const retryAction = (item.context.tool_calls ?? []).some((call) => call.changed) ? (
+              <Typography.Text type="secondary">
+                {t("assistantUi.messageList.retryWriteBlocked")}
+              </Typography.Text>
+            ) : onRegenerate ? (
+              <Button size="small" disabled={regenerateDisabled} onClick={() => onRegenerate(item)}>
+                {t("assistantUi.messageList.retry")}
+              </Button>
+            ) : undefined;
+            if (item.status === "interrupted") {
+              return (
+                <Alert
+                  type="warning"
+                  title={t("assistantUi.messageList.interrupted")}
+                  action={retryAction}
+                />
+              );
+            }
+            if (item.status === "cancelled") {
+              return (
+                <Alert
+                  type="info"
+                  title={item.error || t("assistantUi.messageList.cancelled")}
+                  action={retryAction}
+                />
+              );
+            }
+            return <Alert type="error" title={item.error} action={retryAction} />;
+          })()}
           {/* #29B 保存结果：一行「已存：标题」链接，不是操作行。 */}
           {knowledge.savedLink}
         </div>

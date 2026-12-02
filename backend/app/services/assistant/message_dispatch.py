@@ -85,6 +85,7 @@ class MessageDispatch:
     audit_scope: dict[str, Any]
     # #1：首轮标题总结的任务（None = 这段对话不需要/不应该被自动命名）。
     title_job: TitleJob | None = None
+    surface: ConversationSurface = "page"
 
     def event_stream(self) -> AsyncIterator[str]:
         """把入流参数原样交给 SSE 唯一实现（序列化与帧格式在那里）。"""
@@ -300,6 +301,7 @@ def prepare_message_dispatch(
         conversation_id=conversation_id,
         audit_scope=audit_scope,
         title_job=title_job,
+        surface=surface,
     )
 
 

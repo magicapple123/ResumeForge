@@ -9,6 +9,7 @@ import GlobalFileDrop from "./GlobalFileDrop";
 import GlobalSearch from "./GlobalSearch";
 import GlobalShortcuts from "./GlobalShortcuts";
 import ConversationDoneCard from "../assistant/components/ConversationDoneCard";
+import GlobalGeneratingIndicator from "../assistant/components/GlobalGeneratingIndicator";
 
 export default function GlobalOverlays() {
   return (
@@ -17,6 +18,7 @@ export default function GlobalOverlays() {
       <GlobalSearch showTrigger={false} />
       <GlobalShortcuts />
       <ConversationDoneCard />
+      <GlobalGeneratingIndicator />
     </>
   );
 }

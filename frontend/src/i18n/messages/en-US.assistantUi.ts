@@ -158,6 +158,8 @@ const assistantUi = {
   "assistantUi.messageList.retry": "Retry",
   "assistantUi.messageList.retryWriteBlocked":
     "This turn already wrote data and cannot be retried directly",
+  "assistantUi.messageList.interrupted": "Reply interrupted by app restart",
+  "assistantUi.messageList.cancelled": "Generation stopped",
   "assistantUi.messageEdit.confirmTitle": "Edit and rerun",
   "assistantUi.messageEdit.confirmBody":
     "Delete this message and the {count} messages after it, then answer again. {writeHint}",

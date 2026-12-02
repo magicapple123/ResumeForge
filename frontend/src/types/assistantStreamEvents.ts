@@ -15,6 +15,7 @@
  */
 import type {
   AssistantMessage,
+  AssistantRunStatus,
   AssistantSource,
   AssistantSourceNumber,
   AssistantToolCall,
@@ -22,7 +23,7 @@ import type {
   ContextUsage,
 } from "./assistant";
 
-export type AssistantStreamEvent =
+export type AssistantStreamEvent = (
   | {
       type: "start";
       user_message_id: number;
@@ -60,4 +61,15 @@ export type AssistantStreamEvent =
    */
   | { type: "title"; title: string }
   | { type: "done"; message: AssistantMessage }
-  | { type: "error"; message: string; code?: string };
+  | { type: "error"; message: string; code?: string }
+  /** #10：内存缓冲被裁剪后发出的重连信号，提示前端补拉会话详情。 */
+  | {
+      type: "truncated";
+      last_seq?: number;
+      first_kept_seq?: number;
+      status?: AssistantRunStatus | "interrupted";
+      truncated?: boolean;
+    }
+  /** #10：后台 run 被显式取消后的终态信号。 */
+  | { type: "cancelled"; status?: "cancelled"; message?: string }
+) & { seq?: number };

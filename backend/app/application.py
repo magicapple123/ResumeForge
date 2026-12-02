@@ -41,6 +41,8 @@ from .services.agent_task_recovery import recover_running_tasks
 from .services.ai_task_recovery import fail_orphaned_ai_tasks
 from .services.apply import apply_service
 from .services.apply.task_runner import get_task_runner
+from .services.assistant.assistant_persistence import interrupt_orphaned_assistant_messages
+from .services.assistant.assistant_run_registry import get_assistant_run_registry
 from .services.data_backup import cleanup_temp_directories
 from .services.job.job_match_background import (
     JobMatchBackgroundRunner,
@@ -243,6 +245,10 @@ async def lifespan(_app: FastAPI):
             recover_running_tasks(session)
         except Exception:  # noqa: BLE001 - 恢复失败不应阻断启动
             startup_logger.warning("恢复中断的 Agent 任务失败", exc_info=True)
+        try:
+            interrupt_orphaned_assistant_messages(session)
+        except Exception:  # noqa: BLE001 - 清理失败不应阻断启动
+            startup_logger.warning("清理中断的助手消息失败", exc_info=True)
     # I-04：助手记忆的启动补扫。抽取没有常驻定时器——用户关掉应用之后到点也没有进程
     # 在跑，所以"下次打开应用"就是能抽的最佳时机。放在迁移、SQLite 维护与孤儿任务收尾
     # 之后：孤儿 pending 行刚被标 failed，不会把补扫挡在"同会话在跑"上。
@@ -289,6 +295,8 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        # 进程退出时收拢仍在后台跑的助手任务，保证释放连接与租约。
+        await get_assistant_run_registry().shutdown()
         # LLM 共享连接池（AI 提速）：连接绑定在事件循环上，进程收尾时统一关闭。
         from .services.llm.client_pool import aclose_shared_clients
 

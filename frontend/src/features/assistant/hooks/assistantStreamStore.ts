@@ -14,102 +14,58 @@
  *   全部离场时退回发送时捕获的那一份——保证离场期间回复完整落库并刷新列表。
  * - 发送互斥标记（原 sendingRef）随之全局化：双实例天然不会同时发送。
  *
- * 拆分（行数预算）：状态容器 / 订阅 / delta 缓冲在 assistantStreamCore.ts；本文件保留
- * 发送生命周期与对外导出（导出名一个未变）。
+ * 拆分（行数预算）：状态容器 / 订阅 / delta 缓冲 / 完成蓝点在 assistantStreamCore.ts；
+ * 后台 run 重连、seq 去重、显式取消与共享收尾在 assistantStreamRunReconnect.ts；
+ * 本文件保留发送生命周期与对外统一导出。
  */
 
-import { useSyncExternalStore, type RefObject } from "react";
+import type { RefObject } from "react";
 import { regenerateAssistantMessage, sendAssistantMessage } from "../../../api/assistant";
 import { resolvePermissionAxes } from "../assistantPermission";
 import { buildAssistantClientContext } from "../clientContext";
-import { notifyConversationDone } from "../conversationDoneNotice";
 import { getConversationContextState, recordContextResult } from "../conversationContextState";
 import { t } from "../../../i18n";
 import type {
   AssistantMessageReferences,
   AssistantMessageSkill,
-  AssistantStreamEvent,
   AssistantSurface,
   ReasoningEffort,
 } from "../../../types";
 import type { PendingAttachment } from "../assistantUtils";
 import type { TouTouStatus } from "../../tou-tou/touTouTypes";
 import {
-  appendAssistantStreamReasoningDelta,
-  appendAssistantStreamTextDelta,
   type AssistantStreamInstance,
-  finalizeAssistantStreamText,
-  getAssistantStreamAbortController,
-  getAssistantStreamInstances,
-  getAssistantStreamState,
-  isAssistantStreamRequestErrored,
   isAssistantStreamSending,
   patchAssistantStream,
-  scheduleAssistantStreamFlush,
   setAssistantStreamAbortController,
   setAssistantStreamRequestErrored,
   setAssistantStreamSending,
+  setAssistantStreamStopRequested,
 } from "./assistantStreamCore";
+import {
+  createAssistantStreamEventHandler,
+  finishAssistantStreamLifecycle,
+} from "./assistantStreamRunReconnect";
 
 export type { AssistantStreamInstance, AssistantStreamState } from "./assistantStreamCore";
 export {
   abortAssistantStream,
+  clearConversationFinished,
   getAssistantStreamState,
+  markConversationFinished,
   registerAssistantStreamInstance,
+  registerAssistantStreamTouTouSetter,
   resetAssistantStreamForTests,
+  resetFinishedConversationsForTests,
   subscribeAssistantStream,
+  useFinishedConversations,
 } from "./assistantStreamCore";
-
-/**
- * #3 完成态未读标记（内存 store，刷新清空，不落库）。
- *
- * 流在 `/assistant` 页跑完、但用户看的是别的会话（或新对话草稿）时，在侧栏对应行
- * 打蓝点；点开会话即清除。用户当时已在看这条会话就不打。切到其他路由跑完则不走
- * 蓝点，改由 `conversationDoneNotice` 广播右下角提醒卡。
- */
-let finishedConversationIds: ReadonlySet<number> = new Set<number>();
-const finishedListeners = new Set<() => void>();
-
-function emitFinished(): void {
-  for (const listener of finishedListeners) listener();
-}
-
-/** 标记某条会话已有完成未读提醒（侧栏蓝点）。 */
-export function markConversationFinished(id: number): void {
-  finishedConversationIds = new Set(finishedConversationIds).add(id);
-  emitFinished();
-}
-
-/** 用户点开该会话后清除完成未读标记。 */
-export function clearConversationFinished(id: number): void {
-  const next = new Set(finishedConversationIds);
-  next.delete(id);
-  finishedConversationIds = next;
-  emitFinished();
-}
-
-function subscribeFinished(listener: () => void): () => void {
-  finishedListeners.add(listener);
-  return () => {
-    finishedListeners.delete(listener);
-  };
-}
-
-/** 订阅完成未读集合；快照引用只在增删时替换，符合 useSyncExternalStore 不变性约定。 */
-export function useFinishedConversations(): ReadonlySet<number> {
-  return useSyncExternalStore(
-    subscribeFinished,
-    () => finishedConversationIds,
-    () => finishedConversationIds,
-  );
-}
-
-/** 仅供测试：清空完成未读集合与订阅。 */
-export function resetFinishedConversationsForTests(): void {
-  finishedConversationIds = new Set<number>();
-  finishedListeners.clear();
-  emitFinished();
-}
+export {
+  attachAssistantRun,
+  bootstrapActiveAssistantRun,
+  restoreConversationActiveRun,
+  stopAssistantStream,
+} from "./assistantStreamRunReconnect";
 
 /**
  * 「重新生成」目标（#13A）：重跑会话里最后一条助手回答。
@@ -184,11 +140,10 @@ export async function sendAssistantStreamMessage(
   }
   setAssistantStreamSending(true);
   setAssistantStreamRequestErrored(false);
+  setAssistantStreamStopRequested(false);
   patchAssistantStream({ sending: true, streamError: "" });
   options.setTouTouStatus("thinking");
   let conversationId: number | null;
-  // #3：跨页提醒卡上显示的会话名。`start` 带初始标题，`title` 事件再被模型总结替换时回填。
-  let conversationTitle = "";
   try {
     conversationId =
       regenerate?.conversationId ??
@@ -253,90 +208,28 @@ export async function sendAssistantStreamMessage(
     streamingTools: [],
     progressText: "",
     sendingConversationId: conversationId,
+    activeMessageId: null,
+    activeSurface: options.surface,
+    activeConversationTitle: "",
+    runSeq: 0,
+    toolSteps: 0,
     // 新的一轮开始：上一轮撞到的轮次上限提示作废（否则「继续」会跟着旧回答赖着不走）。
     roundLimitRounds: null,
   });
   if (!regenerate) options.clearAttachments();
-  const handleEvent = (event: AssistantStreamEvent) => {
-    // 手动停止后立刻重发的场景：旧流的迟到事件不能写进新一轮会话状态。
-    if (getAssistantStreamAbortController() !== controller) return;
-    if (event.type === "delta") {
-      appendAssistantStreamTextDelta(event.text);
-      scheduleAssistantStreamFlush();
-    }
-    if (event.type === "reasoning") {
-      appendAssistantStreamReasoningDelta(event.text);
-      scheduleAssistantStreamFlush();
-    }
-    if (event.type === "progress") patchAssistantStream({ progressText: event.message });
-    if (event.type === "sources") {
-      patchAssistantStream({
-        streamingSources: event.sources,
-        streamingSourceMap: event.source_map ?? [],
-        ...(event.error ? { progressText: event.error } : {}),
-      });
-    }
-    if (event.type === "tool") {
-      // 显式挑字段，而不是解构剔除 type：仓库的 lint 不允许未使用的变量。
-      patchAssistantStream({
-        streamingTools: [
-          ...getAssistantStreamState().streamingTools,
-          {
-            name: event.name,
-            arguments: event.arguments,
-            args_preview: event.args_preview,
-            preview: event.preview,
-            summary: event.summary,
-            link: event.link,
-            ok: event.ok,
-            error: event.error,
-            changed: event.changed,
-          },
-        ],
-      });
-    }
-    if (event.type === "write_proposal") {
-      // 写入提案（RF-01）跟在对应 tool 事件之后到达：挂回最近一条工具记录，
-      // 由 MessageToolCalls 渲染确认卡（待确认的写入在折叠面板外一眼可见）。
-      if (getAssistantStreamState().streamingTools.length === 0) return;
-      const next = [...getAssistantStreamState().streamingTools];
-      next[next.length - 1] = { ...next[next.length - 1], proposal: event.proposal };
-      patchAssistantStream({ streamingTools: next });
-    }
-    if (event.type === "error") {
-      recordContextResult(conversationId, event.code);
-      setAssistantStreamRequestErrored(true);
-      // 出错也先把缓冲的文本冲出去：用户看到的错误前文要与已收到的内容一致。
-      finalizeAssistantStreamText();
-      patchAssistantStream({ streamError: event.message });
-      options.setTouTouStatus("error");
-    }
-    if (event.type === "done") {
-      recordContextResult(conversationId);
-      options.setTouTouStatus("done");
-    }
-    if (event.type === "round_limit") {
-      // 撞到轮次上限：留着轮数，流收尾后仍要给用户一个「继续」入口（下一轮发送时复位）。
-      patchAssistantStream({ roundLimitRounds: event.rounds });
-    }
-    if (event.type === "context_usage") {
-      // 归到发送时那个会话：面板只在"这条会话"上显示，切换会话时不串号。
-      patchAssistantStream({
-        contextUsage: event.usage,
-        contextUsageConversationId: conversationId,
-      });
-    }
-    if (event.type === "start") {
-      conversationTitle = event.conversation_title;
-      void options.reloadConversations();
-    }
-    if (event.type === "title") {
-      // #1：首轮标题被模型总结替换（`title` 早于 `done`）。后端只在真改了才发，
-      // 这里直接重拉列表就能拿到新标题——不需要再起轮询或额外请求。
-      conversationTitle = event.title;
-      void options.reloadConversations();
-    }
+  const fallbackInstance: AssistantStreamInstance = {
+    activeIdRef: options.activeIdRef,
+    reloadConversations: options.reloadConversations,
+    loadDetail: options.loadDetail,
   };
+  const eventHandler = createAssistantStreamEventHandler({
+    conversationId,
+    controller,
+    surface: options.surface,
+    fallbackInstance,
+    reloadConversations: options.reloadConversations,
+    setTouTouStatus: options.setTouTouStatus,
+  });
   try {
     if (regenerate) {
       // #13A：只带"这一次怎么生成"的运行参数；问题与上下文由后端从原消息里取。
@@ -349,7 +242,7 @@ export async function sendAssistantStreamMessage(
           relaxed_mode: permissionAxes.relaxed,
           allow_write: permissionAxes.allowWrite,
         },
-        handleEvent,
+        eventHandler.handleEvent,
         controller.signal,
         options.surface,
       );
@@ -385,7 +278,7 @@ export async function sendAssistantStreamMessage(
           typeof window === "undefined" ? "" : window.location.search,
         ),
       },
-      handleEvent,
+      eventHandler.handleEvent,
       controller.signal,
       options.surface,
     );
@@ -399,60 +292,13 @@ export async function sendAssistantStreamMessage(
       options.setTouTouStatus("error");
     }
   } finally {
-    if (getAssistantStreamAbortController() === controller) setAssistantStreamAbortController(null);
-    setAssistantStreamSending(false);
-    const aborted = controller.signal.aborted;
-    const errored = isAssistantStreamRequestErrored();
-    // done/abort/error 的统一收口（T02）：强制把缓冲里的最后一批 delta flush 出去，
-    // 保证最终展示的流式文本与随后落库的消息逐字节一致，再清空流式视图。
-    finalizeAssistantStreamText();
-    // 收尾（问题 B 核心）：无论组件是否还挂载，都清空流式视图并完成数据刷新，
-    // 保证离场期间回复完整落库、会话列表与命中会话详情被刷新。
-    patchAssistantStream({
-      sending: false,
-      sendingConversationId: null,
-      pendingUserText: "",
-      pendingUserAttachments: [],
-      pendingUserRefs: null,
-      pendingUserSkills: [],
-      streamingText: "",
-      streamingReasoning: "",
-      streamingSources: [],
-      streamingSourceMap: [],
-      streamingTools: [],
-      progressText: "",
-      streamError: "",
+    await finishAssistantStreamLifecycle({
+      conversationId,
+      controller,
+      conversationTitle: eventHandler.getConversationTitle(),
+      cancelled: eventHandler.isCancelled(),
+      fallbackInstance,
+      setTouTouStatus: options.setTouTouStatus,
     });
-    const targets: AssistantStreamInstance[] = getAssistantStreamInstances();
-    if (targets.length === 0) {
-      // 所有实例都已离场：退回发送时捕获的那份回调，把刷新请求照样发出去
-      // （对已卸载实例的 setState 是安全的 no-op，但请求本身会完成）。
-      targets.push({
-        activeIdRef: options.activeIdRef,
-        reloadConversations: options.reloadConversations,
-        loadDetail: options.loadDetail,
-      });
-    }
-    const refreshes: Promise<unknown>[] = [];
-    for (const instance of targets) {
-      refreshes.push(instance.reloadConversations());
-      if (instance.activeIdRef.current === conversationId) {
-        refreshes.push(instance.loadDetail(conversationId));
-      }
-    }
-    await Promise.all(refreshes);
-    // #3：成功跑完才记完成态。在 /assistant 页且当前正在看这条会话时不打蓝点；
-    // 其他会话或新对话草稿视图打蓝点；已切到别的路由则广播右下角提醒卡。
-    if (!aborted && !errored) {
-      const pathname = typeof window === "undefined" ? "" : window.location.pathname;
-      if (pathname === "/assistant") {
-        if (options.activeIdRef.current !== conversationId) {
-          markConversationFinished(conversationId);
-        }
-      } else {
-        notifyConversationDone({ id: conversationId, title: conversationTitle });
-      }
-    }
-    options.setTouTouStatus(aborted ? "idle" : errored ? "error" : "done");
   }
 }

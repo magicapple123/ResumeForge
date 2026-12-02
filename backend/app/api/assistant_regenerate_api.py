@@ -36,6 +36,7 @@ from ..services.assistant.assistant_conversations import (
     previous_user_message,
 )
 from ..services.assistant.assistant_persistence import history_snapshot
+from ..services.assistant.assistant_run_registry import start_and_subscribe_run
 from ..services.assistant.assistant_system_prompt import _system_prompt
 from ..services.llm import create_provider
 from ..services.llm.usage_tasks import (
@@ -232,8 +233,12 @@ def register_regenerate_routes(router: APIRouter) -> None:
             message_id,
             prep.new_message_id,
         )
-        return StreamingResponse(
-            stream_message_events(
+        stream = await start_and_subscribe_run(
+            assistant_message_id=prep.new_message_id,
+            conversation_id=conversation_id,
+            surface=surface,
+            conversation_title=prep.generated_title,
+            event_stream_factory=lambda: stream_message_events(
                 payload=prep.replay,
                 attachments=prep.attachments,
                 provider=prep.provider,
@@ -247,6 +252,9 @@ def register_regenerate_routes(router: APIRouter) -> None:
                 quoted=prep.quoted,
                 conversation_id=conversation_id,
             ),
+        )
+        return StreamingResponse(
+            stream,
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

@@ -2,7 +2,8 @@
 """求职助手的流级租约入口（从 ``api/assistant_stream.py`` 下沉）。
 
 职责只有一件：建流先取数据集租约、按值冻结 engine，再把回合编排（``assistant_stream_turns``）
-包起来；浏览器断开时显式 aclose 内层，让收尾逻辑（pending 消息转 cancelled）一定执行。
+包起来；当显式取消任务或生成流结束时，显式 aclose 内层并释放租约（收尾落库一定执行）。
+正常 HTTP 订阅方的断开已改由 ``assistant_run_registry`` 退订，不再直接取消本生成器；
 公开符号与常量在此再导出，``api/assistant_stream.py`` 因此只是一层薄壳。
 """
 

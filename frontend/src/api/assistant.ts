@@ -347,7 +347,7 @@ export function sendAssistantMessage(
     /** T25：当前界面上下文；后端会重查选中对象，标题不由前端提供。 */
     client_context?: AssistantClientContext;
   },
-  onEvent: (event: AssistantStreamEvent) => void,
+  onEvent: (event: AssistantStreamEvent, eventId?: string) => void,
   signal?: AbortSignal,
   surface: AssistantSurface = "page",
 ): Promise<void> {
@@ -376,7 +376,7 @@ export function regenerateAssistantMessage(
     relaxed_mode?: boolean | null;
     allow_write?: boolean;
   },
-  onEvent: (event: AssistantStreamEvent) => void,
+  onEvent: (event: AssistantStreamEvent, eventId?: string) => void,
   signal?: AbortSignal,
   surface: AssistantSurface = "page",
 ): Promise<void> {
@@ -455,3 +455,10 @@ export async function getWriteProposal(
 ): Promise<{ proposal: AssistantWriteProposal }> {
   return request(`/assistant/write-proposals/${proposalId}`);
 }
+
+export {
+  cancelAssistantRun,
+  getActiveConversationRun,
+  listActiveAssistantRuns,
+  subscribeAssistantRunEvents,
+} from "./assistantRuns";

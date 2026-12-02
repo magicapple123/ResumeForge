@@ -3,6 +3,8 @@
 @import "./styles/base.css";
 @import "./styles/resume.css";
 @import "./styles/assistant-layout.css";
+/* #10 跨页生成中指示条（assistant-layout.css 已贴 500 行预算）。 */
+@import "./styles/assistant-generating-indicator.css";
 /* 侧栏样式单独成片：assistant-layout.css 已贴 500 行预算，侧栏改版要有独立增长空间。 */
 @import "./styles/assistant-sidebar.css";
 /* #23/#26 一行消息的外壳（article / 用户气泡 / 署名 / 末尾信息 / 多选态）。

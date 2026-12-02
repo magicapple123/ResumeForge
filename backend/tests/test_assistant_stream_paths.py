@@ -153,11 +153,12 @@ def test_budget_exhausted_yields_error_after_last_accepted_delta(client, monkeyp
 
 @pytest.mark.asyncio
 async def test_user_cancel_yields_no_done_and_marks_message_cancelled(client, monkeypatch):
-    """用户取消：CancelledError 分支不发 error 事件，消息落成 cancelled。"""
+    """用户显式取消：CancelledError 分支不发 error 事件，消息落成 cancelled（#10）。"""
     from app.api.assistant import send_message
     from app.database import SessionLocal
     from app.runtime import dataset_scope
     from app.schemas.assistant import AssistantMessageCreate
+    from app.services.assistant.assistant_run_registry import get_assistant_run_registry
     from app.services.llm.base import LLMDelta
 
     _configure_llm(client)
@@ -166,7 +167,7 @@ async def test_user_cancel_yields_no_done_and_marks_message_cancelled(client, mo
     class _BlockingProvider(_EventsProvider):
         async def stream_chat_events(self, messages, tools=None):
             yield LLMDelta(text="开始")
-            await gate.wait()  # 一直挂着，直到测试取消这个流
+            await gate.wait()  # 一直挂着，直到显式取消这个 run
             yield LLMDelta(text="不该出现")  # pragma: no cover - 取消后不会走到
 
     monkeypatch.setattr("app.api.assistant.create_provider", lambda _config: _BlockingProvider())
@@ -183,7 +184,9 @@ async def test_user_cancel_yields_no_done_and_marks_message_cancelled(client, mo
 
     async def _consume() -> None:
         async for chunk in response.body_iterator:
-            seen.append(json.loads(chunk.removeprefix("data: ")))
+            for line in chunk.splitlines():
+                if line.startswith("data: "):
+                    seen.append(json.loads(line.removeprefix("data: ")))
 
     task = asyncio.create_task(_consume())
     for _ in range(500):
@@ -196,6 +199,12 @@ async def test_user_cancel_yields_no_done_and_marks_message_cancelled(client, mo
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+
+    # 仅断开消费流不会取消后台 run；显式调 cancel_run 才进 CancelledError 收尾。
+    msg_id = seen[0]["assistant_message_id"]
+    run = get_assistant_run_registry().get_run(msg_id)
+    assert run is not None and run.status == "running"
+    await get_assistant_run_registry().cancel_run(msg_id)
 
     # 取消路径不发 error 事件：已经下发的就这三条，之后不再有任何事件。
     assert _types(seen) == ["start", "context_usage", "delta"]

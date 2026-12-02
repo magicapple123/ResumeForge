@@ -159,6 +159,7 @@ export default function AssistantPage({
   const {
     sending,
     sendingConversationId,
+    activeMessageId,
     pendingUserText,
     pendingSentAt,
     pendingUserAttachments,
@@ -248,6 +249,7 @@ export default function AssistantPage({
     activeId,
     requestedConversationId,
     startNew,
+    surface,
     selectConversation,
   });
 
@@ -386,6 +388,7 @@ export default function AssistantPage({
           showLoading={awaitingConversation}
           activeStream={isActiveStream}
           sending={sending}
+          activeMessageId={activeMessageId}
           pendingUserText={pendingUserText}
           pendingSentAt={pendingSentAt}
           pendingUserAttachments={pendingUserAttachments}

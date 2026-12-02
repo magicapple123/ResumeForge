@@ -146,6 +146,8 @@ const assistantUi = {
   "assistantUi.messageList.preparing": "正在准备回答",
   "assistantUi.messageList.retry": "重试",
   "assistantUi.messageList.retryWriteBlocked": "本轮已写入数据，不能直接重试",
+  "assistantUi.messageList.interrupted": "应用重启导致回复中断",
+  "assistantUi.messageList.cancelled": "已停止生成",
   "assistantUi.messageEdit.confirmTitle": "编辑并重跑",
   "assistantUi.messageEdit.confirmBody": "删除这条及后续 {count} 条消息，再重新回答。{writeHint}",
   "assistantUi.messageEdit.writeHint": "其中包含已写入数据的回答。",
