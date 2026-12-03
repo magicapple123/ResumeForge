@@ -7,7 +7,7 @@
  * 还没去抓」——前者补详情也没用，后者点「补齐详情」就能填上。四个值：
  * filled / not_on_page / not_fetched / fetch_failed（后端 field_states 原样返回）。
  */
-import { Button, ConfigProvider, Input, Table, Tag, Tooltip, Typography } from "antd";
+import { Button, ConfigProvider, Input, Popconfirm, Table, Tag, Tooltip, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 import type { FieldState, FromUrlRow } from "./importFromUrlApi";
 import { t } from "../../i18n";
@@ -18,6 +18,16 @@ import { useState } from "react";
 export interface EditableRow extends FromUrlRow {
   /** 前端本地稳定 key（用户编辑后行仍可对应）。 */
   key: number;
+  /** 这一行来自哪条输入链接（补详情按来源分页、失败归因都靠它）。 */
+  sourceItemId?: number;
+  /**
+   * 由「视觉重抓」填进来的字段（本地标记，不落库）。
+   *
+   * 为什么需要：应用视觉结果后面板立刻收起，用户没有任何线索知道刚才改了哪几格；
+   * 而这些格子在页面上只是普通输入框，光看值分不清"识别填的"和"我自己敲的"。
+   * 用户手改某一格时，`editRow` 会把那一项从标记里摘掉。
+   */
+  visual_fields?: string[];
 }
 
 interface Props {
@@ -28,6 +38,13 @@ interface Props {
   onRemove: (key: number) => void;
   /** 补详情进度：非空时表格下方显示进度说明。 */
   detailProgress?: { done: number; total: number } | null;
+  /**
+   * 「视觉重抓」（#17C）：不传就不渲染这个按钮（单测/其它复用场景保持原样）。
+   * 点击先经 Popconfirm 说明"截图会发给当前配置的模型"，确认后才由调用方发请求。
+   */
+  onVisualRecapture?: (key: number) => void;
+  /** 正在视觉重抓的行 key（按钮 loading）。 */
+  visualBusyKeys?: number[];
 }
 
 function stateHintKey(state: FieldState | undefined): MessageKey | null {
@@ -42,11 +59,14 @@ function FieldCell({
   state,
   onChange,
   placeholder,
+  marked = false,
 }: {
   value: string;
   state: FieldState | undefined;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** 这一格的值来自视觉重抓（加一枚小标记，见 `EditableRow.visual_fields`）。 */
+  marked?: boolean;
 }) {
   useLocale();
   const [editing, setEditing] = useState(false);
@@ -66,19 +86,28 @@ function FieldCell({
       </Button>
     );
   }
+  const input = (
+    <Input
+      size="small"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      aria-label={t("jobsImport.action.editField")}
+      autoFocus={editing}
+      onBlur={() => setEditing(false)}
+      onPressEnter={() => setEditing(false)}
+    />
+  );
+  if (!marked) {
+    return <Tooltip title={hint ? t(hint) : undefined}>{input}</Tooltip>;
+  }
   return (
-    <Tooltip title={hint ? t(hint) : undefined}>
-      <Input
-        size="small"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        aria-label={t("jobsImport.action.editField")}
-        autoFocus={editing}
-        onBlur={() => setEditing(false)}
-        onPressEnter={() => setEditing(false)}
-      />
-    </Tooltip>
+    <div className="jobs-import-field">
+      {input}
+      <Tag color="gold" className="jobs-import-field-mark">
+        {t("jobsImport.tag.visualFilled")}
+      </Tag>
+    </div>
   );
 }
 
@@ -89,10 +118,15 @@ export function ImportFromUrlPreviewTable({
   onEdit,
   onRemove,
   detailProgress,
+  onVisualRecapture,
+  visualBusyKeys,
 }: Props) {
   // 组件用 t()：必须订阅语言变化。
   useLocale();
   const dataOf = (row: EditableRow) => row.data ?? {};
+  const busyKeys = visualBusyKeys ?? [];
+  /** 这一格是不是「视觉重抓」填进来的（面板关掉之后唯一还留着的线索）。 */
+  const marked = (row: EditableRow, field: string) => (row.visual_fields ?? []).includes(field);
 
   const columns: TableColumnsType<EditableRow> = [
     {
@@ -106,6 +140,7 @@ export function ImportFromUrlPreviewTable({
           value={dataOf(row).title ?? ""}
           state={row.field_states?.title}
           onChange={(value) => onEdit(row.key, "title", value)}
+          marked={marked(row, "title")}
         />
       ),
     },
@@ -118,6 +153,7 @@ export function ImportFromUrlPreviewTable({
           value={dataOf(row).company ?? ""}
           state={row.field_states?.company}
           onChange={(value) => onEdit(row.key, "company", value)}
+          marked={marked(row, "company")}
         />
       ),
     },
@@ -130,6 +166,7 @@ export function ImportFromUrlPreviewTable({
           value={dataOf(row).location ?? ""}
           state={row.field_states?.location}
           onChange={(value) => onEdit(row.key, "location", value)}
+          marked={marked(row, "location")}
         />
       ),
     },
@@ -142,6 +179,7 @@ export function ImportFromUrlPreviewTable({
           value={dataOf(row).salary ?? ""}
           state={row.field_states?.salary}
           onChange={(value) => onEdit(row.key, "salary", value)}
+          marked={marked(row, "salary")}
         />
       ),
     },
@@ -155,6 +193,7 @@ export function ImportFromUrlPreviewTable({
             value={dataOf(row).posted_at ?? ""}
             state={row.field_states?.posted_at}
             onChange={(value) => onEdit(row.key, "posted_at", value)}
+            marked={marked(row, "posted_at")}
           />
           {row.posted_at_inferred ? (
             <Tag color="orange" style={{ marginInlineEnd: 0 }}>
@@ -233,11 +272,26 @@ export function ImportFromUrlPreviewTable({
     {
       title: t("jobsImport.column.actions"),
       key: "actions",
-      width: 80,
+      width: 132,
       render: (_value, row) => (
-        <Button type="link" size="small" danger onClick={() => onRemove(row.key)}>
-          {t("jobsImport.action.remove")}
-        </Button>
+        <div className="jobs-import-row-actions">
+          {onVisualRecapture ? (
+            <Popconfirm
+              title={t("jobsImport.visual.confirm")}
+              description={t("jobsImport.visual.confirmHint")}
+              okText={t("jobsImport.visual.send")}
+              cancelText={t("jobsImport.visual.keep")}
+              onConfirm={() => onVisualRecapture(row.key)}
+            >
+              <Button type="link" size="small" loading={busyKeys.includes(row.key)}>
+                {t("jobsImport.visual.action")}
+              </Button>
+            </Popconfirm>
+          ) : null}
+          <Button type="link" size="small" danger onClick={() => onRemove(row.key)}>
+            {t("jobsImport.action.remove")}
+          </Button>
+        </div>
       ),
     },
   ];

@@ -56,6 +56,12 @@ _INNER_TEXT_JS = "document.body ? document.body.innerText : ''"
 _RENDERED_HTML_JS = "document.body ? document.body.outerHTML : ''"
 _FINAL_URL_JS = "location.href"
 
+# 视觉重抓（``visual_capture``）要用**同一份**探针/取文/取地址脚本：两处各写一份，
+# 早晚会在"什么算渲染完成"上分叉，而那种分叉只会在真实站点上偶发地表现出来。
+PAGE_READY_PROBE_JS = _READY_PROBE_JS
+INNER_TEXT_JS = _INNER_TEXT_JS
+FINAL_URL_JS = _FINAL_URL_JS
+
 
 @dataclass(frozen=True)
 class BrowserPage:
@@ -75,6 +81,11 @@ def _ready(state: dict[str, Any]) -> bool:
     if state.get("readyState") not in {"interactive", "complete"}:
         return False
     return int(state.get("textLength") or 0) > 0 or int(state.get("linkCount") or 0) > 0
+
+
+def page_is_ready(state: dict[str, Any]) -> bool:
+    """公开版 ``_ready``：视觉重抓与浏览器引擎共用同一条"页面可用"判据。"""
+    return _ready(state)
 
 
 def _timeout_error(_state: dict[str, Any]) -> WebFetchError:
@@ -224,10 +235,15 @@ def fetch_with_browser(
 
 __all__ = [
     "BrowserPage",
+    "CDP_TIMEOUT_SECONDS",
+    "FINAL_URL_JS",
+    "INNER_TEXT_JS",
     "MAX_INNER_TEXT_CHARS",
     "MAX_JSON_RESPONSES",
     "MAX_RENDERED_HTML_CHARS",
+    "PAGE_READY_PROBE_JS",
     "PAGE_READY_TIMEOUT_SECONDS",
     "PAGE_SETTLE_SECONDS",
     "fetch_with_browser",
+    "page_is_ready",
 ]

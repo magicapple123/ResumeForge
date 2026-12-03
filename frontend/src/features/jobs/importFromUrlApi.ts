@@ -102,3 +102,49 @@ export function commitFromUrl(
     budget: "task",
   });
 }
+
+/**
+ * 视觉重抓（#17C）的请求体。
+ *
+ * `fields` 是当前草稿里已识别的字段（title / company）：后端把它一起交给识图链路，
+ * 用来判断"这一段是不是同一个岗位"，只作为提示，不参与覆盖决策。
+ */
+export interface VisualPayload {
+  url: string;
+  engine: FetchEngine;
+  fields: Record<string, string>;
+}
+
+/** 截图元信息（宽高与 PNG 字节数），用于在待审阅态里如实说明"发了多大一张图"。 */
+export interface VisualImageMeta {
+  width: number;
+  height: number;
+  bytes: number;
+}
+
+export interface VisualResult {
+  /** 与预览行同构：只填识别到的字段，空字段留空（不猜）。 */
+  row: FromUrlRow;
+  method: string;
+  image: VisualImageMeta;
+  model: string;
+  warnings: string[];
+}
+
+/**
+ * 视觉重抓：截取岗位内容区域 → 现有识图链路 → 返回同构行（不落库）。
+ *
+ * 失败语义（后端已保证 detail 可直接展示）：400 URL 不合法、422 页面打不开 / 没有岗位内容 /
+ * 模型不支持看图且 OCR 不可用、502 抓取或模型调用失败。前端统一走 `catch` 展示原文。
+ */
+export function recaptureVisual(
+  payload: VisualPayload,
+  signal?: AbortSignal,
+): Promise<VisualResult> {
+  return request<VisualResult>("/jobs/import/from-url/visual", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    budget: "recognition",
+    signal,
+  });
+}

@@ -1,0 +1,230 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 从链接导入弹窗（#17A–D）：多链接队列、视觉待审阅与正文不横溢。
+   从 jobs.css 分出来的理由与 apply-insights 等分片一致——jobs.css 已贴 500 行预算，
+   而这一组规则只服务导入弹窗，独立成片后两边都有继续增长的空间。 */
+
+/* ===== 从链接导入：多链接与视觉重抓（#17A–D）=====
+ * 这一组规则都在守同一件事：**正文不许横向溢出**（`scrollWidth <= clientWidth`）。
+ * 手段只有两条——`min-width: 0` 让 flex/grid 子项真的能缩，`overflow-wrap: anywhere`
+ * 让长 URL 与后端原文可以断行。宽预览表不在此列：它保留自己的 `overflow-x: auto`。 */
+
+/* 输入区校验：非法行逐条列在输入框下方，不用整块 Alert 抢注意力（#17D）。 */
+.jobs-import-invalid {
+  margin: 0;
+  padding-inline-start: 18px;
+  max-width: 100%;
+  color: var(--rf-error-text);
+  font-size: 12px;
+}
+
+.jobs-import-invalid > li {
+  overflow-wrap: anywhere;
+}
+
+.jobs-import-invalid-line {
+  font-size: 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* 多行输入：TextArea 自己长高，按钮不参与拉伸、贴右下角（对齐在 `.jobs-import-url-row` 内）。 */
+.jobs-import-url-submit {
+  flex: 0 0 auto;
+}
+
+.jobs-import-refetch-detail {
+  padding-inline: 0;
+}
+
+/* 逐链接进度：每条一行，长 URL 与失败原文都允许断行。 */
+.jobs-import-batch {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 8px;
+  background: var(--rf-surface-alt);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.jobs-import-batch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.jobs-import-batch-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 168px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.jobs-import-batch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: 3px 0;
+}
+
+.jobs-import-batch-row + .jobs-import-batch-row {
+  border-top: 1px solid var(--rf-border-subtle);
+}
+
+.jobs-import-batch-line {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+.jobs-import-batch-url {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.jobs-import-batch-detail {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* 预览元信息：三行说明与告警都跟着弹窗宽度，不撑宽正文。 */
+.jobs-import-meta {
+  margin-top: 12px;
+  max-width: 100%;
+}
+
+.jobs-import-meta-line {
+  display: block;
+  font-size: 12px;
+}
+
+.jobs-import-meta-alert {
+  margin-top: 8px;
+}
+
+.jobs-import-merge {
+  margin-top: 8px;
+}
+
+.jobs-import-table {
+  margin-top: 12px;
+  max-width: 100%;
+}
+
+.jobs-import-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 视觉结果待审阅面板：字段 / 当前草稿 / 视觉识别 三列并排，可比较。 */
+.jobs-import-visual {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--rf-border-strong);
+  border-radius: 8px;
+  background: var(--rf-surface-alt);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.jobs-import-visual-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+}
+
+.jobs-import-visual-url {
+  display: block;
+  max-width: 100%;
+  font-size: 12px;
+}
+
+.jobs-import-visual-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.jobs-import-visual-row {
+  display: grid;
+  grid-template-columns: minmax(84px, 110px) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--rf-border-subtle);
+}
+
+.jobs-import-visual-row > * {
+  min-width: 0;
+}
+
+.jobs-import-visual-row.is-head {
+  border-top: none;
+}
+
+.jobs-import-visual-row.is-same {
+  opacity: 0.72;
+}
+
+.jobs-import-visual-label {
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+.jobs-import-visual-actions {
+  margin-top: 12px;
+}
+
+/* 窄窗口（125% 缩放或 900px 以下）：输入框先让位，按钮整枚落到下一行，
+   而不是把输入框压成一条缝——两行都比出现横向滚动条好。 */
+.jobs-import-url-row {
+  flex-wrap: wrap;
+}
+
+.jobs-import-url {
+  flex: 1 1 320px;
+}
+
+/* 元信息与告警里的长句（后端原文）也要能断行。 */
+.jobs-import-meta .ant-typography,
+.jobs-import-meta .ant-alert-description {
+  overflow-wrap: anywhere;
+}
+
+/* 「视觉重抓」填进来的格子（#17C）：面板一关就没有别的线索了，所以在值旁边留一枚标记。
+   没有标记的格子仍是原样（单个输入框整个铺满），多出来的是标记那一列。 */
+.jobs-import-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.jobs-import-field > .ant-input {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.jobs-import-field-mark {
+  flex: none;
+  margin-inline-end: 0;
+  font-size: 11px;
+  line-height: 16px;
+  padding-inline: 4px;
+}

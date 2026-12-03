@@ -23,6 +23,8 @@
 @import "./styles/form-state.css";
 @import "./styles/recognition.css";
 @import "./styles/jobs.css";
+/* #17 从链接导入的多链接队列与视觉待审阅：jobs.css 已贴 500 行预算，另起一片。 */
+@import "./styles/jobs-import.css";
 @import "./styles/apply.css";
 /* 投递台首屏密度（#14G/H 第二版）：必须排在 apply.css 之后，靠后覆盖基础块的间距。 */
 @import "./styles/apply-density.css";
