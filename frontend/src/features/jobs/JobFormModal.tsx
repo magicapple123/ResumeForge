@@ -4,16 +4,15 @@ import { App, Form, Modal } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { createJob, parseJobsMultiple, updateJob } from "../../api/jobs";
 import { attachmentInputs, useRecognitionFiles } from "../../hooks/useRecognitionFiles";
-import { readAsDataUrl } from "../../utils/attachments";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import MultiJobDraftList from "./MultiJobDraftList";
 import JobFormFields from "./form/JobFormFields";
-import NoteImagesField from "./form/NoteImagesField";
+import JobNoteField from "./form/JobNoteField";
 import RecognitionSourceSection from "./form/RecognitionSourceSection";
 import { RECOGNIZED_CONTENT_FIELDS } from "./form/jobFormOptions";
 import { useSequentialFill } from "./form/useSequentialFill";
-import { MAX_NOTE_IMAGES } from "./form/NoteImagesField";
+import { useNoteImages } from "./form/useNoteImages";
 import type {
   Job,
   JobPayload,
@@ -21,9 +20,6 @@ import type {
   ParsedJobDraft,
   RecognitionSource,
 } from "../../types";
-
-/** 与后端图片体积上限一致（服务端仍是权威校验）。 */
-const MAX_NOTE_IMAGE_BYTES = 2 * 1024 * 1024;
 
 type RecognitionInputKind = "text" | "image" | "document";
 
@@ -69,7 +65,6 @@ export default function JobFormModal({
   const [recognitionSource, setRecognitionSource] = useState<RecognitionSource | null>(null);
   // 这次识别是用什么输入的：保存时据此把「图片识别 / 文档识别 / 粘贴文本识别」写进溯源字段。
   const [inputKind, setInputKind] = useState<RecognitionInputKind>("text");
-  const [noteImages, setNoteImages] = useState<string[]>([]);
   // 一次粘贴里识别出多份招聘信息时，先在这里存下来让用户确认，不直接覆盖表单。
   const [drafts, setDrafts] = useState<ParsedJobDraft[]>([]);
   const [draftsEngine, setDraftsEngine] = useState<RecognitionSource>("local");
@@ -80,6 +75,24 @@ export default function JobFormModal({
   const parseRequestId = useRef(0);
   const submittingRef = useRef(false);
   const isEdit = !!initial;
+
+  // 备注图片的读写账（额度、占位、会话隔离）在 hook 里，这里只接提示文案。
+  // 解构出稳定的回调（不要把这个对象整个塞进依赖数组：它每次渲染都是新引用，
+  // 会让"换会话"的 effect 每帧跑一次，图片账被反复清零）。
+  const {
+    images: noteImages,
+    pendingCount: notePendingCount,
+    beginSession: beginNoteSession,
+    addImages: addNoteImages,
+    removeImage: removeNoteImage,
+    waitForReads: waitNoteReads,
+    current: currentNoteImages,
+  } = useNoteImages((key, count) => {
+    if (key === "limit") message.warning(t("jobForm.images.limit", { count: count ?? 0 }));
+    else if (key === "type") message.error(t("jobForm.images.type"));
+    else if (key === "tooLarge") message.error(t("jobForm.images.tooLarge"));
+    else message.error(t("jobForm.images.readFailed"));
+  });
 
   // 打开时回填编辑数据（或重置为默认值）。Compiler 规范：同步 setState 用渲染期
   // 守卫；ref 失效、表单实例写入与 clear() 副作用留在 effect。
@@ -107,20 +120,21 @@ export default function JobFormModal({
       setRecognizedText("");
       setRecognitionSource(null);
       setInputKind("text");
-      setNoteImages([]);
     }
   }
 
-  // ref 失效递增、表单实例写入与 clear() 副作用是"外部系统同步"（Compiler 规则
-  // 会把表单实例方法视作 setState）——按书面理由豁免。
-  /* eslint-disable react-hooks/set-state-in-effect */
+  // 换一次弹窗会话：ref 失效递增、表单实例写入、作废上一会话的读图与 clear()。
+  // 这些都是"同步到外部系统"，不是本轮渲染的派生状态——所以按副作用写在 effect 里；
+  // 备注图片的账已经收进 `useNoteImages`，这里不再直接碰它的 setState。
   useEffect(() => {
     parseRequestId.current += 1;
     submittingRef.current = false;
+    // 换了一次弹窗会话（新建→编辑、编辑→新建、关掉再开）：上次没读完的图一律作废，
+    // 否则新建窗口里会突然冒出一张属于上一条岗位的截图。
+    beginNoteSession(initial?.note_images ?? []);
     if (!open) return;
     if (initial) {
       form.setFieldsValue(initial);
-      setNoteImages(initial.note_images ?? []);
     } else {
       form.resetFields();
       // 先把结构化字段铺上，再放原文（见 ``presetJob`` 的说明）。
@@ -135,25 +149,7 @@ export default function JobFormModal({
       }
       clear();
     }
-  }, [open, initial, presetRawText, presetJob, form, clear]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  const addNoteImage = async (file: File) => {
-    if (file.size > MAX_NOTE_IMAGE_BYTES) {
-      message.error(t("jobForm.images.tooLarge"));
-      return;
-    }
-    if (noteImages.length >= MAX_NOTE_IMAGES) {
-      message.warning(t("jobForm.images.limit", { count: MAX_NOTE_IMAGES }));
-      return;
-    }
-    try {
-      const dataUrl = await readAsDataUrl(file);
-      setNoteImages((current) => [...current, dataUrl]);
-    } catch {
-      message.error(t("jobForm.images.readFailed"));
-    }
-  };
+  }, [open, initial, presetRawText, presetJob, form, clear, beginNoteSession]);
 
   // 至少两份才算"多份"：只有一份时走原来的回填表单流程，不打断用户。
   const multiMode = drafts.length > 1;
@@ -321,6 +317,9 @@ export default function JobFormModal({
     if (submittingRef.current || parsing) return;
     submittingRef.current = true;
     setSubmitting(true);
+    // 刚贴完就点保存：等已接收的读盘任务落地，别把用户已经选中的图丢掉。
+    // 只等"已经占过名额"的那些，所以最长也就是一两张 2 MB 本地读的时间。
+    await waitNoteReads();
     let values: JobPayload;
     try {
       values = await form.validateFields();
@@ -337,7 +336,7 @@ export default function JobFormModal({
       : (presetSource ?? recognitionSourceValue());
     const payload: JobPayload = {
       ...values,
-      note_images: noteImages,
+      note_images: currentNoteImages(),
       recognition_source: recognitionSource,
     };
 
@@ -436,10 +435,11 @@ export default function JobFormModal({
             />
           )}
           <JobFormFields fillingField={fillingField} />
-          <NoteImagesField
+          <JobNoteField
             noteImages={noteImages}
-            onAddImage={(file) => void addNoteImage(file)}
-            onRemove={(index) => setNoteImages((current) => current.filter((_, i) => i !== index))}
+            pendingCount={notePendingCount}
+            onAddImages={addNoteImages}
+            onRemove={removeNoteImage}
           />
         </Form>
       )}

@@ -39,6 +39,7 @@ const jobForm = {
     "如：公司与团队介绍、岗位编号、福利待遇、工作安排、申请或面试流程",
   "jobForm.placeholder.note": "记录投递进展、内推联系人、面试安排等",
   "jobForm.images.tooLarge": "单张图片不能超过 2 MB",
+  "jobForm.images.type": "只支持 JPG、PNG、WebP 格式的图片",
   "jobForm.images.limit": "备注最多放 {count} 张图片",
   "jobForm.images.readFailed": "读取图片失败，请重试",
   "jobForm.parse.needMaterial": "请先粘贴招聘信息，或添加截图、上传文档",
