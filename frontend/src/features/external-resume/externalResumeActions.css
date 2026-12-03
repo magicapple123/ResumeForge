@@ -85,9 +85,16 @@
 }
 
 /* 候选行是原生 button（antd `Button type="text" block` 是 flex 居中 + nowrap，
-   左对齐与换行都压不住）：整行可点，文字左对齐，长标题自然折行。 */
+   左对齐与换行都压不住）：整行可点，文字左对齐，长标题自然折行。
+
+   `flex: none`（= `0 0 auto`）是长标题不被压扁的关键：候选行是 `.rf-ext-job-options`
+   这个 column flex 容器的子项，默认 `flex-shrink: 1` 会在候选项总高超过 `max-height: 240px`
+   时把每一行等比压缩，多行标题被裁掉；而 `min-height: 32px` 又把 flex 子项的自动最小高度
+   （`min-height: auto`）顶掉，等于关掉了最后一道保护。禁止收缩后每行按内容自然增高，
+   超出的部分由列表自身的 `overflow-y: auto` 滚动承接。详情弹层与建议页共用这条规则。 */
 .rf-ext-job-option {
   display: block;
+  flex: none;
   width: 100%;
   min-height: 32px;
   padding: 6px 8px;

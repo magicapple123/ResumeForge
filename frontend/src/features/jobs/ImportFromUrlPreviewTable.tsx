@@ -102,9 +102,9 @@ function FieldCell({
     return <Tooltip title={hint ? t(hint) : undefined}>{input}</Tooltip>;
   }
   return (
-    <div className="jobs-import-field">
+    <div className="jobs-import-cell">
       {input}
-      <Tag color="gold" className="jobs-import-field-mark">
+      <Tag color="gold" className="jobs-import-cell-mark">
         {t("jobsImport.tag.visualFilled")}
       </Tag>
     </div>

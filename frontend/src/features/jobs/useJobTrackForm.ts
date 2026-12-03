@@ -38,8 +38,21 @@ export function useJobTrackForm() {
   }, []);
 
   // 预填值必须记忆化：TrackFormModal 的预填 effect 依赖它，每次渲染都给新对象会把用户输入清掉。
+  //
+  // 关联链接在这里就带出来（T2）：表单里「自动带链接」只在**用户手工改岗位选择**时触发，
+  // 而右键入口是直接 `setFieldsValue` 预填岗位的——不在这里带上，用户就得自己回去抄一遍
+  // 投递链接。口径与 `JobDetailDrawer.initialTrack` 一致：空白一律给空串，
+  // `undefined` 漏进表单会变成受控/非受控切换。
   const initial = useMemo<Partial<TrackPayload> | undefined>(
-    () => (job ? { job_id: job.id, company: job.company, title: job.title } : undefined),
+    () =>
+      job
+        ? {
+            job_id: job.id,
+            company: job.company,
+            title: job.title,
+            link: (job.source_url ?? "").trim(),
+          }
+        : undefined,
     [job],
   );
 

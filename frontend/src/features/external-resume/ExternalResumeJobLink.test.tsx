@@ -7,7 +7,14 @@
  * 3. 选择岗位 → PATCH `{ job_id }`，chip 换成新标题；
  * 4. `×` 解绑 → PATCH `{ job_id: null }`；
  * 5. 保存失败 → 提示且 chip 保持原值。
+ *
+ * 另加一条**长标题不被压扁**的结构守卫（候选行禁止 flex 收缩）。jsdom 不排版，量不到
+ * "这一行有没有被裁"，所以拆成两半：DOM 侧断言候选按钮的文本 / `title` 是完整原文（没被
+ * 组件截断），CSS 侧读原文断言 `.rf-ext-job-option` 声明了 `flex: none`（没被 flex 布局压缩）。
+ * 真实像素级换行与滚动见浏览器证据，本文件不声称测过像素。
  */
+// @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
+import { readFileSync } from "node:fs";
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -18,6 +25,9 @@ import { ExternalResumeJobLink } from "./ExternalResumeJobLink";
 
 const api = vi.hoisted(() => ({ updateExternalResume: vi.fn() }));
 const jobs = vi.hoisted(() => ({ listJobs: vi.fn(), getJob: vi.fn() }));
+
+// `@types/node` 没装（与仓库其他 CSS 契约测试同款）：只声明本文件用到的那一小块。
+declare const process: { cwd(): string };
 
 vi.mock("../../api/externalResumes", () => api);
 vi.mock("../../api/jobs", () => jobs);
@@ -164,5 +174,96 @@ describe("ExternalResumeJobLink · 深链自动展开（#21）", () => {
     await waitFor(() => expect(jobs.listJobs).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId("external-job-options")).toBeInTheDocument();
     expect(onAutoOpened).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** 真实数据集里的两条长标题（id=8 / id=21），直接拿来当回归样本。 */
+const LONG_TITLE = "AI / Agent（Java/Python + Vue）外派联想 · 北京能科瑞元有限公司";
+const SECOND_TITLE = "PC 服务工具开发工程师 双休 六险一金";
+
+describe("ExternalResumeJobLink · 长标题候选（不压扁 / 不裁切）", () => {
+  it("多个长标题候选整行渲染：文本与 title 都是完整原文，逐条挂候选类名", async () => {
+    jobs.listJobs.mockResolvedValue({
+      items: [
+        {
+          id: 8,
+          title: "AI / Agent（Java/Python + Vue）外派联想",
+          company: "北京能科瑞元有限公司",
+        },
+        { id: 21, title: "PC 服务工具开发工程师 双休 六险一金", company: "" },
+      ],
+      total: 2,
+    });
+    renderLink();
+
+    fireEvent.click(screen.getByTestId("external-job-set"));
+    const options = await screen.findByTestId("external-job-options");
+    const rows = await within(options).findAllByRole("button");
+
+    expect(rows).toHaveLength(2);
+    // 组件层不许自己截断（省略号 / slice）：完整标题要原样落到按钮里。
+    expect(rows[0]).toHaveTextContent(LONG_TITLE);
+    expect(rows[0].getAttribute("title")).toBe(LONG_TITLE);
+    expect(rows[1]).toHaveTextContent(SECOND_TITLE);
+    expect(rows[1].getAttribute("title")).toBe(SECOND_TITLE);
+    // 每一行都要吃到「禁止收缩」的那条类名，否则长标题还是会被 flex 压缩。
+    for (const row of rows) expect(row).toHaveClass("rf-ext-job-option");
+  });
+
+  it("长标题候选仍可点：点第一条即 PATCH 对应 job_id", async () => {
+    jobs.listJobs.mockResolvedValue({
+      items: [
+        {
+          id: 8,
+          title: "AI / Agent（Java/Python + Vue）外派联想",
+          company: "北京能科瑞元有限公司",
+        },
+      ],
+      total: 1,
+    });
+    api.updateExternalResume.mockResolvedValue(record({ job_id: 8, job_title: "AI / Agent" }));
+    renderLink();
+
+    fireEvent.click(screen.getByTestId("external-job-set"));
+    fireEvent.click(
+      await within(await screen.findByTestId("external-job-options")).findByRole("button"),
+    );
+
+    await waitFor(() => expect(api.updateExternalResume).toHaveBeenCalledWith(7, { job_id: 8 }));
+  });
+});
+
+describe("CSS 契约：候选行禁止 flex 收缩（jsdom 不排版，只能读原文）", () => {
+  const css = readFileSync(
+    [process.cwd(), "src", "features", "external-resume", "externalResumeActions.css"].join("/"),
+    "utf8",
+  );
+  /** 去掉注释后取某条选择器的声明块：注释里可以写 `flex-shrink` 解释原因，不能算声明。 */
+  function ruleBody(source: string, selector: string): string {
+    const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "");
+    const pattern = new RegExp(
+      `${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`,
+    );
+    return pattern.exec(stripped)?.[1] ?? "";
+  }
+
+  it("`.rf-ext-job-option` 声明 `flex: none`（或 `flex-shrink: 0`），不再被压扁", () => {
+    const body = ruleBody(css, ".rf-ext-job-option");
+
+    expect(body).not.toBe("");
+    expect(/(?:^|[\s;])flex:\s*none\b|(?:^|[\s;])flex-shrink:\s*0\b/.test(body)).toBe(true);
+    // 反向守卫：明确写了允许收缩（1 或更大）就说明修复被回退了。
+    expect(body).not.toMatch(/(?:^|[\s;])flex-shrink:\s*[1-9]/);
+    // 长标题必须能折行，否则单行 nowrap 会把文字裁在容器外。
+    expect(body).toContain("white-space: normal");
+  });
+
+  it("列表容器限高 + 纵向滚动，超出的候选交给滚动条而不是压缩行高", () => {
+    const body = ruleBody(css, ".rf-ext-job-options");
+
+    expect(body).toContain("max-height: 240px");
+    expect(body).toContain("overflow-y: auto");
+    // 横向不滚：长标题靠 `overflow-wrap` 折行，不是靠横向滚动。
+    expect(body).toContain("overflow-x: hidden");
   });
 });
