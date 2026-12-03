@@ -7,7 +7,9 @@
  * 2. **来源标注**：`[n] 标题 — 域名`，域名让用户不点开也能判断出处；
  * 3. **上标**：引用是 `<a>`，字号/上标由 CSS 决定（jsdom 不求值，读样式原文断言）；
  * 4. **09 宽屏**：结论横跨整宽，正文与「目录 + 来源」在宽屏分两栏、窄屏单列，
- *    目录由真实标题生成且同名标题锚点不同、点击可滚到对应章节。
+ *    目录由真实标题生成且同名标题锚点不同、点击可滚到对应章节；
+ * 5. **08 宽屏正文宽度**：宽屏解除 46em 上限让正文吃满第一列（消掉中央空白带），
+ *    窄屏单列仍保留 46em 守行长。
  */
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
@@ -25,6 +27,19 @@ function briefCss(): string {
     [process.cwd(), "src", "features", "research", "research.css"].join("/"),
     "utf8",
   );
+}
+
+/**
+ * 样式表按「窄屏基线 / 宽屏容器查询」切成两段。
+ *
+ * 同一个类名在两个区段里承担相反的职责（`.rf-research-brief-main` 窄屏是 46em 上限、
+ * 宽屏必须没有上限），整份一起匹配会把两段的声明看混，所以必须先切开再断言。
+ */
+function briefCssSections(): { narrow: string; wide: string } {
+  const css = briefCss();
+  const wideStart = css.indexOf("@container rf-brief");
+  expect(wideStart).toBeGreaterThan(-1);
+  return { narrow: css.slice(0, wideStart), wide: css.slice(wideStart) };
 }
 
 function brief(overrides: Partial<ResearchBrief> = {}): ResearchBrief {
@@ -87,16 +102,28 @@ describe("ResearchBriefPanel（T16）", () => {
     expect(block).toContain("line-height: 0");
   });
 
-  it("CSS：正文栏宽 46em、行距 1.85", () => {
-    const css = briefCss();
-    const containerBlock = [...css.matchAll(/\.rf-research-brief\s*\{([^}]*)\}/gu)]
+  it("CSS：窄屏正文栏宽 46em、行距 1.85", () => {
+    const { narrow } = briefCssSections();
+    const containerBlock = [...narrow.matchAll(/\.rf-research-brief\s*\{([^}]*)\}/gu)]
       .map((match) => match[1])
       .join("\n");
-    const mainBlock = /\.rf-research-brief-main\s*\{([^}]*)\}/u.exec(css)?.[1] ?? "";
+    const mainBlock = /\.rf-research-brief-main\s*\{([^}]*)\}/u.exec(narrow)?.[1] ?? "";
     // 09：46em 从容器挪到正文栏——容器要横跨整宽才放得下结论带与右栏。
     expect(mainBlock).toContain("max-width: 46em");
     expect(containerBlock).toContain("line-height: 1.85");
     expect(containerBlock).not.toContain("max-width");
+  });
+
+  it("CSS：宽屏正文解除 46em 上限，占满第一列的可用宽度（08）", () => {
+    const { narrow, wide } = briefCssSections();
+    const mainBlock = /\.rf-research-brief-main\s*\{([^}]*)\}/u.exec(wide)?.[1] ?? "";
+    // 第一列是 `minmax(0, 1fr)`：正文的宽度必须跟着列走，否则列里多出来的空间会留在
+    // 正文右边缘与右侧栏之间，成为那条贯穿整屏的中央空白带。
+    expect(wide).toContain("grid-template-columns: minmax(0, 1fr)");
+    expect(mainBlock).toContain("max-width: none");
+    expect(mainBlock).not.toContain("46em");
+    // 解除上限只发生在这个容器查询里：窄屏单列仍靠 46em 守行长。
+    expect(narrow).not.toContain("max-width: none");
   });
 });
 
