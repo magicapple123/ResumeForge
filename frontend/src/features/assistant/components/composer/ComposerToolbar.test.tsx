@@ -300,3 +300,39 @@ describe("发送键图标化", () => {
     expect(sendButton()).toBeDisabled();
   });
 });
+
+/**
+ * 04 / 05 的两条契约：待执行命令能让"空正文"可发；浮窗紧凑样式需要的 DOM 钩子存在。
+ */
+describe("待执行命令与浮窗紧凑钩子", () => {
+  it("草稿里挂着命令时，正文为空也能点发送（04）", () => {
+    renderToolbar({ content: "", attachmentsCount: 0, hasDraftCommand: true });
+    expect(sendButton()).toBeEnabled();
+  });
+
+  it("「打断并发送」不因命令标签而变成可点（它只发正文）", () => {
+    renderToolbar({
+      content: "",
+      sending: true,
+      hasDraftCommand: true,
+      onInterruptAndSend: vi.fn(),
+    });
+    expect(
+      screen.getByRole("button", { name: t("assistantComposer.aria.interruptSend") }),
+    ).toBeDisabled();
+  });
+
+  it("权限档位文字与「允许联网」文字各自有独立元素（#05 靠它们做 sr-only 压缩）", () => {
+    const { container } = renderToolbar();
+    const permissionLabel = container.querySelector(".assistant-permission-label");
+    expect(permissionLabel).not.toBeNull();
+    expect(permissionLabel?.textContent).not.toBe("");
+
+    // 开关的文字是 label 的直接子 span：紧凑样式按 `> span` 收它，收的是文字不是开关。
+    const toggle = container.querySelector(".assistant-context-toggle");
+    expect(toggle).not.toBeNull();
+    const spans = [...(toggle?.children ?? [])].filter((child) => child.tagName === "SPAN");
+    expect(spans).toHaveLength(1);
+    expect(spans[0].textContent).toBe(t("assistantComposer.toggle.webSearch"));
+  });
+});

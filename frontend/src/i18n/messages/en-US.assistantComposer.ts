@@ -78,12 +78,23 @@ const assistantComposer = {
   "assistantComposer.modelChip.aria": "Current model: {model}",
   "assistantComposer.modelChip.hoverHint": "Switch at the top",
   "assistantComposer.slash.hint":
-    "Type / to search commands and skills: up/down to move, Enter to pick, Esc to close",
+    "Picking only adds it to the draft; click send or press Enter again to run it",
   "assistantComposer.slash.aria.list": "Command and skill candidates",
   "assistantComposer.slash.empty": "No matching command or skill",
   "assistantComposer.slash.emptyHint": "Type / to see everything",
   "assistantComposer.slash.badge.command": "Command",
   "assistantComposer.slash.badge.skill": "Skill",
+  "assistantComposer.slash.draft.hint": "Runs when you send",
+  "assistantComposer.slash.draft.remove": "Cancel this command",
+  "assistantComposer.slash.draft.removeAria": "Cancel the pending command {command}",
+  "assistantComposer.slash.draft.busy": "Replying now; run the command after this round",
+  "assistantComposer.slash.draft.noConversation":
+    "Nothing is stored in this chat yet; send one message first",
+  "assistantComposer.slash.toast.exported": "Markdown file exported",
+  "assistantComposer.slash.toast.exportFailed": "Export failed, try again later",
+  "assistantComposer.slash.toast.unsupported": "This command is not available yet",
+  "assistantComposer.slash.task.summarize":
+    "Summarize this conversation: key points, conclusions and next steps",
   "assistantComposer.slash.command.new": "New chat",
   "assistantComposer.slash.command.new.hint":
     "Start an empty chat; nothing is stored until you send",
@@ -100,6 +111,19 @@ const assistantComposer = {
   "assistantComposer.slash.command.persona.hint": "Open the persona switcher",
   "assistantComposer.slash.command.skills": "Skills",
   "assistantComposer.slash.command.skills.hint": "Open the skills workbench",
+  "assistantComposer.slash.command.context": "Context",
+  "assistantComposer.slash.command.context.hint": "Open the context usage panel",
+  "assistantComposer.slash.command.compact": "Compact",
+  "assistantComposer.slash.command.compact.hint":
+    "Estimate the saving first, compact after you confirm",
+  "assistantComposer.slash.command.restore": "Restore context",
+  "assistantComposer.slash.command.restore.hint": "Drop the compaction summary; messages stay",
+  "assistantComposer.slash.command.export": "Export chat",
+  "assistantComposer.slash.command.export.hint": "Download this conversation as Markdown",
+  "assistantComposer.slash.command.summarize": "Summarize chat",
+  "assistantComposer.slash.command.summarize.hint": "Send the summary request as a normal message",
+  "assistantComposer.voice.dismissHint": "Click to dismiss this hint",
+  "assistantComposer.voice.dismissAria": "{message} (click to dismiss)",
 } as const;
 
 export default assistantComposer;

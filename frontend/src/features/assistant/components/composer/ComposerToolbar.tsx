@@ -45,6 +45,16 @@ export interface ComposerToolbarProps {
    * 可选：输入区之外（如浅测试）不传时 chip 照常渲染，只是没有数字。
    */
   contextUsage?: ContextUsage | null;
+  /**
+   * `/上下文` 命令的打开请求：每 +1 打开一次用量弹层（04）。
+   * 命令不该另造一个弹层，所以走 chip 自己的展开状态。
+   */
+  contextOpenSignal?: number;
+  /**
+   * 草稿里挂着一条待执行命令（04）：此时正文可以是空的——单独一枚标签也能提交，
+   * 发送按钮不能因为"没文字"就禁用。
+   */
+  hasDraftCommand?: boolean;
   /** 弹层里改了上下文窗口后，让上层本地重算百分比。 */
   onContextWindowSaved?: (windowTokens: number) => void;
   /** 压缩 / 还原按会话调用（#10）；不传时弹层里的压缩动作禁用。 */
@@ -71,6 +81,8 @@ export default function ComposerToolbar({
   permission,
   addMenu,
   contextUsage = null,
+  contextOpenSignal = 0,
+  hasDraftCommand = false,
   onContextWindowSaved,
   contextConversationId = null,
   onContextChanged,
@@ -82,8 +94,11 @@ export default function ComposerToolbar({
 }: ComposerToolbarProps) {
   useLocale();
   // 空输入且没有附件时不能发：禁用态靠"降不透明度 + not-allowed + 保留 Tooltip"三样一起
-  // 表达（文字去掉之后，只靠颜色在小尺寸下几乎看不出不可点）。
-  const sendDisabled = attachmentReads > 0 || (!content.trim() && attachmentsCount === 0);
+  // 表达（文字去掉之后，只靠颜色在小尺寸下几乎看不出不可点）。待执行命令也算可提交（04）。
+  const sendDisabled =
+    attachmentReads > 0 || (!content.trim() && attachmentsCount === 0 && !hasDraftCommand);
+  // 「打断并发送」只发正文，不会执行待执行命令：所以它不因标签而变成可点。
+  const interruptDisabled = attachmentReads > 0 || (!content.trim() && attachmentsCount === 0);
 
   return (
     <div className="assistant-composer-actions">
@@ -106,6 +121,7 @@ export default function ComposerToolbar({
           {/* 上下文用量（需求 #6）：与「允许联网」「数据权限」同一排，点开是五段构成。 */}
           <ContextUsageChip
             usage={contextUsage}
+            openSignal={contextOpenSignal}
             onWindowSaved={onContextWindowSaved}
             conversationId={contextConversationId}
             onContextChanged={onContextChanged}
@@ -149,7 +165,7 @@ export default function ComposerToolbar({
                     className="assistant-composer-send"
                     aria-label={t("assistantComposer.aria.interruptSend")}
                     icon={<SendUpIcon />}
-                    disabled={sendDisabled}
+                    disabled={interruptDisabled}
                     onClick={onInterruptAndSend}
                   />
                 </span>

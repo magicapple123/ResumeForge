@@ -34,14 +34,37 @@ import {
   AssistantMessageContent,
   MessageAttachments,
   MessageSources,
-  StreamingStatus,
 } from "./AssistantMessageContent";
 import MessageProcess from "./MessageProcess";
+import ReplyProgress from "./ReplyProgress";
+import type { ReplyPhase } from "./ReplyProgress";
 import SearchBudgetPausedCard from "./SearchBudgetPausedCard";
 import type { PendingAttachment } from "../assistantUtils";
 import type { StarterPrompt } from "../assistantTypes";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+
+/**
+ * #03 回复阶段：可见正文 > 工具步骤 > 思考内容 > 等待。
+ *
+ * 正文一旦出现就由末尾光标承担进行态（过程入口同时转为中性）；有工具步骤时过程块
+ * 本身就是唯一状态；只有思考内容时由思考块承担；都还没有才是「正在准备回答」。
+ * 阶段与可见提示的对应关系见 `ReplyProgress`。
+ */
+function resolveReplyPhase({
+  streamingText,
+  streamingReasoning,
+  toolCount,
+}: {
+  streamingText: string;
+  streamingReasoning: string;
+  toolCount: number;
+}): ReplyPhase {
+  if (streamingText.trim().length > 0) return "streaming";
+  if (toolCount > 0) return "steps";
+  if (streamingReasoning.trim().length > 0) return "reasoning";
+  return "waiting";
+}
 
 interface Props {
   emptyVariant?: "page" | "floating";
@@ -207,6 +230,20 @@ export default function AssistantMessageList({
       onToggleSelected(item);
     };
 
+  /**
+   * #03 回复阶段：一个阶段只留一处可见进行提示（映射与读屏播报见 `ReplyProgress`）。
+   * 优先级：可见正文 > 工具步骤 > 思考内容 > 正在准备。
+   */
+  const replyPhase = resolveReplyPhase({
+    streamingText,
+    streamingReasoning,
+    toolCount: streamingTools.length,
+  });
+  const hasReplyText = replyPhase === "streaming";
+  // 步骤 / 思考阶段由过程块自身承担状态；正文开始输出后转中性「处理过程」。
+  const processRunning = replyPhase === "steps" || replyPhase === "reasoning";
+  const processNeutral = replyPhase === "streaming";
+
   return (
     <div
       className="assistant-messages"
@@ -347,25 +384,24 @@ export default function AssistantMessageList({
       {activeStream && sending && (
         <article className="assistant-message assistant-message--assistant">
           <div className="assistant-message-body">
-            {/* 流式期间也走同一条过程块：标题显示「进行中 · N 个步骤」，
-                进度文字由下方 StreamingStatus 承担（#13C 不再单独占一行）。 */}
+            {/* #03 过程块与下方 ReplyProgress 分工：有工具步骤时过程入口就是唯一状态，
+                正文开始输出后过程入口转为中性「处理过程」，进行态交给正文末尾的光标。 */}
             <MessageProcess
               calls={streamingTools}
               reasoning={streamingReasoning}
-              reasoningActive
-              active
+              reasoningActive={replyPhase === "reasoning"}
+              active={processRunning}
+              neutral={processNeutral}
             />
-            <AssistantMessageContent
-              content={streamingText || progressText || t("assistantUi.messageList.thinking")}
-              sourceMap={streamingSourceMap}
-            />
-            <StreamingStatus
-              message={
-                streamingText
-                  ? t("assistantUi.messageList.streaming")
-                  : progressText || t("assistantUi.messageList.preparing")
-              }
-            />
+            {hasReplyText && (
+              <AssistantMessageContent content={streamingText} sourceMap={streamingSourceMap} />
+            )}
+            {/* 每个阶段只有一处可见进行提示；失败时不留进行态（错误独立提示）。 */}
+            {streamError ? null : (
+              <ReplyProgress phase={replyPhase} stepCount={streamingTools.length} />
+            )}
+            {/* 真实业务提示（来源异常、搜索额度）独立展示，不并入上面那条进行态。 */}
+            {progressText ? <p className="assistant-reply-notice">{progressText}</p> : null}
             <MessageSources sources={streamingSources} />
           </div>
           <div className="assistant-message-foot">

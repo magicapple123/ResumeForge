@@ -259,6 +259,123 @@
   overflow-y: auto;
 }
 
+/*
+ * #05 录音工具栏保持单行。
+ *
+ * 症状：录音胶囊出现后（`is-recording` 槽位 92px + mm:ss），`.assistant-composer-actions`
+ * 的 `flex-wrap: wrap` 把右侧提交组（推理档位 / 麦克风 / 发送）整体甩到第二行，
+ * 录音时长、结束按钮和发送键分家。
+ *
+ * 做法按计划的三级顺序——**先收模型名 → 再压间距 → 最后压文字**，并且只作用在浮窗：
+ * 整页输入区有自己的容器断点（`styles/assistant-composer.css` 的 `@container 479px`），
+ * 一个字都不改。计数口径：`.assistant-composer` 是容器，浮窗卡宽
+ * `min(760px, 100vw - 24px)`，输入区内容宽 = 卡宽 − 32px。760 宽时不触发任何一档，
+ * 外观与整页一致；窗口收窄才逐级压缩。
+ */
+.tt-assistant-card .assistant-page--floating .assistant-composer-actions {
+  gap: 6px;
+}
+
+/*
+ * 提交组**永远同一行**：`flex-wrap: nowrap` 保证要换行时只可能是左侧信息性控件让位，
+ * 计时、结束录音和发送键不会被拆开。`min-width: 0` 让它在极端窄的浮窗里还能再收缩一点。
+ */
+.tt-assistant-card .assistant-page--floating .assistant-composer-submit {
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tt-assistant-card .assistant-page--floating .assistant-composer-utility {
+  gap: 8px;
+  padding-left: 0;
+}
+
+/* 录音胶囊在浮窗里按内容宽，不再吃满 92px 固定槽：省下的横向空间留给发送键。 */
+.tt-assistant-card .assistant-page--floating .voice-input.is-recording {
+  flex: 0 0 auto;
+}
+
+/* 一级：模型名先让位（推理档位仍可见可改）。460–560 的内容宽通常只差这一点点。 */
+@container (max-width: 560px) {
+  .tt-assistant-card .assistant-page--floating .assistant-reasoning-chip-model,
+  .tt-assistant-card .assistant-page--floating .assistant-reasoning-chip-sep {
+    display: none;
+  }
+
+  .tt-assistant-card .assistant-page--floating .assistant-context-toggles {
+    gap: 6px;
+    padding-left: 8px;
+  }
+}
+
+/* 二级：压文字。「数据权限」只留盾牌、「允许联网」只留开关。
+   两处文字都按 `sr-only` 收起来而不是 `display: none`——开关与按钮的可访问名称
+   就来自那段文字，删掉等于让读屏读到一个没有名字的控件。 */
+@container (max-width: 460px) {
+  .tt-assistant-card .assistant-page--floating .assistant-permission-label,
+  .tt-assistant-card .assistant-page--floating .assistant-context-toggle > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .tt-assistant-card .assistant-page--floating .assistant-permission-trigger {
+    max-width: none;
+    padding-inline: 4px;
+  }
+
+  .tt-assistant-card .assistant-page--floating .assistant-composer-submit {
+    gap: 4px;
+  }
+
+  .tt-assistant-card .assistant-page--floating .assistant-context-toggle {
+    gap: 0;
+  }
+}
+
+/* 录音态：模型名先让位。
+ *
+ * 2026-12-03 实机：浮窗默认 762px（输入区 728px）时，录音胶囊一出现，utility（约 400px）
+ * 与提交组（模型名 + 胶囊 + 发送，约 294px）相加超出 728，`flex-wrap: wrap` 把提交组整体
+ * 甩到第二行——正是 #05 要修的症状。容器查询的 560/460/400 三档按"容器变窄"设计，抓不到
+ * "同一宽度下胶囊变宽"这一种。这里用 `:has()` 只把「模型名 + 分隔点」在**录音期间**收起，
+ * 推理档位仍可见可改，省下约 110px，留足余量。 */
+.tt-assistant-card
+  .assistant-page--floating
+  .assistant-composer:has(.voice-input.is-recording)
+  .assistant-reasoning-chip-model,
+.tt-assistant-card
+  .assistant-page--floating
+  .assistant-composer:has(.voice-input.is-recording)
+  .assistant-reasoning-chip-sep {
+  display: none;
+}
+
+/* 三级：再窄就收掉只读的上下文用量 chip（它不是发送链路上的控件，整页里仍然有），
+   并把录音胶囊的内边距压到最小。到这里「计时 + 结束 + 发送」仍在一行。 */
+@container (max-width: 400px) {
+  .tt-assistant-card .assistant-page--floating .assistant-context-usage-chip {
+    display: none;
+  }
+
+  .tt-assistant-card .assistant-page--floating .voice-recording-button {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .tt-assistant-card .assistant-page--floating .assistant-context-toggles {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
 .tt-assistant-card
   .assistant-page--floating
   .assistant-composer-image-item

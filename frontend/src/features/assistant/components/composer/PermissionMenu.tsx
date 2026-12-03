@@ -151,7 +151,11 @@ export default function PermissionMenu({
         className="assistant-permission-trigger"
         icon={<SafetyCertificateOutlined />}
       >
-        {currentLabel}
+        {/*
+          档位文案包一层带类名的 span：浮窗输入区窄到一定程度会把它视觉隐藏（只留盾牌图标），
+          靠 `sr-only` 保住可访问名称。#05 用的就是这一个钩子。
+        */}
+        <span className="assistant-permission-label">{currentLabel}</span>
         <DownOutlined className="assistant-permission-caret" />
       </Button>
     </Dropdown>

@@ -19,6 +19,7 @@ import {
   CloseCircleOutlined,
   DownOutlined,
   LoadingOutlined,
+  UnorderedListOutlined,
 } from "@ant-design/icons";
 import { Typography } from "antd";
 import { useState } from "react";
@@ -38,8 +39,13 @@ interface Props {
   reasoningTruncated?: boolean;
   /** 流式思考中：标题旁亮脉冲点。 */
   reasoningActive?: boolean;
-  /** 流式执行中：标题显示「进行中」并转圈。 */
+  /** 流式执行中：标题显示「进行中」并转圈（工具步骤跑到一半）。 */
   active?: boolean;
+  /**
+   * #03 中性呈现：正文已经在输出，过程入口改称「处理过程」并去掉转圈，
+   * 让"输出中"只由正文末尾的光标表达。`active` 优先，两者不会同时生效。
+   */
+  neutral?: boolean;
   /** Q15：按需拉取工具完整输出时使用（历史消息由气泡传入）。 */
   conversationId?: number;
   messageId?: number;
@@ -57,12 +63,20 @@ function hasToolStepDetail(call: AssistantToolCall): boolean {
   );
 }
 
+/** 过程入口的标题：进行中 / 中性「处理过程」 / 已完成（#03 同一条状态只出现一次）。 */
+function processTitle(running: boolean, neutral: boolean): string {
+  if (running) return t("assistantUi.process.running");
+  if (neutral) return t("assistantUi.process.neutral");
+  return t("assistantUi.process.done");
+}
+
 export default function MessageProcess({
   calls = [],
   reasoning,
   reasoningTruncated = false,
   reasoningActive = false,
   active = false,
+  neutral = false,
   conversationId,
   messageId,
 }: Props) {
@@ -70,6 +84,10 @@ export default function MessageProcess({
   const [open, setOpen] = useState(false);
   const [openReasoning, setOpenReasoning] = useState(false);
   const [openSteps, setOpenSteps] = useState<readonly number[]>([]);
+
+  // `active` 优先：进行中永远转圈；只有明确要中性呈现时才去掉进度感。
+  const running = active;
+  const quiet = !active && neutral;
 
   const hasReasoning = Boolean(reasoning && reasoning.trim());
   // 提案卡与改动汇总必须常显：它们回答的是"它动没动我的数据"，不能藏在折叠里。
@@ -123,7 +141,10 @@ export default function MessageProcess({
         >
           <BulbOutlined className="assistant-process-icon" />
           <span className="assistant-process-title">{t("assistantUi.reasoning.title")}</span>
-          {reasoningActive && <span className="assistant-process-dot" aria-hidden="true" />}
+          {/* 只有思考时，这颗脉冲点就是整个回复唯一的进行提示；正文开始输出后熄灭。 */}
+          {reasoningActive && running && (
+            <span className="assistant-process-dot" aria-hidden="true" />
+          )}
           {chevron(open)}
         </button>
         {open && <div className="assistant-process-body">{reasoningBody}</div>}
@@ -160,14 +181,14 @@ export default function MessageProcess({
           data-testid="message-process-toggle"
           onClick={() => setOpen((value) => !value)}
         >
-          {active ? (
+          {running ? (
             <LoadingOutlined className="assistant-process-icon is-active" />
+          ) : quiet ? (
+            <UnorderedListOutlined className="assistant-process-icon is-neutral" />
           ) : (
             <CheckCircleOutlined className="assistant-process-icon is-done" />
           )}
-          <span className="assistant-process-title">
-            {active ? t("assistantUi.process.running") : t("assistantUi.process.done")}
-          </span>
+          <span className="assistant-process-title">{processTitle(running, quiet)}</span>
           <span className="assistant-process-count">
             {t("assistantUi.process.steps", { count: calls.length })}
           </span>
@@ -252,7 +273,15 @@ export default function MessageProcess({
                     {chevron(expanded)}
                   </button>
                   {expanded && showDetail && (
-                    <div className="assistant-process-detail">
+                    // #02：成功且只含技术细节（+ 可选链接）的只读步骤，外层白框融入消息背景；
+                    // 写入明细（preview）、非只读（changed）与失败步骤保持原来的卡片表达。
+                    <div
+                      className={`assistant-process-detail${
+                        call.ok && !call.preview && call.changed !== true
+                          ? " assistant-process-detail--quiet"
+                          : ""
+                      }`}
+                    >
                       <MessageToolCallDetails
                         call={call}
                         callIndex={index}

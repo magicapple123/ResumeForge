@@ -303,6 +303,93 @@
   font-size: 12px;
 }
 
+/* ===== #02 成功只读步骤的「技术细节」降低视觉权重 =====
+ *
+ * `--quiet` 只加在"成功 + 只读 + 仅技术细节（+可选链接）"的步骤上；写入明细（diff/撤销）、
+ * 非只读与失败步骤仍用上面那张浅底卡。做法是**减少层级**：外层白框融进消息背景，
+ * 参数与返回不再各套一层卡，长返回用自己的滚动区、左边一条细线划出范围（对齐独立预览）。
+ */
+.assistant-process-detail--quiet {
+  margin: 0 0 4px 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* 折叠入口：低强调文字 + 箭头，悬停才浮出浅底，不靠边框刷存在感。 */
+.assistant-process-detail--quiet .assistant-tool-call-tech-toggle {
+  gap: 7px;
+  padding-inline: 2px;
+  color: var(--rf-text-tertiary);
+  font-size: 12.5px;
+}
+
+.assistant-process-detail--quiet .assistant-tool-call-tech-toggle:hover {
+  background: var(--rf-fill-tertiary);
+  color: var(--rf-text-body);
+}
+
+/* 展开后只剩"缩进 + 透明"这一层：范围线交给返回区自己画，避免里外两条竖线并排。 */
+.assistant-process-detail--quiet .assistant-tool-call-tech-body {
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.assistant-process-detail--quiet .assistant-tool-call-section-title {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 参数便于扫读：等宽、键名弱化、值直接读，与返回区左缘对齐。 */
+.assistant-process-detail--quiet .assistant-tool-call-args-section {
+  padding-left: 10px;
+}
+
+.assistant-process-detail--quiet .assistant-tool-call-args .ant-descriptions-item-label,
+.assistant-process-detail--quiet .assistant-tool-call-args .ant-descriptions-item-content {
+  padding-bottom: 2px;
+  font-family: var(--rf-font-mono, monospace);
+  font-size: 12px;
+}
+
+/* 返回区：标题与「复制」同一行居中，左侧 2px 细线把"这里是一份原始返回"划出来。 */
+.assistant-process-detail--quiet .assistant-tool-call-result {
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--rf-border-subtle);
+}
+
+/* 长返回独立滚动：限高 + 自己的滚动条，不再叠卡片底色；可 Tab 进来翻页读。 */
+.assistant-process-detail--quiet .assistant-tool-call-result-pre {
+  max-height: 300px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rf-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.assistant-process-detail--quiet .assistant-tool-call-result-pre:focus-visible {
+  outline: 2px solid var(--rf-brand-fill);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.assistant-process-detail--quiet .assistant-tool-call-copy-btn.ant-btn {
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-process-detail--quiet .assistant-tool-call-copy-btn.ant-btn:hover {
+  color: var(--rf-text-body);
+}
+
 .assistant-process-link {
   display: inline-block;
   margin-top: 8px;
@@ -317,4 +404,93 @@
   border-radius: 50%;
   background: var(--rf-info);
   animation: assistant-pulse 1.2s ease-in-out infinite;
+}
+
+/* ===== #03 回复进行态：一个阶段只留一处可见提示 =====
+ *
+ * 阶段映射见 `ReplyProgress.tsx`：等待用一条状态行，已有步骤用过程入口（进行中 · N 个步骤），
+ * 只有思考用思考块标题旁的脉冲点，正文开始输出后用这里的光标。
+ */
+
+/* 等待回复：过程与正文都还没有内容，只剩这一条状态行。 */
+.assistant-reply-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  color: var(--rf-text-secondary);
+  font-size: 12.5px;
+}
+
+.assistant-reply-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rf-info);
+  animation: assistant-pulse 1.2s ease-in-out infinite;
+}
+
+.assistant-reply-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.assistant-reply-ellipsis i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: assistant-dot-bounce 1.1s ease-in-out infinite;
+}
+
+.assistant-reply-ellipsis i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.assistant-reply-ellipsis i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* 生成光标：零高容器把光标贴在正文最后一行的右端（正文通常停在那一侧），
+   既不额外撑高气泡，也不会压住后面的来源 / 提示。 */
+.assistant-reply-cursor-row {
+  display: block;
+  height: 0;
+  overflow: visible;
+  text-align: right;
+}
+
+.assistant-reply-cursor {
+  position: relative;
+  top: -1.35em;
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  border-radius: 1px;
+  background: var(--rf-info);
+  animation: assistant-reply-caret 1.15s steps(1, end) infinite;
+}
+
+@keyframes assistant-reply-caret {
+  55% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-reply-dot,
+  .assistant-reply-ellipsis i,
+  .assistant-reply-cursor {
+    animation: none;
+  }
+}
+
+/* 真实业务提示（来源异常 / 搜索额度）：中性说明，不属于「进行中」那条状态。 */
+.assistant-reply-notice {
+  margin: 6px 0 0;
+  color: var(--rf-text-tertiary);
+  font-size: 12.5px;
+  line-height: 1.6;
 }

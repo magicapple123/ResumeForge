@@ -23,18 +23,40 @@ import type { AssistantSkill } from "../../../../types";
 import type { MessageKey } from "../../../../i18n";
 import { REASONING_EFFORT_OPTIONS, type ReasoningEffort } from "../../../../types/assistant";
 
-/** 面板里可执行的七个内置动作（顺序即展示顺序）。 */
+/** 面板里可执行的内置动作（顺序即展示顺序）。 */
 export type SlashCommandId =
-  "new" | "clear" | "web" | "think" | "permission" | "persona" | "skills";
+  | "new"
+  | "clear"
+  | "web"
+  | "think"
+  | "permission"
+  | "persona"
+  | "skills"
+  | "context"
+  | "compact"
+  | "restore"
+  | "export"
+  | "summarize";
 
 export interface SlashCommandDef {
   id: SlashCommandId;
   /** 显示名（`/` 之后那段），走语言包。 */
   labelKey: MessageKey;
-  /** 英文别名（不带 `/`）：`/new` 与 `/新对话` 是同一条命令。 */
-  alias: string;
+  /**
+   * 英文别名（不带 `/`），可多个：`/new` 与 `/新对话` 是同一条命令。
+   *
+   * 中文名来自语言包，别名写死在这里——别名是**协议**（用户从别的工具带过来的肌肉记忆），
+   * 不随界面语言变化。
+   */
+  aliases: readonly string[];
   /** 一句话说明（面板第二行）。 */
   descKey: MessageKey;
+  /**
+   * 执行归属（04 定稿）：
+   * - `local`：对话/本机动作（新建、清空、开关、弹层、导出、压缩…），执行后**保留**草稿正文；
+   * - `task`：作为助手任务走正常消息路径（`/总结对话`），会带上用户补充的内容。
+   */
+  kind: "local" | "task";
 }
 
 /**
@@ -45,46 +67,112 @@ export const SLASH_COMMANDS: readonly SlashCommandDef[] = [
   {
     id: "new",
     labelKey: "assistantComposer.slash.command.new",
-    alias: "new",
+    aliases: ["new"],
     descKey: "assistantComposer.slash.command.new.hint",
+    kind: "local",
   },
   {
     id: "clear",
     labelKey: "assistantComposer.slash.command.clear",
-    alias: "clear",
+    aliases: ["clear"],
     descKey: "assistantComposer.slash.command.clear.hint",
+    kind: "local",
   },
   {
     id: "web",
     labelKey: "assistantComposer.slash.command.web",
-    alias: "web",
+    aliases: ["web"],
     descKey: "assistantComposer.slash.command.web.hint",
+    kind: "local",
   },
   {
     id: "think",
     labelKey: "assistantComposer.slash.command.think",
-    alias: "think",
+    aliases: ["think"],
     descKey: "assistantComposer.slash.command.think.hint",
+    kind: "local",
   },
   {
     id: "permission",
     labelKey: "assistantComposer.slash.command.permission",
-    alias: "permission",
+    aliases: ["permission"],
     descKey: "assistantComposer.slash.command.permission.hint",
+    kind: "local",
   },
   {
     id: "persona",
     labelKey: "assistantComposer.slash.command.persona",
-    alias: "persona",
+    aliases: ["persona"],
     descKey: "assistantComposer.slash.command.persona.hint",
+    kind: "local",
   },
   {
     id: "skills",
     labelKey: "assistantComposer.slash.command.skills",
-    alias: "skills",
+    aliases: ["skills"],
     descKey: "assistantComposer.slash.command.skills.hint",
+    kind: "local",
+  },
+  {
+    id: "context",
+    labelKey: "assistantComposer.slash.command.context",
+    aliases: ["context"],
+    descKey: "assistantComposer.slash.command.context.hint",
+    kind: "local",
+  },
+  {
+    id: "compact",
+    labelKey: "assistantComposer.slash.command.compact",
+    aliases: ["compact", "compress"],
+    descKey: "assistantComposer.slash.command.compact.hint",
+    kind: "local",
+  },
+  {
+    id: "restore",
+    labelKey: "assistantComposer.slash.command.restore",
+    aliases: ["restore"],
+    descKey: "assistantComposer.slash.command.restore.hint",
+    kind: "local",
+  },
+  {
+    id: "export",
+    labelKey: "assistantComposer.slash.command.export",
+    aliases: ["export"],
+    descKey: "assistantComposer.slash.command.export.hint",
+    kind: "local",
+  },
+  {
+    id: "summarize",
+    labelKey: "assistantComposer.slash.command.summarize",
+    aliases: ["summarize", "summary"],
+    descKey: "assistantComposer.slash.command.summarize.hint",
+    kind: "task",
   },
 ];
+
+/** 按 id 取命令定义（草稿标签只需要 id，取不到也只是不渲染）。 */
+export function findSlashCommand(id: SlashCommandId): SlashCommandDef | undefined {
+  return SLASH_COMMANDS.find((command) => command.id === id);
+}
+
+/** 这条命令是否作为助手任务发出（会走正常消息路径）。 */
+export function slashCommandRunsAsTask(id: SlashCommandId): boolean {
+  return findSlashCommand(id)?.kind === "task";
+}
+
+/**
+ * 草稿标签上显示的文字（`/压缩`）。
+ *
+ * 标签里存的是**结构化 id**，文案在渲染时按当前语言取——切语言后标签要跟着变，
+ * 存文案就等于把中文写死进状态里。
+ */
+export function slashCommandLabel(
+  id: SlashCommandId,
+  translate: (key: MessageKey) => string,
+): string {
+  const command = findSlashCommand(id);
+  return command === undefined ? "" : `/${translate(command.labelKey)}`;
+}
 
 /** 光标处命中的 `/` 触发点：`start` 是那个 `/` 的下标。 */
 export interface SlashQuery {
@@ -143,19 +231,24 @@ export function matchesQuery(query: string, ...fields: readonly string[]): boole
  *
  * `translate` 由调用方传入（`t`），这样本模块保持纯函数、可单测；
  * 技能按 `name` 排序，保证同一份技能库每次渲染顺序一致。
+ *
+ * `hiddenIds` 用来藏掉"当前这段对话根本用不上"的命令：没有会话时不能导出/压缩，
+ * 没有压缩摘要时不能还原。列出来却点了必失败，比不列更糟。
  */
 export function buildSlashItems(options: {
   query: string;
   translate: (key: MessageKey) => string;
   skills: readonly AssistantSkill[];
   selectedSkillIds: ReadonlySet<number>;
+  hiddenIds?: ReadonlySet<SlashCommandId>;
 }): SlashItem[] {
-  const { query, translate, skills, selectedSkillIds } = options;
+  const { query, translate, skills, selectedSkillIds, hiddenIds } = options;
   const items: SlashItem[] = [];
   for (const command of SLASH_COMMANDS) {
+    if (hiddenIds?.has(command.id) === true) continue;
     const label = translate(command.labelKey);
-    // 中文名与英文别名都参与匹配：`/n` 能命中 `/new`，`/新` 能命中 `/新对话`。
-    if (!matchesQuery(query, label, command.alias)) continue;
+    // 中文名与英文别名都参与匹配：`/c` 能命中 `/compact`，`/压缩` 能命中同一条命令。
+    if (!matchesQuery(query, label, ...command.aliases)) continue;
     items.push({
       kind: "command",
       key: `command:${command.id}`,

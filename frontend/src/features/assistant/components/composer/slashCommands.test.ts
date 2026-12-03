@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-/** `/` 命令面板的纯逻辑（#26）：触发边界、两段候选、token 剔除与光标写回。 */
+/** `/` 命令面板的纯逻辑（#26 + 04）：触发边界、两段候选、别名、隐藏项与 token 剔除。 */
 import { beforeEach, describe, expect, it } from "vitest";
 import { t } from "../../../../i18n";
 import type { AssistantSkill } from "../../../../types";
 import {
   buildSlashItems,
+  findSlashCommand,
   forgetSlashTokens,
   insertSkillToken,
   nextActiveIndex,
   nextReasoningEffort,
   rememberSlashToken,
   removeSlashQuery,
+  slashCommandLabel,
+  slashCommandRunsAsTask,
   slashQueryAt,
   SLASH_COMMANDS,
   stripSlashTokens,
@@ -69,7 +72,7 @@ describe("slashQueryAt 触发边界", () => {
 });
 
 describe("buildSlashItems 两段内容", () => {
-  it("空查询给出全部七条命令，且顺序稳定", () => {
+  it("空查询给出全部命令，且顺序稳定（顺序是协议的一部分）", () => {
     const items = buildSlashItems({
       query: "",
       translate: (key) => t(key),
@@ -83,21 +86,55 @@ describe("buildSlashItems 两段内容", () => {
     );
   });
 
+  it("hiddenIds 藏掉「这条会话用不上」的命令（没有会话就没有导出/压缩/还原）", () => {
+    const items = buildSlashItems({
+      query: "",
+      translate: (key) => t(key),
+      skills: [],
+      selectedSkillIds: new Set<number>(),
+      hiddenIds: new Set(["compact", "restore", "export"] as const),
+    });
+    const ids = items.map((item) => (item.kind === "command" ? item.id : ""));
+    expect(ids).not.toContain("compact");
+    expect(ids).not.toContain("restore");
+    expect(ids).not.toContain("export");
+    // 其余命令与技能不受影响。
+    expect(ids).toContain("context");
+    expect(items).toHaveLength(SLASH_COMMANDS.length - 3);
+  });
+
   it("中文名与英文别名都能命中同一条命令", () => {
-    const byChinese = buildSlashItems({
-      query: "新",
-      translate: (key) => t(key),
-      skills: [],
-      selectedSkillIds: new Set<number>(),
-    });
-    const byAlias = buildSlashItems({
-      query: "new",
-      translate: (key) => t(key),
-      skills: [],
-      selectedSkillIds: new Set<number>(),
-    });
-    expect(byChinese.map((item) => item.key)).toEqual(["command:new"]);
-    expect(byAlias.map((item) => item.key)).toEqual(["command:new"]);
+    const run = (query: string) =>
+      buildSlashItems({
+        query,
+        translate: (key) => t(key),
+        skills: [],
+        selectedSkillIds: new Set<number>(),
+      }).map((item) => item.key);
+    expect(run("新")).toEqual(["command:new"]);
+    expect(run("new")).toEqual(["command:new"]);
+  });
+
+  it("新增命令的中英文别名命中同一命令（压缩/compact、导出/export、总结/summarize）", () => {
+    const run = (query: string) =>
+      buildSlashItems({
+        query,
+        translate: (key) => t(key),
+        skills: [],
+        selectedSkillIds: new Set<number>(),
+      }).map((item) => item.key);
+    expect(run("压缩")).toEqual(["command:compact"]);
+    expect(run("compact")).toEqual(["command:compact"]);
+    expect(run("导出")).toEqual(["command:export"]);
+    expect(run("export")).toEqual(["command:export"]);
+    expect(run("总结")).toEqual(["command:summarize"]);
+    expect(run("summarize")).toEqual(["command:summarize"]);
+    // 「上下文」是「还原上下文」的子串：子串匹配下两条都出，命中顺序仍是命令表顺序。
+    expect(run("上下文")).toContain("command:context");
+    expect(run("上下文")).toContain("command:restore");
+    expect(run("context")).toEqual(["command:context"]);
+    expect(run("还原")).toEqual(["command:restore"]);
+    expect(run("restore")).toEqual(["command:restore"]);
   });
 
   it("技能排在命令之后，按名字排序，已启用的带 selected 标记", () => {
@@ -182,6 +219,35 @@ describe("token 的插入与剔除", () => {
   it("一个 token 都没插入过时原样返回（零成本快路径）", () => {
     const text = "/简历诊断 正文";
     expect(stripSlashTokens(text)).toBe(text);
+  });
+});
+
+describe("命令元数据（04：结构化 id 与界面文案分开）", () => {
+  it("草稿标签的文字按当前语言取，不在状态里存文案", () => {
+    expect(slashCommandLabel("compact", (key) => t(key))).toBe(
+      `/${t("assistantComposer.slash.command.compact")}`,
+    );
+    expect(slashCommandLabel("summarize", (key) => t(key))).toBe(
+      `/${t("assistantComposer.slash.command.summarize")}`,
+    );
+  });
+
+  it("只有 /总结对话 作为助手任务发出，其余是本机/会话动作", () => {
+    expect(slashCommandRunsAsTask("summarize")).toBe(true);
+    expect(slashCommandRunsAsTask("compact")).toBe(false);
+    expect(slashCommandRunsAsTask("export")).toBe(false);
+    expect(slashCommandRunsAsTask("new")).toBe(false);
+  });
+
+  it("每条命令都有中英文可用的说明，且 id 唯一", () => {
+    const ids = SLASH_COMMANDS.map((command) => command.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    SLASH_COMMANDS.forEach((command) => {
+      expect(findSlashCommand(command.id)).toBe(command);
+      expect(t(command.labelKey)).not.toBe("");
+      expect(t(command.descKey)).not.toBe("");
+      expect(command.aliases.length).toBeGreaterThan(0);
+    });
   });
 });
 

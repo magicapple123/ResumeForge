@@ -247,6 +247,108 @@ describe("VoiceButton", () => {
 });
 
 /**
+ * 01：错误提示**本身**是可关闭控件。
+ *
+ * 用户要的是"点这段红字就关掉"，所以这里钉四件事：点击/Enter/空格都调 `clearError()`、
+ * 关闭动作不碰草稿也不开始录音、清掉的只是这一条（下一次错误照常出现）、
+ * 以及键盘可达所需的 role 与可访问名称。
+ */
+describe("语音错误提示点击关闭（01）", () => {
+  const noHeard = t("voiceInput.error.noHeard");
+  const noHeardAria = t("assistantComposer.voice.dismissAria", { message: noHeard });
+
+  function errorHint() {
+    return screen.getByRole("button", { name: noHeardAria });
+  }
+
+  it("点提示本身关闭这条错误：不清草稿、不开始录音", () => {
+    const voice = controller({ error: { code: "no_heard", message: noHeard } });
+    const { onTranscribed } = renderButton(voice);
+
+    const hint = errorHint();
+    expect(hint).toHaveTextContent(noHeard);
+    fireEvent.click(hint);
+
+    expect(voice.clearError).toHaveBeenCalledTimes(1);
+    expect(voice.start).not.toHaveBeenCalled();
+    // 草稿由外层持有：这个动作不许回调转写，也就不会改正文。
+    expect(onTranscribed).not.toHaveBeenCalled();
+  });
+
+  it("Enter 与空格同样关闭，且只关一次（不重复触发）", () => {
+    const voice = controller({ error: { code: "no_heard", message: noHeard } });
+    renderButton(voice);
+
+    fireEvent.keyDown(errorHint(), { key: "Enter" });
+    expect(voice.clearError).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(errorHint(), { key: " " });
+    expect(voice.clearError).toHaveBeenCalledTimes(2);
+  });
+
+  it("提示是可达的按钮（role + 名称里带原文与关闭动作）", () => {
+    const voice = controller({ error: { code: "no_heard", message: noHeard } });
+    renderButton(voice);
+
+    const hint = errorHint();
+    expect(hint.tagName).toBe("BUTTON");
+    expect(hint).toBeEnabled();
+    // 名称 = 原文 + 关闭动作（只有原文就会被误读成"一段静态红字"）。
+    expect(hint.getAttribute("aria-label")).toBe(noHeardAria);
+    expect(hint.getAttribute("aria-label")).not.toBe(noHeard);
+  });
+
+  it("关掉后同一位置不再有提示；下一次错误仍会显示", () => {
+    const voice = controller({ error: { code: "no_heard", message: noHeard } });
+    const view = renderButton(voice);
+    fireEvent.click(errorHint());
+    expect(voice.clearError).toHaveBeenCalledTimes(1);
+    view.unmount();
+
+    // 清掉之后（controller 里 error 变 null）不渲染任何提示行。
+    const cleared = renderButton(controller());
+    expect(cleared.container.querySelector(".voice-input-hint")).toBeNull();
+    cleared.unmount();
+
+    // 新一轮错误（另一条文案）照常出现，并且仍然可关。
+    const next = t("voiceInput.error.timeout");
+    const again = renderButton(controller({ error: { code: "timeout", message: next } }));
+    expect(screen.getByText(next)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("assistantComposer.voice.dismissAria", { message: next }),
+      }),
+    );
+    expect(again.onTranscribed).not.toHaveBeenCalled();
+  });
+
+  it("录音中出错也是可关闭的那一条（同一组件，位置不变）", () => {
+    const voice = controller({
+      status: "recording",
+      seconds: 6,
+      error: { code: "timeout", message: noHeard },
+    });
+    renderButton(voice);
+    // 录音胶囊仍在，错误提示挂在它旁边，且可点。
+    expect(screen.getByRole("button", { name: t("voiceInput.aria.stop") })).toBeInTheDocument();
+    fireEvent.click(errorHint());
+    expect(voice.clearError).toHaveBeenCalledTimes(1);
+    expect(voice.stop).not.toHaveBeenCalled();
+  });
+
+  it("样式契约：基类不吃事件，可关闭那一档必须接住点击", () => {
+    const base = /^\.voice-input-hint \{([\s\S]*?)\}/m.exec(
+      css().replace(/\n\/\*[\s\S]*?\*\//g, ""),
+    )?.[1];
+    expect(base).toContain("pointer-events: none");
+
+    const dismiss = /\.voice-input-hint--dismiss \{([\s\S]*?)\}/.exec(css())?.[1] ?? "";
+    expect(dismiss).toContain("pointer-events: auto");
+    expect(dismiss).toContain("cursor: pointer");
+  });
+});
+
+/**
  * #8：助手输入区的语音槽位此前一律 `flex: 0 0 92px`——空闲时那颗 30px 麦克风被撑成
  * 92px 宽的空白，chip 与发送键之间多出 62px，窄栏里还把工具栏挤成两行。改成空闲按内容宽、
  * 录音态锁回 92px 之后，开始/结束录音只有 chip 平移，发送键不动。

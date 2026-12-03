@@ -11,9 +11,10 @@
  * - 转写中：转圈 +「识别中」，此时点它没有意义（loading 天然挡住点击）。
  *
  * 下方 12px 提示行只在 inline 形态出现：录音中显示「音频会发送到 <host>」（隐私告知），
- * 出错时显示对应错误文案（未配置不再占行，改在麦克风 Tooltip 中指路）。compact 形态
- * （面试追问的 Space.Compact 里）只给控件本身，提示与错误由所在卡片排版——紧凑容器里
- * 塞不下一行提示。
+ * 出错时显示对应错误文案（未配置不再占行，改在麦克风 Tooltip 中指路）。错误提示本身是
+ * **可关闭控件**（01，见 `VoiceErrorHint`）：点它或按 Enter/空格就清掉这一条。
+ * compact 形态（面试追问的 Space.Compact 里）只给控件本身，提示与错误由所在卡片排版——
+ * 紧凑容器里塞不下一行提示。
  *
  * #9：`recordingHint` 决定录音隐私告知落在哪。
  * - `"inline"`（默认，面试页）：录音中在控件下方排一行提示；
@@ -30,7 +31,7 @@
  * voice 注入；不注入时组件内部自己持有一个 controller（助手输入框就是这种用法）。
  */
 
-import { AudioOutlined, StopOutlined } from "@ant-design/icons";
+import { AudioOutlined, CloseOutlined, StopOutlined } from "@ant-design/icons";
 import { Button, Tooltip, Typography } from "antd";
 import { useState } from "react";
 import { t } from "../../i18n";
@@ -38,6 +39,44 @@ import { useLocale } from "../../i18n/i18nContext";
 import { useVoiceInput, type VoiceController } from "../../hooks/useVoiceInput";
 import { formatVoiceSeconds } from "./voiceFormat";
 import "../../styles/voice-input.css";
+
+/**
+ * 可关闭的错误提示（01）。
+ *
+ * 用户报的原话是"点这段红字应该能关掉"。所以提示本身就是控件：点它、或在它上面按
+ * Enter/空格 → `clearError()`。三个约束：
+ *
+ * 1. **只管关提示**：不清草稿、不触发录音（它和麦克风是并列的两个元素，结构上点不到）；
+ * 2. **键盘等价**：antd Button 本身就能聚焦，这里再显式处理 Enter/空格并 `preventDefault`
+ *    ——否则原生按钮激活会再补一次 click，`clearError()` 被调两遍；`stopPropagation`
+ *    还顺手挡住面试页那条"Enter 提交"的全局快捷键；
+ * 3. **下一次错误照常出现**：清的是 controller 里那一条，不是"以后别再报"。
+ */
+function VoiceErrorHint({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  useLocale();
+  const dismissHint = t("assistantComposer.voice.dismissHint");
+  return (
+    <Tooltip title={dismissHint}>
+      <Button
+        type="text"
+        size="small"
+        danger
+        className="voice-input-hint voice-input-hint--dismiss"
+        aria-label={t("assistantComposer.voice.dismissAria", { message })}
+        onClick={onDismiss}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          event.stopPropagation();
+          onDismiss();
+        }}
+      >
+        <span className="voice-input-hint-text">{message}</span>
+        <CloseOutlined className="voice-input-hint-close" aria-hidden="true" />
+      </Button>
+    </Tooltip>
+  );
+}
 
 /** 提示行：错误优先（未配置已收进 Tooltip 不再占行），其次一次性提示，然后是录音中的隐私告知。 */
 function VoiceHint({
@@ -48,11 +87,7 @@ function VoiceHint({
   recordingHint?: "inline" | "tooltip";
 }) {
   if (voice.error && voice.error.code !== "not_configured") {
-    return (
-      <Typography.Text type="danger" className="voice-input-hint">
-        {voice.error.message}
-      </Typography.Text>
-    );
+    return <VoiceErrorHint message={voice.error.message} onDismiss={voice.clearError} />;
   }
   // 设备回退这类提示不是错误（录音仍在进行），所以走 warning 而不是 danger。
   if (voice.notice) {
