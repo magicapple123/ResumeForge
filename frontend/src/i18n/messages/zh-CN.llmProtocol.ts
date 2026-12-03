@@ -51,7 +51,7 @@ const llmProtocol = {
   "llmProtocol.matrix.partial": "部分支持",
   /** 表尾：核对日期、免责说明，以及「思考开关」指向（第 11 条）。 */
   "llmProtocol.matrix.footnote":
-    "核对日期 2026-11-23，逐家以各厂商官方文档为准；「不支持」指官方文档未提供该协议入口。模型名与端点可能变化。思考开关另见：部分型号强制思考（GPT-6.2 Astra / GPT-6.2 Sol / GLM-5.3 / Kimi K3 / K3.1 Pro / MiniMax M3.1-Flash），本应用不会给它们发送关闭参数，设置页会把「思考模式」置灰并说明原因。",
+    "核对日期 2026-12-03，逐家以各厂商官方文档为准；「不支持」指官方文档未提供该协议入口，「部分支持」指官方可证实的模型白名单、Beta 稳定性或字段缺失限制（纯无状态本身不算）。模型名与端点可能变化。思考开关另见：部分型号强制思考（GPT-6.2 Astra / GPT-6.2 Sol / GLM-5.3 / Kimi K3 / K3.1 Pro / MiniMax M3.1-Flash），本应用不会给它们发送关闭参数，设置页会把「思考模式」置灰并说明原因。",
   /** 豆包 Anthropic 单元格的说明：入口与 Chat/Responses 不同址。 */
   "llmProtocol.matrix.doubaoAnthropicNote":
     "官方 Messages API 入口：https://ark.cn-beijing.volces.com/api/compatible/v1/messages（与 Chat/Responses 的 /api/v3 不同址）；预设切协议会自动改写地址。",
@@ -80,7 +80,7 @@ const llmProtocol = {
     "Anthropic/Responses 入口在新 MaaS 域名 maas-api.cn-huabei-1.xf-yun.com 下（/anthropic/v1/messages），旧 spark-api-open 域名只有 Chat Completions。",
   /** Groq Responses 单元格的说明。 */
   "llmProtocol.matrix.groqResponsesNote":
-    "Responses 目前是 Beta；store 仅支持 false/null，previous_response_id 恒为 null。",
+    "官方仍标 Beta：不支持 previous_response_id、store、truncation、include、safety_identifier、prompt_cache_key、prompt 七项；内置 browser_search / code_interpreter 仅限 openai/gpt-oss-20b、120b；有状态续接要客户端每轮回传历史。",
   /** Mistral Responses 单元格的说明。 */
   "llmProtocol.matrix.mistralResponsesNote": "Responses 目前是 Public Preview。",
   /** 阶跃星辰 Anthropic 单元格的补充说明。 */
@@ -90,13 +90,13 @@ const llmProtocol = {
   "llmProtocol.matrix.stepfunResponsesNote": "当前仅支持 step-5-preview 与 step-3.7-flash。",
   /** xAI Anthropic 单元格的说明：官方已废弃兼容，迁移到 Responses。 */
   "llmProtocol.matrix.xaiAnthropicNote":
-    "官方已废弃 Anthropic 兼容入口；请迁移到 Responses 协议（4.3 以后只能降 effort、不能关闭思考）。",
+    "已弃用：官方把 Anthropic 兼容入口移入 Legacy & Deprecated（2026-10），请迁移到 Responses 协议（4.3 以后只能降 effort、不能关闭思考）。",
   /** Together AI Anthropic 单元格的补充说明。 */
   "llmProtocol.matrix.togetherAnthropicNote":
-    "Messages 覆盖 serverless 的 GLM-5.2 / 5.3 与 dedicated 的 GLM-5.3-Flash / 5.2；其他模型可能返回畸形输出。",
-  /** Together AI Responses 单元格的补充说明：无状态、仅部分 GLM 型号。 */
+    "官方列出的 Messages 模型只有 4 款：GLM-5.2、GLM-5.3、GLM-5.3 Flash、DeepSeek V4.1 Flash；其他模型可能返回畸形输出。",
+  /** Together AI Responses 单元格的补充说明：无状态、仅 4 款模型。 */
   "llmProtocol.matrix.togetherResponsesNote":
-    "覆盖 serverless 的 GLM-5.2 / 5.3 与 dedicated 的 GLM-5.3-Flash / 5.2；不支持 store / previous_response_id（无状态）。",
+    "官方列出的模型只有 4 款：GLM-5.2、GLM-5.3、GLM-5.3 Flash、DeepSeek V4.1 Flash；纯无状态（store / previous_response_id / conversation / background 不可用），/v1/responses/{id}、/input_tokens、/compact、/conversations 返回 404，托管工具与 input_file 返回 400。",
   /** Ollama Responses 单元格的版本前置条件。 */
   "llmProtocol.matrix.ollamaNote": "需 Ollama 0.13.3 及以上。",
   /** Ollama Anthropic 单元格的版本前置条件。 */
@@ -107,7 +107,7 @@ const llmProtocol = {
   "llmProtocol.matrix.lmstudioAnthropicNote": "需 LM Studio 0.4.1 及以上。",
   /** Perplexity 对话补全单元格的说明。 */
   "llmProtocol.matrix.perplexityNote":
-    "Sonar Chat Completions 已于 2026-09-27 停止；OpenAI 兼容的对话补全走 Agent API（/v1/sonar），本应用请改用 Responses（/v1/responses）。",
+    "旧版 Sonar Chat Completions 已于 2026-09-27 停服；无状态对话补全改走 Orchestrator（/orchestrator/v1/chat/completions），但它不自带联网搜索；需要联网问答请用 Responses（Agent API，/v1/responses）。",
   /** Perplexity Anthropic 单元格的说明：入口在 Orchestrator 的独立前缀下。 */
   "llmProtocol.matrix.perplexityAnthropicNote":
     "官方 Orchestrator API 支持 Anthropic Messages，但入口在 /orchestrator/v1（SDK 自动拼 /v1/messages），不在预设的 /v1 下；本应用不自动改写协议地址，故标部分支持。",

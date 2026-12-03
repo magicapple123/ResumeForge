@@ -8,6 +8,14 @@
  * 现在默认 10 条，点「查看全部」当场向下展开到 100 条（接口上限），按钮同时变「收起」；
  * 超过 100 条时列表末尾补一行「仅显示最近 100 条」。删除仍在行尾 `⋯`（沿用回收站语义）。
  *
+ * ## 15：展开入口只在**确实还有更多**时出现
+ *
+ * 默认就铺 10 条，所以 1–10 条时「查看全部」点下去只会再发一次同样内容的请求、列表长度
+ * 一点不变——入口是假的。改成按接口返回的 `total` 判：`total ≤ 10` 不渲染入口（0 条沿用
+ * 已有的禁用态，让"没有记录"和"没有这个入口"分得开）；`total ≥ 11` 才出现，点开就地展开
+ * 到 100 条并变成「收起」。记录被删或刷新后总数回落到阈值内时，把展开态一并复位，
+ * 免得停在一个"已展开但没东西可展开"的状态里继续发 100 条的请求。
+ *
  * ## 空态为什么自带「会发生什么」
  *
  * 第一次进来时这张卡必然是空的——只写"暂无数据"等于什么都没说。空态要说清三件事：
@@ -60,6 +68,24 @@ export function WebFormRecentRecords({
   const total = data?.total ?? 0;
   /** 防御：服务端已按 limit 截断，这里再切一次（旧后端/桩返回更多时版面不被撑爆）。 */
   const visible = expanded ? records : records.slice(0, RECENT_RECORD_LIMIT);
+
+  /**
+   * 15：只有总数超过首屏条数时才存在「更多」。
+   *
+   * 判据取**服务端 `total`** 而不是 `records.length`：前者是真实总数，后者会被 `page_size`
+   * 截断——用长度判会在 100 条上限处把入口藏起来，反而再也展不开。
+   */
+  const hasMore = total > RECENT_RECORD_LIMIT;
+  /**
+   * 入口是否渲染。三态：
+   * - `total === 0`：渲染**禁用**按钮（沿用旧行为，空态里仍能看到这个入口存在）；
+   * - 1–10 条：不渲染（点了也不会多出内容，只会白跑一次请求）；
+   * - ≥11 条：渲染「查看全部」，展开后变「收起」。
+   *
+   * `expanded` 单独放进来是为了保留回退路径：总数刚好在展开后回落的那一帧，
+   * 按钮仍然在，用户不会卡在"展开着却没有收起按钮"的状态里。
+   */
+  const showToggle = total === 0 || hasMore || expanded;
   /** 展开态下打开的那一条明细（就地渲染，不开抽屉、不开弹窗）。 */
   const [opened, setOpened] = useState<number | null>(null);
   const [detail, setDetail] = useState<WebFormFillRecord | null>(null);
@@ -83,6 +109,19 @@ export function WebFormRecentRecords({
       cancelled = true;
     };
   }, [opened]);
+
+  /**
+   * 15：总数回落到阈值内（删除、外部刷新）时复位展开态。
+   *
+   * `!data` 的守卫是必要的：首帧还没拿到列表时 `total` 兜底为 0，若据此复位，
+   * 用户刚点开的展开会被立刻撤掉。只在**已经有一份列表**且它确实不超过 10 条时收起；
+   * `expanded` 变 false 会让上面那个 `useApi` 的 deps 变化、自动退回 10 条的请求。
+   */
+  useEffect(() => {
+    if (!expanded || !data) return;
+    if (total > RECENT_RECORD_LIMIT) return;
+    setExpanded(false);
+  }, [data, expanded, total]);
 
   const remove = async (recordId: number) => {
     await deleteWebFormRecord(recordId);
@@ -110,16 +149,18 @@ export function WebFormRecentRecords({
       <div className="webform-recent-head">
         <h3 className="webform-panel-title">{t("webFormPage.recent.title")}</h3>
         {/* 0 条时禁用而不是隐藏：藏起来会让"没有记录"和"没有这个入口"混成一件事。
-            T03：不再开抽屉，当场向下展开到接口上限（100 条）。 */}
-        <Button
-          type="text"
-          size="small"
-          disabled={total === 0}
-          aria-expanded={expanded}
-          onClick={() => setExpanded((current) => !current)}
-        >
-          {expanded ? t("webFormPage.recent.collapse") : t("webFormPage.recent.viewAll")}
-        </Button>
+            15：1–10 条没有更多内容，整个不渲染；11 条起才出现，点开就地展开到接口上限（100 条）。 */}
+        {showToggle ? (
+          <Button
+            type="text"
+            size="small"
+            disabled={total === 0}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? t("webFormPage.recent.collapse") : t("webFormPage.recent.viewAll")}
+          </Button>
+        ) : null}
       </div>
 
       {loading && !data ? (

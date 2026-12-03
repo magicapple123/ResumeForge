@@ -31,6 +31,8 @@ const companyResearch = {
   "companyResearch.brief.failed": "这次没生成联网简报",
   "companyResearch.brief.empty": "输入公司名后开始调研，简报会出现在这里",
   "companyResearch.brief.sources": "引用来源",
+  /** 宽屏右栏的章节目录标题（窄屏目录收起，不出现）。 */
+  "companyResearch.brief.toc": "简报目录",
   "companyResearch.brief.noSources": "这份简报没有可展示的来源",
   "companyResearch.brief.citationAria": "查看第 {number} 条引用来源",
   "companyResearch.brief.skipped": "这次只跑了简报，没有搜索资料卡片",

@@ -54,7 +54,7 @@ const llmProtocol = {
   "llmProtocol.matrix.partial": "Partial",
   /** Table footnote: verification date, disclaimer, and the pointer to thinking controls. */
   "llmProtocol.matrix.footnote":
-    'Verified on 2026-11-23 against each provider\'s official docs; "Not supported" means the provider does not document such an endpoint. Model names and endpoints may change. Thinking controls: some models always think (GPT-6.2 Astra / GPT-6.2 Sol / GLM-5.3 / Kimi K3 / K3.1 Pro / MiniMax M3.1-Flash); the app never sends them a disable parameter and greys out the Thinking switch with the reason.',
+    'Verified on 2026-12-03 against each provider\'s official docs; "Not supported" means the provider does not document such an endpoint, and "Partial" means a documented model whitelist, Beta stability or missing-field limit (statelessness alone does not count). Model names and endpoints may change. Thinking controls: some models always think (GPT-6.2 Astra / GPT-6.2 Sol / GLM-5.3 / Kimi K3 / K3.1 Pro / MiniMax M3.1-Flash); the app never sends them a disable parameter and greys out the Thinking switch with the reason.',
   /** Note on Doubao's Anthropic cell: the Messages entry lives on a different path. */
   "llmProtocol.matrix.doubaoAnthropicNote":
     "Official Messages API: https://ark.cn-beijing.volces.com/api/compatible/v1/messages (different from /api/v3 used by Chat/Responses); switching protocol through the preset rewrites the address automatically.",
@@ -84,7 +84,7 @@ const llmProtocol = {
     "Anthropic / Responses entries live on the new MaaS host maas-api.cn-huabei-1.xf-yun.com (/anthropic/v1/messages); the legacy spark-api-open host only serves Chat Completions.",
   /** Note on Groq's Responses cell. */
   "llmProtocol.matrix.groqResponsesNote":
-    "Responses is in Beta; store accepts only false/null and previous_response_id is always null.",
+    "Officially still Beta: previous_response_id, store, truncation, include, safety_identifier, prompt_cache_key and prompt are unsupported; built-in browser_search / code_interpreter only cover openai/gpt-oss-20b and 120b; stateful continuation needs the client to replay history.",
   /** Note on Mistral's Responses cell. */
   "llmProtocol.matrix.mistralResponsesNote": "Responses is currently in Public Preview.",
   /** Note on StepFun's Anthropic cell. */
@@ -95,13 +95,13 @@ const llmProtocol = {
     "Currently supports only step-5-preview and step-3.7-flash.",
   /** Note on xAI's Anthropic cell: the compatibility entry is deprecated; migrate to Responses. */
   "llmProtocol.matrix.xaiAnthropicNote":
-    "The official Anthropic compatibility entry is deprecated; migrate to the Responses protocol (4.5 and later can only lower effort, not disable thinking).",
+    "Deprecated: the official Anthropic compatibility entry now sits under Legacy & Deprecated (2026-10); migrate to the Responses protocol (4.5 and later can only lower effort, not disable thinking).",
   /** Note on Together AI's Anthropic cell. */
   "llmProtocol.matrix.togetherAnthropicNote":
-    "Messages covers serverless GLM-5.2 / 5.3 and dedicated GLM-5.3-Flash / 5.2; other models may return malformed output.",
-  /** Note on Together AI's Responses cell: stateless, limited GLM models. */
+    "The officially listed Messages models are only four: GLM-5.2, GLM-5.3, GLM-5.3 Flash and DeepSeek V4.1 Flash; other models may return malformed output.",
+  /** Note on Together AI's Responses cell: stateless, only four models. */
   "llmProtocol.matrix.togetherResponsesNote":
-    "Covers serverless GLM-5.2 / 5.3 and dedicated GLM-5.3-Flash / 5.2; store / previous_response_id are not supported (stateless).",
+    "The officially listed models are only four: GLM-5.2, GLM-5.3, GLM-5.3 Flash and DeepSeek V4.1 Flash; fully stateless (no store / previous_response_id / conversation / background), /v1/responses/{id}, /input_tokens, /compact and /conversations return 404, hosted tools and input_file return 400.",
   /** Version prerequisite on Ollama's Responses cell. */
   "llmProtocol.matrix.ollamaNote": "Requires Ollama 0.13.3 or later.",
   /** Version prerequisite on Ollama's Anthropic cell. */
@@ -112,7 +112,7 @@ const llmProtocol = {
   "llmProtocol.matrix.lmstudioAnthropicNote": "Requires LM Studio 0.4.1 or later.",
   /** Note on Perplexity's chat completions cell. */
   "llmProtocol.matrix.perplexityNote":
-    "Sonar Chat Completions ended on 2026-09-27; OpenAI-compatible chat now goes through the Agent API (/v1/sonar). Use Responses (/v1/responses) in this app.",
+    "The legacy Sonar Chat Completions ended on 2026-09-27; stateless chat now goes through Orchestrator (/orchestrator/v1/chat/completions), which does not include web search; for web-grounded answers use Responses (Agent API, /v1/responses).",
   /** Note on Perplexity's Anthropic cell: Orchestrator is a private preview. */
   "llmProtocol.matrix.perplexityAnthropicNote":
     "The official Orchestrator API supports Anthropic Messages, but its base is /orchestrator/v1 (the SDK appends /v1/messages), not the preset's /v1. The app does not rewrite the protocol address automatically, hence Partial.",

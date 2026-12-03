@@ -483,7 +483,8 @@ describe("面试材料行的布局契约（问题 7）", () => {
     const switchW = (el: HTMLElement) => el.style.getPropertyValue("--material-switch-w");
     expect(switchW(resumeField)).toBe("165px");
     expect(switchW(jobField)).toBe("");
-    expect(ro.observe).toHaveBeenCalledTimes(1);
+    // 06 的 useSetupCardWide（卡片测宽）也在这个替身上 observe，故为 2 次。
+    expect(ro.observe).toHaveBeenCalledTimes(2);
 
     pickResumeFileSource();
     expect(switchW(resumeField)).toBe("");
@@ -493,6 +494,7 @@ describe("面试材料行的布局契约（问题 7）", () => {
     expect(switchW(resumeField)).toBe("165px");
     unmount();
     expect(switchW(resumeField)).toBe("");
-    expect(ro.disconnect).toHaveBeenCalledTimes(2);
+    // 3 = 切文件侧 1 + 回到记录侧后卸载 1 + 06 的卡片观察器卸载 1。
+    expect(ro.disconnect).toHaveBeenCalledTimes(3);
   });
 });

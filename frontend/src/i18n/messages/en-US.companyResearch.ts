@@ -28,6 +28,7 @@ const companyResearch = {
   "companyResearch.brief.failed": "No brief was generated this time",
   "companyResearch.brief.empty": "Enter a company name to start; the brief appears here",
   "companyResearch.brief.sources": "Citations",
+  "companyResearch.brief.toc": "In this brief",
   "companyResearch.brief.noSources": "This brief has no citations to show",
   "companyResearch.brief.citationAria": "Open citation {number}",
   "companyResearch.brief.skipped": "Only the brief ran this time; no source cards were searched",
