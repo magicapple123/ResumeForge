@@ -354,6 +354,17 @@ async function verifyExplicitQuit({
   delay,
   now = Date.now,
   stage = () => {},
+  /**
+   * 允许「进程退了、端口还在」以警告形式通过，值是**基线版本号**（如 `2.2.3`）。
+   *
+   * 只给升级作业跑**旧基线**用：2.2.3 / 2.3.1 的 Linux 包在退出后不回收 uvicorn 端口，
+   * 这是 2.4.0 才修掉的历史缺陷（CHANGELOG 2.4.0「Linux: quitting the app no longer
+   * leaves the backend holding the port」）。拿今天的判据去要求两年前的包，等于让
+   * 每个后续版本的发布都红在一条**改不动**的旧二进制上——那不是守门，是永久红灯。
+   *
+   * 断言①（进程根本没退）不受影响：那说明显式退出链路断了，任何基线都硬失败。
+   */
+  toleratePortLeakFrom = null,
 }) {
   if (!Number.isInteger(port) || port <= 0) {
     throw new Error(`后端端口不可用（${port}）：无法判断退出后端口是否释放`);
@@ -395,16 +406,27 @@ async function verifyExplicitQuit({
     now,
   });
   if (portState.listening || !portState.conclusive) {
-    throw new Error(
-      backendOutlivedProcessMessage({
-        platform,
-        state,
-        port,
-        probe: portState,
-        waitedMs: now() - portWaitedAt,
-        health: await readHealth(),
-      }),
+    const message = backendOutlivedProcessMessage({
+      platform,
+      state,
+      port,
+      probe: portState,
+      waitedMs: now() - portWaitedAt,
+      health: await readHealth(),
+    });
+    if (!toleratePortLeakFrom) throw new Error(message);
+    console.warn(
+      `WARN: ${message}\n` +
+        `WARN: 基线 ${toleratePortLeakFrom} 早于 v2.4.0 的 Linux 退出修复，按**已知缺陷**放行；` +
+        "断言①（显式退出后进程仍在运行）在本轮仍是硬失败。",
     );
+    return {
+      platform,
+      elapsedMs,
+      health,
+      port: portState,
+      portLeakToleratedFor: toleratePortLeakFrom,
+    };
   }
   return { platform, elapsedMs, health, port: portState };
 }

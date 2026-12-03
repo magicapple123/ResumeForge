@@ -105,7 +105,21 @@ run_driver() {
 # 解包到 $TMPDIR（上百 MB，比 macOS 慢），收益是不依赖 FUSE；要改回真实挂载得先在
 # runner 上装 libfuse2t64 并去掉那个环境变量，那是运行方式的变更，不在本次范围内。
 # 共享的 XDG profile 让旧包与候选包复用第一次运行解出来的 Python runtime/venv。
-run_driver "baseline $BASELINE_VERSION" "$INSTALL" linux "$BASELINE_VERSION" "$PROFILE" write linux-package-upgrade
+# 2.2.3 / 2.3.1 的 Linux 包在退出后不回收 uvicorn 端口，这是 v2.4.0 才修掉的历史缺陷
+# （CHANGELOG 2.4.0「Linux: quitting the app no longer leaves the backend holding the port」）。
+# 拿今天的判据去要求旧二进制，等于让每个后续版本的发布都红在一条**改不动**的包上；
+# 所以基线早于 2.4.0 时，把「进程退了、端口还在」降级成警告（驱动第 7 个参数）。
+# 断言①（进程根本没退）不受影响：那说明显式退出链路断了，任何基线都硬失败。
+baseline_predates_port_fix() {
+  [ "$(printf '%s\n%s\n' "$BASELINE_VERSION" "2.4.0" | sort -V | head -n1)" = "$BASELINE_VERSION" ] &&
+    [ "$BASELINE_VERSION" != "2.4.0" ]
+}
+BASELINE_PORT_LEAK_TOLERANCE=""
+if baseline_predates_port_fix; then
+  BASELINE_PORT_LEAK_TOLERANCE="$BASELINE_VERSION"
+  echo "note: baseline $BASELINE_VERSION 早于 v2.4.0 的 Linux 退出修复，本轮端口回收只作警告"
+fi
+run_driver "baseline $BASELINE_VERSION" "$INSTALL" linux "$BASELINE_VERSION" "$PROFILE" write linux-package-upgrade "$BASELINE_PORT_LEAK_TOLERANCE"
 
 mv "$INSTALL" "$WORK/Applications/ResumeForge.previous.AppImage"
 cp "$CANDIDATE_APPIMAGE" "$INSTALL"

@@ -8,6 +8,25 @@ function ConvertTo-DesktopReleaseVersion([string]$Tag) {
     return [version]$Tag.Substring(1)
 }
 
+# macOS Intel（x64）安装包自 v2.4.0 起停止发布：外部简历的 PDF 读侧带进的 `cryptography`
+# 从 50.x 起不再发 Intel macOS 的 wheel，Intel 机器首次运行会退化成源码构建并要求 Rust
+# （CHANGELOG 2.4.0「不提供 Intel（x64）macOS 安装包」）。构建作业仍会产出 x64.dmg 供内部
+# 排查，但它**不进 Release**。因此两条判定都要认这件事：
+#   * 发布资产校验：≥ v2.4.0 的版本不再要求 macos/x64 的 dmg；
+#   * 升级矩阵：基线本身没有 x64 安装包时，就没有「从它升级」这条路，不该排这个作业。
+# 上游恢复 Intel wheel 之后，把这条版本线删掉即可（判定是数据驱动，不散落在各处）。
+$script:MacosIntelDiscontinuedFrom = 'v2.4.0'
+
+function Test-DesktopPackagePlatformDiscontinued(
+    [string]$Platform,
+    [string]$Architecture,
+    [string]$Version
+) {
+    if ("$Platform/$Architecture" -cne 'macos/x64') { return $false }
+    $discontinued = ConvertTo-DesktopReleaseVersion $script:MacosIntelDiscontinuedFrom
+    return (ConvertTo-DesktopReleaseVersion "v$Version") -ge $discontinued
+}
+
 function Get-DesktopUpgradeBaselines(
     [string]$TargetTag,
     [string[]]$PublishedTags,
@@ -78,6 +97,11 @@ function Assert-DesktopPackageReleaseReady(
         throw "Public release is $($Release.tag_name). Expected stable $TargetTag."
     }
     $version = (ConvertTo-DesktopReleaseVersion $TargetTag).ToString()
+    # 停发平台的资产不存在是**预期**，不是缺件：直接跳过，别让每个后续版本都红在这条上。
+    if (Test-DesktopPackagePlatformDiscontinued $Platform $Architecture $version) {
+        Write-Host "skip: $Platform/$Architecture 自 $script:MacosIntelDiscontinuedFrom 起不再随 Release 发布（$TargetTag）"
+        return
+    }
     foreach ($file in Get-DesktopPackageAssetNames $Platform $Architecture $version) {
         $assets = @($Release.assets | Where-Object name -CEQ $file)
         if ($assets.Count -ne 1 -or $assets[0].state -ne 'uploaded' -or $assets[0].size -le 0) {
@@ -97,4 +121,4 @@ function Assert-DesktopPackageChecksum([string]$Path) {
     if ($sidecar -cne "$hash  $($package.Name)") { throw "SHA-256 mismatch: $($package.Name)" }
 }
 
-Export-ModuleMember -Function Assert-DesktopPackageChecksum, Assert-DesktopPackageReleaseReady, ConvertTo-DesktopReleaseVersion, Get-DesktopPackageAssetNames, Get-DesktopPackageRunnerLabel, Get-DesktopUpgradeBaselines
+Export-ModuleMember -Function Assert-DesktopPackageChecksum, Assert-DesktopPackageReleaseReady, ConvertTo-DesktopReleaseVersion, Get-DesktopPackageAssetNames, Get-DesktopPackageRunnerLabel, Get-DesktopUpgradeBaselines, Test-DesktopPackagePlatformDiscontinued

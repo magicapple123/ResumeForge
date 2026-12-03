@@ -147,7 +147,15 @@ function exitWithFlush(code) {
   }
 }
 
-async function verify(executablePath, platform, expectedVersion, profile, markerMode, markerValue) {
+async function verify(
+  executablePath,
+  platform,
+  expectedVersion,
+  profile,
+  markerMode,
+  markerValue,
+  toleratePortLeak = null,
+) {
   const stage = name => console.log(`[${platform} ${expectedVersion}] ${name} ${new Date().toISOString()}`);
   const environment = {
     ...process.env,
@@ -237,12 +245,23 @@ async function verify(executablePath, platform, expectedVersion, profile, marker
       healthUrl: new URL("/api/health", backendUrl).href,
       budgetMs: EXPLICIT_QUIT_BUDGET_MS,
       stage,
+      // 升级作业跑旧基线时由 shell 传入基线版本（见 Test-LinuxPackageUpgrade.sh）：
+      // 2.2.3 / 2.3.1 的 Linux 包退出后不回收后端端口，这是 2.4.0 才修掉的历史缺陷。
+      toleratePortLeakFrom: toleratePortLeak || null,
     });
     stage("explicit-quit-verified");
-    console.log(
-      `PASS: ${platform} desktop ${expectedVersion} exited via splash.quitApp() in ${quit.elapsedMs}ms ` +
-        `and released backend port ${backendPort}`,
-    );
+    if (quit.portLeakToleratedFor) {
+      console.log(
+        `PASS (known baseline defect): ${platform} desktop ${expectedVersion} exited via splash.quitApp() ` +
+          `in ${quit.elapsedMs}ms; backend port ${backendPort} stayed occupied — ` +
+          `${quit.portLeakToleratedFor} predates the v2.4.0 Linux shutdown fix.`,
+      );
+    } else {
+      console.log(
+        `PASS: ${platform} desktop ${expectedVersion} exited via splash.quitApp() in ${quit.elapsedMs}ms ` +
+          `and released backend port ${backendPort}`,
+      );
+    }
   } finally {
     // 判据失败时进程可能还活着（那正是要报的事），这里只做清理、不做判定：
     // Linux AppImage 的托盘进程会自己挂着，而冒烟跑在一次性 CI profile 上，
@@ -291,10 +310,28 @@ function dumpApplicationLogs(platform, profile) {
 
 // 顶层：verify() 有结论之后**显式退出**，不再指望事件循环自己空掉（理由见 exitWithFlush
 // 与文件头 2026-11-22 那段）。退出码语义与改动前一致：判绿 0、抛错 1。
-const [executablePath, platform, expectedVersion, profile, markerMode, markerValue] =
-  process.argv.slice(2);
+// 第 7 个参数是「已知端口缺陷的基线版本」（可选）：只给升级作业跑旧基线时用，
+// 传空串或省略即为严格模式（见 verifyExplicitQuit 的 toleratePortLeakFrom）。
+const [
+  executablePath,
+  platform,
+  expectedVersion,
+  profile,
+  markerMode,
+  markerValue,
+  toleratePortLeakArg,
+] = process.argv.slice(2);
+const toleratePortLeak = toleratePortLeakArg ? toleratePortLeakArg.trim() : null;
 
-verify(executablePath, platform, expectedVersion, profile, markerMode, markerValue).then(
+verify(
+  executablePath,
+  platform,
+  expectedVersion,
+  profile,
+  markerMode,
+  markerValue,
+  toleratePortLeak,
+).then(
   () => exitWithFlush(0),
   error => {
     console.error(error);

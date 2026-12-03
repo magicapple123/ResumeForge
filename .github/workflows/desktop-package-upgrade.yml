@@ -94,6 +94,8 @@ jobs:
             if ($LASTEXITCODE) { throw "Could not inspect baseline $baseline" }
             foreach ($platform in $platforms) {
               foreach ($architecture in @('x64', 'arm64')) {
+                # 基线自己就没发这个平台的包时，没有「从它升级」这条路（macOS Intel 自 2.4.0 停发）。
+                if (Test-DesktopPackagePlatformDiscontinued $platform $architecture $baseline.Substring(1)) { continue }
                 Assert-DesktopPackageReleaseReady $baselineRelease $repo $baseline $platform $architecture
               }
             }
@@ -102,6 +104,7 @@ jobs:
             foreach ($architecture in @('x64', 'arm64')) {
               $runner = Get-DesktopPackageRunnerLabel $platform $architecture
               foreach ($baseline in $baselines) {
+                if (Test-DesktopPackagePlatformDiscontinued $platform $architecture $baseline.Substring(1)) { continue }
                 [pscustomobject]@{ platform = $platform; architecture = $architecture; runner = $runner; baseline = $baseline }
               }
             }

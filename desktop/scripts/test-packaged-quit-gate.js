@@ -253,6 +253,65 @@ test("进程退了但后端端口仍可连接 → 抛错并点名 2.2.3 那次 b
   }
 });
 
+test("进程退了、端口没放，但基线早于 v2.4.0 → 按已知缺陷放行并带回版本号", async () => {
+  const splash = makeSplash();
+  const page = makeFakePage();
+  const handle = makeFakeProcess({ pid: 4245, exitCode: 0 });
+  const backend = await listenOnEphemeralPort();
+
+  try {
+    const result = await withSplash(splash, () =>
+      verifyExplicitQuit({
+        page,
+        processHandle: handle,
+        platform: "linux",
+        port: backend.port,
+        healthUrl: "http://127.0.0.1:1/api/health",
+        budgetMs: 40,
+        drainTimeoutMs: 60,
+        drainIntervalMs: 20,
+        probeHealth: fakeHealth(),
+        // 升级作业跑 2.2.3 / 2.3.1 基线时走这条：那两版退出后不回收端口，v2.4.0 才修。
+        toleratePortLeakFrom: "2.2.3",
+      }),
+    );
+    assert.equal(result.portLeakToleratedFor, "2.2.3", "放行时必须带回基线版本，供上层打印");
+    assert.equal(result.platform, "linux");
+  } finally {
+    await backend.close();
+  }
+});
+
+test("放行只针对端口：进程根本没退时，带 toleratePortLeakFrom 也照样硬失败", async () => {
+  const splash = makeSplash();
+  const page = makeFakePage();
+  const handle = makeFakeProcess({ pid: 4246, exitCode: null });
+  const slot = await listenOnEphemeralPort();
+
+  try {
+    await assert.rejects(
+      () =>
+        withSplash(splash, () =>
+          verifyExplicitQuit({
+            page,
+            processHandle: handle,
+            platform: "linux",
+            port: slot.port,
+            healthUrl: "http://127.0.0.1:1/api/health",
+            budgetMs: 30,
+            drainTimeoutMs: 60,
+            drainIntervalMs: 20,
+            probeHealth: fakeHealth(),
+            toleratePortLeakFrom: "2.2.3",
+          }),
+        ),
+      /显式退出失败/,
+    );
+  } finally {
+    await slot.close();
+  }
+});
+
 test("进程退了、端口也放掉 → 判绿，且判绿路径不发健康探测", async () => {
   const splash = makeSplash();
   const page = makeFakePage();
