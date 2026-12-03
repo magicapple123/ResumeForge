@@ -10,8 +10,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
+import { CONFIRMED_STATUS } from "../features/claims/claimPresentation";
 import type { Claim, ClaimPageList, ClaimSummary } from "../types";
 import ClaimsPage from "./ClaimsPage";
+
+/** 剪贴板替身：`utils/clipboard` 优先走 `navigator.clipboard.writeText`。 */
+const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
 
 const apiMocks = vi.hoisted(() => ({
   listClaimsPage: vi.fn(),
@@ -105,6 +109,12 @@ function renderPage() {
 
 beforeEach(() => {
   for (const mock of Object.values(apiMocks)) mock.mockReset();
+  writeText.mockClear();
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+    writable: true,
+  });
   apiMocks.listClaimsPage.mockResolvedValue(makePage([makeClaim()]));
   // 「标记已确认」与编辑都要先按 id 取全量（分页行只有 ≤200 字摘要）。
   apiMocks.getClaim.mockResolvedValue(makeClaim());
@@ -355,5 +365,136 @@ describe("ClaimsPage", () => {
     await waitFor(() => {
       expect(apiMocks.listClaimsPage.mock.calls.length).toBeGreaterThan(1);
     });
+  });
+});
+
+/** 右键打开一条记录的菜单；命中区就是卡片本身。 */
+async function openCardMenu(): Promise<HTMLElement> {
+  fireEvent.contextMenu(await screen.findByRole("article"));
+  return screen.findByRole("menu");
+}
+
+/** 图标带 `aria-label`，无障碍名会变成「edit编辑」，所以按文案取而不按 name 取。 */
+function menuItem(menu: HTMLElement, label: string): HTMLElement {
+  const found = within(menu)
+    .getAllByRole("menuitem")
+    .find((node) => node.textContent === label);
+  if (!found) throw new Error(`menu item not found: ${label}`);
+  return found;
+}
+
+const menuLabels = (menu: HTMLElement): (string | null)[] =>
+  within(menu)
+    .getAllByRole("menuitem")
+    .map((node) => node.textContent);
+
+/** jsdom 里 hover 打不开 rc-menu 弹层，右方向键可以（`which` 必须显式补）。 */
+function openCopySubmenu(menu: HTMLElement): void {
+  const title = menuItem(menu, t("claimCard.copy.menu"));
+  fireEvent.focus(title);
+  const event = new KeyboardEvent("keydown", {
+    key: "ArrowRight",
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(event, "which", { value: 39 });
+  Object.defineProperty(event, "keyCode", { value: 39 });
+  fireEvent(title, event);
+}
+
+describe("逐条右键菜单（#13）", () => {
+  it("五项动作齐备、删除垫底且是危险项", async () => {
+    renderPage();
+    const menu = await openCardMenu();
+    expect(menuLabels(menu)).toEqual([
+      t("claimCard.action.edit"),
+      t("claimCard.action.confirm"),
+      t("claimCard.copy.menu"),
+      t("common.action.batchSelect"),
+      t("claimCard.action.delete"),
+    ]);
+    // 删除必须仍是"垫底 + 红色"：藏到中间或去掉 danger 都会抬高误点成本。
+    expect(menuItem(menu, t("claimCard.action.delete")).className).toContain("danger");
+  });
+
+  it("已确认的条目按同一判据隐藏「标记已确认」", async () => {
+    apiMocks.listClaimsPage.mockResolvedValue(
+      makePage([makeClaim({ verification_status: CONFIRMED_STATUS })]),
+    );
+    renderPage();
+    expect(menuLabels(await openCardMenu())).not.toContain(t("claimCard.action.confirm"));
+  });
+
+  it("右键「标记已确认」走与卡片按钮同一条链路（先按 id 取全量再提交）", async () => {
+    apiMocks.updateClaim.mockResolvedValue(makeClaim({ verification_status: CONFIRMED_STATUS }));
+    renderPage();
+    fireEvent.click(menuItem(await openCardMenu(), t("claimCard.action.confirm")));
+
+    await waitFor(() => expect(apiMocks.getClaim).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(apiMocks.updateClaim).toHaveBeenCalledTimes(1));
+    expect(apiMocks.updateClaim.mock.calls[0][1].verification_status).toBe(CONFIRMED_STATUS);
+  });
+
+  it("复制 → 原始事实 按 id 取全文，不是列表里的 200 字摘要", async () => {
+    const full = `${makeClaim().source_fact} 补充：覆盖召回与排序，P95 从 420ms 降到 180ms。`;
+    apiMocks.getClaim.mockResolvedValue(makeClaim({ source_fact: full }));
+    renderPage();
+    openCopySubmenu(await openCardMenu());
+    fireEvent.click(await screen.findByRole("menuitem", { name: t("claimCard.field.sourceFact") }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(full));
+    expect(apiMocks.getClaim).toHaveBeenCalledWith(1);
+    expect(writeText).not.toHaveBeenCalledWith(makeClaim().source_fact);
+  });
+
+  it("右键删除复用可撤销软删：不弹确认，直接删并给出撤销入口", async () => {
+    renderPage();
+    fireEvent.click(menuItem(await openCardMenu(), t("claimCard.action.delete")));
+
+    await waitFor(() => expect(apiMocks.deleteClaim).toHaveBeenCalledWith(1));
+    expect(await screen.findByText(t("toast.deleted.single"))).toBeInTheDocument();
+    expect(screen.getByText(t("toast.undo.label"))).toBeInTheDocument();
+  });
+});
+
+describe("顶部统计的等宽列（#14）", () => {
+  /** 列数由 CSS 的 `grid-auto-columns: 1fr` 跟着这里的项数走。 */
+  const cells = (container: HTMLElement): Element[] => [
+    ...container.querySelectorAll(".claims-summary > .ant-statistic"),
+  ];
+
+  it("五项：两个读数各自独立，盾牌挂在数字右侧", async () => {
+    apiMocks.listClaimsPage.mockResolvedValue(
+      makePage([makeClaim({ verification_status: CONFIRMED_STATUS })]),
+    );
+    apiMocks.getClaimBaseline.mockResolvedValue({
+      ...EMPTY_BASELINE,
+      total_confirmed_count: 10,
+      linked_confirmed_count: 7,
+      blocked_wording: ["待确认说法一", "待确认说法二"],
+    });
+    const { container } = renderPage();
+
+    await screen.findByText(t("claimsPage.baseline.note", { total: 10, linked: 7 }));
+    const stats = cells(container);
+    expect(stats).toHaveLength(5);
+    // 「已确认」与「已关联可用于生成」仍是两个独立计数，不能合成一个。
+    expect(stats[1]).toHaveTextContent("1");
+    expect(stats[3]).toHaveTextContent("7");
+    // 盾牌是 suffix：在数字后面，而不是把数字挤到右边。
+    expect(stats[3].querySelector(".ant-statistic-content-suffix")).not.toBeNull();
+    expect(stats[3].querySelector(".ant-statistic-content-prefix")).toBeNull();
+  });
+
+  it("四项：不渲染第五个空列", async () => {
+    apiMocks.getClaimBaseline.mockResolvedValue({
+      ...EMPTY_BASELINE,
+      total_confirmed_count: 10,
+      linked_confirmed_count: 7,
+    });
+    const { container } = renderPage();
+
+    await screen.findByText(t("claimsPage.baseline.note", { total: 10, linked: 7 }));
+    expect(cells(container)).toHaveLength(4);
   });
 });
