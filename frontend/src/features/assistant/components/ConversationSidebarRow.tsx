@@ -26,6 +26,8 @@ import { clearConversationFinished, useFinishedConversations } from "../hooks/as
 
 /** 标题跑马灯速度（px/s）。13px 中文约 4.9 字/秒，比原来的 ≈38px/s 快一档（#13）。 */
 const MARQUEE_SPEED = 64;
+/** 两份标题之间的间隔（px）。轨道宽 = 2 份标题 + 该间隔，一个完整周期 = 单份 + 该间隔。 */
+const MARQUEE_GAP = 18;
 
 interface ConversationSidebarRowProps {
   conversation: AssistantConversationBrief;
@@ -73,12 +75,17 @@ export default function ConversationSidebarRow({
   const done = finishedIds.has(conversation.id);
 
   // #7 标题循环滚动：常态静止并右侧渐隐；只有悬停且标题真的溢出才启动。
-  // 时长按真实位移 (w + 27) 与 64px/s 计算；离开标题立即停下，避免静止时被动画裁掉开头几个字。
+  // 轨道在运行态按「两份标题 + 间隔」的自然宽度铺开（CSS 里解除 max-width），裁切交给
+  // 外层视窗；这里量出**一个完整周期**（单份宽度 + 间隔）交给动画，位移按真实宽度走。
+  // 时长按同一位移与 64px/s 计算；离开标题立即停下，避免静止时被动画裁掉开头几个字。
   const titleContainerRef = useRef<HTMLSpanElement | null>(null);
   const titleCopyRef = useRef<HTMLSpanElement | null>(null);
   const [overflowing, setOverflowing] = useState(false);
   const [marqueeRun, setMarqueeRun] = useState(false);
   const [marqueeDuration, setMarqueeDuration] = useState(8);
+  // 一个完整周期的水平位移（单份标题宽 + 间隔）。CSS 动画端点用它，不用百分比：
+  // 百分比是相对轨道自身宽度算的，轨道一旦被裁剪过，循环距离就跟着错。
+  const [marqueeShift, setMarqueeShift] = useState(0);
   // 悬停信息卡受控：菜单打开时被全局抑制（#14）。
   const [infoOpen, setInfoOpen] = useState(false);
   const hoverCardBlocked = menuOpen || hoverCardSuppressed;
@@ -93,10 +100,16 @@ export default function ConversationSidebarRow({
     const copy = titleCopyRef.current;
     if (!container || !copy) return;
     const measure = () => {
-      const overflow = copy.offsetWidth > container.clientWidth;
+      // 单份标题的自然宽度：轨道宽度 = 2 份 + 间隔，周期 = 1 份 + 间隔。
+      const copyWidth = copy.offsetWidth;
+      const overflow = copyWidth > container.clientWidth;
       setOverflowing(overflow);
-      if (overflow) setMarqueeDuration((copy.offsetWidth + 27) / MARQUEE_SPEED);
-      else setMarqueeRun(false);
+      if (overflow) {
+        setMarqueeShift(copyWidth + MARQUEE_GAP);
+        setMarqueeDuration((copyWidth + MARQUEE_GAP) / MARQUEE_SPEED);
+      } else {
+        setMarqueeRun(false);
+      }
     };
     measure();
     const observer =
@@ -257,7 +270,13 @@ export default function ConversationSidebarRow({
                 >
                   <span
                     className={`assistant-title-mq${marqueeRun ? " run" : ""}`}
-                    style={{ "--mqd": `${marqueeDuration}s` } as CSSProperties}
+                    style={
+                      {
+                        "--mqd": `${marqueeDuration}s`,
+                        "--mq-gap": `${MARQUEE_GAP}px`,
+                        "--mq-shift": `${marqueeShift}px`,
+                      } as CSSProperties
+                    }
                   >
                     <span className="assistant-title-mq-copy" ref={titleCopyRef}>
                       {conversation.title}
