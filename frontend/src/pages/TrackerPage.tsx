@@ -269,7 +269,11 @@ export default function TrackerPage() {
           <Button icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>
             {t("trackerPage.action.import")}
           </Button>
+          {/* 导出必须**点开**（用户决定）：默认的 hover 触发会在鼠标划过按钮时
+              就摊开 CSV / JSON，把工具条挤出一层浮层——只想点「新增」的人也会误触。
+              显式写 `trigger={["click"]}`，不依赖 antd 默认值（默认值随版本变）。 */}
           <Dropdown
+            trigger={["click"]}
             menu={{
               items: exportMenu,
               onClick: ({ key }) => void doExport(key as "csv" | "json"),

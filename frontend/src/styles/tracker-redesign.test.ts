@@ -44,6 +44,20 @@ describe("tracker de-templating layout guards", () => {
     expect(list).toContain("background");
   });
 
+  it("hovering a record row no longer tints its background", () => {
+    // 2026-12-04（问题 4）：用户要求"鼠标扫过记录行，背景不要变蓝 / 蓝灰"。
+    // `.track-card:hover` 这个选择器本身要留着——⋮ 按钮与空态虚线胶囊靠它在悬停时显形，
+    // 所以不能简单断言"规则不存在"，只钉住"行级 hover 规则里不再出现 background"。
+    // 选择器边界用 `(?![\w-])` 卡住：`-job-link` / `-more` 这些**子元素**的 hover 不在此列。
+    const rowHoverRules =
+      board.match(/[^{}]*\.track-card(?![\w-])[^{}]*:hover[^{}]*\{[^}]*\}/g) ?? [];
+    for (const rule of rowHoverRules) {
+      expect(rule).not.toMatch(/(^|[\s;{])background/);
+    }
+    // 正向对照：行底色仍是"透明"，交给 `.tracker-list` 的容器底色。
+    expect(ruleBlock(board, ".track-card")).toContain("background: transparent");
+  });
+
   it("active row keeps exactly one state signal: the 3px left bar", () => {
     // 2026-11-10 第二轮：竖条从"只有进行中"改成"所有行"——基规则画条、`.is-active` 换色。
     // 断言仍然钉住两件事：条的宽度只有一份定义（3px），且进行中用的是阶段色。

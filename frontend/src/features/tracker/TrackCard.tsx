@@ -7,7 +7,8 @@
  *
  * 一行记录不再是一张卡——外层 `.tracker-list` 负责容器边框，本组件只画一条带分隔线的行；
  * 状态信号从「彩底胶囊 Tag」改成「6px 圆点 + 文字」，一行里彩色块从 2–3 个降到 1 个点。
- * 来源（手动添加 / 识别导入）是系统字段，收进 ⋮ 菜单顶部，不再与业务日期同级展示。
+ * 来源（手动添加 / 识别导入）是系统字段，**不进菜单**（2026-12-04 用户决定）：
+ * 菜单里只放用户能做的动作，来源既不展示也不可点，不再与业务日期同级展示。
  *
  * 2026-11-10 第二轮（清单 §4.3）：
  * - 头部拆「ident（公司 + 岗位 + 阶段备注）/ aside（状态 + ⋮）」两组，状态在右侧**定宽列**，
@@ -23,7 +24,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import { TRACK_SOURCE_LABEL_KEYS, TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
+import { TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
 import type { Track, TrackStatus } from "../../types";
 import { FUNNEL_STATUSES, isActiveStatus } from "../../types";
 import { useRowActionMenu } from "../../components/common/rowActionMenu";
@@ -205,15 +206,16 @@ export default function TrackCard({
   /**
    * 菜单动作（#08）：⋮ 与整卡右键**共用同一份**，两处只是入口不同。
    *
-   * 来源是系统字段，收在顶部且不可点；「删除」沿用父级的可撤销软删（`undo: true`），
+   * 菜单里只有"用户能做的事"——来源（手动添加 / 识别导入）是系统字段，2026-12-04
+   * 按用户决定从两处菜单里都删掉了（原来它占一条 disabled 项 + 紧随的分隔线，
+   * 读起来像"这个菜单坏了"）。删掉时**必须连同后面那条 divider 一起删**，
+   * 否则菜单会以一条空分隔线开头。「删除」沿用父级的可撤销软删（`undo: true`），
    * 这里**不再问**一次确认——撤销入口在 Toast 上。
    */
   const quickItem: RowActionItem | null = onQuickFields
     ? { key: "quick", label: t("trackerUi.quick.action"), onClick: () => setQuickFocus("stage") }
     : null;
   const sharedItems: RowMenuItem[] = [
-    { key: "source", label: t(TRACK_SOURCE_LABEL_KEYS[track.source]), disabled: true },
-    { key: "source-divider", type: "divider" },
     // 触屏没有 hover，空态虚线胶囊永远不显形：这是唯一一条不必悬停也能进的入口。
     ...(quickItem ? [quickItem] : []),
     { key: "edit", label: t("trackerUi.card.action.edit"), onClick: onEdit },
