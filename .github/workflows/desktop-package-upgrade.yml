@@ -103,6 +103,10 @@ jobs:
           $matrix = @(foreach ($platform in $platforms) {
             foreach ($architecture in @('x64', 'arm64')) {
               $runner = Get-DesktopPackageRunnerLabel $platform $architecture
+              # 目标版本自己就不发这个平台的包时，没有可升级到的候选包 —— 这条升级路径
+              # 不存在，不该排作业（macOS Intel 自 2.4.0 停发，基线 2.2.3 仍有 x64 包，
+              # 所以只在「基线」那一侧判是不够的）。
+              if (Test-DesktopPackagePlatformDiscontinued $platform $architecture $target.Substring(1)) { continue }
               foreach ($baseline in $baselines) {
                 if (Test-DesktopPackagePlatformDiscontinued $platform $architecture $baseline.Substring(1)) { continue }
                 [pscustomobject]@{ platform = $platform; architecture = $architecture; runner = $runner; baseline = $baseline }
