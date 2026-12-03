@@ -80,7 +80,7 @@ const llmProtocol = {
     "Anthropic/Responses 入口在新 MaaS 域名 maas-api.cn-huabei-1.xf-yun.com 下（/anthropic/v1/messages），旧 spark-api-open 域名只有 Chat Completions。",
   /** Groq Responses 单元格的说明。 */
   "llmProtocol.matrix.groqResponsesNote":
-    "官方仍标 Beta：不支持 previous_response_id、store、truncation、include、safety_identifier、prompt_cache_key、prompt 七项；内置 browser_search / code_interpreter 仅限 openai/gpt-oss-20b、120b；有状态续接要客户端每轮回传历史。",
+    "仍标 Beta：7 项字段不支持（如 previous_response_id）；内置工具仅 gpt-oss-20b/120b；续接需回传历史。",
   /** Mistral Responses 单元格的说明。 */
   "llmProtocol.matrix.mistralResponsesNote": "Responses 目前是 Public Preview。",
   /** 阶跃星辰 Anthropic 单元格的补充说明。 */
@@ -90,7 +90,7 @@ const llmProtocol = {
   "llmProtocol.matrix.stepfunResponsesNote": "当前仅支持 step-5-preview 与 step-3.7-flash。",
   /** xAI Anthropic 单元格的说明：官方已废弃兼容，迁移到 Responses。 */
   "llmProtocol.matrix.xaiAnthropicNote":
-    "已弃用：官方把 Anthropic 兼容入口移入 Legacy & Deprecated（2026-10），请迁移到 Responses 协议（4.3 以后只能降 effort、不能关闭思考）。",
+    "已弃用：兼容入口移入 Legacy & Deprecated（2026-10），请迁移到 Responses（4.3 起只能降 effort、不能关闭思考）。",
   /** Together AI Anthropic 单元格的补充说明。 */
   "llmProtocol.matrix.togetherAnthropicNote":
     "官方列出的 Messages 模型只有 4 款：GLM-5.2、GLM-5.3、GLM-5.3 Flash、DeepSeek V4.1 Flash；其他模型可能返回畸形输出。",

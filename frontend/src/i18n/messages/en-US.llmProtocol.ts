@@ -84,7 +84,7 @@ const llmProtocol = {
     "Anthropic / Responses entries live on the new MaaS host maas-api.cn-huabei-1.xf-yun.com (/anthropic/v1/messages); the legacy spark-api-open host only serves Chat Completions.",
   /** Note on Groq's Responses cell. */
   "llmProtocol.matrix.groqResponsesNote":
-    "Officially still Beta: previous_response_id, store, truncation, include, safety_identifier, prompt_cache_key and prompt are unsupported; built-in browser_search / code_interpreter only cover openai/gpt-oss-20b and 120b; stateful continuation needs the client to replay history.",
+    "Still Beta: previous_response_id, store, truncation and 4 more fields are unsupported; built-in tools only cover gpt-oss-20b/120b; replay history client-side.",
   /** Note on Mistral's Responses cell. */
   "llmProtocol.matrix.mistralResponsesNote": "Responses is currently in Public Preview.",
   /** Note on StepFun's Anthropic cell. */
@@ -95,7 +95,7 @@ const llmProtocol = {
     "Currently supports only step-5-preview and step-3.7-flash.",
   /** Note on xAI's Anthropic cell: the compatibility entry is deprecated; migrate to Responses. */
   "llmProtocol.matrix.xaiAnthropicNote":
-    "Deprecated: the official Anthropic compatibility entry now sits under Legacy & Deprecated (2026-10); migrate to the Responses protocol (4.5 and later can only lower effort, not disable thinking).",
+    "Deprecated: the compatibility entry now sits under Legacy & Deprecated (2026-10); migrate to Responses (4.5+ can only lower effort, not disable thinking).",
   /** Note on Together AI's Anthropic cell. */
   "llmProtocol.matrix.togetherAnthropicNote":
     "The officially listed Messages models are only four: GLM-5.2, GLM-5.3, GLM-5.3 Flash and DeepSeek V4.1 Flash; other models may return malformed output.",
