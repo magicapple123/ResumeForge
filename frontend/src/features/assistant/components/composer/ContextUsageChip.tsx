@@ -14,7 +14,7 @@
  */
 
 import { Button, Popover } from "antd";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../../../../i18n";
 import { useLocale } from "../../../../i18n/i18nContext";
 import { contextArcPercent, contextUsageLevel, formatPercentShort } from "../../contextUsageFormat";
@@ -23,6 +23,13 @@ import ContextUsagePopover from "./ContextUsagePopover";
 
 export interface ContextUsageChipProps {
   usage: ContextUsage | null;
+  /**
+   * 外部"打开一次"的请求（`/上下文` 命令，04）：值每 +1 打开一次弹层。
+   *
+   * 命令复用的就是这个弹层，不另造一份读数——两处读数口径不同比没有命令更糟。
+   * 用计数而不是布尔，是因为同一个请求可能来自连续两次命令（布尔会停在 true）。
+   */
+  openSignal?: number;
   /** 窗口写回成功后由上层重算本地用量（不必重新请求一次）。 */
   onWindowSaved?: (windowTokens: number) => void;
   /** 压缩 / 还原要按会话调用（#10）；不传时弹层里的压缩动作禁用。 */
@@ -33,12 +40,20 @@ export interface ContextUsageChipProps {
 
 export default function ContextUsageChip({
   usage,
+  openSignal = 0,
   onWindowSaved,
   conversationId = null,
   onContextChanged,
 }: ContextUsageChipProps) {
   useLocale();
   const [open, setOpen] = useState(false);
+  // 只在计数真的变化时打开：首帧的 0 不该弹出任何东西。
+  const previousSignalRef = useRef(openSignal);
+  useEffect(() => {
+    if (openSignal === previousSignalRef.current) return;
+    previousSignalRef.current = openSignal;
+    setOpen(true);
+  }, [openSignal]);
   // 窗口 0 = 没有分母：chip 上显示「—」，弹层里给「未设置上下文窗口」+ 去设置。
   const percent = usage && usage.window > 0 ? usage.percent : null;
   const percentText = formatPercentShort(percent);

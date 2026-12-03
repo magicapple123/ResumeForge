@@ -249,7 +249,7 @@ export default function MessageToolCallDetails({
           {techOpen && (
             <div className="assistant-tool-call-tech-body">
               {hasPublicArgs ? (
-                <div className="assistant-tool-call-tech-section">
+                <div className="assistant-tool-call-tech-section assistant-tool-call-args-section">
                   <Typography.Text strong className="assistant-tool-call-section-title">
                     {t("assistantUi.toolCalls.args")}
                   </Typography.Text>
@@ -257,7 +257,7 @@ export default function MessageToolCallDetails({
                 </div>
               ) : null}
               {showResultSection ? (
-                <div className="assistant-tool-call-tech-section">
+                <div className="assistant-tool-call-tech-section assistant-tool-call-result">
                   <div className="assistant-tool-call-result-head">
                     <Typography.Text strong className="assistant-tool-call-section-title">
                       {t("assistantUi.toolCalls.fullResult")}
@@ -291,7 +291,10 @@ export default function MessageToolCallDetails({
                       {t("assistantUi.toolCalls.loadResultFailed")}
                     </Typography.Text>
                   ) : (
-                    <pre className="assistant-tool-call-result-pre">{resolvedResult}</pre>
+                    // tabIndex：长返回要能不用鼠标就滚动/选中（#02 长内容独立滚动）。
+                    <pre className="assistant-tool-call-result-pre" tabIndex={0}>
+                      {resolvedResult}
+                    </pre>
                   )}
                 </div>
               ) : null}

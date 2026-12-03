@@ -423,8 +423,12 @@
   flex-shrink: 0;
 }
 
+/* antd-override: 共享缺省改成视口相对上限 —— 原来写死 340px，岗位广场（11 项）与
+   简历中心（9~10 项）没到这个高度却先被切出一条内部滚动条。取 `100vh - 16px` 后，
+   正常窗口一次看全；只有真的比视口还高才滚动（那时也必须滚，否则会被裁掉）。
+   这两页另挂 `.rf-row-menu-fit`（紧凑行高 + 语义子菜单），见 features/context-menu/。 */
 .rf-row-context-menu .ant-dropdown-menu {
-  max-height: 340px;
+  max-height: calc(100vh - 16px);
   overflow-y: auto;
 }
 

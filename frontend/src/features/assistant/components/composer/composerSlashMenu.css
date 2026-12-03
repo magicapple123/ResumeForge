@@ -115,3 +115,48 @@
   color: var(--rf-text-secondary, #6b7280);
   font-size: 12px;
 }
+
+/*
+ * 待执行命令标签（04）：`/ 压缩 ×`。
+ *
+ * 它是**草稿**的一部分（还没执行），所以用弱化的中性色 + 左侧细描边，不用主色实心块——
+ * 实心块会被读成"已经发生的结果"。标签整行可换行，长命令名不把输入框顶宽。
+ */
+.assistant-slash-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 4px 4px 4px 8px;
+  border-left: 3px solid var(--rf-brand, #2563eb);
+  background: var(--rf-surface-alt, #f8fafc);
+  border-radius: 0 6px 6px 0;
+  min-width: 0;
+}
+
+.assistant-slash-draft-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rf-text, #111827);
+  overflow-wrap: anywhere;
+}
+
+.assistant-slash-draft-slash {
+  color: var(--rf-brand, #2563eb);
+}
+
+.assistant-slash-draft-hint {
+  flex: 1;
+  min-width: 0;
+  color: var(--rf-text-secondary, #6b7280);
+  font-size: 12px;
+}
+
+.assistant-slash-draft-remove {
+  flex: 0 0 auto;
+  margin-left: auto;
+}

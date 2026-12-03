@@ -52,6 +52,67 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * 可关闭的错误提示（01）：提示本身就是按钮。
+ *
+ * 基类那条 `pointer-events: none` 是给"只读提示"用的（不挡下方控件），错误提示要接点击，
+ * 所以只在这一档改回 `auto`。外观按文字型按钮收：去掉 antd 的内边距与底色，
+ * 字号/换行/位置继续由 `.voice-input-hint` 与助手卡那条规则给，红色来自 `danger`。
+ */
+.voice-input-hint--dismiss {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  padding: 0;
+  outline-offset: 2px;
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: right;
+}
+
+/* 助手输入区里提示自带一层卡片底色：错误提示保留那层卡片，只把按钮自身的内边距让出去。 */
+.assistant-composer .voice-input-hint--dismiss {
+  padding: 4px 8px;
+  background: var(--rf-surface);
+  /* 可关闭的长句提示比只读提示宽一点：340px 会把最后一个字挤到第二行（实机 2026-12-03），
+     400px 刚好容纳「麦克风权限被拒绝，请在浏览器地址栏里允许麦克风后重试」+ 关闭图标。
+     窄容器（浮窗）仍由 78cqw 兜住。 */
+  max-width: min(400px, 78cqw);
+}
+
+.voice-input-hint--dismiss.ant-btn {
+  padding-inline: 0;
+  background: transparent;
+  box-shadow: none;
+  /* antd Button 默认 `white-space: nowrap`：这条提示是整句中文，在 340px 上限里
+     会被裁成「…请在浏览器」半句（2026-12-03 实机复现）。允许换行后与关闭图标的
+     对齐仍靠 inline-flex + text-align:right。 */
+  white-space: normal;
+  height: auto;
+}
+
+.assistant-composer .voice-input-hint--dismiss.ant-btn {
+  padding-inline: 8px;
+  background: var(--rf-surface);
+}
+
+.voice-input-hint-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.voice-input-hint-close {
+  flex: 0 0 auto;
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.voice-input-hint--dismiss:hover .voice-input-hint-close,
+.voice-input-hint--dismiss:focus-visible .voice-input-hint-close {
+  opacity: 1;
+}
+
 /* 空闲态是文字型控件（R06-C / Q7）：1px 透明边框占位 + 14px 横向内边距保持 44×40
    外框不变，hover 只改底色、不动边框与尺寸，避免悬停时 2px 抖动；只过渡 background-color。
    录音态不走这里（见下方 .voice-recording-button），那颗红描边胶囊必须保留。 */

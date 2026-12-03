@@ -122,6 +122,7 @@ const assistantUi = {
   "assistantUi.reasoning.truncated": "思考过程过长，这里只保留了前一部分。",
   "assistantUi.process.done": "已完成",
   "assistantUi.process.running": "进行中",
+  "assistantUi.process.neutral": "处理过程",
   "assistantUi.process.steps": "{count} 个步骤",
   "assistantUi.process.thinking": "思考",
   "assistantUi.process.expandAria": "展开执行过程",

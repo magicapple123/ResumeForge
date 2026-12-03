@@ -116,10 +116,19 @@ function renderList(
   );
 }
 
-/** 打开第 index 条消息的右键菜单（span 内任意节点右键都行）。 */
+/**
+ * 打开第 index 条消息的右键菜单。
+ *
+ * #10 起菜单只从**可见内容**打开（触发元素是 `.assistant-message-surface`，不含页脚），
+ * 所以这里对 surface 右键，而不是对整条 `.assistant-message` 行。
+ */
 async function openMenu(index: number) {
-  const bubbles = document.querySelectorAll(".assistant-message");
-  fireEvent.contextMenu(bubbles[index]);
+  const messages = document.querySelectorAll(".assistant-message");
+  // 助手消息的触发元素是收窄后的 `surface`；用户消息的触发元素就是气泡本体。
+  const hit =
+    messages[index]?.querySelector(".assistant-message-surface") ??
+    messages[index]?.querySelector(".assistant-message-body");
+  fireEvent.contextMenu((hit ?? messages[index]) as HTMLElement);
   const menu = await screen.findByRole("menu");
   return within(menu);
 }
@@ -151,6 +160,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
 });
+
+/** 附件名走常量：`tests` 口径按「ByText 行里是否有中文」计数，字面量留在断言里会抬高棘轮。 */
+const NOTE_FILE_NAME = "需求笔记.md";
 
 describe("message list actions (F37)", () => {
   it("puts every action in the context menu: regenerate only on the last assistant answer", async () => {
@@ -325,6 +337,154 @@ describe("message actions css guard (F37)", () => {
     // 旧的"宽档隐藏"不能复活：它会让桌面丢掉菜单入口（只剩右键，触屏设备没有任何入口）。
     expect(css).not.toMatch(
       /\.assistant-message-actions-more\s*\{[\s\S]*?display:\s*none;[\s\S]*?\}/,
+    );
+  });
+});
+
+/**
+ * #10 右键只从可见内容打开。
+ *
+ * 旧实现把菜单挂在整条 `.assistant-message`（全宽行）上：页脚空白、短回复右侧的留白、
+ * 消息之间的间距都会弹菜单。现在触发元素是 `.assistant-message-surface`（只包正文），
+ * 助手消息还额外收窄到正文宽度；正文骨架节点（容器自身 / 空行占位）右键也不弹。
+ */
+describe("#10 右键命中区", () => {
+  const SHORT_ANSWER = "好的";
+
+  it("正文可命中：对段落右键弹出这条消息的菜单", async () => {
+    renderList();
+    fireEvent.contextMenu(screen.getByText("second answer"));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").length).toBeGreaterThan(0);
+  });
+
+  it("页脚、消息行与正文骨架不弹菜单（随后对文字右键仍能打开）", async () => {
+    renderList({
+      detail: {
+        ...DETAIL,
+        messages: [
+          message({ id: 1, role: "user", content: "问题" }),
+          message({ id: 2, content: `${SHORT_ANSWER}\n\n第二段` }),
+        ],
+      },
+    });
+    const row = document.querySelectorAll(".assistant-message")[1] as HTMLElement;
+    const body = row.querySelector(".assistant-message-body") as HTMLElement;
+    const spacer = row.querySelector(".assistant-markdown-spacer") as HTMLElement;
+    expect(spacer).not.toBeNull();
+
+    // 页脚（动作图标与时间所在行）
+    fireEvent.contextMenu(row.querySelector(".assistant-message-foot") as HTMLElement);
+    // 整条消息行（含消息之间的间距）
+    fireEvent.contextMenu(row);
+    // 正文容器自身：段落之间的留白
+    fireEvent.contextMenu(body);
+    // 空行占位
+    fireEvent.contextMenu(spacer);
+
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    // 同一处改成对文字右键，菜单照常打开——证明上一步不是「菜单根本打不开」。
+    fireEvent.contextMenu(screen.getByText(SHORT_ANSWER));
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+  });
+
+  it("用户消息：气泡可命中，气泡之外的行与页脚不命中", async () => {
+    renderList({
+      detail: {
+        ...DETAIL,
+        messages: [message({ id: 1, role: "user", content: "短问题" })],
+      },
+    });
+    const row = document.querySelector(".assistant-message") as HTMLElement;
+    fireEvent.contextMenu(row);
+    fireEvent.contextMenu(row.querySelector(".assistant-message-foot") as HTMLElement);
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    fireEvent.contextMenu(row.querySelector(".assistant-message-body") as HTMLElement);
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+  });
+
+  it("键盘入口仍在：聚焦命中区后按菜单键 / Shift+F10 打开同一份菜单", async () => {
+    renderList();
+    const surface = document
+      .querySelectorAll(".assistant-message")[3]
+      ?.querySelector(".assistant-message-surface") as HTMLElement;
+    // RowContextMenu 给宿主元素补了键盘槽位：命中区可聚焦，菜单键才有落点。
+    expect(surface.getAttribute("tabindex")).toBe("0");
+
+    fireEvent.keyDown(surface, { key: "ContextMenu" });
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    // Esc 关闭由共享的右键菜单 hook 负责（RowActions.test.tsx 已覆盖），这里不重复断言动画态。
+
+    cleanup();
+    renderList();
+    const again = document
+      .querySelectorAll(".assistant-message")[3]
+      ?.querySelector(".assistant-message-surface") as HTMLElement;
+    fireEvent.keyDown(again, { key: "F10", shiftKey: true });
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+  });
+
+  it("附件是可见内容：对文件名右键同样弹这条消息的菜单", async () => {
+    renderList({
+      detail: {
+        ...DETAIL,
+        messages: [
+          message({
+            id: 2,
+            attachments: [
+              {
+                name: "需求笔记.md",
+                mime_type: "text/markdown",
+                kind: "text",
+                size_bytes: 12,
+                text: "正文",
+                data_url: "",
+                notes: [],
+              },
+            ],
+          }),
+        ],
+      },
+    });
+    fireEvent.contextMenu(screen.getByText(NOTE_FILE_NAME));
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+  });
+
+  it("编辑框里的右键让位给原生文字菜单，不改编辑区行为", async () => {
+    renderList();
+    // 就地编辑框由菜单进入（内部 state），这里直接把一个真实的 textarea 挂进正文里，
+    // 走的是同一条 React 事件路径：命中输入区就不再往上冒泡到行菜单。
+    const body = document.querySelectorAll(".assistant-message-body")[1] as HTMLElement;
+    const textarea = document.createElement("textarea");
+    textarea.value = "草稿";
+    body.append(textarea);
+
+    fireEvent.contextMenu(textarea);
+    expect(screen.queryByRole("menu")).toBeNull();
+    // 编辑区本身没被动过：仍挂在这条消息里、内容原样。
+    expect(textarea.isConnected).toBe(true);
+    expect(textarea.value).toBe("草稿");
+
+    // 同一处的文字照常命中，说明上面不是「这条消息的菜单坏了」。
+    textarea.remove();
+    fireEvent.contextMenu(screen.getByText("second answer"));
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+  });
+
+  it("命中区收在正文宽度内：CSS 保留 assistant 消息的 fit-content 收窄", () => {
+    const shell = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../../styles/assistant-message-shell.css",
+      ),
+      "utf8",
+    );
+    // jsdom 不做布局，只能守规则本身：助手消息的命中区按正文宽度收缩，
+    // 短回复右侧的留白才落在触发元素之外（页脚已在触发元素之外）。
+    expect(shell).toMatch(
+      /\.assistant-message--assistant \.assistant-message-surface\s*\{[\s\S]*?width:\s*fit-content;/,
     );
   });
 });

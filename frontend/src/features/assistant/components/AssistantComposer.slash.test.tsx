@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-/** `/` 命令面板（#26）：输入触发、过滤、键盘选中、空结果与两条"不要发送"的闸门。 */
+/**
+ * `/` 命令面板（#26 + 04）：输入触发、过滤、键盘游标、空结果，以及"选中只入草稿"。
+ *
+ * 这里的断言只看**面板这一段**：选中之后草稿标签出现、命令没有被执行。第二段（点发送/
+ * 再按一次 Enter 才执行）在 `AssistantComposer.slashDraft.test.tsx`。
+ */
 import { App as AntdApp } from "antd";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -8,6 +13,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import type { AssistantSkill } from "../../../types";
 import AssistantComposer from "./AssistantComposer";
+import { SLASH_COMMANDS } from "./composer/slashCommands";
+import { resetSlashDrafts } from "./composer/useSlashDraft";
 import { onAssistantCommand } from "../assistantCommandBus";
 
 function skill(id: number, name: string): AssistantSkill {
@@ -92,13 +99,17 @@ function type(value: string) {
   fireEvent.change(node, { target: { value } });
 }
 
+/** 草稿态（没有会话 id）里被藏掉的命令：没有记录就没得导出/压缩/还原。 */
+const HIDDEN_IN_DRAFT = 3;
+
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
+  resetSlashDrafts();
 });
 
 describe("AssistantComposer 斜杠面板：打开与过滤", () => {
-  it("输入 / 弹出面板，列出全部七条命令", () => {
+  it("输入 / 弹出面板，列出草稿态可用的命令", () => {
     renderComposer();
     expect(screen.queryByTestId("slash-menu")).toBeNull();
 
@@ -106,7 +117,9 @@ describe("AssistantComposer 斜杠面板：打开与过滤", () => {
 
     const panel = screen.getByTestId("slash-menu");
     expect(panel).toBeInTheDocument();
-    expect(within(panel).getAllByRole("option")).toHaveLength(7);
+    expect(within(panel).getAllByRole("option")).toHaveLength(
+      SLASH_COMMANDS.length - HIDDEN_IN_DRAFT,
+    );
     expect(textarea().getAttribute("aria-expanded")).toBe("true");
   });
 
@@ -138,8 +151,8 @@ describe("AssistantComposer 斜杠面板：打开与过滤", () => {
     type("/");
 
     const options = screen.getAllByRole("option");
-    expect(options).toHaveLength(8);
-    expect(options[7].textContent).toContain("简历诊断");
+    expect(options).toHaveLength(SLASH_COMMANDS.length - HIDDEN_IN_DRAFT + 1);
+    expect(options[options.length - 1].textContent).toContain("简历诊断");
   });
 });
 
@@ -161,7 +174,7 @@ describe("AssistantComposer 斜杠面板：键盘", () => {
     ).toHaveLength(1);
   });
 
-  it("面板打开时 Enter 只选中，不发送消息", () => {
+  it("面板打开时 Enter 只把命令加进草稿：不发送、也不执行", () => {
     const onSend = vi.fn();
     const onWebSearchChange = vi.fn();
     // `/联` 只剩「联网」一条：Enter 的落点确定。
@@ -170,13 +183,27 @@ describe("AssistantComposer 斜杠面板：键盘", () => {
     fireEvent.keyDown(textarea(), { key: "Enter" });
 
     expect(onSend).not.toHaveBeenCalled();
-    expect(onWebSearchChange).toHaveBeenCalledWith(true);
-    // 开关类命令不留文字：正文里的 `/联` 被清掉。
+    // 04：选中这一步**不**执行——开关没变，草稿里多了一条待执行命令。
+    expect(onWebSearchChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId("slash-draft")).toHaveTextContent(
+      t("assistantComposer.slash.command.web"),
+    );
+    // 正文里的 `/联` 被剔掉，用户写的内容不受影响。
     expect(textarea().value).toBe("");
     expect(screen.queryByTestId("slash-menu")).toBeNull();
   });
 
-  it("Esc 只关面板，不停生成", () => {
+  it("Tab 与点击同样只入草稿", () => {
+    const onManageSkills = vi.fn();
+    renderComposer({ onManageSkills });
+    type("/技");
+    fireEvent.keyDown(textarea(), { key: "Tab" });
+
+    expect(onManageSkills).not.toHaveBeenCalled();
+    expect(screen.getByTestId("slash-draft")).toBeInTheDocument();
+  });
+
+  it("Esc 只关面板，不停生成、也不执行命令", () => {
     const onStop = vi.fn();
     renderComposer({ sending: true, onStop });
     type("/");
@@ -185,6 +212,8 @@ describe("AssistantComposer 斜杠面板：键盘", () => {
 
     expect(screen.queryByTestId("slash-menu")).toBeNull();
     expect(onStop).not.toHaveBeenCalled();
+    // 只是关菜单：没有产生待执行命令。
+    expect(screen.queryByTestId("slash-draft")).toBeNull();
   });
 
   it("输入法合成期间回车不发送；合成结束后面板按上屏文本出现", () => {
@@ -205,14 +234,13 @@ describe("AssistantComposer 斜杠面板：键盘", () => {
   it("面板已开时进入拼音合成不消失；上屏后按文本过滤", () => {
     renderComposer();
     type("/");
-    expect(within(screen.getByTestId("slash-menu")).getAllByRole("option")).toHaveLength(7);
+    expect(screen.queryByTestId("slash-empty")).toBeNull();
 
     fireEvent.compositionStart(textarea());
     type("/新");
     // 合成中：change 被忽略，面板保持打开、不回落成空结果。
     expect(screen.getByTestId("slash-menu")).toBeInTheDocument();
     expect(screen.queryByTestId("slash-empty")).toBeNull();
-    expect(within(screen.getByTestId("slash-menu")).getAllByRole("option")).toHaveLength(7);
 
     fireEvent.compositionEnd(textarea());
     const options = screen.getAllByRole("option");
@@ -238,6 +266,8 @@ describe("AssistantComposer 斜杠面板：选中技能", () => {
     expect(onToggleSkill.mock.calls[0][1]).toBe(true);
     expect(textarea().value).toBe("/简历诊断 ");
     expect(onSend).not.toHaveBeenCalled();
+    // 技能不是命令：不产生待执行标签，它的生效看 selectedSkills。
+    expect(screen.queryByTestId("slash-draft")).toBeNull();
   });
 
   it("已经启用的技能再选一次是取消（面板上带勾号）", () => {
@@ -258,62 +288,62 @@ describe("AssistantComposer 斜杠面板：选中技能", () => {
   });
 });
 
-describe("AssistantComposer 斜杠面板：命令", () => {
-  it("清空命令清掉正文与已选附件", () => {
-    const onRemoveAttachment = vi.fn();
-    renderComposer({
-      onRemoveAttachment,
-      attachments: [
-        { id: 4, name: "a.png", mime_type: "image/png", data: "data:,", size: 1, kind: "image" },
-      ],
-    });
-    type("/清空");
+describe("AssistantComposer 斜杠面板：命令只入草稿", () => {
+  it("选中新命令替换旧标签（一段草稿只放一条待执行命令）", () => {
+    renderComposer();
+    type("/联");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+    expect(screen.getByTestId("slash-draft")).toHaveTextContent(
+      t("assistantComposer.slash.command.web"),
+    );
+
+    type("/思");
     fireEvent.keyDown(textarea(), { key: "Enter" });
 
-    expect(textarea().value).toBe("");
-    expect(onRemoveAttachment).toHaveBeenCalledWith(4);
+    const draft = screen.getAllByTestId("slash-draft");
+    expect(draft).toHaveLength(1);
+    expect(draft[0]).toHaveTextContent(t("assistantComposer.slash.command.think"));
   });
 
-  it("新对话命令走广播（动作是 new-conversation）", () => {
-    const seen: string[] = [];
-    const unsubscribe = onAssistantCommand((detail) => seen.push(detail.action));
+  it("命令前的正文保留在草稿里（只剔掉 /关键词）", () => {
     renderComposer();
+    type("帮我看这段 /清");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+
+    expect(textarea().value).toBe("帮我看这段 ");
+    expect(screen.getByTestId("slash-draft")).toBeInTheDocument();
+  });
+
+  it("标签上的 × 可以移除，正文不受影响", () => {
+    renderComposer();
+    type("正文 /联");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+    expect(screen.getByTestId("slash-draft")).toBeInTheDocument();
+
+    const remove = screen.getByRole("button", {
+      name: t("assistantComposer.slash.draft.removeAria", {
+        command: `/${t("assistantComposer.slash.command.web")}`,
+      }),
+    });
+    act(() => {
+      fireEvent.click(remove);
+    });
+
+    expect(screen.queryByTestId("slash-draft")).toBeNull();
+    expect(textarea().value).toBe("正文 ");
+  });
+
+  it("新对话命令也只入草稿，不广播、不发送", () => {
+    const seen: string[] = [];
+    const onSend = vi.fn();
+    const unsubscribe = onAssistantCommand((detail) => seen.push(detail.action));
+    renderComposer({ onSend });
     type("/新");
     fireEvent.keyDown(textarea(), { key: "Enter" });
     unsubscribe();
 
-    expect(seen).toEqual(["new-conversation"]);
-  });
-
-  it("英文别名命中同一条命令（/new）", () => {
-    const seen: string[] = [];
-    const unsubscribe = onAssistantCommand((detail) => seen.push(detail.action));
-    renderComposer();
-    type("/new");
-    fireEvent.keyDown(textarea(), { key: "Enter" });
-    unsubscribe();
-
-    expect(seen).toEqual(["new-conversation"]);
-  });
-
-  it("思考命令沿档位表推进一档", () => {
-    const onReasoningEffortChange = vi.fn();
-    renderComposer({ onReasoningEffortChange, reasoningEffort: "" });
-    type("/思考");
-    fireEvent.keyDown(textarea(), { key: "Enter" });
-
-    expect(onReasoningEffortChange).toHaveBeenCalledWith("none");
-  });
-
-  it("点击面板里的一条与键盘选中等价", () => {
-    const onManageSkills = vi.fn();
-    renderComposer({ onManageSkills });
-    type("/技");
-    const option = screen.getAllByRole("option")[0];
-    act(() => {
-      fireEvent.click(option);
-    });
-
-    expect(onManageSkills).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([]);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByTestId("slash-draft")).toBeInTheDocument();
   });
 });

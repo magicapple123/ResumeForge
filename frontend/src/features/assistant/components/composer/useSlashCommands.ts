@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * `/` 命令面板的状态机（台账 #26）：开合、过滤、键盘游标、选中后的写回。
+ * `/` 命令面板的状态机（台账 #26 + 04）：开合、过滤、键盘游标、选中后的写回。
  *
  * 三块职责刻意收在这一个 hook 里：
  * 1. **开合**：由输入框的 value + 光标位置推导（`slashQueryAt`），不是一个独立的
  *    "面板是否打开"布尔——独立布尔会在"用户把 `/` 删了"之后残留成幽灵面板；
- * 2. **选中**：技能插入 token 并启用，命令执行后不留文字；
+ * 2. **选中**：技能插入 token 并启用；内置命令**只**写一条结构化待执行命令
+ *    （`onPickCommand`），绝不在这里执行、也不发请求（04 的两段式：选中入草稿，发送才执行）；
  * 3. **写回**：替换正文后把光标放到新位置（`pendingCaret` + 一次 effect）——
  *    受控 `Input.TextArea` 没法在 onChange 里直接改 selection，必须等新 value 渲染完。
  *
- * 命令的实际动作在这里分流：一部分直接用输入区已有的回调（联网 / 思考 / 权限 / 技能 /
- * 清空），另一部分要动输入区之外的状态（新对话 / 视角），走 `assistantCommandBus` 广播。
+ * 命令的落地（本机动作 / 助手任务的分流）在 `useSlashCommandRunner`，它只由输入区的提交
+ * 入口调用——面板与执行之间因此隔着"用户明确发送"这一步。
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -20,40 +21,30 @@ import type {
 } from "react";
 import { t } from "../../../../i18n";
 import type { AssistantSkill } from "../../../../types";
-import type { ReasoningEffort } from "../../../../types/assistant";
 import type { ConversationSkillItem } from "../../../../api/conversationSkills";
-import type { PendingAttachment } from "../../assistantUtils";
-import { requestAssistantCommand, type AssistantCommandSurface } from "../../assistantCommandBus";
 import {
   buildSlashItems,
-  forgetSlashTokens,
   insertSkillToken,
   nextActiveIndex,
-  nextReasoningEffort,
   rememberSlashToken,
   removeSlashQuery,
   slashQueryAt,
+  type SlashCommandId,
   type SlashItem,
   type SlashQuery,
 } from "./slashCommands";
 
 export interface SlashCommandOptions {
   content: string;
-  /** 命令广播的归属界面（整页 / 投投浮窗）。 */
-  surface: AssistantCommandSurface;
-  webSearch: boolean;
-  reasoningEffort: ReasoningEffort;
   skillCatalog: readonly AssistantSkill[];
   selectedSkills: readonly ConversationSkillItem[];
-  attachments: readonly PendingAttachment[];
+  /** 菜单里这一步**只**记一条待执行命令；执行留给提交入口（04）。 */
+  onPickCommand: (id: SlashCommandId) => void;
+  /** 把剔除 `/关键词` 之后的正文写回草稿（技能插入 token 也走这里）。 */
   onContentChange: (value: string) => void;
-  onWebSearchChange: (value: boolean) => void;
-  onReasoningEffortChange: (value: ReasoningEffort) => void;
   onToggleSkill: (skill: AssistantSkill, enabled: boolean) => void;
-  onManageSkills: () => void;
-  onJobIdsChange: (ids: number[]) => void;
-  onResumeRefsChange: (refs: string[]) => void;
-  onRemoveAttachment: (id: number) => void;
+  /** 这些命令在当前会话里没有可操作对象（没有会话 / 没有压缩摘要），列出来只会误导。 */
+  hiddenCommands?: ReadonlySet<SlashCommandId>;
   /** 原生 `<textarea>`：写回后要在这里设光标。 */
   getNativeTextArea: () => HTMLTextAreaElement | null;
 }
@@ -96,8 +87,13 @@ export function nativeTextAreaFrom(
   return native instanceof HTMLTextAreaElement ? native : null;
 }
 
-/** 菜单候选里的技能按 id 找回完整对象（"清空"要取消勾选）。 */
-function resolveSkill(
+/**
+ * 菜单候选里的技能按 id 找回完整对象。
+ *
+ * `/清空` 要按 id 逐条取消勾选，而会话里存的只有 `ConversationSkillItem`（id/name/描述）；
+ * 技能库里找不到（被删了/还没加载）时用会话里那份数据补一个最小对象，让"取消勾选"仍然能发出去。
+ */
+export function resolveSkill(
   catalog: readonly AssistantSkill[],
   item: ConversationSkillItem,
 ): AssistantSkill {
@@ -118,20 +114,12 @@ function resolveSkill(
 export function useSlashCommands(options: SlashCommandOptions): SlashCommandState {
   const {
     content,
-    surface,
-    webSearch,
-    reasoningEffort,
     skillCatalog,
     selectedSkills,
-    attachments,
+    onPickCommand,
     onContentChange,
-    onWebSearchChange,
-    onReasoningEffortChange,
     onToggleSkill,
-    onManageSkills,
-    onJobIdsChange,
-    onResumeRefsChange,
-    onRemoveAttachment,
+    hiddenCommands,
     getNativeTextArea,
   } = options;
   const listId = useId();
@@ -152,6 +140,7 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
     translate: (key) => t(key),
     skills: skillCatalog,
     selectedSkillIds,
+    hiddenIds: hiddenCommands,
   });
   // 过滤后条数变少时游标可能越界：渲染期夹住，不额外开一个 effect 去纠正。
   const safeIndex = items.length === 0 ? 0 : Math.min(activeIndex, items.length - 1);
@@ -188,69 +177,17 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
     setActiveIndex(0);
   }, []);
 
-  /** 命令的执行分流。开关类命令不留任何文字，用户能看到结果（芯片/开关变了）。 */
-  const runCommand = useCallback(
-    (item: SlashItem & { kind: "command" }) => {
-      switch (item.id) {
-        case "new":
-          requestAssistantCommand("new-conversation", surface);
-          return;
-        case "clear":
-          onContentChange("");
-          attachments.forEach((attachment) => onRemoveAttachment(attachment.id));
-          onJobIdsChange([]);
-          onResumeRefsChange([]);
-          selectedSkills.forEach((skill) =>
-            onToggleSkill(resolveSkill(skillCatalog, skill), false),
-          );
-          forgetSlashTokens();
-          return;
-        case "web":
-          onWebSearchChange(!webSearch);
-          return;
-        case "think":
-          onReasoningEffortChange(nextReasoningEffort(reasoningEffort));
-          return;
-        case "permission":
-          requestAssistantCommand("permission-menu", surface);
-          return;
-        case "persona":
-          requestAssistantCommand("persona-menu", surface);
-          return;
-        case "skills":
-          onManageSkills();
-          return;
-        default:
-          return;
-      }
-    },
-    [
-      attachments,
-      onContentChange,
-      onJobIdsChange,
-      onManageSkills,
-      onReasoningEffortChange,
-      onRemoveAttachment,
-      onResumeRefsChange,
-      onToggleSkill,
-      onWebSearchChange,
-      reasoningEffort,
-      selectedSkills,
-      skillCatalog,
-      surface,
-      webSearch,
-    ],
-  );
-
   const selectItem = useCallback(
     (item: SlashItem) => {
       if (trigger === null) return;
       if (item.kind === "command") {
+        // 04：只把 `/关键词` 从正文里剔掉、把命令记进草稿——不执行、不发请求。
         const next = removeSlashQuery(content, trigger);
         pendingCaretRef.current = next.caret;
         close();
+        onPickCommand(item.id);
+        // 正文里剩下的内容原样保留（用户写在命令前后的正文都还在）。
         if (next.text !== content) onContentChange(next.text);
-        runCommand(item);
         return;
       }
       // 已启用的技能：再选一次就是取消（面板上显示勾号，符合勾选框的心智）。
@@ -262,14 +199,15 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
         onToggleSkill(item.skill, false);
         return;
       }
-      rememberSlashToken(item.label);
       const next = insertSkillToken(content, trigger, item.label);
       pendingCaretRef.current = next.caret;
       close();
+      // 记住插入过的名字：发送前 `stripSlashTokens` 只剔这些（用户手打的 `/usr` 不动）。
+      rememberSlashToken(item.label);
       onContentChange(next.text);
       onToggleSkill(item.skill, true);
     },
-    [close, content, onContentChange, onToggleSkill, runCommand, trigger],
+    [close, content, onContentChange, onPickCommand, onToggleSkill, trigger],
   );
 
   const handleKeyDown = useCallback(
@@ -289,7 +227,7 @@ export function useSlashCommands(options: SlashCommandOptions): SlashCommandStat
           close();
           return false;
         }
-        // 面板打开时 Enter 只选中、绝不发送——这正是"输入 / 就想发出去"这个坑的闸门。
+        // 面板打开时 Enter 只选中（入草稿）、绝不发送——这是两段式的第一段。
         event.preventDefault();
         selectItem(target);
         return true;

@@ -134,6 +134,7 @@ const assistantUi = {
   "assistantUi.reasoning.truncated": "The reasoning was too long, so only the first part is kept.",
   "assistantUi.process.done": "Completed",
   "assistantUi.process.running": "Running",
+  "assistantUi.process.neutral": "Process",
   "assistantUi.process.steps": "{count} steps",
   "assistantUi.process.thinking": "Thinking",
   "assistantUi.process.expandAria": "Expand the execution steps",

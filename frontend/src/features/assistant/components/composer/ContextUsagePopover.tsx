@@ -17,8 +17,7 @@
  */
 
 import { CloseOutlined } from "@ant-design/icons";
-import { App as AntdApp, Button, Modal } from "antd";
-import { useState } from "react";
+import { Button } from "antd";
 import { useNavigate } from "react-router-dom";
 import { t } from "../../../../i18n";
 import type { MessageKey } from "../../../../i18n";
@@ -29,12 +28,10 @@ import {
   formatPercent,
   formatTokenCount,
 } from "../../contextUsageFormat";
-import {
-  compactAssistantConversation,
-  restoreAssistantConversation,
-} from "../../../../api/assistant";
-import type { AssistantCompactionResult, ContextUsage } from "../../../../types";
+import type { ContextUsage } from "../../../../types";
+import CompactionDialogs from "./CompactionDialogs";
 import ContextUsageSettingsSection from "./ContextUsageSettingsSection";
+import { useCompactionFlow } from "./useCompactionFlow";
 
 /** 桶 key → 语言包 key（协议值不翻译，显示名按这张表取）。 */
 const BUCKET_LABEL_KEYS: Record<string, MessageKey> = {
@@ -47,9 +44,6 @@ const BUCKET_LABEL_KEYS: Record<string, MessageKey> = {
 
 /** `partial` 时只有这两桶是估算出来的，其余桶"没参与"，不该按 0 画出来。 */
 const ESTIMATED_KEYS = new Set(["system", "conversation"]);
-
-/** 弹层里可能打开的两个确认框：压缩（先 dry-run）与还原。 */
-type CompactionDialog = "compact" | "restore" | null;
 
 export interface ContextUsagePopoverProps {
   usage: ContextUsage | null;
@@ -74,15 +68,13 @@ export default function ContextUsagePopover({
 }: ContextUsagePopoverProps) {
   useLocale();
   const navigate = useNavigate();
-  const { message } = AntdApp.useApp();
   const windowTokens = usage?.window ?? 0;
   const hasWindow = windowTokens > 0;
   const percentText = formatPercent(hasWindow ? (usage?.percent ?? null) : null);
   const compaction = usage?.compaction ?? null;
-  const [dialog, setDialog] = useState<CompactionDialog>(null);
-  const [preview, setPreview] = useState<AssistantCompactionResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const canAct = conversationId !== null && !busy;
+  // 压缩 / 还原的编排与确认框与 `/压缩` 命令共用同一份实现（04）：预估 → 确认 → 真压。
+  const flow = useCompactionFlow({ conversationId, onContextChanged });
+  const canAct = flow.canAct;
 
   const buckets = usage?.buckets ?? [];
   const visibleBuckets = usage?.partial
@@ -106,58 +98,6 @@ export default function ContextUsagePopover({
       result: round(toolsDetail.result_tokens),
     };
   })();
-
-  const closeDialog = () => {
-    setDialog(null);
-    setPreview(null);
-  };
-
-  /** 第一步：只问预估（不写库、不调模型），拿到数字再让用户决定要不要花这次调用。 */
-  const openCompact = async () => {
-    if (conversationId === null) return;
-    setBusy(true);
-    try {
-      setPreview(await compactAssistantConversation(conversationId, true));
-      setDialog("compact");
-    } catch {
-      message.error(t("contextUsage.compaction.toast.failed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /** 第二步：真跑。成功后让上层重取用量——摘要变了，面板上的数字必须跟着变。 */
-  const confirmCompact = async () => {
-    if (conversationId === null) return;
-    setBusy(true);
-    try {
-      const result = await compactAssistantConversation(conversationId, false);
-      message.success(
-        t("contextUsage.compaction.toast.compacted", { turns: result.turns_covered }),
-      );
-      closeDialog();
-      onContextChanged?.();
-    } catch {
-      message.error(t("contextUsage.compaction.toast.failed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const confirmRestore = async () => {
-    if (conversationId === null) return;
-    setBusy(true);
-    try {
-      await restoreAssistantConversation(conversationId);
-      message.success(t("contextUsage.compaction.toast.restored"));
-      closeDialog();
-      onContextChanged?.();
-    } catch {
-      message.error(t("contextUsage.compaction.toast.failed"));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="assistant-context-usage-panel">
@@ -266,7 +206,7 @@ export default function ContextUsagePopover({
 
       {/* F31：动作与状态并一行（左按钮、右状态），不再各占一行叠出空白。 */}
       <div className="assistant-context-compaction-actions">
-        <Button size="small" disabled={!canAct || undefined} onClick={() => void openCompact()}>
+        <Button size="small" disabled={!canAct || undefined} onClick={flow.requestCompact}>
           {t("contextUsage.compaction.action.now")}
         </Button>
         <span className="assistant-context-compaction-line">
@@ -295,61 +235,11 @@ export default function ContextUsagePopover({
         onWindowSaved={onWindowSaved}
         compaction={compaction}
         canAct={canAct}
-        onRestore={() => setDialog("restore")}
+        onRestore={flow.requestRestore}
       />
 
-      {/* 压缩确认：先摆预估（从多少到多少、覆盖几轮），再让用户决定要不要花这次调用。 */}
-      <Modal
-        open={dialog === "compact"}
-        title={t("contextUsage.compaction.action.compact")}
-        okText={t("contextUsage.compaction.action.compact")}
-        cancelText={t("common.action.cancel")}
-        confirmLoading={busy}
-        mask={{ closable: false }}
-        okButtonProps={{ disabled: !preview || preview.turns_covered === 0 }}
-        onOk={() => void confirmCompact()}
-        onCancel={closeDialog}
-        width={380}
-      >
-        {preview && preview.turns_covered > 0 ? (
-          <>
-            <p className="assistant-context-compaction-line">
-              {t("contextUsage.compaction.preview", {
-                before: formatPercent(preview.percent_before),
-                after: formatPercent(preview.percent_after),
-                turns: preview.turns_covered,
-              })}
-            </p>
-            <p className="assistant-context-compaction-hint">
-              {t("contextUsage.compaction.keepOriginal")}
-            </p>
-            <p className="assistant-context-compaction-hint">
-              {t("contextUsage.compaction.confirmHint")}
-            </p>
-          </>
-        ) : (
-          <p className="assistant-context-compaction-line">
-            {t("contextUsage.compaction.nothing")}
-          </p>
-        )}
-      </Modal>
-
-      {/* 还原确认：动作会清掉摘要（原文不受影响），重压一次又要花钱，所以问一次。 */}
-      <Modal
-        open={dialog === "restore"}
-        title={t("contextUsage.compaction.action.restore")}
-        okText={t("contextUsage.compaction.action.restore")}
-        cancelText={t("common.action.cancel")}
-        confirmLoading={busy}
-        mask={{ closable: false }}
-        onOk={() => void confirmRestore()}
-        onCancel={closeDialog}
-        width={380}
-      >
-        <p className="assistant-context-compaction-line">
-          {t("contextUsage.compaction.restoreBody")}
-        </p>
-      </Modal>
+      {/* 压缩 / 还原的确认框：与 `/压缩` 命令渲染同一份组件（见 `CompactionDialogs`）。 */}
+      <CompactionDialogs flow={flow} />
     </div>
   );
 }
