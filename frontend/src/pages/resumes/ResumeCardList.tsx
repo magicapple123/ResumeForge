@@ -16,6 +16,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { useMemo } from "react";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import { RowContextMenu } from "../../components/common/RowActions";
+import { resumeRowMenuGroups } from "../../features/context-menu/rowMenuGroups";
 import { useRowActionMenu } from "../../components/common/rowActionMenu";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import { t } from "../../i18n";
@@ -204,7 +205,14 @@ export default function ResumeCardList({
                 ...secondaryActionsFor(record, deps),
               ];
               return (
-                <RowContextMenu key={record.id} items={actions} disabled={batch.selecting}>
+                <RowContextMenu
+                  key={record.id}
+                  items={actions}
+                  disabled={batch.selecting}
+                  adaptive
+                  groups={resumeRowMenuGroups()}
+                  menuClassName="rf-resumes-row-menu"
+                >
                   <li className="resume-card">
                     <div className="resume-card-head">
                       {batch.selecting ? (

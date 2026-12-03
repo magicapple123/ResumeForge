@@ -220,7 +220,9 @@ export function TrackQuickEditTrigger({ quick, track, variant, name, children }:
   const field = VARIANT_FIELD[variant];
 
   if (!enabled || !save) {
-    return <span className={VARIANT_CLASS[variant]}>{children}</span>;
+    // 只读复用：这里只是一个 `<span>`，点不开任何东西，所以带 `is-static` 让 CSS 把光标
+    // 退回文本、并去掉"这里能改"的悬停下划线（#08：手形只给真正可点的入口）。
+    return <span className={`${VARIANT_CLASS[variant]} is-static`}>{children}</span>;
   }
 
   const handleSave = async (fields: TrackQuickFields) => {

@@ -23,6 +23,16 @@ const claimCard = {
   /** Accessible name of the overflow menu button. */
   "claimCard.action.moreAria": "More actions for {name}",
 
+  /** Title of the "copy" submenu (its two items fetch the full text by id). */
+  "claimCard.copy.menu": "Copy",
+  /** Copy succeeded; `field` is the field name (source fact / resume wording). */
+  "claimCard.copy.done": "Copied: {field}",
+  /** The clipboard refused the write: tell the user what to do instead. */
+  "claimCard.copy.failed": "Copy failed - select the text and copy it manually",
+  /** Fetching the full record failed or returned nothing: an excerpt is not the full text. */
+  "claimCard.copy.pickupFailed":
+    "Could not load the full entry - open it in the editor and copy there",
+
   /** Placeholder when the source fact or wording is empty. */
   "claimCard.wording.empty": "(Not filled in)",
 

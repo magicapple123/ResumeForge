@@ -15,14 +15,67 @@
   justify-content: space-between;
 }
 
+/*
+ * 顶部统计（#14）：等宽列 + 对齐的数字。
+ *
+ * 原来是 `flex-wrap` + 32px 间距，每项按**标题长度**占宽——「已确认（可进正式简历）」
+ * 占了别项的两倍，右边的数字因此参差不齐，宽屏上还留一整块空白。现在用等宽列：
+ *
+ * - `grid-auto-flow: column` + `grid-auto-columns: 1fr` 按**实际可见项数**等分
+ *   （4 项 4 列、5 项 5 列），不写死 5 列，所以四项时不会留一个空列；
+ * - 每项内部 `space-between` 把数字压到同一行底部，标题换行时同排数字仍然齐平；
+ * - 数字用等宽数字（`tabular-nums`），位数增长时不会左右跳。
+ */
 .claims-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px 24px;
   padding: 12px 16px;
   background: var(--rf-surface, var(--rf-surface));
   border: 1px solid var(--rf-border, var(--rf-border));
   border-radius: 8px;
+}
+
+.claims-summary > .ant-statistic {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* 长标题换行而不是撑宽列宽：等宽列的前提是每列都不被内容顶开。 */
+.claims-summary .ant-statistic-title {
+  margin-bottom: 0;
+  text-align: left;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+/* 数字与后缀（盾牌）同一条基线；左对齐，读数从列首开始。 */
+.claims-summary .ant-statistic-content {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 窄屏先两列、极窄单列：五列压到几百像素时每列只剩一个数字宽。
+   断点只用 `theme/breakpoints.ts` 里的标准值——narrow(1092) 是侧栏展开后统计条
+   开始挤的宽度，phone(767) 对应手机/窄窗；自造数值会被 breakpointGuard 拦下。 */
+@media (max-width: 1092px) {
+  .claims-summary {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .claims-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .claims-filters {

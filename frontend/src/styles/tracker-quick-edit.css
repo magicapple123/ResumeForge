@@ -12,7 +12,29 @@
   color: inherit;
   font: inherit;
   text-align: start;
+  /* 手形：阶段说明与「下一步」是**点一下打开浮层**的按钮，不是输入框。原来写 `text`
+     看起来像能直接打字，点下去却弹出另一层——光标先骗了人一次（#08）。 */
+  cursor: pointer;
+}
+
+/* 只读复用（没有 onQuickFields）时触发器退化成本文件里的纯 `<span>`，带 `is-static`：
+   它点不开任何东西，光标退回文本，不给手形误导。 */
+.track-quick-trigger.is-static {
   cursor: text;
+}
+
+/* 同上，静态日期与静态虚线胶囊也不该出现手形。 */
+.track-quick-chip.is-static {
+  cursor: text;
+}
+
+.track-quick-placeholder.is-static {
+  cursor: default;
+}
+
+/* 静态文本不出现"这里能改"的虚线下划线暗示。 */
+.track-quick-trigger.is-static:hover {
+  text-decoration: none;
 }
 
 /* 悬停/键盘聚焦才提示"这里能改"：虚线在文字下方，不改变行高，也不抢注意力。 */
@@ -117,4 +139,11 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* 浮层里是**真正的输入框**：光标回到文本。手形只属于"点一下打开浮层"的入口，
+   不属于"点进去要打字"的地方——两者在同一张卡里，必须分开写清楚。 */
+.track-quick-edit input,
+.track-quick-edit textarea {
+  cursor: text;
 }

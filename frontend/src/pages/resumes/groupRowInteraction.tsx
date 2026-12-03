@@ -15,6 +15,7 @@
  */
 import type { ReactNode } from "react";
 import { RowActions, RowContextMenu, type RowActionItem } from "../../components/common/RowActions";
+import { resumeRowMenuGroups } from "../../features/context-menu/rowMenuGroups";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
@@ -139,7 +140,12 @@ export function GroupRowMenu({
       {children}
     </StackedGroupMenu>
   ) : (
-    <RowContextMenu items={selecting ? batchActions : singleRowActions(group.latest, menuCtx)}>
+    <RowContextMenu
+      items={selecting ? batchActions : singleRowActions(group.latest, menuCtx)}
+      adaptive
+      groups={resumeRowMenuGroups()}
+      menuClassName="rf-resumes-row-menu"
+    >
       {children}
     </RowContextMenu>
   );

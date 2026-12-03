@@ -25,7 +25,7 @@ const trackerUi = {
   "trackerUi.calendar.weekday.sun": "日",
   "trackerUi.calendar.dayAria": "{date}，{count} 条提醒，查看当天安排",
   "trackerUi.calendar.dayAriaEmpty": "{date}，查看当天安排",
-  "trackerUi.calendar.monthEmpty": "这个月还没有提醒，把面试、测评截止这些时点记下来吧",
+  "trackerUi.calendar.monthEmpty": "本月暂无提醒",
   "trackerUi.calendar.detailTitle": "{date} · {count} 条提醒",
   "trackerUi.calendar.dayEmpty": "这一天没有安排",
 
@@ -47,6 +47,8 @@ const trackerUi = {
   "trackerUi.card.aria.statusMenu": "更改 {name} 的进度状态：{status}",
   "trackerUi.card.action.edit": "编辑",
   "trackerUi.card.action.delete": "删除",
+  /** 右键菜单里的状态子菜单标题（#08）：与状态胶囊是同一组动作，只是换了个入口。 */
+  "trackerUi.card.action.status": "更改状态",
   "trackerUi.card.aria.more": "更多操作 {name}",
   "trackerUi.card.aria.link": "打开 {name} 的关联链接（新窗口）",
   "trackerUi.card.fallbackName": "进度",

@@ -27,8 +27,7 @@ const trackerUi = {
   "trackerUi.calendar.weekday.sun": "Sun",
   "trackerUi.calendar.dayAria": "{date}, {count} reminders, view that day's schedule",
   "trackerUi.calendar.dayAriaEmpty": "{date}, view that day's schedule",
-  "trackerUi.calendar.monthEmpty":
-    "No reminders this month — record interviews and assessment deadlines here",
+  "trackerUi.calendar.monthEmpty": "No reminders this month",
   "trackerUi.calendar.detailTitle": "{date} · {count} reminders",
   "trackerUi.calendar.dayEmpty": "Nothing scheduled for this day",
 
@@ -50,6 +49,8 @@ const trackerUi = {
   "trackerUi.card.aria.statusMenu": "Change the status of {name} ({status})",
   "trackerUi.card.action.edit": "Edit",
   "trackerUi.card.action.delete": "Delete",
+  /** Status submenu title in the row context menu (#08): same actions as the status pill. */
+  "trackerUi.card.action.status": "Change status",
   "trackerUi.card.aria.more": "More actions for {name}",
   "trackerUi.card.aria.link": "Open the link for {name} (new window)",
   "trackerUi.card.fallbackName": "this entry",

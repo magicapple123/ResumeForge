@@ -52,6 +52,9 @@ const jobTable = {
   "jobTable.note.imageCount": "{count} images",
   "jobTable.note.imageHint": "The note has {count} images - open the details to view them",
   "jobTable.pagination.total": "{total} jobs in total",
+  // One level of submenu used only when the row menu cannot fit a short window.
+  "jobTable.menuGroup.resume": "Resume actions",
+  "jobTable.menuGroup.edit": "Edit details",
 } as const;
 
 export default jobTable;

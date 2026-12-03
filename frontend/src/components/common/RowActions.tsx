@@ -12,11 +12,18 @@
 import { MoreOutlined } from "@ant-design/icons";
 import { Button, Dropdown, Space, Tooltip } from "antd";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
-import { cloneElement, isValidElement, useEffect, useEffectEvent } from "react";
+import { cloneElement, isValidElement, useEffect, useEffectEvent, useState } from "react";
 import { useRowActionMenu, type RowActionItem, type RowMenuItem } from "./rowActionMenu";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { useDropdownContextMenu } from "../../features/context-menu/useDropdownContextMenu";
+import {
+  applyRowMenuGroups,
+  chooseRowMenuLayout,
+  type RowMenuGroupSpec,
+  type RowMenuLayout,
+} from "../../features/context-menu/rowMenuLayout";
+import "../../features/context-menu/rowMenuFit.css";
 
 // 类型从工具模块转发出去：调用方只认 `RowActions` 这一个入口，不必知道菜单项
 // 与 hook 被拆到了另一个文件。
@@ -83,6 +90,38 @@ interface RowContextMenuProps {
   menuClassName?: string;
   /** 菜单开合回调：宿主用它抑制悬停信息卡等同屏浮层（#14）。 */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * 矮视口自适应（岗位广场 / 简历中心，2026-12-03）：按视口可用高度在
+   * 「常规行高 → 紧凑行高 → 语义子菜单」里挑一级，菜单一次看全、不出内部滚动条。
+   *
+   * 默认关：别的列表（知识、素材、收藏…）动作集短，保持 antd 默认外观，
+   * 不在本轮范围里换皮（见实施计划 07「只调整需要改变的菜单」）。
+   */
+  adaptive?: boolean;
+  /** 语义子菜单分组（仅 `adaptive` 且紧凑行高仍放不下时生效）。 */
+  groups?: readonly RowMenuGroupSpec[];
+}
+
+/** 视口高度：只在窗口尺寸变化时更新，避免每帧读 `innerHeight` 引起重排。 */
+function useViewportHeight(): number {
+  const [height, setHeight] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const onResize = () => setHeight(window.innerHeight);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return height;
+}
+
+/** 拼 `classNames.root`：共用类 + 调用方类 + 自适应修饰类，空串一律不拼。 */
+function contextMenuRootClass(
+  menuClassName: string | undefined,
+  layout: RowMenuLayout | null,
+): string {
+  const classes = ["rf-row-context-menu"];
+  if (menuClassName) classes.push(menuClassName);
+  if (layout) classes.push("rf-row-menu-fit", `rf-row-menu-fit--${layout}`);
+  return classes.join(" ");
 }
 
 /** 宿主元素（`<tr>` / `<li>` / `<div>`…）自带的键盘槽位：能直接挂 `tabIndex`，不用包一层。 */
@@ -111,9 +150,20 @@ export function RowContextMenu({
   disabled = false,
   menuClassName,
   onOpenChange,
+  adaptive = false,
+  groups,
 }: RowContextMenuProps) {
   const buildMenu = useRowActionMenu();
   const menu = useDropdownContextMenu();
+  /**
+   * 高度决策必须在提前 return 之前算（Hook 顺序）：`items` 每次渲染都是新数组，
+   * 但这里只依赖它的**行数**做估算，重算成本是一遍数组遍历，比缓存更不容易写错。
+   */
+  const viewportHeight = useViewportHeight();
+  const layout: RowMenuLayout | null = adaptive ? chooseRowMenuLayout(items, viewportHeight) : null;
+  // 只有"紧凑行高也放不下"这一级才动结构：把长清单收进一层语义子菜单。
+  const menuSource =
+    layout === "grouped" && groups && groups.length > 0 ? applyRowMenuGroups(items, groups) : items;
   const open = menu.open && !disabled && items.length > 0;
   const notifyOpenChange = useEffectEvent((next: boolean) => onOpenChange?.(next));
   useEffect(() => {
@@ -144,10 +194,8 @@ export function RowContextMenu({
   return (
     <Dropdown
       {...menu.dropdownProps}
-      classNames={{
-        root: menuClassName ? `rf-row-context-menu ${menuClassName}` : "rf-row-context-menu",
-      }}
-      menu={{ items: buildMenu(items), onClick: menu.close }}
+      classNames={{ root: contextMenuRootClass(menuClassName, layout) }}
+      menu={{ items: buildMenu(menuSource), onClick: menu.close }}
       placement="bottomLeft"
     >
       {trigger}

@@ -30,6 +30,9 @@ const resumes = {
   "resumes.list.unfavorite": "取消收藏",
   /** 删除二次确认的标题；两个按钮的文案在 `resumes.remove.confirm.*`。 */
   "resumes.list.deleteTitle": "删除这份简历？",
+  // 行右键菜单在矮窗口里收起的一层语义子菜单（正常窗口不显示）。
+  "resumes.list.menuGroup.resume": "简历操作",
+  "resumes.list.menuGroup.edit": "编辑信息",
   /** 二次确认的正文：后果 + 可逆性（§4.4 三段式的第三段）。 */
   "resumes.list.deleteBody": "这份简历会移入回收站，之后可以在「回收站」里恢复。",
 

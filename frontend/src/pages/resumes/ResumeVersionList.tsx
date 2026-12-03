@@ -29,6 +29,7 @@
 import { Button, Checkbox, Tag, Typography } from "antd";
 import type { CSSProperties } from "react";
 import { RowActions, RowContextMenu } from "../../components/common/RowActions";
+import { resumeRowMenuGroups } from "../../features/context-menu/rowMenuGroups";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import type { ToastApi } from "../../hooks/useToast";
 import { t } from "../../i18n";
@@ -103,6 +104,9 @@ export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, 
             key={record.id}
             items={versionRowActions(record, menuCtx)}
             disabled={selecting}
+            adaptive
+            groups={resumeRowMenuGroups()}
+            menuClassName="rf-resumes-row-menu"
           >
             <div className="resume-version-row" role="listitem" style={rowStyle}>
               {/* 父表勾选列的占位（只在多选态出现）：让后面四格与父表同名四列对齐。 */}

@@ -17,6 +17,7 @@ import JobResumeGraphModal from "./graph/JobResumeGraphModal";
 import { JOB_STATUS_META, type JobList, type Page } from "../../types";
 import { formatDateTime } from "../../utils/format";
 import { RowActions, RowContextMenu, type RowActionItem } from "../../components/common/RowActions";
+import { jobRowMenuGroups } from "../context-menu/rowMenuGroups";
 import { useToast } from "../../hooks/useToast";
 import SkillTags from "./SkillTags";
 import { JOB_SOURCE_LABEL_KEYS, jobSourceKind } from "../../utils/jobSource";
@@ -369,7 +370,12 @@ export default function JobTable({
               const job = (jobs?.items ?? []).find((item) => String(item.id) === rowKey);
               if (batchAction !== null || !job) return <tr {...props} />;
               return (
-                <RowContextMenu items={contextActions(job)}>
+                <RowContextMenu
+                  items={contextActions(job)}
+                  adaptive
+                  groups={jobRowMenuGroups()}
+                  menuClassName="rf-jobs-row-menu"
+                >
                   <tr {...props} />
                 </RowContextMenu>
               );

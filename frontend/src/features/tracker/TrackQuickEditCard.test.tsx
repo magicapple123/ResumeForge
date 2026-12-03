@@ -303,6 +303,47 @@ describe("TrackCard 的快速编辑入口", () => {
   });
 });
 
+/**
+ * 入口形态与光标契约（#08）：可点的入口必须是 `<button>`，只读复用的纯文本是带
+ * `is-static` 的 `<span>`。手形只给前者——CSS 侧由 `styles/tracker-quick-edit.test.ts` 钉住，
+ * 这里只保证"哪个分支渲染成哪种元素"没被换掉。
+ */
+describe("TrackCard 的快速编辑入口形态", () => {
+  it("可编辑的文本是按钮（`track-quick-trigger`，不带 `is-static`）", () => {
+    render(<Harness initial={row({ stage_note: STAGE_NOTE })} />);
+
+    const trigger = screen.getByRole("button", {
+      name: t("trackerUi.quick.aria.editStage", { text: STAGE_NOTE }),
+    });
+    expect(trigger.className).toContain("track-quick-trigger");
+    expect(trigger.className).not.toContain("is-static");
+  });
+
+  it("没有 onQuickFields（只读复用）时退化成纯文本，并带 `is-static`", () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={["/tracker"]}>
+        <AntdApp>
+          <TrackCard
+            track={row({ stage_note: STAGE_NOTE, next_action: NEXT_ACTION })}
+            onEdit={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </AntdApp>
+      </MemoryRouter>,
+    );
+
+    // 只读时这两处不再是按钮：点不开浮层，也不该出现在 tab 序列里。
+    expect(
+      screen.queryByRole("button", {
+        name: t("trackerUi.quick.aria.editStage", { text: STAGE_NOTE }),
+      }),
+    ).toBeNull();
+    const staticNodes = container.querySelectorAll(".track-quick-trigger.is-static");
+    expect(staticNodes).toHaveLength(2);
+    expect(staticNodes[0].tagName).toBe("SPAN");
+  });
+});
+
 describe("useTrackQuickEdit 的连点防护", () => {
   it("同一行两次 save 只发一次 PATCH，第二次直接挡回", async () => {
     patchMock.mockReset();
