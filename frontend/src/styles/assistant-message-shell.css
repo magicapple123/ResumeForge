@@ -28,6 +28,21 @@
   margin-bottom: 16px;
 }
 
+/*
+ * #10 右键命中区：`surface` 是右键菜单的触发元素，只包可见内容（不含页脚）。
+ * 助手消息收窄到正文宽度——短回复右侧的留白、页脚空白与消息间距因此都在触发元素
+ * 之外，右键不会弹菜单；正文本身仍是整宽排版，长回答的换行与原来一致。
+ * 用户消息的 `surface` 直接包着气泡，宽度由气泡的 `fit-content` 决定。
+ */
+.assistant-message-surface {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.assistant-message--assistant .assistant-message-surface {
+  width: fit-content;
+}
+
 .assistant-message--user .assistant-message-body {
   width: fit-content;
   max-width: min(86%, 720px);
