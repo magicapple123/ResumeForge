@@ -42,6 +42,7 @@ const jobForm = {
   "jobForm.placeholder.note":
     "Application progress, referral contacts, interview schedule, and so on",
   "jobForm.images.tooLarge": "A single image cannot exceed 2 MB",
+  "jobForm.images.type": "Only JPG, PNG and WebP images are supported",
   "jobForm.images.limit": "A note can hold at most {count} images",
   "jobForm.images.readFailed": "Could not read the image — try again",
   "jobForm.parse.needMaterial": "Paste the job posting, or add a screenshot or document first",

@@ -112,9 +112,7 @@ export default function JobFormFields({ fillingField = null }: Props) {
       >
         <Input.TextArea rows={4} placeholder={t("jobForm.placeholder.additionalInfo")} />
       </Form.Item>
-      <Form.Item name="note" label={t("jobForm.field.note")}>
-        <HintedTextArea rows={3} maxLength={2000} placeholder={t("jobForm.placeholder.note")} />
-      </Form.Item>
+      {/* 「备注（选填）」不在这里：文字与图片备注在 `JobNoteField` 里合并成同一个区块（#16）。 */}
     </>
   );
 }
