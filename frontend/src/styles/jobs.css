@@ -250,6 +250,7 @@
 
 .jobs-import-hint {
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 /* 识别警告逐条一行（I-34）：原先 join("；") 会把自带句号的几条拼成「。；」。 */
@@ -287,7 +288,10 @@
   color: var(--rf-text-secondary);
 }
 
-/* 空态改成居中的整块，高度与只有表头时的预览区接近，避免"抓取前后页面跳一下"。 */
+/* 空态改成居中的整块，高度与只有表头时的预览区接近，避免"抓取前后页面跳一下"。
+   宽度三件套是 #17D 的横滚修复：`box-sizing` 让 16px 内边距算进 100%，
+   `min-width: 0` 让它在 flex 父级里能缩，`overflow-wrap` 让提示长句自己换行
+   ——此前长提示会把空态撑出弹窗正文，出现正文横向滚动条。 */
 .jobs-import-empty {
   display: flex;
   align-items: center;
@@ -298,6 +302,14 @@
   border: 1px dashed var(--rf-border);
   border-radius: 8px;
   text-align: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.jobs-import-empty .ant-empty-description {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* 深链定位条（#38）：目标岗位被当前筛选排除时显示，紧贴表格上方。 */
@@ -310,4 +322,44 @@
 .jobs-table .job-row-highlight > td {
   background: color-mix(in srgb, var(--rf-brand) 10%, transparent) !important;
   transition: background 240ms ease-out;
+}
+
+/* ===== 岗位表单「备注」合并区（#16）=====
+   文字与图片进同一个区域：文本框在上，添加按钮与用法说明在下一行，缩略图更下。
+   粘贴监听就挂在这块容器上，所以它要自己成组，不靠相邻选择器猜结构。 */
+.job-note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.job-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.job-note-hint,
+.job-note-reading {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* 读图进行中也要看得出"在做事"，否则用户会以为粘贴没反应 */
+.job-note-reading {
+  color: var(--rf-info);
+}
+
+.job-note-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 原生文件输入只是「点按钮 → 选文件」的载体，不占布局 */
+.job-note-file-input {
+  display: none;
 }

@@ -47,7 +47,7 @@ it("uses the column width sum including selection and fixes the 190px title at t
     />,
   );
   const table = container.querySelector<HTMLTableElement>(".ant-table-body table");
-  expect(table?.style.width).toBe("1452px");
+  expect(table?.style.width).toBe("1504px");
   const columns = table?.querySelectorAll<HTMLTableColElement>("col");
   expect(columns?.[0].style.width).toBe("32px");
   expect(columns?.[1].style.width).toBe("190px");
@@ -81,4 +81,37 @@ it("shows compact empty states until clicked and preserves edit/select/remove ac
   expect(select).toHaveBeenCalledWith([]);
   fireEvent.click(screen.getByRole("button", { name: t("jobsImport.action.remove") }));
   expect(remove).toHaveBeenCalledWith(1);
+});
+
+it("视觉重抓要先经确认：说明截图发给模型，确认才回调行 key", async () => {
+  const recapture = vi.fn();
+  render(
+    <ImportFromUrlPreviewTable
+      rows={[row]}
+      selectedKeys={[1]}
+      onSelectedChange={vi.fn()}
+      onEdit={vi.fn()}
+      onRemove={vi.fn()}
+      onVisualRecapture={recapture}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: t("jobsImport.visual.action") }));
+  // 说明文字出现在确认层里，且此时还没有回调。
+  expect(await screen.findByText(t("jobsImport.visual.confirm"))).toBeInTheDocument();
+  expect(recapture).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: t("jobsImport.visual.send") }));
+  expect(recapture).toHaveBeenCalledWith(1);
+});
+
+it("没有传入重抓回调时不渲染视觉按钮（其它复用场景保持原样）", () => {
+  render(
+    <ImportFromUrlPreviewTable
+      rows={[row]}
+      selectedKeys={[1]}
+      onSelectedChange={vi.fn()}
+      onEdit={vi.fn()}
+      onRemove={vi.fn()}
+    />,
+  );
+  expect(screen.queryByRole("button", { name: t("jobsImport.visual.action") })).toBeNull();
 });
