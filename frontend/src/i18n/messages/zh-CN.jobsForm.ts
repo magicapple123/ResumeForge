@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 岗位表单里的两个展示区块：备注图片（`NoteImagesField`）与识别区块
+ * 岗位表单里的两个展示区块：备注（`JobNoteField`，文字与图片合并成一块）与识别区块
  * （`RecognitionSourceSection`）的标签、占位符、提示与无障碍名。
  */
 const jobsForm = {
-  /** 备注图片表单域的标签（`{count}` 与后端上限一致）。 */
-  "jobsForm.noteImages.label": "备注图片（选填，最多 {count} 张）",
-  /** 添加图片按钮。 */
+  /** 添加备注图片按钮（也是隐藏文件输入的 aria-label）。 */
   "jobsForm.noteImages.add": "添加图片",
-  /** 图片用途与体积说明。 */
-  "jobsForm.noteImages.hint": "招聘截图、内推码等，每张不超过 2 MB",
   /** 缩略图的替代文本。 */
   "jobsForm.noteImages.imageAlt": "备注图片 {index}",
   /** 移除某张图片的无障碍名。 */
   "jobsForm.noteImages.remove": "移除备注图片 {index}",
+  /** 备注区的用法说明：文字、选图、贴图共用这一句（{count} 与后端上限一致）。 */
+  "jobsForm.note.hint": "可写文字，也能选图或按 Ctrl+V 贴截图；最多 {count} 张，每张不超过 2 MB",
+  /** 读盘中的状态（异步读图前已占名额）。 */
+  "jobsForm.note.reading": "正在读取 {count} 张图片",
   /** 招聘原文表单域的标签（视觉标签与无障碍名共用）。 */
   "jobsForm.recognition.label": "完整招聘信息",
   /** 招聘原文的占位符：文本、截图、文档三种录入方式写在同一句里。 */
