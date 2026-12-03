@@ -50,6 +50,9 @@ const jobTable = {
   "jobTable.note.imageCount": "{count} 张图",
   "jobTable.note.imageHint": "备注里有 {count} 张图片，打开详情查看",
   "jobTable.pagination.total": "共 {total} 个岗位",
+  // 行右键菜单在矮窗口里收起的一层语义子菜单（正常窗口不显示）。
+  "jobTable.menuGroup.resume": "简历操作",
+  "jobTable.menuGroup.edit": "编辑信息",
 } as const;
 
 export default jobTable;

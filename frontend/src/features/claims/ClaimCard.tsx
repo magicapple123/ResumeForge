@@ -20,7 +20,9 @@ import {
   claimStatusLabelKey,
 } from "../../i18n/enum/claims";
 import { useRowActionMenu } from "../../components/common/rowActionMenu";
+import { useToast } from "../../hooks/useToast";
 import { claimResponsibilityColor, claimStatusColor } from "./claimPresentation";
+import { claimCopyMenu } from "./claimRowMenu";
 
 interface Props {
   /** 全量条目（详情/旧列表）或分页摘要行（GET /api/claims/page，只有 ≤200 字摘要）。 */
@@ -68,6 +70,8 @@ export default function ClaimCard({
 }: Props) {
   useLocale();
   const buildMenu = useRowActionMenu();
+  // 「⋯」里的「复制」与右键菜单是同一份字段表：提示走统一的 Toast 出口。
+  const toast = useToast();
   // 「标记已确认」点击后确认流程就开始了，提示不该继续挂在按钮上（受控开关）。
   const [confirmTipOpen, setConfirmTipOpen] = useState(false);
   // 摘要行（分页列表）只有 excerpt 字段；全量条目用原文/表述全文。
@@ -161,6 +165,8 @@ export default function ClaimCard({
                       icon: <EditOutlined />,
                       onClick: onEdit,
                     },
+                    // 复制按 id 取全文（列表行只有 ≤200 字摘要），与右键菜单同一入口。
+                    claimCopyMenu(claim, toast),
                     {
                       key: "delete",
                       label: t("claimCard.action.delete"),

@@ -27,6 +27,9 @@ const resumes = {
   "resumes.list.favorite": "Add to favorites",
   "resumes.list.unfavorite": "Remove from favorites",
   "resumes.list.deleteTitle": "Delete this Resume?",
+  // One level of submenu used only when the row menu cannot fit a short window.
+  "resumes.list.menuGroup.resume": "Resume actions",
+  "resumes.list.menuGroup.edit": "Edit details",
   "resumes.list.deleteBody": "This Resume will move to the Trash, where you can restore it.",
 
   "resumes.list.favoriteAdd": "Favorite this Resume",

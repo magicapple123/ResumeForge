@@ -12,6 +12,7 @@
 import { memo } from "react";
 import type { HTMLAttributes } from "react";
 import { RowContextMenu, type RowActionItem } from "../../components/common/RowActions";
+import { resumeRowMenuGroups } from "../../features/context-menu/rowMenuGroups";
 import { useToast } from "../../hooks/useToast";
 import { useLocale } from "../../i18n/i18nContext";
 import type { ResumeBrief } from "../../types";
@@ -55,6 +56,9 @@ const ContextMenuRow = memo(function ContextMenuRow({
               enterSelecting: () => enterSelecting(record.id),
             })
       }
+      adaptive
+      groups={resumeRowMenuGroups()}
+      menuClassName="rf-resumes-row-menu"
     >
       <tr {...rest} />
     </RowContextMenu>

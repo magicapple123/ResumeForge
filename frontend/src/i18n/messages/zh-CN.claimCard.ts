@@ -22,6 +22,15 @@ const claimCard = {
   /** 三点菜单按钮的无障碍名。 */
   "claimCard.action.moreAria": "更多操作 {name}",
 
+  /** 「复制」子菜单的标题（原始事实 / 简历表述两项在下面按 id 取全文写入剪贴板）。 */
+  "claimCard.copy.menu": "复制",
+  /** 复制成功的提示；`field` 是字段名（原始事实 / 简历表述）。 */
+  "claimCard.copy.done": "已复制{field}",
+  /** 剪贴板被拒时的提示：要说清下一步（手动选中后按快捷键）。 */
+  "claimCard.copy.failed": "复制失败，请手动选中这段文字再复制",
+  /** 按 id 取全文失败或取回空内容时的提示：摘要不能当全文用。 */
+  "claimCard.copy.pickupFailed": "没取到这条的完整内容，请打开编辑后再复制",
+
   /** 原文或表述为空时的占位。 */
   "claimCard.wording.empty": "（未填写）",
 

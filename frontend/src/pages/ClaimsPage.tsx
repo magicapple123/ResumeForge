@@ -7,7 +7,6 @@
  * 直接取 `/api/claims/baseline`，所以界面显示的就是生成简历时真正会用到的东西。
  */
 import {
-  CheckSquareOutlined,
   FileAddOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
@@ -29,12 +28,15 @@ import {
 import ClaimCard from "../features/claims/ClaimCard";
 import ClaimDraftModal from "../features/claims/ClaimDraftModal";
 import ClaimFormModal from "../features/claims/ClaimFormModal";
+import { claimMenuItems } from "../features/claims/claimRowMenu";
+import { CONFIRMED_STATUS } from "../features/claims/claimPresentation";
 import { RowContextMenu } from "../components/common/RowActions";
 import { formatErrorGuidance } from "../api/errorGuidance";
 import BatchActionBar from "../components/common/BatchActionBar";
 import BatchDeleteButton from "../components/common/BatchDeleteButton";
 import { useApi } from "../hooks/useApi";
 import { useBatchSelection } from "../hooks/useBatchSelection";
+import { useToast } from "../hooks/useToast";
 import { useDeleteUndo } from "../features/trash/useDeleteUndo";
 import type { Claim, ClaimSummary } from "../types";
 import { CLAIM_CATEGORIES, VERIFICATION_STATUSES, claimPayload } from "../types";
@@ -51,6 +53,8 @@ export default function ClaimsPage() {
   // 本页用模块级 t()：必须订阅语言变化，否则切语言后整页文案不重渲染。
   useLocale();
   const { message } = App.useApp();
+  // 复制提示与删除撤销走同一个 Toast 出口（与卡片「⋯」里的复制完全一致）。
+  const toast = useToast();
   const navigate = useNavigate();
   // 批量选择：勾选若干条后一次删除（软删，全部进回收站）。
   const batch = useBatchSelection<number>();
@@ -204,11 +208,12 @@ export default function ClaimsPage() {
           styles={{ content: { color: "var(--rf-warning-text)" } }}
         />
         {/* 生成时真正可用的是「已确认且已关联资料」的那 K 条；M（全量已确认）单独
-            在下方的两段读数里说明，不能把 M 当成"生成时可用"（问题清单 §20 D5）。 */}
+            在下方的两段读数里说明，不能把 M 当成"生成时可用"（问题清单 §20 D5）。
+            盾牌做成 suffix：它修饰的是这个数字，放在数字右侧、紧贴读数（#14）。 */}
         <Statistic
           title={t("claimsPage.stat.baseline")}
           value={baseline.data?.linked_confirmed_count ?? 0}
-          prefix={<SafetyCertificateOutlined />}
+          suffix={<SafetyCertificateOutlined />}
         />
         {(baseline.data?.blocked_wording.length ?? 0) > 0 && (
           <Statistic
@@ -295,21 +300,27 @@ export default function ClaimsPage() {
 
       <div className="claims-list">
         {items.map((claim) => (
-          // 右键菜单挂在 DOM 元素上（ClaimCard 不透传 ref/事件，直接包它会失效）。
+          // 右键菜单挂在卡片自己的盒子上（ClaimCard 不透传 ref/事件，直接包它会失效）。
+          // `adaptive` 让它按视口高度挑行高：台账的 5~6 项在正常窗口一次看全、无内部滚动。
           <RowContextMenu
             key={claim.id}
             items={
               batch.selecting
                 ? []
-                : [
-                    {
-                      key: "batch_select",
-                      label: t("common.action.batchSelect"),
-                      icon: <CheckSquareOutlined />,
-                      onClick: batch.enterSelecting,
-                    },
-                  ]
+                : claimMenuItems(claim, {
+                    notify: toast,
+                    onEdit: () => void openEdit(claim),
+                    // 已确认的条目没有"确认"这一步：与卡片上那颗按钮同一判据。
+                    onConfirm:
+                      claim.verification_status === CONFIRMED_STATUS
+                        ? undefined
+                        : () => void confirm(claim),
+                    onDelete: () => void remove(claim),
+                    onBatchSelect: batch.enterSelecting,
+                  })
             }
+            adaptive
+            menuClassName="rf-claims-row-menu"
           >
             <div>
               <ClaimCard

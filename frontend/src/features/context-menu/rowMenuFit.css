@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * 岗位广场 / 简历中心的行右键菜单（2026-12-03）。
+ *
+ * 这两页的动作集比助手侧栏长（岗位 11 项、简历 9~10 项），原来沿用共用的
+ * `max-height: 340px` 限高，菜单下方被切掉一条，只能滚着看。这里把限高换成
+ * **视口相对**的上限：正常窗口一次看全，不给内部滚动条；窗口真的很矮时先由
+ * `RowContextMenu` 切紧凑行高、再不行才收进一层语义子菜单。
+ *
+ * 生效范围由组件传入的 `.rf-row-menu-fit` 决定——它不是全局默认，只有显式打开
+ * `adaptive` 的页面（岗位广场、简历中心）才挂上这个类，助手侧栏与其它列表不受影响。
+ *
+ * 每条规则都带上 `.rf-row-context-menu`（同一个根元素上的类）把优先级抬一档：
+ * antd 的 dropdown 样式是运行时注入的，同优先级谁后到谁赢，靠顺序赌不起。
+ */
+
+/* 视口相对上限：估算失准时（超长译文折行等）才轮到它兜底，正常窗口取不到这么高。 */
+.rf-row-context-menu.rf-row-menu-fit .ant-dropdown-menu {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+/* 紧凑密度：只压内边距与行高（32 → 26），字号仍是 antd 默认，读起来不缩水。 */
+.rf-row-context-menu.rf-row-menu-fit--compact .ant-dropdown-menu,
+.rf-row-context-menu.rf-row-menu-fit--grouped .ant-dropdown-menu {
+  padding-block: 4px;
+}
+
+.rf-row-context-menu.rf-row-menu-fit--compact .ant-dropdown-menu .ant-dropdown-menu-item,
+.rf-row-context-menu.rf-row-menu-fit--compact .ant-dropdown-menu .ant-dropdown-menu-submenu-title,
+.rf-row-context-menu.rf-row-menu-fit--grouped .ant-dropdown-menu .ant-dropdown-menu-item,
+.rf-row-context-menu.rf-row-menu-fit--grouped .ant-dropdown-menu .ant-dropdown-menu-submenu-title {
+  min-height: 26px;
+  padding-block: 2px;
+  line-height: 20px;
+}
+
+.rf-row-context-menu.rf-row-menu-fit--compact .ant-dropdown-menu .ant-dropdown-menu-item-divider,
+.rf-row-context-menu.rf-row-menu-fit--grouped .ant-dropdown-menu .ant-dropdown-menu-item-divider {
+  margin-block: 2px;
+}
+
+/*
+ * 子菜单弹层是独立的 popup 容器（不在 `.rf-row-menu-fit` 里），高度不受上面这些规则影响；
+ * 它最多装 5 项、位置由 antd 自动上下翻转，因此不必再压行高——留常规行高更好点。
+ */
