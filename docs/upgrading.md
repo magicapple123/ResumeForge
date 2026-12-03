@@ -132,6 +132,8 @@ pnpm install --frozen-lockfile
 
 一键启动器默认使用后端端口 8005，页面地址就是它（发布包自带 `frontend/dist`，由后端同源提供，运行期不需要 Node）；只有显式以 dev 模式启动（`--frontend-mode dev`，Windows 为 `-FrontendMode dev`）时才需要前端端口 5173。若端口冲突，Windows 用 `-BackendPort`（`start.cmd -BackendPort 8010`，参数用空格分隔），macOS 用 `--backend-port`（`bash scripts/macos/start.sh --backend-port 8010`），Linux 用 `bash start.sh --backend-port 8010`。手动启动示例中的后端端口 8000 是开发默认值，与一键启动器互不冲突。
 
+**Windows 启动器发现静态产物版本落后时会先自动重建。** 决定「后端同源提供页面」之前，它读 `frontend/package.json`、`backend/app/config.py` 与 `frontend/dist/version.json`：三者版本一致就直接用现有产物、不重复构建；`version.json` 缺失、损坏或版本落后时先跑一次 `pnpm run build`（只在 `node_modules` 缺失时才先 `pnpm install --frozen-lockfile`），构建成功且新标记与源码版本一致才继续启动。**这一步会临时需要 Node.js**，虽然发布包平时运行期不需要它。两个源码版本不相等、或构建失败时会明确报错并停下，不会用旧产物继续启动——那会让页头一直显示过期版本。macOS / Linux 启动器目前仍只看 `frontend/dist` 是否存在，不会自动重建；版本不一致时请手动在 `frontend` 目录执行 `pnpm run build`。
+
 启动器会在 `frontend/` 目录执行 `pnpm install --frozen-lockfile`，因此从资源管理器双击启动时不会因为当前工作目录不同而误报找不到锁文件。**没有**"锁文件缺失就退回普通 install"的兜底：缺少 `pnpm-lock.yaml` 时它会直接失败（那个兜底会重新生成 `package-lock.json`，让两套锁文件互相矛盾）。pnpm 不是 Node 的随附组件，所以启动器优先用 Node 自带的 `corepack pnpm`——它按 `package.json` 的 `packageManager` 取到 12.21.0 并缓存，**首次调用需要联网**；只有找不到 corepack 时才用 PATH 上的 pnpm。
 
 首次创建环境时，启动器会探测现有 **Python 3.11 – 3.13** 和 Node.js 20.19.0+/npm，满足要求时直接复用（装了好几个受支持版本时优先用 3.12）。缺少 Python 时优先通过 Windows `winget` 进行用户级静默安装，再回退到固定版本且校验 SHA-256 的 Python 官方 x64 安装器；缺少 Node.js/npm 时同样先使用 `winget`，再回退到校验过的 Node.js 官方 x64/ARM64 便携 ZIP（先试国内镜像，再回官方源，**两者都做 SHA-256 校验**），并解压到 `runtime/tools/`。自动准备需要网络，不会触碰数据库或 `.env`；如果 winget、网络、系统架构或权限不满足条件，启动器会停止并给出手动安装指引。升级代码时 `runtime/` 不受正常 `git pull` 影响；即使便携 Node 目录被手动删除，下次启动也只会重新准备运行时，不影响业务数据。

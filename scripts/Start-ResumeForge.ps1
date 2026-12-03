@@ -84,6 +84,7 @@ $NodeToolsDirectory = Join-Path $RuntimeDirectory "tools"
 . (Join-Path $PSScriptRoot "ResumeForge.Python.ps1")
 . (Join-Path $PSScriptRoot "ResumeForge.Node.ps1")
 . (Join-Path $PSScriptRoot "ResumeForge.Process.ps1")
+. (Join-Path $PSScriptRoot "ResumeForge.FrontendBuild.ps1")
 
 # Catch at the top level so a failure reads as one clean paragraph instead of a
 # PowerShell error record (which prints the script path, a character offset and
@@ -99,6 +100,13 @@ try {
         }
     }
     $UseStaticFrontend = Resolve-FrontendMode -Mode $FrontendMode -FrontendDirectory $FrontendDirectory
+    if ($UseStaticFrontend) {
+        # 决定走后端同源静态之后、启动服务之前，先把产物与源码的版本对齐：
+        # dist 落后（本机实测 2.4.0 vs 源码 2.4.1）时页面会一直显示旧版本，而后端
+        # 的配对检查只记 ERROR。用户已决定自动重建；构建失败就报错退出，不静默
+        # 展示旧版本。版本匹配时不重复构建。
+        Sync-StaticFrontendBuild -FrontendDirectory $FrontendDirectory -BackendDirectory $BackendDirectory
+    }
     Start-ResumeForge
 }
 catch {

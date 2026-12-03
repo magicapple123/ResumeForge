@@ -756,6 +756,155 @@ while ($true) {
         -Condition ($null -ne $envModeError -and $envModeError -match "auto / dev / production") `
         -Message "FRONTEND_MODE 取值无效必须报错而不是静默忽略。"
 
+    # --- 静态产物版本守卫（任务 9：旧 dist 自动重建）---
+    #
+    # start.cmd 默认 auto，只要 dist\index.html 在就让后端同源提供页面、从不重建。
+    # 本机实测：源码 2.4.1、dist 仍是 2.4.0，于是页头长期显示旧版本，而后端的配对
+    # 检查只记 ERROR。用户已决定"发现旧版就自动重建，构建成功且版本匹配才继续"。
+    # 这组用例钉住四种标记形态（匹配 / 过期 / 缺失 / 损坏）与两条构建分支
+    # （构建失败、构建成功但标记仍不对），构建 runner 全部注入，不真的装依赖。
+    $versionFrontend = Join-Path $RuntimeDirectory "version-frontend"
+    $versionBackend = Join-Path $RuntimeDirectory "version-backend"
+    New-Item -ItemType Directory -Path (Join-Path $versionFrontend "dist") -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $versionBackend "app") -Force | Out-Null
+    $versionConfigPath = Join-Path $versionBackend "app\config.py"
+    $versionPackagePath = Join-Path $versionFrontend "package.json"
+    $versionMarkerPath = Join-Path $versionFrontend "dist\version.json"
+    Set-Content -LiteralPath $versionConfigPath -Encoding utf8 -Value '    app_version: str = "2.4.1"'
+    Set-Content -LiteralPath $versionPackagePath -Encoding utf8 -Value '{ "name": "fixture", "version": "2.4.1" }'
+
+    Assert-LauncherTest `
+        -Condition ((Get-FrontendPackageVersion -FrontendDirectory $versionFrontend) -eq "2.4.1") `
+        -Message "必须能从 frontend\package.json 读出构建版本（dist\version.json 就是它写出来的）。"
+    Assert-LauncherTest `
+        -Condition ($null -eq (Get-FrontendPackageVersion -FrontendDirectory (Join-Path $RuntimeDirectory "no-such-frontend"))) `
+        -Message "package.json 不存在时必须返回 null 而不是报错。"
+
+    $missingState = Get-DistVersionState -FrontendDirectory $versionFrontend
+    Assert-LauncherTest `
+        -Condition (-not $missingState.IsUsable -and $missingState.Reason -eq "missing") `
+        -Message "没有 dist\version.json 时必须判定为缺失（不是可用）。"
+    Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value 'not json at all'
+    $invalidState = Get-DistVersionState -FrontendDirectory $versionFrontend
+    Assert-LauncherTest `
+        -Condition (-not $invalidState.IsUsable -and $invalidState.Reason -eq "invalid") `
+        -Message "内容损坏的 dist\version.json 必须判定为无效。"
+    Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value '{ "build": 1 }'
+    $noVersionState = Get-DistVersionState -FrontendDirectory $versionFrontend
+    Assert-LauncherTest `
+        -Condition (-not $noVersionState.IsUsable -and $noVersionState.Reason -eq "invalid") `
+        -Message "缺少 version 字段的标记必须判定为无效。"
+    Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value '{ "version": "2.4.1" }'
+    $freshState = Get-DistVersionState -FrontendDirectory $versionFrontend
+    Assert-LauncherTest `
+        -Condition ($freshState.IsUsable -and $freshState.Version -eq "2.4.1") `
+        -Message "格式正确的标记必须能读出（且带换行）版本号。"
+
+    Assert-LauncherTest `
+        -Condition ($null -eq (Compare-FrontendBuildVersion -SourceVersion "2.4.1" -DistState $freshState)) `
+        -Message "dist 与源码同版本时必须判定为新鲜（不重建）。"
+    $staleReasonText = Compare-FrontendBuildVersion -SourceVersion "2.4.2" -DistState $freshState
+    Assert-LauncherTest `
+        -Condition ($null -ne $staleReasonText -and $staleReasonText -match "2\.4\.1" -and $staleReasonText -match "2\.4\.2") `
+        -Message "版本不一致时判定原因必须同时点出 dist 与源码的版本。"
+    Assert-LauncherTest `
+        -Condition ((Compare-FrontendBuildVersion -SourceVersion "2.4.1" -DistState $missingState) -match "不存在") `
+        -Message "标记缺失时必须给出'不存在'的原因。"
+    Assert-LauncherTest `
+        -Condition ((Compare-FrontendBuildVersion -SourceVersion "2.4.1" -DistState $invalidState) -match "有效") `
+        -Message "标记损坏时必须给出'不是有效的版本标记'的原因。"
+
+    # 匹配：不重建。runner 被调用就说明守卫失效（每次启动都白跑一遍构建）。
+    $script:buildCalls = 0
+    $countingRunner = { param($Directory) $script:buildCalls++ }
+    Sync-StaticFrontendBuild -FrontendDirectory $versionFrontend -BackendDirectory $versionBackend -BuildRunner $countingRunner
+    Assert-LauncherTest `
+        -Condition ($script:buildCalls -eq 0) `
+        -Message "版本匹配时绝不能重复构建。"
+
+    # 过期：重建一次，构建后标记变成源码版本。
+    Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value '{ "version": "2.4.0" }'
+    $rebuildingRunner = {
+        param($Directory)
+        $script:buildCalls++
+        Set-Content -LiteralPath (Join-Path $Directory "dist\version.json") -Encoding utf8 -Value '{ "version": "2.4.1" }'
+    }
+    Sync-StaticFrontendBuild -FrontendDirectory $versionFrontend -BackendDirectory $versionBackend -BuildRunner $rebuildingRunner
+    Assert-LauncherTest `
+        -Condition ($script:buildCalls -eq 1) `
+        -Message "dist 落后时必须自动构建一次。"
+    Assert-LauncherTest `
+        -Condition ((Get-DistVersionState -FrontendDirectory $versionFrontend).Version -eq "2.4.1") `
+        -Message "构建后标记必须变成源码版本。"
+
+    # 缺失与损坏：都要触发构建。
+    foreach ($brokenMarker in @($null, "not json at all", '{ "build": 1 }')) {
+        if ($null -eq $brokenMarker) {
+            Remove-Item -LiteralPath $versionMarkerPath -Force
+        }
+        else {
+            Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value $brokenMarker
+        }
+        $script:buildCalls = 0
+        Sync-StaticFrontendBuild -FrontendDirectory $versionFrontend -BackendDirectory $versionBackend -BuildRunner $rebuildingRunner
+        Assert-LauncherTest `
+            -Condition ($script:buildCalls -eq 1) `
+            -Message "标记缺失或损坏时必须重建（当前形态：$brokenMarker）。"
+    }
+
+    # 两个源码版本不相等：直接报错，且一次构建都不做（否则每次启动都白构建一遍）。
+    Set-Content -LiteralPath $versionConfigPath -Encoding utf8 -Value '    app_version: str = "2.4.0"'
+    Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value '{ "version": "2.4.0" }'
+    $script:buildCalls = 0
+    $versionMismatchError = $null
+    try {
+        Sync-StaticFrontendBuild -FrontendDirectory $versionFrontend -BackendDirectory $versionBackend -BuildRunner $countingRunner
+    }
+    catch {
+        $versionMismatchError = $_.Exception.Message
+    }
+    Assert-LauncherTest `
+        -Condition ($null -ne $versionMismatchError -and $versionMismatchError -match "2\.4\.1" -and $versionMismatchError -match "2\.4\.0") `
+        -Message "frontend 与 backend 源码版本不一致时必须明确报错并点出两个版本。"
+    Assert-LauncherTest `
+        -Condition ($script:buildCalls -eq 0) `
+        -Message "源码版本不一致时不该构建（构建也匹配不上）。"
+    Set-Content -LiteralPath $versionConfigPath -Encoding utf8 -Value '    app_version: str = "2.4.1"'
+
+    # 构建失败：必须报错退出，绝不静默继续展示旧版本。
+    $failingRunner = { param($Directory) throw "模拟 pnpm 构建失败" }
+    $buildFailureError = $null
+    try {
+        Sync-StaticFrontendBuild -FrontendDirectory $versionFrontend -BackendDirectory $versionBackend -BuildRunner $failingRunner
+    }
+    catch {
+        $buildFailureError = $_.Exception.Message
+    }
+    Assert-LauncherTest `
+        -Condition ($null -ne $buildFailureError -and $buildFailureError -match "构建失败" -and $buildFailureError -match "pnpm run build") `
+        -Message "构建失败时必须报错并给出可照做的排查步骤。"
+
+    # 构建"成功"但标记没变：同样报错（否则又会带着旧版本启动）。
+    Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value '{ "version": "2.4.0" }'
+    $noopRunner = { param($Directory) $null = $Directory }
+    $staleAfterBuildError = $null
+    try {
+        Sync-StaticFrontendBuild -FrontendDirectory $versionFrontend -BackendDirectory $versionBackend -BuildRunner $noopRunner
+    }
+    catch {
+        $staleAfterBuildError = $_.Exception.Message
+    }
+    Assert-LauncherTest `
+        -Condition ($null -ne $staleAfterBuildError -and $staleAfterBuildError -match "期望 2\.4\.1") `
+        -Message "构建后标记仍不匹配时必须报错并说明期望版本。"
+
+    # 启动器接线：选了静态前端就必须先过版本守卫，再启动服务。
+    $launcherStaticIndex = $launcherContent.IndexOf('Sync-StaticFrontendBuild -FrontendDirectory')
+    $launcherStartIndex = $startCallIndex
+    Assert-LauncherTest `
+        -Condition ($launcherStaticIndex -ge 0 -and $launcherStaticIndex -lt $launcherStartIndex) `
+        -Message "Start-ResumeForge.ps1 必须在 Start-ResumeForge 之前调用 Sync-StaticFrontendBuild。"
+
     # 停止链面对"没有 node 进程"必须安静成功：升级用户（旧版有 vite、新版没有）
     # 两个方向都不能让 stop.cmd 变红。记录缺失时它应当直接返回。
     $missingRecordError = $null
