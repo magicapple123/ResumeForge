@@ -20,6 +20,14 @@
  * 的 Anthropic 入口在 Orchestrator 的 `/orchestrator/v1` 下，不在预设的 `/v1` 下，仍标
  * 「部分支持」。其余厂商逐家对照官方文档，状态未变。
  *
+ * **2026-12-03 复核**（23 家 × 3 协议逐格对照官方文档，69 格中 66 格不变）：
+ * Groq 的 Responses 从「支持」降为「部分支持」（仍标 Beta、缺 7 项核心字段、内置工具
+ * 只限 gpt-oss 两款）；Together 的 Responses 降为「部分支持」（与 Messages 同一套 4 款
+ * 模型白名单、纯无状态、管理端点 404）；xAI 的 Messages 仍是「不支持」，但把「已弃用」
+ * 提到提示开头（官方已移入 Legacy & Deprecated）；Perplexity 的对话补全说明改为指向
+ * Orchestrator（不带联网），联网问答指向 Agent API。**降档判据只看官方可证实的模型/
+ * 稳定性/能力限制，不能因为「无状态」单独降档**（7 家无状态 Responses 仍是「支持」）。
+ *
  * 强制思考型号清单的唯一事实在 ``backend/app/services/llm/thinking_vendors.py``
  * 的 ``FORCED_THINKING_MODELS``，后端守卫会读本目录的语言包比对（两边必须逐字一致）。
  */
@@ -44,7 +52,7 @@ interface MatrixRow {
 }
 
 /** 核对日期：改表时同步改这里与 i18n 表尾。 */
-const VERIFIED_AT = "2026-11-23";
+const VERIFIED_AT = "2026-12-03";
 
 /** 23 行，按热门度排序：22 个内置预设 + Azure OpenAI（单列、暂不内置）。 */
 const ROWS: MatrixRow[] = [
@@ -164,14 +172,17 @@ const ROWS: MatrixRow[] = [
   {
     labelKey: "appConfig.preset.groq",
     chat: "yes",
-    responses: "yes",
+    // 2026-12-03 复核：官方仍标 Beta，且缺 7 项核心字段、内置工具只限 gpt-oss 两款 →
+    // 与阶跃同档，「支持」会让人以为能直接跑有状态 Responses。
+    responses: "partial",
     anthropic: "no",
     responsesNoteKey: "llmProtocol.matrix.groqResponsesNote",
   },
   {
     labelKey: "llmProtocol.preset.together",
     chat: "yes",
-    responses: "yes",
+    // 2026-12-03 复核：与 Messages 同一套 4 款模型白名单 + 纯无状态、管理端点 404。
+    responses: "partial",
     anthropic: "partial",
     responsesNoteKey: "llmProtocol.matrix.togetherResponsesNote",
     anthropicNoteKey: "llmProtocol.matrix.togetherAnthropicNote",

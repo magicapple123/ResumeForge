@@ -10,6 +10,7 @@
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SETUP_CARD_WIDE_MIN_WIDTH } from "../features/interview/useSetupCardWide";
 
 declare const process: { cwd(): string };
 
@@ -101,5 +102,51 @@ describe("面试设定卡布局（第 8 条）", () => {
     expect(interviewCss).not.toMatch(/\.interview-setup-hint\s*\{/);
     expect(ruleBody(setupCss, ".interview-setup-hint")).toBeNull();
     expect(ruleBody(setupCss, ".interview-setup-rounds-hint")).toBeNull();
+  });
+});
+
+/**
+ * 06 宽屏比例：卡片居中 1200px，宽档松间距 / 三行人设 / 独立按钮区。
+ *
+ * 阈值（900px）必须与 `features/interview/useSetupCardWide.ts` 的 JS 常量逐值相等——
+ * 间距走 CSS 容器查询、控件尺寸走 JS（antd 的 controlHeight 是 CSS-in-JS token），
+ * 两边不同步就会出现"间距是宽档、控件还是小尺寸"的错位。
+ */
+describe("面试设定卡宽屏比例（06）", () => {
+  it("卡片居中 1200px，并按自身宽度建具名容器查询上下文", () => {
+    const body = ruleBody(setupCss, ".interview-setup-card");
+    expect(body, "样式表里找不到 .interview-setup-card").not.toBeNull();
+    expect(body ?? "").toMatch(/max-width:\s*1200px/);
+    expect(body ?? "").toMatch(/margin-inline:\s*auto/);
+    expect(body ?? "").toMatch(/container-type:\s*inline-size/);
+    expect(body ?? "").toMatch(/container-name:\s*rf-setup-card/);
+    // 阈值与 JS 侧同一个数。
+    expect(setupCss).toMatch(
+      new RegExp(`@container rf-setup-card \\(min-width: ${SETUP_CARD_WIDE_MIN_WIDTH}px\\)`),
+    );
+  });
+
+  it("宽档：内边距 26px、区块间距 18px、三行人设、按钮独立成块", () => {
+    const wideAt = setupCss.indexOf("@container rf-setup-card");
+    expect(wideAt).toBeGreaterThan(-1);
+    const wide = setupCss.slice(wideAt);
+
+    expect(ruleBody(wide, ".interview-setup-card .ant-card-body") ?? "").toMatch(/padding:\s*26px/);
+    expect(ruleBody(wide, ".interview-setup-stack") ?? "").toMatch(/gap:\s*18px/);
+    expect(ruleBody(wide, ".interview-setup-persona textarea") ?? "").toMatch(/min-height:\s*84px/);
+    const actions = ruleBody(wide, ".interview-setup-actions") ?? "";
+    expect(actions).toMatch(/padding-top:\s*16px/);
+    expect(actions).toMatch(/border-top:\s*1px solid/);
+  });
+
+  it("紧凑档数值一字未动（16px 内边距 / 8px 区块间距仍是最先命中的那条）", () => {
+    // 基础块在宽档之前，窄窗口（< 900px）拿到的仍是这两条。
+    expect(ruleBody(setupCss, ".interview-setup-card .ant-card-body") ?? "").toMatch(
+      /padding:\s*16px/,
+    );
+    expect(ruleBody(setupCss, ".interview-setup-stack") ?? "").toMatch(/gap:\s*8px/);
+    const wideAt = setupCss.indexOf("@container rf-setup-card");
+    expect(setupCss.indexOf(".interview-setup-card .ant-card-body {")).toBeLessThan(wideAt);
+    expect(setupCss.indexOf(".interview-setup-stack {")).toBeLessThan(wideAt);
   });
 });

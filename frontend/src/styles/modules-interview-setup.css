@@ -21,6 +21,20 @@
   padding: 16px;
 }
 
+/* 06：宽屏档的**定位锚点**与居中宽度。
+   - `max-width: 1200px` + `margin-inline: auto`：卡在宽屏居中，不再一路拉满（设计参考值 1200）；
+     窄屏下 block 元素本来就占满可用宽度，这条规则对窄档没有影响。
+   - `container-type/name`：宽屏档的间距、内边距、人设高度都按**这张卡自己的宽度**判定
+     （同 1440 视口，侧栏开合会让卡片宽度差 200px 以上，媒体查询会切错档）。
+     `.interview-setup-stack` 上的匿名容器查询（760 / 440）不受影响：后代的最近容器仍是 stack。
+   - `margin-inline` 只改左右，`.settings-card` 的 22px 下边距照旧。 */
+.interview-setup-card {
+  max-width: 1200px;
+  margin-inline: auto;
+  container-type: inline-size;
+  container-name: rf-setup-card;
+}
+
 /* #21 358px 档：标签与辅助说明都压到 18px 行高，标签下边距从 8px 收到 4px，
    extra 去掉 30px 最小高度。约束只落在本卡，避免改到设置页其它表单。 */
 .interview-setup-card .ant-form-item-label {
@@ -218,4 +232,72 @@
   margin-top: 6px;
   color: var(--rf-text-secondary);
   font-size: 12px;
+}
+
+/* ---- 06：宽屏比例（卡片宽度 ≥ 900px，与 `useSetupCardWide.ts` 的阈值同源） ----
+ *
+ * 紧凑档（16px 内边距 / 8px 区块间距 / 24px 控件 / 两行人设）是给小窗口与抽屉用的，
+ * 直接铺到 1200px 的卡上会显得"整块缩在左上角"。这一档只加**松紧与高度**：
+ * 内边距 26px、区块间距 18px、网格列间距 20px、人设约三行、控件 32px（由 Form 的
+ * size 走 SizeContext 下发，见 SetupTab）、底部按钮独立成块。
+ *
+ * 字段次序、4 字段一行、760 / 440 两档塌列**都不在这里改**——窄档规则仍归上面的
+ * 匿名容器查询，宽档只是同一套结构的呼吸感。 */
+@container rf-setup-card (min-width: 900px) {
+  .interview-setup-card .ant-card-body {
+    padding: 26px;
+  }
+
+  /* 区块间距 8 → 18px（含材料行 / 字段网格 / 风格与人设三块之间的距离）。 */
+  .interview-setup-stack {
+    gap: 18px;
+  }
+
+  /* 标签行在宽档可以稍松：18px → 20px 行高、13 → 14px 字号。 */
+  .interview-setup-card .ant-form-item-label {
+    padding-bottom: 6px !important;
+    line-height: 20px;
+  }
+
+  .interview-setup-card .ant-form-item-label > label {
+    height: 20px;
+    font-size: 14px;
+  }
+
+  /* 辅助说明跟着放大一档，仍比正文标签轻。 */
+  .interview-setup-card .ant-form-item-extra {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  /* 卡片头（头像 + 标题 + 问候）与下面字段之间留出层级差。 */
+  .interview-setup-card .jane-intro {
+    margin-bottom: 12px;
+  }
+
+  .interview-setup-card .jane-avatar--intro {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* 列间距 16 → 20px：4 列字段在 1200 宽下不再挤在一起。 */
+  .interview-setup-materials,
+  .interview-setup-fields,
+  .interview-setup-persona {
+    gap: 0 20px;
+  }
+
+  /* 人设输入「约三行」：antd 的 autoSize 只写行内 `height`，`min-height` 仍然压得住它，
+     文字超出三行后照旧按 autoSize 长到 5 行。 */
+  .interview-setup-persona textarea {
+    min-height: 84px;
+  }
+
+  /* 底部按钮独立成块：一条发丝线 + 上内边距，把「开始面试」与字段区分开。 */
+  .interview-setup-actions {
+    margin-top: 4px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rf-border-subtle);
+  }
 }

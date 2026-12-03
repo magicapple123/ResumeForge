@@ -100,6 +100,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  /* 工具栏里多了「本月暂无提醒」（#12）：窄容器（首页卡、380px）换行而不是撑出滚动条。 */
+  flex-wrap: wrap;
+  gap: 6px 10px;
   margin-bottom: 10px;
 }
 
@@ -237,4 +240,13 @@
 [data-theme="dark"] .tracker-funnel-step.is-selected {
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--rf-stage-color, var(--rf-focus-ring)) 16%, transparent);
+}
+
+/* #12：本月无提醒的提示是"低强调"，但它和月份标题同处 `.calendar-view-head`，
+   会被上面那条 `.calendar-view-head .ant-typography`（品牌色 + 700）染成标题样式。
+   这里按下标压回去：次级文字色、12px、常规字重。（两条规则权重相同，靠顺序取胜。） */
+.calendar-view-head .calendar-view-month-empty {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
 }

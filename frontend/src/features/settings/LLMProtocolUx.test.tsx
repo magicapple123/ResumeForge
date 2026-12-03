@@ -200,8 +200,8 @@ describe("T09.1 各服务商协议支持矩阵", () => {
     ] as const) {
       expect(screen.getByText(t(key))).toBeInTheDocument();
     }
-    // 表尾与列里都有核对日期。
-    expect(screen.getAllByText(/2026-11-23/).length).toBeGreaterThan(0);
+    // 表尾与列里都有核对日期（2026-12-03 复核：只改这一处字面量，不等于把日期写死进组件）。
+    expect(screen.getAllByText(/2026-12-03/).length).toBeGreaterThan(0);
     expect(screen.getByText(t("llmProtocol.matrix.footnote"))).toBeInTheDocument();
   });
 
@@ -232,6 +232,30 @@ describe("T09.1 各服务商协议支持矩阵", () => {
     ] as const) {
       expect(rowTextCells(t(key))[3]).toBe(t("llmProtocol.matrix.yes"));
     }
+  });
+
+  it("keeps the 2026-12-03 downgrades (Groq / Together Responses, xAI deprecated)", () => {
+    renderMatrix();
+
+    fireEvent.click(screen.getByText(t("llmProtocol.matrix.toggle")));
+
+    // 2026-12-03 复核：Groq 的 Responses 官方仍标 Beta（缺 7 项字段、内置工具只限
+    // gpt-oss 两款），Together 的 Responses 与 Messages 是同一套 4 款模型白名单 ——
+    // 两格若退回「支持」，用户会以为能直接跑有状态 Responses。
+    expect(rowTextCells(t("appConfig.preset.groq"))[2]).toBe(t("llmProtocol.matrix.partial"));
+    expect(rowTextCells(t("llmProtocol.preset.together"))[2]).toBe(t("llmProtocol.matrix.partial"));
+    // 纯无状态本身不降档：这 4 家的 Responses 仍是「支持」。
+    for (const key of [
+      "appConfig.preset.deepseek",
+      "appConfig.preset.ollama",
+      "appConfig.preset.mistral",
+      "appConfig.preset.openrouter",
+    ] as const) {
+      expect(rowTextCells(t(key))[2]).toBe(t("llmProtocol.matrix.yes"));
+    }
+    // xAI 的 Messages 仍是「不支持」，但提示里必须把「已弃用」放在最前面。
+    expect(rowTextCells(t("appConfig.preset.xai"))[3]).toBe(t("llmProtocol.matrix.no"));
+    expect(t("llmProtocol.matrix.xaiAnthropicNote")).toMatch(/^已弃用/);
   });
 
   it("points the footnote at the thinking switch and the forced-thinking models", () => {

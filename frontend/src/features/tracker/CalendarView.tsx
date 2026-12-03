@@ -120,6 +120,18 @@ export default function CalendarView({
     return map;
   }, [items]);
 
+  /**
+   * 「这个月有没有提醒」只看**正在看的月份**（#12）：跨月补齐格里属于别的月份的记录
+   * 仍然照自己的日期显示，但不该让本月看起来"有安排"。
+   */
+  const monthIsEmpty = useMemo(() => {
+    const inMonth = items.filter((reminder) => {
+      const date = dayjs(reminder.remind_at);
+      return date.isValid() && date.isSame(month, "month");
+    });
+    return inMonth.length === 0;
+  }, [items, month]);
+
   // 月历网格：从当月 1 号往前补到周一，一直铺到覆盖整月的最后一天所在的周。
   const cells = useMemo(() => {
     const first = month.startOf("month");
@@ -150,7 +162,9 @@ export default function CalendarView({
   return (
     <div className="calendar-view">
       <div className="calendar-view-head">
-        <Space>
+        {/* 工具栏里现在多了「本月暂无提醒」（#12），窄容器（首页卡、380px）必须能换行，
+            否则这行会被撑出横向滚动。 */}
+        <Space wrap size={[8, 4]}>
           <Button
             size="small"
             icon={<LeftOutlined />}
@@ -169,6 +183,13 @@ export default function CalendarView({
           <Button size="small" onClick={() => setMonth(dayjs().startOf("month"))}>
             {t("trackerUi.calendar.thisMonth")}
           </Button>
+          {/* #12：空提示收进工具栏（原来在网格下画一整块插图空态，把月历挤下去）。
+              只在本月为空、且已加载完成时出现；低强调，不与「回到本月」抢注意力。 */}
+          {!loading && monthIsEmpty ? (
+            <Typography.Text type="secondary" className="calendar-view-month-empty">
+              {t("trackerUi.calendar.monthEmpty")}
+            </Typography.Text>
+          ) : null}
         </Space>
         {!compact && (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -245,9 +266,6 @@ export default function CalendarView({
             );
           })}
         </div>
-      )}
-      {!loading && items.length === 0 && (
-        <EmptyState inline description={t("trackerUi.calendar.monthEmpty")} />
       )}
 
       <Modal

@@ -43,6 +43,7 @@ import {
 import type { InterviewMaterialExtract } from "../../types";
 import { decodeResumeRef } from "../../types/resumeRef";
 import { HintLabel } from "../../components/common/HintDetail";
+import { useSetupCardWide } from "../../features/interview/useSetupCardWide";
 import { JANE_FACE_SOURCES } from "./janeFaces";
 import { MaterialSourceField } from "./MaterialSourceField";
 import type { SetupForm } from "./useSetupFormState";
@@ -78,6 +79,9 @@ export function SetupTab({
   useLocale();
   const { message } = App.useApp();
   const navigate = useNavigate();
+  // 06：卡片宽度 ≥ 900px 时控件切到 middle 档（24px → 32px）。间距与内边距由
+  // `modules-interview-setup.css` 的容器查询负责，两者阈值必须一致。
+  const { ref: cardRef, wide } = useSetupCardWide();
   const {
     jobSelect,
     resumeSource,
@@ -120,7 +124,7 @@ export function SetupTab({
   };
 
   return (
-    <Card size="small" className="settings-card interview-setup-card">
+    <Card ref={cardRef} size="small" className="settings-card interview-setup-card">
       <div className="jane-intro">
         <img
           className="jane-avatar jane-avatar--intro"
@@ -137,7 +141,9 @@ export function SetupTab({
       <Form
         form={form}
         layout="vertical"
-        size="small"
+        // 06：宽屏档控件略增高（small 24px → middle 32px）；窄档仍是 small。
+        // Form 的 size 通过 SizeContext 下发给所有字段控件，不用逐个传。
+        size={wide ? "middle" : "small"}
         initialValues={{
           // 默认「综合面」而不是「技术面」：技术面只是其中一种类型，
           // 把它当默认会让非技术岗的用户每次都要先改一次。
@@ -376,7 +382,7 @@ export function SetupTab({
               name="persona"
             >
               <Input.TextArea
-                autoSize={{ minRows: 2, maxRows: 5 }}
+                autoSize={{ minRows: wide ? 3 : 2, maxRows: wide ? 6 : 5 }}
                 maxLength={2000}
                 showCount
                 placeholder={t("interviewPage.setup.personaExtra")}
@@ -385,7 +391,9 @@ export function SetupTab({
             </Form.Item>
           </div>
         </div>
-        <Space wrap>
+        {/* 06：底部操作区独立成块——宽屏档用一条发丝线 + 上内边距把「开始面试」从字段里
+            分出来；窄屏档这条类名下没有规则，版面与改动前一致。 */}
+        <Space wrap className="interview-setup-actions">
           <Button type="primary" htmlType="submit" icon={<PlayCircleOutlined />} loading={starting}>
             {t("interviewPage.setup.start")}
           </Button>
