@@ -2,19 +2,23 @@
 /**
  * 进度行的右键菜单（#08）——单独成文件是因为 `TrackCard.test.tsx` 已贴 500 行预算。
  *
- * 与 ⋮ 三点菜单**同一份动作**（来源 / 快速编辑 / 编辑 / 删除），另加一项「更改状态」
+ * 与 ⋮ 三点菜单**同一份动作**（快速编辑 / 编辑 / 删除），另加一项「更改状态」
  * 子菜单（与状态胶囊同源）。三条边界必须一起验，只验"能弹出来"是不够的：
  *
  * 1. **作用域**：只有卡片可见内容会弹；行间空白、链接上的右键都不归我们；
  * 2. **命中当前记录**：菜单项是这一行的闭包，点下去带的必须是 `track.id === 1`；
  * 3. **防重**：提交中「更改状态」整组不可用（与胶囊同一条逻辑），点不出第二条事件。
+ *
+ * 2026-12-04（问题 5）：两处菜单都不再显示「来源」（手动添加 / 识别导入）。它是系统
+ * 字段、不能点，占着菜单顶部只会被读成"菜单坏了"。删来源项时那条紧随其后的分隔线
+ * 必须一起删——菜单以一条空线开头是最典型的残留形态，所以下面钉住了"两端不是线"。
  */
 import { App as AntdApp } from "antd";
 import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import { TRACK_SOURCE_LABEL_KEYS, TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
+import { TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
 import type { Track, TrackStatus } from "../../types";
 import TrackCard from "./TrackCard";
 
@@ -86,7 +90,22 @@ describe("TrackCard 的右键菜单（#08）", () => {
   const statusEntry = (menu: HTMLElement) =>
     within(menu).getByRole("menuitem", { name: new RegExp(t("trackerUi.card.action.status")) });
 
-  it("右键卡片正文弹出菜单：⋮ 的动作全部在，另有「更改状态」与红色「删除」", async () => {
+  /** 菜单里"项 / 分隔线"的排列，按 DOM 顺序（`querySelectorAll` 保证文档序）。 */
+  function menuRows(menu: HTMLElement): (string | null)[] {
+    return Array.from(menu.querySelectorAll('[role="menuitem"], [role="separator"]')).map((node) =>
+      node.getAttribute("role"),
+    );
+  }
+
+  /** 两端都不是分隔线：删掉来源项却留下它的 divider 时，这条断言立刻炸。 */
+  function expectNoEdgeDivider(menu: HTMLElement) {
+    const rows = menuRows(menu);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows[0]).not.toBe("separator");
+    expect(rows[rows.length - 1]).not.toBe("separator");
+  }
+
+  it("右键卡片正文弹出菜单：只剩动作，来源项与它那条分隔线都不在了", async () => {
     const { card } = renderMenuCard({ stage_note: "一面已过" });
     rightClick(card);
 
@@ -96,13 +115,38 @@ describe("TrackCard 的右键菜单（#08）", () => {
         .getAllByRole("menuitem")
         .map((node) => node.textContent),
     ).toEqual([
-      // 来源是系统字段，只读展示在最上面（与 ⋮ 一致）。
-      t(TRACK_SOURCE_LABEL_KEYS.manual),
+      // 2026-12-04（问题 5）：来源（手动添加 / 识别导入）已从菜单里移除。
       t("trackerUi.quick.action"),
       t("trackerUi.card.action.edit"),
       t("trackerUi.card.action.status"),
       t("trackerUi.card.action.delete"),
     ]);
+    // 一条分隔线都没有（原来是 source 后面那条）；两端更不可能是线。
+    expect(within(menu).queryAllByRole("separator")).toHaveLength(0);
+    expectNoEdgeDivider(menu);
+  });
+
+  it("⋮ 三点菜单与右键同一份动作，同样不含来源项、不遗留空分隔线", async () => {
+    renderMenuCard({ stage_note: "一面已过" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("trackerUi.card.aria.more", { name: COMPANY }),
+      }),
+    );
+
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((node) => node.textContent),
+    ).toEqual([
+      t("trackerUi.quick.action"),
+      t("trackerUi.card.action.edit"),
+      t("trackerUi.card.action.delete"),
+    ]);
+    expect(within(menu).queryAllByRole("separator")).toHaveLength(0);
+    expectNoEdgeDivider(menu);
   });
 
   it("「编辑」「删除」打到当前记录：删除沿用父级的可撤销软删（不在卡片里再问一次）", async () => {

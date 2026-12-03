@@ -68,7 +68,7 @@ describe("TrackerPage", () => {
     expect(document.querySelector(".tracker-summary")).not.toHaveAttribute("aria-busy");
   });
 
-  it("renders a record with its stage and source", async () => {
+  it("renders a record with its stage, and keeps 来源 out of the ⋮ menu", async () => {
     apiMocks.listTracksPage.mockResolvedValue(
       makePage([makeTrack({ status: "interview", stage_note: "二面" })]),
     );
@@ -90,11 +90,17 @@ describe("TrackerPage", () => {
     // 13.2-F：元信息压缩成一行，日期只留「月-日」。
     expect(screen.getByText(t("trackerUi.card.appliedAt", { date: "09-18" }))).toBeInTheDocument();
 
-    // 来源（系统字段）收进 ⋮ 菜单顶部，不再与业务日期同级展示。
+    // 来源（系统字段）2026-12-04 起不再进菜单（用户决定，问题 5）：菜单只留动作，
+    // 一行里也不再出现「投递台自动记录」这类来源文案。
+    expect(document.querySelector(".track-card")?.textContent).not.toContain(
+      t("trackerUi.source.apply"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "更多操作 示例科技" }));
+    const menu = await screen.findByRole("menu");
     expect(
-      await screen.findByRole("menuitem", { name: t("trackerUi.source.apply") }),
+      within(menu).getByRole("menuitem", { name: t("trackerUi.card.action.edit") }),
     ).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: t("trackerUi.source.apply") })).toBeNull();
   });
 
   it("列表是容器 + 分隔线行：每 10 行一条细分隔，不重新加回卡片（13.2-D / 13.5）", async () => {
@@ -341,9 +347,13 @@ describe("TrackerPage", () => {
       });
     });
 
-    // 「导出」按钮带图标（可访问名可能含图标标注）；Dropdown 默认 hover 触发。
+    // 「导出」菜单只在**点击**时展开（用户决定，问题 4）：悬停按钮不该弹出浮层。
     const exportButton = screen.getByRole("button", { name: /导出/ });
     fireEvent.mouseEnter(exportButton);
+    // 悬停后同步检查：浮层一个都不该有（antd 的 Dropdown 默认 hover 触发，这里必须不成立）。
+    expect(document.querySelector(".ant-dropdown:not(.ant-dropdown-hidden)")).toBeNull();
+
+    fireEvent.click(exportButton);
     await waitFor(() => {
       expect(document.querySelector(".ant-dropdown:not(.ant-dropdown-hidden)")).not.toBeNull();
     });

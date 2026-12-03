@@ -168,9 +168,11 @@
   border-bottom-color: var(--rf-border-strong);
 }
 
-.track-card:hover {
-  background: var(--rf-surface-alt);
-}
+/* 悬停记录行**不改底色**（用户决定）：整行变色在长列表里像"被选中"，鼠标只是
+   扫过也会让人以为选错了行。行内需要被 hover 唤起的元素（⋮ 按钮、空态虚线胶囊）
+   仍在各自规则里靠 `.track-card:hover` 显形——那只是子元素的透明度/颜色，不涉及行背景。
+   `transition` 留着：`?track=N` 深链的临时高亮（`.is-highlighted`）摘掉 class 时，
+   过渡由基规则接住，底色淡出而不是瞬变。 */
 
 /* 每条记录只保留**一种**状态信号：贴左缘的 3px 竖条。
    不再叠 6% 底色与阶段色边框（此前一行里同时用底色/边框/竖条/Tag 四种手段）。
