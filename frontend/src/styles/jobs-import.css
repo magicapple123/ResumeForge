@@ -208,20 +208,24 @@
 }
 
 /* 「视觉重抓」填进来的格子（#17C）：面板一关就没有别的线索了，所以在值旁边留一枚标记。
-   没有标记的格子仍是原样（单个输入框整个铺满），多出来的是标记那一列。 */
-.jobs-import-field {
+   没有标记的格子仍是原样（单个输入框整个铺满），多出来的是标记那一列。
+   类名必须与导入表单的字段容器（`.jobs-import-field`，纵向堆叠「标签 → 控件 → 说明」）
+   **分开**：本文件在 index.css 里排在 jobs.css 之后，共用同一个类名时这里的
+   `display: flex` + `align-items: center` 会把表单的标签和说明也压成一行并居中，
+   输入区不再横向铺满（2026-12 第 2 条）。 */
+.jobs-import-cell {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
 }
 
-.jobs-import-field > .ant-input {
+.jobs-import-cell > .ant-input {
   min-width: 0;
   flex: 1 1 auto;
 }
 
-.jobs-import-field-mark {
+.jobs-import-cell-mark {
   flex: none;
   margin-inline-end: 0;
   font-size: 11px;

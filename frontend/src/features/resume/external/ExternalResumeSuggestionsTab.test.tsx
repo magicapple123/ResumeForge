@@ -93,9 +93,13 @@ describe("ExternalResumeSuggestionsTab · 未绑岗位（#9）", () => {
     fireEvent.click(
       screen.getByRole("button", { name: t("resumesPage.external.suggestions.noJobAction") }),
     );
-    fireEvent.click(
-      await within(await screen.findByTestId("external-suggest-job-options")).getByRole("button"),
-    );
+    const option = await within(
+      await screen.findByTestId("external-suggest-job-options"),
+    ).findByRole("button");
+    // 建议页与详情弹层共用 `.rf-ext-job-option`（长标题靠它的 `flex: none` 不被压扁）；
+    // 规则本身在 ExternalResumeJobLink.test.tsx 的 CSS 契约里断言，这里只钉"用上了"。
+    expect(option).toHaveClass("rf-ext-job-option");
+    fireEvent.click(option);
 
     await waitFor(() =>
       expect(externalApi.updateExternalResume).toHaveBeenCalledWith(7, { job_id: 23 }),
