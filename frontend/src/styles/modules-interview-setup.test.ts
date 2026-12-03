@@ -106,24 +106,35 @@ describe("面试设定卡布局（第 8 条）", () => {
 });
 
 /**
- * 06 宽屏比例：卡片居中 1200px，宽档松间距 / 三行人设 / 独立按钮区。
+ * 06 宽屏比例：卡片铺满父容器，宽档松间距 / 三行人设 / 独立按钮区。
  *
  * 阈值（900px）必须与 `features/interview/useSetupCardWide.ts` 的 JS 常量逐值相等——
  * 间距走 CSS 容器查询、控件尺寸走 JS（antd 的 controlHeight 是 CSS-in-JS token），
  * 两边不同步就会出现"间距是宽档、控件还是小尺寸"的错位。
  */
 describe("面试设定卡宽屏比例（06）", () => {
-  it("卡片居中 1200px，并按自身宽度建具名容器查询上下文", () => {
+  it("卡片铺满父容器（不限宽、不居中），并按自身宽度建具名容器查询上下文", () => {
     const body = ruleBody(setupCss, ".interview-setup-card");
     expect(body, "样式表里找不到 .interview-setup-card").not.toBeNull();
-    expect(body ?? "").toMatch(/max-width:\s*1200px/);
-    expect(body ?? "").toMatch(/margin-inline:\s*auto/);
+    // 2026-12 第 6 条：宽屏两侧的大片留白来自 1200px 限宽 + 居中，两条都必须消失。
+    expect(body ?? "").not.toMatch(/max-width/);
+    expect(body ?? "").not.toMatch(/margin-inline:\s*auto/);
+    expect(body ?? "").not.toMatch(/margin:\s*[^;]*auto/);
+    // 显式写满宽：父级将来变成 flex / grid 时块级子元素不会退回按内容收缩。
+    expect(body ?? "").toMatch(/width:\s*100%/);
     expect(body ?? "").toMatch(/container-type:\s*inline-size/);
     expect(body ?? "").toMatch(/container-name:\s*rf-setup-card/);
     // 阈值与 JS 侧同一个数。
     expect(setupCss).toMatch(
       new RegExp(`@container rf-setup-card \\(min-width: ${SETUP_CARD_WIDE_MIN_WIDTH}px\\)`),
     );
+  });
+
+  it("全表不再有 1200px 限宽锚点（注释里解释旧口径的部分不算规则）", () => {
+    // 注释里保留着"旧规则曾是 1200px 居中"的说明，断言只看声明部分。
+    const declarations = setupCss.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(declarations).not.toMatch(/max-width:\s*1200px/);
+    expect(declarations).not.toMatch(/margin-inline:\s*auto/);
   });
 
   it("宽档：内边距 26px、区块间距 18px、三行人设、按钮独立成块", () => {
