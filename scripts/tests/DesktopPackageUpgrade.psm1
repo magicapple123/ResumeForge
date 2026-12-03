@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+﻿# SPDX-License-Identifier: Apache-2.0
 Set-StrictMode -Version Latest
 
 function ConvertTo-DesktopReleaseVersion([string]$Tag) {
