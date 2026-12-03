@@ -193,8 +193,10 @@
   pointer-events: auto;
 }
 
-/* 三点出现时让位：时间与完成点淡出，避免两个 30px 控件叠在同一段右侧。 */
+/* 三点出现时让位：时间与完成点淡出，避免两个 30px 控件叠在同一段右侧。时间是
+   visibility: hidden 式让位，占位随文案变窄（「刚刚」23px，⋯ 要 30px）→ 给右槽下限。 */
 .assistant-conversation-time {
+  min-width: 30px;
   transition: opacity 0.1s ease;
 }
 
@@ -272,7 +274,7 @@
 }
 
 .assistant-conversation-row.is-running:not(.is-selecting) .assistant-conversation-line {
-  padding-right: 26px;
+  padding-right: 30px; /* 悬停时转圈让位给同样 30px 宽的 ⋯ */
 }
 
 .assistant-conversation-row.is-running .assistant-conversation-time {
@@ -392,7 +394,8 @@
   width: 2.5px;
 }
 
-/* #7 标题循环滚动：双份并排，溢出才启动；右侧 22px mask 渐隐。 */
+/* #7 标题循环滚动：双份并排，溢出才启动；右侧 22px mask 渐隐。运行态必须解除静止态的
+   max-width，否则轨道被压回视窗宽度、第二份整份落在裁剪区外；裁切交给外层标题视窗。 */
 .assistant-title-mq {
   display: inline-flex;
   max-width: 100%;
@@ -405,20 +408,26 @@
 }
 
 .assistant-title-mq.run {
+  max-width: none; /* 轨道按「两份标题 + 间隔」的自然宽度铺开 */
   width: max-content;
-  gap: 18px;
+  gap: var(--mq-gap, 18px);
   animation: assistant-title-move var(--mqd, 8s) linear infinite;
 }
 
 @keyframes assistant-title-move {
+  /* 一个完整周期 = 单份标题 + 间隔（JS 量出后写进 --mq-shift）；百分比会在被裁的轨道上算错。 */
   to {
-    transform: translateX(calc(-50% - 18px));
+    transform: translateX(calc(-1 * var(--mq-shift, 50%)));
   }
 }
 
 .assistant-conversation-title.is-clipped {
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent);
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent);
+}
+
+.assistant-conversation-title.is-clipped .assistant-conversation-button {
+  text-overflow: clip; /* 滚动时轨道比视窗宽，省略号会压在文字上，只留 mask 渐隐 */
 }
 
 @media (prefers-reduced-motion: reduce) {
