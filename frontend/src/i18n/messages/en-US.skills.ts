@@ -72,6 +72,7 @@ const skills = {
 
   "skills.breadcrumb": "Workbench",
   "skills.tab.skills": "Skills",
+  "skills.tab.mcp": "MCP servers",
   "skills.guide.whatTitle": "What a skill is",
   "skills.guide.whatBody":
     "A skill has two parts: a prompt, which is added to the assistant's system prompt in the conversations that enable it (for example “keep Resume bullets under 35 characters”), and knowledge files, which the assistant reads on demand (for example a list of common interview questions). A skill only changes how the assistant answers — it never touches your Jobs, Resumes or Profile.",

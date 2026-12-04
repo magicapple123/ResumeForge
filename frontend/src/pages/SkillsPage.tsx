@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 助手技能工作台：创建、导入和管理助手技能。
+ * 助手技能工作台：三个页签——技能、简历版式、MCP 服务器。
+ *
+ * 页签以 URL 为唯一依据（`/skills?tab=skills|templates|mcp`，缺省与未知值都是「技能」），
+ * 刷新和前进/后退都落在同一页签；MCP 管理只在这里做，设置页不再重复提供。
  *
  * 「技能」= 一段长期生效的提示词 + 若干知识文件。它改变的是助手怎么回答问题，
  * 所以这一页的重点不是"管理列表"，而是让用户明白自己能造出什么样的助手。
  */
-import {
-  DeleteOutlined,
-  EditOutlined,
-  LinkOutlined,
-  PlusOutlined,
-  UploadOutlined,
-} from "@ant-design/icons";
+import { LinkOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import {
   Alert,
   App,
@@ -22,28 +19,28 @@ import {
   Dropdown,
   Table,
   Tabs,
-  Tag,
-  Tooltip,
   Typography,
   Upload,
 } from "antd";
 import LoadingBlock from "../components/common/LoadingBlock";
 import EmptyState from "../components/common/EmptyState";
-import type { TableColumnsType } from "antd";
 import type { HTMLAttributes } from "react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import ErrorState from "../components/common/ErrorState";
 import { deleteSkill, importSkill, listSkills, validateSkill } from "../api/skill";
-import { RowActions, RowContextMenu } from "../components/common/RowActions";
+import { RowContextMenu } from "../components/common/RowActions";
 import SkillEditorModal, { type SkillDraft } from "../features/skills/SkillEditorModal";
 import SkillInstallModal from "../features/skills/SkillInstallModal";
 import SkillLearningPanel from "../features/skills/SkillLearningPanel";
 import TemplateWorkbench from "../features/templates/TemplateWorkbench";
+// MCP 卡整张搬过来（同一个组件、同一份存储与 API）：设置页不再重复管理。
+import McpServersCard from "../features/settings/mcp/McpServersCard";
 import { t, type MessageKey } from "../i18n";
 import { useLocale } from "../i18n/i18nContext";
 import type { AssistantSkill } from "../types";
-import { formatDateTime } from "../utils/format";
+import { skillColumns, skillRowActions, type SkillRowHandlers } from "./skillsPageColumns";
 
 /**
  * 内置模板：给"不知道技能能写成什么样"的用户一个可直接改的起点。
@@ -52,7 +49,11 @@ import { formatDateTime } from "../utils/format";
  * `name` / `description` / `prompt` 会随技能一起保存并交给模型，属于「喂给模型的内容」，
  * 保持中文（见各自上一行的 i18n-ok）。
  */
-const SKILL_TEMPLATES: { labelKey: MessageKey; hintKey: MessageKey; draft: SkillDraft }[] = [
+const SKILL_TEMPLATES: {
+  labelKey: MessageKey;
+  hintKey: MessageKey;
+  draft: SkillDraft;
+}[] = [
   {
     labelKey: "skills.builtin.digest.label",
     hintKey: "skills.builtin.digest.hint",
@@ -112,10 +113,29 @@ const SKILL_TEMPLATES: { labelKey: MessageKey; hintKey: MessageKey; draft: Skill
 
 const ACCEPT = ".md,.zip";
 
+/** 三个页签的 key：同时是 `?tab=` 的协议值（改名要连带改链接与测试）。 */
+const TAB_KEYS = ["skills", "templates", "mcp"] as const;
+type SkillsTab = (typeof TAB_KEYS)[number];
+
+/**
+ * URL 是页签的**唯一依据**：刷新、前进/后退、直接粘 `/skills?tab=mcp` 都落到同一页签。
+ * 未知值（旧链接写错、手工改地址）安全回落到「技能」，不报错也不留空页。
+ */
+function parseTab(raw: string | null): SkillsTab {
+  return TAB_KEYS.find((key) => key === raw) ?? "skills";
+}
+
 export default function SkillsPage() {
   useLocale();
   const { message } = App.useApp();
-  const [tab, setTab] = useState<"skills" | "templates">("skills");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = parseTab(searchParams.get("tab"));
+  // push（不是 replace）：切页签要留下历史，浏览器返回键才能回到上一个页签。
+  const switchTab = (next: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", next);
+    setSearchParams(params);
+  };
   const { data, loading, error, reload: load } = useApi(listSkills);
   const skills = data ?? [];
   const [importing, setImporting] = useState(false);
@@ -176,94 +196,14 @@ export default function SkillsPage() {
     setEditorOpen(true);
   };
 
-  const actionsFor = (skill: AssistantSkill) => [
-    {
-      key: "view",
-      label: t("skills.action.view"),
-      icon: <EditOutlined />,
-      onClick: () => openEditor(skill),
-    },
-    ...(skill.validation_status === "pending"
-      ? [
-          {
-            key: "validate",
-            label: t("skills.learning.action.validate"),
-            confirm: t("skills.learning.validateConfirm"),
-            onClick: () => void validateOne(skill),
-          },
-        ]
-      : []),
-    {
-      key: "delete",
-      label: t("skills.action.delete"),
-      danger: true,
-      icon: <DeleteOutlined />,
-      confirm: t("skills.confirm.delete", { name: skill.name }),
-      onClick: () => void remove(skill),
-    },
-  ];
-
-  const columns: TableColumnsType<AssistantSkill> = [
-    {
-      title: t("skills.column.skill"),
-      dataIndex: "name",
-      render: (_, skill) => (
-        <Space orientation="vertical" size={0}>
-          <Space size={6} wrap>
-            <Button type="link" className="table-text-link" onClick={() => openEditor(skill)}>
-              {skill.name}
-            </Button>
-            {/* #31D：自动生成的技能默认「待验证」，不自动生效；点行内「标为已验证」收尾。 */}
-            {skill.validation_status === "pending" && (
-              <Tag color="orange">{t("skills.learning.pendingBadge")}</Tag>
-            )}
-          </Space>
-          {skill.description && (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {skill.description}
-            </Typography.Text>
-          )}
-        </Space>
-      ),
-    },
-    {
-      title: t("skills.column.prompt"),
-      dataIndex: "prompt_chars",
-      width: 110,
-      render: (value: number) => t("skills.column.promptLength", { count: value }),
-    },
-    {
-      title: t("skills.column.files"),
-      dataIndex: "files",
-      width: 200,
-      render: (files: string[]) =>
-        files.length === 0 ? (
-          <Typography.Text type="secondary">{t("skills.none")}</Typography.Text>
-        ) : (
-          <Tooltip title={files.join(" / ")}>
-            <Tag>{t("skills.fileCount", { count: files.length })}</Tag>
-          </Tooltip>
-        ),
-    },
-    {
-      title: t("skills.column.source"),
-      dataIndex: "source_name",
-      width: 140,
-      render: (value: string) => value || "-",
-    },
-    {
-      title: t("skills.column.updatedAt"),
-      dataIndex: "updated_at",
-      width: 170,
-      render: (value: string) => formatDateTime(value),
-    },
-    {
-      title: t("skills.column.actions"),
-      key: "actions",
-      width: 120,
-      render: (_, skill) => <RowActions more={actionsFor(skill)} />,
-    },
-  ];
+  // 行操作与列定义在 `skillsPageColumns.tsx`：这里只注入三个动作（它们都要请求后端并刷新）。
+  const rowHandlers: SkillRowHandlers = {
+    openEditor,
+    validate: (skill) => void validateOne(skill),
+    remove: (skill) => void remove(skill),
+  };
+  const actionsFor = (skill: AssistantSkill) => skillRowActions(skill, rowHandlers);
+  const columns = skillColumns(rowHandlers);
 
   return (
     <div className="workbench-page">
@@ -272,11 +212,9 @@ export default function SkillsPage() {
           <Typography.Title level={3} style={{ margin: 0 }}>
             {t("skills.breadcrumb")}
           </Typography.Title>
+          {/* 页头只有这一句总览：技能、版式、MCP 服务器都在这一页，第二段指引已移进
+              「技能」页签的「技能是什么」（MCP / 版式页签的页头不该出现技能指引）。 */}
           <Typography.Text type="secondary">{t("skills.page.subtitle")}</Typography.Text>
-          {/* T14：启用入口搬进对话，技能库不再有全局开关——这句要写在页头，否则用户会找「启用」。 */}
-          <Typography.Paragraph type="secondary" style={{ margin: "4px 0 0" }}>
-            {t("conversationSkills.page.intro")}
-          </Typography.Paragraph>
         </div>
         {tab === "skills" && (
           <Space wrap>
@@ -311,17 +249,21 @@ export default function SkillsPage() {
 
       <Tabs
         activeKey={tab}
-        onChange={(key) => setTab(key as "skills" | "templates")}
+        onChange={switchTab}
         items={[
           { key: "skills", label: t("skills.tab.skills") },
           // key 保持 `templates`：它同时是路由 query 与状态机里的名字，改名要连带改
           // 跳转与测试；界面上的名字已改成「版式」（自制模板下线后只剩版式）。
           { key: "templates", label: t("skills.tab.layout") },
+          // 稳定地址 `/skills?tab=mcp`（#12）：助手的「管理 MCP」与旧设置深链都落到这里。
+          { key: "mcp", label: t("skills.tab.mcp") },
         ]}
       />
 
       {tab === "templates" ? (
         <TemplateWorkbench />
+      ) : tab === "mcp" ? (
+        <McpServersCard />
       ) : (
         <>
           {/* I-20：说明从"两张始终展开的卡"收成**默认收起的一条**。
@@ -340,6 +282,11 @@ export default function SkillsPage() {
                     <>
                       <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
                         {t("skills.guide.whatBody")}
+                      </Typography.Paragraph>
+                      {/* T14：启用入口在对话里，技能库没有全局开关——这句话原来在页头，
+                          #13 把它移进「技能是什么」，只对真正需要它的人出现。 */}
+                      <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+                        {t("conversationSkills.page.intro")}
                       </Typography.Paragraph>
                       <Typography.Title level={5}>{t("skills.guide.howTitle")}</Typography.Title>
                       <ol className="skills-intro-steps">

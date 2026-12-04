@@ -35,6 +35,7 @@ import {
   TrashPage,
   WebFormPage,
 } from "./pages/registry";
+import McpLegacyRedirect from "./features/settings/mcp/McpLegacyRedirect";
 
 /**
  * 根路由元素：布局（侧栏/页头/内容区）在 `<AppShell />`，本元素只回答"哪个路径渲染哪个页面"。
@@ -65,7 +66,16 @@ export const APP_ROOT_ROUTE: ReactElement = (
     <Route path="/claims" element={<ClaimsPage />} />
     <Route path="/trash" element={<TrashPage />} />
     <Route path="/claims/drill" element={<DrillPage />} />
-    <Route path="/settings" element={<SettingsPage />} />
+    {/* MCP 卡已迁入工作台：旧深链 `/settings?tab=connections#mcp-servers` 以替换导航跳过去，
+        普通打开设置页不跳（判断与地址在 `features/settings/mcp/mcpWorkbenchPath.ts`）。 */}
+    <Route
+      path="/settings"
+      element={
+        <McpLegacyRedirect>
+          <SettingsPage />
+        </McpLegacyRedirect>
+      }
+    />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Route>
 );

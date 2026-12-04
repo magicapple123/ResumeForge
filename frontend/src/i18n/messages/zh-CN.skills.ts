@@ -70,6 +70,8 @@ const skills = {
 
   "skills.breadcrumb": "工作台",
   "skills.tab.skills": "技能",
+  /** 工作台第三个页签：MCP 服务器管理（原来只在设置 → 外部连接里）。 */
+  "skills.tab.mcp": "MCP 服务器",
   "skills.guide.whatTitle": "技能是什么",
   "skills.guide.whatBody":
     "技能由两部分组成：提示词是启用它的对话里加进助手系统提示的要求（例如「改写简历要点时每条不超过 35 字」）；知识文件是助手按需查阅的参考资料（例如常见面试题清单）。技能只影响助手怎么回答，不会改动你的岗位、简历和资料。",

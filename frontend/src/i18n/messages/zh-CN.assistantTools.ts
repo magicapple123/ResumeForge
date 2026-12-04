@@ -29,7 +29,9 @@ export default {
   "assistantTools.mcpOmitted": "本次有 {count} 个 MCP 工具因预算未下发",
   "assistantTools.mcpEntry": "MCP 连接器（{count}）",
   "assistantTools.mcpSection": "MCP 连接器",
-  "assistantTools.mcpManage": "前往设置",
+  "assistantTools.mcpManage": "管理 MCP",
+  /** 空态的主动作：MCP 管理已迁到工作台，不能再写「前往设置」。 */
+  "assistantTools.mcpEmptyAction": "前往工作台",
   "assistantTools.mcpEmpty": "还没有配置 MCP 服务器",
   "assistantTools.mcpEnabled": "已启用",
   "assistantTools.mcpDisabled": "已停用",
