@@ -5,6 +5,13 @@
 # reads a single pin.
 fastapi==0.162.7
 starlette==1.10.0
+# Transitive via fastapi, pinned on purpose: FastAPI 0.162.x builds its request
+# telemetry with `opentelemetry._logs.get_logger(name, version, provider)`, while
+# 1.46.0 turned that deprecated shim into a one-argument function -- the ASGI
+# wrapper then raises TypeError on the first request (cross-engine run 47387277676,
+# 2026-12-05). The lock files already resolve 1.45.2; pinning it here
+# keeps `pip install -r requirements.txt` on the combination CI actually verifies.
+opentelemetry-api==1.45.2
 # Multipart form parsing for the referral note-image upload endpoint.
 python-multipart==0.0.34
 uvicorn[standard]==0.54.0
