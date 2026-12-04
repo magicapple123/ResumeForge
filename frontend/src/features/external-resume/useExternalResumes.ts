@@ -233,6 +233,11 @@ export function useExternalResumes({
    *
    * 组级分页下这条文件同时出现在 `units[].files` 与平铺的 `items` 里：两处都要补，
    * 否则组内那一行还显示旧的星标，而平铺用的那一份已经变了。
+   *
+   * **组头的聚合星标也要跟着变**（2026-12-04 用户反馈）：`unit.favorite_count` 是后端
+   * 按**全量**文件算的，不能拿当前 `unit.files` 重数——搜索态下 `files` 只剩命中的那几份，
+   * 重数会把"共 N 份中已收藏 M 份"数小。这里按**增量**调整：只在这一份的收藏位真的翻转时
+   * ±1，其它字段的补丁不动聚合值。
    */
   const patchItem = useCallback(
     (id: number, patch: Partial<ExternalResumeItem>) => {
@@ -243,7 +248,19 @@ export function useExternalResumes({
           ? {
               ...prev,
               items: apply(prev.items),
-              units: prev.units?.map((unit) => ({ ...unit, files: apply(unit.files) })),
+              units: prev.units?.map((unit) => {
+                const target = unit.files.find((item) => item.id === id);
+                const nextFavorite = patch.favorite;
+                const flipped =
+                  target !== undefined &&
+                  nextFavorite !== undefined &&
+                  Boolean(target.favorite) !== Boolean(nextFavorite);
+                const favoriteCount = Math.max(
+                  0,
+                  (unit.favorite_count ?? 0) + (flipped ? (nextFavorite ? 1 : -1) : 0),
+                );
+                return { ...unit, files: apply(unit.files), favorite_count: favoriteCount };
+              }),
             }
           : prev,
       );

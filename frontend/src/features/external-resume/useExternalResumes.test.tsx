@@ -248,4 +248,36 @@ describe("组级分页（2026-12-04 #2）", () => {
     );
     expect(result.current.items.find((row) => row.id === 1)?.favorite).toBe(true);
   });
+
+  /**
+   * 组头聚合星标必须跟着收藏走（2026-12-04 用户反馈「点了一颗，组头还是空心」）。
+   * 增量口径：后端 favorite_count 是全量统计，搜索态下 files 只剩命中的几份，
+   * 所以这里只能 ±1，不能拿当前 files 重数。
+   */
+  it("收藏切换同步组头的聚合值：1/2 → 2/2 → 1/2", async () => {
+    api.listExternalResumes.mockImplementation(() => Promise.resolve(groupedBody()));
+    const { result } = renderHook(() => useExternalResumes());
+    await waitFor(() => expect(result.current.units).toHaveLength(2));
+
+    result.current.patchItem(1, { favorite: true });
+    await waitFor(() => expect(result.current.units[0].favorite_count).toBe(1));
+
+    result.current.patchItem(2, { favorite: true });
+    await waitFor(() => expect(result.current.units[0].favorite_count).toBe(2));
+
+    result.current.patchItem(2, { favorite: false });
+    await waitFor(() => expect(result.current.units[0].favorite_count).toBe(1));
+  });
+
+  it("非收藏字段的补丁不改聚合值", async () => {
+    api.listExternalResumes.mockImplementation(() => Promise.resolve(groupedBody()));
+    const { result } = renderHook(() => useExternalResumes());
+    await waitFor(() => expect(result.current.units).toHaveLength(2));
+
+    result.current.patchItem(1, { note: "改了备注" });
+    await waitFor(() =>
+      expect(result.current.units[0].files.find((row) => row.id === 1)?.note).toBe("改了备注"),
+    );
+    expect(result.current.units[0].favorite_count ?? 0).toBe(0);
+  });
 });
