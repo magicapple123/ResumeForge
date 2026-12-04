@@ -231,6 +231,17 @@ describe("TrackCard 的右键菜单（#08）", () => {
     expect(rightClick(card).defaultPrevented).toBe(true);
   });
 
+  it("岗位名的右键归行菜单（#6：它已是组合键按钮，没有原生「在新标签页打开」可让位）", async () => {
+    const { card } = renderMenuCard({ job_id: 7, job_link_id: 7 });
+    const entry = screen.getByRole("button", { name: JOB_TITLE });
+
+    expect(rightClick(entry).defaultPrevented).toBe(true);
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+
+    // 对照组：整行右键照旧接管，证明上面不是"菜单整体坏了"。
+    expect(rightClick(card).defaultPrevented).toBe(true);
+  });
+
   it("选中文字后右键归浏览器：行菜单不弹，原生菜单也不被拦", () => {
     const { card } = renderMenuCard({ stage_note: "一面已过" });
     // 用户在这行文字上划选复制过：这份选区就是"我要处理这段文字"的信号。

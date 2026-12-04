@@ -403,23 +403,35 @@
   text-overflow: ellipsis;
 }
 
-/* 岗位名可点（整改 #7）：与简历中心的标题链接同一套"可点"语义（信息蓝）。
-   不加粗、不常驻下划线——这页动作密度已经很高，常驻下划线会让整列都在喊"点我"；
-   hover 用信息色浅底 + 3px 外扩光晕提示，外扩不推挤布局；键盘聚焦给焦点环。 */
-.track-card-job-link {
-  /* WCAG 颜色对比：旧的信息色在浅色卡片上约 4.0:1，axe 判 serious。
-     默认就用强化档 --rf-info-strong（4.5:1 以上），hover/focus 不靠颜色单独承载状态。 */
+/* 岗位名（#6）：Ctrl／Cmd＋单击打开岗位，普通点击留页（与简历中心共用 `CtrlClickJobLink`）。
+   那个组件是 antd `Button type="link"`：32px 高 + 15px 内边距会把 ident 行撑高，默认的
+   `nowrap` / 居中也会让长岗位名在窄屏挤出这一行，所以盒模型与行内文字行为都还原成"一段文字"；
+   颜色仍用强化档 --rf-info-strong（旧信息色在浅色卡片上约 4.0:1，axe 判 serious）。
+   选择器带 `.track-card-ident` 前缀（0,2,0）压过 antd 的 `.ant-btn`（0,1,0）。 */
+.track-card-ident .track-card-job-link {
+  height: auto;
+  padding: 0;
   color: var(--rf-info-strong);
+  font: inherit;
   text-decoration: none;
   border-radius: 3px;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
 }
 
-.track-card-job-link:hover {
-  background: var(--rf-info-bg);
-  box-shadow: 0 0 0 3px var(--rf-info-bg);
+/* 悬停**不加底色、不加 3px 外扩光晕**（2026-12-04 用户要求）：蓝底 + 光晕在长列表里像
+   "整块被选中"，而这里的动作本来就要按组合键才发生。antd 的 link 变体默认
+   `linkHoverBg: transparent`，不覆写就不会有底色；只有文字色需要钉住——
+   它的 hover 规则挂在 `:not(:disabled):not(.ant-btn-disabled):hover` 上（0,4,0），
+   单类名压不住，所以这一条用 `!important`（与 `assistant-message-shell.css` 同一口径）。 */
+.track-card-ident .track-card-job-link:hover {
+  color: var(--rf-info-strong) !important;
+  text-decoration: none;
 }
 
-.track-card-job-link:focus-visible {
+/* 键盘焦点轮廓必须看得见：对只用键盘的人，Ctrl＋Enter 是唯一入口。 */
+.track-card-ident .track-card-job-link:focus-visible {
   outline: 2px solid var(--rf-info);
   outline-offset: 2px;
 }

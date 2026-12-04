@@ -21,7 +21,8 @@ import { CheckOutlined, LinkOutlined, MoreOutlined } from "@ant-design/icons";
 import { Button, Dropdown, Typography } from "antd";
 import type { MenuProps } from "antd";
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { CtrlClickJobLink } from "../../components/common/CtrlClickJobLink";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
@@ -108,6 +109,7 @@ export default function TrackCard({
 }: Props) {
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后行内容停在旧文案。
   useLocale();
+  const navigate = useNavigate();
   const buildMenu = useRowActionMenu();
   // 卡片根节点：右键菜单挂在它上面，而"命中链接/输入框时让位给浏览器"的守卫也挂在它上面。
   const cardRef = useRef<HTMLElement | null>(null);
@@ -120,10 +122,11 @@ export default function TrackCard({
   // 安全判定与助手的 Markdown 外链同一份（`utils/externalUrl`），不为了一个图标再写一套。
   const link = track.link ? safeExternalUrl(track.link) : null;
   const displayName = track.company || track.title || t("trackerUi.card.fallbackName");
-  // 岗位深链（整改 #7 + #39）：只用后端派生的 job_link_id。它一个字段同时覆盖
+  // 岗位深链（整改 #7 + #39 + #6）：只用后端派生的 job_link_id。它一个字段同时覆盖
   // "已关联且岗位还在"与"识别导入的唯一命中"；裸 job_id 在岗位被软删后仍留在库里
   // （外键 SET NULL 只在硬删时生效），直接用它就会渲染一条点进去是空详情的死链。
-  // 只把**岗位名**做成链接——公司名是这一行的身份，不承担跳转（用户原话只要岗位名）。
+  // 只把**岗位名**做成入口——公司名是这一行的身份，不承担跳转（用户原话只要岗位名）。
+  // 2026-12-04（#6）：入口从"点一下就离开列表"的链接换成 Ctrl＋单击（见下方渲染处）。
   const jobIdValue = track.job_link_id ?? null;
   const jobTitle = track.title || t("trackerUi.card.emptyTitle");
   // 显示条件把外部关联也算进来：只看 resume_id 会让"外部简历"的行整段消失。
@@ -286,16 +289,18 @@ export default function TrackCard({
           <Typography.Text strong>
             {track.company || t("trackerUi.card.emptyCompany")}
           </Typography.Text>
-          {/* 岗位名可点（整改 #7）：跳岗位广场并打开该岗位详情，深链与其它入口统一
-              `/jobs?job_id=N`。拿不到岗位 id 时保持原来的纯文本，不给死链。 */}
+          {/* 岗位名（#6）：**Ctrl／Cmd＋单击**才进岗位广场并打开该岗位详情，普通点击留页。
+              与简历中心（内部／外部）共用 `CtrlClickJobLink`——组合键判定、`preventDefault`/
+              `stopPropagation` 与「Ctrl＋单击打开岗位」提示都只有那一份实现，这里只给样式类。
+              深链仍统一 `/jobs?job_id=N`；拿不到派生 id 时保持纯文本，不给死链。 */}
           {jobIdValue !== null ? (
-            <Link
+            <CtrlClickJobLink
+              jobId={jobIdValue}
               className="track-card-job-link"
-              to={`/jobs?job_id=${jobIdValue}`}
-              title={t("trackerUi.card.openJob")}
+              onOpen={(id) => navigate(`/jobs?job_id=${id}`)}
             >
               {jobTitle}
-            </Link>
+            </CtrlClickJobLink>
           ) : (
             <Typography.Text type="secondary">{jobTitle}</Typography.Text>
           )}

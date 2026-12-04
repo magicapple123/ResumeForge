@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 进度行的两处展示契约（本轮整改的两条）：
+ * 进度行的几处展示契约：
  *
  * 1. **关联链接图标**：只在真的填了、且能解析成 http/https 时才可点。新窗口必须带
  *    `rel="noopener noreferrer"`——否则新页面能用 `window.opener` 反向操纵本页。
  * 2. **简历名不截断**：可见文本就是完整标题，`title` 也是同一份。在 JS 里 `slice`
  *    掉的字符，用户既看不到、也没法在 tooltip 里找回来。
+ * 3. **岗位名（#6）**：Ctrl／Cmd＋单击才进岗位详情，普通点击留页。
  */
 import { App as AntdApp } from "antd";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
@@ -48,6 +49,15 @@ const BASE: Track = {
   updated_at: "2026-09-18T08:00:00",
 };
 
+/**
+ * 导航探针：岗位的 Ctrl＋单击是**同窗口一次跳转**（不是新标签），
+ * 所以断言就落在"当前路由变成了什么"上，而不是"某个 href 长什么样"。
+ */
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
+
 function renderCard(
   patch: Partial<Track> = {},
   onStatusChange?: (track: Track, next: TrackStatus) => void,
@@ -63,49 +73,90 @@ function renderCard(
           onStatusChange={onStatusChange}
           statusPending={statusPending}
         />
+        <LocationProbe />
       </AntdApp>
     </MemoryRouter>,
   );
 }
 
 /**
- * 岗位深链（整改 #7 + #39）：岗位名可点，公司名不承担跳转。
+ * 岗位深链（整改 #7 + #39，2026-12-04 #6 改成组合键）：岗位名用 **Ctrl／Cmd＋单击**
+ * 才跳岗位广场并打开该岗位详情，普通点击留页——与简历中心共用 `CtrlClickJobLink`。
  *
- * 唯一来源是后端派生的 `job_link_id`：已关联且岗位还在、或识别导入的唯一命中。
- * 裸 `job_id` 在岗位被软删后仍留在库里，不能拿来画链接（#39 的死链就是这样来的）。
+ * 唯一来源仍是后端派生的 `job_link_id`：已关联且岗位还在、或识别导入的唯一命中。
+ * 裸 `job_id` 在岗位被软删后仍留在库里，不能拿来画入口（#39 的死链就是这样来的）。
  */
-describe("TrackCard 的岗位名深链", () => {
-  it("有 job_link_id 时岗位名是链接，指向岗位广场的深链", () => {
+describe("TrackCard 的岗位名深链（#6：Ctrl＋单击）", () => {
+  const location = () => screen.getByTestId("location").textContent;
+  const jobEntry = () => screen.getByRole("button", { name: JOB_TITLE });
+
+  it("有 job_link_id 时普通点击不导航（这一下只是点到文字）", () => {
     renderCard({ job_id: 7, job_link_id: 7 });
 
-    const link = screen.getByRole("link", { name: JOB_TITLE });
-    expect(link).toHaveAttribute("href", "/jobs?job_id=7");
-    expect(link).toHaveAttribute("title", t("trackerUi.card.openJob"));
+    fireEvent.click(jobEntry());
+
+    expect(location()).toBe("/tracker");
     // 公司名仍是纯文本（这一行的身份，不做跳转）。
-    expect(screen.queryByRole("link", { name: COMPANY })).toBeNull();
+    expect(screen.queryByRole("button", { name: COMPANY })).toBeNull();
   });
 
-  it("job_id 为空、只有派生 job_link_id 时也可点（导入的行）", () => {
+  it("Ctrl＋单击同窗口进 /jobs?job_id=7", () => {
+    renderCard({ job_id: 7, job_link_id: 7 });
+
+    fireEvent.click(jobEntry(), { ctrlKey: true });
+
+    expect(location()).toBe("/jobs?job_id=7");
+  });
+
+  it("job_id 为空、只有派生 job_link_id 时也用派生 id 跳（导入的行）", () => {
     renderCard({ job_id: null, job_link_id: 12 });
 
-    expect(screen.getByRole("link", { name: JOB_TITLE })).toHaveAttribute(
-      "href",
-      "/jobs?job_id=12",
-    );
+    fireEvent.click(jobEntry(), { ctrlKey: true });
+
+    expect(location()).toBe("/jobs?job_id=12");
   });
 
-  it("只有裸 job_id（岗位已软删，后端未派生）时是纯文本：不给死链", () => {
+  it("只有裸 job_id（岗位已软删，后端未派生）时是纯文本：不给死链，也没有组合键提示", () => {
     renderCard({ job_id: 7, job_link_id: null });
 
+    expect(screen.queryByRole("button", { name: JOB_TITLE })).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText(JOB_TITLE)).toBeInTheDocument();
+    expect(screen.queryByText(t("resumesPage.jobLink.ctrlClickHint"))).toBeNull();
   });
 
-  it("两个 id 都没有时岗位名是纯文本：不给死链", () => {
+  it("两个 id 都没有时岗位名是纯文本：不给死链，也没有组合键提示", () => {
     renderCard({ job_id: null, job_link_id: null });
 
+    fireEvent.mouseEnter(screen.getByText(JOB_TITLE));
+
+    expect(screen.queryByRole("button", { name: JOB_TITLE })).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByText(JOB_TITLE)).toBeInTheDocument();
+    expect(screen.queryByText(t("resumesPage.jobLink.ctrlClickHint"))).toBeNull();
+  });
+
+  it("键盘等价：Ctrl＋Enter 走同一条路径，不带组合键的 Enter 留页", () => {
+    renderCard({ job_id: 7, job_link_id: 7 });
+
+    // 只用键盘的人没有"按住 Ctrl 再点"，组合键 + 回车是唯一入口。
+    fireEvent.keyDown(jobEntry(), { key: "Enter", ctrlKey: true });
+    expect(location()).toBe("/jobs?job_id=7");
+  });
+
+  it("单独回车不导航：与普通点击同一口径，不偷偷变成「按一下就离开列表」", () => {
+    renderCard({ job_id: 7, job_link_id: 7 });
+
+    fireEvent.keyDown(jobEntry(), { key: "Enter" });
+
+    expect(location()).toBe("/tracker");
+  });
+
+  it("悬停给出共用的提示「Ctrl＋单击打开岗位」", async () => {
+    renderCard({ job_id: 7, job_link_id: 7 });
+
+    fireEvent.mouseEnter(jobEntry());
+
+    expect(await screen.findByText(t("resumesPage.jobLink.ctrlClickHint"))).toBeInTheDocument();
   });
 });
 
@@ -144,6 +195,8 @@ describe("TrackCard 的简历名", () => {
     expect(node).not.toBeNull();
     expect(node).toHaveTextContent(LONG_RESUME_TITLE);
     expect(node).toHaveAttribute("title", LONG_RESUME_TITLE);
+    // 简历名不绑定 #6 的组合键手势：它是纯文本 span，不是按钮/链接。
+    expect(node?.tagName).toBe("SPAN");
   });
 
   it("只剩标题快照（简历已删）时标注历史关联，不臆造还关联着", () => {
