@@ -60,12 +60,15 @@ export default function ResumesPage() {
     keyword,
     jobId,
     hasJobFilter,
+    // 公司筛选（001）：URL 的 company / company_empty 合成值，页面只负责往下传。
+    companyFilter,
+    company,
+    companyEmpty,
     page,
     pageSize,
     sortState,
     groupSortState,
     sortChanged,
-    folded,
     pageGroups,
     totalGroups,
     loadedItems,
@@ -80,6 +83,7 @@ export default function ResumesPage() {
     setPageSize,
     applyKeyword,
     applyJobFilter,
+    applyCompanyFilter,
     applyHasJobFilter,
     applySort,
     applyGroupSort,
@@ -136,6 +140,9 @@ export default function ResumesPage() {
     keyword,
     jobId,
     hasJobFilter,
+    // 公司筛选也必须传下去：否则"全选全部简历"会选中列表里看不见的简历（001 验收）。
+    company,
+    companyEmpty,
     setSelectedIds: batch.setSelected,
   });
 
@@ -313,13 +320,16 @@ export default function ResumesPage() {
       <ResumeFilterBar
         keyword={keyword}
         jobId={jobId}
+        companyFilter={companyFilter}
         hasJobFilter={hasJobFilter}
         // 「恢复默认排序」只看"当前屏幕上那套排序"是否离开默认：折叠视图归组级排序，
         // 平铺视图归服务端排序。谁在屏幕上就复位谁（见 useResumesPageView 的 sortChanged）。
         sortChanged={sortChanged}
         onNewResume={() => setManualOpen(true)}
         onOpenArchive={() => setArchiveOpen(true)}
-        onJobFilterChange={applyJobFilter}
+        onCompanyFilterChange={applyCompanyFilter}
+        // 岗位深链标签的清除只删 job_id（公司 / 关键词 / 关联关系原样保留）。
+        onJobFilterClear={() => applyJobFilter(undefined)}
         onKeywordCommit={applyKeyword}
         onHasJobFilterChange={applyHasJobFilter}
         onSortReset={resetSort}
@@ -327,19 +337,19 @@ export default function ResumesPage() {
       <ResumeBatchToolbar
         selecting={batch.selecting}
         count={batch.selectedCount}
-        total={totalGroups}
+        // 全选的计数必须是**简历份数**，不是折叠视图的组数：公司筛选下常有
+        // 「1 个岗位 · 11 份简历」，写「共 1 个」会让用户以为只能选到 1 份
+        // （QA 2026-12-04 实测的界面自相矛盾）。
+        total={loadedItems.length}
         summary={batchSummary}
         selectAllLoading={selectAllPagesLoading}
         exporting={batchActions.exporting}
         onSelectAll={() => {
-          // CR-33：折叠视图里的「全选所有简历」会选中看不见的版本，且它是唯一一个
-          // 可能被误解为"对整组操作"的入口——明确拒绝，并告诉用户怎么继续。
-          // 平铺视图（没有可折叠的多版本）保持原行为。
-          if (!folded) {
-            void selectAllPages();
-            return;
-          }
-          message.info(t("resumes.list.selectAllFolded"));
+          // 折叠视图也允许跨页全选：按钮本身写的是「全选全部简历」，命中集合与
+          // 列表（以及 `/api/resumes/ids` 的筛选口径）一致；选区摘要会说清
+          // 「已选 N 份（含 M 个整组岗位）」。此前在折叠态直接拒绝，等于把
+          // 公司筛选场景下唯一的全选入口封死（001 验收要求该集合与列表一致）。
+          void selectAllPages();
         }}
         onAction={batchActions.handleBatchAction}
         onExit={batch.exitSelecting}

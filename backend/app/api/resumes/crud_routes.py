@@ -17,6 +17,7 @@ from ...schemas.resume import (
     ManualResumeRequest,
     ResumeBatchDeleteResult,
     ResumeBatchRequest,
+    ResumeCompanyOption,
     ResumeContentSave,
     ResumeFavoriteUpdate,
     ResumeNoteUpdate,
@@ -40,6 +41,7 @@ from ...services.resume.manual_creation import (
 from ...services.resume.resume_labels import normalize_language
 from ...services.resume.resume_read_service import (
     ResumeNotFound,
+    resume_company_options,
     resume_detail,
 )
 from ...services.resume.resume_read_service import (
@@ -167,6 +169,14 @@ def list_resume_ids(
         default=False,
         description="面试关联简历：与 job_id 组合时同时返回「本岗位的」与「通用的」简历",
     ),
+    company: str | None = Query(
+        default=None,
+        description="只看该公司下的简历（按 trim 归一比较，001）",
+    ),
+    company_empty: bool = Query(
+        default=False,
+        description="只看公司为空的简历（「未关联公司」；优先级高于 company）",
+    ),
 ):
     """当前筛选下**全部**简历的 id（不分页）：批量选择「全选全部简历」用。
 
@@ -182,7 +192,28 @@ def list_resume_ids(
         favorite=favorite,
         has_job=has_job,
         include_general=include_general,
+        company=company,
+        company_empty=company_empty,
     )
+
+
+@router.get("/companies", response_model=list[ResumeCompanyOption])
+def list_resume_companies(
+    db: Session = Depends(get_db),
+    keyword: str = Query(default="", description="可选，按公司名过滤（LIKE，通配符按字面量）"),
+    limit: int = Query(default=20, ge=1, le=100, description="最多返回多少家公司"),
+):
+    """简历库里出现过的公司 + 份数（001）：公司筛选下拉的远程搜索数据源。
+
+    只统计 ``saved_only()`` + ``trash.live_only()``，``GROUP BY trim(company)``，
+    排除空串，按 ``rf_pinyin`` 排序——口径与 ``GET /api/resumes`` 的 ``company``
+    筛选同源，所以"选项写 5 份"点进去就是 5 份。空公司（「未关联公司」）**不在**
+    这里返回：那一项由前端固定追加，走独立的 ``company_empty`` 参数。
+
+    **声明在 ``/{resume_id}`` 之前**：``companies`` 是字面量段，排在参数段后面会被
+    当成记录 id 匹配、以 422 结束（与 ``/templates``、``/ids`` 同一条不变量）。
+    """
+    return resume_company_options(db, keyword=keyword, limit=limit)
 
 
 add_action_route(router, all_actions()["get_resume"], route_path="/{resume_id}")
