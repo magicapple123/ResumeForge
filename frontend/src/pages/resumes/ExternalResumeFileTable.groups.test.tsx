@@ -5,9 +5,10 @@
  * 从 `ExternalResumeFileTable.test.tsx` 另开一个文件（那个守平铺时代的三件事），
  * 这里只钉组头与新层级独有的东西：
  *
- * 1. **组头不跨列**：六列各放各的内容，没有一个 `—`；
- * 2. 收藏列是只读**聚合星标**（三态，`role="img"`），文件列是「N 份简历」并把最新文件名
- *    挂在 `title` 上，上传时间给组内**最早**、最近更新给组内最新；
+ * 1. **组头把「文件 + 目标岗位」并成一格**（2026-12-04 方案 A）：标题 + 份数徽标同格，
+ *    六列信息一个不少，也没有一个 `—`；
+ * 2. 收藏列是只读**聚合星标**（三态，`role="img"`），份数徽标把最新文件名挂在 `title` 上，
+ *    上传时间给组内**最早**、最近更新给组内最新；
  * 3. 操作列是「展开 / 收起」文字按钮（不带份数），点到它只切换一次；
  * 4. 展开后子项缩进 + 竖线（类名挂在文件格内部的包裹层）、组内最后一行带 `is-last`；
  * 5. 子项**不重复岗位信息**（文件列跨两列，岗位格让位）；
@@ -130,7 +131,7 @@ const collapseButton = () =>
 
 afterEach(cleanup);
 
-describe("ExternalResumeFileTable · 组头六列各有其值（002）", () => {
+describe("ExternalResumeFileTable · 组头信息完整（002 / 方案 A）", () => {
   it("收藏聚合星标 + 份数 + 岗位名 + 上传时间 + 最近更新 + 展开按钮，没有一个空列", () => {
     const { container } = renderTable();
 
@@ -161,12 +162,22 @@ describe("ExternalResumeFileTable · 组头六列各有其值（002）", () => {
     expect(within(groupRow()).queryByText("—")).toBeNull();
   });
 
-  it("组头不再跨列：六格各自一格，没有任何 colSpan > 1", () => {
+  /**
+   * 2026-12-04 方案 A：组头把「文件 + 目标岗位」并成一格。
+   *
+   * 原因：文件列 260px 里只有「2 份简历」约 60px，右侧空 200px，岗位名被推到第三列，
+   * 整行断成两截。合并后标题从左边连续读，份数变成跟在标题后的徽标；六列信息一个不少
+   * （收藏 / 合并格 / 上传时间 / 最近更新 / 操作），只是少了中间那块空白。
+   */
+  it("组头把「文件 + 目标岗位」两列并成一格：5 个单元格、合并格同时含标题与份数", () => {
     renderTable();
 
     const cells = [...groupRow().querySelectorAll<HTMLTableCellElement>("td")];
-    expect(cells).toHaveLength(6);
-    expect(cells.every((cell) => cell.colSpan === 1)).toBe(true);
+    // 岗位列 `colSpan: 0` 让位后 antd 不再渲染那一格，所以是 5 个 td。
+    expect(cells.map((cell) => cell.colSpan)).toEqual([1, 2, 1, 1, 1]);
+    const merged = cells[1];
+    expect(merged.textContent).toContain("Backend Engineer");
+    expect(merged.textContent).toContain(t("resumesPage.external.group.count", { count: 3 }));
   });
 
   it("三态星标：0 份收藏是空心星，全部收藏是实心星全色", () => {

@@ -4,10 +4,11 @@
  *
  * 一行可能是两种东西：
  *
- * - **组头行**（`kind: "group"`）：一个岗位一行，只做汇总与展开。它**不跨列**——每一列
- *   只放自己的内容（2026-12-04 002 修订）：收藏列是只读聚合星标、文件列是「N 份简历」、
- *   目标岗位列是展开三角 + 岗位名、上传时间是组内**最早**上传、最近更新是组内最新的那一个、
- *   操作列是「展开 / 收起」。收藏、选择、删除、详情都**不在**组头上，它们属于具体的文件
+ * - **组头行**（`kind: "group"`）：一个岗位一行，只做汇总与展开。2026-12-04 方案 A 起
+ *   它把「文件 + 目标岗位」并成一格（`colSpan: 2`）：展开三角 + 岗位名 + 「N 份简历」徽标，
+ *   因为文件列 260px 里只放得下约 60px 的份数短句，右侧会空出 200px、标题被推到第三列，
+ *   整行读起来断成两截。时间两列仍是组内**最早**上传与组内最新更新，操作列是「展开 / 收起」。
+ *   收藏、选择、删除、详情都**不在**组头上，它们属于具体的文件
  *   （批量操作只作用于明确选中的文件）；
  * - **文件行**（`kind: "file"`）：类型徽标 + 文件名 + 状态副行，时间各自成列。文件行再分两种：
  *   展开组里的**子项**（`child: true`：文件列跨两列、文字缩进 28px、左侧画竖向引导线）
@@ -48,7 +49,6 @@ import type { RowActionItem } from "../../components/common/RowActions";
 import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
 import { ExternalResumeFileCell } from "../../features/external-resume/ExternalResumeFileCell";
 import { ExternalResumeGroupCell } from "../../features/external-resume/ExternalResumeGroupCell";
-import { ExternalResumeGroupFileCell } from "../../features/external-resume/ExternalResumeGroupFileCell";
 import ContextMenuRow from "../../features/external-resume/ExternalResumeUnitRow";
 import { buildUnitRows, groupUnitKeys } from "../../features/external-resume/externalResumeUnits";
 import type { ExternalUnitRow } from "../../features/external-resume/externalResumeUnits";
@@ -293,11 +293,17 @@ export default function ExternalResumeFileTable({
       sorter: true,
       sortOrder: sortOrderFor("file", sortState),
       sortDirections: sortDirectionsFor("file"),
-      // 组内文件行吃掉「目标岗位」列（不重复岗位信息）；组头与独立文件各占各的列。
-      onCell: (row) => (row.kind === "file" && row.child ? { colSpan: 2 } : {}),
+      // 组头与组内文件行都吃掉「目标岗位」列：文件行的岗位信息与组头重复，
+      // 组头则把「▼ 岗位名 + N 份」放在这一格从左连续读出（2026-12-04 方案 A）。
+      onCell: (row) =>
+        row.kind === "group" || (row.kind === "file" && row.child) ? { colSpan: 2 } : {},
       render: (_, row) =>
         row.kind === "group" ? (
-          <ExternalResumeGroupFileCell unit={row.unit} />
+          <ExternalResumeGroupCell
+            unit={row.unit}
+            expanded={expandedKeys.includes(row.unit.key)}
+            onOpenJob={openJob}
+          />
         ) : (
           <ExternalResumeFileCell item={row.file} onOpen={openByContent} nested={row.child} />
         ),
@@ -309,18 +315,10 @@ export default function ExternalResumeFileTable({
       sorter: true,
       sortOrder: sortOrderFor("job", sortState),
       sortDirections: sortDirectionsFor("job"),
-      // 组内文件行已经在上一格跨了两列，这一格让位（colSpan: 0）。
-      onCell: (row) => (row.kind === "file" && row.child ? { colSpan: 0 } : {}),
-      render: (_, row) =>
-        row.kind === "group" ? (
-          <ExternalResumeGroupCell
-            unit={row.unit}
-            expanded={expandedKeys.includes(row.unit.key)}
-            onOpenJob={openJob}
-          />
-        ) : row.child ? null : (
-          jobCell(row.file, openJob)
-        ),
+      // 组头与组内文件行都在上一格跨了两列，这一格让位（colSpan: 0）。
+      onCell: (row) =>
+        row.kind === "group" || (row.kind === "file" && row.child) ? { colSpan: 0 } : {},
+      render: (_, row) => (row.kind === "group" || row.child ? null : jobCell(row.file, openJob)),
     },
     {
       title: t("resumesPage.external.column.created"),

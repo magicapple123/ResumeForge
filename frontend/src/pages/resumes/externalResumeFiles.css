@@ -173,12 +173,20 @@
   background: var(--rf-fill-quaternary, rgb(0 0 0 / 2%));
 }
 
-/* 组头 · 目标岗位格：三角 + 岗位名。三角 20px 决定了子项缩进的基准（8 + 20 = 28）。 */
+/* 组头主格（2026-12-04 方案 A）：三角 + 岗位名 + 份数徽标。
+   三角 20px 决定了子项缩进的基准（8 + 20 = 28）；标题自己可换行，徽标不跟着换行。 */
 .external-resume-group-job {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
+}
+
+/* 标题包一层：flex 子项默认 `min-width: auto`，长岗位名会把徽标顶出格。
+   **不 grow**：徽标要紧跟在标题后面（`flex: 1` 会把它推到合并格最右，又空出一段）。 */
+.external-resume-group-job-main {
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 /* 折叠三角：纯装饰（`aria-hidden`），点它等于点行。自绘三角而不是 antd 的展开列，
@@ -209,11 +217,20 @@
   transform: rotate(90deg);
 }
 
-/* 组头 · 文件格：份数是**汇总信息**，次要文字，别跟岗位名抢注意力。 */
+/* 份数徽标：**汇总信息**，轻量底色 + 次要文字，跟在岗位名后面，不抢标题的注意力。
+   `flex: none` + `nowrap`：岗位名换行时徽标留在第一行，不被拉成两行或被挤没。 */
 .external-resume-group-count {
-  font-size: 13px;
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+  padding: 0 8px;
+  height: 20px;
+  line-height: 20px;
+  border-radius: 999px;
+  background: var(--rf-fill-secondary, #f2f4f7);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--rf-text-tertiary, rgb(0 0 0 / 45%));
+  color: var(--rf-text-secondary, rgb(0 0 0 / 65%));
+  white-space: nowrap;
 }
 
 /* 组头 · 操作格：「展开 / 收起」文字按钮。行本身可点，所以按钮必须自己拦冒泡。 */
