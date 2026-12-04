@@ -304,20 +304,28 @@ def list_external_resume_units(
     }
     for row in files:
         # 只有真的成组（该岗位 ≥2 份有效文件）才按岗位归堆；单份岗位的文件仍是独立一条。
-        is_group = bool(row.job_id) and int(job_stats.get(int(row.job_id), (0, 0, None))[0]) >= 2
-        bucket = ("group", int(row.job_id)) if is_group else ("file", int(row.id))
+        # `job_id` 可空（未关联岗位），先归一成 int 再查统计，避免把 `None` 传进 dict。
+        job_id_value = int(row.job_id) if row.job_id is not None else 0
+        is_group = bool(job_id_value) and int(job_stats.get(job_id_value, (0, 0, None))[0]) >= 2
+        bucket: tuple[str, int] = ("group", job_id_value) if is_group else ("file", int(row.id))
         buckets.setdefault(bucket, []).append(row)
     units: list[ExternalResumeUnit] = []
     for row in rows:
         job_pk = int(row.unit) if int(row.unit) > 0 else None
-        grouped = job_pk is not None and int(job_stats.get(job_pk, (0, 0, None))[0]) >= 2
-        if grouped:
-            key, kind, bucket = f"group:{job_pk}", "group", ("group", job_pk)
+        # 用「已收窄的岗位 id」而不是布尔量：`grouped` 是 bool，类型检查不会据它把
+        # `job_pk` 从 `int | None` 收窄成 `int`，下面 `job_stats[job_pk]` 就会被判成错误。
+        grouped_job_id = (
+            job_pk
+            if job_pk is not None and int(job_stats.get(job_pk, (0, 0, None))[0]) >= 2
+            else None
+        )
+        if grouped_job_id is not None:
+            key, kind, bucket = f"group:{grouped_job_id}", "group", ("group", grouped_job_id)
         else:
             key, kind, bucket = f"file:{int(row.min_id)}", "file", ("file", int(row.min_id))
         unit_files = buckets.get(bucket, [])
-        if grouped:
-            total_count, favorite_count, earliest_created_at = job_stats[job_pk]
+        if grouped_job_id is not None:
+            total_count, favorite_count, earliest_created_at = job_stats[grouped_job_id]
         else:
             # 独立文件就是它自己：份数 1、收藏看它自己、上传时间取它自己的。
             own = unit_files[0] if unit_files else None
