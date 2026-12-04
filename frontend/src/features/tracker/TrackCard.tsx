@@ -290,8 +290,9 @@ export default function TrackCard({
             {track.company || t("trackerUi.card.emptyCompany")}
           </Typography.Text>
           {/* 岗位名（#6）：**Ctrl／Cmd＋单击**才进岗位广场并打开该岗位详情，普通点击留页。
-              与简历中心（内部／外部）共用 `CtrlClickJobLink`——组合键判定、`preventDefault`/
-              `stopPropagation` 与「Ctrl＋单击打开岗位」提示都只有那一份实现，这里只给样式类。
+              与简历中心（内部／外部）共用 `CtrlClickJobLink`——组合键判定与 `preventDefault`/
+              `stopPropagation` 只有那一份实现，这里只给样式类。2026-12-04 #4 起不再挂悬停
+              提示气泡，悬停只剩手型光标。
               深链仍统一 `/jobs?job_id=N`；拿不到派生 id 时保持纯文本，不给死链。 */}
           {jobIdValue !== null ? (
             <CtrlClickJobLink

@@ -9,15 +9,15 @@
  *   外部组头本身是展开控件，普通点击照旧冒泡去展开／收起；
  * - 组合点击必须 `preventDefault()`（否则浏览器会按"新标签打开"处理）并
  *   `stopPropagation()`（否则组头会把这一下当成展开）；
- * - 键盘等价：聚焦后 Ctrl＋Enter 走同一条路径（只看得到提示、按不了鼠标的人也有路）；
+ * - 键盘等价：聚焦后 Ctrl＋Enter 走同一条路径；
+ * - **不挂悬停提示**（2026-12-04 #4）：气泡会盖住相邻行、也让列表看起来像"每个名字都
+ *   有隐藏功能"；入口的可发现性交给手册与右键菜单，悬停只保留手型光标；
  * - 没有有效岗位 id 的调用方**不要**用它，直接渲染纯文本（死链比没有链接更糟）。
  *
  * 组件刻意做小：展开、选中、打开详情这些都不在这里，免得出现第二套"这一下点了算谁的"状态。
  */
-import { Button, Tooltip } from "antd";
+import { Button } from "antd";
 import type { ReactNode } from "react";
-import { t } from "../../i18n";
-import { useLocale } from "../../i18n/i18nContext";
 
 /** 组合键判定：Ctrl（Windows / Linux）与 Cmd（macOS）都认。 */
 function withModifier(event: { ctrlKey: boolean; metaKey: boolean }): boolean {
@@ -34,30 +34,26 @@ interface Props {
 }
 
 export function CtrlClickJobLink({ jobId, children, className, onOpen }: Props) {
-  useLocale();
-  const hint = t("resumesPage.jobLink.ctrlClickHint");
   return (
-    <Tooltip title={hint}>
-      <Button
-        type="link"
-        className={className ?? "table-text-link external-resume-job-link"}
-        // 普通点击不拦：让它照旧冒泡（组头据此展开／收起），离开列表这件事只走组合键。
-        onClick={(event) => {
-          if (!withModifier(event)) return;
-          event.preventDefault();
-          event.stopPropagation();
-          onOpen(jobId);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || !withModifier(event)) return;
-          event.preventDefault();
-          event.stopPropagation();
-          onOpen(jobId);
-        }}
-      >
-        {children}
-      </Button>
-    </Tooltip>
+    <Button
+      type="link"
+      className={className ?? "table-text-link external-resume-job-link"}
+      // 普通点击不拦：让它照旧冒泡（组头据此展开／收起），离开列表这件事只走组合键。
+      onClick={(event) => {
+        if (!withModifier(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onOpen(jobId);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || !withModifier(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onOpen(jobId);
+      }}
+    >
+      {children}
+    </Button>
   );
 }
 
