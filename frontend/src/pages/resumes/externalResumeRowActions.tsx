@@ -5,9 +5,10 @@
  * 从 `ExternalResumeFileTable.tsx` 抽出：表格主文件只保留 `<Table>` 装配与列定义，
  * 单条动作全集（行尾「⋯」与整行右键共用一份）在这里按记录 + 回调拼出来。
  */
-import { Button, Tag, Tooltip } from "antd";
+import { Tag, Tooltip } from "antd";
 import type { ExternalResumeItem } from "../../api/externalResumes";
 import type { RowActionItem, RowMenuItem } from "../../components/common/RowActions";
+import { CtrlClickJobLink } from "../../components/common/CtrlClickJobLink";
 import { t } from "../../i18n";
 import { batchSelectAction } from "./resumeTableActions";
 
@@ -111,8 +112,11 @@ export function buildPrimaryActions(
   ];
 }
 
-/** 岗位列渲染（#39b / #4）：空 id →「—」；标题空 → 纯文本 `#id` + 说明；正常 → Tag 套 link Button。 */
-export function jobCell(item: ExternalResumeItem, navigate: (path: string) => void) {
+/**
+ * 岗位列渲染（#39b / #4 / #5）：空 id →「—」；标题空 → 纯文本 `#id` + 说明；
+ * 正常 → Tag 套 Ctrl＋单击入口（普通点击留在列表，组合点击才去岗位详情）。
+ */
+export function jobCell(item: ExternalResumeItem, onOpenJob: (jobId: number) => void) {
   if (!item.job_id) return <span className="external-resume-empty">—</span>;
   if (!item.job_title) {
     return (
@@ -122,14 +126,10 @@ export function jobCell(item: ExternalResumeItem, navigate: (path: string) => vo
     );
   }
   return (
-    <Button
-      type="link"
-      className="table-text-link external-resume-job-link"
-      onClick={() => navigate(`/jobs?job_id=${item.job_id}`)}
-    >
+    <CtrlClickJobLink jobId={item.job_id} onOpen={onOpenJob}>
       <Tag color="blue" className="external-resume-job">
         {item.job_title}
       </Tag>
-    </Button>
+    </CtrlClickJobLink>
   );
 }

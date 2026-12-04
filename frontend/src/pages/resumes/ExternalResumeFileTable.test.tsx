@@ -23,6 +23,7 @@ import ExternalResumeFileTable, {
   parseExternalSort,
 } from "./ExternalResumeFileTable";
 import type { ExternalSortState } from "./ExternalResumeFileTable";
+import { fileUnit } from "../../features/external-resume/externalResumeUnits";
 import { buildRowMenu } from "./externalResumeRowActions";
 import type { ExternalRowActionDeps } from "./externalResumeRowActions";
 import { defaultDetailTab } from "./useExternalResumeDetail";
@@ -69,18 +70,33 @@ function renderTable(ui: ReactElement) {
   return render(<AntdApp>{ui}</AntdApp>);
 }
 
-/** 一份带齐所有稳定回调的表格；每个用例只覆盖自己关心的那几个。 */
-function table(overrides: Record<string, unknown> = {}) {
+/**
+ * 一份带齐所有稳定回调的表格；每个用例只覆盖自己关心的那几个。
+ *
+ * `files` 会按"每份文件一条独立条目"包成 `units`（组头行为另有专门的组测试文件），
+ * 这样平铺时代的断言（文件名可点、星标、排序、分页）继续守在同一个表上。
+ */
+function table({
+  files = [item()],
+  ...overrides
+}: { files?: ExternalResumeItem[] } & Record<string, unknown> = {}) {
   return (
     <ExternalResumeFileTable
-      items={[item()]}
+      units={files.map(fileUnit)}
+      searchActive={false}
       loading={false}
       batch={batchStub()}
       batchActions={[]}
       navigate={noop}
       sortState={DEFAULT_EXTERNAL_SORT_STATE}
       onSortChange={noop}
-      paging={{ page: 1, pageSize: 20, total: 1, onChange: noop }}
+      paging={{
+        page: 1,
+        pageSize: 20,
+        total: files.length,
+        fileTotal: files.length,
+        onChange: noop,
+      }}
       onOpenText={noop}
       onOpenOriginal={noop}
       onOpenCheck={noop}
@@ -163,7 +179,7 @@ describe("ExternalResumeFileTable · 文件名可点（R9-2）", () => {
     const onOpenOriginal = vi.fn();
     renderTable(
       table({
-        items: [
+        files: [
           item({ has_text: false, text_chars: 0, name: "scan.pdf", mime: "application/pdf" }),
         ],
         onOpenText,
@@ -231,7 +247,7 @@ describe("ExternalResumeFileTable · 分页（R9 / 与内部简历对齐）", ()
    */
   it("9 条数据也有分页器，并显示「共 9 份」", () => {
     const { container } = renderTable(
-      table({ paging: { page: 1, pageSize: 20, total: 9, onChange: noop } }),
+      table({ paging: { page: 1, pageSize: 20, total: 9, fileTotal: 9, onChange: noop } }),
     );
 
     const pagination = container.querySelector(".external-resume-pagination");
@@ -252,7 +268,7 @@ describe("ExternalResumeFileTable · 分页（R9 / 与内部简历对齐）", ()
     // 总数 9（不到 antd「超过 50 条才默认给条数选择器」的阈值）：这一段必须靠
     // `showSizeChanger` 显式打开，去掉它这条会红。
     const { container } = renderTable(
-      table({ paging: { page: 1, pageSize: 20, total: 9, onChange } }),
+      table({ paging: { page: 1, pageSize: 20, total: 9, fileTotal: 9, onChange } }),
     );
 
     // 条数选择器是 `showSizeChanger` 才有的那一段（去掉它这条会红）。
@@ -269,7 +285,7 @@ describe("ExternalResumeFileTable · 分页（R9 / 与内部简历对齐）", ()
   it("翻页把页码与当前条数一起回传给面板", () => {
     const onChange = vi.fn();
     const { container } = renderTable(
-      table({ paging: { page: 1, pageSize: 20, total: 120, onChange } }),
+      table({ paging: { page: 1, pageSize: 20, total: 120, fileTotal: 120, onChange } }),
     );
 
     expect(container.querySelector(".ant-pagination")).not.toBeNull();
@@ -302,7 +318,7 @@ describe("ExternalResumeFileTable · 收藏与备注（T28）", () => {
   });
 
   it("已收藏的行：星标的无障碍名是「取消收藏」，且 aria-pressed 为真", () => {
-    renderTable(table({ items: [item({ favorite: true })] }));
+    renderTable(table({ files: [item({ favorite: true })] }));
 
     const button = star(t("resumes.list.favoriteRemove"));
     expect(button.getAttribute("aria-pressed")).toBe("true");
@@ -310,13 +326,13 @@ describe("ExternalResumeFileTable · 收藏与备注（T28）", () => {
 
   it("有备注才渲染备注行；没有备注不留空行（验收项 2）", () => {
     const { container, rerender } = renderTable(
-      table({ items: [item({ note: "client-version" })] }),
+      table({ files: [item({ note: "client-version" })] }),
     );
     expect(container.querySelector(".external-resume-note")?.textContent).toContain(
       "client-version",
     );
 
-    rerender(<AntdApp>{table({ items: [item({ note: "" })] })}</AntdApp>);
+    rerender(<AntdApp>{table({ files: [item({ note: "" })] })}</AntdApp>);
     expect(container.querySelector(".external-resume-note")).toBeNull();
   });
 

@@ -1,56 +1,46 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 外部简历列表的「文件行」表格（2026-11-26 整改 #3 / T09）。
+ * 外部简历列表的表格：**按同岗位收拢 + 默认全部折叠**（2026-12-04 #2，前置改造 #3/T09）。
  *
- * 原来的每一行是「文件名 + 外部标签 + N 字 + 关联岗位 + 时间」挤在一行副文案里：
- * 类型只能靠文件名后缀猜，状态（有没有提取到文字）排在中间，岗位与时间没有列、无法
- * 纵向对齐比较。现在按**文件行**重排：
+ * 一行可能是两种东西：
  *
- * - 第一列「收藏」：与简历中心同一颗星、同一 48px 列宽、同一零内边距（#17）；第二列
- *   「文件」：类型徽标（`fileKindOf`，接口本来就返回 `mime`）+ 文件名，
- *   副行**状态排第一**——「已提取 N 字」/「未提取到文字 · 扫描件或图片型 PDF」（警示色）；
- * - 岗位、上传时间各自成列：时间右对齐 + 等宽数字，没有关联岗位显示「—」；
- * - 岗位列可点（#4）：`Tag` 套 `Button type="link"`，跳 `/jobs?job_id=N`；
- *   岗位已被删除（外键 `SET NULL`，所以 `job_id` 为 null）时**不渲染链接**，
- *   避免死链；岗位名为空则文案回落到 `#id`，链接仍然可用。
- * - 每行不再有「外部」标签：整页都是外部简历，这个标签零信息量；
- * - 主操作按内容变：有文字 →「查看文本」，没文字 →「预览原件」；「用于面试」在没有
- *   文字时置灰并附说明（见 `RowActionItem.tooltip`）。
+ * - **组头行**（`kind: "group"`）：一个岗位一行，只做汇总与展开——岗位名（Ctrl＋单击去
+ *   岗位详情）、「N 份简历」、最近更新的文件与时间；收藏 / 选择 / 操作都**不在**组头上，
+ *   它们属于具体的文件（批量操作只作用于明确选中的文件）；
+ * - **文件行**（`kind: "file"`）：类型徽标 + 文件名 + 状态副行，岗位与时间各自成列。
  *
- * ## 批量选择：非多选态**不挂载** `rowSelection`（T09 / R9-1）
+ * ## 展开状态：初次进入与重新进入都折叠，搜索是例外
  *
- * 旧实现把勾选列常驻 DOM、靠 CSS `visibility: collapse` 折叠，理由是"切多选态时列宽
- * 不跳"。但 Chrome 下 `<col>` 即使 collapse 也仍参与表头背景的绘制宽度——结果是表格
- * 左缘永远多出一条白带（勾选列那 40px 宽的表头背景铺不过去）。现在只有多选态才传
- * `rowSelection`，列根本不渲染：左缘白带从结构上消失，代价只是切进多选时列宽变化
- * 一次（用户刚点了"批量选择"，这一次变化反而是必要的反馈）。
+ * 折叠组的文件行根本**不进 `dataSource`**（不是"渲染了再隐藏"）：折叠着还能被 Tab 聚焦、
+ * 还能被勾选，是这类列表最常见的一族 bug。搜索时命中的组自动展开、只显示命中的文件；
+ * 清空关键词回到全折叠。展开状态**不落 localStorage**——手册明确要求重新进入默认折叠，
+ * 与内部简历"记住展开过哪些岗位"的取舍相反。
  *
- * ## 点文件名即可打开（T09 / R9-2）
+ * ## 排序：组的排序键 = 组头展示的那一个值
  *
- * 文件名本身就是最自然的入口。按**有没有文字层**分流：有文字 → 详情「文本」页
- * （用户想看的多半是正文），没有文字 → 「原件」页（文本页对他必然是一片空白）。
+ * 排序**下推服务端**（`sort`/`order`，状态在 URL 里）。服务端按"组内最近更新的那一份"给出
+ * 组头摘要，所以文件名列排的是**组头摘要文件名**、时间列排的是组内最新的那个时间——
+ * 与组头上看到的一致（详见 `backend/app/services/external_resume_queries.py`
+ * 的 `list_external_resume_units`）。
  *
- * ## 列头排序（T09 / R9-3）
+ * ## 分页：顶层条目
  *
- * 三列可排（文件名 / 岗位 / 时间），三态箭头（升 → 降 → 取消）由 antd 的 `sorter: true`
- * 给出；排序**下推服务端**（`sort` / `order` 参数），状态存在 URL 里、由面板负责读写。
- * 本组件只把"哪一列、什么方向"翻译成 `ExternalSortState` 往上抛。
+ * 分页器按「组 + 独立文件」的**顶层条目**翻页（`paging.total`），文案里的「共 N 份」是命中
+ * **文件**数（`paging.fileTotal`）。两个数字刻意分开：混用会让用户对着 3 个组头看到「共 3 份」。
  *
  * 组件只负责呈现与事件转发：选择态、删除确认、取数、URL 都在 `ExternalResumePanel`。
  */
-import { Pagination, Table } from "antd";
+import { Checkbox, Pagination, Table } from "antd";
 import type { TableColumnsType } from "antd";
-import type { SortOrder } from "antd/es/table/interface";
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HTMLAttributes } from "react";
-import type {
-  ExternalResumeItem,
-  ExternalResumeSortKey,
-  ExternalResumeSortOrder,
-} from "../../api/externalResumes";
+import type { ExternalResumeItem, ExternalResumeUnit } from "../../api/externalResumes";
 import { RowActions, RowContextMenu } from "../../components/common/RowActions";
 import type { RowActionItem, RowMenuItem } from "../../components/common/RowActions";
 import { ExternalResumeFileCell } from "../../features/external-resume/ExternalResumeFileCell";
+import { ExternalResumeGroupCell } from "../../features/external-resume/ExternalResumeGroupCell";
+import { buildUnitRows, groupUnitKeys } from "../../features/external-resume/externalResumeUnits";
+import type { ExternalUnitRow } from "../../features/external-resume/externalResumeUnits";
 import { PAGE_SIZE_OPTIONS } from "../../features/external-resume/useExternalResumes";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -58,109 +48,44 @@ import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { mqMax } from "../../theme/breakpoints";
 import { formatDateTime } from "../../utils/format";
+import {
+  DEFAULT_EXTERNAL_SORT_STATE,
+  SORT_COLUMNS,
+  isSortColumn,
+  sortDirectionsFor,
+  sortOrderFor,
+} from "./externalResumeSort";
+import type { ExternalSortState } from "./externalResumeSort";
 import { buildPrimaryActions, buildRowMenu, jobCell } from "./externalResumeRowActions";
 import { defaultDetailTab } from "./useExternalResumeDetail";
 import { FAVORITE_COLUMN_WIDTH } from "./resumeFavoriteColumn";
 import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
 import "./externalResumeFiles.css";
 
-/** 当前排序：字段 + 方向 + "用户是否显式点过列头"。 */
-export interface ExternalSortState {
-  field: ExternalResumeSortKey;
-  order: ExternalResumeSortOrder;
-  /** false = 默认排序（列头不显示箭头）；URL 里没有合法 `sort` 时就是它。 */
-  explicit: boolean;
-}
-
-/** 默认排序：最近上传在前（与后端缺省值逐字一致，不显示箭头）。 */
-export const DEFAULT_EXTERNAL_SORT_STATE: ExternalSortState = Object.freeze({
-  field: "created_at",
-  order: "desc",
-  explicit: false,
-});
-
-/** 可排序字段白名单（其余值一律回落默认：`?sort=xxx` 不该被原样发给后端换 422）。 */
-const SORT_KEYS: readonly ExternalResumeSortKey[] = [
-  "name",
-  "job_title",
-  "created_at",
-  "updated_at",
-  "text_chars",
-];
-
-/** 列 key → 排序字段 + 该列的默认方向（决定第一次点击是升还是降）。 */
-const SORT_COLUMNS = {
-  file: { field: "name", defaultOrder: "asc" },
-  job: { field: "job_title", defaultOrder: "asc" },
-  created: { field: "created_at", defaultOrder: "desc" },
-  // 「最近更新」（T28）：上传 / 改名 / 改正文 / 恢复会换它，**收藏不会**——这条排序
-  // 正是"收藏不许刷新 updated_at"这条判据对用户可见的那一半（R2）。
-  updated: { field: "updated_at", defaultOrder: "desc" },
-} as const satisfies Record<
-  string,
-  { field: ExternalResumeSortKey; defaultOrder: ExternalResumeSortOrder }
->;
-
-type SortColumnKey = keyof typeof SORT_COLUMNS;
-
-function isSortColumn(key: string): key is SortColumnKey {
-  return key in SORT_COLUMNS;
-}
-
-/** URL 的 `?sort=&order=` → 排序状态；缺失/非法一律回落默认。 */
-export function parseExternalSort(
-  sort: string | null | undefined,
-  order: string | null | undefined,
-): ExternalSortState {
-  if (!sort || !SORT_KEYS.includes(sort as ExternalResumeSortKey)) {
-    return DEFAULT_EXTERNAL_SORT_STATE;
-  }
-  if (order !== "asc" && order !== "desc") return DEFAULT_EXTERNAL_SORT_STATE;
-  return { field: sort as ExternalResumeSortKey, order, explicit: true };
-}
+// 既有调用方（面板 / 单测）一直从这里取排序契约，转手导出保持不变。
+export { DEFAULT_EXTERNAL_SORT_STATE, parseExternalSort } from "./externalResumeSort";
+export type { ExternalSortState } from "./externalResumeSort";
 
 /**
- * 受控 `sortOrder`：只有"用户点过的、且命中的"那一列显示箭头。
+ * 分页状态与回调（服务端、顶层条目分页）。
  *
- * 默认态一律 `null`：默认排序是接口不带参数时的行为，不是用户的选择；给它加箭头会让
- * 表头永远带高亮，与"取消排序回到默认"这个第三次点击自相矛盾。
- * `text_chars` 没有独立列头，因此它只可能以 URL 深链的形式存在、不显示箭头。
- */
-function sortOrderFor(columnKey: string, state: ExternalSortState): SortOrder {
-  if (!state.explicit || !isSortColumn(columnKey)) return null;
-  if (SORT_COLUMNS[columnKey].field !== state.field) return null;
-  return state.order === "asc" ? "ascend" : "descend";
-}
-
-/**
- * 该列的点击方向序列。
- *
- * 默认升序的列用 antd 的 `["ascend","descend"]`；默认降序的列（时间）必须反过来，
- * 否则第一次点击会被 antd 当成"取消排序"，而取消又回落到默认降序——用户看到的是
- * "点了没反应"（与内部简历表格同一处踩过的坑）。
- */
-function sortDirectionsFor(columnKey: SortColumnKey): SortOrder[] {
-  return SORT_COLUMNS[columnKey].defaultOrder === "asc"
-    ? ["ascend", "descend"]
-    : ["descend", "ascend"];
-}
-
-/**
- * 分页状态与回调（服务端分页）。
- *
- * 四个值合成一个对象只为一件事：面板透传时不必逐个展开（`ExternalResumePanel` 贴着
+ * 五个值合成一个对象只为一件事：面板透传时不必逐个展开（`ExternalResumePanel` 贴着
  * 500 行硬线）。`onChange` 一次给两个值——antd 的 `Pagination` 切每页条数时也走它，
  * 分页器分不清"翻页"和"换条数"，所以**面板**按 `nextSize !== pageSize` 分流。
  */
 export interface ExternalPaging {
   page: number;
   pageSize: number;
+  /** 顶层条目总数（组 + 独立文件）：分页器按它翻页。 */
   total: number;
+  /** 命中文件总数：「共 N 份」用它，与 `total` 不是同一个量。 */
+  fileTotal: number;
   onChange: (page: number, pageSize: number) => void;
 }
 
 interface Props {
-  items: ExternalResumeItem[];
+  /** 本页的顶层条目（组头 + 独立文件），顺序由服务端给定。 */
+  units: ExternalResumeUnit[];
   loading: boolean;
   batch: BatchSelection<number>;
   /** 多选态的整行右键菜单（目前只有「删除所选」）。 */
@@ -170,8 +95,10 @@ interface Props {
   /** 当前排序（受控；面板从 URL 解析后传下来）。 */
   sortState: ExternalSortState;
   onSortChange: (next: ExternalSortState) => void;
-  /** 服务端分页：页码 / 条数 / 总数 / 回调都由面板与 hook 决定，这里只渲染分页器。 */
+  /** 服务端分页：页码 / 条数 / 两个总数 / 回调都由面板与 hook 决定，这里只渲染分页器。 */
   paging: ExternalPaging;
+  /** 关键词搜索进行中：命中的组自动展开（清空关键词回到默认全折叠）。 */
+  searchActive: boolean;
   onOpenText: (item: ExternalResumeItem) => void;
   onOpenOriginal: (item: ExternalResumeItem) => void;
   onOpenCheck: (item: ExternalResumeItem) => void;
@@ -188,7 +115,7 @@ interface Props {
 }
 
 interface RowProps extends HTMLAttributes<HTMLTableRowElement> {
-  record?: ExternalResumeItem;
+  record?: ExternalUnitRow;
   selecting: boolean;
   batchActions: RowActionItem[];
   rowMenu: (item: ExternalResumeItem) => RowMenuItem[];
@@ -198,7 +125,8 @@ interface RowProps extends HTMLAttributes<HTMLTableRowElement> {
  * 带右键菜单的表格行。
  *
  * props 全是稳定引用（antd 的 `<tr>` 属性 + record + 两个稳定回调），memo 化的目的
- * 是让面板里"勾选/取消勾选"这类状态变化不重渲染整表的每一行。
+ * 是让面板里"勾选/取消勾选"这类状态变化不重渲染整表的每一行。组头行不给右键菜单：
+ * 组头只做汇总与展开，对组右键删除是"一次删 N 份"的隐形批量。
  */
 const ContextMenuRow = memo(function ContextMenuRow({
   record,
@@ -207,24 +135,18 @@ const ContextMenuRow = memo(function ContextMenuRow({
   rowMenu,
   ...rest
 }: RowProps) {
-  if (!record) return <tr {...rest} />;
+  if (!record || record.kind === "group") return <tr {...rest} />;
+  const file = record.file;
   // 选择模式：只给批量动作（对所选这批做什么）；否则给单条动作全集。
   return (
-    <RowContextMenu items={selecting ? batchActions : rowMenu(record)}>
+    <RowContextMenu items={selecting ? batchActions : rowMenu(file)}>
       <tr {...rest} />
     </RowContextMenu>
   );
 });
 
-/**
- * 第一列：类型徽标 + 文件名（可点）+ 状态副行 + 收藏星标 + 备注（T28）。
- *
- * 单元格本身抽到 `features/external-resume/ExternalResumeFileCell.tsx`：这一格里现在有
- * 四段内容，留在表格里会把本文件顶破 500 行，而它又不是"表格结构"的一部分。
- */
-
 export default function ExternalResumeFileTable({
-  items,
+  units,
   loading,
   batch,
   batchActions,
@@ -232,6 +154,7 @@ export default function ExternalResumeFileTable({
   sortState,
   onSortChange,
   paging,
+  searchActive,
   onOpenText,
   onOpenOriginal,
   onOpenCheck,
@@ -250,12 +173,33 @@ export default function ExternalResumeFileTable({
   // min-content 不会把「操作」列顶出可视区；窄档少一列，横向滚动宽度同步减 160。
   const tableWidth = narrow ? 816 : 976;
 
-  /** rowKey → record：行渲染 O(1) 取值，避免对 items 逐条 find（O(n²)）。 */
-  const itemsByRowKey = useMemo(() => {
-    const map = new Map<string, ExternalResumeItem>();
-    for (const item of items) map.set(String(item.id), item);
+  /** 展开的组 key。**不落 localStorage**：重新进入页面必须回到全折叠（手册 #2）。 */
+  const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
+  const groupKeys = useMemo(() => groupUnitKeys(units), [units]);
+  const groupSignature = groupKeys.join("|");
+  useEffect(() => {
+    // 搜索是唯一例外：命中的组自动展开（此时只显示命中的文件）；清空关键词回到全折叠。
+    setExpandedKeys(searchActive ? groupSignature.split("|").filter(Boolean) : []);
+  }, [searchActive, groupSignature]);
+  const toggleUnit = useCallback((key: string) => {
+    setExpandedKeys((current) =>
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key],
+    );
+  }, []);
+
+  const rows = useMemo(() => buildUnitRows(units, expandedKeys), [units, expandedKeys]);
+  /** rowKey → 行：行渲染 O(1) 取值，避免对 rows 逐条 find（O(n²)）。 */
+  const rowsByKey = useMemo(() => {
+    const map = new Map<string, ExternalUnitRow>();
+    for (const row of rows) map.set(row.key, row);
     return map;
-  }, [items]);
+  }, [rows]);
+  const pageFileIds = useMemo(
+    () => units.flatMap((unit) => unit.files.map((file) => file.id)),
+    [units],
+  );
+
+  const openJob = useCallback((jobId: number) => navigate(`/jobs?job_id=${jobId}`), [navigate]);
 
   /** 有文字看文本、没文字看原件（没有文字层时"查看文本"必然一片空白）；默认页签判断与行菜单共用。 */
   const openByContent = (item: ExternalResumeItem): void => {
@@ -301,7 +245,18 @@ export default function ExternalResumeFileTable({
     [],
   );
 
-  const columns: TableColumnsType<ExternalResumeItem> = [
+  /** 组头行：文件名格跨到岗位列放摘要；时间列给"组内最近更新"的那一个值。 */
+  const groupSummary = (unit: ExternalResumeUnit) => (
+    <ExternalResumeGroupCell
+      unit={unit}
+      expanded={expandedKeys.includes(unit.key)}
+      narrow={narrow}
+      onToggle={() => toggleUnit(unit.key)}
+      onOpenJob={openJob}
+    />
+  );
+
+  const columns: TableColumnsType<ExternalUnitRow> = [
     {
       // 收藏列（#17）：与简历中心同一列宽、同一零内边距，星标落在同一条竖线的前面。
       title: t("resumes.list.column.favorite"),
@@ -310,26 +265,33 @@ export default function ExternalResumeFileTable({
       align: "center",
       className: "rf-favorite-cell",
       onHeaderCell: () => ({ className: "rf-favorite-cell" }),
-      render: (_, item) => (
-        <ResumeFavoriteButton
-          favorite={Boolean(item.favorite)}
-          loading={pendingFavoriteIds.has(item.id) || undefined}
-          disabled={pendingFavoriteIds.has(item.id) || batch.selecting || undefined}
-          onToggle={() => onToggleFavorite(item)}
-        />
-      ),
+      render: (_, row) =>
+        row.kind === "group" ? null : (
+          <ResumeFavoriteButton
+            favorite={Boolean(row.file.favorite)}
+            loading={pendingFavoriteIds.has(row.file.id) || undefined}
+            disabled={pendingFavoriteIds.has(row.file.id) || batch.selecting || undefined}
+            onToggle={() => onToggleFavorite(row.file)}
+          />
+        ),
     },
     {
       title: t("resumesPage.external.column.file"),
       key: "file",
       // #17 六列合计必须回到容器宽度：收藏 48 + 文件 240 + 岗位 168 + 两列时间 160×2
-      // + 操作 200 = 976，恰好是 1280 档内容区宽度。文件名超出时走本格既有省略号。
+      // + 操作 200 = 976，恰好是 1280 档内容区宽度。组头行在这一格跨到岗位列。
       width: 240,
       ellipsis: true,
       sorter: true,
       sortOrder: sortOrderFor("file", sortState),
       sortDirections: sortDirectionsFor("file"),
-      render: (_, item) => <ExternalResumeFileCell item={item} onOpen={openByContent} />,
+      onCell: (row) => (row.kind === "group" ? { colSpan: 2 } : {}),
+      render: (_, row) =>
+        row.kind === "group" ? (
+          groupSummary(row.unit)
+        ) : (
+          <ExternalResumeFileCell item={row.file} onOpen={openByContent} />
+        ),
     },
     {
       title: t("resumesPage.external.column.job"),
@@ -341,12 +303,13 @@ export default function ExternalResumeFileTable({
       sorter: true,
       sortOrder: sortOrderFor("job", sortState),
       sortDirections: sortDirectionsFor("job"),
-      render: (_, item) => jobCell(item, navigate),
+      // 组头已经在这一行里写了岗位名（跨列），这一格不再重复一遍。
+      onCell: (row) => (row.kind === "group" ? { colSpan: 0 } : {}),
+      render: (_, row) => (row.kind === "group" ? null : jobCell(row.file, openJob)),
     },
     {
       title: t("resumesPage.external.column.created"),
       key: "created",
-      dataIndex: "created_at",
       width: 160,
       align: "right",
       sorter: true,
@@ -354,57 +317,95 @@ export default function ExternalResumeFileTable({
       sortDirections: sortDirectionsFor("created"),
       // 右对齐 + 等宽数字：时间列纵向能对齐到秒，扫一眼就能比较先后。
       className: "external-resume-time",
-      render: (value: string) => formatDateTime(value),
+      render: (_, row) => (row.kind === "group" ? "—" : formatDateTime(row.file.created_at)),
     },
     {
       // 「最近更新」（T28）：与「上传时间」并列存在——改过名 / 改过正文 / 恢复过版本的
       // 行靠它排，收藏**不会**把它换掉（否则点一下星星这行就跳到最前面，R2）。
       title: t("resumesPage.external.column.updated"),
       key: "updated",
-      dataIndex: "updated_at",
       width: 160,
       align: "right",
       sorter: true,
       sortOrder: sortOrderFor("updated", sortState),
       sortDirections: sortDirectionsFor("updated"),
       className: "external-resume-time",
-      render: (value: string) => formatDateTime(value),
+      // 组头行给"组内最近更新"的那一个时间：与排序键是同一个值。
+      render: (_, row) =>
+        row.kind === "group"
+          ? formatDateTime(row.unit.latest_updated_at ?? undefined)
+          : formatDateTime(row.file.updated_at),
     },
     {
       title: t("resumesPage.external.column.actions"),
       key: "actions",
       width: 200,
       align: "right",
-      render: (_, item) => (
-        // 「⋯」= 菜单里除已平铺的主操作之外的部分；选择模式下整列禁用，
-        // 避免"勾着这一批、又点了单条动作"的语义冲突。
-        <RowActions
-          primary={buildPrimaryActions(item, actionDeps)}
-          more={buildRowMenu(item, actionDeps).filter(
-            (entry) =>
-              entry.type === "divider" || (entry.key !== "text" && entry.key !== "preview"),
-          )}
-          disabled={batch.selecting}
-        />
-      ),
+      render: (_, row) =>
+        row.kind === "group" ? null : (
+          // 「⋯」= 菜单里除已平铺的主操作之外的部分；选择模式下整列禁用，
+          // 避免"勾着这一批、又点了单条动作"的语义冲突。
+          <RowActions
+            primary={buildPrimaryActions(row.file, actionDeps)}
+            more={buildRowMenu(row.file, actionDeps).filter(
+              (entry) =>
+                entry.type === "divider" || (entry.key !== "text" && entry.key !== "preview"),
+            )}
+            disabled={batch.selecting}
+          />
+        ),
     },
   ];
+
+  /**
+   * 多选态的勾选列（自绘，不用 antd 的 `rowSelection`）：**组头没有勾选框**——手册 #2
+   * 明确"组头只做汇总与展开，文件自身承担选择"。表头那颗按「本页」勾选（与批量条上的
+   * 「全选本页」同一口径），只列本页文件的 id。
+   */
+  const selectionColumn: TableColumnsType<ExternalUnitRow>[number] = {
+    key: "select",
+    width: 40,
+    align: "center",
+    title: (
+      <Checkbox
+        aria-label={t("resumesPage.external.selectPage")}
+        checked={pageFileIds.length > 0 && pageFileIds.every((id) => batch.isSelected(id))}
+        indeterminate={
+          batch.selectedCount > 0 &&
+          !pageFileIds.every((id) => batch.isSelected(id)) &&
+          pageFileIds.some((id) => batch.isSelected(id))
+        }
+        onChange={(event) => batch.selectPage(pageFileIds, event.target.checked)}
+      />
+    ),
+    render: (_, row) =>
+      row.kind === "group" ? null : (
+        <Checkbox
+          aria-label={row.file.name}
+          checked={batch.isSelected(row.file.id)}
+          onChange={() => batch.toggle(row.file.id)}
+        />
+      ),
+  };
 
   // 窄档隐藏「最近更新」列（#34）：列宽让给文件名与岗位，时间仍可在宽屏排到。
   const visibleColumns = narrow ? columns.filter((column) => column.key !== "updated") : columns;
 
   return (
     <div className="external-resume-files-wrapper">
-      <Table<ExternalResumeItem>
+      <Table<ExternalUnitRow>
         className={`external-resume-files${batch.selecting ? " is-selecting" : ""}`}
-        rowKey="id"
+        rowKey="key"
         size="middle"
-        columns={visibleColumns}
+        columns={batch.selecting ? [selectionColumn, ...visibleColumns] : visibleColumns}
         // 窄视口不压列：内容超出时整表横向滚动（#34），不缩字号、不挤断文件名。
-        scroll={{ x: tableWidth }}
-        dataSource={items}
+        scroll={{ x: tableWidth + (batch.selecting ? 40 : 0) }}
+        dataSource={rows}
         loading={loading}
         pagination={false}
+        rowClassName={(row) => (row.kind === "group" ? "external-resume-group-row" : "")}
+        // 组头整行可点（普通点击 = 展开 / 收起）；组合点击由岗位名自己拦下（#5）。
+        onRow={(row) => (row.kind === "group" ? { onClick: () => toggleUnit(row.key) } : {})}
         // 排序状态由面板（URL）持有；这里只报告"点了哪一列、什么方向"。
         // 第三次点击（`order` 为空）回到默认排序——服务端默认值就是 `created_at desc`。
         //
@@ -427,16 +428,6 @@ export default function ExternalResumeFileTable({
             explicit: true,
           });
         }}
-        // 勾选列**只在多选态挂载**：常驻 + `visibility: collapse` 会在表格左缘留下一条
-        // 表头背景铺不过去的白带（Chrome 下 `<col>` 仍参与表头绘制宽度），见文件头注释。
-        rowSelection={
-          batch.selecting
-            ? {
-                selectedRowKeys: [...batch.selectedIds],
-                onChange: (keys) => batch.setSelected(keys as number[]),
-              }
-            : undefined
-        }
         components={{
           body: {
             row: (props: HTMLAttributes<HTMLTableRowElement>) => {
@@ -444,7 +435,7 @@ export default function ExternalResumeFileTable({
               return (
                 <ContextMenuRow
                   {...props}
-                  record={itemsByRowKey.get(rowKey)}
+                  record={rowsByKey.get(rowKey)}
                   selecting={batch.selecting}
                   batchActions={stableBatchActions}
                   rowMenu={rowMenu}
@@ -465,8 +456,8 @@ export default function ExternalResumeFileTable({
           total={paging.total}
           showSizeChanger
           pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
-          // 复用筛选栏那条「共 N 份」：同一句话只留一份译文，两处口径天然一致。
-          showTotal={(count) => t("resumesPage.external.total", { count })}
+          // 「共 N 份」是**命中文件数**；翻页按顶层条目算（见文件头注释）。
+          showTotal={() => t("resumesPage.external.total", { count: paging.fileTotal })}
           onChange={paging.onChange}
         />
       </div>

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -23,11 +24,13 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..models.external_resume import ExternalResume
 from ..models.user_file import UserFile
 from ..runtime.blocking import run_sync
 from ..schemas.external_resume import (
     MAX_EXTERNAL_RESUME_BYTES,
     ExternalResumeAnalysisOut,
+    ExternalResumeBrief,
     ExternalResumeDetail,
     ExternalResumeFavoriteInput,
     ExternalResumeListOut,
@@ -37,6 +40,7 @@ from ..schemas.external_resume import (
     ExternalResumeRevisionsCleanupRequest,
     ExternalResumeRevisionsOut,
     ExternalResumeRevisionTextOut,
+    ExternalResumeUnitOut,
     ExternalResumeUpdateInput,
 )
 from ..services import external_resume_actions as actions
@@ -121,6 +125,74 @@ async def upload_external_resume(
     )
 
 
+def _briefs_of(db: Session, rows: list[ExternalResume]) -> list[ExternalResumeBrief]:
+    """把 ORM 行批量拼成回显 DTO（标题 / MIME 各一次查询，避免 N+1）。"""
+    titles = service.job_titles(db, [row.job_id for row in rows if row.job_id is not None])
+    mimes = service.user_file_mimes(db, [row.file_id for row in rows])
+    return [
+        service.brief_of(
+            row,
+            job_title=titles.get(row.job_id, "") if row.job_id else "",
+            mime=mimes.get(row.file_id, ""),
+        )
+        for row in rows
+    ]
+
+
+def _grouped_listing(
+    db: Session,
+    *,
+    keyword: str,
+    job_id: int | None,
+    include_general: bool,
+    page: int,
+    page_size: int,
+    sort: service.ExternalResumeSortKey,
+    order: service.ExternalResumeSortOrder,
+) -> ExternalResumeListOut:
+    """组级分页的回显（2026-12-04 #2）：只拼 DTO，查询与计数在服务层。
+
+    `items` 仍然是**命中文件**的平铺（保持页内顺序：顶层条目顺序 + 组内最近更新倒序），
+    旧调用方读它不会读错；新界面读 `units` 与 `top_total`。
+    """
+    units, top_total, file_total = service.list_external_resume_units(
+        db,
+        keyword=keyword,
+        job_id=job_id,
+        include_general=include_general,
+        page=page,
+        page_size=page_size,
+        sort=sort,
+        order=order,
+    )
+    flat = [row for unit in units for row in unit.files]
+    briefs = _briefs_of(db, flat)
+    # 一个文件在一个组里只出现一次，按下标切段即可（顺序与 `flat` 一致）。
+    brief_by_id = {brief.id: brief for brief in briefs}
+    items = [brief_by_id[int(row.id)] for row in flat]
+    return ExternalResumeListOut(
+        items=items,
+        total=file_total,
+        page=page,
+        page_size=page_size,
+        units=[
+            ExternalResumeUnitOut(
+                key=unit.key,
+                kind=unit.kind,
+                job_id=unit.job_id,
+                job_title=unit.job_title,
+                total_count=unit.total_count,
+                matched_count=unit.matched_count,
+                latest_name=unit.latest_name,
+                latest_updated_at=unit.latest_updated_at,
+                files=[brief_by_id[int(row.id)] for row in unit.files],
+            )
+            for unit in units
+        ],
+        top_total=top_total,
+    )
+
+
 @router.get("", response_model=ExternalResumeListOut)
 def list_external_resumes(
     keyword: str = Query(default=""),
@@ -130,6 +202,7 @@ def list_external_resumes(
     page_size: int = Query(default=20, ge=1, le=_MAX_PAGE_SIZE),
     sort: service.ExternalResumeSortKey = Query(default=service.DEFAULT_EXTERNAL_SORT_KEY),
     order: service.ExternalResumeSortOrder = Query(default=service.DEFAULT_EXTERNAL_SORT_ORDER),
+    group: Literal["file", "job"] = Query(default="file"),
     db: Session = Depends(get_db),
 ):
     """List live snapshots by name, live job title/company, and optional job.
@@ -141,7 +214,23 @@ def list_external_resumes(
     ``sort`` / ``order``（T09）：``name`` / ``job_title`` / ``created_at`` /
     ``text_chars`` 各配升降序，默认 ``created_at desc``（与改造前逐字一致）。
     两个参数都是 ``Literal``，非法值由 FastAPI 直接给 422，不进服务层。
+
+    ``group``（2026-12-04 #2）：``file``（默认，保持原样）按**文件**分页；
+    ``job`` 是本页面专用的**组级分页**——同岗位至少两份有效文件时合成一条组头，
+    单份与未关联的各自成一条，分页按顶层条目算。两种模式共用同一套过滤与排序参数，
+    ``total`` 始终是命中文件数；``top_total`` 只在 ``group=job`` 时有值。
     """
+    if group == "job":
+        return _grouped_listing(
+            db,
+            keyword=keyword,
+            job_id=job_id,
+            include_general=include_general,
+            page=page,
+            page_size=page_size,
+            sort=sort,
+            order=order,
+        )
     rows, total = service.list_external_resumes(
         db,
         keyword=keyword,
@@ -152,17 +241,9 @@ def list_external_resumes(
         sort=sort,
         order=order,
     )
-    titles = service.job_titles(db, [row.job_id for row in rows if row.job_id is not None])
-    mimes = service.user_file_mimes(db, [row.file_id for row in rows])
-    items = [
-        service.brief_of(
-            row,
-            job_title=titles.get(row.job_id, "") if row.job_id else "",
-            mime=mimes.get(row.file_id, ""),
-        )
-        for row in rows
-    ]
-    return ExternalResumeListOut(items=items, total=total, page=page, page_size=page_size)
+    return ExternalResumeListOut(
+        items=_briefs_of(db, rows), total=total, page=page, page_size=page_size
+    )
 
 
 @router.get("/{resume_id}", response_model=ExternalResumeDetail)

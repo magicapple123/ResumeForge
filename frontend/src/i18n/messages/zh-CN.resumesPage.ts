@@ -252,6 +252,17 @@ const resumesPage = {
   "resumesPage.external.noMatches": "没有匹配的外部简历",
   "resumesPage.external.clearFilters": "清除筛选",
   "resumesPage.external.uploadFiltersCleared": "已清除筛选，显示上传的简历",
+  /** 组头（2026-12-04 #2）：一个岗位一行，只做汇总与展开。 */
+  "resumesPage.external.group.count": "{count} 份简历",
+  /** 搜索时命中份数与总份数不同：只说「1 份」会让用户以为这个岗位只剩一份。 */
+  "resumesPage.external.group.matched": "{matched} 份匹配 / 共 {total} 份",
+  "resumesPage.external.group.latest": "最近更新 · {name}",
+  "resumesPage.external.group.latestWithTime": "最近更新 · {name} · {time}",
+  "resumesPage.external.group.expand": "展开这个岗位的简历",
+  "resumesPage.external.group.collapse": "收起这个岗位的简历",
+  "resumesPage.external.selectPage": "全选本页的外部简历",
+  /** #5（与求职进度共用同一句）：岗位名的组合键提示。普通点击留在列表。 */
+  "resumesPage.jobLink.ctrlClickHint": "Ctrl＋单击打开岗位",
 } as const;
 
 export default resumesPage;

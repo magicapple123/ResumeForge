@@ -110,3 +110,83 @@
 .external-resume-job-link .external-resume-job {
   max-width: 100%;
 }
+
+/* ── 组头行（2026-12-04 #2）────────────────────────────────────────────────
+ *
+ * 一个岗位一行：箭头 + 岗位名 + 份数 + 「最近更新 · 摘要文件名」。
+ * 只做汇总与展开——没有星标、没有勾选框、没有行尾动作（那些都在文件行上）。
+ * 底色用 `--rf-fill-quaternary` 与表头同一档，视觉上把组和它的文件区分成两层。
+ */
+.external-resume-files .external-resume-group-row > td {
+  background: var(--rf-fill-quaternary, rgb(0 0 0 / 2%));
+}
+
+.external-resume-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 折叠箭头：自绘三角（不用 antd 的展开列，避免首列多出一条 44px 空槽）。 */
+.external-resume-group-toggle {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rf-text-secondary, rgb(0 0 0 / 65%));
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.external-resume-group-caret {
+  width: 0;
+  height: 0;
+  border-block: 4px solid transparent;
+  border-inline-start: 5px solid currentcolor;
+  transition: transform 120ms ease;
+}
+
+.external-resume-group-caret.is-open {
+  transform: rotate(90deg);
+}
+
+.external-resume-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.external-resume-group-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 岗位名：按钮自带左右内边距会让它与份数标签错位，压回 0；普通点击不导航（#5）。 */
+.external-resume-group-title {
+  padding: 0;
+  height: auto;
+  font-weight: 600;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.external-resume-group-count {
+  margin-inline-end: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.external-resume-group-latest {
+  font-size: 12px;
+  min-width: 0;
+}

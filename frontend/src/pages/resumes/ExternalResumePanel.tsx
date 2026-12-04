@@ -39,9 +39,9 @@ import BatchDeleteButton from "../../components/common/BatchDeleteButton";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorState from "../../components/common/ErrorState";
 import LoadingBlock from "../../components/common/LoadingBlock";
-import type { RowActionItem } from "../../components/common/RowActions";
 import ExternalResumeDetailDrawer from "../../features/resume/list/ExternalResumeDetailDrawer";
 import ExternalResumeUploadModal from "../../features/resume/list/ExternalResumeUploadModal";
+import { useExternalBatchDelete } from "../../features/external-resume/useExternalBatchDelete";
 import {
   DEFAULT_PAGE_SIZE,
   useExternalResumes,
@@ -80,7 +80,7 @@ export default function ExternalResumePanel({
 }: Props) {
   useLocale();
   const navigate = useNavigate();
-  const { message, modal, notification } = App.useApp();
+  const { message, notification } = App.useApp();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   /**
@@ -98,7 +98,9 @@ export default function ExternalResumePanel({
       : sortState;
   const {
     items,
+    units,
     total,
+    topTotal,
     loading,
     error,
     page,
@@ -113,6 +115,8 @@ export default function ExternalResumePanel({
     patchItem,
   } = useExternalResumes({ ...filters, sort: effectiveSort.field, order: effectiveSort.order });
   const hasFilters = Boolean(filters.keyword?.trim() || filters.jobId != null);
+  /** 搜索进行中：命中的组自动展开（表格据此切展开状态，清空关键词回到全折叠）。 */
+  const searchActive = Boolean(filters.keyword?.trim());
   const [uploadOpen, setUploadOpen] = useState(false);
   const { detail, openDetail, openJobLink, openDeepLinkedResume, clearDetailFocus, closeDetail } =
     useExternalResumeDetail();
@@ -269,51 +273,10 @@ export default function ExternalResumePanel({
   const detailFileId = detail ? (items.find((item) => item.id === detail.id)?.file_id ?? 0) : 0;
 
   /**
-   * 批量删除：**先确认再删**（一次删十几份，误点的代价远大于一次点击）。
-   *
-   * 与单条删除的差别是撤销：单条用 Toast 上的 5 秒撤销（软删可恢复），批量**不叠**撤销条
-   * ——十几份的撤销条会盖住列表，而且"全部恢复"的语义在 Toast 里放不下。确认弹窗里写清
-   * 「进回收站可恢复」，用户仍有兜底路径（回收站）。
+   * 批量删除（确认 → 逐条删 → 三种结果提示）整段在 `useExternalBatchDelete`：
+   * 行为与原实现一字未改，只是挪出面板以守住 500 行预算。
    */
-  const confirmBatchDelete = (): void => {
-    if (batch.selectedCount === 0) return;
-    const ids = [...batch.selectedIds];
-    modal.confirm({
-      title: t("resumesPage.external.batchDelete.title", { count: ids.length }),
-      content: t("common.note.trashRecovery"),
-      okText: t("common.action.delete"),
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        try {
-          const { deleted, failed } = await removeMany(ids);
-          if (failed === 0) {
-            toast.success(t("resumesPage.external.batchDelete.done", { count: deleted }));
-          } else if (deleted > 0) {
-            // 部分失败要说清两个数字：假装全成功会让用户以为列表刷新出了问题。
-            toast.warning(t("resumesPage.external.batchDelete.partial", { done: deleted, failed }));
-          } else {
-            toast.error(t("resumesPage.external.batchDelete.failed"));
-          }
-        } catch (err) {
-          message.error(
-            err instanceof Error ? err.message : t("resumesPage.external.batchDelete.failed"),
-          );
-        } finally {
-          batch.exitSelecting();
-        }
-      },
-    });
-  };
-
-  /** 多选态的整行右键（与批量工具条同一组动作：目前只有「删除所选」）。 */
-  const batchActions: RowActionItem[] = [
-    {
-      key: "batch_delete",
-      label: t("common.batchBar.deleteSelected"),
-      danger: true,
-      onClick: confirmBatchDelete,
-    },
-  ];
+  const { confirmBatchDelete, batchActions } = useExternalBatchDelete({ batch, removeMany });
 
   const uploadButton = (
     <Button icon={<UploadOutlined />} loading={uploading} onClick={() => setUploadOpen(true)}>
@@ -378,15 +341,17 @@ export default function ExternalResumePanel({
     // 删哪一份"接上去。`openDetail` 的 tab 就是抽屉的初始页（原件 / 文本 / 检查）。
     return (
       <ExternalResumeFileTable
-        items={items}
+        units={units}
+        searchActive={searchActive}
         loading={loading}
         batch={batch}
         batchActions={batchActions}
         navigate={navigate}
         sortState={effectiveSort}
         onSortChange={handleSortChange}
-        // 分页四项合成一个对象透传：本文件贴着 500 行硬线，逐个展开会多三行。
-        paging={{ page, pageSize, total, onChange: handlePagingChange }}
+        // 分页五项合成一个对象透传：本文件贴着 500 行硬线，逐个展开会多几行。
+        // `total` 是顶层条目数（分页器翻页用），`fileTotal` 才是「共 N 份」。
+        paging={{ page, pageSize, total: topTotal, fileTotal: total, onChange: handlePagingChange }}
         onOpenText={(item) => openDetail(item, "text")}
         onOpenOriginal={(item) => openDetail(item, "original")}
         onOpenCheck={(item) => openDetail(item, "check")}

@@ -13,8 +13,13 @@
  * 排序下推 SQL。之前的 `PAGE_SIZE = 100` + `pagination={false}` 是"外部简历只有几份"的
  * 假设，一旦用户攒到 100 份以上，第 101 份起就永远看不见（也不会报错，只是"少了几份"）；
  * 而前端排序只能排到当页，翻页就露馅。页码 / 条数 / 排序都进请求参数，翻页只换数据。
+ *
+ * **组级分页（2026-12-04 #2）**：请求固定带 `group=job`——同岗位至少两份有效文件时由
+ * 服务端合成一条组头，分页按「组 + 独立文件」的**顶层条目**算（`topTotal`），
+ * `total` 仍是命中的文件数。把分组放在服务端而不是浏览器，是为了让排序与分页口径一致，
+ * 也避免一次搜索把上千行拉进内存。
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   deleteExternalResume,
   listExternalResumes,
@@ -25,8 +30,10 @@ import type {
   ExternalResumeItem,
   ExternalResumeSortKey,
   ExternalResumeSortOrder,
+  ExternalResumeUnit,
 } from "../../api/externalResumes";
 import { useApi } from "../../hooks/useApi";
+import { fileUnit, flattenUnits } from "./externalResumeUnits";
 
 /**
  * 每页条数。
@@ -75,7 +82,12 @@ function pageSizeSeedFromUrl(): number {
 
 export interface ExternalResumesApi {
   items: ExternalResumeItem[];
+  /** 本页的顶层条目（组头 + 独立文件），按服务端顺序；旧响应没带 `units` 时按单文件兜底。 */
+  units: ExternalResumeUnit[];
+  /** 命中文件总数（分页器旁边那句「共 N 份」）。 */
   total: number;
+  /** 顶层条目总数（分页器按它翻页）。 */
+  topTotal: number;
   loading: boolean;
   error: string;
   /** 当前页（1 基）。删到当前页空了由调用方夹取，见面板的 `useEffect`。 */
@@ -134,14 +146,29 @@ export function useExternalResumes({
         page_size: pageSize,
         sort,
         order,
+        // 组级分页：同岗位收拢 + 顶层条目分页（2026-12-04 #2）。
+        group: "job",
       }),
     [keyword, jobId, page, pageSize, sort, order],
   );
   const { reload, setData } = listing;
   const [uploading, setUploading] = useState(false);
 
+  /**
+   * 顶层条目：优先用服务端下发的 `units`（组头带总份数、命中份数、最近更新摘要）；
+   * 没有这个字段时（旧响应 / 测试夹具）按"一份文件一条"兜底，界面退化成原平铺观感，
+   * 不会白屏。
+   */
+  const units = useMemo<ExternalResumeUnit[]>(() => {
+    const raw = listing.data?.units;
+    if (raw && raw.length > 0) return raw;
+    return (listing.data?.items ?? []).map(fileUnit);
+  }, [listing.data]);
+  const items = useMemo(() => flattenUnits(units), [units]);
+
   const total = listing.data?.total ?? 0;
-  const loaded = listing.data?.items.length ?? 0;
+  const topTotal = listing.data?.top_total ?? total;
+  const loaded = items.length;
 
   /**
    * 页码夹取：把当前页删空之后停在「第 3 页 · 0 条」是最难解释的空态——用户会以为
@@ -149,13 +176,14 @@ export function useExternalResumes({
    *
    * 三个守卫都必要：`loading` 期间 `items` 一定是空的（会把正常翻页打回上一页）；
    * `total === 0` 是真的删光了（该走空态，不该翻页）；`page > lastPage` 才动手
-   * （否则平局时会无限 setState）。
+   * （否则平局时会无限 setState）。**页数是按顶层条目算的**（组级分页），用文件总数
+   * 算会把"7 份简历收成 3 条"的页数算多。
    */
   useEffect(() => {
-    if (listing.loading || loaded > 0 || total === 0 || page === 1) return;
-    const lastPage = Math.max(1, Math.ceil(total / pageSize));
+    if (listing.loading || loaded > 0 || topTotal === 0 || page === 1) return;
+    const lastPage = Math.max(1, Math.ceil(topTotal / pageSize));
     if (page > lastPage) setPage(lastPage);
-  }, [listing.loading, loaded, total, page, pageSize]);
+  }, [listing.loading, loaded, topTotal, page, pageSize]);
 
   const upload = useCallback(
     async (file: File, options: ExternalResumeUploadOptions = {}) => {
@@ -202,14 +230,20 @@ export function useExternalResumes({
   /**
    * 就地补丁一行（#33）：收藏切换这类"只改标记位"的动作，乐观更新本地这一条即可，
    * 不重取整表；失败由调用方再补丁回滚。`setData` 引用稳定（useApi 内 `useCallback`）。
+   *
+   * 组级分页下这条文件同时出现在 `units[].files` 与平铺的 `items` 里：两处都要补，
+   * 否则组内那一行还显示旧的星标，而平铺用的那一份已经变了。
    */
   const patchItem = useCallback(
     (id: number, patch: Partial<ExternalResumeItem>) => {
+      const apply = (files: ExternalResumeItem[]) =>
+        files.map((item) => (item.id === id ? { ...item, ...patch } : item));
       setData((prev) =>
         prev
           ? {
               ...prev,
-              items: prev.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+              items: apply(prev.items),
+              units: prev.units?.map((unit) => ({ ...unit, files: apply(unit.files) })),
             }
           : prev,
       );
@@ -218,8 +252,10 @@ export function useExternalResumes({
   );
 
   return {
-    items: listing.data?.items ?? [],
+    items,
+    units,
     total,
+    topTotal,
     loading: listing.loading,
     error: listing.error,
     page,
