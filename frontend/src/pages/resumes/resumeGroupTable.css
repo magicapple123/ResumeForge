@@ -247,9 +247,9 @@
   line-height: 18px;
 }
 
-/* 岗位名 = **纯文本**（R25）。原来它是 antd 的 link 按钮（`inline-flex`），
-   `text-overflow: ellipsis` 对 flex 容器完全无效，超长岗位名被列宽硬切；
-   现在是行内流，省略号生效，也不再有点一下就跳走的误触。 */
+/* 岗位名/通用简历标题这一格：单行省略、左对齐、与副行同一左缘。
+   （R25 起岗位名不再是链接，2026-12-04 #5 又补回"仅 Ctrl＋单击"的入口——见下方
+   `.rf-group-job-link` 那组规则。） */
 .rf-group-identity-name {
   min-width: 0;
   max-width: 100%;
@@ -270,6 +270,27 @@
   padding: 0;
   font-weight: 600;
   color: var(--rf-brand);
+}
+
+/* 岗位名 = **Ctrl＋单击**入口（#5，2026-12-04）。R25 的"纯文本"被更细的手势取代：
+   普通点击不导航，长得像链接反而会让人以为点一下就跳走，所以颜色仍是正文色，
+   只有悬停/聚焦时才给下划线与品牌色。省略号仍要生效（按钮自己带裁切）。 */
+.rf-group-identity-main .table-text-link.rf-group-identity-name.rf-group-job-link {
+  height: auto;
+  padding: 0;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--rf-text-body);
+}
+
+.rf-group-identity-main .table-text-link.rf-group-identity-name.rf-group-job-link:hover,
+.rf-group-identity-main .table-text-link.rf-group-identity-name.rf-group-job-link:focus-visible {
+  color: var(--rf-brand);
+  text-decoration: underline;
 }
 
 .rf-group-identity-sub {

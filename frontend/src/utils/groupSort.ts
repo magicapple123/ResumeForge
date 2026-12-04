@@ -26,8 +26,14 @@
  */
 import type { SortOrder } from "antd/es/table/interface";
 
-/** 组级排序字段：身份（岗位名/简历标题）、最近更新、投递次数。 */
-export type GroupSortField = "identity" | "updated" | "delivery";
+/**
+ * 组级排序字段：公司、最近更新、投递次数。
+ *
+ * 2026-12-04 #3：第一列的显式排序键从「岗位 / 简历（身份）」换成**公司**——折叠视图里
+ * 用户按公司看完一批岗位再收敛到具体岗位，而按岗位名排只会把同一家公司的岗位打散。
+ * 列标题仍是「岗位 / 简历」，只有排序语义换了。
+ */
+export type GroupSortField = "company" | "updated" | "delivery";
 
 export type GroupSortOrder = "asc" | "desc";
 
@@ -52,7 +58,7 @@ export const DEFAULT_GROUP_SORT_STATE: GroupSortState = Object.freeze({
 
 /** 组级排序只认这三列的 key（antd 的 `column.key`）。 */
 const GROUP_SORT_COLUMNS = {
-  identity: { field: "identity", defaultOrder: "asc" },
+  company: { field: "company", defaultOrder: "asc" },
   updated: { field: "updated", defaultOrder: "desc" },
   delivery: { field: "delivery", defaultOrder: "desc" },
 } as const satisfies Record<string, { field: GroupSortField; defaultOrder: GroupSortOrder }>;
@@ -62,7 +68,10 @@ export type GroupSortColumnKey = keyof typeof GROUP_SORT_COLUMNS;
 /** 组件只需要这几个字段：结构化类型而不是 `ResumeGroup`，utils 不反向依赖 features。 */
 export interface GroupSortable {
   key: string;
+  /** 岗位名：只用于展示/调试，不再参与排序（#3 起按公司排）。 */
   jobTitle: string;
+  /** 公司名：排序主键；空串表示缺公司名，两个方向都排最后。 */
+  company: string;
   deliveryCount: number;
   latestUpdatedAt: string | null;
   latest: { id: number; title: string };
@@ -92,17 +101,22 @@ function compareTieBreak(left: GroupSortable, right: GroupSortable): number {
   return right.latest.id - left.latest.id;
 }
 
-/** 身份：岗位名优先，通用简历回落到标题；数字按数值比较（"版本 2" 排在 "版本 10" 前）。 */
-function identityOf(group: GroupSortable): string {
-  return group.jobTitle.trim() || group.latest.title;
+/**
+ * 公司名去掉首尾空白后再比：接口里 `" Acme"` 与 `"Acme"` 是同一家公司，
+ * 直接比会把它们排到两端（#3 明确要求比较前 trim）。
+ */
+function companyOf(group: GroupSortable): string {
+  return group.company.trim();
+}
+
+/** 中文按拼音、数字按数值比较（"公司 2" 排在 "公司 10" 前），大小写/全半角不敏感。 */
+function compareCompany(left: string, right: string): number {
+  return left.localeCompare(right, "zh-CN", { numeric: true, sensitivity: "base" });
 }
 
 function comparePrimary(left: GroupSortable, right: GroupSortable, field: GroupSortField): number {
-  if (field === "identity") {
-    return identityOf(left).localeCompare(identityOf(right), "zh-CN", {
-      numeric: true,
-      sensitivity: "base",
-    });
+  if (field === "company") {
+    return compareCompany(companyOf(left), companyOf(right));
   }
   if (field === "delivery") {
     return left.deliveryCount - right.deliveryCount;
@@ -116,6 +130,10 @@ function comparePrimary(left: GroupSortable, right: GroupSortable, field: GroupS
  * 主键按 `state.order` 取正负，等值时统一走 `compareTieBreak`——**方向只作用于主键**，
  * tie-breaker 恒为"最近更新倒序"，这样"投递次数都相同的一批组"在升降序之间切换时
  * 内部次序仍然可预期（不会整片倒过来）。
+ *
+ * 空公司是唯一不跟着方向走的特例：它在升序和降序里都排最后（`#3`）。缺公司名的记录
+ * 是"数据不全"，不是"公司名叫得最小/最大"——升序时跑到最前面会让用户第一屏看到的
+ * 全是残余数据。
  */
 export function sortGroups<T extends GroupSortable>(
   groups: readonly T[],
@@ -123,6 +141,17 @@ export function sortGroups<T extends GroupSortable>(
 ): T[] {
   const direction = state.order === "asc" ? 1 : -1;
   return [...groups].sort((left, right) => {
+    if (state.field === "company") {
+      const leftName = companyOf(left);
+      const rightName = companyOf(right);
+      const leftEmpty = leftName === "";
+      const rightEmpty = rightName === "";
+      if (leftEmpty || rightEmpty) {
+        // 两边都空：交给 tie-breaker，别让它们在两种方向里互相换位。
+        if (leftEmpty && rightEmpty) return compareTieBreak(left, right);
+        return leftEmpty ? 1 : -1;
+      }
+    }
     const primary = comparePrimary(left, right, state.field);
     if (primary !== 0) return primary * direction;
     return compareTieBreak(left, right);

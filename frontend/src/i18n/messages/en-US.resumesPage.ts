@@ -12,14 +12,16 @@
 const resumesPage = {
   "resumesPage.page.newResume": "New resume",
   "resumesPage.page.deliveryArchive": "Delivery archive",
-  "resumesPage.page.jobFilterTag": "Filtered by job: {job}",
-  "resumesPage.page.clearFilter": "Clear filter",
   "resumesPage.filter.jobRelation": "Job association",
   "resumesPage.filter.jobRelationAria": "Filter by job association",
   "resumesPage.filter.hasJob": "Has a target job",
   "resumesPage.filter.general": "General Resume",
 
   "resumesPage.jobFilter.label": "Filter by job",
+  /** Accessible name of the select when a job is picked: carries the **full** name for screen readers. */
+  "resumesPage.jobFilter.selectedAria": "Filter by job: {job}",
+  /** The only clear entry for the job filter (#4). */
+  "resumesPage.jobFilter.clear": "Clear job filter",
 
   "resumesPage.sort.reset": "Restore default sort",
 
@@ -42,7 +44,7 @@ const resumesPage = {
     "{count} resumes selected ({groups} whole jobs included)",
   "resumesPage.list.group.selectionSummaryPlain": "{count} resumes selected",
   "resumesPage.list.totalGroups": "{groups} jobs · {resumes} resumes",
-  "resumesPage.list.sort.identity": "Sort by job title (general resumes by resume title)",
+  "resumesPage.list.sort.company": "Sort by company",
   "resumesPage.list.sort.updated": "Sort by the latest update in each group",
   "resumesPage.list.sort.delivery": "Sort by how many times this job was applied to",
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 简历中心的筛选栏：新建 / 交付存档 / 外部简历入口、岗位与关键词筛选、排序复位与场景建议。 */
-import { Button, Select, Space, Tag } from "antd";
+import { Button, Select, Space } from "antd";
 import { FilterResetSlot } from "../../components/common/FilterResetSlot";
 import ResumeCenterAiEntry from "../../features/career-scenarios/ResumeCenterAiEntry";
 import ResumeScenarioSuggestion from "../../features/career-scenarios/ResumeScenarioSuggestion";
@@ -13,7 +13,6 @@ import ResumeSearchInput from "./ResumeSearchInput";
 interface Props {
   keyword: string;
   jobId: number | undefined;
-  jobLabel: string;
   hasJobFilter: boolean | undefined;
   /**
    * 当前排序是否已离开默认值——**由页面判定**，因为本页有两套排序（折叠视图的本地
@@ -24,7 +23,6 @@ interface Props {
   onNewResume: () => void;
   onOpenArchive: () => void;
   onJobFilterChange: (jobId: number | undefined) => void;
-  onJobLabelChange: (label: string) => void;
   onKeywordCommit: (keyword: string) => void;
   onHasJobFilterChange: (value: boolean | undefined) => void;
   onSortReset: () => void;
@@ -33,13 +31,11 @@ interface Props {
 export default function ResumeFilterBar({
   keyword,
   jobId,
-  jobLabel,
   hasJobFilter,
   sortChanged,
   onNewResume,
   onOpenArchive,
   onJobFilterChange,
-  onJobLabelChange,
   onKeywordCommit,
   onHasJobFilterChange,
   onSortReset,
@@ -60,21 +56,9 @@ export default function ResumeFilterBar({
           <Button onClick={onOpenArchive}>{t("resumesPage.page.deliveryArchive")}</Button>
           {/* 第 1 条：外部简历不再常驻本页，改为独立页入口（带数量）。 */}
           <ExternalResumeEntry />
-          {jobId && (
-            <Space size={4} align="center">
-              <Tag color="blue">
-                {t("resumesPage.page.jobFilterTag", { job: jobLabel || `#${jobId}` })}
-              </Tag>
-              <Button type="link" size="small" onClick={() => onJobFilterChange(undefined)}>
-                {t("resumesPage.page.clearFilter")}
-              </Button>
-            </Space>
-          )}
-          <JobFilterSelect
-            value={jobId}
-            onChange={onJobFilterChange}
-            onLabelChange={onJobLabelChange}
-          />
+          {/* 岗位筛选只有一处表达（#4）：下拉自己显示已选岗位、自己带一个清除入口。
+              以前这里还有一个蓝标签 + 第二个「清除筛选」按钮，三处说的是同一件事。 */}
+          <JobFilterSelect value={jobId} onChange={onJobFilterChange} />
           <ResumeSearchInput keyword={keyword} onCommit={onKeywordCommit} />
           <Select
             allowClear

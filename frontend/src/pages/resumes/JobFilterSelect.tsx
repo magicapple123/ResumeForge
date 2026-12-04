@@ -7,8 +7,17 @@
  * 2. **已选值保显示**：`?job_id=` 深链进来时那一页选项里通常没有这个岗位，必须按 id 回查。
  * 3. **失效也不静默**：回查失败（岗位进了回收站/真删了）时显示 `#id`——value 仍然有效，
  *    筛选照常生效，用户不会看到"筛选框空白但列表是过滤过的"这种自相矛盾的界面。
+ *
+ * ## 清除入口只有一个（#4，2026-12-04）
+ *
+ * 以前筛选栏里还并排着一个「按岗位筛选：X」蓝标签 +「清除筛选」文字按钮，和这个下拉
+ * 自己带的 ×共三处表达同一件事，其中两处会各自演化。现在：**已选值只由这个下拉显示**，
+ * **清除只由这里的那一个按钮承担**（`aria-label`/文本都是「清除岗位筛选」，可 Tab 到、
+ * 可 Enter/空格触发），动作仍然只是"删掉 job_id 并回第 1 页"，由页面统一执行。
+ * 长岗位名在下拉里会被省略：悬停有原生 `title` 补完整值，键盘/读屏用户从 `aria-label`
+ * 拿到同一份完整名字。
  */
-import { Select } from "antd";
+import { Button, Select, Space } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getJob, listJobs } from "../../api/jobs";
 import { jobOption } from "../../hooks/remoteSearchOptions";
@@ -24,12 +33,10 @@ const SEARCH_DEBOUNCE_MS = 250;
 interface Props {
   value?: number;
   onChange: (jobId: number | undefined) => void;
-  /** 当前选中项的名称（父组件用来渲染 Tag）；查不到时收到 `#id`。 */
-  onLabelChange?: (label: string) => void;
   width?: number;
 }
 
-export default function JobFilterSelect({ value, onChange, onLabelChange, width = 240 }: Props) {
+export default function JobFilterSelect({ value, onChange, width = 240 }: Props) {
   useLocale();
   // 取数函数用 useCallback 定住：hook 内部以引用做依赖，每次渲染换新函数会反复回查。
   const fetchOptions = useCallback(
@@ -84,20 +91,34 @@ export default function JobFilterSelect({ value, onChange, onLabelChange, width 
     [mergedOptions, value],
   );
 
-  useEffect(() => {
-    onLabelChange?.(label);
-  }, [label, onLabelChange]);
+  /**
+   * 已选岗位时把**完整名字**放进无障碍名：下拉里的文本会省略，读屏与键盘用户
+   * 只能从这里拿到全名（`{job}` 由语言包拼，不在组件里写中文标点）。
+   */
+  const ariaLabel =
+    value != null
+      ? t("resumesPage.jobFilter.selectedAria", { job: label || `#${value}` })
+      : t("resumesPage.jobFilter.label");
 
   return (
-    <Select
-      {...selectProps}
-      allowClear
-      placeholder={t("resumesPage.jobFilter.label")}
-      aria-label={t("resumesPage.jobFilter.label")}
-      style={{ width }}
-      options={mergedOptions}
-      value={value}
-      onChange={(next) => onChange(next ?? undefined)}
-    />
+    <Space size={4} align="center" className="rf-job-filter">
+      <Select
+        {...selectProps}
+        placeholder={t("resumesPage.jobFilter.label")}
+        aria-label={ariaLabel}
+        // 原生 title 只补"被截断的完整值"（AGENTS：标题类提示用它，功能提示才用 Tooltip）。
+        title={value != null ? label || `#${value}` : undefined}
+        style={{ width }}
+        options={mergedOptions}
+        value={value}
+        onChange={(next) => onChange(next ?? undefined)}
+      />
+      {/* 唯一的清除入口（#4）：只在有值时出现，Tab 可达、Enter/空格可触发。 */}
+      {value != null ? (
+        <Button type="link" size="small" onClick={() => onChange(undefined)}>
+          {t("resumesPage.jobFilter.clear")}
+        </Button>
+      ) : null}
+    </Space>
   );
 }

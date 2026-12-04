@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
 import { useBatchSelection, type BatchSelection } from "../../hooks/useBatchSelection";
+import { t } from "../../i18n";
 import type { RowActionItem } from "../../components/common/RowActions";
 import type { ResumeBrief } from "../../types";
 import { DEFAULT_RESUME_SORT_STATE, type ResumeSortState } from "../../utils/resumeSort";
@@ -60,12 +61,14 @@ function Harness({
   onSortChange = () => {},
   selecting = false,
   batchActions = [],
+  navigate = () => {},
 }: {
   item: ResumeBrief;
   sortState?: ResumeSortState;
   onSortChange?: (next: ResumeSortState) => void;
   selecting?: boolean;
   batchActions?: RowActionItem[];
+  navigate?: (path: string) => void;
 }) {
   const hookBatch = useBatchSelection<number>();
   const batch = selecting ? SELECTING_BATCH : hookBatch;
@@ -92,7 +95,7 @@ function Harness({
         setDiffResult={() => {}}
         sortState={sortState}
         onSortChange={onSortChange}
-        navigate={() => {}}
+        navigate={navigate}
         batchActions={batchActions}
       />
     </AntdApp>
@@ -185,22 +188,38 @@ describe("ResumeTable 目标岗位列（T3）", () => {
     // antd 把列宽写进 colgroup（第 3 列是目标岗位）。
     expect(document.querySelectorAll("colgroup col")[2]).toHaveStyle({ width: "200px" });
 
-    // 两个 Tag 都带上了"自己收敛"的类，长文本靠 CSS 省略而不是撑宽单元格。
-    const jobTag = screen.getByText(longJob.job_title);
-    expect(jobTag).toHaveClass("resume-job-tag");
+    // 岗位名是文字样式的按钮（#5）：收敛长文本的类仍在，靠 CSS 省略而不是撑宽单元格。
+    const jobLink = screen.getByRole("button", { name: longJob.job_title });
+    expect(jobLink).toHaveClass("resume-job-tag");
     expect(screen.getByText(longJob.company)).toHaveClass("resume-company-tag");
   });
 });
 
-describe("ResumeTable 岗位名不是左键链接（R25）", () => {
-  it("岗位 Tag 不再是按钮：跳岗位广场只走右键/「⋯」的「在岗位广场打开」", async () => {
-    render(<Harness item={RESUME} />);
-    const jobTag = await screen.findByText(RESUME.job_title);
+describe("ResumeTable 岗位名只认 Ctrl＋单击（#5）", () => {
+  it("普通点击留在列表；Ctrl＋单击才在同一窗口打开岗位详情", async () => {
+    const navigate = vi.fn();
+    render(<Harness item={RESUME} navigate={navigate} />);
+    const jobLink = await screen.findByRole("button", { name: RESUME.job_title });
 
-    // 原来这里是 `<Button type="link">` 套 `<Tag>`：想看清岗位名叫什么的人点一下
-    // 整页就被带走了，而岗位名本身长得像标签、不像链接。
-    expect(jobTag.closest("button")).toBeNull();
-    expect(jobTag.closest("a")).toBeNull();
+    // 普通点击：不导航（R25 的"不误触"换成手势约束，而不是彻底没有入口）。
+    fireEvent.click(jobLink);
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Ctrl＋单击：走 `/jobs?job_id=…`（同一窗口一次导航）。
+    fireEvent.click(jobLink, { ctrlKey: true });
+    expect(navigate).toHaveBeenCalledWith(`/jobs?job_id=${RESUME.job_id}`);
+  });
+
+  it("没有有效岗位 id 的通用简历：岗位列没有跳转入口", async () => {
+    // 断言文案从语言包取：存量中文棘轮只数 `*ByText("…中文…")`，用 t() 不算新增。
+    const general = { ...RESUME, job_id: null, job_title: "后端工程师" };
+    render(<Harness item={general} />);
+    await screen.findByText(t("resumes.list.general"));
+    // 求职意向仍是纯文本 Tag（`求职意向：…`），没有可 Ctrl＋单击的岗位名。
+    expect(
+      screen.getByText(t("resumes.list.intent", { job: general.job_title })),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: general.job_title })).toBeNull();
   });
 });
 

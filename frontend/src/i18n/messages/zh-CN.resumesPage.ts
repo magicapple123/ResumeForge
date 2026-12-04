@@ -12,8 +12,6 @@ const resumesPage = {
   // ── 筛选工具栏 ──────────────────────────────────────────
   "resumesPage.page.newResume": "新建简历",
   "resumesPage.page.deliveryArchive": "交付存档",
-  "resumesPage.page.jobFilterTag": "按岗位筛选：{job}",
-  "resumesPage.page.clearFilter": "清除筛选",
   "resumesPage.filter.jobRelation": "岗位关联",
   "resumesPage.filter.jobRelationAria": "按岗位关联筛选",
   "resumesPage.filter.hasJob": "有目标岗位",
@@ -21,6 +19,10 @@ const resumesPage = {
 
   // ── 岗位筛选下拉（远程搜索 + 深链回填）───────────────────
   "resumesPage.jobFilter.label": "按岗位筛选",
+  /** 已选中岗位时下拉的无障碍名：读屏/键盘用户据此拿到**完整**岗位名（长名会被截断）。 */
+  "resumesPage.jobFilter.selectedAria": "按岗位筛选：{job}",
+  /** 岗位筛选**唯一**的清除入口（#4：筛选栏里那个重复标签与第二个文字按钮已删）。 */
+  "resumesPage.jobFilter.clear": "清除岗位筛选",
 
   // ── 排序复位 ────────────────────────────────────────────
   "resumesPage.sort.reset": "恢复默认排序",
@@ -53,7 +55,8 @@ const resumesPage = {
   // 折叠视图分页文案：`total` 是组数，必须同时说清"多少个岗位、多少份简历"。
   "resumesPage.list.totalGroups": "共 {groups} 个岗位 · {resumes} 份简历",
   // 组级列头排序提示（三态机制由箭头自解释，这里只说这一列按什么排）。
-  "resumesPage.list.sort.identity": "按岗位名称排序（通用简历按标题）",
+  // #3：第一列的显式排序键是**公司**（列标题仍是「岗位 / 简历」）。
+  "resumesPage.list.sort.company": "按公司排序",
   "resumesPage.list.sort.updated": "按组内最近更新的时间排序",
   "resumesPage.list.sort.delivery": "按这个岗位被投递的次数排序",
 

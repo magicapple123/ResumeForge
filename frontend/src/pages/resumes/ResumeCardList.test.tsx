@@ -62,11 +62,16 @@ function Harness({
   batch = IDLE_BATCH,
   setPreviewId = vi.fn(),
   stateful = false,
+  navigate = () => {},
+  item = RESUME,
 }: {
   batch?: BatchSelection<number>;
   setPreviewId?: (id: number | null) => void;
   /** true 时用真实 useBatchSelection：点「批量选择」能真的切到选择模式（条目 01 入口验证）。 */
   stateful?: boolean;
+  /** 页面持有的 `useNavigate`（#5 的 Ctrl＋单击走它）。 */
+  navigate?: (path: string) => void;
+  item?: ResumeBrief;
 }) {
   // Hook 必须无条件调用；只有 stateful 模式才把它的结果传给组件。
   const liveBatch = useBatchSelection<number>();
@@ -74,7 +79,7 @@ function Harness({
   return (
     <AntdApp>
       <ResumeCardList
-        data={{ items: [RESUME], total: 1 }}
+        data={{ items: [item], total: 1 }}
         loading={false}
         batch={activeBatch}
         pendingFavoriteIds={new Set()}
@@ -94,7 +99,7 @@ function Harness({
         setDiffResult={() => {}}
         sortState={DEFAULT_RESUME_SORT_STATE}
         onSortChange={() => {}}
-        navigate={() => {}}
+        navigate={navigate}
       />
     </AntdApp>
   );
@@ -179,6 +184,28 @@ describe("简历卡片视图与表格视图共用一份动作清单（26a）", (
     // `fireEvent.contextMenu` 返回 false 表示原生菜单被拦掉了。
     expect(fireEvent.contextMenu(card, { clientX: 10, clientY: 10 })).toBe(true);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("简历卡片视图的岗位名 Ctrl＋单击（#5）", () => {
+  it("普通点击留在列表；Ctrl＋单击才在同一窗口打开岗位详情", () => {
+    const navigate = vi.fn();
+    render(<Harness navigate={navigate} />);
+    const jobLink = screen.getByRole("button", { name: RESUME.job_title });
+
+    // 普通点击：窄屏卡片上岗位名不再是"点一下就离开列表"的链接。
+    fireEvent.click(jobLink);
+    expect(navigate).not.toHaveBeenCalled();
+
+    fireEvent.click(jobLink, { ctrlKey: true });
+    expect(navigate).toHaveBeenCalledWith(`/jobs?job_id=${RESUME.job_id}`);
+  });
+
+  it("没有有效岗位 id 的通用简历：岗位名是纯文本，没有可点的入口", () => {
+    render(<Harness item={{ ...RESUME, job_id: null }} />);
+
+    expect(screen.queryByRole("button", { name: RESUME.job_title })).toBeNull();
+    expect(screen.getByText(RESUME.job_title)).toBeInTheDocument();
   });
 });
 

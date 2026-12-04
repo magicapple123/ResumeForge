@@ -13,6 +13,11 @@
  *
  * 排序是**本地组级**的（`utils/groupSort`）：三态列头、默认态不显示箭头，与岗位广场
  * 同一套交互，但排序对象是"组"而不是"简历"。服务端排序仍由平铺表与数据层使用。
+ * 第一列的显式排序键是**公司**（#3，2026-12-04）：按岗位名排会把同一家公司的岗位打散，
+ * 而用户看这一列时想的是"这家公司我还有哪些岗位的版本"。列标题仍是「岗位 / 简历」。
+ *
+ * 岗位名是 `CtrlClickJobLink`（#5）：普通点击留在列表，Ctrl＋单击才去岗位详情，
+ * 显式出口仍是行菜单里的「在岗位广场打开」。
  *
  * 文件名小写开头是有意的：本模块导出的是**纯构造函数**（`buildGroupedColumns`），
  * 在里面调 `t()` 是替调用方取文案，由 `ResumeGroupedTable` 的 `useLocale()` 负责订阅
@@ -20,6 +25,7 @@
  */
 import { Button, Tag } from "antd";
 import type { TableColumnsType } from "antd";
+import { CtrlClickJobLink } from "../../components/common/CtrlClickJobLink";
 import { t } from "../../i18n";
 import { formatDateTime } from "../../utils/format";
 import { groupSortDirections, groupSortOrderFor, type GroupSortState } from "../../utils/groupSort";
@@ -58,16 +64,16 @@ function identityOf(group: ResumeGroup): { primary: string; secondary: string } 
  * 第一列：两行身份 + 自绘展开按钮。
  *
  * 三档渲染：
- * - 多版本组：主行岗位名（**纯文本**，R25）+「N 个版本」chip；副行「公司 · 最新版本 {标题}」。
- * - 单版本组：主行岗位名（**纯文本**）；副行「公司 · 该版本标题」（→ 详情）。
+ * - 多版本组：主行岗位名（**Ctrl＋单击**去岗位详情，#5）+「N 个版本」chip；副行「公司 · 最新版本 {标题}」。
+ * - 单版本组：主行岗位名（同上）；副行「公司 · 该版本标题」（→ 详情）。
  * - 通用简历（无 job_id）：主行简历标题（→ 自己的详情）；副行「通用简历」tag + 求职意向。
  *
- * ## 岗位名为什么不再是链接（R25）
+ * ## 岗位名为什么曾是纯文本、现在又有了点击（R25 → #5，2026-12-04）
  *
- * 原来它是 `Button type="link"` → `/jobs?job_id=N`：用户想看清岗位名，点一下就整页
- * 跳到岗位广场；通用简历一旦有两个版本还会拼出 `/jobs?job_id=null`。跳转没有消失，
- * 只是挪进了右键/「⋯」菜单（`secondaryActionsFor` 的 `open_job`）——**误触优先于可发现性**。
- * 平铺表的同名列同一口径。
+ * R25 把岗位名从 `Button type="link"` 降成纯文本，因为"想看清岗位名的人点一下就整页被带走"。
+ * #5 恢复了一个**带修饰键**的入口而不是恢复那个缺陷：普通点击仍然什么都不做（可以照旧
+ * 冒泡给组头展开），只有 Ctrl／Cmd＋单击才 `navigate('/jobs?job_id=…')`，并挡住默认的
+ * "新标签打开"。显式出口（行菜单的「在岗位广场打开」）继续保留，等于多一种更慢但好发现的路。
  *
  * 通用简历的主行仍是按钮：它打开的**就是这一行自己的详情**（不离开上下文），
  * 与"被带走"是两件事。副行里最新版本的标题也保留详情入口。
@@ -100,9 +106,15 @@ function groupIdentity(group: ResumeGroup, args: GroupedColumnArgs) {
       {primary}
     </Button>
   ) : (
-    <span className="rf-group-identity-name" title={primary}>
+    // 有效岗位 id 才给 Ctrl＋单击入口；没有 id 的组（不会走到这里）与岗位已删的情况
+    // 一律纯文本，死链比没有链接更糟（#5 的验收口径）。
+    <CtrlClickJobLink
+      jobId={group.jobId as number}
+      className="table-text-link rf-group-identity-name rf-group-job-link"
+      onOpen={args.menuCtx.openJob}
+    >
       {primary}
-    </span>
+    </CtrlClickJobLink>
   );
 
   return (
@@ -167,9 +179,9 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
    * 所以不会出现"表头永远高亮、而「恢复默认排序」按钮却是灰的"这种自相矛盾。
    */
   const sortProps = (
-    columnKey: "identity" | "updated" | "delivery",
+    columnKey: "company" | "updated" | "delivery",
     hintKey:
-      | "resumesPage.list.sort.identity"
+      | "resumesPage.list.sort.company"
       | "resumesPage.list.sort.updated"
       | "resumesPage.list.sort.delivery",
   ) => ({
@@ -200,8 +212,10 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
     ),
     {
       title: t("resumesPage.list.column.titleJob"),
-      key: "identity",
-      ...sortProps("identity", "resumesPage.list.sort.identity"),
+      // 列 key 用 `company`（#3）：antd 把 `columnKey` 原样回传给 `onChange`，而组级排序
+      // 状态按 key 查字段表——key 留在 `identity` 会让这一列的箭头点不动。
+      key: "company",
+      ...sortProps("company", "resumesPage.list.sort.company"),
       render: (_, group) => groupIdentity(group, args),
     },
     {

@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * #5（2026-12-04）：列表里岗位名的 **Ctrl＋单击** 入口。
+ *
+ * 岗位名从"蓝色 Tag 里的纯文本"变成 `CtrlClickJobLink`（antd Button type="link"）。
+ * 它看起来必须**仍是文字**——普通点击不导航，长得像链接会让人以为点一下就跳走。
+ * 所以这里把按钮压回块级文字，并把省略号交给它自己（列级 ellipsis 裁不到按钮内部）。
+ *
+ * 选择器写成 `.table-text-link.resume-job-link`（两个类）而不是单类：`styles/jobs.css`
+ * 的 `.table-text-link` 设了 `white-space: normal`，`.resume-job-tag` 设了 `nowrap`，
+ * 谁赢取决于样式表加载顺序；两个类的特异性（0,2,0）能压过它们，顺序就不再是变量。
+ */
+.table-text-link.resume-job-link {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--rf-text-body);
+}
+
+.table-text-link.resume-job-link:hover {
+  color: var(--rf-brand);
+  text-decoration: underline;
+}
+
+/* 窄屏卡片：与 `.resume-card-meta > span` 同一口径（12px、次要色、单行省略）。 */
+.resume-card-meta .table-text-link.resume-card-job-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
