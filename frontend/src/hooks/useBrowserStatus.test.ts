@@ -49,4 +49,31 @@ describe("useBrowserStatus", () => {
 
     await waitFor(() => expect(result.current.data).toEqual(STATUS), { timeout: 3000 });
   });
+
+  /**
+   * 持续失败时 error 必须**一直可见**，不能在每轮轮询开始时先清空。
+   *
+   * 后端起停会换掉 `X-Dataset-Scope` 的实例段，页面里的旧 token 让每个请求都 409；
+   * 若每轮先 `setError("")` 再设回去，投递台的浏览器状态条会每 1.5s 收缩再展开一次，
+   * 整页内容跟着上下跳（2026-12-04 用户实机反馈的「整页抖动」）。
+   */
+  it("持续失败时 error 不在轮询之间被清空，成功后才清", async () => {
+    let fail = true;
+    const fetcher = vi.fn(() =>
+      fail ? Promise.reject(new Error("数据集已切换")) : Promise.resolve(STATUS),
+    );
+
+    const { result } = renderHook(() => useBrowserStatus(fetcher, 20));
+    await waitFor(() => expect(result.current.error).toBe("数据集已切换"));
+    // 骨架只在首屏画一次：持续失败时再翻 loading 会让状态条在「正在读取…」与错误态
+    // 之间每轮切换一次，高度来回跳。
+    expect(result.current.loading).toBe(false);
+
+    const calls = fetcher.mock.calls.length;
+    await waitFor(() => expect(fetcher.mock.calls.length).toBeGreaterThanOrEqual(calls + 2));
+    expect(result.current.error).toBe("数据集已切换");
+
+    fail = false;
+    await waitFor(() => expect(result.current.error).toBe(""), { timeout: 3000 });
+  });
 });
