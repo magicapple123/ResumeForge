@@ -150,12 +150,15 @@ describe("ResumesPage 按岗位筛选（R15）", () => {
     renderPageWithProbe(["/resumes?job_id=3&keyword=%E5%88%B6%E9%80%A0&has_job=1"]);
     await screen.findByText(RESUME.title);
 
-    fireEvent.click(screen.getByRole("button", { name: "清除筛选" }));
+    // #4：清除入口只有一个，就在岗位下拉旁边（无障碍名与可见文本同为「清除岗位筛选」）。
+    fireEvent.click(screen.getByRole("button", { name: "清除岗位筛选" }));
 
     await waitFor(() => expect(screen.getByTestId("location").textContent).not.toContain("job_id"));
     const location = screen.getByTestId("location").textContent ?? "";
     expect(location).toContain("keyword=");
     expect(location).toContain("has_job=1");
+    // 清除后那个入口自己也消失（没有可清除的条件）。
+    expect(screen.queryByRole("button", { name: "清除岗位筛选" })).toBeNull();
     // 列表请求同样只剩关键词/关联条件（job_id 归 undefined）。
     await waitFor(() =>
       expect(apiMocks.listResumes).toHaveBeenLastCalledWith(
@@ -173,7 +176,10 @@ describe("ResumesPage 按岗位筛选（R15）", () => {
     jobMocks.getJob.mockResolvedValue({ id: 3, title: "已归档岗位", company: "" });
     renderPageWithProbe(["/resumes?job_id=3"]);
 
-    expect(await screen.findByText("按岗位筛选：已归档岗位")).toBeInTheDocument();
+    // #4 起已选岗位只由下拉表达：完整名字进无障碍名（长名字被截断时键盘/读屏仍拿得到全名）。
+    expect(
+      await screen.findByRole("combobox", { name: "按岗位筛选：已归档岗位" }),
+    ).toBeInTheDocument();
     expect(jobMocks.getJob).toHaveBeenCalledWith(3);
   });
 
@@ -183,7 +189,7 @@ describe("ResumesPage 按岗位筛选（R15）", () => {
     renderPageWithProbe(["/resumes?job_id=3"]);
 
     await waitFor(() => expect(jobMocks.getJob).toHaveBeenCalledWith(3));
-    expect(await screen.findByText("按岗位筛选：#3")).toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: "按岗位筛选：#3" })).toBeInTheDocument();
     expect(apiMocks.listResumes).toHaveBeenLastCalledWith(expect.objectContaining({ job_id: 3 }));
   });
 });

@@ -45,6 +45,7 @@ import {
   toResumeSort,
   type ResumeSortState,
 } from "../../utils/resumeSort";
+import { buildVersionNumbers } from "./resumeVersionNumbers";
 
 /** 每页默认条数（组页与条页共用同一个数字，与搬迁前一致）。 */
 const DEFAULT_PAGE_SIZE = 10;
@@ -116,6 +117,11 @@ export interface ResumesPageView {
   totalGroups: number;
   /** 已加载的扁平记录（≤2000 条）：对比、交付归档等入口按 resume_id 工作。 */
   loadedItems: ResumeBrief[];
+  /**
+   * 简历 id → 组内版号（#1）：在**分页前**的组上算，与 `ResumeVersionList` 同一规则。
+   * 单份简历不在映射里（列表不展示版号，就不该在对比里制造「第 1 版」）。
+   */
+  versionNumbers: ReadonlyMap<number, number>;
   /** 当前页的扁平记录（平铺表格用）。 */
   flatPageItems: ResumeBrief[];
   grouped: GroupedResumeData | undefined;
@@ -277,6 +283,11 @@ export function useResumesPageView(): ResumesPageView {
     [sortedGroups, page, pageSize],
   );
   const loadedItems = useMemo(() => grouped?.items ?? [], [grouped]);
+  /**
+   * 版号映射（#1）：从**分页前**的全部组算，页面只负责把它传给对比弹窗——
+   * 两处都按"组内倒序、最新编号最大"口径，避免同一份简历在列表与对比里叫两个号。
+   */
+  const versionNumbers = useMemo(() => buildVersionNumbers(allGroups), [allGroups]);
   /** 平铺视图仍按条切当前页（与折叠视图同一份数据、同一个页码状态）。 */
   const flatPageItems = useMemo(
     () => loadedItems.slice((page - 1) * pageSize, page * pageSize),
@@ -356,6 +367,7 @@ export function useResumesPageView(): ResumesPageView {
     pageGroups,
     totalGroups,
     loadedItems,
+    versionNumbers,
     flatPageItems,
     grouped,
     loading,

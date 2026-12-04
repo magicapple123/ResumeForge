@@ -69,6 +69,7 @@ export default function ResumesPage() {
     pageGroups,
     totalGroups,
     loadedItems,
+    versionNumbers,
     flatPageItems,
     grouped,
     loading,
@@ -109,9 +110,6 @@ export default function ResumesPage() {
   const [diffAgainstId, setDiffAgainstId] = useState<number | null>(null);
   const [diffResult, setDiffResult] = useState<DiffViewData | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
-  // 岗位名由 JobFilterSelect 回传（它负责远程搜索与深链回查），Tag 与下拉共用同一份名称，
-  // 避免两处各自解析出现"标签是 #3、下拉是岗位名"。
-  const [jobLabel, setJobLabel] = useState("");
 
   /**
    * 展开的组持久化：沿用 `resumeforge.*.v1` 惯例，坏 JSON 由 expandedGroups 容错成
@@ -315,7 +313,6 @@ export default function ResumesPage() {
       <ResumeFilterBar
         keyword={keyword}
         jobId={jobId}
-        jobLabel={jobLabel}
         hasJobFilter={hasJobFilter}
         // 「恢复默认排序」只看"当前屏幕上那套排序"是否离开默认：折叠视图归组级排序，
         // 平铺视图归服务端排序。谁在屏幕上就复位谁（见 useResumesPageView 的 sortChanged）。
@@ -323,7 +320,6 @@ export default function ResumesPage() {
         onNewResume={() => setManualOpen(true)}
         onOpenArchive={() => setArchiveOpen(true)}
         onJobFilterChange={applyJobFilter}
-        onJobLabelChange={setJobLabel}
         onKeywordCommit={applyKeyword}
         onHasJobFilterChange={applyHasJobFilter}
         onSortReset={resetSort}
@@ -439,6 +435,8 @@ export default function ResumesPage() {
         diffResult={diffResult}
         diffLoading={diffLoading}
         items={loadedItems}
+        // #1：版号在页面按分页前的分组算好再传下去，对比弹窗不自己猜。
+        versionNumbers={versionNumbers}
         onSelect={(value) => void selectDiffAgainst(value)}
         onClose={() => {
           if (!diffLoading) setDiffBase(null);

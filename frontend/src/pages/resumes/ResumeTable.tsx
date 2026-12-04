@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { RowActions, type RowActionItem } from "../../components/common/RowActions";
+import { CtrlClickJobLink } from "../../components/common/CtrlClickJobLink";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import { useToast } from "../../hooks/useToast";
 import { RESUME_ENHANCEMENT_LEVELS, enhancementLevelDescriptionKey } from "../../config";
@@ -36,6 +37,7 @@ import {
   type RowActionDeps,
 } from "./resumeTableActions";
 import ContextMenuRow from "./resumeTableRow";
+import "./resumeJobLink.css";
 
 interface Props {
   data: Page<ResumeBrief> | undefined;
@@ -222,16 +224,25 @@ export default function ResumeTable({
       showSorterTooltip: sortTooltip(t("resumes.list.column.job")),
       ellipsis: { showTitle: false },
       /**
-       * 岗位名是**纯文本**（R25）。原来是 `Button type="link"` 套着蓝 Tag → `/jobs?job_id=N`：
-       * 想看清岗位名叫什么的人点一下就整页被带走，而岗位名本身是个标签、不像链接。
-       * 跳转没有消失，它在右键/「⋯」菜单里（`secondaryActionsFor` 的 `open_job`）。
+       * 岗位名是 **Ctrl＋单击**入口（#5，2026-12-04；R25 的"纯文本"至此被更细的手势取代）。
+       *
+       * R25 当时把岗位名从 `Button type="link"` 降成纯文本，因为"想看清岗位名的人点一下
+       * 整页就被带走"。现在普通点击仍然**不导航**（可以照旧冒泡、不拦任何东西），只有
+       * Ctrl／Cmd＋单击才 `navigate('/jobs?job_id=…')`，并挡掉浏览器默认的"新标签打开"。
+       * 显式出口继续留在右键/「⋯」的「在岗位广场打开」上——多一条慢但好发现的路。
+       *
+       * 没有有效 `job_id` 的通用简历保持原样（紫 Tag + 求职意向），不给死链、也不给提示。
        */
       render: (_, record) => (
         <Space wrap size={[4, 4]}>
           {record.job_id ? (
-            <Tag color="blue" className="resume-job-tag">
+            <CtrlClickJobLink
+              jobId={record.job_id}
+              className="table-text-link resume-job-tag resume-job-link"
+              onOpen={(jobId) => navigate(`/jobs?job_id=${jobId}`)}
+            >
               {record.job_title || "-"}
-            </Tag>
+            </CtrlClickJobLink>
           ) : (
             // 无岗位记录的 job_title 存的是求职意向，不能当岗位名显示，
             // 否则通用简历看起来就是一份岗位简历。
