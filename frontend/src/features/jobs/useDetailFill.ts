@@ -15,6 +15,7 @@ import { useLocale } from "../../i18n/i18nContext";
 import { fetchRowDetails } from "./importFromUrlApi";
 import type { FetchEngine, FromUrlRow } from "./importFromUrlApi";
 import type { EditableRow } from "./ImportFromUrlPreviewTable";
+import { detailPageUrlOf } from "./importRowSource";
 import type { RunnerItem } from "./importUrlQueue";
 
 /** 每批补详情条数：与后端 DETAIL_BATCH_LIMIT 一致。 */
@@ -51,8 +52,9 @@ interface Input {
  * 多一个键就会整批 422。
  */
 export function withoutLocalFields(row: EditableRow): FromUrlRow {
-  const { key, sourceItemId, visual_fields, ...rest } = row;
+  const { key, batchId, sourceItemId, visual_fields, ...rest } = row;
   void key;
+  void batchId;
   void sourceItemId;
   void visual_fields;
   return rest;
@@ -95,18 +97,25 @@ export function useDetailFill({
       return;
     }
     // 按来源页分组：一批只带一个 page_url，不同页的行不能混进同一批。
+    // 来源页由 `detailPageUrlOf` 统一认定（#8）：行自己的输入优先，取不到就不发请求——
+    // 旧写法退回"输入框整段文本"，多行粘贴时那是一个不存在的地址。
     const groups = new Map<string, EditableRow[]>();
     for (const row of targets) {
-      const item = items.find((candidate) => candidate.id === row.sourceItemId);
-      const pageUrl = item?.preview?.url ?? fallbackUrl;
+      const pageUrl = detailPageUrlOf(row, items, fallbackUrl);
+      if (!pageUrl) continue;
       const list = groups.get(pageUrl) ?? [];
       list.push(row);
       groups.set(pageUrl, list);
     }
+    const total = [...groups.values()].reduce((sum, group) => sum + group.length, 0);
+    if (total === 0) {
+      message.warning(t("jobsImport.error.rowNoSource"));
+      return;
+    }
 
     const controller = new AbortController();
     abortRef.current = controller;
-    setProgress({ done: 0, total: targets.length });
+    setProgress({ done: 0, total });
     let done = 0;
     let failed = 0;
     try {
@@ -124,11 +133,13 @@ export function useDetailFill({
             previous.map((row) => {
               const updated = byKey.get(row.key);
               if (!updated) return row;
-              // 本地字段跟着走：key/来源链接之外，「视觉结果」标记也不该被补详情抹掉
+              // 本地字段跟着走：key/来源归属之外，「视觉结果」标记也不该被补详情抹掉
               // （用户刚看到四格标着"视觉结果"，补一次详情就没了会以为看错）。
+              // `batchId` 漏了同样致命：之后这条视觉结果会因为批次对不上被判成过期。
               return {
                 ...updated,
                 key: row.key,
+                batchId: row.batchId,
                 sourceItemId: row.sourceItemId,
                 visual_fields: row.visual_fields,
               };
@@ -138,7 +149,7 @@ export function useDetailFill({
           failed += result.rows.filter(
             (row) => row.field_states?.description === "fetch_failed",
           ).length;
-          setProgress({ done, total: targets.length });
+          setProgress({ done, total });
           if (controller.signal.aborted) break;
         }
         if (controller.signal.aborted) break;

@@ -115,16 +115,181 @@
   margin-top: 8px;
 }
 
-.jobs-import-table {
-  margin-top: 12px;
+/* 链接与抓取参数：抓取结束后折成一行摘要（#7），展开后仍是纵向表单。 */
+.jobs-import-source {
   max-width: 100%;
 }
 
-.jobs-import-row-actions {
+.jobs-import-source-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+/* ===== 结果列表（#7）：纵向一块一岗位，按输入来源分组 ===== */
+
+.jobs-import-results {
+  margin-top: 12px;
   display: flex;
-  flex-wrap: nowrap;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.jobs-import-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.jobs-import-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.jobs-import-group-title {
+  flex: none;
+  font-size: 12px;
+}
+
+/* 来源地址是长字符串：允许在任意位置断行，绝不靠裁切掩盖溢出。 */
+.jobs-import-group-url {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.jobs-import-result-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-width: 100%;
+}
+
+.jobs-import-result {
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.jobs-import-result + .jobs-import-result {
+  margin-top: 8px;
+}
+
+/* 首层：勾选 / 岗位名 / 公司 / 状态 / 操作。窄屏整行换行，不产生横向滚动。 */
+.jobs-import-result-head {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.jobs-import-result-title {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.jobs-import-result-company {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.jobs-import-result-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.jobs-import-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+/* 「视觉重抓」是这一行的主操作：跟着岗位走，不用横滑就能看见。 */
+.jobs-import-visual-trigger {
+  font-weight: 500;
+}
+
+/* 展开区：字段按容器宽度自动分列（窄屏单列），长文本换行显示。 */
+.jobs-import-result-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 12px;
+  margin-top: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.jobs-import-result-field {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
+  min-width: 0;
+}
+
+.jobs-import-result-field.is-wide {
+  grid-column: 1 / -1;
+}
+
+.jobs-import-result-label {
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.jobs-import-result-value {
+  min-width: 0;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 摘要证据（#10）：片段原文按容器换行，缩进显示，不截断。 */
+.jobs-import-summary-toggle {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+
+.jobs-import-summary-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 6px;
+  background: var(--rf-surface-alt);
+}
+
+.jobs-import-summary-excerpt {
+  margin: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--rf-border-strong);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow-y: auto;
 }
 
 /* 视觉结果待审阅面板：字段 / 当前草稿 / 视觉识别 三列并排，可比较。 */

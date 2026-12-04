@@ -46,6 +46,15 @@ export function ImportUrlFooter({
         <Typography.Text type="secondary">
           {t("jobsImport.selected", { count: selectedCount })}
         </Typography.Text>
+        {/* 补详情是按来源分批串行的，进度必须常驻可见（结果列表挪进折叠区后它也在这里）。 */}
+        {detailProgress ? (
+          <Typography.Text type="secondary">
+            {t("jobsImport.progress.details", {
+              done: detailProgress.done,
+              total: detailProgress.total,
+            })}
+          </Typography.Text>
+        ) : null}
         <Button
           disabled={busy || pendingCount === 0}
           onClick={onFill}

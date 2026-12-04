@@ -17,6 +17,17 @@ export interface FromUrlRow {
   data: Record<string, string>;
   detail_url: string;
   summary: string;
+  /**
+   * #10 摘要证据（后端旧版本可能没有这些键，所以全部可选）：
+   * - `summary_excerpt` 实际用于摘要的完整片段（≤400 字，可在原文找到）；
+   * - `summary_source` `detail_body` / `list_card`，空串 = 没有可靠摘要；
+   * - `summary_url` 片段所在页面；
+   * - `summary_state` `not_on_page` 时界面显示「未找到岗位正文」。
+   */
+  summary_excerpt?: string;
+  summary_source?: "detail_body" | "list_card" | "";
+  summary_url?: string;
+  summary_state?: "filled" | "not_on_page";
   evidence: Record<string, string>;
   field_states: Record<string, FieldState>;
   detail_error: string;
