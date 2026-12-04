@@ -122,7 +122,7 @@ describe("TrackCard 的岗位名深链（#6：Ctrl＋单击）", () => {
     expect(screen.queryByRole("button", { name: JOB_TITLE })).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText(JOB_TITLE)).toBeInTheDocument();
-    expect(screen.queryByText(t("resumesPage.jobLink.ctrlClickHint"))).toBeNull();
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("两个 id 都没有时岗位名是纯文本：不给死链，也没有组合键提示", () => {
@@ -132,7 +132,7 @@ describe("TrackCard 的岗位名深链（#6：Ctrl＋单击）", () => {
 
     expect(screen.queryByRole("button", { name: JOB_TITLE })).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.queryByText(t("resumesPage.jobLink.ctrlClickHint"))).toBeNull();
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("键盘等价：Ctrl＋Enter 走同一条路径，不带组合键的 Enter 留页", () => {
@@ -151,12 +151,15 @@ describe("TrackCard 的岗位名深链（#6：Ctrl＋单击）", () => {
     expect(location()).toBe("/tracker");
   });
 
-  it("悬停给出共用的提示「Ctrl＋单击打开岗位」", async () => {
+  it("悬停不再出提示气泡，也不改变文字内容（2026-12-04 #4）", async () => {
     renderCard({ job_id: 7, job_link_id: 7 });
 
     fireEvent.mouseEnter(jobEntry());
+    await Promise.resolve();
 
-    expect(await screen.findByText(t("resumesPage.jobLink.ctrlClickHint"))).toBeInTheDocument();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(document.querySelector(".ant-tooltip")).toBeNull();
+    expect(jobEntry()).toHaveTextContent(JOB_TITLE);
   });
 });
 

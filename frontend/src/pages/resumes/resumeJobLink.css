@@ -9,6 +9,9 @@
  * 选择器写成 `.table-text-link.resume-job-link`（两个类）而不是单类：`styles/jobs.css`
  * 的 `.table-text-link` 设了 `white-space: normal`，`.resume-job-tag` 设了 `nowrap`，
  * 谁赢取决于样式表加载顺序；两个类的特异性（0,2,0）能压过它们，顺序就不再是变量。
+ *
+ * 2026-12-04 #4：悬停**不再**变色、不再加下划线——只保留 antd `Button type="link"`
+ * 自带的手型光标（`cursor: pointer`）。键盘焦点环不在这里，见 `styles/accessibility.css`。
  */
 .table-text-link.resume-job-link {
   display: block;
@@ -18,11 +21,6 @@
   white-space: nowrap;
   font-weight: 500;
   color: var(--rf-text-body);
-}
-
-.table-text-link.resume-job-link:hover {
-  color: var(--rf-brand);
-  text-decoration: underline;
 }
 
 /* 窄屏卡片：与 `.resume-card-meta > span` 同一口径（12px、次要色、单行省略）。 */

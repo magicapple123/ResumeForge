@@ -8,12 +8,11 @@
  * 2. **Ctrl（macOS：Cmd）＋单击**才调 `onOpen(jobId)`，并 `preventDefault`（挡掉浏览器
  *    的新标签行为）与 `stopPropagation`（挡掉组头的展开）；
  * 3. **键盘等价**：聚焦后 Ctrl＋Enter 走同一条路；普通 Enter 什么都不做；
- * 4. 提示文案统一为「Ctrl＋单击打开岗位」（与求职进度 #6 共用同一句）。
+ * 4. **没有悬停提示**（2026-12-04 #4）：气泡已删除，悬停只剩手型光标。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../i18n";
 import { CtrlClickJobLink } from "./CtrlClickJobLink";
 
 function renderLink(onOpen = vi.fn(), parentClick = vi.fn()) {
@@ -69,11 +68,14 @@ describe("CtrlClickJobLink · #5", () => {
     expect(onOpen).toHaveBeenCalledWith(7);
   });
 
-  it("提示文案是共用的那一句「Ctrl＋单击打开岗位」", async () => {
+  it("悬停不再出提示气泡（2026-12-04 #4）", async () => {
     const { link } = renderLink();
 
     fireEvent.mouseEnter(link);
+    // 等一轮微任务：旧实现里 Tooltip 的内容是异步挂载的，瞬时断言会假绿。
+    await Promise.resolve();
 
-    expect(await screen.findByText(t("resumesPage.jobLink.ctrlClickHint"))).toBeInTheDocument();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(document.querySelector(".ant-tooltip")).toBeNull();
   });
 });

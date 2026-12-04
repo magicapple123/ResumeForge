@@ -273,8 +273,10 @@
 }
 
 /* 岗位名 = **Ctrl＋单击**入口（#5，2026-12-04）。R25 的"纯文本"被更细的手势取代：
-   普通点击不导航，长得像链接反而会让人以为点一下就跳走，所以颜色仍是正文色，
-   只有悬停/聚焦时才给下划线与品牌色。省略号仍要生效（按钮自己带裁切）。 */
+   普通点击不导航，长得像链接反而会让人以为点一下就跳走，所以颜色仍是正文色。
+   2026-12-04 #4：悬停也不再加下划线与品牌色，只保留手型光标（antd 链接按钮默认）；
+   键盘焦点环来自 `styles/accessibility.css` 的全局 `:focus-visible` 规则。
+   省略号仍要生效（按钮自己带裁切）。 */
 .rf-group-identity-main .table-text-link.rf-group-identity-name.rf-group-job-link {
   height: auto;
   padding: 0;
@@ -285,12 +287,6 @@
   white-space: nowrap;
   font-weight: 600;
   color: var(--rf-text-body);
-}
-
-.rf-group-identity-main .table-text-link.rf-group-identity-name.rf-group-job-link:hover,
-.rf-group-identity-main .table-text-link.rf-group-identity-name.rf-group-job-link:focus-visible {
-  color: var(--rf-brand);
-  text-decoration: underline;
 }
 
 .rf-group-identity-sub {
