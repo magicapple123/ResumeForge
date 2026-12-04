@@ -320,6 +320,12 @@ const applyQueue = {
   "applyQueue.image.toggleAria": "Select {name} ({size})",
   "applyQueue.image.lightboxHint": "Esc to close",
   "applyQueue.image.lightboxClose": "Close preview",
+
+  "applyQueue.jobDetail.empty":
+    "No job description was captured. Use “Fill in details” in the Job board to retry.",
+  "applyQueue.jobDetail.deletedJob": "This job was deleted, so its description is unavailable.",
+  "applyQueue.jobDetail.loadFailed": "Could not load the job description",
+  "applyQueue.jobDetail.action.retry": "Retry",
 } as const;
 
 export default applyQueue;

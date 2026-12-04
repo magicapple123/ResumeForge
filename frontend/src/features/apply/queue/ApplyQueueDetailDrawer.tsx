@@ -5,6 +5,10 @@
  * 表格里只放得下摘要（岗位 / 准入 / 状态 / 简历名 + 招呼语首行），招呼语全文、准入结论、
  * 排队序号与时间都在这里看。拆出来的原因只有一个：#14 要给面板加体检抽屉、吸底条与
  * 清理入口，面板本身已贴 500 行预算。
+ *
+ * 问题 005：正文区最前面补上岗位正文（岗位描述 / 任职要求 / 其他招聘信息），与「投递记录」
+ * 抽屉复用同一个 `ApplyJobDescription`（同一个 `useQueueJobDetail`，不在列表接口里带正文）。
+ * 排队序号、简历、时间这些字段一个都没动，招呼语仍在正文区最后一段。
  */
 import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import { Button, Popconfirm, Space, Tag } from "antd";
@@ -15,6 +19,7 @@ import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { QUEUE_STATUS_META, type ApplyQueueItem } from "../../../types";
 import { applyResumeLabel } from "../resumeLinkLabel";
+import ApplyJobDescription from "../ApplyJobDescription";
 import { AdmissionTag } from "./AdmissionTag";
 
 export function ApplyQueueDetailDrawer({
@@ -84,6 +89,11 @@ export function ApplyQueueDetailDrawer({
       sections={
         item
           ? [
+              {
+                // 问题 005：岗位正文（三段 JD）排在最前——先看"投的是什么岗"，再看"我写的招呼"。
+                // 空段不渲染，加载中 / 失败 / 岗位已删除 / 未采集四种状态都由组件自己收口。
+                content: <ApplyJobDescription jobId={item.job_id} />,
+              },
               {
                 title: t("applyQueue.detail.greeting"),
                 content: item.greeting || t("applyQueue.detail.defaultGreeting"),

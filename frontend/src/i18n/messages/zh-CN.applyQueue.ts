@@ -323,6 +323,12 @@ const applyQueue = {
   "applyQueue.image.toggleAria": "选择 {name}（{size}）",
   "applyQueue.image.lightboxHint": "Esc 关闭",
   "applyQueue.image.lightboxClose": "关闭预览",
+
+  // 详情抽屉里的岗位正文（005）：队列与记录两个抽屉共用同一套边界提示。
+  "applyQueue.jobDetail.empty": "未采集到职位描述，可在岗位广场用「补齐详情」补抓",
+  "applyQueue.jobDetail.deletedJob": "岗位已删除，无法显示职位描述",
+  "applyQueue.jobDetail.loadFailed": "职位描述加载失败",
+  "applyQueue.jobDetail.action.retry": "重试",
 } as const;
 
 export default applyQueue;

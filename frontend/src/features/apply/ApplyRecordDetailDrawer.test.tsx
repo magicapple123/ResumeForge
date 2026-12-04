@@ -8,8 +8,8 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ApplyRecord } from "../../types";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ApplyRecord, Job } from "../../types";
 import { formatDateTime } from "../../utils/format";
 import { t } from "../../i18n";
 import ApplyRecordDetailDrawer from "./ApplyRecordDetailDrawer";
@@ -26,7 +26,21 @@ vi.mock("../../api/deliveryReceipt", () => ({
   ackDeliveryReceipt: receiptMocks.ackDeliveryReceipt,
 }));
 
+/** 问题 005：抽屉现在会按 `job_id` 取一次 JD 全文——不桩掉就会真发请求。 */
+const jobMocks = vi.hoisted(() => ({ getJob: vi.fn() }));
+vi.mock("../../api/jobs", () => ({ getJob: jobMocks.getJob }));
+
 const REMINDER_DUE_AT = "2026-11-16T09:00:00";
+
+/** 问题 005 的 JD 夹具：带 `\n` 的正文，用于确认换行由 pre-wrap 保住。 */
+const JOB_JD = {
+  id: 11,
+  title: "Backend Engineer",
+  company: "Example Corp",
+  description: "1. 负责服务端开发；\n2. 维护接口文档。",
+  requirements: "1. 三年以上 Python 经验。",
+  additional_info: "",
+} as unknown as Job;
 
 function makeRecord(overrides: Partial<ApplyRecord> = {}): ApplyRecord {
   return {
@@ -73,6 +87,13 @@ afterEach(() => {
   apiMocks.markRecordSubmitted.mockReset();
   receiptMocks.getDeliveryReceipt.mockReset();
   receiptMocks.ackDeliveryReceipt.mockReset();
+  jobMocks.getJob.mockReset();
+});
+
+beforeEach(() => {
+  // 每个用例默认"JD 取得到"：本文件考的是「我已提交」与交付单，JD 的四种边界在
+  // `ApplyJobDescription.test.tsx` 里单独覆盖。
+  jobMocks.getJob.mockResolvedValue(JOB_JD);
 });
 
 describe("ApplyRecordDetailDrawer「我已提交」", () => {
@@ -147,5 +168,40 @@ describe("ApplyRecordDetailDrawer「我已提交」", () => {
     await screen.findByText("only success records allowed");
     await waitFor(() => expect(button.disabled).toBe(false));
     expect(screen.getByTestId("apply-record-mark-submitted")).toBeTruthy();
+  });
+});
+
+describe("ApplyRecordDetailDrawer 岗位正文（005）", () => {
+  it("记录字段之后渲染三段 JD，空段连标题都不出现", async () => {
+    renderDrawer(makeRecord());
+
+    const block = await screen.findByTestId("apply-jd-block");
+    expect(block).toHaveTextContent("1. 负责服务端开发；");
+    // 换行靠 pre-wrap 保住：读原始 textContent（`toHaveTextContent` 会归一化空白）。
+    expect(block.querySelector(".job-detail-text")?.textContent).toBe(
+      "1. 负责服务端开发；\n2. 维护接口文档。",
+    );
+    expect(block).toHaveTextContent(t("jobDetail.section.requirements"));
+    // additional_info 为空：这一段整块不渲染（不留空标题）。
+    expect(screen.queryByText(t("jobDetail.section.extra"))).toBeNull();
+  });
+
+  it("JD 区块排在记录字段之后", async () => {
+    renderDrawer(makeRecord());
+
+    const jdSection = await screen.findByTestId("apply-record-jd-section");
+    const fields = screen.getByText(t("applyRecords.column.job")).closest(".ant-descriptions");
+    expect(fields).not.toBeNull();
+    // FOLLOWING = JD 区块在字段表之后。
+    expect(
+      (fields as HTMLElement).compareDocumentPosition(jdSection) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("岗位已删除（job_id 为空）时明说看不到，且不发请求", () => {
+    renderDrawer(makeRecord({ job_id: null }));
+
+    expect(screen.getByText(t("applyQueue.jobDetail.deletedJob"))).toBeTruthy();
+    expect(jobMocks.getJob).not.toHaveBeenCalled();
   });
 });

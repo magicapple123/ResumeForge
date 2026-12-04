@@ -54,6 +54,10 @@ vi.mock("../../api/resumes", () => ({
   listResumes: apiMocks.listResumes,
 }));
 
+/** 问题 005：详情抽屉会按 `job_id` 取一次 JD 全文——不桩掉就会真发请求。 */
+const jobMocks = vi.hoisted(() => ({ getJob: vi.fn() }));
+vi.mock("../../api/jobs", () => ({ getJob: jobMocks.getJob }));
+
 /** #15C/#15D 的新接口：默认"有体检结论、没有更好的简历"，个别用例再覆盖。 */
 const insightsMocks = vi.hoisted(() => ({
   inspectQueueItem: vi.fn(),
@@ -95,6 +99,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   apiMocks.listQueue.mockResolvedValue(queueList([]));
   apiMocks.listResumes.mockResolvedValue({ items: [], total: 0 });
+  // 问题 005：详情抽屉会取 JD 全文；默认给一份两段的正文，JD 自身的四种边界在
+  // `ApplyJobDescription.test.tsx` 里单独覆盖。
+  jobMocks.getJob.mockResolvedValue({
+    id: BASE_ITEM.job_id,
+    title: BASE_ITEM.job_title,
+    company: BASE_ITEM.company,
+    description: "1. 负责服务端开发；\n2. 维护接口文档。",
+    requirements: "1. 三年以上相关经验。",
+    additional_info: "",
+  });
   // 浏览器默认已启动：绝大多数用例不关心浏览器前置检查这一层。
   apiMocks.getBrowserStatus.mockResolvedValue({ state: "running" });
   // 体检默认"干净"：只有专门测体检的用例才让它报 blocking。
