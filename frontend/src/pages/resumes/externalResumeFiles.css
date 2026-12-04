@@ -43,6 +43,10 @@
   padding: 0;
   font-weight: 600;
   text-align: start;
+  /* antd Button 默认 inline-flex + 居中：超宽时两头一起被裁，看到的文件名变成中间一段
+     （2026-12-04 实机：黄岑果-大疆-… 只剩「集-大疆-软件产品经理-2026」）。靠左对齐后
+     才是正常的「保留开头 + 末尾省略号」。 */
+  justify-content: flex-start;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
