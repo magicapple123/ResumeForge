@@ -162,6 +162,20 @@ describe("ResumesPage 按公司筛选（001）", () => {
     expect(location).not.toContain("page=");
   });
 
+  it("公司列表接口失败时空态给「加载失败 + 重试」，不假装没有公司", async () => {
+    apiMocks.listResumeCompanies.mockRejectedValue(new Error("boom"));
+    renderPage(["/resumes"]);
+    await screen.findByText(RESUME.title);
+
+    // 失败提示直接在下拉旁边（下拉里永远有「未关联公司」，notFoundContent 不会出现）。
+    expect(await screen.findByText(t("resumesPage.companyFilter.loadFailed"))).toBeTruthy();
+
+    // 重试要沿用最后一次关键词重新请求，成功后就地恢复选项。
+    apiMocks.listResumeCompanies.mockResolvedValue([{ company: "星海数据", count: 1 }]);
+    fireEvent.click(screen.getByRole("button", { name: t("resumesPage.companyFilter.retry") }));
+    await waitFor(() => expect(apiMocks.listResumeCompanies).toHaveBeenCalledTimes(2));
+  });
+
   it("选「未关联公司」走独立参数 company_empty，不写公司名", async () => {
     renderPage(["/resumes"]);
     await screen.findByText(RESUME.title);

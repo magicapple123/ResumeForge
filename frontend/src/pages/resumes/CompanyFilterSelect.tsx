@@ -23,8 +23,8 @@
  * Tab 可达、Enter/空格可触发）。动作只是"删掉 company 与 company_empty 并回第 1 页"，
  * 由页面统一执行。
  */
-import { Button, Select, Space } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Select, Space, Typography } from "antd";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listResumeCompanies, type ResumeCompanyOption } from "../../api/resumes";
 import {
   remoteSearchEmptyText,
@@ -71,20 +71,31 @@ export default function CompanyFilterSelect({ value, onChange, width = 240 }: Pr
   const { loading, begin, isCurrent, settle, schedule } =
     useDebouncedRemoteSearch(SEARCH_DEBOUNCE_MS);
   const [companies, setCompanies] = useState<ResumeCompanyOption[]>([]);
+  /**
+   * 接口失败时**不能静默当成「没有公司」**：下拉只剩「未关联公司」会让用户以为库里
+   * 所有简历都没有公司（2026-12-04 实机就是这么被误判的——旧后端把 /companies 落到
+   * /{resume_id} 上回了 422）。这里记住失败，空态改成「加载失败 + 重试」。
+   */
+  const [loadFailed, setLoadFailed] = useState(false);
+  /** 重试要沿用最后一次关键词，不能退回空串（否则用户搜到一半的重试变全量）。 */
+  const lastKeywordRef = useRef("");
 
   const runSearch = useCallback(
     (keyword: string) => {
+      lastKeywordRef.current = keyword;
       const requestId = begin();
       void listResumeCompanies({ keyword, limit: FILTER_PAGE_SIZE })
         .then((rows) => {
           // 过期响应直接丢弃（连 loading 都不关）：只采纳最后一次搜索。
           if (!isCurrent(requestId)) return;
           setCompanies(rows);
+          setLoadFailed(false);
           settle();
         })
         .catch(() => {
           if (!isCurrent(requestId)) return;
           setCompanies([]);
+          setLoadFailed(true);
           settle();
         });
     },
@@ -167,6 +178,18 @@ export default function CompanyFilterSelect({ value, onChange, width = 240 }: Pr
         value={selectedKey}
         onChange={(next) => commit(next ?? undefined)}
       />
+      {/* 加载失败：下拉里永远有「未关联公司」这一项，`notFoundContent` 不会出现，
+          所以把失败提示放在**下拉旁边**，否则用户只会看到「未关联公司」而误判库里没有公司。 */}
+      {loadFailed ? (
+        <>
+          <Typography.Text type="danger">
+            {t("resumesPage.companyFilter.loadFailed")}
+          </Typography.Text>
+          <Button type="link" size="small" onClick={() => runSearch(lastKeywordRef.current)}>
+            {t("resumesPage.companyFilter.retry")}
+          </Button>
+        </>
+      ) : null}
       {/* 唯一的清除入口：只在有值时出现，Tab 可达、Enter/空格可触发。 */}
       {value !== undefined ? (
         <Button type="link" size="small" onClick={() => onChange(undefined)}>

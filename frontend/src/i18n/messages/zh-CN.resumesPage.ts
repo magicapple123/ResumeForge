@@ -34,6 +34,9 @@ const resumesPage = {
   /** 固定追加在选项末尾：筛出 company 为空的简历（接口不返回空串公司）。 */
   "resumesPage.companyFilter.noneOption": "未关联公司",
   "resumesPage.companyFilter.count": "{count} 份",
+  /** 接口失败时不能假装「没有公司」：空态改成「加载失败 + 重试」。 */
+  "resumesPage.companyFilter.loadFailed": "公司列表加载失败",
+  "resumesPage.companyFilter.retry": "重试",
   /** job_id 深链存在时的可清除标签（只删 job_id，不动公司筛选）。 */
   "resumesPage.jobFilter.tag": "岗位：{job}",
 
