@@ -6,6 +6,7 @@ import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import { MCP_WORKBENCH_PATH } from "../../settings/mcp/mcpWorkbenchPath";
 import { useAssistantMcpServers } from "./useAssistantMcpServers";
 import "./assistantTools.css";
 
@@ -19,9 +20,11 @@ export default function AssistantMcpDrawer({
   useLocale();
   const navigate = useNavigate();
   const mcp = useAssistantMcpServers(open);
+  // MCP 管理已迁到工作台（#12）：先关抽屉再定向进入 MCP 页签——否则抽屉会浮在
+  // 新页面上，看着像"跳转没生效"。地址是共享常量，两个分支不会各跳一处。
   const manage = () => {
     onClose();
-    navigate("/settings?tab=connections#mcp-servers");
+    navigate(MCP_WORKBENCH_PATH);
   };
   const hasServers = mcp.servers.length > 0;
   return (
@@ -79,7 +82,7 @@ export default function AssistantMcpDrawer({
         <EmptyState
           inline
           description={t("assistantTools.mcpEmpty")}
-          actionLabel={t("assistantTools.mcpManage")}
+          actionLabel={t("assistantTools.mcpEmptyAction")}
           onAction={manage}
         />
       )}

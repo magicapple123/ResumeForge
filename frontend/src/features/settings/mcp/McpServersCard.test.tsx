@@ -77,23 +77,49 @@ afterEach(() => {
 });
 
 describe("MCP 服务器卡", () => {
-  it("没有服务器时显示空态与添加入口", async () => {
+  // #11：添加入口**恰好一个**（右上角）。空态/失败/有数据三种状态都不许出现第二个同名按钮。
+  it("没有服务器时显示空态与唯一的添加入口，点击打开添加表单", async () => {
     renderCard();
     expect(await screen.findByText(tMcp("mcp.empty.body"))).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: tMcp("mcp.action.add") }).length).toBeGreaterThan(
-      0,
-    );
+    const addButtons = screen.getAllByRole("button", { name: tMcp("mcp.action.add") });
+    expect(addButtons).toHaveLength(1);
+    fireEvent.click(addButtons[0]);
+    // 打开的是「新建服务器」表单：名称输入框是它独有的字段。
+    expect(await screen.findByRole("textbox", { name: tMcp("mcp.field.name") })).toBeTruthy();
   });
 
-  it("读失败时显示错误态并给出重试", async () => {
+  it("空态里不再有第二颗同名按钮（引导文字之外没有动作）", async () => {
+    renderCard();
+    await screen.findByText(tMcp("mcp.empty.body"));
+    // 空态容器内没有任何按钮：引导仍在，但动作只属于右上角那一颗。
+    const emptyState = screen.getByText(tMcp("mcp.empty.body")).closest(".rf-state");
+    expect(emptyState?.querySelector("button")).toBeNull();
+  });
+
+  it("读失败时显示错误态并给出重试，添加入口仍只有一个", async () => {
     apiMocks.listMcpServers.mockRejectedValueOnce(new Error("boom"));
     renderCard();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("boom");
     expect(within(alert).getByRole("button")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: tMcp("mcp.action.add") })).toHaveLength(1);
   });
 
-  it("列出服务器并显示启用状态与可用工具数", async () => {
+  it("加载中也不出现第二个同名按钮", async () => {
+    let resolveList: (value: { servers: McpServer[] }) => void = () => {};
+    apiMocks.listMcpServers.mockReturnValue(
+      new Promise<{ servers: McpServer[] }>((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+    renderCard();
+    expect(screen.getAllByRole("button", { name: tMcp("mcp.action.add") })).toHaveLength(1);
+    resolveList({ servers: [] });
+    expect(await screen.findByText(tMcp("mcp.empty.body"))).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: tMcp("mcp.action.add") })).toHaveLength(1);
+  });
+
+  it("列出服务器并显示启用状态与可用工具数（添加入口仍只有一个）", async () => {
     apiMocks.listMcpServers.mockResolvedValue({
       servers: [serverOf({ visible_tool_count: 2, last_error: "HTTP 500" })],
     });
@@ -102,6 +128,7 @@ describe("MCP 服务器卡", () => {
     expect(screen.getByText(tMcp("mcp.state.enabled"))).toBeTruthy();
     expect(screen.getByText(tMcp("mcp.state.toolCount", { count: 2 }))).toBeTruthy();
     expect(screen.getByText(tMcp("mcp.state.lastError", { message: "HTTP 500" }))).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: tMcp("mcp.action.add") })).toHaveLength(1);
   });
 
   it("连接测试成功后提示工具数并刷新列表", async () => {
@@ -138,7 +165,7 @@ describe("MCP 服务器卡", () => {
 
   it("新建 stdio 服务器时未勾选本机执行确认就不能保存", async () => {
     renderCard();
-    fireEvent.click((await screen.findAllByRole("button", { name: tMcp("mcp.action.add") }))[0]);
+    fireEvent.click(await screen.findByRole("button", { name: tMcp("mcp.action.add") }));
     const nameInput = await screen.findByRole("textbox", { name: tMcp("mcp.field.name") });
     fireEvent.change(nameInput, { target: { value: "local" } });
 

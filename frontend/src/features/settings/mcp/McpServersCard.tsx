@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 设置页「MCP 服务器」卡（台账 #28 §5）：列表 + 连接测试 + 工具白名单。
+ * 工作台「MCP 服务器」页签的卡（台账 #28 §5；#12 从设置页迁入，组件与 API 未变）。
  *
- * 三条设计口径：
+ * 四条设计口径：
  *
  * - **列表行即全部状态**：启用/只读/上次成功/上次错误都在行上，不进弹层——用户回来
  *   排查"为什么助手没这个工具"时，答案应该在第一屏。
+ * - **添加入口只有一个**（右上角）：空态只给引导文字，不再放第二颗同名按钮（#11）。
  * - **连接测试只做 `initialize + tools/list`**（后端实现），不调用任何工具：测试按钮
  *   不应该产生副作用。
  * - **删除用 `modal.confirm` 并写清后果**：白名单会一起消失。用 `App.useApp()` 取
@@ -145,11 +146,9 @@ export default function McpServersCard() {
       ) : null}
       <LoadingBlock spinning={loading}>
         {servers.length === 0 ? (
-          <EmptyState description={tMcp("mcp.empty.body")}>
-            <Button type="primary" onClick={openCreate}>
-              {tMcp("mcp.action.add")}
-            </Button>
-          </EmptyState>
+          // #11：添加入口**只有右上角一颗**。空态这里只留引导文字——两个同名按钮
+          // 会让"到底点哪个"变成一道题，而它们做的事完全一样。
+          <EmptyState description={tMcp("mcp.empty.body")} />
         ) : (
           <Space orientation="vertical" size={12} style={{ width: "100%" }}>
             {servers.map((server) => (

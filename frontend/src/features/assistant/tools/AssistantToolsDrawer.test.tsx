@@ -14,6 +14,19 @@ import AssistantToolsEntryRow from "./AssistantToolsEntryRow";
 
 vi.mock("../../../api/assistant", () => ({ listAssistantTools: vi.fn() }));
 vi.mock("../../../api/mcp", () => ({ listMcpServers: vi.fn() }));
+
+/** 记录当前地址：两个 MCP 分支都要断言"跳到工作台 MCP 页签"。 */
+function LocationProbe() {
+  const { pathname, search, hash } = useLocation();
+  return (
+    <span data-testid="location-probe">
+      {pathname}
+      {search}
+      {hash}
+    </span>
+  );
+}
+
 const inventory = {
   count: 3,
   items: [
@@ -170,31 +183,43 @@ describe("assistant tool inventory", () => {
     ).toBe(true);
   });
 
-  it("empty connector list opens the MCP settings section", async () => {
-    function LocationProbe() {
-      const { pathname, search, hash } = useLocation();
-      return (
-        <span data-testid="location-probe">
-          {pathname}
-          {search}
-          {hash}
-        </span>
-      );
-    }
+  it("empty connector list closes the drawer and opens the workbench MCP tab", async () => {
+    const onClose = vi.fn();
     render(
       <MemoryRouter initialEntries={["/assistant"]}>
         <AntdApp>
-          <AssistantMcpDrawer open onClose={vi.fn()} />
+          <AssistantMcpDrawer open onClose={onClose} />
         </AntdApp>
         <LocationProbe />
       </MemoryRouter>,
     );
     await screen.findByText(t("assistantTools.mcpEmpty"));
-    fireEvent.click(screen.getByRole("button", { name: t("assistantTools.mcpManage") }));
+    fireEvent.click(screen.getByRole("button", { name: t("assistantTools.mcpEmptyAction") }));
+    // 两个分支的共同口径：**先关抽屉**再跳转（否则抽屉会浮在新页面上）。
+    expect(onClose).toHaveBeenCalledTimes(1);
     await waitFor(() =>
-      expect(screen.getByTestId("location-probe")).toHaveTextContent(
-        "/settings?tab=connections#mcp-servers",
-      ),
+      expect(screen.getByTestId("location-probe")).toHaveTextContent("/skills?tab=mcp"),
+    );
+    // 不能再跳回设置页的旧深链：那条地址已经失效（#12 迁移）。
+    expect(screen.getByTestId("location-probe").textContent).not.toContain("/settings");
+  });
+
+  it("configured servers offer Manage MCP that also closes first", async () => {
+    vi.mocked(listMcpServers).mockResolvedValue({ servers: [serverOf()] });
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter initialEntries={["/assistant"]}>
+        <AntdApp>
+          <AssistantMcpDrawer open onClose={onClose} />
+        </AntdApp>
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    await screen.findByText("Local DB");
+    fireEvent.click(screen.getByRole("button", { name: t("assistantTools.mcpManage") }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.getByTestId("location-probe")).toHaveTextContent("/skills?tab=mcp"),
     );
   });
 

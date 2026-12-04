@@ -56,8 +56,7 @@ const fonts = {
   "fonts.control.current-global": "{name} (current global font)",
   "fonts.control.aria": "Resume font",
   "skills.tab.layout": "Layout presets",
-  "skills.page.subtitle":
-    "Skills control how the assistant responds; layout presets control Resume typography. Manage both here.",
+  "skills.page.subtitle": "Manage assistant skills, resume layout presets and MCP servers",
   "layout.intro.title": "Using layout presets",
   /** Accessible name for the `ⓘ` trigger (I-20). */
   "layout.intro.label": "Layout overview",
