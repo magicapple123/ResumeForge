@@ -7,12 +7,7 @@ import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import type {
-  FromUrlDetailsResult,
-  FromUrlPreview,
-  FromUrlRow,
-  VisualResult,
-} from "./importFromUrlApi";
+import type { FromUrlDetailsResult, FromUrlPreview, FromUrlRow } from "./importFromUrlApi";
 import { ImportFromUrlModal } from "./ImportFromUrlModal";
 
 const previewFromUrl = vi.fn();
@@ -33,9 +28,6 @@ const WARNING = "这一页共 3 条，本次最多导入 2 条";
 const FETCH_ERROR = "抓取超时（5 秒），页面可能太慢或需要登录";
 const TITLE_A = "后端开发工程师";
 const TITLE_B = "前端开发工程师";
-const VISUAL_TITLE = "视觉识别出的岗位名称";
-// 后端/模型给的失败原文按**数据**保存：断言用变量，避免新增中文断言行。
-const VISUAL_ERROR = "模型不支持看图";
 
 /** 列表页能填的字段都算 filled，详情类字段是 not_fetched（未抓详情）。 */
 const BASE_STATES: FromUrlRow["field_states"] = {
@@ -129,8 +121,15 @@ async function fetchPreview() {
   render(<Harness />);
   fillUrl();
   fireEvent.click(screen.getByRole("button", { name: t("jobsImport.action.fetch") }));
-  // 岗位名是表格里的 Input（可编辑），不是纯文本。
+  // 岗位名是结果列表里的 Input（可编辑），不是纯文本。
   await screen.findByDisplayValue(TITLE_A);
+}
+
+/** 结果列表首层只放岗位名与公司，其余字段（来源、摘要、长文本）在展开区里。 */
+function expandRows() {
+  for (const button of screen.queryAllByRole("button", { name: t("jobsImport.action.expand") })) {
+    fireEvent.click(button);
+  }
 }
 
 beforeEach(() => {
@@ -170,10 +169,12 @@ describe("ImportFromUrlModal 预览", () => {
       }),
       expect.anything(),
     );
-    // 原文摘要（防幻觉）与来源链接都在行里。
-    expect(screen.getByText(row().summary)).toBeInTheDocument();
-    expect(screen.getAllByText(/jobs\.example\.com\/campus\/position/).length).toBeGreaterThan(0);
-    // 详情没抓：显示「待补详情」，不是「页面未提供」。
+    // 分组标题写明这两条岗位来自输入的第 1 行，并带上那条链接。
+    expect(
+      screen.getByText(t("jobsImport.result.group", { line: 1, count: 2 })),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(URL).length).toBeGreaterThan(0);
+    // 详情没抓：首层显示「待补详情」，不是「页面未提供」。
     expect(screen.getAllByText(t("jobsImport.tag.detailPending")).length).toBeGreaterThan(0);
     expect(screen.getByText(t("jobsImport.tag.existing"))).toBeInTheDocument();
     expect(screen.getByText(WARNING)).toBeInTheDocument();
@@ -181,6 +182,13 @@ describe("ImportFromUrlModal 预览", () => {
     expect(
       screen.getByRole("button", { name: t("jobsImport.action.import", { count: 2 }) }),
     ).toBeEnabled();
+
+    // 原文摘要与逐行来源链接在展开区里，展开后逐条可见。
+    expandRows();
+    expect(screen.getByText(row().summary)).toBeInTheDocument();
+    expect(
+      screen.getAllByText("https://jobs.example.com/campus/position/1").length,
+    ).toBeGreaterThan(0);
   });
 
   it("编辑行内容后导入：提交的是编辑后的值", async () => {
@@ -206,8 +214,8 @@ describe("ImportFromUrlModal 预览", () => {
     commitFromUrl.mockResolvedValue({ imported: 1, updated: 0, skipped: [], failed: [] });
     await fetchPreview();
     const checkboxes = screen.getAllByRole("checkbox");
-    // 第 0 个是表头全选；取消第二行。
-    fireEvent.click(checkboxes[2]);
+    // 结果列表没有表头全选：第 0 个就是第一条岗位，取消第二条。
+    fireEvent.click(checkboxes[1]);
     fireEvent.click(
       screen.getByRole("button", { name: t("jobsImport.action.import", { count: 1 }) }),
     );
@@ -244,7 +252,8 @@ describe("ImportFromUrlModal 多链接批量（#17A/B）", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: t("jobsImport.action.fetch") }));
     await waitFor(() => expect(previewFromUrl).toHaveBeenCalledTimes(2));
-    // 第 3 行与第 1 行归一化后相同：标「重复」并说明和第几行重了。
+    // #7：抓取结束后逐链接进度收进「链接与抓取参数」摘要里，展开后仍能定位到每条来源。
+    fireEvent.click(screen.getByText(t("jobsImport.source.title")));
     expect(await screen.findByText(t("jobsImport.batch.status.duplicate"))).toBeInTheDocument();
     expect(screen.getByText(t("jobsImport.batch.duplicateOf", { line: 1 }))).toBeInTheDocument();
   });
@@ -293,61 +302,6 @@ describe("ImportFromUrlModal 多链接批量（#17A/B）", () => {
   it("单链接成功时不出现逐链接进度面板（与改动前一致）", async () => {
     await fetchPreview();
     expect(screen.queryByText(t("jobsImport.batch.title"))).toBeNull();
-  });
-});
-
-describe("ImportFromUrlModal 视觉重抓（#17C）", () => {
-  const visualResult: VisualResult = {
-    row: row({ data: { ...row().data, title: VISUAL_TITLE } }),
-    method: "visual",
-    image: { width: 1280, height: 1600, bytes: 412345 },
-    model: "deepseek-flash",
-    warnings: [],
-  };
-
-  it("点按钮先说明截图会发给模型，确认后才发请求；应用后才覆盖草稿", async () => {
-    recaptureVisual.mockResolvedValue(visualResult);
-    await fetchPreview();
-    fireEvent.click(screen.getAllByRole("button", { name: t("jobsImport.visual.action") })[0]);
-    // 说明文字在确认层里，且此时还没有任何请求。
-    expect(await screen.findByText(t("jobsImport.visual.confirm"))).toBeInTheDocument();
-    expect(recaptureVisual).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: t("jobsImport.visual.send") }));
-    await waitFor(() => expect(recaptureVisual).toHaveBeenCalledTimes(1));
-    expect(recaptureVisual.mock.calls[0][0]).toEqual(
-      expect.objectContaining({
-        url: "https://jobs.example.com/campus/position/1",
-        engine: "auto",
-      }),
-    );
-    // 待审阅：显示识别结果，草稿还没变。
-    expect(await screen.findByText(t("jobsImport.visual.reviewTitle"))).toBeInTheDocument();
-    expect(screen.getByText(VISUAL_TITLE)).toBeInTheDocument();
-    expect(screen.getByDisplayValue(TITLE_A)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: t("jobsImport.visual.apply") }));
-    await screen.findByDisplayValue(VISUAL_TITLE);
-    // 审阅面板收起，草稿已经是视觉值。
-    expect(screen.queryByText(t("jobsImport.visual.reviewTitle"))).toBeNull();
-  });
-
-  it("放弃视觉结果时保留原文字结果", async () => {
-    recaptureVisual.mockResolvedValue(visualResult);
-    await fetchPreview();
-    fireEvent.click(screen.getAllByRole("button", { name: t("jobsImport.visual.action") })[0]);
-    fireEvent.click(await screen.findByRole("button", { name: t("jobsImport.visual.send") }));
-    await screen.findByText(t("jobsImport.visual.reviewTitle"));
-    fireEvent.click(screen.getByRole("button", { name: t("jobsImport.visual.discard") }));
-    await waitFor(() => expect(screen.queryByText(t("jobsImport.visual.reviewTitle"))).toBeNull());
-    expect(screen.getByDisplayValue(TITLE_A)).toBeInTheDocument();
-  });
-
-  it("视觉重抓失败时显示失败原因", async () => {
-    recaptureVisual.mockRejectedValue(new Error(VISUAL_ERROR));
-    await fetchPreview();
-    fireEvent.click(screen.getAllByRole("button", { name: t("jobsImport.visual.action") })[0]);
-    fireEvent.click(await screen.findByRole("button", { name: t("jobsImport.visual.send") }));
-    expect(await screen.findByText(VISUAL_ERROR)).toBeInTheDocument();
-    expect(screen.queryByText(t("jobsImport.visual.reviewTitle"))).toBeNull();
   });
 });
 

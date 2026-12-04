@@ -156,7 +156,7 @@ function renderModal() {
   );
 }
 
-/** 抓一次链接，等预览表出现（标题是可编辑输入框，按值找）。 */
+/** 抓一次链接，等结果列表出现（标题是可编辑输入框，按值找），并展开这一行的详情区。 */
 async function fetchPreview() {
   renderModal();
   fireEvent.change(screen.getByPlaceholderText(t("jobsImport.form.urlPlaceholder")), {
@@ -164,6 +164,8 @@ async function fetchPreview() {
   });
   fireEvent.click(screen.getByRole("button", { name: t("jobsImport.action.fetch") }));
   await screen.findByDisplayValue(PREVIEW_TITLE);
+  // #7：地点/薪资/发布时间/来源/摘要都在展开区里，首层只放岗位名与公司。
+  fireEvent.click(screen.getByRole("button", { name: t("jobsImport.action.expand") }));
 }
 
 /** 走完「视觉重抓 → 确认发送 → 审阅面板出现」，停在待审阅态。 */
@@ -205,8 +207,8 @@ describe("应用视觉结果（真实响应形状）", () => {
     // 视觉没认出发布时间：这一格如实保持「页面未提供」，其余三格已不再是未提供。
     expect(screen.getAllByText(t("jobsImport.state.notOnPage"))).toHaveLength(1);
 
-    // 面板关掉后仍看得出哪几格是视觉结果（标题/公司/地点/薪资四格）。
-    expect(screen.getAllByText(t("jobsImport.tag.visualFilled"))).toHaveLength(4);
+    // 面板关掉后仍看得出哪几格是视觉结果（首层两格 + 展开区里识别到值的五格）。
+    expect(screen.getAllByText(t("jobsImport.tag.visualFilled"))).toHaveLength(7);
 
     // 岗位类型与岗位描述没有独立列，只能从提交给后端的行里验证。
     commitFromUrl.mockResolvedValue({ imported: 1, updated: 0, skipped: [], failed: [] });
@@ -245,12 +247,12 @@ describe("应用视觉结果（真实响应形状）", () => {
     await openReview();
     fireEvent.click(screen.getByRole("button", { name: t("jobsImport.visual.apply") }));
     await screen.findByDisplayValue(VISUAL_COMPANY);
-    expect(screen.getAllByText(t("jobsImport.tag.visualFilled"))).toHaveLength(4);
+    expect(screen.getAllByText(t("jobsImport.tag.visualFilled"))).toHaveLength(7);
 
     fireEvent.change(screen.getByDisplayValue(VISUAL_COMPANY), {
       target: { value: "Anthropic PBC" },
     });
-    expect(screen.getAllByText(t("jobsImport.tag.visualFilled"))).toHaveLength(3);
+    expect(screen.getAllByText(t("jobsImport.tag.visualFilled"))).toHaveLength(6);
   });
 });
 
