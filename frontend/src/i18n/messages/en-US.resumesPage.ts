@@ -29,6 +29,8 @@ const resumesPage = {
   "resumesPage.companyFilter.clear": "Clear company filter",
   "resumesPage.companyFilter.noneOption": "No company",
   "resumesPage.companyFilter.count": "{count} resumes",
+  "resumesPage.companyFilter.loadFailed": "Could not load the company list",
+  "resumesPage.companyFilter.retry": "Retry",
   "resumesPage.jobFilter.tag": "Job: {job}",
 
   "resumesPage.sort.reset": "Restore default sort",
