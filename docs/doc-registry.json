@@ -12,7 +12,7 @@
       "status": "current",
       "note": "面向用户的主文档；改设置页分组、卡片位置、界面文案都要回来对一遍",
       "tier": "A",
-      "last_reviewed": "2026-11-27",
+      "last_reviewed": "2026-12-04",
       "pairs": [
         "frontend/src/features/settings/",
         "frontend/src/features/user-guide/",
@@ -415,7 +415,7 @@
       "status": "current",
       "note": "外部简历的唯一说明书：上传/改字/历史版本/收藏，以及它参与进度、投递、匹配、面试、助手与统计的边界",
       "tier": "A",
-      "last_reviewed": "2026-11-27",
+      "last_reviewed": "2026-12-04",
       "pairs": [
         "backend/app/services/external_resume_edit.py",
         "frontend/src/pages/resumes/ExternalResumePanel.tsx",
