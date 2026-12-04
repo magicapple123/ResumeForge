@@ -44,11 +44,36 @@ export interface ExternalResumeDetail extends ExternalResumeItem {
   current_source?: string;
 }
 
+/**
+ * 组级分页的一条**顶层条目**（2026-12-04 #2）：同岗位组或独立文件。
+ *
+ * 两种形态共用同一组字段，`kind` 只决定渲染方式：
+ * - `total_count`：该岗位**全部有效文件**的份数（不受关键词影响）；
+ * - `matched_count`：当前筛选命中的份数（搜索时两者不同，界面用「N 份匹配」区分）；
+ * - `files`：当前筛选命中、属于这一条的文件（组内最近更新倒序）。
+ */
+export interface ExternalResumeUnit {
+  key: string;
+  kind: "group" | "file";
+  job_id: number | null;
+  job_title: string;
+  total_count: number;
+  matched_count: number;
+  /** 组头摘要：最近更新的那一份（独立文件就是它自己）。 */
+  latest_name: string;
+  latest_updated_at: string | null;
+  files: ExternalResumeItem[];
+}
+
 export interface ExternalResumeList {
   items: ExternalResumeItem[];
   total: number;
   page: number;
   page_size: number;
+  /** `group=job` 才填：本页的顶层条目（组 + 独立文件）。 */
+  units?: ExternalResumeUnit[];
+  /** 顶层条目总数（分页器用它翻页）；`total` 始终是命中文件数。 */
+  top_total?: number | null;
 }
 
 /**
@@ -117,6 +142,11 @@ export function listExternalResumes(
     /** 服务端排序（T09）：字段 + 方向分开传，默认 `created_at desc`（不传即默认）。 */
     sort?: ExternalResumeSortKey;
     order?: ExternalResumeSortOrder;
+    /**
+     * 分页维度（2026-12-04 #2）：`job` = 组级分页（同岗位 ≥2 份合成一条组头，
+     * 单份与未关联各自一条）；默认 `file` 保持既有按文件分页，其它调用方不受影响。
+     */
+    group?: "file" | "job";
   } = {},
 ): Promise<ExternalResumeList> {
   return request(`/external-resumes${buildQuery(params)}`);

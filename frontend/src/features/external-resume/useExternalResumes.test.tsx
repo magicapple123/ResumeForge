@@ -13,6 +13,7 @@
  */
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ExternalResumeItem, ExternalResumeList } from "../../api/externalResumes";
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_SORT_KEY,
@@ -43,7 +44,7 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
-/** 一次请求的四个必要参数：筛选两项 + 分页两项 + 排序两项。 */
+/** 一次请求的必要参数：筛选两项 + 分页两项 + 排序两项 + 分页维度（组级，#2）。 */
 function expected(overrides: Record<string, unknown> = {}) {
   return {
     keyword: undefined,
@@ -52,6 +53,7 @@ function expected(overrides: Record<string, unknown> = {}) {
     page_size: DEFAULT_PAGE_SIZE,
     sort: DEFAULT_SORT_KEY,
     order: DEFAULT_SORT_ORDER,
+    group: "job",
     ...overrides,
   };
 }
@@ -150,5 +152,100 @@ describe("每页条数（pageSize）", () => {
       expect(view.result.current.pageSize).toBe(DEFAULT_PAGE_SIZE);
       view.unmount();
     }
+  });
+});
+
+describe("组级分页（2026-12-04 #2）", () => {
+  /** 一条组 + 一条独立文件：顶层两条、文件三份（组内按最近更新倒序）。 */
+  function file(id: number, name: string, job: number | null): ExternalResumeItem {
+    return {
+      id,
+      file_id: id + 10,
+      name,
+      mime: "text/plain",
+      text_chars: 1,
+      has_text: true,
+      job_id: job,
+      job_title: job ? "Backend" : "",
+      created_at: `2026-12-0${id}T10:00:00`,
+      updated_at: `2026-12-0${id}T10:00:00`,
+      warnings: [],
+    };
+  }
+
+  function groupedBody(): ExternalResumeList {
+    const [a, b, c] = [file(1, "a.txt", 7), file(2, "b.txt", 7), file(3, "c.txt", null)];
+    return {
+      items: [b, a, c],
+      total: 3,
+      page: 1,
+      page_size: DEFAULT_PAGE_SIZE,
+      top_total: 2,
+      units: [
+        {
+          key: "group:7",
+          kind: "group",
+          job_id: 7,
+          job_title: "Backend",
+          total_count: 2,
+          matched_count: 2,
+          latest_name: "b.txt",
+          latest_updated_at: "2026-12-02T10:00:00",
+          files: [b, a],
+        },
+        {
+          key: "file:3",
+          kind: "file",
+          job_id: null,
+          job_title: "",
+          total_count: 1,
+          matched_count: 1,
+          latest_name: "c.txt",
+          latest_updated_at: "2026-12-03T10:00:00",
+          files: [c],
+        },
+      ],
+    };
+  }
+
+  it("请求带 group=job，并把 units / topTotal 暴露出去（分页器按顶层条目翻页）", async () => {
+    api.listExternalResumes.mockImplementation(() => Promise.resolve(groupedBody()));
+    const { result } = renderHook(() => useExternalResumes());
+    await waitFor(() => expect(result.current.topTotal).toBe(2));
+
+    expect(api.listExternalResumes).toHaveBeenLastCalledWith(expected());
+    expect(result.current.units).toHaveLength(2);
+    // `total` 仍是命中文件数：两个数字刻意分开。
+    expect(result.current.total).toBe(3);
+    // 平铺的 items 由 units 展开而来（旧调用方读它不会读错）。
+    expect(result.current.items.map((row) => row.id)).toEqual([2, 1, 3]);
+  });
+
+  it("旧响应没有 units 时按单文件兜底，不白屏", async () => {
+    api.listExternalResumes.mockResolvedValue({
+      items: [file(3, "c.txt", null)],
+      total: 1,
+      page: 1,
+      page_size: DEFAULT_PAGE_SIZE,
+    });
+    const { result } = renderHook(() => useExternalResumes());
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    expect(result.current.units).toHaveLength(1);
+    expect(result.current.units[0].kind).toBe("file");
+    expect(result.current.topTotal).toBe(1);
+  });
+
+  it("patchItem 同时补组内那一份与平铺那一份（收藏乐观更新不落空）", async () => {
+    api.listExternalResumes.mockImplementation(() => Promise.resolve(groupedBody()));
+    const { result } = renderHook(() => useExternalResumes());
+    await waitFor(() => expect(result.current.units).toHaveLength(2));
+
+    result.current.patchItem(1, { favorite: true });
+
+    await waitFor(() =>
+      expect(result.current.units[0].files.find((row) => row.id === 1)?.favorite).toBe(true),
+    );
+    expect(result.current.items.find((row) => row.id === 1)?.favorite).toBe(true);
   });
 });

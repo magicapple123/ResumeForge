@@ -247,12 +247,8 @@ describe("ExternalResumePanel · bare 变体（07-1 空白行）", () => {
 });
 
 /**
- * 文件行与批量选择（整改 #3）。
- *
- * 断言的落点：
- * - 勾选列默认**不在 DOM 里**（`rowSelection` 不挂载，R9-1 的左缘白带）；进了多选态才出现；
- * - 「批量选择」两个入口（整行右键 / 行尾 ⋯）效果一致；
- * - 批量删除**逐条**调接口（后端没有批量端点），且只刷新一次列表。
+ * 文件行与批量选择（整改 #3）：勾选列默认不在 DOM 里、两个入口（整行右键 / 行尾 ⋯）
+ * 效果一致、批量删除逐条调接口且只刷新一次列表。
  */
 describe("ExternalResumePanel · 文件行与批量选择（#3）", () => {
   /** 右键打开行菜单并返回最近弹出的菜单容器（与简历中心折叠表同一套做法）。 */
@@ -304,8 +300,7 @@ describe("ExternalResumePanel · 文件行与批量选择（#3）", () => {
     expect(table).not.toBeNull();
     // T09 / R9-1：旧做法是让勾选列常驻 DOM 再 `visibility: collapse`，但 Chrome 下
     // `<col>` 即使 collapse 仍参与表头背景绘制宽度，表格左缘因此永远多一条白带。
-    // 现在非多选态**不传 rowSelection**，这一列在 DOM 里根本不存在。行为变了，
-    // 断言跟着反过来（原来断言的是"列在 DOM 里但折叠"）。
+    // #2 起勾选列是自绘的（组头不能有勾选框），非多选态同样根本不存在。
     expect(container.querySelectorAll(".ant-table-selection-column")).toHaveLength(0);
     expect(table?.classList.contains("is-selecting")).toBe(false);
     expect(screen.queryByRole("toolbar")).toBeNull();
@@ -392,12 +387,11 @@ describe("ExternalResumePanel · 文件行与批量选择（#3）", () => {
 });
 
 /**
- * 关联岗位可点（整改 #4）。
- *
- * 三条分支：有关联 → 链到 `/jobs?job_id=N`；岗位被删（外键 `SET NULL`，`job_id` 为空）
- * → 不渲染链接（否则是死链）；岗位名为空但 id 有值 → 文案回落 `#id`，链接照旧。
+ * 关联岗位（整改 #4 / #5）：普通点击留在列表，只有 Ctrl＋单击才在同一窗口去
+ * `/jobs?job_id=N`（外部组头是展开控件，普通点击照旧展开）。三条分支：有关联 → 组合键
+ * 跳转；岗位被删（`job_id` 为空）→ 破折号；岗位名为空但 id 有值 → 纯文本 `#id`，不给死链。
  */
-describe("ExternalResumePanel · 关联岗位可点（#4）", () => {
+describe("ExternalResumePanel · 关联岗位的 Ctrl＋单击（#5）", () => {
   function oneItem(overrides: Record<string, unknown>) {
     apiMocks.listExternalResumes.mockResolvedValue({
       items: [externalResume(overrides)],
@@ -407,12 +401,15 @@ describe("ExternalResumePanel · 关联岗位可点（#4）", () => {
     });
   }
 
-  it("有关联岗位时点岗位名跳到岗位详情", async () => {
+  it("普通点击岗位名留在列表，Ctrl＋单击才跳岗位详情", async () => {
     oneItem({ job_id: 7, job_title: "Backend Engineer" });
     renderPanel();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Backend Engineer" }));
+    const link = await screen.findByRole("button", { name: "Backend Engineer" });
+    fireEvent.click(link);
+    expect(navigateMock).not.toHaveBeenCalled();
 
+    fireEvent.click(link, { ctrlKey: true });
     expect(navigateMock).toHaveBeenCalledWith("/jobs?job_id=7");
   });
 

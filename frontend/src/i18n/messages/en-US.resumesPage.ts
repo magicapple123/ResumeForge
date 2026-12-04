@@ -233,6 +233,14 @@ const resumesPage = {
   "resumesPage.external.noMatches": "No matching external resumes",
   "resumesPage.external.clearFilters": "Clear filters",
   "resumesPage.external.uploadFiltersCleared": "Filters cleared to show the uploaded resume",
+  "resumesPage.external.group.count": "{count} resumes",
+  "resumesPage.external.group.matched": "{matched} matched / {total} total",
+  "resumesPage.external.group.latest": "Updated · {name}",
+  "resumesPage.external.group.latestWithTime": "Updated · {name} · {time}",
+  "resumesPage.external.group.expand": "Expand the resumes for this job",
+  "resumesPage.external.group.collapse": "Collapse the resumes for this job",
+  "resumesPage.external.selectPage": "Select every external resume on this page",
+  "resumesPage.jobLink.ctrlClickHint": "Ctrl + click to open the job",
 } as const;
 
 export default resumesPage;

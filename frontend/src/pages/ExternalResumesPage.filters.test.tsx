@@ -74,6 +74,8 @@ it("restores keyword/job deep links and filters on the server", async () => {
     page_size: 20,
     sort: "created_at",
     order: "desc",
+    // 组级分页（#2）：请求固定带 `group=job`，响应里才有 units。
+    group: "job",
   });
   expect(
     screen.getByRole("combobox", { name: t("resumesPage.jobFilter.label") }).closest(".ant-select"),
@@ -97,6 +99,7 @@ it("changing the keyword refetches while preserving the job and unrelated URL va
       page_size: 20,
       sort: "created_at",
       order: "desc",
+      group: "job",
     }),
   );
   expect(screen.getByTestId("search")).toHaveTextContent("keyword=Agent");
@@ -120,6 +123,8 @@ it("filtered zero results show a clear action instead of upload guidance", async
     page_size: 20,
     sort: "created_at",
     order: "desc",
+    // 组级分页（#2）：请求固定带 `group=job`，响应里才有 units。
+    group: "job",
   });
 });
 
