@@ -21,6 +21,7 @@ from ..job.job_service import find_job_by_identity
 from .extractor import MAX_ROWS
 from .fetcher import FetchConfig
 from .row import ExtractedRow
+from .summary import SUMMARY_FILLED, SUMMARY_MISSING
 
 # 与 ``import_service`` 同源的上限：两个模块都要用，但常量本身没有 IO 依赖。
 MAX_LIST_PAGES = 10
@@ -114,6 +115,10 @@ def _row_for_detail(raw: dict[str, Any], *, page_url: str) -> ExtractedRow:
         detail_url=detail_url,
         evidence={str(k): str(v)[:160] for k, v in (raw.get("evidence") or {}).items()},
         summary=str(raw.get("summary") or ""),
+        summary_excerpt=str(raw.get("summary_excerpt") or ""),
+        summary_source=str(raw.get("summary_source") or ""),
+        summary_url=str(raw.get("summary_url") or ""),
+        summary_state=str(raw.get("summary_state") or ""),
         field_states={str(k): str(v) for k, v in states.items()},
         detail_error=str(raw.get("detail_error") or ""),
         posted_at_raw=str(raw.get("posted_at_raw") or ""),
@@ -122,6 +127,9 @@ def _row_for_detail(raw: dict[str, Any], *, page_url: str) -> ExtractedRow:
         jd_split=bool(raw.get("jd_split")),
         existing_job_id=raw.get("existing_job_id"),
     )
+    if not row.summary_state:
+        # 前端回传的行可能来自旧版本（没有摘要状态）：有摘要就算 filled，不猜来源。
+        row.summary_state = SUMMARY_FILLED if row.summary else SUMMARY_MISSING
     if not row.field_states:
         row._refresh_states(pending_detail=bool(detail_url))
     return row

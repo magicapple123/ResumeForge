@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from .detail_subject import position_detail_fields, position_title_from_html
 from .errors import WebExtractError
 from .extract_rules import extract_rules, job_href, looks_like_job_href, looks_like_nav_label
 from .extractor_model import model_extract_detail, model_extract_list
@@ -58,6 +59,9 @@ _STRUCTURAL_TITLE_RE = re.compile(
 )
 #: 详情页元信息标签：标题元素总在它们上面，用它们定位「标题区」的右边界。
 _META_LABEL_RE = re.compile(r"工作地点|更新时间|发布时间|职位描述|岗位职责|任职要求")
+#: JD 小标题不是岗位标题：详情页正文里也有 ``class="title"``（网易互娱的
+#: ``.u-job-details .title`` 就是「岗位描述/岗位要求」），只按 class 取会把它们当成岗位名。
+_SECTION_TITLE_VALUES = frozenset({"工作地点", "工作城市", "办公地点", "职位地点", "地点"})
 #: 判断「假行」用的四个字段（有任何一个就说明确实读到了岗位信息）。
 _GATE_FIELDS = ("company", "location", "salary", "posted_at")
 #: 站点/频道名被当成岗位标题时的兜底（与岗位标题词表分开：真岗位不会叫「招聘官网」）。
@@ -147,12 +151,20 @@ def _structural_title(html: str) -> str:
     for candidate in reversed(candidates):
         if len(candidate) > 128 or looks_like_nav_label(candidate):
             continue
+        # 「岗位要求」「任职要求」这类 JD 小标题也是 ``class="title"``：跳过它继续往前找。
+        if heading_kind(candidate) or candidate in _SECTION_TITLE_VALUES:
+            continue
         return candidate
     return ""
 
 
 def _title_from_page(page: Any, *, fallback: str = "") -> str:
-    """详情页兜底标题：h1 → 结构证据 → 标签文本 → URL 末段。"""
+    """详情页兜底标题：结构化岗位标题 → h1 → 结构证据 → 标签文本 → URL 末段。"""
+    # 站点把岗位名放在 ``.position-title`` 这类元素里时它最准：h1 常常是文章标题
+    # （微信公众号）或干脆不存在（网易互娱校招详情）。
+    subject_title = position_title_from_html(str(getattr(page, "html", "") or ""))
+    if subject_title:
+        return subject_title
     heading = page_heading(page)
     if heading:
         return heading
@@ -356,6 +368,14 @@ async def extract_detail(page: Any, *, provider: Any = None) -> DetailResult:
         local.fields = merged
         local.platform = platform
         local.evidence["description"] = "平台适配器"
+        return local
+    # 通用「职位详情主体」：容器里的 JD 段落是唯一可信正文。它同时给出一个空字符串的
+    # 三段键，用来清掉通用规则从页脚/导航拖进来的残留（「关于网易」「隐私政策」）。
+    subject_fields = position_detail_fields(getattr(page, "html", ""))
+    if subject_fields.get("description") or subject_fields.get("requirements"):
+        local.fields = {**local.fields, **subject_fields}
+        local.jd_split = bool(subject_fields.get("requirements"))
+        local.evidence["description"] = "职位详情容器"
         return local
     needs_model = provider is not None and (
         jd_total_len(local.fields) < MIN_DETAIL_CHARS and not has_heading

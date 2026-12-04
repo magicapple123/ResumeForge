@@ -19,6 +19,7 @@ import re
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from .detail_subject import has_position_detail_subject
 from .extract_rules import job_href
 from .html_utils import html_to_text, list_containers
 
@@ -47,6 +48,11 @@ _ID_QUERY_KEYS = frozenset(
     }
 )
 _DETAIL_MARKERS = ("工作职责", "任职资格", "岗位职责", "职位描述", "Responsibilities")
+#: 链接里带 ``/detail`` 或岗位 id 查询键 → 指向「另一条岗位」（列表页每条卡片一个）。
+_DETAIL_LINK_RE = re.compile(
+    r"/detail(?:/|$)|[?&](?:id|jobid|jobunionid|positionid|postid|projectid)=",
+    re.I,
+)
 
 
 def page_heading(page: Any) -> str:
@@ -83,14 +89,42 @@ def _explicit_detail_path(url: str) -> bool:
         return False
 
 
+def _would_be_detail(page: Any) -> bool:
+    """没有 URL 形态时，只看页面本身是否真的渲染了「一条岗位的详情主体」。
+
+    网易互娱校招详情是 ``/app/detail/index?id=4737&projectId=102``：路径里没有
+    ``/detail`` 结尾、查询串只有 ``id``/``projectId``，形态判据一律取不到。这时**不能**
+    因为 URL 带 ``?id=`` 就当详情（任何筛选页都可能有 ``id``），必须有结构证据：
+    详情容器 + 岗位标题元素 + JD 小标题（见 ``detail_subject``）。
+    """
+    html = str(getattr(page, "html", "") or "")
+    if not html or not has_position_detail_subject(html):
+        return False
+    # 详情页只引用少量同类链接；同一页挂着 ≥3 条「详情形状」的链接时，它其实是在列岗位。
+    return _detail_link_count(html, str(getattr(page, "url", "") or "")) < 3
+
+
+def _detail_link_count(html: str, page_url: str) -> int:
+    host = urlsplit(page_url).netloc.lower()
+    _containers, anchors = list_containers(html)
+    count = 0
+    for href, _label in anchors:
+        absolute = job_href(href, base_url=page_url)
+        if not absolute or urlsplit(absolute).netloc.lower() != host:
+            continue
+        if _DETAIL_LINK_RE.search(absolute):
+            count += 1
+    return count
+
+
 def classify_page_intent(page: Any) -> str:
     url = str(getattr(page, "url", "") or "")
     if _explicit_detail_path(url):
         return "job_detail"
     shape = _detail_shape(url)
-    # 形态都取不到（既不是详情路径也没有 jobId 查询）→ 只可能是列表。
+    # 形态都取不到（既不是详情路径也没有 jobId 查询）→ 结构证据能绑定单条岗位才是详情。
     if not shape:
-        return "job_list"
+        return "job_detail" if _would_be_detail(page) else "job_list"
     _containers, anchors = list_containers(str(getattr(page, "html", "") or ""))
     host = urlsplit(url).netloc.lower()
     same_shape = {
