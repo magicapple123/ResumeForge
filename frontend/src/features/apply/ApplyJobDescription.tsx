@@ -26,7 +26,7 @@ import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import type { Job } from "../../types";
 import { useQueueJobDetail } from "./useQueueJobDetail";
-import "./applyJobDescription.css";
+import "./applyJobDetail.css";
 
 /**
  * 四种边界的提示文案都走语言包（`applyQueue.jobDetail.*`）：同一句话由队列抽屉与记录
