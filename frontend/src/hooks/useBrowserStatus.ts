@@ -41,6 +41,12 @@ export function useBrowserStatus(
   // （界面上 loading 只在还没有任何数据时展示，轮询期间翻 true/false 毫无可见收益）。
   const dataRef = useRef<BrowserStatus | undefined>(undefined);
   const requestVersion = useRef(0);
+  /**
+   * 首屏骨架只画一次。持续失败时 `dataRef` 永远是空，若每次轮询都按「还没有数据」
+   * 重新 `setLoading(true)`，界面会在「正在读取…（骨架）」与错误态之间每 1.5s 来回切，
+   * 高度 69↔82 反复跳——这就是 2026-12-04 用户看到的整页抖动。
+   */
+  const firstLoadRef = useRef(true);
 
   // 始终调用最新传入的 fetcher（调用方常传内联箭头函数，不能直接进 useCallback 依赖）。
   const fetcherRef = useRef(fetchStatus);
@@ -50,11 +56,15 @@ export function useBrowserStatus(
 
   const reload = useCallback(async () => {
     const currentRequest = ++requestVersion.current;
-    if (!dataRef.current) setLoading(true);
-    setError("");
+    if (!dataRef.current && firstLoadRef.current) setLoading(true);
     try {
       const result = await fetcherRef.current();
       if (currentRequest !== requestVersion.current) return;
+      // **成功才清空 error**，不要在每轮开始就先 `setError("")`：
+      // 失败会持续（典型是后端重启后页面手里的 DATASET-SCOPE 过期，每个请求都 409），
+      // 先清后设会让状态条每 1.5s「收缩 → 展开」一次，整页内容跟着上下跳——
+      // 2026-12-04 用户反馈的「投递台整页抖动」就是这条。
+      setError("");
       if (!browserStatusEqual(dataRef.current, result)) {
         dataRef.current = result;
         setDataState(result);
@@ -63,7 +73,10 @@ export function useBrowserStatus(
       if (currentRequest !== requestVersion.current) return;
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      if (currentRequest === requestVersion.current) setLoading(false);
+      if (currentRequest === requestVersion.current) {
+        firstLoadRef.current = false;
+        setLoading(false);
+      }
     }
   }, []);
 
