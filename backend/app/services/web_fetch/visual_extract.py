@@ -59,6 +59,7 @@ from .errors import WebExtractError, WebFetchError
 from .field_rules import FILLED, infer_status
 from .import_rows import _annotate_existing
 from .row import ExtractedRow
+from .summary import detail_summary
 from .visual_capture import JobCapture
 
 logger = logging.getLogger(__name__)
@@ -282,6 +283,11 @@ def build_visual_row(
     # 职责与要求各自有值 = 它们确实是分开的两段（不是"整段塞进 description"的兜底形态），
     # 否则预览会显示「未区分职责/要求」，与用户看到的两段内容自相矛盾。
     row.jd_split = bool(row.data.get("description") and row.data.get("requirements"))
+    # #10：视觉重抓的行同样要有可回查摘要——只取自这次识别到的职责/要求正文，
+    # 不拿整页开头凑（这是用户在截图里看到「摘要混入公众号控件」的根源）。
+    refreshed = detail_summary(row.data, url=capture.url)
+    if refreshed["summary"]:
+        row.set_summary(refreshed)
     return row
 
 

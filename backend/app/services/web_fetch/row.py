@@ -20,7 +20,13 @@ from .field_rules import (
     infer_job_type,
     normalize_posted_at,
     normalize_row_fields,
-    summary_of,
+)
+from .summary import (
+    CARD_MIN_SUMMARY_WEIGHT,
+    SOURCE_LIST_CARD,
+    SUMMARY_MISSING,
+    build_summary,
+    detail_summary,
 )
 
 #: 详情页能补的字段之外，列表阶段就应填好的 8 个字段。
@@ -46,8 +52,16 @@ class ExtractedRow:
     detail_url: str = ""
     #: 字段 → 原文依据（截断后的片段，用于预览 hover 核对）。
     evidence: dict[str, str] = field(default_factory=dict)
-    #: 原文摘要（≤120 字）：防幻觉最有效的一招。
+    #: 原文摘要（≤120 字）：只取自本岗位详情正文或列表岗位卡（#10，见 summary.py）。
     summary: str = ""
+    #: 实际用于摘要的完整片段（比 summary 长，供「展开查看片段与来源」回查）。
+    summary_excerpt: str = ""
+    #: 摘要来源类型：detail_body / list_card；空串 = 没有可靠摘要。
+    summary_source: str = ""
+    #: 摘要片段所在的页面 URL（回查用）。
+    summary_url: str = ""
+    #: filled / not_on_page：not_on_page 时前端显示「未找到岗位正文」。
+    summary_state: str = SUMMARY_MISSING
     #: 字段 → filled / not_on_page / not_fetched / fetch_failed（17B 四态）。
     field_states: dict[str, str] = field(default_factory=dict)
     #: 详情抓取失败原因（fetch_failed 时给用户看）。
@@ -74,10 +88,11 @@ class ExtractedRow:
         detail_url: str = "",
         evidence: dict[str, str] | None = None,
         summary: str = "",
+        summary_url: str = "",
         posted_at_raw: str = "",
         require_detail: bool = False,
     ) -> ExtractedRow:
-        """由原始抽取字段构造一行：统一归一 + 计算四态 + 兜底摘要。"""
+        """由原始抽取字段构造一行：统一归一 + 计算四态 + 摘要（只收页面真实片段）。"""
         normalized = normalize_row_fields(
             {**data, "source_url": data.get("source_url") or detail_url},
             page_url=page_url,
@@ -99,16 +114,32 @@ class ExtractedRow:
             data=normalized,
             detail_url=detail_url or normalized.get("source_url", ""),
             evidence=dict(evidence or {}),
-            summary=summary or summary_of(page_text),
             posted_at_raw=raw_posted,
             posted_at_inferred=posted_inferred,
             job_type_inferred=job_type_inferred,
+        )
+        # #10：没有页面片段就是空值（状态 not_on_page），不再拿整页开头凑一条摘要。
+        row.set_summary(
+            build_summary(
+                summary,
+                source=SOURCE_LIST_CARD,
+                url=summary_url or row.detail_url or page_url,
+                min_weight=CARD_MIN_SUMMARY_WEIGHT,
+            )
         )
         if detail_url and require_detail:
             row._refresh_states(pending_detail=True)
         else:
             row._refresh_states(pending_detail=False)
         return row
+
+    def set_summary(self, payload: dict[str, str]) -> None:
+        """写入一份摘要快照（``summary.build_summary`` 的返回结构，唯一来源）。"""
+        self.summary = payload.get("summary", "")
+        self.summary_excerpt = payload.get("summary_excerpt", "")
+        self.summary_source = payload.get("summary_source", "")
+        self.summary_url = payload.get("summary_url", "")
+        self.summary_state = payload.get("summary_state", SUMMARY_MISSING)
 
     def _refresh_states(self, *, pending_detail: bool) -> None:
         self.field_states = {}
@@ -152,6 +183,10 @@ class ExtractedRow:
             if not (self.data.get(name) or "").strip() and normalized.get(name):
                 self.data[name] = normalized[name]
                 self.field_states[name] = FILLED
+        # #10：详情正文比列表卡更接近「本岗位原文」，有就换掉摘要；正文缺失时保留卡片摘要。
+        refreshed = detail_summary(self.data, url=page_url)
+        if refreshed["summary"] or not self.summary:
+            self.set_summary(refreshed)
 
     def mark_fetch_failed(self, reason: str) -> None:
         """详情抓取失败：四个详情字段标 fetch_failed（逐条容错，不拖垮整批）。"""
@@ -172,6 +207,10 @@ class ExtractedRow:
             "data": dict(self.data),
             "detail_url": self.detail_url,
             "summary": self.summary,
+            "summary_excerpt": self.summary_excerpt,
+            "summary_source": self.summary_source,
+            "summary_url": self.summary_url,
+            "summary_state": self.summary_state,
             "evidence": dict(self.evidence),
             "field_states": dict(self.field_states),
             "detail_error": self.detail_error,

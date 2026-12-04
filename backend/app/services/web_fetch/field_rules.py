@@ -121,6 +121,9 @@ _ADDITIONAL_HEADINGS = (
 _HEADING_RE = re.compile(
     r"^[\s【\[（(]*(?:[一二三四五六七八九十]+[、.．]|\d+[、.．)）]|\d+\.\d+)?[\s】\]）)]*"
 )
+#: 方括号段落标题（``【关于岗位】``/``【我们希望你具备】``）：公众号与校招长文常用这种分段。
+#: 它不算 JD 小标题，但**是段落边界**——正文从这里开始，不能往前回看（会把作者栏拖进来）。
+BRACKET_SECTION_RE = re.compile(r"^【[^】]{1,16}】$")
 #: 标题行的长度上限（去编号/标点后）。正文里的「岗位职责包括……」若只靠 startswith
 #: 会被整行吞掉，所以超长行一律当正文（CR-32）。
 _HEADING_MAX_CHARS = 16
@@ -220,7 +223,9 @@ def infer_status(text: str) -> str:
 
 def _heading_of(line: str) -> str:
     """整行是段落标题时返回类别（description/requirements/additional），否则空串。"""
-    bare = _HEADING_RE.sub("", clean_text(line)).strip().rstrip(":：")
+    raw = clean_text(line).strip()
+    bracketed = bool(BRACKET_SECTION_RE.match(raw))
+    bare = _HEADING_RE.sub("", raw).strip().rstrip(":：")
     if not bare or len(bare) > _HEADING_MAX_CHARS or bare.endswith(_SENTENCE_TAIL):
         return ""
     # 判定顺序：其他信息 → 职责 → 要求 → 语素。additional 先判，否则「投递说明/其他说明」
@@ -238,6 +243,15 @@ def _heading_of(line: str) -> str:
         return "description"
     if _REQUIREMENTS_MORPH_RE.match(bare):
         return "requirements"
+    if bracketed:
+        # 「【关于上海星瀚律师事务所】」这类公司/团队介绍属于背景信息，不是岗位正文。
+        if bare.startswith("关于") and any(
+            word in bare for word in ("公司", "事务所", "集团", "团队", "科技", "我们")
+        ):
+            return "additional"
+        # 其余方括号段落（【关于岗位】【你将参与的工作】）是**正文段落**：归职责/描述，
+        # 但要让它成为一个边界，避免整篇被并进要求段。
+        return "description"
     return ""
 
 
@@ -324,6 +338,7 @@ def summary_of(text: str, *, limit: int = 120) -> str:
 heading_kind = _heading_of
 
 __all__ = [
+    "BRACKET_SECTION_RE",
     "DETAIL_FIELDS",
     "FETCH_FAILED",
     "heading_kind",

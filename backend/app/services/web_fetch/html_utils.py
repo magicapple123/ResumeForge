@@ -195,6 +195,84 @@ class _ContainerParser(HTMLParser):
             self.containers[container].lines.append(text)
 
 
+class _ContainerHtmlParser(HTMLParser):
+    """抓「第一个 class/id 命中正则的元素」的外层 HTML（含标签本身）。
+
+    为什么不用正则切首尾标签：``<div>`` 嵌套时非贪婪 ``</div>`` 会提前收尾，取到的片段
+    缺半段正文；而这里要的正是"完整的一棵子树"（岗位详情主体）。用 HTMLParser 数标签深度
+    是最稳的做法，也不需要新依赖。
+    """
+
+    _CAPTURE_TAGS = {"div", "section", "article", "main", "li"}
+
+    def __init__(self, pattern: re.Pattern[str]) -> None:
+        super().__init__(convert_charrefs=False)
+        self._pattern = pattern
+        self._tag = ""
+        self._depth = 0
+        self._parts: list[str] = []
+        self._done = False
+
+    @property
+    def result(self) -> str:
+        # 没等到收尾标签也把已收集的部分交回去：浏览器引擎会按 600k 截断渲染后的 HTML，
+        # 长页面正好被切在容器中间——此时「容器没闭合」是抓取上限，不是页面没有容器。
+        return "".join(self._parts)
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        if self._done:
+            return
+        if self._depth:
+            if tag == self._tag:
+                self._depth += 1
+            self._parts.append(self.get_starttag_text() or f"<{tag}>")
+            return
+        attr_map = dict(attrs)
+        haystack = f"{attr_map.get('class') or ''} {attr_map.get('id') or ''}"
+        if tag in self._CAPTURE_TAGS and self._pattern.search(haystack):
+            self._tag = tag
+            self._depth = 1
+            self._parts.append(self.get_starttag_text() or f"<{tag}>")
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        if self._depth and not self._done:
+            self._parts.append(self.get_starttag_text() or f"<{tag}/>")
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._depth or self._done:
+            return
+        self._parts.append(f"</{tag}>")
+        if tag == self._tag:
+            self._depth -= 1
+            if self._depth == 0:
+                self._done = True
+
+    def handle_data(self, data: str) -> None:
+        if self._depth and not self._done:
+            self._parts.append(data)
+
+    def handle_entityref(self, name: str) -> None:
+        if self._depth and not self._done:
+            self._parts.append(f"&{name};")
+
+    def handle_charref(self, name: str) -> None:
+        if self._depth and not self._done:
+            self._parts.append(f"&#{name};")
+
+
+def container_html(html: str, pattern: re.Pattern[str]) -> str:
+    """返回第一个 class/id 命中 ``pattern`` 的元素的外层 HTML；没有命中返回空串。"""
+    if not html or not pattern:
+        return ""
+    parser = _ContainerHtmlParser(pattern)
+    try:
+        parser.feed(html)
+        parser.close()
+    except Exception:  # noqa: BLE001 - 坏 HTML 尽力而为，拿不到就当没有这个容器
+        return ""
+    return parser.result
+
+
 def list_containers(html: str) -> tuple[list[list[str]], list[tuple[str, str]]]:
     """解析出候选容器（每项是容器内文字行）与页面链接 (href, 链接文字)。"""
     parser = _ContainerParser()
@@ -208,6 +286,7 @@ def list_containers(html: str) -> tuple[list[list[str]], list[tuple[str, str]]]:
 
 __all__ = [
     "SPA_MARKERS",
+    "container_html",
     "embedded_json_payloads",
     "has_spa_marker",
     "html_to_text",

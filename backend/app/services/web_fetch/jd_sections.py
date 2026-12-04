@@ -16,7 +16,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from .field_rules import clip_field, heading_kind, infer_status, split_jd_sections
+from .field_rules import (
+    BRACKET_SECTION_RE,
+    clip_field,
+    heading_kind,
+    infer_status,
+    split_jd_sections,
+)
 
 
 @dataclass
@@ -82,6 +88,19 @@ _DETAIL_STOP_MARKERS = (
     "工商信息",
     "注册协议",
     "隐私协议",
+    # 公众号文章的尾部控件与免责（#10：分享/推荐/脚注不能进正文与摘要）
+    "微信扫一扫",
+    "关注该公众号",
+    "使用小程序",
+    "轻点两下取消赞",
+    "写留言",
+    "本文为",
+    "如需转载",
+    "不应视为",
+    # 推荐阅读段落（公众号文末常放的往期文章列表）：属于「推荐」，不是本岗位正文。
+    "【了解更多】",
+    "【相关阅读】",
+    "【往期推荐】",
     "Copyright ©",
     "版权所有",
     "ICP备",
@@ -104,6 +123,11 @@ def trim_detail_text(text: str) -> str:
         return ""
     start = 0
     for index, line in enumerate(lines):
+        if BRACKET_SECTION_RE.match(line.strip()):
+            # 公众号/校招长文的「【关于岗位】」是段落边界：正文从它自己那行开始，
+            # 往前回看 4 行只会把标题、作者栏、公众号阅读控件拖进来。
+            start = index
+            break
         kind = heading_kind(line)
         if kind:
             # 其他信息类标题（部门介绍/公司简介）从它自己那行开始：往前留 4 行会把
