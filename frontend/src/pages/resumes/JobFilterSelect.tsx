@@ -101,7 +101,7 @@ export default function JobFilterSelect({ value, onChange, width = 240 }: Props)
       : t("resumesPage.jobFilter.label");
 
   return (
-    <Space size={4} align="center" className="rf-job-filter">
+    <Space size={4} align="center">
       <Select
         {...selectProps}
         placeholder={t("resumesPage.jobFilter.label")}
