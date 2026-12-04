@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * 外部简历「文件行」表格（整改 #3）。
+ * 外部简历「文件行」表格（整改 #3；组头重做 / 子项层级 / 换行 2026-12-04 002·003·006）。
  *
  * 作用域全部锁在 `.external-resume-files` 内：这一套选择器只在外部简历列表生效，
  * 不影响简历中心的任何其它表格。
@@ -24,6 +24,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  position: relative;
 }
 
 .external-resume-file-line {
@@ -34,8 +35,7 @@
 }
 
 /* 文件名做成按钮（T09 / R9-2：点名字打开详情）：按钮自带左右内边距与固定行高，
-   不压回 0 会让文件名与类型徽标错位、把行撑高。省略号靠 `min-width: 0`
-   + `text-overflow`，`title` 属性兜住被截断的部分。 */
+   不压回 0 会让文件名与类型徽标错位、把行撑高。 */
 .external-resume-name {
   min-width: 0;
   max-width: 100%;
@@ -45,14 +45,18 @@
   text-align: start;
   /* antd Button 默认 inline-flex + 居中：超宽时两头一起被裁，看到的文件名变成中间一段
      （2026-12-04 实机：黄岑果-大疆-… 只剩「集-大疆-软件产品经理-2026」）。靠左对齐后
-     才是正常的「保留开头 + 末尾省略号」。 */
+     才是正常的「保留开头」。 */
   justify-content: flex-start;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* 006：**整段换行**，不再 `nowrap` + 省略号。长文件名（"黄岑果-阿里云-AI产品经理-
+     VibeCoding方向-20261124…"）在一行里必然被截，用户更需要看全名而不是省一行高度。
+     `overflow-wrap: anywhere` 让被 `-` 连起来的英文长串（VibeCoding方向 / J13894）
+     也能在任意位置断开，不会把列撑宽。`title` 仍保留，便于悬停核对。 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 
-/* 分页器：只有超过一页才渲染（几份简历时不该多一行控件），右对齐与操作列同侧。 */
+/* 分页器：常驻（几份简历时也给出总数），右对齐与操作列同侧。 */
 .external-resume-pagination {
   display: flex;
   justify-content: flex-end;
@@ -93,104 +97,168 @@
   color: var(--rf-text-tertiary, rgb(0 0 0 / 45%));
 }
 
-/* 关联岗位标签：长岗位名省略，不要把整表撑宽（列已 `ellipsis`，Tag 自带内边距要自己截）。 */
-.external-resume-job {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
+/* 岗位被删除（只剩 id）：同样是低调文本，悬停给说明。 */
+.external-resume-job-missing {
+  color: var(--rf-text-tertiary, rgb(0 0 0 / 45%));
+  font-variant-numeric: tabular-nums;
 }
 
-/* 关联岗位做成链接（#4）：按钮自带左右内边距会让 Tag 与列头错位，这里压回 0；
-   链接色的下划线由 antd 的 `type="link"` 给，hover 时才有，静止时不抢注意力。 */
-.external-resume-job-link {
+/* ── 岗位名（006：从蓝色 Tag 改成深色纯文本）────────────────────────────────
+ *
+ * 一列里挤两个蓝色元素（文件名 + 岗位标签）会互相稀释"哪个能点"，而岗位名在列表里
+ * 主要是**读**的信息。所以：岗位名深色、可换行；组头 600、数据行 400。文件名保持蓝色
+ * 600，两者一眼可分。
+ *
+ * 选择器带 `.ant-btn-link` 是为了压过 antd 的链接色（`:where()` 之外的 `.ant-btn-link`
+ * 是 0,1,0，这里 0,3,0），hover 也要一起钉住，否则鼠标一过就闪回蓝色。
+ */
+.external-resume-files .external-resume-group-title.ant-btn-link,
+.external-resume-files .external-resume-job-name.ant-btn-link {
   padding: 0;
   height: auto;
   max-width: 100%;
+  color: var(--rf-text-body);
   text-align: start;
+  justify-content: flex-start;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
 
-.external-resume-job-link .external-resume-job {
-  max-width: 100%;
+.external-resume-files .external-resume-group-title.ant-btn-link {
+  font-weight: 600;
 }
 
-/* ── 组头行（2026-12-04 #2）────────────────────────────────────────────────
+.external-resume-files .external-resume-group-title.ant-btn-link:hover,
+.external-resume-files .external-resume-job-name.ant-btn-link:hover {
+  /* hover 只钉住颜色：004 要求「无气泡、无下划线、文字颜色不变」，光标由 antd 的
+     链接按钮保持手型；下划线会让人以为名字是「点一下就跳」的链接。 */
+  color: var(--rf-text-body);
+  text-decoration: none;
+}
+
+/* ── 组头行（2026-12-04 #2 · 组头重做 002）────────────────────────────────
  *
- * 一个岗位一行：箭头 + 岗位名 + 份数 + 「最近更新 · 摘要文件名」。
- * 只做汇总与展开——没有星标、没有勾选框、没有行尾动作（那些都在文件行上）。
- * 底色用 `--rf-fill-quaternary` 与表头同一档，视觉上把组和它的文件区分成两层。
+ * 一个岗位一行，**不跨列**：收藏（聚合星标）/ 文件（N 份简历）/ 目标岗位（三角 + 岗位名）
+ * / 上传时间（组内最早）/ 最近更新（组内最新）/ 操作（展开 · 收起）各占各的格。
+ *
+ * 分区靠**结构**（上分隔线）而不是底色：白底与文件行同色，滚动时不会出现一条灰带。
  */
-.external-resume-files .external-resume-group-row > td {
+/* 选择器带 `.ant-table-tbody` + `> td.ant-table-cell`：antd 6 的行单元格规则是
+   `:where(.css-xxx).ant-table-wrapper .ant-table-tbody >tr >td`（0,2,1），只写
+   `.external-resume-files .external-resume-group-row > td` 同权重、靠后插入的 antd
+   样式会赢（实测组头 padding 仍是 12px）。这里提到 (0,4,1)。 */
+.external-resume-files .ant-table-tbody > tr.external-resume-group-row > td.ant-table-cell {
+  background: var(--rf-surface, #fff);
+  border-top: 1px solid var(--rf-border, #e7ebf0);
+  /* 组头要略松一点（14px），但**不能**把整表 `size` 调成 large——那会把独立文件行
+     一起撑高，用户抱怨的是"组头读不出层级"，不是"行太挤"。 */
+  padding-block: 14px;
+  cursor: pointer;
+}
+
+/* 首行不加上分隔线：表头自己有一条下边框，两条叠在一起是 2px 的毛边。
+ *
+ * 注意 antd 6 在 `<tbody>` 头部插了一行 `ant-table-measure-row`（量列宽用、`aria-hidden`），
+ * 所以 `tr:first-child` 命中的是**它**、不是第一条数据行——只写 `tr:first-child` 的话
+ * 第一条数据行（很可能是组头）照样会多出这条线。判据因此写成"紧跟在度量行之后的那一行"，
+ * 并保留没有度量行（空表 / 老结构）时的 `tr.ant-table-row:first-child` 兜底。 */
+.external-resume-files .ant-table-tbody > tr.ant-table-measure-row + tr > td,
+.external-resume-files .ant-table-tbody > tr.ant-table-row:first-child > td {
+  border-top-color: transparent;
+}
+
+.external-resume-files .ant-table-tbody > tr.external-resume-group-row:hover > td.ant-table-cell {
   background: var(--rf-fill-quaternary, rgb(0 0 0 / 2%));
 }
 
-.external-resume-group {
+/* 组头 · 目标岗位格：三角 + 岗位名。三角 20px 决定了子项缩进的基准（8 + 20 = 28）。 */
+.external-resume-group-job {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
 }
 
-/* 折叠箭头：自绘三角（不用 antd 的展开列，避免首列多出一条 44px 空槽）。 */
-.external-resume-group-toggle {
+/* 折叠三角：纯装饰（`aria-hidden`），点它等于点行。自绘三角而不是 antd 的展开列，
+   避免首列多出一条 44px 空槽。 */
+.external-resume-group-caret {
+  position: relative;
   flex: 0 0 auto;
   width: 20px;
   height: 20px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--rf-text-secondary, rgb(0 0 0 / 65%));
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  margin-block-start: 1px;
+  color: var(--rf-text-tertiary, rgb(0 0 0 / 45%));
 }
 
-.external-resume-group-caret {
+.external-resume-group-caret::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 7px;
+  top: 6px;
   width: 0;
   height: 0;
   border-block: 4px solid transparent;
   border-inline-start: 5px solid currentcolor;
+  transform-origin: 2.5px 4px;
   transition: transform 120ms ease;
 }
 
-.external-resume-group-caret.is-open {
+.external-resume-group-caret.is-open::before {
   transform: rotate(90deg);
 }
 
-.external-resume-group-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.external-resume-group-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-/* 岗位名：按钮自带左右内边距会让它与份数标签错位，压回 0；普通点击不导航（#5）。 */
-.external-resume-group-title {
-  padding: 0;
-  height: auto;
-  font-weight: 600;
-  text-align: start;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
+/* 组头 · 文件格：份数是**汇总信息**，次要文字，别跟岗位名抢注意力。 */
 .external-resume-group-count {
-  margin-inline-end: 0;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
+  color: var(--rf-text-tertiary, rgb(0 0 0 / 45%));
 }
 
-.external-resume-group-latest {
-  font-size: 12px;
-  min-width: 0;
+/* 组头 · 操作格：「展开 / 收起」文字按钮。行本身可点，所以按钮必须自己拦冒泡。 */
+.external-resume-files .external-resume-group-action.ant-btn-link {
+  height: auto;
+  padding: 0;
+  font-size: 14px;
+}
+
+/* ── 子项层级（2026-12-04 #2 · 003）─────────────────────────────────────────
+ *
+ * 展开后的文件行必须一眼看出"挂在上面那个组下面"：缩进 28px（= 组头格 padding 8
+ * + 三角 20，文字与组头岗位名左缘对齐）+ 1px 竖引导线。
+ *
+ * 缩进与竖线都挂在**文件单元格内部的包裹层**上，不用 `td:nth-child(n)`：多选态会条件
+ * 挂载一列勾选，序号必错位。也不给整行加横向 `padding`——那会让右侧时间列与表头错开。
+ */
+.external-resume-files .external-resume-file.is-child {
+  padding-inline-start: 28px;
+}
+
+.external-resume-files .external-resume-file.is-child::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 19px;
+  /* 越过行分隔线（12px 行内边距 + 1px 线）：相邻两行的竖线首尾相接，不出现断点。 */
+  top: calc(-1 * 12px - 1px);
+  bottom: calc(-1 * 12px - 1px);
+  width: 1px;
+  background: var(--rf-border-strong, #d9d9d9);
+}
+
+/* 组内相邻行用更浅的分隔线（≈#f1f3f7）：一层组里的文件是同一条记录的分身，
+   不该有和"组与组之间"一样重的分界。分隔线画在上方那一行的 `border-bottom` 上，
+   所以只需改子项自己的 bottom-color（组头与上一行之间的那条保持常规色）。 */
+.external-resume-files .ant-table-tbody > tr.external-resume-child-row > td.ant-table-cell {
+  border-bottom-color: color-mix(in srgb, var(--rf-border, #e7ebf0) 55%, var(--rf-surface, #fff));
+}
+
+/* 组内最后一行：分界回到常规色——下一个顶层条目是一个新的开始，不是"同一组的又一份"。 */
+.external-resume-files .ant-table-tbody > tr.external-resume-child-row.is-last > td.ant-table-cell {
+  border-bottom-color: var(--rf-border, #e7ebf0);
+}
+
+/* 组内最后一行下面不画竖线尾巴：组已经结束，尾巴会指向下一组/独立文件。 */
+.external-resume-files .external-resume-child-row.is-last .external-resume-file.is-child::before {
+  bottom: calc(-1 * 12px);
 }

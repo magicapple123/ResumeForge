@@ -50,7 +50,15 @@ export interface ExternalResumeDetail extends ExternalResumeItem {
  * 两种形态共用同一组字段，`kind` 只决定渲染方式：
  * - `total_count`：该岗位**全部有效文件**的份数（不受关键词影响）；
  * - `matched_count`：当前筛选命中的份数（搜索时两者不同，界面用「N 份匹配」区分）；
+ * - `favorite_count`：该岗位**全部有效文件**中已收藏的份数（同为全量口径）；独立文件取
+ *   自身（0 / 1）。组头收藏列是只读聚合星标，靠它画三态，**不能从 `files` 数**——
+ *   `files` 只是本次命中的那几份；
+ * - `earliest_created_at`：该岗位**最早上传时间**（`min(created_at)`）；独立文件取自身。
+ *   组头「上传时间」列用它，「最近更新」列用的是 `latest_updated_at`，两列不能同值；
  * - `files`：当前筛选命中、属于这一条的文件（组内最近更新倒序）。
+ *
+ * 最后两个字段是后加的（2026-12-04 002/003/006）：老后端 / 老夹具没有它们，读侧一律用
+ * `?? 0` / `?? null` 归一，缺字段时组头退化成"暂无收藏 + 空时间"，而不是整表报错。
  */
 export interface ExternalResumeUnit {
   key: string;
@@ -62,6 +70,10 @@ export interface ExternalResumeUnit {
   /** 组头摘要：最近更新的那一份（独立文件就是它自己）。 */
   latest_name: string;
   latest_updated_at: string | null;
+  /** 组内已收藏份数（全量口径）；缺省 = 0。 */
+  favorite_count?: number;
+  /** 组内最早上传时间（全量口径）；缺省 = null。 */
+  earliest_created_at?: string | null;
   files: ExternalResumeItem[];
 }
 

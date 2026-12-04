@@ -24,6 +24,19 @@ const resumesPage = {
   /** 岗位筛选**唯一**的清除入口（#4：筛选栏里那个重复标签与第二个文字按钮已删）。 */
   "resumesPage.jobFilter.clear": "清除岗位筛选",
 
+  // ── 公司筛选下拉（2026-12-04 #1：远程搜索 + 份数 + 未关联公司）────
+  "resumesPage.companyFilter.label": "按公司筛选",
+  "resumesPage.companyFilter.placeholder": "搜索公司名",
+  /** 已选中公司时下拉的无障碍名：读屏/键盘用户据此拿到完整公司名。 */
+  "resumesPage.companyFilter.selectedAria": "按公司筛选：{company}",
+  /** 公司筛选唯一的清除入口：清空时同时删 URL 上的 company 与 company_empty。 */
+  "resumesPage.companyFilter.clear": "清除公司筛选",
+  /** 固定追加在选项末尾：筛出 company 为空的简历（接口不返回空串公司）。 */
+  "resumesPage.companyFilter.noneOption": "未关联公司",
+  "resumesPage.companyFilter.count": "{count} 份",
+  /** job_id 深链存在时的可清除标签（只删 job_id，不动公司筛选）。 */
+  "resumesPage.jobFilter.tag": "岗位：{job}",
+
   // ── 排序复位 ────────────────────────────────────────────
   "resumesPage.sort.reset": "恢复默认排序",
 
@@ -263,9 +276,14 @@ const resumesPage = {
   "resumesPage.external.group.latestWithTime": "最近更新 · {name} · {time}",
   "resumesPage.external.group.expand": "展开这个岗位的简历",
   "resumesPage.external.group.collapse": "收起这个岗位的简历",
+  /** 操作列的短文案（2026-12-04 #2）：按钮里只写「展开 / 收起」，不带份数。 */
+  "resumesPage.external.group.expandLabel": "展开",
+  "resumesPage.external.group.collapseLabel": "收起",
+  /** 组头收藏聚合星标（2026-12-04 #2）：它是 role=img 的静态节点，aria-label 要说全份数。 */
+  "resumesPage.external.group.favoriteBadge.none": "暂无收藏（共 {total} 份）",
+  "resumesPage.external.group.favoriteBadge.partial": "共 {total} 份中已收藏 {count} 份",
+  "resumesPage.external.group.favoriteBadge.all": "共 {total} 份，全部已收藏",
   "resumesPage.external.selectPage": "全选本页的外部简历",
-  /** #5（与求职进度共用同一句）：岗位名的组合键提示。普通点击留在列表。 */
-  "resumesPage.jobLink.ctrlClickHint": "Ctrl＋单击打开岗位",
 } as const;
 
 export default resumesPage;

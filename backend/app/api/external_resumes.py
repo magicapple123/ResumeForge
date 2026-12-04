@@ -185,6 +185,10 @@ def _grouped_listing(
                 matched_count=unit.matched_count,
                 latest_name=unit.latest_name,
                 latest_updated_at=unit.latest_updated_at,
+                # 2026-12-04 002/003/006：组头的收藏聚合星标与「上传时间」列各要一个数，
+                # 都来自服务层的**全量**聚合（不受关键词影响）。
+                favorite_count=unit.favorite_count,
+                earliest_created_at=unit.earliest_created_at,
                 files=[brief_by_id[int(row.id)] for row in unit.files],
             )
             for unit in units

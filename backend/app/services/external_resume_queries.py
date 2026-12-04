@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
@@ -177,7 +177,14 @@ class ExternalResumeUnit:
     matched_count: int
     latest_name: str
     latest_updated_at: datetime | None
-    files: list[ExternalResume]
+    #: 组内已收藏份数（**全量口径**，不受 keyword 影响）；独立文件取自身（0 / 1）。
+    #: 组头收藏列是只读聚合徽标，靠它画"三态星"，不能从 `files` 里数——`files` 只是
+    #: 命中的那几份，搜索时数出来的是"命中的收藏数"，不是"这个岗位收了几份"。
+    favorite_count: int = 0
+    #: 组内最早上传时间（`min(created_at)`，同为全量口径）；独立文件取自身。
+    #: 组头「上传时间」列用它：组内最新时间是「最近更新」列的值，两列不能给同一个数。
+    earliest_created_at: datetime | None = None
+    files: list[ExternalResume] = field(default_factory=list)
 
 
 def list_external_resume_units(
@@ -277,27 +284,46 @@ def list_external_resume_units(
             .all()
         )
     buckets: dict[tuple[str, int], list[ExternalResume]] = {}
-    # 岗位全部有效文件的份数（**不过关键词**）：组头「N 份简历」与「N 份匹配」靠它区分，
-    # 也是"这个岗位算组还是算独立文件"的判据（≥2 份才出组头）。
-    job_totals = dict(
-        db.query(ExternalResume.job_id, func.count(ExternalResume.id))
+    # 岗位的**全量**统计（`job_id -> (份数, 收藏份数, 最早上传时间)`）：不过关键词、不看岗位
+    # 筛选——组头「N 份简历」「聚合星标」「上传时间」讲的是"这个岗位一共有几份 / 收了几份 /
+    # 最早什么时候传的"，一旦跟着关键词走，搜索时这三个数就会缩水成"本次命中的那一份"。
+    # 同时它也是"这个岗位算组还是算独立文件"的判据（≥2 份才出组头）。
+    job_stats: dict[int, tuple[int, int, datetime | None]] = {
+        int(job_id): (int(count), int(favorites or 0), earliest)
+        for job_id, count, favorites, earliest in db.query(
+            ExternalResume.job_id,
+            func.count(ExternalResume.id),
+            # `favorite` 非空布尔：`sum(case(...))` 在 SQLite / PostgreSQL 上都可用。
+            func.sum(case((ExternalResume.favorite.is_(True), 1), else_=0)),
+            func.min(ExternalResume.created_at),
+        )
         .filter(trash.live_only(ExternalResume))
         .group_by(ExternalResume.job_id)
         .all()
-    )
+        if job_id is not None
+    }
     for row in files:
         # 只有真的成组（该岗位 ≥2 份有效文件）才按岗位归堆；单份岗位的文件仍是独立一条。
-        is_group = bool(row.job_id) and int(job_totals.get(row.job_id, 0)) >= 2
+        is_group = bool(row.job_id) and int(job_stats.get(int(row.job_id), (0, 0, None))[0]) >= 2
         bucket = ("group", int(row.job_id)) if is_group else ("file", int(row.id))
         buckets.setdefault(bucket, []).append(row)
     units: list[ExternalResumeUnit] = []
     for row in rows:
         job_pk = int(row.unit) if int(row.unit) > 0 else None
-        total_count = int(job_totals.get(job_pk, 1)) if job_pk is not None else 1
-        if job_pk is not None and total_count >= 2:
+        grouped = job_pk is not None and int(job_stats.get(job_pk, (0, 0, None))[0]) >= 2
+        if grouped:
             key, kind, bucket = f"group:{job_pk}", "group", ("group", job_pk)
         else:
             key, kind, bucket = f"file:{int(row.min_id)}", "file", ("file", int(row.min_id))
+        unit_files = buckets.get(bucket, [])
+        if grouped:
+            total_count, favorite_count, earliest_created_at = job_stats[job_pk]
+        else:
+            # 独立文件就是它自己：份数 1、收藏看它自己、上传时间取它自己的。
+            own = unit_files[0] if unit_files else None
+            total_count = 1
+            favorite_count = 1 if own is not None and bool(own.favorite) else 0
+            earliest_created_at = own.created_at if own is not None else None
         units.append(
             ExternalResumeUnit(
                 key=key,
@@ -308,7 +334,9 @@ def list_external_resume_units(
                 matched_count=int(row.matched),
                 latest_name=str(row.latest_name or ""),
                 latest_updated_at=row.latest_updated_at,
-                files=buckets.get(bucket, []),
+                favorite_count=favorite_count,
+                earliest_created_at=earliest_created_at,
+                files=unit_files,
             )
         )
     file_total = filtered.count()
