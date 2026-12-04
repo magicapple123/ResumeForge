@@ -20,7 +20,7 @@ from sqlalchemy.orm import Query, Session
 from ...models.resume import ResumeRecord, saved_only
 from ...models.tracker import ApplicationTrack
 from ...schemas.common import Page
-from ...schemas.resume import ResumeBrief, ResumeOut
+from ...schemas.resume import ResumeBrief, ResumeCompanyOption, ResumeOut
 from .. import trash
 from .profile_usage import profile_usage_for_resume
 from .resume_out import build_resume_out
@@ -130,11 +130,14 @@ def filtered_query(
     favorite: bool | None = None,
     has_job: bool | None = None,
     include_general: bool = False,
+    company: str | None = None,
+    company_empty: bool = False,
 ) -> Query[ResumeRecord]:
     """list_resumes 与 list_resume_ids **共用的过滤口径**。
 
-    四个筛选参数（keyword/job_id/favorite/has_job）与旧 list_resumes 内联逻辑逐行
-    同源：两处各写一遍迟早会改漏一边（jobs 域的 filtered_query 同一模式）。
+    六个筛选参数（keyword/job_id/favorite/has_job/company/company_empty）与旧
+    list_resumes 内联逻辑逐行同源：两处各写一遍迟早会改漏一边（jobs 域的
+    filtered_query 同一模式）。
     keyword 仍走标题/岗位/公司/正文 LIKE——content 是 JSON 文本（cast 后整段扫描），
     不适合 FTS 分词，与全局搜索的简历分支口径一致，保持不动。
 
@@ -144,6 +147,12 @@ def filtered_query(
     include_general 只与 job_id 组合生效（面试关联简历：本岗位的 + 通用的）：
     真实的投递/面试既可能用专为这个岗位写的简历，也可能用一份通用简历，所以下拉里
     两类都要给。不传或 job_id 为空时口径与以前完全一致。
+
+    **公司（001）**：公司名取**创建时的快照**（``ResumeRecord.company``），不做回填、
+    不改历史。比对前两边都 ``trim`` 归一——「字节跳动」与「字节跳动 」视为同一家；
+    用户传进来的值只剩空白时按"不筛"处理（筛空公司走 ``company_empty``）。
+    ``company_empty`` 是"未关联公司"的**独立哨兵**（空串或纯空白），优先级高于
+    ``company``——真实公司名永远不可能长得像这个开关，两者不会互相污染。
     """
     query = db.query(ResumeRecord).filter(trash.live_only(ResumeRecord), saved_only())
     if job_id is not None:
@@ -156,6 +165,16 @@ def filtered_query(
         query = query.filter(
             ResumeRecord.job_id.is_not(None) if has_job else ResumeRecord.job_id.is_(None)
         )
+    if company_empty:
+        # 「未关联公司」：空串与纯空白都是"没写公司"。NULL 也归进来——
+        # `trim(col) == ""` 对 NULL 是 NULL（不成立），而历史库理论上可能留 NULL。
+        query = query.filter(
+            or_(func.trim(ResumeRecord.company) == "", ResumeRecord.company.is_(None))
+        )
+    elif company is not None:
+        value = company.strip()
+        if value:
+            query = query.filter(func.trim(ResumeRecord.company) == value)
     if favorite is not None:
         query = query.filter(ResumeRecord.favorite == favorite)
     if keyword:
@@ -183,6 +202,8 @@ def list_resumes_page(
     favorite: bool | None = None,
     has_job: bool | None = None,
     include_general: bool = False,
+    company: str | None = None,
+    company_empty: bool = False,
     sort: SortKey = "updated_desc",
 ) -> Page[ResumeBrief]:
     """按筛选条件分页列出简历，并组装成响应分页对象。"""
@@ -193,6 +214,8 @@ def list_resumes_page(
         favorite=favorite,
         has_job=has_job,
         include_general=include_general,
+        company=company,
+        company_empty=company_empty,
     )
     total = query.count()
     records = (
@@ -265,8 +288,14 @@ def list_resume_ids(
     favorite: bool | None = None,
     has_job: bool | None = None,
     include_general: bool = False,
+    company: str | None = None,
+    company_empty: bool = False,
 ) -> list[int]:
-    """当前筛选下**全部**简历的 id（不分页）：批量选择「全选全部简历」用。"""
+    """当前筛选下**全部**简历的 id（不分页）：批量选择「全选全部简历」用。
+
+    筛选参数必须与列表端点逐一同步（001 加了 company / company_empty）：少一个参数，
+    「全选全部简历」就会选中用户看不到的那些简历。
+    """
     query = filtered_query(
         db,
         keyword=keyword,
@@ -274,6 +303,8 @@ def list_resume_ids(
         favorite=favorite,
         has_job=has_job,
         include_general=include_general,
+        company=company,
+        company_empty=company_empty,
     )
     return [
         resume_id
@@ -281,6 +312,41 @@ def list_resume_ids(
         .with_entities(ResumeRecord.id)
         .all()
     ]
+
+
+def resume_company_options(
+    db: Session, *, keyword: str = "", limit: int = 20
+) -> list[ResumeCompanyOption]:
+    """简历库里真实出现过的公司 + 份数（``GET /api/resumes/companies``，001）。
+
+    三条口径与列表端点同源，才不会"选项说 5 份、点进去只有 3 份"：
+
+    - 只统计 ``saved_only()`` + ``trash.live_only()``（草稿与回收站不算）；
+    - ``GROUP BY trim(company)`` 并把空串 / 纯空白排除——「未关联公司」由前端固定追加；
+    - 排序走 ``rf_pinyin``（中文按拼音、英文按字母），与列表的 ``company_asc`` 一致。
+
+    ``keyword`` 走 ``escape_like``（配 ``ESCAPE '\'``）：搜「100%」就是搜字面量，
+    不会退化成通配符。``limit`` 默认 20（下拉一屏，靠继续输入收窄）——结果按拼音截断，
+    超过 20 家时用户需要多打一个字才能看到靠后的公司，这是"每页 20"的既定取舍。
+    """
+    company_col = func.trim(ResumeRecord.company)
+    query = (
+        db.query(company_col.label("company"), func.count(ResumeRecord.id).label("count"))
+        .filter(trash.live_only(ResumeRecord), saved_only(), company_col != "")
+    )
+    # 只有空白的关键词等于没筛：否则会去 LIKE 一个"两个空格"，用户看到空下拉却不知道
+    # 是自己多打了一个空格。
+    keyword = keyword.strip()
+    if keyword:
+        like = f"%{escape_like(keyword)}%"
+        query = query.filter(company_col.like(like, escape=LIKE_ESCAPE_CHAR))
+    rows = (
+        query.group_by(company_col)
+        .order_by(company_col.collate("rf_pinyin").asc())
+        .limit(limit)
+        .all()
+    )
+    return [ResumeCompanyOption(company=company, count=count) for company, count in rows]
 
 
 def live_resumes_by_ids(db: Session, resume_ids: list[int]) -> tuple[list[ResumeRecord], list[int]]:
@@ -337,5 +403,6 @@ __all__ = [
     "list_resume_ids",
     "list_resumes_page",
     "live_resumes_by_ids",
+    "resume_company_options",
     "resume_detail",
 ]

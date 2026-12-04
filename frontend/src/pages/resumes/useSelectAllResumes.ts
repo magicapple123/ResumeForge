@@ -9,11 +9,16 @@ export function useSelectAllResumes({
   keyword,
   jobId,
   hasJobFilter,
+  company,
+  companyEmpty,
   setSelectedIds,
 }: {
   keyword: string;
   jobId: number | undefined;
   hasJobFilter: boolean | undefined;
+  /** 公司筛选（001）：与列表同一维度，漏传就会选中用户看不见的简历。 */
+  company?: string;
+  companyEmpty?: boolean;
   /** 用一份完整 id 列表替换当前已选（BatchSelection.setSelected）。 */
   setSelectedIds: (ids: number[]) => void;
 }) {
@@ -27,7 +32,7 @@ export function useSelectAllResumes({
   useEffect(() => {
     generationRef.current += 1;
     setSelectAllPagesLoading(false);
-  }, [keyword, jobId, hasJobFilter]);
+  }, [keyword, jobId, hasJobFilter, company, companyEmpty]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // 跨页全选：按**当前筛选**向后端要全部 id（与列表同一份筛选器），拿到后整体勾选。
@@ -42,6 +47,9 @@ export function useSelectAllResumes({
         keyword,
         job_id: jobId,
         has_job: hasJobFilter,
+        company,
+        // 只在筛「未关联公司」时带参数：请求里不出现 `company_empty=false` 这种噪声。
+        company_empty: companyEmpty === true ? true : undefined,
       });
       if (generation !== generationRef.current) return; // 期间筛选已变：旧结果丢弃
       if (ids.length === 0) {

@@ -68,7 +68,13 @@ export default function ResumeBatchToolbar({
         onExit={onExit}
       >
         {total > 0 ? (
-          <Button loading={selectAllLoading} disabled={busy} onClick={onSelectAll}>
+          <Button
+            loading={selectAllLoading}
+            disabled={busy}
+            onClick={onSelectAll}
+            // 悬停说明「跨页、按当前筛选」：数字与列表一致，但用户仍要知道不止本页。
+            title={t("resumesPage.selectAll.tooltip", { count: total })}
+          >
             {t("resumesPage.selectAll.button", { count: total })}
           </Button>
         ) : null}

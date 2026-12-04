@@ -11,12 +11,24 @@ const apiMocks = vi.hoisted(() => ({ listResumeIds: vi.fn() }));
 
 vi.mock("../../api/resumes", () => apiMocks);
 
-function Harness({ keyword, jobId }: { keyword: string; jobId?: number }) {
+function Harness({
+  keyword,
+  jobId,
+  company,
+  companyEmpty,
+}: {
+  keyword: string;
+  jobId?: number;
+  company?: string;
+  companyEmpty?: boolean;
+}) {
   const [selected, setSelected] = useState<number[]>([]);
   const { selectAllPages, selectAllPagesLoading } = useSelectAllResumes({
     keyword,
     jobId,
     hasJobFilter: undefined,
+    company,
+    companyEmpty,
     setSelectedIds: setSelected,
   });
   return (
@@ -80,5 +92,33 @@ describe("useSelectAllResumes 代次守卫", () => {
     // 迟到的旧响应被代次守卫丢弃：选择不变、不弹成功提示。
     expect(screen.getByTestId("selected")).toHaveTextContent("");
     expect(screen.queryByText(/已选中当前筛选下的全部/)).not.toBeInTheDocument();
+  });
+
+  // 001：公司筛选必须与列表同一维度——少传公司，「全选全部简历」会选中用户看不见的简历。
+  it("公司筛选原样传给 /resumes/ids（含「未关联公司」哨兵）", async () => {
+    apiMocks.listResumeIds.mockResolvedValue([9]);
+    const { rerender } = render(
+      <AntdApp>
+        <Harness keyword="" company="示例制造企业" />
+      </AntdApp>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "全选全部" }));
+    await waitFor(() =>
+      expect(apiMocks.listResumeIds).toHaveBeenLastCalledWith(
+        expect.objectContaining({ company: "示例制造企业" }),
+      ),
+    );
+
+    rerender(
+      <AntdApp>
+        <Harness keyword="" companyEmpty />
+      </AntdApp>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "全选全部" }));
+    await waitFor(() =>
+      expect(apiMocks.listResumeIds).toHaveBeenLastCalledWith(
+        expect.objectContaining({ company: undefined, company_empty: true }),
+      ),
+    );
   });
 });

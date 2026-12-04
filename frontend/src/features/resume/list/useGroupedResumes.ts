@@ -61,6 +61,10 @@ export interface GroupedResumeFilters {
   keyword?: string;
   jobId?: number;
   hasJobFilter?: boolean;
+  /** 只看这家公司（001）：后端按 `trim(company)` 归一比较。 */
+  company?: string;
+  /** 只看公司为空的（「未关联公司」，001）；优先级高于 `company`。 */
+  companyEmpty?: boolean;
   sort?: ResumeSort;
 }
 
@@ -68,7 +72,7 @@ export interface GroupedResumeFilters {
  * 折叠视图的数据源：筛选/排序变化才重新拉，翻组页只切本地切片（页面负责）。
  */
 export function useGroupedResumes(filters: GroupedResumeFilters, deps: unknown[]) {
-  const { keyword, jobId, hasJobFilter, sort } = filters;
+  const { keyword, jobId, hasJobFilter, company, companyEmpty, sort } = filters;
   return useApi<GroupedResumeData>(
     async () => {
       const { items, truncated } = await loadResumesForGrouping((page, pageSize) =>
@@ -78,6 +82,9 @@ export function useGroupedResumes(filters: GroupedResumeFilters, deps: unknown[]
           page_size: pageSize,
           job_id: jobId,
           has_job: hasJobFilter,
+          company,
+          // 只在真需要时带参数：URL / 请求里不出现 `company_empty=false` 这种噪声。
+          company_empty: companyEmpty === true ? true : undefined,
           sort,
         }),
       );

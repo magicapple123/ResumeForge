@@ -256,6 +256,19 @@ class ResumeBrief(BaseModel):
     delivery_count: int = 0
 
 
+class ResumeCompanyOption(BaseModel):
+    """简历库里**真实出现过**的公司 + 份数（``GET /api/resumes/companies``，001）。
+
+    公司名是创建时的快照（``ResumeRecord.company``），比对与归组前一律 ``trim``：
+    「字节跳动」与「字节跳动 」是同一家。空串 / 纯空白**不会**出现在这里——
+    「未关联公司」由前端固定追加一项，并走独立的 ``company_empty`` 参数
+    （拿特殊公司名当哨兵会和真实公司名冲突）。
+    """
+
+    company: str = Field(description="公司名（已 trim 归一）")
+    count: int = Field(description="该公司下的简历份数（不含回收站与制作台草稿）")
+
+
 class ResumeOut(ResumeBrief):
     # v2 文档 JSON（读取时 v1 记录会一次性转换，不写库）；渲染/编辑/导出都消费它。
     content: dict

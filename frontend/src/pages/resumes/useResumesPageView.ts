@@ -9,6 +9,10 @@
  * keyword / page / page_size / has_job / sort，以及由它们拉回来的分组数据与两组切片
  * （折叠视图按组切片、平铺视图按条切片）。搬家是纯搬迁，行为与搬迁前逐字一致。
  *
+ * 公司筛选（001）也住在这里：`company` / `company_empty` 两个 URL 参数 → 一个
+ * `companyFilter` 合成值（页面原样丢给 `CompanyFilterSelect`）。`job_id` 只从 URL
+ * 读（深链专用，筛选栏不再有岗位下拉），两者是互相独立的维度，同时存在时 AND。
+ *
  * ## 两套排序状态并存（重要，别合并）
  *
  * - `sortState`（`utils/resumeSort`）：**服务端**排序，写 URL。平铺表格的列头用它，
@@ -45,6 +49,7 @@ import {
   toResumeSort,
   type ResumeSortState,
 } from "../../utils/resumeSort";
+import type { CompanyFilterValue } from "./CompanyFilterSelect";
 import { buildVersionNumbers } from "./resumeVersionNumbers";
 
 /** 每页默认条数（组页与条页共用同一个数字，与搬迁前一致）。 */
@@ -102,6 +107,16 @@ export interface ResumesPageView {
   keyword: string;
   jobId: number | undefined;
   hasJobFilter: boolean | undefined;
+  /**
+   * 公司筛选的当前值（001）：`{ company }` / `{ empty: true }` / 「未筛选」。
+   * 由 URL 的 `company` 与 `company_empty` 两个参数合成（见下），页面把它原样交给
+   * `CompanyFilterSelect`，不需要自己再拆一次。
+   */
+  companyFilter: CompanyFilterValue | undefined;
+  /** `?company=` 原值（公司名）；「未关联公司」时为 undefined。 */
+  company: string | undefined;
+  /** `?company_empty=1`：「未关联公司」哨兵（与真实公司名互不污染）。 */
+  companyEmpty: boolean;
   page: number;
   pageSize: number;
   /** 服务端排序（平铺表列头 + 数据层 fetch）。 */
@@ -134,6 +149,8 @@ export interface ResumesPageView {
   setPageSize: Dispatch<SetStateAction<number>>;
   applyKeyword: (value: string) => void;
   applyJobFilter: (jobId: number | undefined) => void;
+  /** 公司筛选（001）：写 URL 的 `company` / `company_empty`，undefined = 清空。 */
+  applyCompanyFilter: (next: CompanyFilterValue | undefined) => void;
   applyHasJobFilter: (value: boolean | undefined) => void;
   applySort: (next: ResumeSortState) => void;
   applyGroupSort: (next: GroupSortState) => void;
@@ -156,6 +173,19 @@ export function useResumesPageView(): ResumesPageView {
   const [pageSize, setPageSize] = useState(() => readPageSizeParam(searchParams.get("page_size")));
   const [hasJobFilter, setHasJobFilter] = useState<boolean | undefined>(() =>
     readBoolParam("has_job"),
+  );
+  /**
+   * 公司筛选初值从 URL 读一次（001）：`?company=<公司名>` 与 `?company_empty=1` 是
+   * **两个**参数——公司名是用户数据，不能拿特殊公司名当"空"的哨兵（会和真实公司撞）。
+   * 两者同时出现时以 `company_empty` 为准（与后端口径一致）。之后 URL 只是输出。
+   */
+  const [company, setCompany] = useState<string | undefined>(() => {
+    const raw = searchParams.get("company");
+    const trimmed = raw?.trim() ?? "";
+    return trimmed ? trimmed : undefined;
+  });
+  const [companyEmpty, setCompanyEmpty] = useState<boolean>(
+    () => readBoolParam("company_empty") === true,
   );
   /**
    * 排序初值从 URL 读一次（深链 / 刷新保持），之后 URL 只是**输出**——每次排序都回读
@@ -216,6 +246,26 @@ export function useResumesPageView(): ResumesPageView {
     setPage(1);
   }, []);
 
+  /**
+   * 公司筛选（001）：`undefined` = 清空，此时 `company` 与 `company_empty` **两个参数
+   * 都删**（否则会留下一个"空哨兵"，URL 与界面互相矛盾）。
+   *
+   * URL 由下面那个统一写回器负责：公司进了 state，就不必像 `job_id` 那样在这里再写一次
+   * URL——同一条状态只有一个写入者，才不会出现"两处各删一半参数"。
+   */
+  const applyCompanyFilter = useCallback((next: CompanyFilterValue | undefined) => {
+    setCompany(next !== undefined && "company" in next ? next.company : undefined);
+    setCompanyEmpty(next !== undefined && "empty" in next);
+    setPage(1);
+  }, []);
+
+  /** 页面用的合成值：`{ empty: true }` 优先（与后端「哨兵优先」同一口径）。 */
+  const companyFilter: CompanyFilterValue | undefined = companyEmpty
+    ? { empty: true }
+    : company !== undefined
+      ? { company }
+      : undefined;
+
   const applyHasJobFilter = useCallback((value: boolean | undefined) => {
     setHasJobFilter(value);
     setPage(1);
@@ -236,10 +286,14 @@ export function useResumesPageView(): ResumesPageView {
       keyword,
       jobId,
       hasJobFilter,
+      // 公司（001）：与 job_id 是**互相独立的两个维度**，同时存在时 AND
+      // （深链 `?job_id=N&company=X` 表示"这个岗位里这家公司的"）。
+      company,
+      companyEmpty,
       // 服务端排序只由 `sortState` 决定（见文件头「两套排序状态并存」）。
       sort: toResumeSort(sortState),
     },
-    [keyword, jobId, hasJobFilter, sortState, resumeListVersion],
+    [keyword, jobId, hasJobFilter, company, companyEmpty, sortState, resumeListVersion],
   );
 
   /**
@@ -325,6 +379,10 @@ export function useResumesPageView(): ResumesPageView {
         const values: [string, string][] = [
           ["keyword", keyword],
           ["has_job", hasJobFilter === undefined ? "" : hasJobFilter ? "1" : "0"],
+          // 公司（001）：`company_empty` 与 `company` 互斥——写了哨兵就不写公司名，
+          // 清空时两个都是空串（下面统一 delete），URL 里不会留下半个筛选条件。
+          ["company", companyEmpty ? "" : (company ?? "")],
+          ["company_empty", companyEmpty ? "1" : ""],
           ["page", page > 1 ? String(page) : ""],
           ["page_size", pageSize !== DEFAULT_PAGE_SIZE ? String(pageSize) : ""],
           // 默认排序不写回 URL：干净的链接比"默认值也显式写出来"更好读。
@@ -338,7 +396,7 @@ export function useResumesPageView(): ResumesPageView {
       },
       { replace: true },
     );
-  }, [keyword, hasJobFilter, page, pageSize, sortState, setSearchParams]);
+  }, [keyword, hasJobFilter, company, companyEmpty, page, pageSize, sortState, setSearchParams]);
 
   const sortChanged = folded
     ? !isDefaultGroupSort(groupSortState)
@@ -358,6 +416,9 @@ export function useResumesPageView(): ResumesPageView {
     keyword,
     jobId,
     hasJobFilter,
+    companyFilter,
+    company,
+    companyEmpty,
     page,
     pageSize,
     sortState,
@@ -378,6 +439,7 @@ export function useResumesPageView(): ResumesPageView {
     setPageSize,
     applyKeyword,
     applyJobFilter,
+    applyCompanyFilter,
     applyHasJobFilter,
     applySort,
     applyGroupSort,

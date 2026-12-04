@@ -31,6 +31,20 @@ export {
 // 这里 re-export 保持既有导入路径不变——调用方与 `vi.mock("../api/resumes")` 都不用改。
 export { analyzeResumeLayout, renderResume, updateResumeLayout } from "./resumeLayout";
 
+/**
+ * 简历公司选项（001）：公司名 + 份数。
+ *
+ * 形状只服务 `GET /api/resumes/companies` 一个端点，所以就地声明——`types/resume.ts`
+ * 已经贴住 500 行预算（计划 §3 第 5 条），再往里塞一个两字段的接口就得先拆文件。
+ * 空公司不会出现在这里（「未关联公司」是前端固定追加的一项）。
+ */
+export interface ResumeCompanyOption {
+  /** 公司名（后端已按 `trim` 归一）。 */
+  company: string;
+  /** 该公司下的简历份数（不含回收站与制作台草稿）。 */
+  count: number;
+}
+
 export function listResumes(
   params: {
     keyword?: string;
@@ -45,6 +59,13 @@ export function listResumes(
      * （真实面试里两种都可能用；其它岗位的简历不出现）。
      */
     include_general?: boolean;
+    /** 只看这家公司下的简历（001）：后端按 `trim(company)` 归一比较。 */
+    company?: string;
+    /**
+     * 只看公司为空的简历（001，「未关联公司」）。**独立参数**，不拿特殊公司名当哨兵
+     * ——那样会和真实公司名冲突。与 `company` 同时出现时后端以它为准。
+     */
+    company_empty?: boolean;
     /** 列表排序（R14）；省略时后端用「最近修改」。 */
     sort?: ResumeSort;
   } = {},
@@ -54,7 +75,8 @@ export function listResumes(
 
 /**
  * 当前筛选下全部简历的 id（不分页）：批量选择「全选全部简历」用；上限由调用方裁决。
- * 筛选参数与列表端点同源（keyword/job_id/favorite/has_job），只少分页。
+ * 筛选参数与列表端点同源（keyword/job_id/favorite/has_job/company/company_empty），
+ * 只少分页——少传一个，"全选全部简历"就会选中用户看不到的那些简历。
  */
 export function listResumeIds(
   params: {
@@ -62,9 +84,23 @@ export function listResumeIds(
     job_id?: number;
     favorite?: boolean;
     has_job?: boolean;
+    company?: string;
+    company_empty?: boolean;
   } = {},
 ): Promise<number[]> {
   return request(`/resumes/ids${buildQuery(params)}`);
+}
+
+/**
+ * 简历库里出现过的公司 + 份数（001）：公司筛选下拉的远程搜索结果。
+ *
+ * 只返回真实出现过的公司（空公司由前端固定追加「未关联公司」一项），带回份数
+ * ——选了不会出现空列表。`keyword` 走服务端 LIKE（通配符按字面量处理）。
+ */
+export function listResumeCompanies(
+  params: { keyword?: string; limit?: number } = {},
+): Promise<ResumeCompanyOption[]> {
+  return request(`/resumes/companies${buildQuery(params)}`);
 }
 
 /** 只改简历名称，不影响正文与生成告警。 */

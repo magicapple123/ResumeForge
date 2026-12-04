@@ -9,8 +9,8 @@
 
 run 直接调用 ``services/resume/resume_read_service``（路由 handler 是同一函数的薄壳），
 data 即原响应体；run_tool 委托既有工具 handler（assistant_tools.job_tools），text/summary
-不变。路由专属参数（page/page_size/keyword/sort/job_id/favorite/has_job/include_general）
-不进 tool_fields：模型侧看不到，也传不进这些字段。
+不变。路由专属参数（page/page_size/keyword/sort/job_id/favorite/has_job/include_general/
+company/company_empty）不进 tool_fields：模型侧看不到，也传不进这些字段。
 
 **为什么不再 route_runner**：这两条的 handler 除了"调服务 + 包一层响应"没有别的活，
 委托 handler 只会让同一段编排同时长在 api 层。``get_resume`` 的 404 文案与状态码保持
@@ -67,6 +67,14 @@ class ListResumesInput(BaseModel):
     has_job: bool | None = Field(
         default=None, description="可选，true=只看关联岗位的、false=只看通用简历（仅路由）"
     )
+    company: str | None = Field(
+        default=None,
+        description="可选，只看该公司下的简历（按 trim 归一比较，001；仅路由）",
+    )
+    company_empty: bool = Field(
+        default=False,
+        description="可选，只看公司为空的简历（「未关联公司」；优先级高于 company；仅路由）",
+    )
     include_general: bool = Field(
         default=False, description="可选，与 job_id 组合时同时返回通用简历（仅路由）"
     )
@@ -97,6 +105,8 @@ def _run_list_resumes(db: Session, payload: ListResumesInput) -> ActionOutcome:
             favorite=payload.favorite,
             has_job=payload.has_job,
             include_general=payload.include_general,
+            company=payload.company,
+            company_empty=payload.company_empty,
             sort=payload.sort,
         )
     )
