@@ -13,6 +13,9 @@
  *
  * 没失败的记录（成功 / 跳过）只渲染第一段（含时间与批次），不显示空的三段标题。
  *
+ * 问题 005：记录字段之后补上岗位正文（岗位描述 / 任职要求 / 其他招聘信息）——同一份
+ * 岗位在这一页也能读完，不必跳回岗位广场；渲染与队列抽屉共用 `ApplyJobDescription`。
+ *
  * T07「我已提交」：**投递成功**的记录多一段「记录投递结果」——点一次按钮即复用后端的
  * record_applied 写路径（track 去重 + 投递快照 + 7 天后 hr_reply 提醒），成功后把提醒
  * 日期如实显示出来。一次性引导只在后端返回 `show_followup_hint=true` 时出现：总开关关着
@@ -21,6 +24,7 @@
 import { Alert, App, Button, Collapse, Descriptions, Space, Tag, Typography, Drawer } from "antd";
 import { useState } from "react";
 import { markRecordSubmitted, type ApplyRecordSubmittedResponse } from "../../api/apply";
+import ApplyJobDescription from "./ApplyJobDescription";
 import DeliveryReceipt from "./receipt/DeliveryReceipt";
 import { failureLabel, type ApplyRecord } from "../../types";
 import { formatDateTime } from "../../utils/format";
@@ -176,6 +180,13 @@ export default function ApplyRecordDetailDrawer({ record, onClose }: Props) {
                 </Descriptions.Item>
               ) : null}
             </Descriptions>
+          </section>
+
+          {/* ===== 问题 005：岗位正文（三段 JD），紧跟记录字段 =====
+              抽屉此前只说"投了哪个岗"（标题 + 公司），看不到岗位要求；岗位正文按需
+              `getJob(job_id)` 取一次，与队列抽屉共用 `ApplyJobDescription`。 */}
+          <section data-testid="apply-record-jd-section">
+            <ApplyJobDescription jobId={record.job_id} />
           </section>
 
           {/* ===== T07：记录投递结果（仅投递成功的记录）===== */}

@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* ===== 投递台详情抽屉里的岗位正文（问题 005）=====
+ *
+ * 段落外壳（边框 / 底色 / 图标配色）与正文排版**复用**岗位广场的
+ * `.job-detail-text-section` / `.job-detail-text`（`src/styles/jobs.css`），不另起一套。
+ * 本文件只补投递台特有的两件事：段落之间要有间距（抽屉里是纵向堆叠，不像岗位广场那样
+ * 有一层 `.job-detail-text-sections` 的 flex 容器），以及抽屉只有 480–520px 宽、
+ * 正文再收一档字号。 */
+
+.apply-jd-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 抽屉比岗位广场窄，内边距收一档，正文才不至于一行只剩几个字。 */
+.apply-jd-block .job-detail-text-section {
+  padding: 10px 12px 8px;
+}
+
+/* `white-space: pre-wrap` 在这里再声明一次，而不是只依赖 jobs.css：
+ * JD 正文自带 `\n`（「1. 2. 3.」各占一行），一旦这条属性丢了，整段会连成一坨长句，
+ * 而"哪一段塌了"在视觉上很难被测试发现——所以把约束钉在正文类上。 */
+.apply-jd-block .job-detail-text {
+  margin-bottom: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 骨架屏不要贴到上一个字段上，也不要给抽屉底部凭空加高。 */
+.apply-jd-loading {
+  padding: 4px 0 8px;
+}

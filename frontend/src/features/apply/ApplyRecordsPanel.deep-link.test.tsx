@@ -34,6 +34,10 @@ const extrasMocks = vi.hoisted(() => ({
 
 vi.mock("../../api/applyExtras", () => ({ ...extrasMocks }));
 
+/** 问题 005：记录抽屉会按 `job_id` 取一次 JD 全文——不桩掉就会真发请求。 */
+const jobMocks = vi.hoisted(() => ({ getJob: vi.fn() }));
+vi.mock("../../api/jobs", () => ({ getJob: jobMocks.getJob }));
+
 const RECORD = {
   id: 7,
   task_id: 70,
@@ -68,6 +72,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   apiMocks.listRecordBatches.mockResolvedValue({ items: [], total: 0 });
   extrasMocks.listStaleRecords.mockResolvedValue({ count: 0, items: [] });
+  jobMocks.getJob.mockResolvedValue({
+    id: RECORD.job_id,
+    title: RECORD.job_title,
+    company: RECORD.company,
+    description: "1. 负责产品线需求梳理。",
+    requirements: "",
+    additional_info: "",
+  });
 });
 
 describe("ApplyRecordsPanel 深链（#36）", () => {
