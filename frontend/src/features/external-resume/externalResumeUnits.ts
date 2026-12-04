@@ -19,6 +19,9 @@ export function fileUnit(item: ExternalResumeItem): ExternalResumeUnit {
     matched_count: 1,
     latest_name: item.name,
     latest_updated_at: item.updated_at,
+    // 独立文件就是它自己：收藏看自身（0 / 1）、上传时间取自身。
+    favorite_count: item.favorite ? 1 : 0,
+    earliest_created_at: item.created_at,
     files: [item],
   };
 }
@@ -38,10 +41,27 @@ export function flattenUnits(units: ExternalResumeUnit[]): ExternalResumeItem[] 
  *
  * 折叠的组**只出组头行**——文件行不进 `dataSource`，因此不会出现"折叠着还被 Tab 聚焦"
  * 或"折叠着还能被勾选"的残局（展开状态就是可见性，没有第二套隐藏机制）。
+ *
+ * 文件行额外带两个**层级事实**（2026-12-04 #2 子项层级 003）：
+ *
+ * - `child`：这一行是展开组里的子项（要缩进 + 画竖引导线），还是独立文件（原样一行）；
+ * - `isLast`：是否是组内最后一行（组与下一个顶层条目之间要有更重的分界）。
+ *
+ * 两个都刻意由这里算好，而不是在 CSS 里用 `:last-of-type` / `:nth-child`：多选态会
+ * 条件挂载一列勾选，序号必错位；`<tbody>` 里还可能有度量行与空态行。
  */
 export type ExternalUnitRow =
   | { key: string; kind: "group"; unit: ExternalResumeUnit }
-  | { key: string; kind: "file"; unit: ExternalResumeUnit; file: ExternalResumeItem };
+  | {
+      key: string;
+      kind: "file";
+      unit: ExternalResumeUnit;
+      file: ExternalResumeItem;
+      /** 展开组里的子项 = true；独立文件行 = false。 */
+      child: boolean;
+      /** 组内最后一行（独立文件行恒为 true，但不参与渲染）。 */
+      isLast: boolean;
+    };
 
 /** 顶层条目 + 展开集合 → 表格数据源（组头行永远在，文件行看展开与否）。 */
 export function buildUnitRows(
@@ -54,13 +74,22 @@ export function buildUnitRows(
     if (unit.kind === "group") {
       rows.push({ key: unit.key, kind: "group", unit });
       if (!expanded.has(unit.key)) continue;
-      for (const file of unit.files) {
-        rows.push({ key: `${unit.key}:${file.id}`, kind: "file", unit, file });
-      }
+      unit.files.forEach((file, index) => {
+        rows.push({
+          key: `${unit.key}:${file.id}`,
+          kind: "file",
+          unit,
+          file,
+          child: true,
+          isLast: index === unit.files.length - 1,
+        });
+      });
       continue;
     }
     const file = unit.files[0];
-    if (file) rows.push({ key: unit.key, kind: "file", unit, file });
+    if (file) {
+      rows.push({ key: unit.key, kind: "file", unit, file, child: false, isLast: true });
+    }
   }
   return rows;
 }

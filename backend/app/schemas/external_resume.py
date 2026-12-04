@@ -85,6 +85,11 @@ class ExternalResumeUnitOut(BaseModel):
       区分"这个岗位一共几份"与"这次搜到几份"；
     - `files` 是当前筛选命中、且属于这一条的文件（组：该岗位命中的全部文件，
       独立文件：它自己）；组内按最近更新倒序、时间相同按 id 倒序。
+    - `favorite_count` / `earliest_created_at` 是**全量口径**的聚合（2026-12-04 002/003/006）：
+      组头收藏列要画「三态星」、上传时间列要给组内**最早**的那一个时间。两者都不能跟着
+      `keyword` 走，也不能从 `files` 里数——`files` 只是本次命中的那几份。
+      独立文件取自身（`favorite_count` = 0/1、`earliest_created_at` = 它自己的上传时间）。
+      两个字段都带默认值：老响应 / 老夹具没有它们时前端按「0 / 无」渲染，不会整片报错。
     """
 
     key: str
@@ -96,6 +101,10 @@ class ExternalResumeUnitOut(BaseModel):
     #: 组头摘要：最近更新的那一份（独立文件就是它自己）。
     latest_name: str = ""
     latest_updated_at: datetime | None = None
+    #: 组内已收藏份数（0 … `total_count`）；独立文件取自身。
+    favorite_count: int = 0
+    #: 组内最早上传时间（`min(created_at)`）；独立文件取自身。
+    earliest_created_at: datetime | None = None
     files: list[ExternalResumeBrief] = Field(default_factory=list)
 
 

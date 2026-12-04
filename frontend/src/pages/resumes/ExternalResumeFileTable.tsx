@@ -4,10 +4,14 @@
  *
  * 一行可能是两种东西：
  *
- * - **组头行**（`kind: "group"`）：一个岗位一行，只做汇总与展开——岗位名（Ctrl＋单击去
- *   岗位详情）、「N 份简历」、最近更新的文件与时间；收藏 / 选择 / 操作都**不在**组头上，
- *   它们属于具体的文件（批量操作只作用于明确选中的文件）；
- * - **文件行**（`kind: "file"`）：类型徽标 + 文件名 + 状态副行，岗位与时间各自成列。
+ * - **组头行**（`kind: "group"`）：一个岗位一行，只做汇总与展开。它**不跨列**——每一列
+ *   只放自己的内容（2026-12-04 002 修订）：收藏列是只读聚合星标、文件列是「N 份简历」、
+ *   目标岗位列是展开三角 + 岗位名、上传时间是组内**最早**上传、最近更新是组内最新的那一个、
+ *   操作列是「展开 / 收起」。收藏、选择、删除、详情都**不在**组头上，它们属于具体的文件
+ *   （批量操作只作用于明确选中的文件）；
+ * - **文件行**（`kind: "file"`）：类型徽标 + 文件名 + 状态副行，时间各自成列。文件行再分两种：
+ *   展开组里的**子项**（`child: true`：文件列跨两列、文字缩进 28px、左侧画竖向引导线）
+ *   与**独立文件**（不挂在任何组下，原样一行，岗位列照常显示）。
  *
  * ## 展开状态：初次进入与重新进入都折叠，搜索是例外
  *
@@ -20,25 +24,32 @@
  *
  * 排序**下推服务端**（`sort`/`order`，状态在 URL 里）。服务端按"组内最近更新的那一份"给出
  * 组头摘要，所以文件名列排的是**组头摘要文件名**、时间列排的是组内最新的那个时间——
- * 与组头上看到的一致（详见 `backend/app/services/external_resume_queries.py`
- * 的 `list_external_resume_units`）。
+ * 与组头上看到的一致（见 `backend/app/services/external_resume_queries.py`）。
  *
  * ## 分页：顶层条目
  *
  * 分页器按「组 + 独立文件」的**顶层条目**翻页（`paging.total`），文案里的「共 N 份」是命中
  * **文件**数（`paging.fileTotal`）。两个数字刻意分开：混用会让用户对着 3 个组头看到「共 3 份」。
  *
+ * ## 行高与分界
+ *
+ * 组行 14px 纵向内边距、白底 + 上分隔线（靠结构分区，不靠底色）；组内相邻行用更浅的
+ * 分隔线，组与下一个顶层条目回到常规分隔线。**不改整表的 `size`**：`large` 会连独立文件行一起撑高。
+ *
  * 组件只负责呈现与事件转发：选择态、删除确认、取数、URL 都在 `ExternalResumePanel`。
  */
-import { Checkbox, Pagination, Table } from "antd";
+import { Button, Checkbox, Pagination, Table } from "antd";
 import type { TableColumnsType } from "antd";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HTMLAttributes } from "react";
 import type { ExternalResumeItem, ExternalResumeUnit } from "../../api/externalResumes";
-import { RowActions, RowContextMenu } from "../../components/common/RowActions";
-import type { RowActionItem, RowMenuItem } from "../../components/common/RowActions";
+import { RowActions } from "../../components/common/RowActions";
+import type { RowActionItem } from "../../components/common/RowActions";
+import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
 import { ExternalResumeFileCell } from "../../features/external-resume/ExternalResumeFileCell";
 import { ExternalResumeGroupCell } from "../../features/external-resume/ExternalResumeGroupCell";
+import { ExternalResumeGroupFileCell } from "../../features/external-resume/ExternalResumeGroupFileCell";
+import ContextMenuRow from "../../features/external-resume/ExternalResumeUnitRow";
 import { buildUnitRows, groupUnitKeys } from "../../features/external-resume/externalResumeUnits";
 import type { ExternalUnitRow } from "../../features/external-resume/externalResumeUnits";
 import { PAGE_SIZE_OPTIONS } from "../../features/external-resume/useExternalResumes";
@@ -59,13 +70,21 @@ import type { ExternalSortState } from "./externalResumeSort";
 import { buildPrimaryActions, buildRowMenu, jobCell } from "./externalResumeRowActions";
 import { defaultDetailTab } from "./useExternalResumeDetail";
 import { FAVORITE_COLUMN_WIDTH } from "./resumeFavoriteColumn";
-import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
+import GroupFavoriteBadge from "./GroupFavoriteBadge";
 import "./externalResumeFiles.css";
 
 // 既有调用方（面板 / 单测）一直从这里取排序契约，转手导出保持不变。
 export { DEFAULT_EXTERNAL_SORT_STATE, parseExternalSort } from "./externalResumeSort";
 export type { ExternalSortState } from "./externalResumeSort";
 
+/** 六列宽度（2026-12-04 006）：48 + 260 + 232 + 128 + 128 + 180 = 976。 */
+const FILE_COL_WIDTH = 260;
+const JOB_COL_WIDTH = 232;
+const TIME_COL_WIDTH = 128;
+const ACTIONS_COL_WIDTH = 180;
+/** 宽档内容区宽度 = 六列之和；`scroll.x` 用它，antd 因此走 `table-layout: fixed`。 */
+const TABLE_WIDTH =
+  FAVORITE_COLUMN_WIDTH + FILE_COL_WIDTH + JOB_COL_WIDTH + TIME_COL_WIDTH * 2 + ACTIONS_COL_WIDTH;
 /**
  * 分页状态与回调（服务端、顶层条目分页）。
  *
@@ -114,37 +133,6 @@ interface Props {
   onOpenJobLink: (item: ExternalResumeItem) => void;
 }
 
-interface RowProps extends HTMLAttributes<HTMLTableRowElement> {
-  record?: ExternalUnitRow;
-  selecting: boolean;
-  batchActions: RowActionItem[];
-  rowMenu: (item: ExternalResumeItem) => RowMenuItem[];
-}
-
-/**
- * 带右键菜单的表格行。
- *
- * props 全是稳定引用（antd 的 `<tr>` 属性 + record + 两个稳定回调），memo 化的目的
- * 是让面板里"勾选/取消勾选"这类状态变化不重渲染整表的每一行。组头行不给右键菜单：
- * 组头只做汇总与展开，对组右键删除是"一次删 N 份"的隐形批量。
- */
-const ContextMenuRow = memo(function ContextMenuRow({
-  record,
-  selecting,
-  batchActions,
-  rowMenu,
-  ...rest
-}: RowProps) {
-  if (!record || record.kind === "group") return <tr {...rest} />;
-  const file = record.file;
-  // 选择模式：只给批量动作（对所选这批做什么）；否则给单条动作全集。
-  return (
-    <RowContextMenu items={selecting ? batchActions : rowMenu(file)}>
-      <tr {...rest} />
-    </RowContextMenu>
-  );
-});
-
 export default function ExternalResumeFileTable({
   units,
   loading,
@@ -169,9 +157,9 @@ export default function ExternalResumeFileTable({
 
   // 窄档（#34）：「最近更新」列收掉，避免表格在窄视口被压成竖条；宽屏照旧并列两列时间。
   const narrow = useMediaQuery(mqMax("narrow"));
-  // 数值 x 让 antd 走 `table-layout: fixed`：六列宽度按上面的常量精确分配，文件名的
-  // min-content 不会把「操作」列顶出可视区；窄档少一列，横向滚动宽度同步减 160。
-  const tableWidth = narrow ? 816 : 976;
+  // 数值 x 让 antd 走 `table-layout: fixed`：列宽按上面的常量精确分配，文件名的
+  // min-content 不会把「操作」列顶出可视区（窄档少一列，滚动宽度同步减该列宽）。
+  const tableWidth = narrow ? TABLE_WIDTH - TIME_COL_WIDTH : TABLE_WIDTH;
 
   /** 展开的组 key。**不落 localStorage**：重新进入页面必须回到全折叠（手册 #2）。 */
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
@@ -245,20 +233,36 @@ export default function ExternalResumeFileTable({
     [],
   );
 
-  /** 组头行：文件名格跨到岗位列放摘要；时间列给"组内最近更新"的那一个值。 */
-  const groupSummary = (unit: ExternalResumeUnit) => (
-    <ExternalResumeGroupCell
-      unit={unit}
-      expanded={expandedKeys.includes(unit.key)}
-      narrow={narrow}
-      onToggle={() => toggleUnit(unit.key)}
-      onOpenJob={openJob}
-    />
-  );
+  /** 组头「展开 / 收起」按钮：行点击也能切换，这里拦下冒泡免得净效果为零。 */
+  const toggleButton = (unit: ExternalResumeUnit) => {
+    const expanded = expandedKeys.includes(unit.key);
+    return (
+      <Button
+        type="link"
+        className="external-resume-group-action"
+        aria-expanded={expanded}
+        // 无障碍名用完整句子（"展开这个岗位的简历"），看得见的文字只写「展开 / 收起」。
+        aria-label={t(
+          expanded ? "resumesPage.external.group.collapse" : "resumesPage.external.group.expand",
+        )}
+        onClick={(event) => {
+          event.stopPropagation();
+          toggleUnit(unit.key);
+        }}
+      >
+        {t(
+          expanded
+            ? "resumesPage.external.group.collapseLabel"
+            : "resumesPage.external.group.expandLabel",
+        )}
+      </Button>
+    );
+  };
 
   const columns: TableColumnsType<ExternalUnitRow> = [
     {
       // 收藏列（#17）：与简历中心同一列宽、同一零内边距，星标落在同一条竖线的前面。
+      // 组头这一格是**只读聚合星标**（三态，`role="img"`，不进 Tab 序）。
       title: t("resumes.list.column.favorite"),
       key: "favorite",
       width: FAVORITE_COLUMN_WIDTH,
@@ -266,7 +270,13 @@ export default function ExternalResumeFileTable({
       className: "rf-favorite-cell",
       onHeaderCell: () => ({ className: "rf-favorite-cell" }),
       render: (_, row) =>
-        row.kind === "group" ? null : (
+        row.kind === "group" ? (
+          <GroupFavoriteBadge
+            count={row.unit.favorite_count ?? 0}
+            total={row.unit.total_count}
+            namespace="external"
+          />
+        ) : (
           <ResumeFavoriteButton
             favorite={Boolean(row.file.favorite)}
             loading={pendingFavoriteIds.has(row.file.id) || undefined}
@@ -278,53 +288,63 @@ export default function ExternalResumeFileTable({
     {
       title: t("resumesPage.external.column.file"),
       key: "file",
-      // #17 六列合计必须回到容器宽度：收藏 48 + 文件 240 + 岗位 168 + 两列时间 160×2
-      // + 操作 200 = 976，恰好是 1280 档内容区宽度。组头行在这一格跨到岗位列。
-      width: 240,
-      ellipsis: true,
+      width: FILE_COL_WIDTH,
+      // 不再 `ellipsis`：006 要求长文件名整段换行，省略号会把它压回一行。
       sorter: true,
       sortOrder: sortOrderFor("file", sortState),
       sortDirections: sortDirectionsFor("file"),
-      onCell: (row) => (row.kind === "group" ? { colSpan: 2 } : {}),
+      // 组内文件行吃掉「目标岗位」列（不重复岗位信息）；组头与独立文件各占各的列。
+      onCell: (row) => (row.kind === "file" && row.child ? { colSpan: 2 } : {}),
       render: (_, row) =>
         row.kind === "group" ? (
-          groupSummary(row.unit)
+          <ExternalResumeGroupFileCell unit={row.unit} />
         ) : (
-          <ExternalResumeFileCell item={row.file} onOpen={openByContent} />
+          <ExternalResumeFileCell item={row.file} onOpen={openByContent} nested={row.child} />
         ),
     },
     {
       title: t("resumesPage.external.column.job"),
       key: "job",
-      // #17 新增 48px 收藏列后，岗位列 200→168、两列时间 168→160，文件列固定 240、
-      // 操作列 220→200，六列合计 976px，1280 档仍能看见「操作」。
-      width: 168,
-      ellipsis: true,
+      width: JOB_COL_WIDTH,
       sorter: true,
       sortOrder: sortOrderFor("job", sortState),
       sortDirections: sortDirectionsFor("job"),
-      // 组头已经在这一行里写了岗位名（跨列），这一格不再重复一遍。
-      onCell: (row) => (row.kind === "group" ? { colSpan: 0 } : {}),
-      render: (_, row) => (row.kind === "group" ? null : jobCell(row.file, openJob)),
+      // 组内文件行已经在上一格跨了两列，这一格让位（colSpan: 0）。
+      onCell: (row) => (row.kind === "file" && row.child ? { colSpan: 0 } : {}),
+      render: (_, row) =>
+        row.kind === "group" ? (
+          <ExternalResumeGroupCell
+            unit={row.unit}
+            expanded={expandedKeys.includes(row.unit.key)}
+            onOpenJob={openJob}
+          />
+        ) : row.child ? null : (
+          jobCell(row.file, openJob)
+        ),
     },
     {
       title: t("resumesPage.external.column.created"),
       key: "created",
-      width: 160,
+      width: TIME_COL_WIDTH,
       align: "right",
       sorter: true,
       sortOrder: sortOrderFor("created", sortState),
       sortDirections: sortDirectionsFor("created"),
       // 右对齐 + 等宽数字：时间列纵向能对齐到秒，扫一眼就能比较先后。
       className: "external-resume-time",
-      render: (_, row) => (row.kind === "group" ? "—" : formatDateTime(row.file.created_at)),
+      // 组头给**组内最早上传**（002 新增的 `earliest_created_at`），不是最新的那一个：
+      // 「最近更新」列已经是最新值，两列同值的话这一列就没有存在意义了。
+      render: (_, row) =>
+        row.kind === "group"
+          ? formatDateTime(row.unit.earliest_created_at ?? undefined)
+          : formatDateTime(row.file.created_at),
     },
     {
       // 「最近更新」（T28）：与「上传时间」并列存在——改过名 / 改过正文 / 恢复过版本的
       // 行靠它排，收藏**不会**把它换掉（否则点一下星星这行就跳到最前面，R2）。
       title: t("resumesPage.external.column.updated"),
       key: "updated",
-      width: 160,
+      width: TIME_COL_WIDTH,
       align: "right",
       sorter: true,
       sortOrder: sortOrderFor("updated", sortState),
@@ -339,10 +359,13 @@ export default function ExternalResumeFileTable({
     {
       title: t("resumesPage.external.column.actions"),
       key: "actions",
-      width: 200,
+      width: ACTIONS_COL_WIDTH,
       align: "right",
+      // 组头只有「展开 / 收起」这一颗文字按钮（不带份数）；文件行给主操作 + 「⋯」。
       render: (_, row) =>
-        row.kind === "group" ? null : (
+        row.kind === "group" ? (
+          toggleButton(row.unit)
+        ) : (
           // 「⋯」= 菜单里除已平铺的主操作之外的部分；选择模式下整列禁用，
           // 避免"勾着这一批、又点了单条动作"的语义冲突。
           <RowActions
@@ -391,6 +414,13 @@ export default function ExternalResumeFileTable({
   // 窄档隐藏「最近更新」列（#34）：列宽让给文件名与岗位，时间仍可在宽屏排到。
   const visibleColumns = narrow ? columns.filter((column) => column.key !== "updated") : columns;
 
+  /** 行样式：组头是分区标题；组内子项用更浅的分隔线，最后一行之后回到常规分隔线。 */
+  const rowClassName = (row: ExternalUnitRow): string => {
+    if (row.kind === "group") return "external-resume-group-row";
+    if (!row.child) return "";
+    return row.isLast ? "external-resume-child-row is-last" : "external-resume-child-row";
+  };
+
   return (
     <div className="external-resume-files-wrapper">
       <Table<ExternalUnitRow>
@@ -403,8 +433,9 @@ export default function ExternalResumeFileTable({
         dataSource={rows}
         loading={loading}
         pagination={false}
-        rowClassName={(row) => (row.kind === "group" ? "external-resume-group-row" : "")}
-        // 组头整行可点（普通点击 = 展开 / 收起）；组合点击由岗位名自己拦下（#5）。
+        rowClassName={rowClassName}
+        // 组头整行可点（普通点击 = 展开 / 收起）；组合点击由岗位名自己拦下（#5），
+        // 操作列的按钮自己 `stopPropagation()`（否则点一下等于点两下、净效果为零）。
         onRow={(row) => (row.kind === "group" ? { onClick: () => toggleUnit(row.key) } : {})}
         // 排序状态由面板（URL）持有；这里只报告"点了哪一列、什么方向"。
         // 第三次点击（`order` 为空）回到默认排序——服务端默认值就是 `created_at desc`。

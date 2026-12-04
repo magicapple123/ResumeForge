@@ -5,7 +5,7 @@
  * 从 `ExternalResumeFileTable.tsx` 抽出：表格主文件只保留 `<Table>` 装配与列定义，
  * 单条动作全集（行尾「⋯」与整行右键共用一份）在这里按记录 + 回调拼出来。
  */
-import { Tag, Tooltip } from "antd";
+import { Tooltip } from "antd";
 import type { ExternalResumeItem } from "../../api/externalResumes";
 import type { RowActionItem, RowMenuItem } from "../../components/common/RowActions";
 import { CtrlClickJobLink } from "../../components/common/CtrlClickJobLink";
@@ -113,10 +113,24 @@ export function buildPrimaryActions(
 }
 
 /**
- * 岗位列渲染（#39b / #4 / #5）：空 id →「—」；标题空 → 纯文本 `#id` + 说明；
- * 正常 → Tag 套 Ctrl＋单击入口（普通点击留在列表，组合点击才去岗位详情）。
+ * 岗位列渲染（#39b / #4 / #5；2026-12-04 006 改版）——**组头与文件行共用这一个入口**。
+ *
+ * - 没有岗位 id：低调的「—」；
+ * - 有 id 但标题为空（岗位被删）：纯文本 `#id` + 说明，不给死链；
+ * - 正常：Ctrl＋单击进入岗位详情。**没有蓝色 Tag**（006）：岗位名是深色纯文本、可换行，
+ *   组头 600、数据行 400，样式在 `externalResumeFiles.css` 的
+ *   `.external-resume-group-title` / `.external-resume-job-name` 上，不在这里写死。
+ *   蓝色只留给文件名——两者一眼可分，且一列里挤两个蓝色元素会互相稀释"哪个能点"。
+ *
+ * 入参从 `ExternalResumeItem` 放宽成 `{job_id, job_title}`：组头拿的是
+ * `ExternalResumeUnit`（没有单份文件的字段），共用同一入口才不会出现"组头一套、行里另一套"。
  */
-export function jobCell(item: ExternalResumeItem, onOpenJob: (jobId: number) => void) {
+export interface JobCellSource {
+  job_id: number | null;
+  job_title: string;
+}
+
+export function jobCell(item: JobCellSource, onOpenJob: (jobId: number) => void, isGroup = false) {
   if (!item.job_id) return <span className="external-resume-empty">—</span>;
   if (!item.job_title) {
     return (
@@ -126,10 +140,12 @@ export function jobCell(item: ExternalResumeItem, onOpenJob: (jobId: number) => 
     );
   }
   return (
-    <CtrlClickJobLink jobId={item.job_id} onOpen={onOpenJob}>
-      <Tag color="blue" className="external-resume-job">
-        {item.job_title}
-      </Tag>
+    <CtrlClickJobLink
+      jobId={item.job_id}
+      onOpen={onOpenJob}
+      className={isGroup ? "external-resume-group-title" : "external-resume-job-name"}
+    >
+      {item.job_title}
     </CtrlClickJobLink>
   );
 }

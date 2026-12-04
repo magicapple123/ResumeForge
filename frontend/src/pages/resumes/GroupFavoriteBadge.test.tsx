@@ -57,3 +57,37 @@ describe("GroupFavoriteBadge 收藏聚合指示器（L-04）", () => {
     );
   });
 });
+
+describe("GroupFavoriteBadge · 外部简历组头的文案（2026-12-04 002）", () => {
+  it("namespace=external 时三态都用外部简历自己的句子（none 带总份数）", () => {
+    const none = render(<GroupFavoriteBadge count={0} total={4} namespace="external" />);
+    expect(badgeOf(none.container)).toHaveAttribute(
+      "aria-label",
+      t("resumesPage.external.group.favoriteBadge.none", { total: 4 }),
+    );
+    none.unmount();
+
+    const partial = render(<GroupFavoriteBadge count={1} total={4} namespace="external" />);
+    expect(badgeOf(partial.container)).toHaveAttribute(
+      "aria-label",
+      t("resumesPage.external.group.favoriteBadge.partial", { count: 1, total: 4 }),
+    );
+    expect(partial.container.querySelector(".rf-group-favorite-badge--partial")).not.toBeNull();
+    partial.unmount();
+
+    const all = render(<GroupFavoriteBadge count={4} total={4} namespace="external" />);
+    expect(badgeOf(all.container)).toHaveAttribute(
+      "aria-label",
+      t("resumesPage.external.group.favoriteBadge.all", { count: 4, total: 4 }),
+    );
+  });
+
+  it("仍然是 role=img 的静态节点：不是按钮、不进 Tab 序（外部简历也一样）", () => {
+    const { container } = render(<GroupFavoriteBadge count={2} total={4} namespace="external" />);
+    const badge = badgeOf(container);
+
+    expect(badge.getAttribute("role")).toBe("img");
+    expect(badge.getAttribute("tabindex")).toBeNull();
+    expect(container.querySelector("button")).toBeNull();
+  });
+});

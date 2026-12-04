@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 外部简历的**组头行**（2026-12-04 #2）：一个岗位一行，默认折叠。
+ * 外部简历的**组头行**（2026-12-04 #2 组头重做 / 子项层级 / 换行 = 002 + 003 + 006）。
  *
  * 从 `ExternalResumeFileTable.test.tsx` 另开一个文件（那个守平铺时代的三件事），
- * 这里只钉组头独有的四条：
+ * 这里只钉组头与新层级独有的东西：
  *
- * 1. 初次进入全部折叠：组头在、文件行**不在 DOM**（不是渲染了再隐藏）；
- * 2. 搜索时命中的组自动展开，且用「N 份匹配 / 共 M 份」区分"搜到几份"与"一共几份"；
- * 3. 组头普通点击展开／收起；岗位名的 Ctrl＋单击去岗位详情**且不展开**（#5）；
- * 4. 多选态里组头**没有勾选框**（选择属于具体的文件）。
+ * 1. **组头不跨列**：六列各放各的内容，没有一个 `—`；
+ * 2. 收藏列是只读**聚合星标**（三态，`role="img"`），文件列是「N 份简历」并把最新文件名
+ *    挂在 `title` 上，上传时间给组内**最早**、最近更新给组内最新；
+ * 3. 操作列是「展开 / 收起」文字按钮（不带份数），点到它只切换一次；
+ * 4. 展开后子项缩进 + 竖线（类名挂在文件格内部的包裹层）、组内最后一行带 `is-last`；
+ * 5. 子项**不重复岗位信息**（文件列跨两列，岗位格让位）；
+ * 6. 多选态：组头仍没有勾选框，子项的缩进类名不因多挂一列而错位。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -17,6 +20,7 @@ import type { ExternalResumeItem, ExternalResumeUnit } from "../../api/externalR
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import { t } from "../../i18n";
 import { fileUnit } from "../../features/external-resume/externalResumeUnits";
+import { formatDateTime } from "../../utils/format";
 import ExternalResumeFileTable, { DEFAULT_EXTERNAL_SORT_STATE } from "./ExternalResumeFileTable";
 
 function item(id: number, overrides: Partial<ExternalResumeItem> = {}): ExternalResumeItem {
@@ -29,6 +33,7 @@ function item(id: number, overrides: Partial<ExternalResumeItem> = {}): External
     has_text: true,
     job_id: 7,
     job_title: "Backend Engineer",
+    favorite: false,
     created_at: "2026-11-10T10:00:00",
     updated_at: "2026-11-10T10:00:00",
     warnings: [],
@@ -47,6 +52,8 @@ function groupUnit(overrides: Partial<ExternalResumeUnit> = {}): ExternalResumeU
     matched_count: 3,
     latest_name: "resume-2.pdf",
     latest_updated_at: "2026-12-03T10:00:00",
+    favorite_count: 1,
+    earliest_created_at: "2026-11-01T09:00:00",
     files,
     ...overrides,
   };
@@ -113,98 +120,113 @@ function renderTable({
   );
 }
 
+/** 组头行：岗位名所在的那一行。 */
+const groupRow = () => screen.getByText("Backend Engineer").closest("tr") as HTMLElement;
+/** 操作列的展开按钮：无障碍名是完整句子（可见文字只有「展开」）。 */
 const expandButton = () =>
   screen.getByRole("button", { name: t("resumesPage.external.group.expand") });
+const collapseButton = () =>
+  screen.getByRole("button", { name: t("resumesPage.external.group.collapse") });
 
 afterEach(cleanup);
 
-describe("ExternalResumeFileTable · 组头默认折叠（#2）", () => {
-  it("初次进入只出组头：岗位名 + 份数 + 最近更新摘要，文件行不在 DOM", () => {
-    renderTable();
+describe("ExternalResumeFileTable · 组头六列各有其值（002）", () => {
+  it("收藏聚合星标 + 份数 + 岗位名 + 上传时间 + 最近更新 + 展开按钮，没有一个空列", () => {
+    const { container } = renderTable();
 
-    expect(screen.getByText("Backend Engineer")).toBeInTheDocument();
-    expect(
-      screen.getByText(t("resumesPage.external.group.count", { count: 3 })),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(t("resumesPage.external.group.latest", { name: "resume-2.pdf" })),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("resume-1.pdf")).toBeNull();
-    expect(screen.queryByText("resume-3.pdf")).toBeNull();
+    // 收藏列：只读聚合星标（三态），aria-label 用外部简历自己的句子。
+    const badge = container.querySelector(".rf-group-favorite-badge") as HTMLElement;
+    expect(badge).not.toBeNull();
+    expect(badge.getAttribute("role")).toBe("img");
+    expect(badge.getAttribute("aria-label")).toBe(
+      t("resumesPage.external.group.favoriteBadge.partial", { count: 1, total: 3 }),
+    );
+
+    // 文件列：份数（次要文字），title 挂组头摘要文件名（= 按文件名排序时的排序键）。
+    const count = container.querySelector(".external-resume-group-count") as HTMLElement;
+    expect(count.textContent).toBe(t("resumesPage.external.group.count", { count: 3 }));
+    expect(count.getAttribute("title")).toBe("resume-2.pdf");
+
+    // 目标岗位列：岗位名 + 装饰三角（aria-hidden，不进无障碍树）。
+    expect(screen.getByRole("button", { name: "Backend Engineer" })).toBeInTheDocument();
+    expect(container.querySelector(".external-resume-group-caret")).not.toBeNull();
+
+    // 两列时间：上传时间 = 组内**最早**，最近更新 = 组内最新，不能同值。
+    expect(screen.getByText(formatDateTime("2026-11-01T09:00:00"))).toBeInTheDocument();
+    expect(screen.getByText(formatDateTime("2026-12-03T10:00:00"))).toBeInTheDocument();
+
+    // 操作列：「展开」（文字按钮，不带份数）。
+    expect(expandButton().textContent).toBe(t("resumesPage.external.group.expandLabel"));
+    // 组头行里没有任何「—」占位。
+    expect(within(groupRow()).queryByText("—")).toBeNull();
   });
 
-  it("组头的展开按钮把文件行放出来，再点一次收起", () => {
+  it("组头不再跨列：六格各自一格，没有任何 colSpan > 1", () => {
     renderTable();
+
+    const cells = [...groupRow().querySelectorAll<HTMLTableCellElement>("td")];
+    expect(cells).toHaveLength(6);
+    expect(cells.every((cell) => cell.colSpan === 1)).toBe(true);
+  });
+
+  it("三态星标：0 份收藏是空心星，全部收藏是实心星全色", () => {
+    const none = renderTable({ units: [groupUnit({ favorite_count: 0 })] });
+    expect(
+      none.container.querySelector(".rf-group-favorite-badge")?.getAttribute("aria-label"),
+    ).toBe(t("resumesPage.external.group.favoriteBadge.none", { total: 3 }));
+    expect(none.container.querySelector(".rf-group-favorite-badge--none")).not.toBeNull();
+    none.unmount();
+
+    const all = renderTable({ units: [groupUnit({ favorite_count: 3 })] });
+    expect(
+      all.container.querySelector(".rf-group-favorite-badge")?.getAttribute("aria-label"),
+    ).toBe(t("resumesPage.external.group.favoriteBadge.all", { count: 3, total: 3 }));
+    expect(all.container.querySelector(".rf-group-favorite-badge--partial")).toBeNull();
+  });
+
+  it("老响应没有 favorite_count / earliest_created_at：退化成 0 与空时间，不炸整表", () => {
+    const legacy = groupUnit();
+    delete (legacy as { favorite_count?: number }).favorite_count;
+    delete (legacy as { earliest_created_at?: string | null }).earliest_created_at;
+    const { container } = renderTable({ units: [legacy] });
+
+    expect(container.querySelector(".rf-group-favorite-badge")?.getAttribute("aria-label")).toBe(
+      t("resumesPage.external.group.favoriteBadge.none", { total: 3 }),
+    );
+    // 时间缺失时沿用既有的占位写法（`-`），不是崩溃或 `Invalid Date`。
+    expect(within(groupRow()).queryByText(/Invalid/)).toBeNull();
+  });
+});
+
+describe("ExternalResumeFileTable · 展开 / 收起（002）", () => {
+  it("点击操作列按钮：文件行出现、文案变「收起」，再点一次收起", () => {
+    renderTable();
+    expect(screen.queryByText("resume-1.pdf")).toBeNull();
 
     fireEvent.click(expandButton());
     expect(screen.getByText("resume-1.pdf")).toBeInTheDocument();
-    expect(screen.getByText("resume-3.pdf")).toBeInTheDocument();
+    expect(collapseButton().textContent).toBe(t("resumesPage.external.group.collapseLabel"));
 
-    fireEvent.click(screen.getByRole("button", { name: t("resumesPage.external.group.collapse") }));
+    fireEvent.click(collapseButton());
     expect(screen.queryByText("resume-1.pdf")).toBeNull();
   });
 
-  it("单份与未关联的文件不套组头：直接是一行文件", () => {
-    renderTable({ units: [fileUnit(item(9, { job_id: null, job_title: "", name: "loose.txt" }))] });
+  it("点按钮只切换一次（stopPropagation）：不会先展开又被行点击收回", () => {
+    renderTable();
 
-    expect(screen.getByText("loose.txt")).toBeInTheDocument();
-    expect(screen.queryByText(t("resumesPage.external.group.count", { count: 1 }))).toBeNull();
-  });
-});
+    fireEvent.click(expandButton());
 
-describe("ExternalResumeFileTable · 搜索时自动展开命中组（#2）", () => {
-  it("命中一份也保留组头，用「N 份匹配 / 共 M 份」区分总数", () => {
-    const files = [item(1, { name: "matched.pdf" })];
-    renderTable({
-      units: [groupUnit({ files, matched_count: 1 })],
-      searchActive: true,
-    });
-
-    expect(screen.getByText("matched.pdf")).toBeInTheDocument();
-    expect(
-      screen.getByText(t("resumesPage.external.group.matched", { matched: 1, total: 3 })),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(t("resumesPage.external.group.count", { count: 3 }))).toBeNull();
-  });
-
-  it("清空关键词（searchActive 变回 false）恢复全折叠", () => {
-    const view = renderTable({ searchActive: true });
+    expect(expandButton).not.toBeNull();
     expect(screen.getByText("resume-1.pdf")).toBeInTheDocument();
-
-    view.rerender(
-      <AntdApp>
-        <ExternalResumeFileTable
-          units={[groupUnit()]}
-          searchActive={false}
-          loading={false}
-          batch={batchStub()}
-          batchActions={[]}
-          navigate={noop}
-          sortState={DEFAULT_EXTERNAL_SORT_STATE}
-          onSortChange={noop}
-          paging={{ page: 1, pageSize: 20, total: 1, fileTotal: 3, onChange: noop }}
-          onOpenText={noop}
-          onOpenOriginal={noop}
-          onOpenCheck={noop}
-          onUseForInterview={noop}
-          onDelete={noop}
-          onToggleFavorite={noop}
-          pendingFavoriteIds={new Set()}
-          onRename={noop}
-          onOpenJobLink={noop}
-        />
-      </AntdApp>,
-    );
-    expect(screen.queryByText("resume-1.pdf")).toBeNull();
+    expect(collapseButton().getAttribute("aria-expanded")).toBe("true");
   });
-});
 
-describe("ExternalResumeFileTable · 组头点击语义（#5）", () => {
-  it("普通点击组头行展开，不跳岗位", () => {
+  it("普通点击组头行也展开，且不跳岗位", () => {
     const navigate = vi.fn();
     renderTable({ navigate });
 
     fireEvent.click(screen.getByText("Backend Engineer"));
+
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByText("resume-1.pdf")).toBeInTheDocument();
   });
@@ -216,29 +238,102 @@ describe("ExternalResumeFileTable · 组头点击语义（#5）", () => {
     fireEvent.click(screen.getByText("Backend Engineer"), { ctrlKey: true });
 
     expect(navigate).toHaveBeenCalledWith("/jobs?job_id=7");
-    // 组合点击被岗位名自己拦下：组头仍是折叠态，文件没被"顺手打开"。
     expect(screen.queryByText("resume-1.pdf")).toBeNull();
-  });
-
-  it("岗位名给出组合键提示，且是可聚焦的按钮", () => {
-    renderTable();
-
-    const link = screen.getByRole("button", { name: "Backend Engineer" });
-    expect(link.tagName).toBe("BUTTON");
-    expect(link).not.toBeDisabled();
   });
 });
 
-describe("ExternalResumeFileTable · 多选态（#2 选择属于文件）", () => {
-  it("组头行没有勾选框：只有表头全选 + 展开后的每一份文件", () => {
-    renderTable({ batch: batchStub(true) });
+describe("ExternalResumeFileTable · 子项层级（003）", () => {
+  it("展开后子项挂在文件格内部的包裹层上：is-child + 最后一行 is-last", () => {
+    const { container } = renderTable();
+    fireEvent.click(expandButton());
 
-    const groupRow = screen.getByText("Backend Engineer").closest("tr");
-    expect(groupRow).not.toBeNull();
-    expect(within(groupRow as HTMLElement).queryAllByRole("checkbox")).toHaveLength(0);
+    // 缩进与竖线都在这三个 `.external-resume-file.is-child` 上（不是 td:nth-child）。
+    expect(container.querySelectorAll(".external-resume-file.is-child")).toHaveLength(3);
+    // 组内最后一行由 buildUnitRows 给出 isLast，与 rows 的数量无关。
+    expect(container.querySelectorAll(".external-resume-child-row")).toHaveLength(3);
+    expect(container.querySelectorAll(".external-resume-child-row.is-last")).toHaveLength(1);
+  });
+
+  it("组内文件行只有五格：文件列跨两列，岗位格让位（不重复岗位信息）", () => {
+    renderTable();
+    fireEvent.click(expandButton());
+
+    const childRow = screen.getByText("resume-1.pdf").closest("tr") as HTMLElement;
+    const cells = [...childRow.querySelectorAll<HTMLTableCellElement>("td")];
+    // 收藏 / 文件(colSpan 2) / 上传时间 / 最近更新 / 操作 —— 岗位格 colSpan 0 不产生节点。
+    expect(cells).toHaveLength(5);
+    expect(cells[1].colSpan).toBe(2);
+    // 子项里只有一份岗位名（组头那一个），文件行不再重复。
+    expect(within(childRow).queryByText("Backend Engineer")).toBeNull();
+  });
+
+  it("独立文件行保持原样：不缩进，岗位列照常显示", () => {
+    const { container } = renderTable({
+      units: [fileUnit(item(9, { job_id: 5, job_title: "Data Engineer", name: "loose.txt" }))],
+    });
+
+    expect(container.querySelector(".external-resume-file.is-child")).toBeNull();
+    expect(container.querySelector(".external-resume-child-row")).toBeNull();
+    expect(screen.getByRole("button", { name: "Data Engineer" })).toBeInTheDocument();
+  });
+
+  it("多选态不错位：组头没有勾选框，子项仍是 is-child，勾选列只加在最前面", () => {
+    const { container } = renderTable({ batch: batchStub(true) });
+
+    expect(within(groupRow()).queryAllByRole("checkbox")).toHaveLength(0);
 
     fireEvent.click(expandButton());
     // 表头全选 + 三份文件各一个；组头没有。
     expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+    expect(container.querySelectorAll(".external-resume-file.is-child")).toHaveLength(3);
+
+    const childRow = screen.getByText("resume-1.pdf").closest("tr") as HTMLElement;
+    const cells = [...childRow.querySelectorAll<HTMLTableCellElement>("td")];
+    // 勾选 + 收藏 + 文件(colSpan 2) + 两列时间 + 操作 = 六格，缩进类名不受影响。
+    expect(cells).toHaveLength(6);
+    expect(cells[2].colSpan).toBe(2);
+  });
+});
+
+describe("ExternalResumeFileTable · 换行与名称区分（006）", () => {
+  it("长文件名不截断：控件保留完整文本并挂 title，长文本能落到多行", () => {
+    const longName = "黄岑果-阿里云-AI产品经理-VibeCoding方向-20261124最终版";
+    renderTable({ units: [fileUnit(item(4, { name: longName, job_id: null, job_title: "" }))] });
+
+    const name = screen.getByRole("button", { name: longName });
+    expect(name).toHaveAttribute("title", longName);
+    expect(name.textContent).toBe(longName);
+  });
+
+  it("岗位名是深色纯文本，不是蓝色 Tag；组头与文件行共用 jobCell", () => {
+    const { container } = renderTable({
+      units: [fileUnit(item(9, { job_id: 5, job_title: "Data Engineer", name: "loose.txt" }))],
+    });
+
+    // 旧的蓝色标签整体消失。
+    expect(container.querySelector(".external-resume-job")).toBeNull();
+    const link = screen.getByRole("button", { name: "Data Engineer" });
+    expect(link.className).toContain("external-resume-job-name");
+  });
+});
+
+describe("ExternalResumeFileTable · 搜索态与默认折叠", () => {
+  it("初次进入只出组头，文件行不在 DOM", () => {
+    renderTable();
+    expect(expandButton()).toBeInTheDocument();
+    expect(screen.queryByText("resume-1.pdf")).toBeNull();
+  });
+
+  it("搜索命中一份也保留组头，用「N 份匹配 / 共 M 份」区分总数", () => {
+    renderTable({
+      units: [groupUnit({ files: [item(1, { name: "matched.pdf" })], matched_count: 1 })],
+      searchActive: true,
+    });
+
+    expect(screen.getByText("matched.pdf")).toBeInTheDocument();
+    expect(
+      screen.getByText(t("resumesPage.external.group.matched", { matched: 1, total: 3 })),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(t("resumesPage.external.group.count", { count: 3 }))).toBeNull();
   });
 });

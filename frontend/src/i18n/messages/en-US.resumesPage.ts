@@ -23,6 +23,14 @@ const resumesPage = {
   /** The only clear entry for the job filter (#4). */
   "resumesPage.jobFilter.clear": "Clear job filter",
 
+  "resumesPage.companyFilter.label": "Filter by company",
+  "resumesPage.companyFilter.placeholder": "Search companies",
+  "resumesPage.companyFilter.selectedAria": "Filter by company: {company}",
+  "resumesPage.companyFilter.clear": "Clear company filter",
+  "resumesPage.companyFilter.noneOption": "No company",
+  "resumesPage.companyFilter.count": "{count} resumes",
+  "resumesPage.jobFilter.tag": "Job: {job}",
+
   "resumesPage.sort.reset": "Restore default sort",
 
   // Grouped view (by job, CR-33 / 2026-11-26).
@@ -241,8 +249,12 @@ const resumesPage = {
   "resumesPage.external.group.latestWithTime": "Updated · {name} · {time}",
   "resumesPage.external.group.expand": "Expand the resumes for this job",
   "resumesPage.external.group.collapse": "Collapse the resumes for this job",
+  "resumesPage.external.group.expandLabel": "Expand",
+  "resumesPage.external.group.collapseLabel": "Collapse",
+  "resumesPage.external.group.favoriteBadge.none": "No favorites out of {total}",
+  "resumesPage.external.group.favoriteBadge.partial": "{count} of {total} favorited",
+  "resumesPage.external.group.favoriteBadge.all": "All {total} favorited",
   "resumesPage.external.selectPage": "Select every external resume on this page",
-  "resumesPage.jobLink.ctrlClickHint": "Ctrl + click to open the job",
 } as const;
 
 export default resumesPage;
