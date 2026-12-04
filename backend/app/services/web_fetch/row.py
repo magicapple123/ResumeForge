@@ -118,7 +118,9 @@ class ExtractedRow:
             posted_at_inferred=posted_inferred,
             job_type_inferred=job_type_inferred,
         )
-        # #10：没有页面片段就是空值（状态 not_on_page），不再拿整页开头凑一条摘要。
+        # #10：卡片片段先落一版；**正文已经在行上**时由正文覆盖（有些「列表页」其实是一篇
+        # 文章／一条详情，规则把整段 JD 抽进 description）。两者都没有才是空值
+        # （not_on_page），不再拿整页开头凑一条摘要。
         row.set_summary(
             build_summary(
                 summary,
@@ -127,6 +129,7 @@ class ExtractedRow:
                 min_weight=CARD_MIN_SUMMARY_WEIGHT,
             )
         )
+        row.refresh_summary_from_body(url=page_url)
         if detail_url and require_detail:
             row._refresh_states(pending_detail=True)
         else:
@@ -140,6 +143,16 @@ class ExtractedRow:
         self.summary_source = payload.get("summary_source", "")
         self.summary_url = payload.get("summary_url", "")
         self.summary_state = payload.get("summary_state", SUMMARY_MISSING)
+
+    def refresh_summary_from_body(self, *, url: str) -> None:
+        """用行上已有的职责/要求/其他信息重算摘要；正文不足时保持原值不动。
+
+        单独成方法是因为两条路径都要它：``build``（列表页把整段 JD 抽成一行）与
+        ``apply_detail``（补详情回来）。口径只有 ``summary.detail_summary`` 一处。
+        """
+        refreshed = detail_summary(self.data, url=url)
+        if refreshed["summary"]:
+            self.set_summary(refreshed)
 
     def _refresh_states(self, *, pending_detail: bool) -> None:
         self.field_states = {}
