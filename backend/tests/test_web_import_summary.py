@@ -18,6 +18,7 @@ import re
 from app.services.web_fetch.extractor import extract_rows
 from app.services.web_fetch.fetcher import FetchedPage
 from app.services.web_fetch.html_utils import html_to_text
+from app.services.web_fetch.row import ExtractedRow
 from app.services.web_fetch.summary import SUMMARY_FILLED, SUMMARY_MISSING
 
 WX_URL = "https://mp.weixin.qq.com/s/U-JpPrQNPFaEn60ck5gShw?scene=1&click_id=903350710"
@@ -139,3 +140,31 @@ def test_list_card_summary_drops_share_and_collect_controls():
     assert "扫码分享职位" not in row.summary
     assert row.summary_source == "list_card"
     assert row.summary_state == SUMMARY_FILLED
+
+
+def test_row_with_body_but_no_card_summary_uses_body():
+    """行上已有正文、却没有卡片摘要时，摘要必须取正文（微信文章实测形态）。
+
+    公众号文章这类「列表页」只抽出一条内容，规则/模型把【关于岗位】段落抽进 description，
+    但给不出卡片摘要。若只在补详情时才重算摘要，预览里就会出现「有正文却显示未找到岗位
+    正文」——本用例固定这条路径（回归 #10）。
+    """
+    row = ExtractedRow.build(
+        {
+            "title": "AI 全栈开发工程师",
+            "description": (
+                "【关于岗位】我们专注于 AI 在法律服务和企业办公场景中的实际应用，开发面向"
+                "真实用户的智能工具与业务系统，涵盖智能助手、文档处理、知识管理、流程自动化"
+                "及协同办公等方向。"
+            ),
+            "requirements": "【我们希望你具备】具备 Web 全栈开发能力，理解前后端架构。",
+        },
+        page_url=WX_URL,
+        page_text="",
+        fetched_on="2026-12-04",
+    )
+    assert row.summary
+    assert row.summary_source == "detail_body"
+    assert row.summary_state == SUMMARY_FILLED
+    assert row.summary_excerpt
+    assert "关于岗位" in row.summary_excerpt
