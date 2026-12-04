@@ -161,7 +161,7 @@ export default function CompanyFilterSelect({ value, onChange, width = 240 }: Pr
   };
 
   return (
-    <Space size={4} align="center" className="rf-company-filter">
+    <Space size={4} align="center">
       <Select
         showSearch
         filterOption={false}

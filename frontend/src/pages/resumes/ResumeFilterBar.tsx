@@ -55,7 +55,6 @@ function JobFilterTag({ jobId, onClear }: { jobId: number; onClear: () => void }
 
   return (
     <Tag
-      className="rf-job-filter-tag"
       data-testid="resume-job-filter-tag"
       closable
       closeIcon={<CloseOutlined aria-label={t("resumesPage.jobFilter.clear")} />}

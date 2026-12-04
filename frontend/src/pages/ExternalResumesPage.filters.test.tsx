@@ -77,8 +77,16 @@ it("restores keyword/job deep links and filters on the server", async () => {
     // 组级分页（#2）：请求固定带 `group=job`，响应里才有 units。
     group: "job",
   });
+  // 已选岗位时无障碍名是「按岗位筛选：<完整岗位名>」（下拉文本会省略，读屏只能从这里拿全名）。
+  // 选项的 label 是「岗位 · 公司」，所以按前缀 + 包含岗位名来匹配，不依赖公司名的拼接格式。
+  const selectedNamePrefix = t("resumesPage.jobFilter.selectedAria", { job: "" }).trim();
   expect(
-    screen.getByRole("combobox", { name: t("resumesPage.jobFilter.label") }).closest(".ant-select"),
+    screen
+      .getByRole("combobox", {
+        name: (accessibleName) =>
+          accessibleName.startsWith(selectedNamePrefix) && accessibleName.includes(JOB.title),
+      })
+      .closest(".ant-select"),
   ).toHaveTextContent(JOB.title);
   expect(
     screen.getByText(t("resumesPage.external.filteredTotal", { count: 1 })),
