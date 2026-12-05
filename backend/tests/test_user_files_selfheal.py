@@ -144,24 +144,23 @@ def test_export_repairs_before_packing(db_session, tmp_path):
 
 def test_original_hash_mismatch_never_touches_the_disk(db_session):
     """库内原件与行登记哈希不符 = 库自身有问题：**不动磁盘**，只报警。"""
-    watermark = db_session.query(func.max(Material.id)).scalar() or 0
-    db_session.add(
-        Material(
-            title="来路不明",
-            files=[
-                {
-                    "name": "x.png",
-                    "mime_type": "image/png",
-                    "size_bytes": 4,
-                    "text": "",
-                    "data_url": _data_url(b"other-bytes"),
-                }
-            ],
-        )
+    # 直接用刚插入的那个对象，不再按 id 水位回查：xdist 的同一个 worker 共享文件型测试库，
+    # 前序用例留下的资料 id 更大时 `.one()` 会抛 MultipleResultsFound（全量跑真实发生过，
+    # 见 `_seed_material` 的注释）。对象在 commit 后仍带主键，不需要再查一次。
+    material = Material(
+        title="来路不明",
+        files=[
+            {
+                "name": "x.png",
+                "mime_type": "image/png",
+                "size_bytes": 4,
+                "text": "",
+                "data_url": _data_url(b"other-bytes"),
+            }
+        ],
     )
+    db_session.add(material)
     db_session.commit()
-    # 同 ``_seed_material`` 的口径：只取本次新建的那一份（表里可能有前序用例留下的资料）。
-    material = db_session.query(Material).filter(Material.id > watermark).one()
     registered = b"registered-bytes"
     db_session.add(
         UserFile(
