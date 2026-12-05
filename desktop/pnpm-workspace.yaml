@@ -23,8 +23,10 @@ overrides:
   # 匹配文件路径，9/10/11 的具名导出 API 一致，且 11 仍是 CJS+ESM 双出口（Node 20||>=22），
   # 所以按 major 精确覆盖，不碰同样存在但不受影响的 3.x / 5.x（那两个是老 CJS 调用形态，
   # 一起升才会真的破）。
-  minimatch@9: 11.0.8
-  minimatch@10: 11.0.8
+  # 2026-12-05：GHSA-3924-r96c-gp9w（low）影响 11.0.6–11.0.9，11.0.10 修复；
+  # 同一 major 内的补丁升级，不改导出形态。
+  minimatch@9: 11.0.10
+  minimatch@10: 11.0.10
   # GHSA-25mm-r35j-6hgm（high，node-tar 解包失败后 PEND/UNPEND 失衡，UnpackSync 不再返回）：
   # 7.5.22 起受影响，唯一修复版是 8.0.0。只被打包工具链（app-builder-lib / node-gyp）在
   # 构建期解包仓库自己产生的归档时使用，运行时不加载；8.x 要求 Node >=22，而 CI 全部作业
@@ -33,7 +35,9 @@ overrides:
   # GHSA-3xgq-45jj-v275：Windows 下拼接 .bat/.cmd 参数时未加引号导致命令注入。
   # 7.1.0 与 7.0.6 的依赖和 engines 完全一致，是纯补丁升级；由 electron-builder
   # 工具链（builder-util / @malept/cross-spawn-promise）引入，按 override 钉死。
-  cross-spawn: 7.1.0
+  # 2026-12-05：GHSA-w3gc-668g-rf8f（high，Windows 下非纯程序名命令的注入）修复于
+  # 7.1.1，同为纯补丁升级，跟着抬一档。
+  cross-spawn: 7.1.1
 
 allowBuilds:
   # electron-builder-squirrel-windows → electron-winstaller 的 install 脚本

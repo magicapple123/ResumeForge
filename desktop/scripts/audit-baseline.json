@@ -160,14 +160,16 @@
       "package": "glob",
       "severity": "moderate",
       "category": "build",
-      "until": "2027-01-30",
-      "advisories": [],
+      "until": "2027-03-05",
+      "advisories": [
+        "GHSA-c6wh-w8c3-cv3g"
+      ],
       "installedVersions": [
         "7.2.3"
       ],
       "scope": "dev-only build chain, never reaches the runtime payload",
-      "reason": "No advisory of its own; dependency edge onto minimatch@3.1.5. glob@7 is reached through @electron/asar and rimraf@2 during packaging.",
-      "remediationEvidence": "Blocked: raising glob to 14 would need @electron/asar/rimraf to move to the glob v9+ API (globSync) simultaneously; not possible without an electron-builder major."
+      "reason": "GHSA-c6wh-w8c3-cv3g (moderate: an absolute `ignore` pattern is silently bypassed when `root`/`cwd` contains braces) is patched only in glob >= 14.0.6; the installed 7.2.3 has no fixed 7.x release. glob@7 is reached through @electron/asar and rimraf@2 during packaging, and every pattern / root passed there is repository-owned build metadata, never user input, so the bypass has no reachable path in this build.",
+      "remediationEvidence": "Blocked: raising glob to 14 needs @electron/asar/rimraf to move to the glob v9+ API (globSync) at the same time, which is only possible with an electron-builder major. Forcing majors in this tree already broke the toolchain once (2026-11-01: empty app.asar, dir-compare TypeError)."
     },
     {
       "package": "jake",
