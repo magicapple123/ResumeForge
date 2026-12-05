@@ -3,8 +3,12 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { createDesktopUpdateSession: createSession } = require("../lib/desktop-update-session");
 const { registerDesktopShellIpc } = require("../lib/desktop-shell-ipc");
+const { recordUpdateAttempt } = require("../lib/update-attempt");
 const { loadUpdater } = require("./updater-sandbox");
 
 test("a manual check joins startup and one user confirmation installs the offered version", async () => {
@@ -100,6 +104,125 @@ test("a failed download carries its own reason without inventing a new error cod
   assert.equal(state.phase, "failed");
   assert.equal(state.error, "download", "下载阶段仍用既有的 download 码");
   assert.match(state.errorDetail, /ENOTFOUND release-assets\.githubusercontent\.com/);
+});
+
+// ── 装成了以后的那条粘性相位（S4-1 / S4-2）────────────────────────────────
+// 2026-12-05：更新装成之后应用没有任何可读提示，用户看到窗口直接消失。主进程现在把
+// 启动对账的 installed 结论落成 `phase:"updated"`；这里钉住它的三条语义。
+
+/**
+ * 只关心相位的会话：inspect 记次数，install 不该被调用。
+ * `clock` 由用例自己推进——`updated` 的放行窗口是十分钟，等真实时间不现实。
+ */
+function createInstalledSession(clock = { t: 1_000_000 }) {
+  const counts = { checks: 0, installs: 0 };
+  const session = createSession({
+    current: "2.4.2",
+    publish() {},
+    now: () => clock.t,
+    inspect: async () => {
+      counts.checks += 1;
+      return { latest: "2.4.2", upToDate: true };
+    },
+    install: async () => {
+      counts.installs += 1;
+    },
+  });
+  return { session, counts, clock };
+}
+
+test("updated() puts the session in the updated phase with the version that landed", () => {
+  const { session, counts } = createInstalledSession();
+  session.updated("2.4.2");
+  const state = session.snapshot();
+  assert.equal(state.phase, "updated");
+  assert.equal(state.latest, "2.4.2");
+  // manual:false 是契约的一部分：这条结论是主进程自己下的，不是用户点出来的。
+  assert.equal(state.manual, false);
+  assert.equal(state.error, "");
+  assert.equal(counts.checks, 0, "updated() 只改状态，不发检查");
+  assert.equal(counts.installs, 0);
+});
+
+test("an automatic check never overwrites the updated phase", async () => {
+  const { session, counts } = createInstalledSession();
+  session.updated("2.4.2");
+  // 启动 30 秒后 / 每 6 小时的那两次后台检查都是 check(false)：它们一跑就把相位改成
+  // `checking`，那条"已更新到 2.4.2"的提示还没等人看见就没了。
+  await session.check(false);
+  assert.equal(counts.checks, 0, "updated 相位下自动检查直接返回，连 inspect 都不调");
+  assert.equal(session.snapshot().phase, "updated");
+  assert.equal(session.snapshot().latest, "2.4.2");
+});
+
+test("a manual check still overrides the updated phase", async () => {
+  const { session, counts } = createInstalledSession();
+  session.updated("2.4.2");
+  await session.check(true);
+  assert.equal(counts.checks, 1, "用户主动点检查，必须真的查一次");
+  assert.equal(session.snapshot().phase, "current", "查询结论照常覆盖粘性相位");
+  assert.equal(session.snapshot().manual, true);
+});
+
+test("十分钟窗口过后，自动检查必须恢复（updated 不能变成终态）", async () => {
+  // 反证的是"早退把 6 小时那次 setInterval 永久挡住"这个回归：没有时间窗时，本用例
+  // 的 counts.checks 会是 0——本次会话从此不再查更新，而用户完全看不出来。
+  const { session, counts, clock } = createInstalledSession();
+  session.updated("2.4.2");
+  clock.t += 10 * 60 * 1000 + 1;
+  await session.check(false);
+  assert.equal(counts.checks, 1, "窗口过后自动检查要真的发起");
+  assert.equal(session.snapshot().phase, "current");
+  assert.equal(session.snapshot().manual, false, "这是后台检查，不是用户点的");
+});
+
+test("startup reconciliation says 'installed' once and brings the window back", () => {
+  // 为什么这条放在本文件而不是 test-updater.js：那份文件已经 481 行（desktop 预算 500），
+  // 再塞一条就过线；本文件已经用同一个 updater-sandbox 加载 updater.js，是这条链路的
+  // 天然落点。全程离线：electron 与 inApp 都是替身，一次网络请求都不会发生。
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rf-update-installed-"));
+  try {
+    assert.equal(recordUpdateAttempt(dir, { from: "2.4.1", to: "2.4.2" }), true);
+    const logs = [];
+    const calls = [];
+    const window = {
+      isDestroyed: () => false,
+      show: () => calls.push("show"),
+      focus: () => calls.push("focus"),
+    };
+    const updater = loadUpdater(
+      {
+        module: { exports: {} },
+        Buffer,
+        process: { ...process, platform: "win32" },
+        setTimeout, clearTimeout, setInterval, clearInterval,
+      },
+      { app: { isPackaged: true, getVersion: () => "2.4.2", getPath: () => dir } },
+    );
+    updater.scheduleUpdateCheck(window, (line) => logs.push(line), {
+      inApp: {
+        updated: (version) => calls.push(`updated:${version}`),
+        interrupted: (version) => calls.push(`interrupted:${version}`),
+        snapshot: () => ({ phase: "updated" }),
+        check: () => {
+          calls.push("check");
+          return Promise.resolve();
+        },
+      },
+    });
+    assert.ok(
+      logs.includes("update attempt: installed from 2.4.1 to 2.4.2"),
+      "装成了必须留一行日志，否则「有没有更新成功」只能靠猜",
+    );
+    assert.deepEqual(calls, ["updated:2.4.2", "show", "focus"], "先给相位，再把窗口带到前台");
+    assert.equal(
+      fs.existsSync(path.join(dir, "update-attempt.json")),
+      false,
+      "installed 的标记由对账自己清掉，不能留到下次启动误报",
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("only the app's top-level frame can authorize the displayed release", () => {

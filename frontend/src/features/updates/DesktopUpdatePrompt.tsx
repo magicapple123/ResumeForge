@@ -69,7 +69,16 @@ export default function DesktopUpdatePrompt({ bridge }: { bridge: InAppUpdateBri
     };
   }, [phase, manual, request, latest, dismissed]);
 
-  if (!state || phase === "idle" || (!manual && slot !== request) || dismissed === request)
+  // `updated` 不属于这个弹窗的任何一种形态：它只有一句轻提示（UpdateInstalledToast）。
+  // 单独把它挡在这里，是因为"槽位恰好等于当前 request"时下面的条件会放行，那时弹窗会
+  // 画出一张只有版本号、没有任何按钮的空壳。
+  if (
+    !state ||
+    phase === "idle" ||
+    phase === "updated" ||
+    (!manual && slot !== request) ||
+    dismissed === request
+  )
     return null;
   const downloading = phase === "downloading";
   const installing = phase === "installing";

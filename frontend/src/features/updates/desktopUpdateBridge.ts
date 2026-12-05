@@ -11,6 +11,13 @@ export interface DesktopUpdateState {
     | "downloading"
     | "verifying"
     | "installing"
+    /**
+     * 上一次更新**已经装成**（主进程启动对账的结论，见 `desktop/updater.js` 的
+     * `scheduleUpdateCheck`）。这是一条粘性相位：自动检查在十分钟内不覆盖它（够用户
+     * 看见那句提示），之后照常恢复；用户手动检查则立即覆盖。它不携带进度、也不可取消，
+     * 只用来给一句"已更新到 x.y.z"。
+     */
+    | "updated"
     | "failed";
   current: string;
   latest: string;

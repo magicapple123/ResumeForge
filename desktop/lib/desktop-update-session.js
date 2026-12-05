@@ -8,11 +8,16 @@
 // 「检查更新失败」五个字（第 11 条）。原文由渲染层做中文归因（features/updates/updateErrorText.ts），
 // 主进程不翻译——壳层对话框是双语的，中文只走日志。
 const DETAIL_LIMIT = 300;
-function createDesktopUpdateSession({ current, inspect, install, publish, log = () => {} }) {
+// 「刚更新完」那条相位挡自动检查的时长。要够用户看见提示，又必须远小于 6 小时的后台
+// 检查间隔——否则 `updated` 一旦成为终态，本次会话里就再也不会查更新了。
+const UPDATED_HOLD_MS = 10 * 60 * 1000;
+function createDesktopUpdateSession({ current, inspect, install, publish, log = () => {}, now = () => Date.now() }) {
   let state = { phase: "idle", current, latest: "", published: "", notes: "", size: null,
     received: 0, total: null, manual: false, request: 0, sequence: 0, error: "", errorDetail: "" };
   let offer = null;
   let checking = null;
+  // 进入 `updated` 的时刻（毫秒）。只在 check() 的放行判断里用，不进对外协议。
+  let updatedAt = 0;
   const snapshot = () => ({ ...state });
   function report(fields) {
     state = { ...state, ...fields, sequence: state.sequence + 1 };
@@ -33,6 +38,16 @@ function createDesktopUpdateSession({ current, inspect, install, publish, log = 
     report({ phase: "failed", error, errorDetail: failureDetail(err) });
   }
   function check(manual) {
+    // 刚更新完的十分钟里，自动检查只会把 `updated` 相位撞成 `checking`：提示没了、
+    // 用户也看不到"已更新到 x.y.z"。而那次自动检查本来也没有意义——版本号刚刚才由
+    // 启动对账确认过（reconcileUpdateAttempt 的 installed 分支）。手动检查照常覆盖，
+    // 用户主动要查就必须给他一个结论。
+    //
+    // **必须带时间窗**：`updated` 若成为终态，`setInterval` 那次 6 小时的后台检查会被
+    // 永久挡住，等于本次会话从此不再查更新。十分钟足够用户看见提示，又远小于 6 小时。
+    if (state.phase === "updated" && manual !== true && now() - updatedAt < UPDATED_HOLD_MS) {
+      return Promise.resolve();
+    }
     const active = ["downloading", "verifying", "installing"].includes(state.phase);
     if (active || checking) {
       if (manual) report({ manual: true, request: state.request + 1 });
@@ -68,7 +83,15 @@ function createDesktopUpdateSession({ current, inspect, install, publish, log = 
     report({ phase: "failed", error: "interrupted", errorDetail: "", latest: version,
       manual: true, request: state.request + 1 });
   }
-  return { snapshot, check, start, interrupted };
+  function updated(toVersion) {
+    // 启动对账确认"上一次更新真的装成了"（lib/update-attempt.js 的 installed 分支）。
+    // 这是一条**粘性**相位：更新链里用户看到的是窗口忽然消失，再打开时至少要有这一句
+    // 话；所以 `manual:false` + 由 check() 的十分钟窗口保证自动检查不会立刻覆盖它。
+    // `latest` 用它承载"装到了哪个版本"——渲染层只认这一个字段名，不新增协议。
+    updatedAt = now();
+    report({ phase: "updated", latest: toVersion, manual: false, error: "", errorDetail: "" });
+  }
+  return { snapshot, check, start, interrupted, updated };
 }
 
 module.exports = { createDesktopUpdateSession };

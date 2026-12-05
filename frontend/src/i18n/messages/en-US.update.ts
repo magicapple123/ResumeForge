@@ -11,6 +11,14 @@ const update = {
   "update.toast.doneTitle": "ResumeForge updated",
   "update.toast.doneBody":
     "Updated to {version}. Your Jobs, Resumes and settings stay in the original data directory.",
+  /**
+   * Desktop shell: the one-line notice shown when startup reconciliation confirms the
+   * previous update actually landed (S4-2). The two keys above are the settings card's
+   * receipt for a backend-driven install; this one is the shell speaking for itself on
+   * the next launch, and it is a single line on purpose — a successful update should
+   * not turn into a dialog that has to be dismissed.
+   */
+  "update.toast.installed": "Updated to {version}",
   "update.toast.failedTitle": "The last update failed",
   "update.toast.interruptedTitle": "The last update did not finish",
   "update.error.check": "Could not check for updates",
