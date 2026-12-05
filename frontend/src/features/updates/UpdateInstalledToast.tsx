@@ -16,7 +16,7 @@
  *   * 先主动读一次：推事件可能发生在组件挂载之前（`whenReady` 里先 `createWindow`、
  *     再 `scheduleUpdateCheck`，中间隔着后端启动），只听 `onUpdateState` 会漏掉那一帧。
  */
-import { message } from "antd";
+import { App } from "antd";
 import { useEffect, useRef } from "react";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
@@ -28,6 +28,9 @@ export default function UpdateInstalledToast() {
   // 这条差异钉成了红测试）。放进依赖数组是**真的**在用：换语言时重挂监听、重读一次
   // 状态，`announced` 里的版本号保证不会因此重复提示。
   const locale = useLocale();
+  // 必须走 `App.useApp()`：antd 的静态 `message` 不读 ConfigProvider，深色主题下会弹出
+  // 一个白底默认样式的提示（`theme/antdStaticGuard.test.ts` 把这条钉成了红测试）。
+  const { message } = App.useApp();
   const bridge = getInAppUpdateBridge();
   /** 已经提示过的版本号；空串表示还没提示过任何东西。 */
   const announced = useRef("");
@@ -55,7 +58,7 @@ export default function UpdateInstalledToast() {
       active = false;
       unsubscribe();
     };
-  }, [bridge, locale]);
+  }, [bridge, locale, message]);
 
   // 不占位：这条提示完全走 antd 的 command 层，组件本身没有 DOM。
   return null;
