@@ -16,7 +16,7 @@
  * `getByText("…")` 里的中文，新增测试文件没有基线，写一个字面中文就会变红。
  */
 import { cleanup, render, waitFor } from "@testing-library/react";
-import { message } from "antd";
+import { App } from "antd";
 import { afterEach, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { DesktopUpdateState, InAppUpdateBridge } from "./desktopUpdateBridge";
@@ -67,13 +67,22 @@ function mount(initial: DesktopUpdateState = idle) {
   return { send, bridge };
 }
 
-const success = () => vi.spyOn(message, "success");
+/**
+ * 组件走 `App.useApp()` 的 `message`（静态方法被 `theme/antdStaticGuard.test.ts` 禁掉），
+ * 所以这里把 `App.useApp` 换成一个可断言的实例——断言口径仍是"说了几次、说了什么"，
+ * 不数 DOM：antd 的 notice 有自己的卸载定时器，跨用例会残留。
+ */
+const successSpy = vi.fn();
+const success = () => {
+  vi.spyOn(App, "useApp").mockReturnValue({ message: { success: successSpy } } as never);
+  return successSpy;
+};
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  message.destroy();
+  successSpy.mockClear();
 });
 
 it("says it once when the shell reports the update landed", async () => {
