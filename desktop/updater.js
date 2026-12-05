@@ -367,6 +367,17 @@ function scheduleUpdateCheck(parentWindow, logLine, deps = {}) {
     if (previous.status === "failed") {
       deps.inApp.interrupted(previous.attempt.to);
       clearUpdateAttempt(dir);
+    } else if (previous.status === "installed" && previous.attempt) {
+      // 装成了（S4-1）：更新链里用户看到的是窗口忽然消失，之后没有任何一句话说明它
+      // 回来了——2026-12-05 那次 2.4.1→2.4.2 就是这么"读完进度条就没了"。这里把结论
+      // 落成一条粘性相位（会话自己保证自动检查不再覆盖它），并把窗口带到前台。
+      // 不排 30 秒后那次自动检查：那次检查唯一的作用就是把相位撞成 checking。
+      if (logLine) logLine(`update attempt: installed from ${previous.attempt.from} to ${previous.attempt.to}`);
+      deps.inApp.updated(previous.attempt.to);
+      if (parentWindow && !parentWindow.isDestroyed()) {
+        parentWindow.show();
+        parentWindow.focus();
+      }
     } else {
       setTimeout(() => {
         if (deps.inApp.snapshot().phase === "idle") void deps.inApp.check(false);

@@ -15,6 +15,7 @@ import BackgroundTaskProgress from "./BackgroundTaskProgress";
 import BulkAiFloatingBar from "./BulkAiFloatingBar";
 import { useUpdateAnnouncement } from "../announcements/useUpdateAnnouncement";
 import StartupUpdatePrompt from "../updates/StartupUpdatePrompt";
+import UpdateInstalledToast from "../updates/UpdateInstalledToast";
 import StarPromptModal from "./StarPromptModal";
 import PageSkeleton from "../../components/common/PageSkeleton";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -484,6 +485,8 @@ export default function AppShell() {
         <StarPromptModal open={starModalOpen} onClose={() => setStarModalOpen(false)} />
         {/* 启动更新弹窗（UP-01）：自己判断延迟、稍后/跳过与首访指南排队，外壳只挂一次。 */}
         <StartupUpdatePrompt />
+        {/* 更新装成之后的那一句（S4-2）：非桌面环境自身返回 null，不占位、不挂监听。 */}
+        <UpdateInstalledToast />
       </>
     </TouTouProvider>
   );

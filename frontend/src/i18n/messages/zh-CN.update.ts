@@ -10,6 +10,14 @@ const update = {
   "update.size.unknown": "未知大小",
   "update.toast.doneTitle": "ResumeForge 已更新",
   "update.toast.doneBody": "已更新到 {version}。你的岗位、简历和设置仍保留在原数据目录中。",
+  /**
+   * 桌面壳：启动对账确认"上一次更新真的装成了"时的一句轻提示（S4-2）。
+   *
+   * 与上面两条的区别：那两条属于设置页卡片对后端安装结果的回执；这一条是**壳自己**在
+   * 下次启动时说的，而且只有一句话——更新成功不该变成一个要点掉的弹窗。`{version}`
+   * 是这次装上的版本号。
+   */
+  "update.toast.installed": "已更新到 {version}",
   "update.toast.failedTitle": "上次更新失败",
   "update.toast.interruptedTitle": "上次更新没有完成",
   "update.error.check": "检查更新失败",

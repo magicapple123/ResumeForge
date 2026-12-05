@@ -651,6 +651,40 @@ FunctionEnd
 
   # 最后一步：装完自检（缺文件就非 0 退出，绝不"假装成功"）。
   !insertmacro RF_INSTALL_SELFCHECK
+
+  # 更新收尾（2026-12-05，第 18 条）：静默安装后由安装器自己把应用拉起来。
+  # 模板的 doStartApp 走 `StdUtils.ExecShellAsUser $0 "$launchLink" "open"`：成不成功
+  # 外面看不见（不写日志、不看错误码），$launchLink 还是推断出来的——有开始菜单快捷
+  # 方式就用那条 .lnk，否则才退回 exe 路径。2026-12-05 那次 2.4.1→2.4.2 的现场就是：
+  # Setup.log 停在 `self-check ok`，之后没有任何"启动应用"的记录，用户看到应用直接消
+  # 失、装完也没回来（后来是他自己从任务栏开的）。这里用**确定的** $INSTDIR 路径再拉
+  # 一次，并落一行日志——"有没有尝试启动"从此可验收。
+  #
+  # ⚠️ 不要因此去删模板的 doStartApp（那是 app-builder-lib 的依赖文件，改不得）。于是
+  # 静默升级时**两边都会启动**：第二个实例会被 main.js 的单实例锁挡住，第一个实例的
+  # `second-instance` 会把窗口 show + focus 到前台（main.js:415）——即用户看到的仍是
+  # 一个窗口。这是刻意的代价：宁可重复启动一次，也不要"谁都没启动"。**重复启动不是
+  # bug，别为了它去关掉其中一边。**
+  #
+  # 只在静默路径启动：更新器是唯一的静默入口；交互安装的"运行应用"仍归模板的完成页
+  # 复选框管，那里用户自己点的，不该被我们抢先拉起。
+  ${If} $RFSilent == "1"
+    StrCpy $R0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    ${If} ${FileExists} "$R0"
+      # 成败分开记：这次整改的全部意义就是"有没有启动"可验收，只记一条 `exec` 无法区分
+      # "调用了"与"真的起来了"。`Exec` 失败会置错误标志；RF_LOG 自己会开文件，所以必须在
+      # 调它之前把标志读掉。
+      ClearErrors
+      Exec '"$R0"'
+      ${If} ${Errors}
+        !insertmacro RF_LOG "start-app: exec failed $R0"
+      ${Else}
+        !insertmacro RF_LOG "start-app: exec ok $R0"
+      ${EndIf}
+    ${Else}
+      !insertmacro RF_LOG "start-app: missing $R0 (silent install)"
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 !endif
