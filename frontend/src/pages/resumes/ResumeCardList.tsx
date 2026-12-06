@@ -13,6 +13,7 @@
 import { MoreOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
 import { Button, Checkbox, Dropdown, Pagination, Select, Space } from "antd";
 import type { Dispatch, SetStateAction } from "react";
+import { DEFAULT_PAGE_SIZE_OPTIONS } from "../../hooks/usePageSizePreference";
 import { useMemo } from "react";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import { CtrlClickJobLink } from "../../components/common/CtrlClickJobLink";
@@ -39,7 +40,9 @@ interface Props {
   page: number;
   setPage: Dispatch<SetStateAction<number>>;
   pageSize: number;
-  setPageSize: Dispatch<SetStateAction<number>>;
+  setPageSize: (pageSize: number) => void;
+  /** 每页条数选项（Q1：三视图统一，卡片视图补 100）。 */
+  pageSizeOptions?: readonly number[];
   toggleFavorite: (record: ResumeBrief) => Promise<void>;
   remove: (id: number) => Promise<void>;
   setPreviewId: (id: number | null) => void;
@@ -85,6 +88,7 @@ export default function ResumeCardList({
   setPage,
   pageSize,
   setPageSize,
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   toggleFavorite,
   remove,
   setPreviewId,
@@ -274,6 +278,12 @@ export default function ResumeCardList({
                         time: record.updated_at ? formatDateTime(record.updated_at) : "—",
                       })}
                     </div>
+                    {/* 备注（Q9）：有内容才占一行；单行省略，完整内容用 title 兜住。 */}
+                    {record.note ? (
+                      <div className="resume-card-note" title={record.note}>
+                        {record.note}
+                      </div>
+                    ) : null}
                     <div className="resume-card-actions">
                       <Button
                         size="small"
@@ -315,7 +325,7 @@ export default function ResumeCardList({
         pageSize={pageSize}
         total={total}
         showSizeChanger
-        pageSizeOptions={[10, 20, 50]}
+        pageSizeOptions={[...pageSizeOptions]}
         onChange={(nextPage, nextPageSize) => {
           setPage(nextPage);
           setPageSize(nextPageSize);

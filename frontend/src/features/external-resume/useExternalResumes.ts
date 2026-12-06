@@ -33,6 +33,7 @@ import type {
   ExternalResumeUnit,
 } from "../../api/externalResumes";
 import { useApi } from "../../hooks/useApi";
+import { usePageSizePreference } from "../../hooks/usePageSizePreference";
 import { fileUnit, flattenUnits } from "./externalResumeUnits";
 
 /**
@@ -71,13 +72,16 @@ function pageSeedFromUrl(): number {
   return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
 }
 
-/** 每页条数种子：URL `?page_size=N`；非整数 / 小于 1 / 超过上限一律回落默认。 */
-function pageSizeSeedFromUrl(): number {
-  if (typeof window === "undefined") return DEFAULT_PAGE_SIZE;
-  const parsed = Number(new URLSearchParams(window.location.search).get("page_size"));
-  return Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_PAGE_SIZE
-    ? parsed
-    : DEFAULT_PAGE_SIZE;
+/**
+ * 每页条数种子：URL `?page_size=N`。这里只判「是不是正整数」，**是否在选项内**交给
+ * `usePageSizePreference` 统一校验（Q1：URL > 本地偏好 > 20）。
+ */
+function pageSizeSeedFromUrl(): number | null {
+  if (typeof window === "undefined") return null;
+  const raw = new URLSearchParams(window.location.search).get("page_size");
+  if (raw === null) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : null;
 }
 
 export interface ExternalResumesApi {
@@ -114,17 +118,24 @@ export function useExternalResumes({
   order = DEFAULT_SORT_ORDER,
 }: ExternalResumeFilters = {}): ExternalResumesApi {
   const [page, setPage] = useState(pageSeedFromUrl);
-  const [pageSize, setPageSizeState] = useState(pageSizeSeedFromUrl);
+  const [pageSize, setPageSizePreference] = usePageSizePreference({
+    scope: "externalResumes",
+    options: PAGE_SIZE_OPTIONS,
+    fallback: DEFAULT_PAGE_SIZE,
+    urlValue: pageSizeSeedFromUrl(),
+  });
 
   /**
    * 改每页条数必须**同时回第 1 页**：否则"第 3 页 + 新条数"会落到一页空集上。
-   * 非法值（非整数 / 越界）直接忽略，避免把 0 或 500 之类的值发给后端。
+   * 非法值（不在 10 / 20 / 50 内）由 hook 忽略。
    */
-  const setPageSize = useCallback((next: number) => {
-    if (!Number.isInteger(next) || next < 1 || next > MAX_PAGE_SIZE) return;
-    setPageSizeState(next);
-    setPage(1);
-  }, []);
+  const setPageSize = useCallback(
+    (next: number) => {
+      setPageSizePreference(next);
+      setPage(1);
+    },
+    [setPageSizePreference],
+  );
 
   /**
    * 筛选或排序一变就回第一页。

@@ -161,6 +161,50 @@ describe("ApplyQueuePanel 分页与刷新", () => {
   });
 });
 
+describe("ApplyQueuePanel 每页条数偏好（Q1）", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  const manyItems = (count: number) =>
+    queueList(
+      Array.from({ length: count }, (_, index) => ({
+        ...BASE_ITEM,
+        id: index + 1,
+        job_id: index + 1,
+        job_title: `岗位 ${index + 1}`,
+      })),
+    );
+
+  it("按本地存储的条数展示（50 条 → 12 条一页显示完）", async () => {
+    window.localStorage.setItem("resumeforge.pageSize.applyQueue", "50");
+    apiMocks.listQueue.mockResolvedValue(manyItems(12));
+
+    renderPanel();
+
+    await waitFor(() =>
+      expect(document.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(12),
+    );
+  });
+
+  it("用户切换条数后写入本地偏好", async () => {
+    apiMocks.listQueue.mockResolvedValue(manyItems(11));
+
+    renderPanel();
+    await waitFor(() =>
+      expect(document.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(10),
+    );
+
+    const select = document.querySelector(".ant-pagination-options .ant-select") as Element;
+    fireEvent.mouseDown(select);
+    fireEvent.click(await screen.findByRole("option", { name: /^20/ }));
+
+    await waitFor(() =>
+      expect(window.localStorage.getItem("resumeforge.pageSize.applyQueue")).toBe("20"),
+    );
+  });
+});
+
 describe("ApplyQueuePanel 筛选、跨页全选与批量移出", () => {
   const withStatus = (id: number, title: string, status: ApplyQueueItem["status"]) => ({
     ...BASE_ITEM,
