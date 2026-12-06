@@ -94,8 +94,9 @@ jobs:
             if ($LASTEXITCODE) { throw "Could not inspect baseline $baseline" }
             foreach ($platform in $platforms) {
               foreach ($architecture in @('x64', 'arm64')) {
-                # 基线自己就没发这个平台的包时，没有「从它升级」这条路（macOS Intel 自 2.4.0 停发）。
-                if (Test-DesktopPackagePlatformDiscontinued $platform $architecture $baseline.Substring(1)) { continue }
+                # 基线自己就没发这个平台的包时，没有「从它升级」这条路（macOS Intel 在
+                # [2.4.0, 2.5.0) 停发；2.5.0 起恢复，所以这里必须按版本判而不是一刀切）。
+                if (Test-DesktopPackageMacosIntelInDiscontinuedRange $platform $architecture $baseline.Substring(1)) { continue }
                 Assert-DesktopPackageReleaseReady $baselineRelease $repo $baseline $platform $architecture
               }
             }
@@ -104,11 +105,11 @@ jobs:
             foreach ($architecture in @('x64', 'arm64')) {
               $runner = Get-DesktopPackageRunnerLabel $platform $architecture
               # 目标版本自己就不发这个平台的包时，没有可升级到的候选包 —— 这条升级路径
-              # 不存在，不该排作业（macOS Intel 自 2.4.0 停发，基线 2.2.3 仍有 x64 包，
-              # 所以只在「基线」那一侧判是不够的）。
-              if (Test-DesktopPackagePlatformDiscontinued $platform $architecture $target.Substring(1)) { continue }
+              # 不存在，不该排作业（macOS Intel 在 [2.4.0, 2.5.0) 停发，所以目标落在区间内
+              # 才跳过；2.5.0 起 macos/x64 作业必须重新排上，用 macos-15-intel 真机跑）。
+              if (Test-DesktopPackageMacosIntelInDiscontinuedRange $platform $architecture $target.Substring(1)) { continue }
               foreach ($baseline in $baselines) {
-                if (Test-DesktopPackagePlatformDiscontinued $platform $architecture $baseline.Substring(1)) { continue }
+                if (Test-DesktopPackageMacosIntelInDiscontinuedRange $platform $architecture $baseline.Substring(1)) { continue }
                 [pscustomobject]@{ platform = $platform; architecture = $architecture; runner = $runner; baseline = $baseline }
               }
             }
