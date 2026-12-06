@@ -54,3 +54,25 @@ describe("快速编辑入口的光标契约", () => {
     expect(css).toContain(".track-quick-edit textarea");
   });
 });
+
+describe("空态胶囊默认不占布局（Q8）", () => {
+  it("默认 display: none，不再用 opacity 隐藏（透明元素仍占宽，会把链接图标推开）", () => {
+    const block = ruleBlock(css, ".track-quick-placeholder");
+    expect(block).toContain("display: none");
+    expect(block).not.toContain("opacity: 0");
+  });
+
+  it("悬停整行或键盘进入时才 display: inline-flex", () => {
+    expect(css).toMatch(
+      /\.track-card:hover \.track-quick-placeholder[\s\S]*?\{[^}]*display:\s*inline-flex/,
+    );
+    expect(css).toMatch(
+      /\.track-card:focus-within \.track-quick-placeholder[\s\S]*?\{[^}]*display:\s*inline-flex/,
+    );
+  });
+
+  it("只读场景的空态胶囊始终隐藏", () => {
+    const blocks = [...css.matchAll(/\.track-quick-placeholder\.is-static\s*\{([^}]*)\}/g)];
+    expect(blocks.some((block) => block[1].includes("display: none"))).toBe(true);
+  });
+});
