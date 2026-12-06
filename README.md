@@ -27,7 +27,7 @@
 
 <p align="center"><a href="README.zh-CN.md">简体中文</a> · <b>English</b></p>
 
-Version: `2.4.2` · [Releases](https://github.com/magicapple123/ResumeForge/releases) · [Full user guide](docs/user-guide.md) · [Architecture](docs/architecture.md)
+Version: `2.5.0` · [Releases](https://github.com/magicapple123/ResumeForge/releases) · [Full user guide](docs/user-guide.md) · [Architecture](docs/architecture.md)
 
 <p>
 <a href="#-community-and-feedback"><b>QQ group: <code>922830167</code></b></a>
@@ -177,14 +177,14 @@ A second problem matters more: **generative models polish wording and also fabri
 
 **The release build is the recommended option**: no repository clone and no Python or Node.js to install. All packages are on the [Release page](https://github.com/magicapple123/ResumeForge/releases), each with a matching `.sha256`; they can also be downloaded from the [website](https://magicapple123.github.io/ResumeForge-official/) if GitHub is slow.
 
-Supported: **Windows 10/11 (x64)**, **macOS 14+ (Apple Silicon native; Intel Macs are supported for the app itself, but the optional local semantic-retrieval model needs Apple Silicon)**, and **Linux (x86_64 / aarch64, glibc ≥ 2.31 — Ubuntu 22.04+, Debian 12+, Fedora 38+ and similar)**.
+Supported: **Windows 10/11 (x64)**, **macOS 14+ (Apple Silicon native; Intel Macs download their own `x64.dmg` — publishing resumed in 2.5.0 — but the optional local semantic-retrieval model still needs Apple Silicon)**, and **Linux (x86_64 / aarch64, glibc ≥ 2.31 — Ubuntu 22.04+, Debian 12+, Fedora 38+ and similar)**.
 
 ### Choosing a build
 
 | Build | Form | Use case |
 | --- | --- | --- |
 | `ResumeForge-Setup-<version>.exe` | Windows installer: installs and adds a shortcut | Most Windows users |
-| `ResumeForge-<version>-x64.dmg` / `-arm64.dmg` | macOS installer: drag “简历通” into Applications | Most macOS users |
+| `ResumeForge-<version>-x64.dmg` / `-arm64.dmg` | macOS installer: drag “简历通” into Applications (Intel and Apple Silicon each get a native build; both are published again since 2.5.0) | Most macOS users |
 | `ResumeForge-<version>-windows.zip` / `-macos.zip` / `-linux.zip` | Portable archive: unzip and run, writes nothing outside its folder | No installation; easy to carry on a USB drive |
 | `ResumeForge-<version>-x86_64.AppImage` / `-arm64.AppImage` | Linux single-file app: mark executable and run, nothing installed system-wide | Most Linux users |
 | `ResumeForge-<version>-all.zip` | All three portable archives in one file | One machine per platform |
@@ -212,7 +212,7 @@ Repository: https://github.com/magicapple123/ResumeForge
 Releases: https://github.com/magicapple123/ResumeForge/releases/latest
 
 Work through the steps below and report the result of each one:
-1. Identify the OS and architecture (Windows 10/11 x64; macOS 14+ on Apple Silicon or Intel; on Intel Macs the app runs but the optional local semantic-search model is unavailable) and pick the matching build:
+1. Identify the OS and architecture (Windows 10/11 x64; macOS 14+ on Apple Silicon or Intel — on Intel Macs download `x64.dmg`; the app runs, but the optional local semantic-search model is unavailable) and pick the matching build:
    Windows → ResumeForge-Setup-<version>.exe (installer) or ResumeForge-<version>-windows.zip (portable)
    macOS → ResumeForge-<version>-x64.dmg / -arm64.dmg (installer) or -macos.zip (portable)
 2. Download it and verify it against the matching .sha256 from the same page; stop and tell me if they differ.
@@ -367,7 +367,7 @@ All of it in the local data directory: the main database is `backend/data/resume
 <details>
 <summary><b>Which operating systems are supported?</b></summary>
 
-Officially there are launchers for Windows 10/11, **macOS 14+** and Linux (`start.cmd` / `start.command` / `start.sh`) and installers (a Windows installer, a macOS dmg and Linux AppImages). **macOS 13 and earlier are no longer officially supported**: this release raised the floor to macOS 14 for the optional local semantic-retrieval runtime (the app may still start on older systems, but they are untested and get no support). Intel Macs run the app and can use **remote** semantic retrieval, but not the local model. Linux is accepted on **x86_64 / aarch64 with glibc ≥ 2.31** (Ubuntu 22.04+, Debian 12+, Fedora 38+ and similar); older distributions and other architectures are untested. Python and Node do not need to be installed: the first start prepares portable runtimes.
+Officially there are launchers for Windows 10/11, **macOS 14+** and Linux (`start.cmd` / `start.command` / `start.sh`) and installers (a Windows installer, a macOS dmg and Linux AppImages). **macOS 13 and earlier are no longer officially supported**: this release raised the floor to macOS 14 for the optional local semantic-retrieval runtime (the app may still start on older systems, but they are untested and get no support). Intel Macs get a native `x64.dmg` (publishing resumed in 2.5.0) and can use **remote** semantic retrieval, but not the local model. Linux is accepted on **x86_64 / aarch64 with glibc ≥ 2.31** (Ubuntu 22.04+, Debian 12+, Fedora 38+ and similar); older distributions and other architectures are untested. Python and Node do not need to be installed: the first start prepares portable runtimes.
 
 </details>
 

@@ -25,7 +25,7 @@
       "status": "current",
       "note": "升级路径与数据安全；三个更新器任一改动都要回看",
       "tier": "A",
-      "last_reviewed": "2026-11-17",
+      "last_reviewed": "2026-12-06",
       "pairs": [
         "scripts/Update-ResumeForge.ps1",
         "scripts/macos/update.sh",
@@ -86,7 +86,7 @@
       "status": "current",
       "note": "macOS 打包交接",
       "tier": "A",
-      "last_reviewed": "2026-11-17",
+      "last_reviewed": "2026-12-06",
       "pairs": [
         "scripts/build-desktop-mac.sh",
         "desktop/"

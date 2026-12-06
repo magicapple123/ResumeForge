@@ -91,18 +91,25 @@
 
 ### 本机三条命令
 
-守卫依赖 `packaging`（CI 的步子里显式装，`backend/.venv` 里本来就有）；当前解释器没装它时
-守卫会以**退出码 2** 退出并提示装包——那不是"依赖不满足"，别当成 1 读。
+**解释器要写死**：守卫依赖 `packaging`，CI 的步子里显式装、`backend/.venv` 里本来就有，
+但系统的裸 `python` 往往没有。用裸 `python` 跑会拿到**退出码 2**（"守卫自己没跑成"），
+那不是"依赖不满足"，别当成 1 读。Windows 用 `backend\.venv\Scripts\python.exe`，
+macOS / Linux 用 `backend/.venv/bin/python`。
 
 ```bash
-# 全量：改依赖后、开 PR 前必跑
-python scripts/check_platform_wheel_coverage.py --all \
+# Windows
+backend/.venv/Scripts/python.exe scripts/check_platform_wheel_coverage.py --all \
   --lock backend/requirements.runtime.lock.txt --requirements backend/requirements.txt
+# macOS / Linux
+backend/.venv/bin/python scripts/check_platform_wheel_coverage.py --all \
+  --lock backend/requirements.runtime.lock.txt --requirements backend/requirements.txt
+
 # 只看本次动到的包（快）
-python scripts/check_platform_wheel_coverage.py --changed-from HEAD~1 \
+backend/.venv/bin/python scripts/check_platform_wheel_coverage.py --changed-from HEAD~1 \
   --lock backend/requirements.runtime.lock.txt --requirements backend/requirements.txt
-# 先看矩阵再动手：每格数字 = 该格缺 wheel 的包数
-python scripts/check_platform_wheel_coverage.py --print-matrix
+
+# 先看矩阵再动手：每格数字 = 该格缺 wheel 的包数（这条会自动用仓库内的两份依赖文件）
+backend/.venv/bin/python scripts/check_platform_wheel_coverage.py --print-matrix
 ```
 
 ### 退出码语义

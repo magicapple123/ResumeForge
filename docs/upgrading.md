@@ -42,6 +42,7 @@ Windows 更新器在覆盖程序文件之前会给用户数据拍一份快照，
 - 官方支持的地板从 **macOS 13 抬到 macOS 14**：macOS 13 及更早版本上的应用可能仍能启动，但**不再测试、不再提供官方支持**；遇到问题请先升级系统。
 - 原因：本地语义检索的隔离运行时 onnxruntime 1.31.1 只发布 `macosx_14_0_arm64`（以及 Windows / Linux 的 wheel），**没有 macOS x86_64 wheel**。因此 **Intel Mac 可以运行应用本身**（dmg 仍出 x64 / arm64 两份，启动链不做版本闸门），但**不能使用本地语义检索**，只能用远程 provider。
 - 升级不会因此改动任何用户数据；`start.command` / `start.cmd` 等启动链没有新增版本闸门。
+- **Intel（x64）安装包自 2.5.0 起恢复发布**：2.4.x 期间停发 `x64.dmg` 的根因是 PDF 读侧带进的 `cryptography`（50.x 没有 Intel macOS wheel），2.5.0 把逐字几何改由 PDFium 提供后那条依赖整条移除。**本地语义检索仍不可用**，但那是 onnxruntime 没有 macOS x86_64 wheel 的独立限制，与安装包无关。
 
 ### 语义检索默认关闭，旧配置无需迁移
 

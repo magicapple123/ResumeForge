@@ -27,7 +27,7 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.md">English</a></p>
 
-当前版本：`2.4.2` · [Release 页面](https://github.com/magicapple123/ResumeForge/releases) · [完整使用指南](docs/user-guide.md) · [架构设计](docs/architecture.md)
+当前版本：`2.5.0` · [Release 页面](https://github.com/magicapple123/ResumeForge/releases) · [完整使用指南](docs/user-guide.md) · [架构设计](docs/architecture.md)
 
 <p>
 <a href="#-交流与反馈"><b>QQ 群：<code>922830167</code></b></a>
@@ -177,14 +177,14 @@
 
 **推荐使用发行版**：无需克隆仓库，无需预装 Python 与 Node.js。所有安装包见 [Release 页面](https://github.com/magicapple123/ResumeForge/releases)，每个文件均附同名 `.sha256`；也可从[官网](https://magicapple123.github.io/ResumeForge-official/)直接下载，内容一致。
 
-支持 **Windows 10/11（x64）**、**macOS 14+（Apple Silicon 原生；Intel Mac 可运行应用本身，但可选的本地语义检索模型需要 Apple Silicon）** 与 **Linux（x86_64 / aarch64，glibc ≥ 2.31，即 Ubuntu 22.04+ / Debian 12+ / Fedora 38+ 一类发行版）**。
+支持 **Windows 10/11（x64）**、**macOS 14+（Apple Silicon 原生；Intel Mac 下载自己的 `x64.dmg`——自 2.5.0 起恢复发布——但可选的本地语义检索模型仍需 Apple Silicon）** 与 **Linux（x86_64 / aarch64，glibc ≥ 2.31，即 Ubuntu 22.04+ / Debian 12+ / Fedora 38+ 一类发行版）**。
 
 ### 发行包选择
 
 | 发行包 | 形态 | 适用场景 |
 | --- | --- | --- |
 | `ResumeForge-Setup-<版本>.exe` | Windows 安装版：双击安装，自动建快捷方式 | 大多数 Windows 用户 |
-| `ResumeForge-<版本>-x64.dmg` / `-arm64.dmg` | macOS 安装版：把「简历通」拖进「应用程序」 | 大多数 macOS 用户 |
+| `ResumeForge-<版本>-x64.dmg` / `-arm64.dmg` | macOS 安装版：把「简历通」拖进「应用程序」（Intel 与 Apple Silicon 各一份原生构建，自 2.5.0 起两份都随 Release 发布） | 大多数 macOS 用户 |
 | `ResumeForge-<版本>-windows.zip` / `-macos.zip` / `-linux.zip` | 便携包：解压即用，不写入系统目录 | 无需安装，便于 U 盘携带或迁移 |
 | `ResumeForge-<版本>-x86_64.AppImage` / `-arm64.AppImage` | Linux 单文件便携应用：赋予可执行位后双击运行，不装系统包 | 大多数 Linux 用户 |
 | `ResumeForge-<版本>-all.zip` | 三个平台的便携包合集 | 需在 Windows、macOS 与 Linux 各部署一份 |
@@ -212,7 +212,7 @@
 发行包：https://github.com/magicapple123/ResumeForge/releases/latest
 
 请按步骤执行，每一步完成后告诉我结果：
-1. 确认操作系统与架构（Windows 10/11 x64；macOS 14+ 的 Apple Silicon 或 Intel；Intel Mac 可运行应用，但可选的本地语义检索模型不可用），据此选择发行包：
+1. 确认操作系统与架构（Windows 10/11 x64；macOS 14+ 的 Apple Silicon 或 Intel——Intel Mac 下载 `x64.dmg`；应用可运行，但可选的本地语义检索模型不可用），据此选择发行包：
    Windows → ResumeForge-Setup-<版本>.exe（安装版）或 ResumeForge-<版本>-windows.zip（便携包）
    macOS → ResumeForge-<版本>-x64.dmg / -arm64.dmg（安装版）或 ResumeForge-<版本>-macos.zip（便携包）
 2. 下载该文件，并用同页提供的 .sha256 校验；不一致立即停止并告诉我。
@@ -367,7 +367,7 @@ Windows 安装版打开 **设置 → 更新与帮助 → 检查更新** 即可�
 <details>
 <summary><b>支持哪些操作系统？</b></summary>
 
-官方提供 Windows 10/11、**macOS 14+** 与 Linux 的启动器（`start.cmd` / `start.command` / `start.sh`）和安装包（Windows 安装版、macOS dmg、Linux AppImage）。**macOS 13 及更早版本不再获得官方支持**：本版本为可选的本地语义检索运行时把地板抬到 macOS 14（更老系统可能仍能启动，但不再测试、也不提供支持）。Intel Mac 可运行应用并使用**远程**语义检索，不能用本地模型。Linux 按 **x86_64 / aarch64、glibc ≥ 2.31**（Ubuntu 22.04+ / Debian 12+ / Fedora 38+ 一类）验收，更老的发行版与其它架构未经验证。没装 Python / Node 也能用：首次启动会准备便携运行时。
+官方提供 Windows 10/11、**macOS 14+** 与 Linux 的启动器（`start.cmd` / `start.command` / `start.sh`）和安装包（Windows 安装版、macOS dmg、Linux AppImage）。**macOS 13 及更早版本不再获得官方支持**：本版本为可选的本地语义检索运行时把地板抬到 macOS 14（更老系统可能仍能启动，但不再测试、也不提供支持）。Intel Mac 有原生 `x64.dmg`（自 2.5.0 起恢复发布），可运行应用并使用**远程**语义检索，不能用本地模型。Linux 按 **x86_64 / aarch64、glibc ≥ 2.31**（Ubuntu 22.04+ / Debian 12+ / Fedora 38+ 一类）验收，更老的发行版与其它架构未经验证。没装 Python / Node 也能用：首次启动会准备便携运行时。
 
 </details>
 

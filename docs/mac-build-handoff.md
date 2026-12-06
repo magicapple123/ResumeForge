@@ -14,9 +14,9 @@
    - `dry_run`：初次可保持 `true` 演练（只产出 workflow artifact，不碰 Release）；
 3. 成功后 Release 自动获得：
    - `ResumeForge-Setup-<ver>.exe` + `.sha256`（Windows）
-   - `ResumeForge-<ver>-x64.dmg` / `ResumeForge-<ver>-arm64.dmg` + `.sha256`（mac 双架构，Intel 与 Apple Silicon 原生各一份）
+   - `ResumeForge-<ver>-x64.dmg` / `ResumeForge-<ver>-arm64.dmg` + `.sha256`（mac 双架构，Intel 与 Apple Silicon 原生各一份；**两份都随 Release 发布**）
 
-  > 说明：dmg 仍出双架构、Intel Mac 可安装并运行应用；但 **Intel Mac 不能使用本地语义检索**（onnxruntime 没有 macOS x86_64 wheel），只能走远程 provider。这与 dmg 构建无关，构建/启动链不做版本闸门。
+  > 说明：dmg 双架构、Intel Mac 可安装并运行应用。Intel（x64）安装包在 `[v2.4.0, v2.5.0)` 短暂停发（`cryptography` 50.x 没有 Intel macOS wheel），**2.5.0 起恢复**——停发区间与恢复线由 `scripts/tests/DesktopPackageUpgrade.psm1` 的 `$script:MacosIntelRestoredFrom` 定义。**Intel Mac 仍不能使用本地语义检索**（onnxruntime 没有 macOS x86_64 wheel），只能走远程 provider；这与 dmg 构建无关，构建/启动链不做版本闸门。
 
 命令行等价操作：
 
@@ -48,7 +48,7 @@ gh workflow run windows-upgrade.yml -f mode=public
 
 ### macOS 与 Linux 安装包升级验证
 
-- 发版前，Release 资产工作流会把刚构建的 dmg / AppImage 暂存为 Actions artifact，并下载官方 v2.2.3 和最近正式版作为升级基线。macOS 在 Intel 与 Apple Silicon runner 上分别测试，Linux 在 x64 与 ARM64 runner 上分别测试。
+- 发版前，Release 资产工作流会把刚构建的 dmg / AppImage 暂存为 Actions artifact，并下载官方 v2.2.3 和最近正式版作为升级基线。macOS 在 Intel 与 Apple Silicon runner 上分别测试，Linux 在 x64 与 ARM64 runner 上分别测试。Intel runner（`macos-15-intel`）在 2.4.x 停发期间被跳过，**2.5.0 起必须重新排上**：缺 `x64.dmg` 会让这条验证直接失败（`Missing or incomplete`）。
 - 每台 runner 都挂载/启动旧安装包，通过桌面 UI 检查版本、后端健康、首页和「软件更新」设置页，写入用户数据标记，再按用户实际的安装方式替换成候选包并重新启动。检查新版本号、前端入口、后端健康和标记保留。任一平台或架构失败，Mac/Linux 安装包和 Windows 安装包都不会被挂到 Release。
 - Release 发布后，`desktop-package-upgrade` 会从公开 Releases API 与下载地址再走一遍。这样同时检查附件是否公开、名称和 SHA-256 是否正确、签名或打包文件是否能在原生 runner 上启动。若发布动作由 `GITHUB_TOKEN` 触发而没有启动 `release.published` 工作流，可手动执行：
 
