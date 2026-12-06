@@ -26,6 +26,10 @@ const interviewExperience = {
   "interviewExperience.field.updatedAt": "更新时间",
   "interviewExperience.section.content": "正文",
   "interviewExperience.section.questions": "真实问题（{count}）",
+  /** 面经专用阅读型抽屉（Q11）：标题、正文分区标题、页脚之上的时间行。 */
+  "interviewExperience.detail.title": "面经详情",
+  "interviewExperience.detail.content": "面经正文",
+  "interviewExperience.detail.createdUpdated": "创建于 {created} · 更新于 {updated}",
   "interviewExperience.toast.updated": "已更新面经",
   "interviewExperience.toast.created": "已新建面经",
   "interviewExperience.toast.deleted": "已删除这条面经",

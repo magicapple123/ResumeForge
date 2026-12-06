@@ -1,0 +1,145 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * 面经详情（Q11）：面经专用阅读型抽屉的样式。
+ *
+ * 只新增 `.interview-exp-detail-*` 类，不覆盖 `.record-detail-*`（通用抽屉还有内推 /
+ * 资料箱 / 提醒 / 知识库四个使用方），也不碰 `.ant-drawer*`——宽度只通过组件自身的
+ * `className` 收一档，小屏用 `max-width` 兜住横向溢出。
+ */
+.interview-exp-detail {
+  /* 组件里写 600px，窄屏时按视口收窄，避免内容被裁掉。 */
+  max-width: 96vw;
+}
+
+.interview-exp-detail-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 元信息一行：来源 Tag + 「轮次 · 日期 · 难度」，不再挤进用户标签行。 */
+.interview-exp-detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--rf-text-secondary);
+}
+
+.interview-exp-detail-title {
+  /* 主标题是整页唯一的大字：18px/600 与列表卡片标题同一档，但行高更松。 */
+  margin: 2px 0 0 !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  color: inherit;
+  word-break: break-word;
+}
+
+.interview-exp-detail-subtitle {
+  font-size: 13px;
+  color: var(--rf-text-secondary);
+  word-break: break-word;
+}
+
+.interview-exp-detail-tags {
+  margin-top: 2px;
+}
+
+/* 关联岗位只做补充说明：一条小号次要信息，查不到就整行不渲染。 */
+.interview-exp-detail-job {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--rf-text-tertiary);
+}
+
+.interview-exp-detail-job-label {
+  flex: none;
+}
+
+.interview-exp-detail-job-value {
+  min-width: 0;
+  font-size: 12px;
+}
+
+.interview-exp-detail-section {
+  margin-top: 20px;
+}
+
+.interview-exp-detail-section-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rf-text-secondary);
+}
+
+/* 正文：浅色阅读块。行高按"连续阅读"取值，比表格正文松。 */
+.interview-exp-detail-content {
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--rf-surface-alt);
+  font-size: 14px;
+  line-height: 1.8;
+  color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 真实问题：一条一张浅底卡片，序号用徽标，列表语义由 <ol>/<li> 保留。 */
+.interview-exp-detail-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.interview-exp-detail-question {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--rf-surface-alt);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.interview-exp-detail-index {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--rf-brand-tint);
+  color: var(--rf-brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.interview-exp-detail-question-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 创建/更新时间：页脚之上的三级小字，替代原来的两行字段。 */
+.interview-exp-detail-times {
+  margin-top: 20px;
+  font-size: 12px;
+  color: var(--rf-text-tertiary);
+}
+
+/* 吸底页脚：按钮靠右。分隔线与底色由 antd Drawer 的 footer 自带。 */
+.interview-exp-detail-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
