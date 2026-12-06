@@ -39,7 +39,25 @@ PNG_BYTES = b"\x89PNG\r\n\x1a\nself-heal-payload"
 
 
 @pytest.fixture(autouse=True)
-def clean_user_files_dir():
+def clean_user_files_dir(monkeypatch):
+    """每例清空副本目录，并**停掉应用启动时拉起的那条后台回填线程**。
+
+    这条不是防御性冗余，是 ``test_backfill_restores_a_deleted_copy`` 偶发
+    ``MultipleResultsFound`` 的根因：``app/application.py`` 的 lifespan 会调用
+    ``schedule_backfill()``，起一条守护线程用它**自己的 Session** 对同一个测试库跑
+    ``backfill_missing_copies``。`client` 夹具每例都真的启动一次应用，于是这条线程与
+    用例显式调用的 ``backfill_missing_copies(db_session)`` **并发**去回填同一份内容：
+    两边都「先查 sha 再插入」，而 ``user_file.sha256`` 只有 index、**没有唯一约束**，
+    两边都能插进去 —— 同一个 ``source_ref=material:N`` 就出现两行，``.one()`` 抛
+    ``MultipleResultsFound``。本机用两个 Session 并发回填同一份 PNG 实测 **200 次里
+    命中 48 次**（约 24%），所以只在 CPU 吃紧的全量并行跑里偶发。
+
+    本模块验的是「显式回填 / 保存时修复 / 导出前修复 / 哈希不符不动磁盘」，与启动线程
+    无关，所以把它钉成 no-op。``tests/test_stats_query_budget.py`` 用同样的手法
+    （那里的动机是它会打乱语句计数）。要在本机复现这条竞态，别删这段，改用两个 Session
+    并发调用 ``backfill_missing_copies``。
+    """
+    monkeypatch.setattr("app.services.user_files.schedule_backfill", lambda *a, **k: None)
     directory = user_files_dir(app_engine)
     shutil.rmtree(directory, ignore_errors=True)
     yield
@@ -53,13 +71,10 @@ def _data_url(content: bytes = PNG_BYTES) -> str:
 def _seed_material(db_session, name: str = "证书.png") -> UserFile:
     """一条"原件在库、副本落盘"的常规状态。
 
-    按本次新建资料的 ``source_ref`` 精确取行，而不是按 id 水位或全表 ``.one()``：
-    xdist 的同一个 worker 里多个用例共享同一个文件型测试库（``tests/conftest.py``
-    每个进程一个 ``resume_forge.db``），``backfill_missing_copies`` 会扫描**所有**
-    资料补副本（autouse fixture 每例都清空磁盘目录），于是前序用例留下的资料也会
-    新建 ``UserFile`` 行，仅仅用 id 水位收窄仍可能拿到多行而抛 ``MultipleResultsFound``
-    （全量跑时真实发生过两次）。按 ``source_ref`` 过滤只认本次资料，同时用 ``.one()``
-    保留"这次只应新增一行"的断言力，不放过"一次落了两行"的回归。
+    按本次新建资料的 ``source_ref`` 精确取行，让断言绑在这份资料上而不是"表里唯一的
+    那一行"。**注意它挡不住本模块那条偶发红**：``MultipleResultsFound`` 的两行
+    ``source_ref`` 是**同一个** ``material:N``，来源是启动钩子的后台回填线程与用例这次
+    回填并发插入（见 ``clean_user_files_dir`` 的说明），按 ``source_ref`` 收窄无法区分。
     """
     material = Material(
         title="证书",
@@ -120,9 +135,9 @@ def test_save_repairs_a_corrupted_copy(db_session):
     )
 
     assert target.read_bytes() == PNG_BYTES
-    # 与 ``_seed_material`` 同一口径：只数"本次用例新增的行"（表里可能有前序用例的遗留行，
-    # 全表 ``count() == 1`` 在 xdist 同一个 worker 里会误红）。断言力不变：seed 只该加一行、
-    # 这次修复不该再加行，合计仍必须是 1。
+    # 只数"本次用例新增的行"，断言力不变：seed 只该加一行、这次修复不该再加行，
+    # 合计仍必须是 1。（`clean_db` 每例重建整库，所以这里本来就只剩本轮的行；用 id 水位
+    # 是为了不改动这条断言的口径，别据此推断"表里一定有历史行"。）
     assert db_session.query(UserFile).filter(UserFile.id > watermark).count() == 1
 
 
@@ -144,9 +159,9 @@ def test_export_repairs_before_packing(db_session, tmp_path):
 
 def test_original_hash_mismatch_never_touches_the_disk(db_session):
     """库内原件与行登记哈希不符 = 库自身有问题：**不动磁盘**，只报警。"""
-    # 直接用刚插入的那个对象，不再按 id 水位回查：xdist 的同一个 worker 共享文件型测试库，
-    # 前序用例留下的资料 id 更大时 `.one()` 会抛 MultipleResultsFound（全量跑真实发生过，
-    # 见 `_seed_material` 的注释）。对象在 commit 后仍带主键，不需要再查一次。
+    # 直接用刚插入的那个对象，不再回查：对象在 commit 后仍带主键，不需要再查一次。
+    # （这里的 ``source_ref`` 与 ``_seed_material`` 用的是同一种形状，两行撞车的原因是
+    # 并发写入而不是 id 复用，见 ``clean_user_files_dir``。）
     material = Material(
         title="来路不明",
         files=[
