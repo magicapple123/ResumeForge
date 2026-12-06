@@ -1348,6 +1348,17 @@ jobs:
           [System.IO.File]::WriteAllText("$($setup.FullName).sha256", "$sha  $($setup.Name)`n", [System.Text.Encoding]::ASCII)
           Write-Host "installer sha256: $sha"
 
+      - name: Update wait window smoke (real NSIS compile + window)
+        shell: pwsh
+        # test-nsis-update-wait-banner.js 是静态断言，只能证明脚本里写了
+        # Banner::show，证明不了窗口真的显示、真的置顶。这一步用生产宏编译一个
+        # 只显示窗口的探针：/S --force-run 下断言窗口可见、WS_EX_TOPMOST、尺寸
+        # 正常；普通 /S 下断言不出现窗口。探针没有安装段，不写文件、不碰注册表。
+        # 放在打包之后：复用 electron-builder 刚下载的那份 NSIS，与发版同一工具链。
+        run: |
+          ./scripts/tests/Test-UpdateWaitBannerSmoke.ps1 -InstallNsis
+          if ($LASTEXITCODE) { throw 'Update wait window smoke failed' }
+
       - name: Check packaged app.asar require completeness (audit PR-04)
         working-directory: desktop
         # Same gate against the real artifact: walk main.js's require graph
