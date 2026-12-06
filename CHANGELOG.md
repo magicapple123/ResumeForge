@@ -8,10 +8,23 @@
 
 ### Fixed
 
+### Changed
+
+## 2.5.0 - 2026-12-06
+
+### Added
+
+- **恢复 macOS Intel（x64）安装包发布（自 2.5.0）。** 2.4.0 停发 `ResumeForge-<版本>-x64.dmg` 的根因是 PDF 读侧带进的 `cryptography`——它从 50.x 起不再发 Intel macOS 的 wheel，Intel 机器首次运行会退化成源码构建并要求 Rust。本版把 PDF 逐字几何改由 PDFium（`pypdfium2`）提供，那条依赖链（`pdfminer.six` → `cryptography` → `cffi` / `pycparser`）整条从两份锁里移除，运行时闭包 45 → 40 个包，x64.dmg 因此恢复发布。发布资产与升级矩阵都改成按**停发区间** `[2.4.0, 2.5.0)` 判定（`scripts/tests/DesktopPackageUpgrade.psm1` 的 `$script:MacosIntelRestoredFrom`），不再是一刀切的「永久停发」。本地语义检索在 Intel Mac 上仍不可用——那是 onnxruntime 没有 macOS x86_64 wheel 的独立限制，与安装包无关。
+
+### Fixed
+
 - **应用内更新装完后会自己回来，并说明「已更新到 x.y.z」。** 此前装完只剩一个静默安装器在后台跑：窗口先消失，装完也不自动打开（2026-12-05 实测：用户手动点开才发现已是新版），全程没有一句话说明更新成功。现在静默安装结束时由安装器用**确定的安装目录**再拉起一次应用，并把结果写进安装日志（`start-app: exec ok / failed / missing`）；应用下次启动对账到「已装成」时把窗口带到前台，并给一条非阻塞提示。刚更新完的十分钟里自动检查不会覆盖这条提示，之后照常恢复，手动检查立即生效。
 - **GitHub Dependabot 安全告警处置完成（33 条未关闭：3 个包升级修复、1 个误报关闭）。** 后端 `filelock` 4.2.10 → 4.3.3（开发链传递依赖 pip-audit → cachecontrol → filelock，一次覆盖 30 条 filelock 公告；生产运行时锁 `requirements.runtime.lock.txt` 不含 filelock，桌面运行时指纹不受影响），用 `uv pip compile --upgrade-package filelock` 重编译 `requirements.lock.txt`，顺带清掉早已不被 playwright 1.65.2 依赖的残留 `pyee`、补全 `opentelemetry-api` 的顶层来源标注（两者版本均未变）。前端经 `pnpm-workspace.yaml` overrides 把 `cross-spawn` 7.1.0 → 7.1.1（GHSA-w3gc-668g-rf8f，高危，Windows 命令注入）、`minimatch` 11.0.8 → 11.0.10（GHSA-3924-r96c-gp9w，低危，共享 matcher 缓存 proto key 绕过），锁文件保持单文档。桌面 `glob@7.2.3` 告警（GHSA-c6wh-w8c3-cv3g）经核实为**误报**，按 inaccurate 关闭：公告针对 glob ≥ 10 的 TS 重写版（`src/ignore.ts` 的 Ignore 类 + path-scurry + minimatch ≥ 9），glob 7 是旧式 JS 实现（`common.js`、minimatch ^3.1.1、无 `src/`），`ignoreMap()` 不做「root 路径拼进 glob 串再 escape 重解析」，漏洞机制不存在，范围 `<= 14.0.5` 误伤旧大版本；不强升是因为 glob 7 被 `@electron/asar@3.4.1`（CJS/callback）与 `rimraf@2.6.3`（temp 用 `rimraf.sync`）依赖，而 asar 4.x 为 ESM-only、最新 electron-builder 26.18.0 仍钉 asar 3.x，强升会破坏桌面打包链。推送后依赖图 compare 已确认 `filelock` 4.2.10 / `cross-spawn` 7.1.0 / `minimatch` 11.0.8 从默认分支移除、新版本无漏洞；剩余 30 条 filelock 告警由 Dependabot 在下一次扫描时自动置为 fixed，不需要再动代码。
 
 ### Changed
+
+- **行为变更：PDF 逐字几何基线修正。** 换引擎后 `block.width` / `block.x1` / `block.text` 在 fpdf2+CFF 自导出件上会变（块宽从 913pt 回到页内、英文词间空格能恢复）——属**修 bug**，不是回归。根因是旧实现为了兼容旧读引擎把 `/Encoding` 改写成 `/Identity-H`，而 `/W` 的键是 CID，映射被抹平后比例宽度字按 1 em 推进、行内 x 逐字漂移。可执行判据是 `block.x1 <= page_width`（`backend/tests/test_external_resume_pdf_cmap.py`）。真实语料 12 份、1112 个文本块的逐份块数与改动前完全一致（8/30/26/917/30/8/29/8/29/27）。
+- **加密 PDF 口径收窄。** 摘掉 `cryptography` 之后，**空密码 AES 加密**的 PDF 不再能提取正文（报 `pdf_encrypted`，需先解除密码）；RC4 加密与未加密文件不受影响。12 份真实语料零加密件，本次按已知且接受的能力退化处理。
 
 ## 2.4.2 - 2026-12-05
 
