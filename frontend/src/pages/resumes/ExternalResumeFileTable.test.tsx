@@ -106,6 +106,7 @@ function table({
       pendingFavoriteIds={new Set()}
       onRename={noop}
       onOpenJobLink={noop}
+      onEditNote={noop}
       {...overrides}
     />
   );
@@ -123,6 +124,7 @@ describe("ExternalResumeFileTable · #21 行菜单「设置目标岗位」", () 
     onToggleFavorite: noop,
     onRename: noop,
     onOpenJobLink: noop,
+    onEditNote: noop,
     enterSelecting: noop,
     ...overrides,
   });
@@ -324,16 +326,37 @@ describe("ExternalResumeFileTable · 收藏与备注（T28）", () => {
     expect(button.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("有备注才渲染备注行；没有备注不留空行（验收项 2）", () => {
+  it("备注列存在：行内展示自己的备注，文件格不再内联同一份备注", () => {
     const { container, rerender } = renderTable(
-      table({ files: [item({ note: "client-version" })] }),
-    );
-    expect(container.querySelector(".external-resume-note")?.textContent).toContain(
-      "client-version",
+      table({
+        files: [item({ id: 1, note: "client-version" }), item({ id: 2, name: "b.pdf", note: "" })],
+      }),
     );
 
-    rerender(<AntdApp>{table({ files: [item({ note: "" })] })}</AntdApp>);
+    const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(headers.some((text) => text?.includes(t("resumesPage.external.column.note")))).toBe(
+      true,
+    );
+
+    const noteCells = [...container.querySelectorAll(".external-resume-note-cell")];
+    expect(noteCells.map((cell) => cell.textContent)).toEqual(["client-version"]);
+
+    // 同一份备注不再出现在文件格里（列是唯一展示）。
     expect(container.querySelector(".external-resume-note")).toBeNull();
+
+    rerender(<AntdApp>{table({ files: [item({ note: "" })] })}</AntdApp>);
+    expect(container.querySelector(".external-resume-note-cell")).toBeNull();
+  });
+
+  it("备注列让表格宽增加 180（七列 1156）", () => {
+    const { container } = renderTable(table());
+    const tableEl = container.querySelector<HTMLTableElement>(".ant-table-content table");
+    if (!tableEl) throw new Error("external table not rendered");
+    expect(tableEl.style.width).toBe("1156px");
+    const widths = [...tableEl.querySelectorAll<HTMLTableColElement>("colgroup col")].map(
+      (col) => col.style.width,
+    );
+    expect(widths).toEqual(["48px", "260px", "232px", "180px", "128px", "128px", "180px"]);
   });
 
   it("「最近更新」列默认降序：第一次点击就是降序（不是「取消排序」）", () => {

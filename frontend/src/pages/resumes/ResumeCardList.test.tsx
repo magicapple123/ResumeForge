@@ -209,6 +209,20 @@ describe("简历卡片视图的岗位名 Ctrl＋单击（#5）", () => {
   });
 });
 
+describe("简历卡片视图的备注（Q9）", () => {
+  it("有备注才在元信息下方占一行，没有备注不留空行", () => {
+    const { container, rerender } = render(
+      <Harness item={{ ...RESUME, note: "client-version" }} />,
+    );
+    const note = container.querySelector(".resume-card-note");
+    expect(note?.textContent).toBe("client-version");
+    expect(note?.getAttribute("title")).toBe("client-version");
+
+    rerender(<Harness item={{ ...RESUME, note: "" }} />);
+    expect(container.querySelector(".resume-card-note")).toBeNull();
+  });
+});
+
 describe("简历卡片视图选择模式下的禁用（条目 01）", () => {
   it("预览、星标、三点都禁用；标题 aria-disabled 且点击不再打开预览；勾选框保持可用", () => {
     const setPreviewId = vi.fn();

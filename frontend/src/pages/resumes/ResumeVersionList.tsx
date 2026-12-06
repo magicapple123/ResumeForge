@@ -63,9 +63,19 @@ interface Props {
   batch: BatchSelection<number>;
   /** 窄档：收起备注，时间列收窄（列宽仍由 `resumeGroupLayout` 一处给出）。 */
   narrow: boolean;
+  /** 宽档才下发备注格（与父表的备注列同宽同序，Q9）。 */
+  showNote: boolean;
 }
 
-export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, narrow }: Props) {
+export default function ResumeVersionList({
+  group,
+  deps,
+  toast,
+  menuCtx,
+  batch,
+  narrow,
+  showNote,
+}: Props) {
   useLocale();
   // 多选态订阅上下文（#6）：切多选只重渲染展开的版本行，不换父表列定义。
   const selecting = useSelectionMode();
@@ -81,8 +91,8 @@ export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, 
    * 与父表「勾选列 → 收藏 → 身份 → …」逐列对齐。
    */
   const gridColumns = selecting
-    ? `${GROUP_SELECTION_COLUMN_WIDTH}px ${versionGridColumns(narrow)}`
-    : versionGridColumns(narrow);
+    ? `${GROUP_SELECTION_COLUMN_WIDTH}px ${versionGridColumns(narrow, showNote)}`
+    : versionGridColumns(narrow, showNote);
   const rowStyle = {
     gridTemplateColumns: gridColumns,
     "--rf-group-version-index": `${GROUP_COLUMN_WIDTHS.versionIndex}px`,
@@ -141,17 +151,24 @@ export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, 
                   >
                     {record.title}
                   </Button>
-                  {record.note && !narrow && (
+                </div>
+              </div>
+              {/* 备注（Q9）：从标题后的内联小字改成独立格，与父表备注列同宽同序。 */}
+              {showNote && !narrow && (
+                <div className="resume-version-note-cell">
+                  {record.note ? (
                     <Typography.Text
                       type="secondary"
-                      className="resume-version-note"
                       ellipsis={{ tooltip: record.note }}
+                      style={{ display: "block", maxWidth: "100%" }}
                     >
                       {record.note}
                     </Typography.Text>
+                  ) : (
+                    <span className="rf-group-empty">—</span>
                   )}
                 </div>
-              </div>
+              )}
               <Typography.Text type="secondary" className="resume-version-time rf-group-num">
                 {formatDateTime(record.updated_at ?? record.created_at)}
               </Typography.Text>

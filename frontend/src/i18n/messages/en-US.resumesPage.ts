@@ -120,6 +120,7 @@ const resumesPage = {
   "resumesPage.external.kindOther": "Other",
   "resumesPage.external.column.file": "File",
   "resumesPage.external.column.job": "Target job",
+  "resumesPage.external.column.note": "Note",
   "resumesPage.external.jobMissing": "Job deleted",
   "resumesPage.external.associateJob": "Set target job",
   "resumesPage.external.jobLink.fallbackTitle": "Target job #{id} (may have been deleted)",

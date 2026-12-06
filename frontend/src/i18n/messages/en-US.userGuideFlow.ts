@@ -145,7 +145,7 @@ const userGuideFlow = {
     "The draft preview stacks multiple pages **as a few A4 sheets** (approximate pagination cut at A4 height) and says roughly how many pages are needed and how much overflows; for real pagination switch to “Exact” — the same PDF the export engine produced.",
   "userGuideFlow.resume.step1.point42.lead": "After saving",
   "userGuideFlow.resume.step1.point42.text":
-    "You can look back at the linked Job, and add a **note** to each Resume to mark its purpose; the list can also filter by **Job** (the address carries `?job_id=`, so a bookmark goes straight there).",
+    "You can look back at the linked Job, and add a **note** to each Resume to mark its purpose — notes now have a column of their own in the list (a folded group shows its latest version's note), and right-click or More actions → Edit note changes it in place; the list can also filter by **Job** (the address carries `?job_id=`, so a bookmark goes straight there).",
   "userGuideFlow.resume.step1.point43.lead": "Delivery archive",
   "userGuideFlow.resume.step1.point43.text":
     "Each delivery record can **download its archive**; “Delivery archive” in the Resume center can also find historical records by title, company and source after the original Resume is deleted. Files are regenerated from the frozen content and parameters, so they may differ slightly — the UI says so and shows a historical fingerprint.",

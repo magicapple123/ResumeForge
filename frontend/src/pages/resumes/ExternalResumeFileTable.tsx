@@ -39,7 +39,7 @@
  *
  * 组件只负责呈现与事件转发：选择态、删除确认、取数、URL 都在 `ExternalResumePanel`。
  */
-import { Button, Checkbox, Pagination, Table } from "antd";
+import { Pagination, Table } from "antd";
 import type { TableColumnsType } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HTMLAttributes } from "react";
@@ -48,7 +48,12 @@ import { RowActions } from "../../components/common/RowActions";
 import type { RowActionItem } from "../../components/common/RowActions";
 import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
 import { ExternalResumeFileCell } from "../../features/external-resume/ExternalResumeFileCell";
+import {
+  EXTERNAL_NOTE_COL_WIDTH,
+  ExternalResumeNoteCell,
+} from "../../features/external-resume/ExternalResumeNoteCell";
 import { ExternalResumeGroupCell } from "../../features/external-resume/ExternalResumeGroupCell";
+import { ExternalResumeGroupToggle } from "../../features/external-resume/ExternalResumeGroupToggle";
 import ContextMenuRow from "../../features/external-resume/ExternalResumeUnitRow";
 import { buildUnitRows, groupUnitKeys } from "../../features/external-resume/externalResumeUnits";
 import type { ExternalUnitRow } from "../../features/external-resume/externalResumeUnits";
@@ -69,6 +74,7 @@ import {
 import type { ExternalSortState } from "./externalResumeSort";
 import { buildPrimaryActions, buildRowMenu, jobCell } from "./externalResumeRowActions";
 import { defaultDetailTab } from "./useExternalResumeDetail";
+import { buildSelectionColumn } from "./externalResumeSelectionColumn";
 import { FAVORITE_COLUMN_WIDTH } from "./resumeFavoriteColumn";
 import GroupFavoriteBadge from "./GroupFavoriteBadge";
 import "./externalResumeFiles.css";
@@ -77,14 +83,19 @@ import "./externalResumeFiles.css";
 export { DEFAULT_EXTERNAL_SORT_STATE, parseExternalSort } from "./externalResumeSort";
 export type { ExternalSortState } from "./externalResumeSort";
 
-/** 六列宽度（2026-12-04 006）：48 + 260 + 232 + 128 + 128 + 180 = 976。 */
+/** 七列宽度（Q9 加备注）：48 + 260 + 232 + 180 + 128 + 128 + 180 = 1156。 */
 const FILE_COL_WIDTH = 260;
 const JOB_COL_WIDTH = 232;
 const TIME_COL_WIDTH = 128;
 const ACTIONS_COL_WIDTH = 180;
-/** 宽档内容区宽度 = 六列之和；`scroll.x` 用它，antd 因此走 `table-layout: fixed`。 */
+/** 宽档内容区宽度 = 七列之和；`scroll.x` 用它，antd 因此走 `table-layout: fixed`。 */
 const TABLE_WIDTH =
-  FAVORITE_COLUMN_WIDTH + FILE_COL_WIDTH + JOB_COL_WIDTH + TIME_COL_WIDTH * 2 + ACTIONS_COL_WIDTH;
+  FAVORITE_COLUMN_WIDTH +
+  FILE_COL_WIDTH +
+  JOB_COL_WIDTH +
+  EXTERNAL_NOTE_COL_WIDTH +
+  TIME_COL_WIDTH * 2 +
+  ACTIONS_COL_WIDTH;
 /**
  * 分页状态与回调（服务端、顶层条目分页）。
  *
@@ -131,6 +142,8 @@ interface Props {
   onRename: (item: ExternalResumeItem) => void;
   /** #21：行菜单「设置目标岗位」→ 开详情并自动展开岗位弹层。 */
   onOpenJobLink: (item: ExternalResumeItem) => void;
+  /** Q9：行菜单「修改备注」→ 开详情并自动弹出备注编辑。 */
+  onEditNote: (item: ExternalResumeItem) => void;
 }
 
 export default function ExternalResumeFileTable({
@@ -152,6 +165,7 @@ export default function ExternalResumeFileTable({
   pendingFavoriteIds,
   onRename,
   onOpenJobLink,
+  onEditNote,
 }: Props) {
   useLocale(); // 本组件用模块级 t()，必须订阅语言变化（见 i18n/localeSubscription.test.ts）
 
@@ -205,6 +219,7 @@ export default function ExternalResumeFileTable({
     onToggleFavorite,
     onRename,
     onOpenJobLink,
+    onEditNote,
     enterSelecting: batch.enterSelecting,
   };
   // #36 memo 稳定化：面板每次渲染都会换新的回调对象/菜单数组，直接传给 memo 化的
@@ -233,31 +248,13 @@ export default function ExternalResumeFileTable({
     [],
   );
 
-  /** 组头「展开 / 收起」按钮：行点击也能切换，这里拦下冒泡免得净效果为零。 */
-  const toggleButton = (unit: ExternalResumeUnit) => {
-    const expanded = expandedKeys.includes(unit.key);
-    return (
-      <Button
-        type="link"
-        className="external-resume-group-action"
-        aria-expanded={expanded}
-        // 无障碍名用完整句子（"展开这个岗位的简历"），看得见的文字只写「展开 / 收起」。
-        aria-label={t(
-          expanded ? "resumesPage.external.group.collapse" : "resumesPage.external.group.expand",
-        )}
-        onClick={(event) => {
-          event.stopPropagation();
-          toggleUnit(unit.key);
-        }}
-      >
-        {t(
-          expanded
-            ? "resumesPage.external.group.collapseLabel"
-            : "resumesPage.external.group.expandLabel",
-        )}
-      </Button>
-    );
-  };
+  /** 组头「展开 / 收起」按钮：行点击也能切换，按钮内部会拦下冒泡免得净效果为零。 */
+  const toggleButton = (unit: ExternalResumeUnit) => (
+    <ExternalResumeGroupToggle
+      expanded={expandedKeys.includes(unit.key)}
+      onToggle={() => toggleUnit(unit.key)}
+    />
+  );
 
   const columns: TableColumnsType<ExternalUnitRow> = [
     {
@@ -321,6 +318,18 @@ export default function ExternalResumeFileTable({
       render: (_, row) => (row.kind === "group" || row.child ? null : jobCell(row.file, openJob)),
     },
     {
+      // 备注（Q9）：列成为唯一展示（文件格不再内联）。组头给组内最新文件的备注，
+      // 展开后每行给自己的；多文件备注不同时组头只代表最新那一条。
+      title: t("resumesPage.external.column.note"),
+      key: "note",
+      width: EXTERNAL_NOTE_COL_WIDTH,
+      render: (_, row) => (
+        <ExternalResumeNoteCell
+          note={row.kind === "group" ? row.unit.files[0]?.note : row.file.note}
+        />
+      ),
+    },
+    {
       title: t("resumesPage.external.column.created"),
       key: "created",
       width: TIME_COL_WIDTH,
@@ -382,32 +391,9 @@ export default function ExternalResumeFileTable({
    * 多选态的勾选列（自绘，不用 antd 的 `rowSelection`）：**组头没有勾选框**——手册 #2
    * 明确"组头只做汇总与展开，文件自身承担选择"。表头那颗按「本页」勾选（与批量条上的
    * 「全选本页」同一口径），只列本页文件的 id。
+   *
+   * 具体结构在 `externalResumeSelectionColumn.tsx`（Q9 拆出，守 500 行预算）。
    */
-  const selectionColumn: TableColumnsType<ExternalUnitRow>[number] = {
-    key: "select",
-    width: 40,
-    align: "center",
-    title: (
-      <Checkbox
-        aria-label={t("resumesPage.external.selectPage")}
-        checked={pageFileIds.length > 0 && pageFileIds.every((id) => batch.isSelected(id))}
-        indeterminate={
-          batch.selectedCount > 0 &&
-          !pageFileIds.every((id) => batch.isSelected(id)) &&
-          pageFileIds.some((id) => batch.isSelected(id))
-        }
-        onChange={(event) => batch.selectPage(pageFileIds, event.target.checked)}
-      />
-    ),
-    render: (_, row) =>
-      row.kind === "group" ? null : (
-        <Checkbox
-          aria-label={row.file.name}
-          checked={batch.isSelected(row.file.id)}
-          onChange={() => batch.toggle(row.file.id)}
-        />
-      ),
-  };
 
   // 窄档隐藏「最近更新」列（#34）：列宽让给文件名与岗位，时间仍可在宽屏排到。
   const visibleColumns = narrow ? columns.filter((column) => column.key !== "updated") : columns;
@@ -425,7 +411,11 @@ export default function ExternalResumeFileTable({
         className={`external-resume-files${batch.selecting ? " is-selecting" : ""}`}
         rowKey="key"
         size="middle"
-        columns={batch.selecting ? [selectionColumn, ...visibleColumns] : visibleColumns}
+        columns={
+          batch.selecting
+            ? [buildSelectionColumn(pageFileIds, batch), ...visibleColumns]
+            : visibleColumns
+        }
         // 窄视口不压列：内容超出时整表横向滚动（#34），不缩字号、不挤断文件名。
         scroll={{ x: tableWidth + (batch.selecting ? 40 : 0) }}
         dataSource={rows}

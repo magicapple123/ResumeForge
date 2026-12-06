@@ -58,6 +58,7 @@ function stackedGroups() {
       company: "acme",
       delivery_count: 1,
       updated_at: "2026-11-10T08:00:00",
+      note: "follow-up",
     }),
     resume({
       id: 12,
@@ -171,6 +172,27 @@ function stubNarrow(): () => void {
   };
 }
 
+/** 宽档 + 内容区 ≥1366：只让 `min-width` 查询命中，备注列（Q9）因此下发。 */
+function stubNoteWide(): () => void {
+  const original = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (query: string) => ({
+      matches: query.includes("min-width"),
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }),
+  });
+  return () => {
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+  };
+}
+
 /** 按**顶层**空格切分 `grid-template-columns`（`minmax(0,1fr)` 括号里的空格不算分隔）。 */
 function splitTracks(template: string): string[] {
   const tracks: string[] = [];
@@ -217,10 +239,18 @@ function expectVersionTracksMatchTable(container: HTMLElement): void {
 
 /** 版本行里每一格的语义标记（按 DOM 顺序），用于核对"格子顺序 == 跟踪列顺序"。 */
 function versionCellMarkers(versionRow: HTMLElement): string[] {
-  const names = ["favorite", "leading", "time", "delivery", "actions"];
+  // 第二个值是实际的类名后缀：备注格叫 `resume-version-note-cell`，语义名仍是 note。
+  const names: Array<[string, string]> = [
+    ["favorite", "favorite"],
+    ["leading", "leading"],
+    ["note", "note-cell"],
+    ["time", "time"],
+    ["delivery", "delivery"],
+    ["actions", "actions"],
+  ];
   return [...versionRow.children].map((child) => {
-    const hit = names.find((name) => child.classList.contains(`resume-version-${name}`));
-    return hit ?? "unknown";
+    const hit = names.find(([, suffix]) => child.classList.contains(`resume-version-${suffix}`));
+    return hit?.[0] ?? "unknown";
   });
 }
 
@@ -249,6 +279,29 @@ describe("ResumeGroupedTable 版本行与组行逐列对齐", () => {
       // 操作列因此整体左移（真机 940 视口实测 32px 的一部分）。
       expect(container.querySelector(".resume-version-delivery")).toBeNull();
       expectVersionTracksMatchTable(container);
+    } finally {
+      restore();
+    }
+  });
+
+  it("宽档 ≥1366：备注列在父表与版本行同时出现，格子顺序一致", () => {
+    const restore = stubNoteWide();
+    try {
+      const { container } = renderTable({ expandedKeys: ["job:7"] });
+
+      expectVersionTracksMatchTable(container);
+      const versionRow = container.querySelector<HTMLElement>(".resume-version-row");
+      if (!versionRow) throw new Error("expanded group must render version rows");
+      // 备注格从标题后的内联小字变成独立格（Q9）：顺序是 身份 → 备注 → 时间。
+      expect(versionCellMarkers(versionRow)).toEqual([
+        "favorite",
+        "leading",
+        "note",
+        "time",
+        "delivery",
+        "actions",
+      ]);
+      expect(versionRow.querySelector(".resume-version-note-cell")?.textContent).toBe("follow-up");
     } finally {
       restore();
     }

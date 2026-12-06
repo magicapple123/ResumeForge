@@ -22,15 +22,15 @@ export function defaultDetailTab(
 interface DetailState {
   id: number;
   tab: ExternalResumeDetailTab;
-  /** #21：一次性焦点意图——从行菜单「设置目标岗位」进来，目标岗位弹层自动展开一次。 */
-  focus?: "job";
+  /** 一次性焦点意图：`job` = 自动展开目标岗位弹层；`note` = 自动打开备注编辑（Q9）。 */
+  focus?: "job" | "note";
 }
 
 export function useExternalResumeDetail() {
   const [detail, setDetail] = useState<DetailState | null>(null);
 
   const openDetail = useCallback(
-    (item: ExternalResumeItem, tab: ExternalResumeDetailTab, focus?: "job"): void => {
+    (item: ExternalResumeItem, tab: ExternalResumeDetailTab, focus?: "job" | "note"): void => {
       setDetail({ id: item.id, tab, focus });
     },
     [],
