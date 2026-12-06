@@ -83,10 +83,11 @@ describe("InterviewExperiencePanel", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "详情" }));
 
-    // 列表里只显示前 3 条问题摘要，抽屉里要给完整清单与正文。
-    expect(await screen.findByText("正文")).toBeInTheDocument();
+    // 面经专用阅读型抽屉（Q11）：正文分区标题改用「面经正文」，问题清单与编辑按钮仍在。
+    expect(await screen.findByText("面经正文")).toBeInTheDocument();
     expect(screen.getByText("真实问题（2）")).toBeInTheDocument();
     expect(screen.getByText("先问八股再深挖项目")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /编辑/ })).toBeInTheDocument();
   });
 
   it("批量选择：右键进多选 → 勾 2 条 → 删除所选（直接删，撤销在 Toast）→ 一次批量删除请求带全部 id 并重拉", async () => {
