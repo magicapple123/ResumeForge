@@ -11,7 +11,10 @@ Var /GLOBAL RFUpdateWaitVisible
     # --force-run distinguishes the in-app updater from a manual /S install.
     ${GetOptions} $CMDLINE "--force-run" $R0
     ${IfNot} ${Errors}
-      Banner::show /NOUNLOAD /set 76 "$(RF_UPDATE_WAIT_MESSAGE)" "$(RF_UPDATE_WAIT_TITLE)"
+      # The first string is the bold headline, the second is the detail line.
+      # Banner keeps a fixed 257x74 px window, so both strings must stay short
+      # enough to render without clipping; /set only selects the two-line form.
+      Banner::show /NOUNLOAD /set 76 "$(RF_UPDATE_WAIT_TITLE)" "$(RF_UPDATE_WAIT_MESSAGE)"
       StrCpy $RFUpdateWaitVisible "1"
 
       Banner::getWindow /NOUNLOAD
