@@ -52,7 +52,6 @@ class DocReport:
     column_pairs: int = 0
     coverage: float = 1.0
     missing: list[str] = field(default_factory=list)
-    normalized: int = 0
     verdict: str = "拒绝"
     reason: str = ""
     detail: str = ""
@@ -95,7 +94,6 @@ def probe_document(
         return report
 
     report.pages = scan.page_count
-    report.normalized = scan.normalized_fonts
     report.chars = scan.glyph_count
 
     text = "".join(glyph.ch for glyph in (g for page in scan.pages for g in page))

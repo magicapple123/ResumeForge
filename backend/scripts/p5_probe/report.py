@@ -9,14 +9,13 @@ from __future__ import annotations
 
 from .probe import DocReport
 
-_TABLE_HEADER = "| # | 文件 | 类别 | 页 | 字符 | 块 | 可编辑块 | 旋转块 | 分栏对 | 覆盖率 | 归一化字体 | 判定 | 原因码 |"
-_TABLE_RULE = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+_TABLE_HEADER = "| # | 文件 | 类别 | 页 | 字符 | 块 | 可编辑块 | 旋转块 | 分栏对 | 覆盖率 | 判定 | 原因码 |"
+_TABLE_RULE = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
 
 _COLUMN_NOTES = (
     "列说明：「块」= 切出来的文本块总数；「可编辑块」= 正向、字号可用、字全部在系统字体里；"
     "「旋转块」= 块内存在 |旋转角| > 1° 的行；「分栏对」= 左右并列且各自 ≥2 行的块对数；"
-    "「覆盖率」= 文档字符里系统 CJK 字体可渲染的比例；「归一化字体」= 因 `/Encoding` 是"
-    "内嵌 CMap（fpdf2 2.9 + OTF/CFF 的产物）而被改写成 `/Identity-H` 的 Type0 字体数。"
+    "「覆盖率」= 文档字符里系统 CJK 字体可渲染的比例。"
 )
 
 
@@ -71,13 +70,11 @@ def _conclusion(real: list[DocReport], generated: list[DocReport]) -> list[str]:
         "- 并列分栏（表格 / 两栏）**不作为拒绝理由**：切块时同一基线上的多段各自成行、"
         "该行不再跨行合并，编辑单元退化为单行，回流只在该行宽度内，不会跨栏。"
         "（表格样本切出 27 个单元格块，两栏样本切出 20 个单行块。）",
-        "- 6 份 fpdf2 2.9 + 思源黑体（OTF/CFF）导出的样本，pdfminer.six 直接读会得到"
-        "**零个字形**：它们的 `/Encoding` 是内嵌 CMap 流（`CMapName=Adobe-Identity-UCS`），"
-        "而 pdfminer 只按 CMap 名字查预定义表。把该字体改写成 `/Identity-H`（2 字节码 = CID，"
-        "语义等价）后全部可读。**这条必须进实现**，否则本应用自己导出的 PDF 会被误判成扫描件。",
-        "  **反证（已实测）**：把 `normalize_cid_encoding` 短路成恒等函数后重跑，这 6 份"
-        "全部变成 `拒绝`、字符数 0，其中带表格线的那份还被误判成 `pdf_outlined_text`——"
-        "说明「没有文字层」的分支确实会被这条编码差异骗到。",
+        "- 6 份 fpdf2 2.9 + 思源黑体（OTF/CFF）导出的样本，`/Encoding` 是内嵌 CMap 流"
+        "（`CMapName=Adobe-Identity-UCS`）且 `code → CID` 不是恒等映射。PDFium 原生就读内嵌"
+        "CMap，正文与逐字几何都能直接取到，**不需要也不允许**再把 `/Encoding` 改写成"
+        "`/Identity-H`：那会让 `/W`（键是 CID）全部查空、比例宽度字按 1 em 推进，"
+        "自导出件上块宽会超过页宽。",
         "- 旋转 / 倾斜块与含系统字体渲染不出字符的块在**块级**排除，其余照样可编辑。",
     ]
     if doc_rate < 0.6:
@@ -118,7 +115,7 @@ def render_markdown(real: list[DocReport], generated: list[DocReport], meta: dic
             f"| {index} | {row.name} | {'真实' if row.origin == 'real' else '生成'} | "
             f"{row.pages} | {row.chars} | {row.blocks} | {row.editable_blocks} | "
             f"{row.rotated_blocks} | {row.column_pairs} | {row.coverage:.2%} | "
-            f"{row.normalized} | {row.verdict} | `{row.reason}` |"
+            f"{row.verdict} | `{row.reason}` |"
         )
     lines += ["", _COLUMN_NOTES, "", "### 2.1 非可编辑文档的原因", ""]
     flagged = [row for row in rows if row.detail or row.missing]

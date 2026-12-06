@@ -110,7 +110,7 @@ def test_cryptography_is_red_only_on_intel_macos(tmp_path: Path) -> None:
     result = _run(
         tmp_path,
         lock=[
-            ("cryptography==50.0.2", ["pdfminer-six"]),
+            ("cryptography==50.0.2", ["pypdf"]),
             ("starlette==1.10.0", ["-r requirements.txt"]),
         ],
         manifest=["starlette==1.10.0"],
@@ -208,7 +208,7 @@ def test_json_report_records_the_exact_failure_set(tmp_path: Path) -> None:
     result = _run(
         tmp_path,
         lock=[
-            ("cryptography==50.0.2", ["pdfminer-six"]),
+            ("cryptography==50.0.2", ["pypdf"]),
             ("starlette==1.10.0", ["-r requirements.txt"]),
         ],
         manifest=["starlette==1.10.0"],
@@ -233,7 +233,7 @@ def test_print_matrix_covers_five_targets_and_three_versions(tmp_path: Path) -> 
     result = _run(
         tmp_path,
         lock=[
-            ("cryptography==50.0.2", ["pdfminer-six"]),
+            ("cryptography==50.0.2", ["pypdf"]),
             ("starlette==1.10.0", ["-r requirements.txt"]),
         ],
         manifest=["starlette==1.10.0"],

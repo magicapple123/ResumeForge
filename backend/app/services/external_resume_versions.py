@@ -34,7 +34,6 @@ from ..models.external_resume import (
     ExternalResumeRevision,
 )
 from ..models.user_file import UserFile
-from .external_resume_pdf_scan import normalize_cid_encoding
 from .external_resumes import SOURCE_TYPE, prepare_upload
 from .user_files import save_from_bytes, user_files_dir
 
@@ -417,10 +416,14 @@ def _extract(name: str, content: bytes) -> tuple[str, list[str]]:
 
 
 def _pdf_text_without_scan_heuristics(content: bytes) -> str:
-    """按页直读 PDF 文字（先做 CID 编码归一化，才能读到 fpdf2 导出件的字）。"""
+    """按页直读 PDF 文字（pypdf 直读，不再预归一化 ``/Encoding``）。
+
+    早先这里先把 ``/Encoding`` 改写成 ``/Identity-H`` 才能读到 fpdf2 导出件的字；换
+    PDFium 之后归一化整条路径已删除，pypdf 直接读原始字节即可——它按 ``/ToUnicode``
+    取字，不依赖 ``/Encoding`` 的名字。
+    """
     try:
-        raw = normalize_cid_encoding(content)[0]
-        reader = PdfReader(BytesIO(raw), strict=False)
+        reader = PdfReader(BytesIO(content), strict=False)
         return "\n".join((page.extract_text() or "") for page in reader.pages).strip()
     except Exception:  # noqa: BLE001 - 读不出来就维持空正文，上面的警告已经说明
         logger.info("编辑产物直读正文失败", exc_info=True)
