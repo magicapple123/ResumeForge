@@ -132,7 +132,9 @@ export default function JobTable({
       title: t("jobTable.column.title"),
       dataIndex: "title",
       key: "title",
-      width: 260,
+      // Q7：吸收原「薪资」列的 130px（260 → 390），9 列宽度和仍为 1364，
+      // 表格总宽不变，因此不会新增横向滚动。
+      width: 390,
       // 排序走服务端（R14）：本页数据本地排序在分页下必错。
       sorter: true,
       sortOrder: sortOrderFor("title", sortState),
@@ -180,12 +182,6 @@ export default function JobTable({
       title: t("jobTable.column.location"),
       dataIndex: "location",
       width: 90,
-      render: (value) => value || "-",
-    },
-    {
-      title: t("jobTable.column.salary"),
-      dataIndex: "salary",
-      width: 130,
       render: (value) => value || "-",
     },
     {
@@ -358,9 +354,9 @@ export default function JobTable({
         // 空表（无当前页行）时不启用横向滚动：否则 `.ant-table-content` 会变成
         // "可横滚、区域内却没有任何可聚焦元素"的容器，命中 axe 的
         // `scrollable-region-focusable`（serious）。有数据时照旧按列宽固定横滚。
-        // 10 列宽度之和 = 64+260+130+90+130+80+90+180+150+190 = 1364；
-        // 沿用「比列宽和少 14px」的历史取值（原来 1330 / 1344），避免操作列加宽后
-        // 表格总宽突然多出一截。
+        // 9 列宽度之和 = 64+390+130+90+80+90+180+150+190 = 1364（薪资列已移除，
+        // 其 130px 并入岗位列）；沿用「比列宽和少 14px」的历史取值（原来 1330 /
+        // 1344），避免操作列加宽后表格总宽突然多出一截。
         scroll={jobs?.items?.length ? { x: 1350 } : undefined}
         components={{
           body: {
