@@ -1,0 +1,105 @@
+name: Platform wheels (native)
+
+# 定位：**回证 `scripts/check_platform_wheel_coverage.py` 的标签推理与真实 pip 一致**。
+#
+# 守卫脚本在 ubuntu 上跑一次就能覆盖 5 平台 × 3 解释器，但它终究是"按 tag 推理"。
+# 这里在 5 台真 OS 上跑一次 `pip install --dry-run --only-binary=:all: --require-hashes`，
+# 让 pip 用**真实解释器 + 真实平台标签 + 真实 marker 求值**回答同一个问题。
+#
+# 为什么不把解释器窗口也铺开（3.11/3.12/3.13 × 5 = 15 格）：abi 维度归脚本管（它显式
+# 构造 marker 环境按目标版本求值），这个作业要证明的是**平台维度**，每台机器跑一个
+# 解释器就足够。多铺 10 台只是把同一件事重复三遍。
+#
+# 允许路径过滤：这是"慢速确认"，不是每次 PR 的必答项。每次 PR 的必答项是
+# `ci.yml` → `Dependency audit` 里的 `--all`（那里**不做**路径过滤——skipped 不拦人）。
+
+on:
+  schedule:
+    # 每周一 04:00 UTC。上游撤 wheel、发 yank、换构建后端都是随时间发生的，
+    # 没有代码 diff 也要定期复查一遍。
+    - cron: "0 4 * * 1"
+  pull_request:
+    paths:
+      - "backend/requirements*.txt"
+      - "scripts/check_platform_wheel_coverage.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-wheels-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dry-run-install:
+    name: ${{ matrix.target }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x64
+          - os: ubuntu-latest
+            target: linux-x86_64
+          - os: ubuntu-24.04-arm
+            target: linux-aarch64
+          # macos-latest 是 Apple Silicon（GitHub 的 macos-latest 从来不是 Intel）。
+          # Intel 分发必须显式用 macos-15-intel —— 与
+          # scripts/tests/DesktopPackageUpgrade.psm1 里的 runner 映射保持一致。
+          - os: macos-latest
+            target: macos-arm64
+          - os: macos-15-intel
+            target: macos-x86_64
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Assert this runner really is ${{ matrix.target }}
+        # 没有这一步，作业会静默失去证明力：如果 `macos-15-intel` 哪天被 GitHub 换成
+        # arm64 机器，pip 会去装 arm64 的 cryptography（它有），dry-run 全绿——
+        # 于是"Intel macOS 能装"被一份 arm64 的证据背书。平台身份必须先钉死。
+        shell: bash
+        run: |
+          python - "${{ matrix.target }}" <<'PY'
+          import platform
+          import sys
+
+          EXPECTED = {
+              "windows-x64": ("Windows", "AMD64"),
+              "linux-x86_64": ("Linux", "x86_64"),
+              "linux-aarch64": ("Linux", "aarch64"),
+              "macos-arm64": ("Darwin", "arm64"),
+              "macos-x86_64": ("Darwin", "x86_64"),
+          }
+          target = sys.argv[1]
+          want = EXPECTED[target]
+          got = (platform.system(), platform.machine())
+          if got != want:
+              raise SystemExit(
+                  f"::error::runner mismatch for {target}: expected {want[0]}/{want[1]}, "
+                  f"got {got[0]}/{got[1]}"
+              )
+          print(f"{target}: {got[0]}/{got[1]} as expected (Python {platform.python_version()})")
+          PY
+
+      - name: pip dry-run install of the runtime lock (binary wheels only)
+        # `--only-binary=:all:` 是这条命令的全部意义：没有它，pip 会安静地回落到
+        # 源码包，"能装"就变成了"能编译"，而用户机器上没有编译器。
+        # `--require-hashes` 保证验证的是锁里那一份，不是索引上的最新版。
+        shell: bash
+        run: |
+          python -m pip install \
+            --dry-run \
+            --only-binary=:all: \
+            --require-hashes \
+            --no-cache-dir \
+            --ignore-installed \
+            -r backend/requirements.runtime.lock.txt
