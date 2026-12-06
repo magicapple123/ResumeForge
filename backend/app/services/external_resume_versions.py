@@ -34,6 +34,7 @@ from ..models.external_resume import (
     ExternalResumeRevision,
 )
 from ..models.user_file import UserFile
+from .document_text_parse import clean_pdf_text
 from .external_resumes import SOURCE_TYPE, prepare_upload
 from .user_files import save_from_bytes, user_files_dir
 
@@ -420,11 +421,14 @@ def _pdf_text_without_scan_heuristics(content: bytes) -> str:
 
     早先这里先把 ``/Encoding`` 改写成 ``/Identity-H`` 才能读到 fpdf2 导出件的字；换
     PDFium 之后归一化整条路径已删除，pypdf 直接读原始字节即可——它按 ``/ToUnicode``
-    取字，不依赖 ``/Encoding`` 的名字。
+    取字，不依赖 ``/Encoding`` 的名字。这类文件 pypdf 会在每个字前多吐一个 NUL，
+    所以正文要过 :func:`clean_pdf_text`。
     """
     try:
         reader = PdfReader(BytesIO(content), strict=False)
-        return "\n".join((page.extract_text() or "") for page in reader.pages).strip()
+        return "\n".join(
+            clean_pdf_text(page.extract_text() or "") for page in reader.pages
+        ).strip()
     except Exception:  # noqa: BLE001 - 读不出来就维持空正文，上面的警告已经说明
         logger.info("编辑产物直读正文失败", exc_info=True)
         return ""

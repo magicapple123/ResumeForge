@@ -95,6 +95,22 @@ def test_upload_extraction_reads_the_body():
     assert _MARKER in prepared.text, "正文里应有实际内容，而不是只有空白/占位字符"
 
 
+def test_upload_text_carries_no_nul_separators():
+    """⑤ 正文里不许有 NUL 分隔符——``clean_pdf_text`` 的可执行判据。
+
+    pypdf 读这类内嵌 CMap 的 PDF 会在**每个字前多吐一个 NUL**（``"\\x00思\\x00源"``）。
+    那串东西**非空**，所以上面 ③ 的"正文非空"断言照样通过；只有本用例会红。
+    把 ``document_text_parse.clean_pdf_text`` 里的 ``replace`` 去掉即可验证它精确变红。
+    """
+    prepared = prepare_upload("exported.pdf", build_otf_pdf(_BODY))
+
+    assert "\x00" not in prepared.text, (
+        "正文里出现了 NUL 分隔符：pypdf 取字的产物漏出了，"
+        "请检查 document_text_parse.clean_pdf_text 是否还在所有出口生效"
+    )
+    assert _MARKER in prepared.text
+
+
 def test_blocks_never_exceed_the_page_width():
     """④ 块宽不越界：这条是"ASCII 按 1 em 推进"那个宽度 bug 的可执行判据。
 

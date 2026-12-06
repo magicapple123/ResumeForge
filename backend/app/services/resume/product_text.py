@@ -20,6 +20,7 @@ import zipfile
 from xml.etree import ElementTree
 
 from ...schemas.resume import ResumeContent
+from ..document_text_parse import clean_pdf_text
 from .resume_labels import normalize_language
 from .resume_sections import DEFAULT_SECTION_ORDER
 from .resume_visibility import hidden_point_ids, is_hidden_entry
@@ -58,7 +59,7 @@ def extract_pdf_text(content: bytes) -> list[tuple[int, str]]:
     pages: list[tuple[int, str]] = []
     for index, page in enumerate(reader.pages, start=1):
         try:
-            text = page.extract_text() or ""
+            text = clean_pdf_text(page.extract_text() or "")
         except Exception:  # noqa: BLE001 - 单页抽取失败不拖垮整体
             text = ""
         pages.append((index, text))
