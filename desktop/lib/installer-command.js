@@ -15,9 +15,10 @@
 // ——"点完什么都没发生（还黑了一下）"就是它。
 //
 // 现在的契约：**直接 spawn 安装器自己**（GUI 子系统，没有控制台），
-// 等应用退出这件事交给 NSIS。安装器在 `.onInit` 的 customInit 里先跑一次
-// RF_WAIT_APP_EXIT_SOFT（nsis/legacy-data-rescue.nsh），确认 ResumeForge.exe 退干净
-// 才动任何文件：
+// 等应用退出这件事交给 NSIS；`--force-run` 同时让 update-wait-banner.nsh 在主窗口
+// 退出后显示原生等待小窗，避免静默安装期间毫无反馈。安装器在 `.onInit` 的 customInit
+// 里先跑一次 RF_WAIT_APP_EXIT_SOFT（nsis/legacy-data-rescue.nsh），确认 ResumeForge.exe
+// 退干净才动任何文件：
 //   * 已退出   → 照常安装；
 //   * 超时     → 放弃等待、安装继续（SOFT 档不中止，与硬超时的 RF_WaitForAppExit 不同）。
 // 所以"必须等主进程退出"这条约束没有消失，只是执行者从 PowerShell 换成了安装器自己。

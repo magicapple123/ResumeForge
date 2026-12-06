@@ -275,7 +275,7 @@ const userGuideFlow = {
     "窄窗口点**「打开导航」**切换页面，「我的空间」仍在页头；键盘按 Tab 可先到「跳到主要内容」，按回车直接进入正文。常用动作有快捷键：Ctrl/⌘+K 搜索、Ctrl/⌘+S 保存、Ctrl/⌘+Z 撤回、Ctrl/⌘+J 开关助手；「设置 → 操作习惯 → 快捷键」可改键。",
   "userGuideFlow.dataBackup.step1.point11.lead": "检查更新",
   "userGuideFlow.dataBackup.step1.point11.text":
-    "页头刷新图标可检查更新，设置 → 更新与帮助支持下载与后台下载，读取失败先点「重试读取状态」；Windows 用「重启并安装」，macOS / Linux 用 update 脚本，只换程序、保留 data/ 与 .env。启动时只有检测到新版本才弹更新框；「稍后」24 小时内不再提醒，「跳过此版本」以后不再提。",
+    "页头刷新可检查更新，设置 → 更新与帮助支持后台下载；读取失败点「重试读取状态」。Windows 点「重启并安装」，安装时显示等待窗口，完成后自动打开；macOS / Linux 用 update 脚本，仅替换程序，保留 data/ 与 .env。新版本才弹窗；「稍后」静音 24 小时，「跳过此版本」不再提醒。",
   "userGuideFlow.dataBackup.step1.point12.lead": "想卸载",
   "userGuideFlow.dataBackup.step1.point12.text":
     "Windows 双击项目目录里的 uninstall.cmd：默认只删启动器生成的环境与缓存，保留 data/ 与 .env；确认连数据一起删用 uninstall.cmd -Purge。macOS 不需要卸载脚本——直接删掉项目文件夹就是干净卸载。",

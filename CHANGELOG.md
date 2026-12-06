@@ -18,6 +18,8 @@
 
 ### Fixed
 
+- **应用内更新安装阶段新增原生等待小窗。** 下载与校验完成后，主窗口退出不再意味着屏幕进入无反馈空窗：沿用现有 `/S --force-run` 协议，由新安装器内的 NSIS Banner 显示双语的「正在安装更新 / 完成后自动打开」提示并置顶，覆盖等待旧进程退出、卸旧、文件替换与数据恢复；新应用接到启动请求后小窗自动销毁，异常退出也随安装器进程关闭。普通手动安装与卸载不显示这个小窗，不新增 PowerShell / cmd 辅助进程，下载校验、数据保留和重启流程不变。
+
 - **应用内更新装完后会自己回来，并说明「已更新到 x.y.z」。** 此前装完只剩一个静默安装器在后台跑：窗口先消失，装完也不自动打开（2026-12-05 实测：用户手动点开才发现已是新版），全程没有一句话说明更新成功。现在静默安装结束时由安装器用**确定的安装目录**再拉起一次应用，并把结果写进安装日志（`start-app: exec ok / failed / missing`）；应用下次启动对账到「已装成」时把窗口带到前台，并给一条非阻塞提示。刚更新完的十分钟里自动检查不会覆盖这条提示，之后照常恢复，手动检查立即生效。
 - **GitHub Dependabot 安全告警处置完成（33 条未关闭：3 个包升级修复、1 个误报关闭）。** 后端 `filelock` 4.2.10 → 4.3.3（开发链传递依赖 pip-audit → cachecontrol → filelock，一次覆盖 30 条 filelock 公告；生产运行时锁 `requirements.runtime.lock.txt` 不含 filelock，桌面运行时指纹不受影响），用 `uv pip compile --upgrade-package filelock` 重编译 `requirements.lock.txt`，顺带清掉早已不被 playwright 1.65.2 依赖的残留 `pyee`、补全 `opentelemetry-api` 的顶层来源标注（两者版本均未变）。前端经 `pnpm-workspace.yaml` overrides 把 `cross-spawn` 7.1.0 → 7.1.1（GHSA-w3gc-668g-rf8f，高危，Windows 命令注入）、`minimatch` 11.0.8 → 11.0.10（GHSA-3924-r96c-gp9w，低危，共享 matcher 缓存 proto key 绕过），锁文件保持单文档。桌面 `glob@7.2.3` 告警（GHSA-c6wh-w8c3-cv3g）经核实为**误报**，按 inaccurate 关闭：公告针对 glob ≥ 10 的 TS 重写版（`src/ignore.ts` 的 Ignore 类 + path-scurry + minimatch ≥ 9），glob 7 是旧式 JS 实现（`common.js`、minimatch ^3.1.1、无 `src/`），`ignoreMap()` 不做「root 路径拼进 glob 串再 escape 重解析」，漏洞机制不存在，范围 `<= 14.0.5` 误伤旧大版本；不强升是因为 glob 7 被 `@electron/asar@3.4.1`（CJS/callback）与 `rimraf@2.6.3`（temp 用 `rimraf.sync`）依赖，而 asar 4.x 为 ESM-only、最新 electron-builder 26.18.0 仍钉 asar 3.x，强升会破坏桌面打包链。推送后依赖图 compare 已确认 `filelock` 4.2.10 / `cross-spawn` 7.1.0 / `minimatch` 11.0.8 从默认分支移除、新版本无漏洞；剩余 30 条 filelock 告警由 Dependabot 在下一次扫描时自动置为 fixed，不需要再动代码。
 

@@ -102,6 +102,9 @@ Var /GLOBAL RFDstBytes
 # 与 RF_WaitForAppExit 的区别只有超时后的动作（见那个宏的注释）。
 Var /GLOBAL RFAppStillRunning
 
+# 自动更新退出主窗口后的原生等待提示；只在 /S --force-run 路径显示。
+!include "${__FILEDIR__}\update-wait-banner.nsh"
+
 # 诊断通道：只在调用方定义 RF_DIAG_LOG 时编译进去（生产安装包不定义，产物里没有
 # 这段代码）。复制失败时逐条记录"哪个文件、哪一步失败"，供测试装置与排障使用——
 # 2026-10-14 首次演练只看到"校验失败"四个字，定位真实原因花了好几轮往返。
@@ -495,6 +498,9 @@ FunctionEnd
   !insertmacro RF_LOG_OPEN "customInit"
   !insertmacro RF_LOG_ENV
 
+  # 主窗口即将退出；从这里到 customInstall 结束都由安装器自己给出可见反馈。
+  !insertmacro RF_UPDATE_WAIT_SHOW
+
   # 第 17 条：**安装器自己等应用退出**（2026-12-02）。
   # 更新不再由一条脱离的 PowerShell / cmd.exe 等待链拉起（那条链就是更新时那个黑框），
   # 应用退出后安装器是被**直接** spawn 的，所以"等应用退干净再动文件"这一步必须由
@@ -685,6 +691,9 @@ FunctionEnd
       !insertmacro RF_LOG "start-app: missing $R0 (silent install)"
     ${EndIf}
   ${EndIf}
+
+  # 新应用已接到启动请求，关闭安装阶段的小窗；异常退出则由进程退出负责销毁它。
+  !insertmacro RF_UPDATE_WAIT_HIDE
 !macroend
 
 !endif

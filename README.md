@@ -294,7 +294,7 @@ If you believe you have found a security problem, please follow [SECURITY.md](SE
 
 ## 🔄 Updating without losing data
 
-In the Windows desktop app, open **Settings → Updates & help → Check for updates**. The release notes follow the app language. Select **Update now** to download, verify and install the update. The app restarts in place and keeps your resumes and settings. If you hide the download, select **View update progress** in Settings to reopen it.
+In the Windows desktop app, open **Settings → Updates & help → Check for updates**. The release notes follow the app language. Select **Update now** to download, verify and install the update. While the app is closed, a native **Installing update** window remains visible; the updated app then opens automatically and keeps your resumes and settings. If you hide the download, select **View update progress** in Settings to reopen it.
 
 Jobs, Profile, Resumes, assistant history and model configuration are stored in `backend/data/resume_forge.db`; server environment variables are stored in `backend/.env`. Both are ignored by Git, so `git pull` never overwrites them.
 

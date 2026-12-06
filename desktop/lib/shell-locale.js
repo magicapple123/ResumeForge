@@ -156,11 +156,10 @@ const messages = Object.freeze({
     // 会看到中文。文案里必须留下"数据不会被覆盖"这句——用户明确要求告知，而它是
     // 有事实依据的（数据在用户目录，安装器只写安装目录）。
     "update.available.message": "发现新版本 {version}",
-    // 第 17 条：用户要在**点下确认之前**就知道接下来会看到什么。安装器现在是直接
-    // 拉起的 GUI 程序，安装期间屏幕上什么都不显示（没有黑框，也没有窗口）——不说
-    // 清楚，那段"应用关了、什么都没出来"的十几秒就是一次投诉。
+    // 第 17 条：用户要在**点下确认之前**就知道接下来会看到什么。主窗口退出后，
+    // NSIS 会显示置顶的安装等待小窗，装完自动打开应用，不再留下无反馈的空窗。
     "update.available.body":
-      "将下载并安装更新。安装开始后应用会先关闭，安装期间不显示任何窗口，约 10–30 秒后自动重新打开。\n\n" +
+      "将下载并安装更新。安装开始后应用会先关闭，并显示“正在安装更新”的小窗口，完成后自动重新打开。\n\n" +
       "你的简历、岗位与资料都保存在用户目录，更新不会覆盖或删除它们。",
     "update.incomplete.message": "这个版本的安装包还没传全",
     "update.incomplete.body":
@@ -300,12 +299,10 @@ const messages = Object.freeze({
     // to be told, and it is factually safe (data lives in the user folder; the installer
     // only writes the install folder).
     "update.available.message": "Update available: {version}",
-    // Same reason as the zh table (item 17): say what the user is about to see. The
-    // installer is now launched directly as a GUI program, so nothing appears on
-    // screen while it runs -- an unexplained "app closed, then nothing" reads as a crash.
+    // The main window closes, then a small topmost NSIS window covers installation.
     "update.available.body":
-      "The app will download and install the update. When installation starts the app closes first, " +
-      "no window is shown while it installs, and it will reopen automatically in about 10-30 seconds.\n\n" +
+      "The app will download and install the update. The app closes first and shows an “Installing update” window; " +
+      "it will reopen automatically when installation is complete.\n\n" +
       "Your resumes and data live in your user folder and will not be overwritten or deleted.",
     "update.incomplete.message": "This release's installer is not fully uploaded",
     "update.incomplete.body":
