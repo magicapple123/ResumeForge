@@ -60,7 +60,7 @@ test("only the automatic update command shows the native window", () => {
 
 test("the window is visible, topmost and uses the existing bilingual string table", () => {
   const show = macroBody(wait, "RF_UPDATE_WAIT_SHOW");
-  assert.ok(show.includes('Banner::show /NOUNLOAD /set 76 "$(RF_UPDATE_WAIT_MESSAGE)" "$(RF_UPDATE_WAIT_TITLE)"'));
+  assert.ok(show.includes('Banner::show /NOUNLOAD /set 76 "$(RF_UPDATE_WAIT_TITLE)" "$(RF_UPDATE_WAIT_MESSAGE)"'));
   assert.ok(show.includes("Banner::getWindow /NOUNLOAD"));
   assert.ok(show.includes("Pop $R0"));
   assert.ok(show.includes("System::Call 'user32::SetWindowPos(i $R0, i -1, i 0, i 0, i 0, i 0, i 0x0013)'"));
@@ -68,10 +68,13 @@ test("the window is visible, topmost and uses the existing bilingual string tabl
     wizard,
     /!insertmacro RF_STR RF_UPDATE_WAIT_TITLE \\\r?\n\s*"正在安装更新" \\\r?\n\s*"Installing update"/,
   );
-  assert.match(
-    wizard,
-    /!insertmacro RF_STR RF_UPDATE_WAIT_MESSAGE \\\r?\n\s*"正在安装简历通，完成后会自动打开" \\\r?\n\s*"ResumeForge will open automatically when installation is complete"/,
+  const message = wizard.match(
+    /!insertmacro RF_STR RF_UPDATE_WAIT_MESSAGE \\\r?\n\s*"([^"]+)" \\\r?\n\s*"([^"]+)"/,
   );
+  assert.ok(message, "RF_UPDATE_WAIT_MESSAGE must stay bilingual");
+  // Banner is a fixed 257x74 px window: longer copy is clipped mid-character.
+  assert.ok([...message[1]].length <= 12, "the Chinese detail line must fit the fixed banner width");
+  assert.ok(message[2].length <= 30, "the English detail line must fit the fixed banner width");
 });
 
 test("normal completion closes the window after the app launch request", () => {
