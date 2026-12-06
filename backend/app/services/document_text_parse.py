@@ -29,6 +29,24 @@ IMAGE_PAGE_MIN_CHARS = 30
 _DOCX_DOCUMENT_XML = "word/document.xml"
 _DOCX_WORD_NAMESPACE = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
+# pypdf 读"2 字节 CID 字体 + ``/Encoding`` 是内嵌 CMap"的 PDF（fpdf2 2.9 用 OTF/CFF
+# 导出的那一类，正是本应用自己导出的形状）时，会在**每个字前多吐一个 NUL**：正文变成
+# ``"\x00思\x00源\x00黑\x00体"``。那是 pypdf 的取字细节，不是文档内容——留在正文里会让
+# 字数统计、关键词匹配和展示全部错位，而"正文非空"这种断言**照样通过**，所以必须在所有
+# pypdf 取正文的出口显式剔除。早先靠先把 ``/Encoding`` 改写成 ``/Identity-H`` 绕开它，
+# 那条路径已随读引擎更换整段删除，于是改在出口处收口。
+_PDF_NUL = "\x00"
+
+
+def clean_pdf_text(text: str) -> str:
+    """剔除 pypdf 取字时多吐的 NUL 分隔符（成因见 ``_PDF_NUL``）。
+
+    所有从 ``page.extract_text()`` 拿到的正文都要过这一层：``_pdf_text`` /
+    ``_pdf_page_texts`` / ``product_text.extract_pdf_text`` /
+    ``external_resume_versions._pdf_text_without_scan_heuristics``。
+    """
+    return text.replace(_PDF_NUL, "")
+
 
 def _pdf_text(raw: bytes) -> str:
     try:
@@ -37,7 +55,7 @@ def _pdf_text(raw: bytes) -> str:
         if reader.is_encrypted and not reader.decrypt(""):
             raise ValueError("文件有密码保护，请先解除限制后再上传")
         pages = reader.pages[:MAX_PDF_PAGES]
-        return "\n".join(page.extract_text() or "" for page in pages)
+        return "\n".join(clean_pdf_text(page.extract_text() or "") for page in pages)
     except ValueError:
         raise
     except Exception as exc:  # noqa: BLE001 - 第三方解析器抛出的异常类型不固定
@@ -46,20 +64,13 @@ def _pdf_text(raw: bytes) -> str:
 
 
 def _pdf_page_texts(raw: bytes) -> list[str]:
-    """逐页提取 PDF 文字（最多前 ``MAX_PDF_PAGES`` 页）；失败转成用户可读的 ``ValueError``。
-
-    ``\\x00`` 必须剔除：pypdf 读"2 字节 CID 字体且 ``/Encoding`` 是内嵌 CMap"的 PDF
-    （fpdf2 + OTF/CFF 导出的那一类）时，会在每个字前多吐一个 ``NUL``——正文因此变成
-    ``"\\x00思\\x00源"`` 这种形状。那是 pypdf 的取字细节，不是文档内容；留在正文里会让
-    字数统计、搜索和展示全部错位。早先这里靠先把 ``/Encoding`` 改写成 ``/Identity-H``
-    绕开它，现在那条归一化已删除，改在出口处一次剔干净。
-    """
+    """逐页提取 PDF 文字（最多前 ``MAX_PDF_PAGES`` 页）；失败转成用户可读的 ``ValueError``。"""
     try:
         reader = PdfReader(io.BytesIO(raw))
         if reader.is_encrypted and not reader.decrypt(""):
             raise ValueError("文件有密码保护，请先解除限制后再上传")
         return [
-            (page.extract_text() or "").replace("\x00", "") for page in reader.pages[:MAX_PDF_PAGES]
+            clean_pdf_text(page.extract_text() or "") for page in reader.pages[:MAX_PDF_PAGES]
         ]
     except ValueError:
         raise
