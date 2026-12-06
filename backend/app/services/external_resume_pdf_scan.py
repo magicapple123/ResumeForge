@@ -32,6 +32,7 @@ import math
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_raw
@@ -200,8 +201,13 @@ def _char_angle(handle: object, index: int) -> float:
     return float(pdfium_raw.FPDFText_GetCharAngle(handle, index))
 
 
-def _glyphs_of(textpage: object, mediabox: tuple[float, float, float, float], rotate: int):
-    """一页字形。空白字、PDFium 自动生成的字符（换行/连字符）与不可映射字符都丢弃。"""
+def _glyphs_of(textpage: Any, mediabox: tuple[float, float, float, float], rotate: int):
+    """一页字形。空白字、PDFium 自动生成的字符（换行/连字符）与不可映射字符都丢弃。
+
+    ``textpage`` 标成 ``Any`` 而不是 ``object``：pypdfium2 的 ``PdfTextPage`` 没有随包
+    发布类型标注，标 ``object`` 会让 pyright 在 ``.raw`` / ``.get_text_range()`` 上报
+    "Cannot access attribute"，而这两个成员正是这一层唯一依赖的接口。
+    """
     ctm = _ctm_of(mediabox, rotate)
     ctm_angle = math.degrees(math.atan2(ctm[1], ctm[0]))
     handle = textpage.raw
