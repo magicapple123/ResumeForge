@@ -75,6 +75,8 @@ export const GROUP_COLUMN_WIDTHS = {
    * 与内边距也跟着松了一档。
    */
   delivery: 96,
+  /** 备注（Q9）：与平铺表、外部简历表同一列宽；只在 ≥1366 的内容区下发。 */
+  note: 180,
   /** 操作：两个文字按钮 + 一个「⋯」（#13 随 large 档 +8，见上）。 */
   actions: 194,
   /** 版本行的「第 N 版」标记（栅格首格里的定宽前缀，不参与列宽分配）。 */
@@ -98,14 +100,16 @@ export const GROUP_COLUMN_WIDTHS = {
  * 留一个 `0px` 的空跟踪列虽然在父表里"看不见"，但它仍然会跟着后面的列一起参与排布，
  * 是"少一列"与"零宽列"两种口径混用的开始（`ResumeGroupedTable.test.tsx` 为此守了一条）。
  */
-export function versionGridColumns(narrow: boolean): string {
+export function versionGridColumns(narrow: boolean, showNote = false): string {
   const updated = narrow ? GROUP_COLUMN_WIDTHS.updatedNarrow : GROUP_COLUMN_WIDTHS.updated;
   // `minmax(0,1fr)` 不写空格，方便用例按空格切分核对（CSS 不要求空格）。
   const leading = "minmax(0,1fr)";
   // 收藏列（#17）排第一，与父表第一列、岗位广场和平铺表一致。
   const favorite = GROUP_COLUMN_WIDTHS.favorite;
+  // 备注列（Q9）只在宽档出现，位置与父表一致：身份之后、最近更新之前。
+  const note = showNote && !narrow ? ` ${GROUP_COLUMN_WIDTHS.note}px` : "";
   if (narrow) {
     return `${favorite}px ${leading} ${updated}px ${GROUP_COLUMN_WIDTHS.actions}px`;
   }
-  return `${favorite}px ${leading} ${updated}px ${GROUP_COLUMN_WIDTHS.delivery}px ${GROUP_COLUMN_WIDTHS.actions}px`;
+  return `${favorite}px ${leading}${note} ${updated}px ${GROUP_COLUMN_WIDTHS.delivery}px ${GROUP_COLUMN_WIDTHS.actions}px`;
 }

@@ -80,6 +80,8 @@ export interface ExternalResumeDetailDrawerProps {
   revisionId?: number;
   /** #21：动作条的目标岗位弹层自动展开一次（行菜单「设置目标岗位」深链）。 */
   focusJob?: boolean;
+  /** Q9：动作条的备注弹窗自动打开一次（行菜单「修改备注」深链）。 */
+  focusNote?: boolean;
   /** 目标岗位弹层自动展开完成后的一次性回调。 */
   onAutoOpened?: () => void;
 }
@@ -93,6 +95,7 @@ export function ExternalResumeDetailDrawer({
   refreshKey,
   revisionId,
   focusJob = false,
+  focusNote = false,
   onAutoOpened,
 }: ExternalResumeDetailDrawerProps) {
   useLocale();
@@ -392,6 +395,7 @@ export function ExternalResumeDetailDrawer({
             onRecordChange={(next) => applyRecord(next, true)}
             revisionId={viewing?.revisionId}
             focusJob={focusJob}
+            focusNote={focusNote}
             onAutoOpened={onAutoOpened}
           />
           <Tabs

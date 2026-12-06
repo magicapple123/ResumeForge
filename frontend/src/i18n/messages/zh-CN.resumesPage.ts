@@ -95,7 +95,7 @@ const resumesPage = {
   // ── 重命名 / 备注 / 版本对比弹窗 ─────────────────────────
   "resumesPage.rename.title": "重命名简历",
   "resumesPage.rename.namePlaceholder": "简历名称",
-  "resumesPage.note.title": "编辑备注",
+  "resumesPage.note.title": "修改备注",
   "resumesPage.note.placeholder": "备注会显示在简历列表里（选填）",
   "resumesPage.diff.title": "版本对比",
   "resumesPage.diff.baseLabel": "基准版本：",
@@ -147,6 +147,7 @@ const resumesPage = {
   "resumesPage.external.kindOther": "其他",
   "resumesPage.external.column.file": "文件",
   "resumesPage.external.column.job": "目标岗位",
+  "resumesPage.external.column.note": "备注",
   /** #39b：岗位已被删除（外键残留 id、标题为空）时的纯文本说明，不再给死链。 */
   "resumesPage.external.jobMissing": "岗位已删除",
   /** #23/#16：列表行菜单里打开详情、在动作条选择目标岗位。 */
@@ -177,7 +178,7 @@ const resumesPage = {
   "resumesPage.external.note.label": "备注",
   "resumesPage.external.note.display": "备注：{note}",
   "resumesPage.external.note.add": "添加备注",
-  "resumesPage.external.note.edit": "编辑备注",
+  "resumesPage.external.note.edit": "修改备注",
   "resumesPage.external.note.placeholder":
     "记一句这份简历的用途，例如「给甲方的那版」「投后端岗用」",
   "resumesPage.external.note.saved": "备注已保存",

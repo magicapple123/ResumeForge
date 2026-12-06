@@ -32,7 +32,7 @@ export function jobRowMenuGroups(): RowMenuGroupSpec[] {
     {
       key: "edit-info",
       label: t("jobTable.menuGroup.edit"),
-      keys: ["copy", "edit"],
+      keys: ["copy", "note", "edit"],
     },
   ];
 }

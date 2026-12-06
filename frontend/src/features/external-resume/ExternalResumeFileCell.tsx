@@ -11,7 +11,8 @@
  *
  * 1. 类型徽标 + 文件名按钮（点它打开详情；按有没有文字层落到「文本」或「原件」页）；
  * 2. 提取状态副行：「已提取 N 字」/「未提取到文字 · 扫描件或图片型 PDF」（警示色）；
- * 3. **备注**（T28）：有备注才渲染——空备注不留空行（验收项 2）。
+ * 3. **备注**（T28）：Q9 起移到独立列（`ExternalResumeNoteCell`），本格不再内联——
+ *    同一份备注出现两次会让两处更新时只改一处的人以为备注丢了。
  *
  * 收藏星标（#17）已移到表格第一列，不再内联在文件名右侧：三张表统一"星标第一列"。
  *
@@ -48,8 +49,6 @@ export function ExternalResumeFileCell({ item, onOpen, nested = false }: Props) 
   const kind = fileKindOf(item.mime, item.name);
   // 已知类型给格式名（PDF / DOCX…，中英文一致）；只有不认识的类型才需要翻译。
   const badge = fileKindBadge(kind) ?? t("resumesPage.external.kindOther");
-  // 备注是后加的字段（见 `ExternalResumeItem` 的注释），读侧统一归一。
-  const note = item.note ?? "";
 
   return (
     <div className={`external-resume-file${nested ? " is-child" : ""}`}>
@@ -84,16 +83,6 @@ export function ExternalResumeFileCell({ item, onOpen, nested = false }: Props) 
           {t("resumesPage.external.scanStatus")}
         </Typography.Text>
       )}
-      {/* 备注：空串不渲染（不留空行）；单行省略，完整内容在详情的备注弹窗里看。 */}
-      {note ? (
-        <Typography.Text
-          type="secondary"
-          className="external-resume-note"
-          ellipsis={{ tooltip: note }}
-        >
-          {note}
-        </Typography.Text>
-      ) : null}
     </div>
   );
 }

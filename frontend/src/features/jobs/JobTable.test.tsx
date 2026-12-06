@@ -67,6 +67,7 @@ function renderTable(
     selectionMode?: boolean;
     bulkActions?: RowActionItem[];
     onAddToTrack?: (job: JobList) => void;
+    onEditNote?: (job: JobList) => void;
   } = {},
 ) {
   const page: Page<JobList> = { items: jobs, total: jobs.length };
@@ -91,6 +92,7 @@ function renderTable(
           onEdit={noop}
           onDelete={noop}
           onAddToTrack={options.onAddToTrack}
+          onEditNote={options.onEditNote}
           onEnterSelecting={noop}
           bulkActions={options.bulkActions ?? []}
           onPageChange={noop}
@@ -278,6 +280,21 @@ describe("JobTable 行内三点（条目 01）", () => {
     // 「详情 / 生成简历」已经平铺在行上，菜单里重复一遍只会让用户多点一步。
     expect(screen.queryByRole("menuitem", { name: /详情/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /生成简历/ })).toBeNull();
+  });
+
+  it("Q9：「修改备注」在「复制」与「编辑」之间，点击上报当前行", async () => {
+    const job = makeJob();
+    const onEditNote = vi.fn();
+    renderTable([job], { onEditNote });
+
+    fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    const noteItem = await screen.findByRole("menuitem", { name: t("jobTable.action.note") });
+    // 顺序：复制子菜单 → 修改备注 → 编辑。备注改的是标记，不该排到整份表单编辑之后。
+    const labels = screen.getAllByRole("menuitem").map((item) => item.textContent);
+    expect(labels.indexOf(t("jobTable.action.note"))).toBeLessThan(labels.indexOf("编辑"));
+
+    fireEvent.click(noteItem);
+    expect(onEditNote).toHaveBeenCalledWith(job);
   });
 
   it("选择模式下三点与行内主操作一并禁用（batchAction 之外的第二个条件）", () => {

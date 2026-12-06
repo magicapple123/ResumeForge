@@ -98,3 +98,25 @@ describe("ExternalResumePanel · #21 菜单「设置目标岗位」深链", () =
     ).toBeInTheDocument();
   });
 });
+
+describe("ExternalResumePanel · Q9 菜单「修改备注」深链", () => {
+  it("行菜单直接打开详情里的备注弹窗，并带出已有备注", async () => {
+    apiMocks.listExternalResumes.mockResolvedValue({
+      items: [externalResume({ note: "client-version" })],
+      total: 1,
+      page: 1,
+      page_size: 100,
+    });
+    apiMocks.getExternalResume.mockResolvedValue(externalResume({ note: "client-version" }));
+    renderPanel();
+
+    await screen.findByText("external-a.txt");
+    fireEvent.click(screen.getAllByRole("button", { name: t("common.rowActions.more") })[0]);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: t("resumesPage.external.note.edit") }),
+    );
+
+    await waitFor(() => expect(apiMocks.getExternalResume).toHaveBeenCalledWith(1));
+    expect(await screen.findByTestId("external-note-input")).toHaveValue("client-version");
+  });
+});

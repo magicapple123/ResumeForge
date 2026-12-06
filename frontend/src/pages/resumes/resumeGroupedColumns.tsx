@@ -23,7 +23,7 @@
  * 在里面调 `t()` 是替调用方取文案，由 `ResumeGroupedTable` 的 `useLocale()` 负责订阅
  * 语言变化（见 `src/i18n/localeSubscription.test.ts` 里 `isComponentFile` 的说明）。
  */
-import { Button, Tag } from "antd";
+import { Button, Tag, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 import { CtrlClickJobLink } from "../../components/common/CtrlClickJobLink";
 import { t } from "../../i18n";
@@ -51,6 +51,8 @@ export interface GroupedColumnArgs {
   setPreviewId: (id: number) => void;
   /** 窄档（`mqMax("narrow")`）：收窄时间列，收起「投递」列。 */
   narrow: boolean;
+  /** 内容区够宽（`mqMin("base")`，≥1366）才下发备注列，避免压缩唯一的弹性身份列。 */
+  showNote: boolean;
 }
 
 /** 多版本组 / 单版本组 / 通用简历的主身份都是"岗位名或简历标题"，副行各有各的写法。 */
@@ -172,7 +174,7 @@ function groupActions(group: ResumeGroup, args: GroupedColumnArgs) {
 
 /** 五列定义。`narrow` 时**不下发**投递列——见文件头的说明。 */
 export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<ResumeGroup> {
-  const { groupSortState, narrow } = args;
+  const { groupSortState, narrow, showNote } = args;
 
   /**
    * 三态列头：升 → 降 → 取消回默认。默认态不显示箭头（`groupSortOrderFor` 返回 null），
@@ -218,19 +220,41 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
       ...sortProps("company", "resumesPage.list.sort.company"),
       render: (_, group) => groupIdentity(group, args),
     },
-    {
-      title: t("resumes.list.column.lastUpdated"),
-      key: "updated",
-      width: narrow ? GROUP_COLUMN_WIDTHS.updatedNarrow : GROUP_COLUMN_WIDTHS.updated,
-      ...sortProps("updated", "resumesPage.list.sort.updated"),
+  ];
+
+  if (showNote && !narrow) {
+    // 组行显示组内**最新版本**的备注（与「最近更新」列的取值版本一致）；空备注给破折号。
+    columns.push({
+      title: t("resumes.list.column.note"),
+      key: "note",
+      width: GROUP_COLUMN_WIDTHS.note,
       render: (_, group) =>
-        group.latestUpdatedAt ? (
-          <span className="rf-group-num">{formatDateTime(group.latestUpdatedAt)}</span>
+        group.latest.note ? (
+          <Typography.Text
+            type="secondary"
+            className="rf-group-note"
+            ellipsis={{ tooltip: group.latest.note }}
+          >
+            {group.latest.note}
+          </Typography.Text>
         ) : (
           <span className="rf-group-empty">—</span>
         ),
-    },
-  ];
+    });
+  }
+
+  columns.push({
+    title: t("resumes.list.column.lastUpdated"),
+    key: "updated",
+    width: narrow ? GROUP_COLUMN_WIDTHS.updatedNarrow : GROUP_COLUMN_WIDTHS.updated,
+    ...sortProps("updated", "resumesPage.list.sort.updated"),
+    render: (_, group) =>
+      group.latestUpdatedAt ? (
+        <span className="rf-group-num">{formatDateTime(group.latestUpdatedAt)}</span>
+      ) : (
+        <span className="rf-group-empty">—</span>
+      ),
+  });
 
   if (!narrow) {
     columns.push({

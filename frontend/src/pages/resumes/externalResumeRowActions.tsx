@@ -23,6 +23,8 @@ export interface ExternalRowActionDeps {
   onRename: (item: ExternalResumeItem) => void;
   /** #21：行菜单「设置目标岗位」→ 开详情并自动展开岗位弹层。 */
   onOpenJobLink: (item: ExternalResumeItem) => void;
+  /** Q9：行菜单「修改备注」→ 开详情并自动弹出备注编辑。 */
+  onEditNote: (item: ExternalResumeItem) => void;
   enterSelecting: () => void;
 }
 
@@ -74,6 +76,12 @@ export function buildRowMenu(item: ExternalResumeItem, deps: ExternalRowActionDe
       key: "rename",
       label: t("resumesPage.external.rename.action"),
       onClick: () => deps.onRename(item),
+    },
+    // 备注（Q9）：放重命名之后——两者都是"改这一行的标记"，但备注不改变文件名。
+    {
+      key: "note",
+      label: t("resumesPage.external.note.edit"),
+      onClick: () => deps.onEditNote(item),
     },
     {
       key: "job",
