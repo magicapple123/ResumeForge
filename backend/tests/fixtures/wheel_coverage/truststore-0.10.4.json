@@ -1,0 +1,16 @@
+{
+  "info": {
+    "name": "truststore",
+    "version": "0.10.4"
+  },
+  "urls": [
+    {
+      "filename": "truststore-0.10.4-py3-none-any.whl",
+      "packagetype": "bdist_wheel"
+    },
+    {
+      "filename": "truststore-0.10.4.tar.gz",
+      "packagetype": "sdist"
+    }
+  ]
+}

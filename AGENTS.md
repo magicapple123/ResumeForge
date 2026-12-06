@@ -48,6 +48,75 @@
 
 确实拆不了，要在 `_EXEMPTIONS` / `_TEST_EXEMPTIONS` 登记**书面理由 + 到期日**；豁免对象已低于预算或已不存在会单独变红（幽灵豁免）。拆分时注意：`autouse` 夹具是模块级的，拆文件要跟着走；被 `monkeypatch` 的符号必须留在原模块命名空间，否则用例会静默失去约束力。
 
+## 平台兼容红线（发行平台矩阵 / 依赖 wheel 覆盖）
+
+**每个版本都必须同时在全部发行平台上可安装，且首次运行不需要编译器。** 这不是文档里的
+一句话，是 PR 上会红的机器闸门：`scripts/check_platform_wheel_coverage.py`，由 CI 的
+`Dependency audit` 作业以 `--all` **每次 PR 都跑**（不做路径过滤——skipped 的检查不会拦住
+任何人）。退出码 1 才是"依赖不满足"，2 是"守卫自己没跑成"，两者文案不同。
+
+### 发行平台矩阵
+
+| 平台键 | 发行目标 | 真机 runner |
+| --- | --- | --- |
+| `windows-x64` | Windows 10/11 x64 | `windows-latest` |
+| `macos-arm64` | macOS 14+ arm64 | `macos-latest`（Apple Silicon） |
+| `macos-x86_64` | macOS 14+ **x86_64** | `macos-15-intel` |
+| `linux-x86_64` | Linux x86_64（glibc ≥ 2.31） | `ubuntu-latest` |
+| `linux-aarch64` | Linux aarch64（glibc ≥ 2.31） | `ubuntu-24.04-arm` |
+
+解释器窗口 **Python 3.11 – 3.13**（3.10 已 EOL，是本仓库的下限）。矩阵是 5 × 3 = 15 格，
+每格都要成立；一格不过就等于那个平台这个版本不能发。
+
+### 四条硬规则
+
+1. **全平台必须有预编译 wheel。** `py3-none-any` 算；`abi3` 向前兼容算；`musllinux_*`
+   与裸 `linux_*` **不**算（不是 glibc 产物）；只有 sdist 等于要求用户机器上有编译器。
+2. **不许用环境标记把发行平台排除。** `; sys_platform != 'darwin'` 这类 marker 会让守卫
+   "合法地"漏掉一个平台，等于悄悄停发该平台。marker 只能用来排除**我们本来就不发**的
+   组合（例如 PyPy）。
+3. **改依赖 = 改清单 + uv 重锁 + 跑守卫，三步缺一红。** 只改 `requirements.txt` 不重锁，
+   闭包没变、守卫看不见（假绿）；只重锁不改清单，`pip install -r requirements.txt` 与锁会
+   漂移。守卫的清单/锁同步断言就是钉这两件事。
+4. **做不到就停下来问。** 处置顺序：换版本 → 换等价实现 → 登记 allowlist。allowlist 必须
+   在 `AGENTS.md` 写明包名、缺哪个平台、书面理由、到期日，并让 `--all` 的输出点得到。
+   **禁止**用 `continue-on-error` / 阈值 / 静默过滤 / `continue` 把它弄绿。
+
+### 已知例外
+
+- `onnxruntime` 系走 `RUNTIME_ONLY` 资产，**不在** `requirements.txt` 里，因此不在守卫范围；
+  它们的平台覆盖由 macOS / Windows 运行时作业单独保证。
+- `desktop/payload/**` 是**生成目录**，里面是陈旧的依赖副本。**不许 grep 全仓当证据**——
+  grep 到的不等于发行包里真正装的那份；要证据就看锁 + 守卫输出。
+
+### 本机三条命令
+
+守卫依赖 `packaging`（CI 的步子里显式装，`backend/.venv` 里本来就有）；当前解释器没装它时
+守卫会以**退出码 2** 退出并提示装包——那不是"依赖不满足"，别当成 1 读。
+
+```bash
+# 全量：改依赖后、开 PR 前必跑
+python scripts/check_platform_wheel_coverage.py --all \
+  --lock backend/requirements.runtime.lock.txt --requirements backend/requirements.txt
+# 只看本次动到的包（快）
+python scripts/check_platform_wheel_coverage.py --changed-from HEAD~1 \
+  --lock backend/requirements.runtime.lock.txt --requirements backend/requirements.txt
+# 先看矩阵再动手：每格数字 = 该格缺 wheel 的包数
+python scripts/check_platform_wheel_coverage.py --print-matrix
+```
+
+### 退出码语义
+
+| 码 | 含义 | 该做什么 |
+| --- | --- | --- |
+| `0` | 全绿 | 无 |
+| `1` | 依赖真不满足（含"清单与锁不同步"） | 按硬规则 4 处置，**不要**加豁免糊过去 |
+| `2` | 守卫自己没跑成（网络、解析、包查不到） | 修守卫或网络；**不是**通过，也**不是**依赖问题 |
+
+**真实 macOS x64 的最终证明只有 CI 的 `macos-15-intel`**（`.github/workflows/platform-wheels-native.yml`
+在 5 台真 OS 上跑 `pip install --dry-run --only-binary=:all: --require-hashes`）；本机的矩阵
+输出只证明标签推理，不证明真机。
+
 ## 工作流程
 
 收到修改需求后按以下顺序执行：
@@ -225,7 +294,7 @@ Windows 侧对应的是 `windows-end-to-end`（从干净检出走完整启动链
 
 - **mac 安装包（dmg，v1.0.1 起提供）**：在 macOS 上构建 `bash scripts/build-desktop-mac.sh --arch both`（或 `--arch x64|arm64|universal`），产物为 `desktop/out/ResumeForge-<ver>-{x64,arm64}.dmg` + 同名 `.sha256`。**未签名**（无 Apple 开发者证书），发布说明里必须写清右键→打开 / `xattr -dr com.apple.quarantine` 的打开方式。
 - **日常发版优先走 CI**：`gh workflow run release-assets.yml -f tag=<tag> -f dry_run=true|false`——Windows `Setup.exe` 与 mac 双架构 dmg 一并构建并挂到对应 Release（`dry_run=false` 才上传）。构建源默认=该 tag（产物与发行严格对应）；流程与已知坑见 `docs/mac-build-handoff.md`。
-- **桌面运行时缓存**：`desktop/python-runtime.zip` 由依赖清单守卫自动管理——requirements 指纹或 Python 版本不匹配时 `Build-Desktop.ps1` 会自动重建（`scripts/PythonRuntimeManifest.ps1`，测试 `scripts/tests/Test-PythonRuntimeGuard.ps1` 随 CI 运行）。不要手工复用陈旧 zip。
+- **桌面运行时缓存**：`desktop/python-runtime.zip` 由依赖清单守卫自动管理——requirements 指纹或 Python 版本不匹配时 `Build-Desktop.ps1` 会自动重建（`scripts/PythonRuntimeManifest.ps1`，测试 `scripts/tests/Test-PythonRuntimeGuard.ps1` 随 CI 运行）。不要手工复用陈旧 zip。**依赖一变更就让它自动重建，不要手工复用陈旧 zip**；重建后跑 `scripts/tests/Test-PythonRuntimeGuard.ps1` 复核，确认 zip 里的包集合与新的锁一致（锁改了 zip 没改，就是"装进去的还是老闭包"）。
 
 ### 本地运行
 

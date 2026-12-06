@@ -1,0 +1,16 @@
+{
+  "info": {
+    "name": "starlette",
+    "version": "1.10.0"
+  },
+  "urls": [
+    {
+      "filename": "starlette-1.10.0-py3-none-any.whl",
+      "packagetype": "bdist_wheel"
+    },
+    {
+      "filename": "starlette-1.10.0.tar.gz",
+      "packagetype": "sdist"
+    }
+  ]
+}

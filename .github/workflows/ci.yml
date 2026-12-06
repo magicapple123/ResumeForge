@@ -1186,6 +1186,45 @@ jobs:
         working-directory: frontend
         run: pnpm audit --prod --audit-level=high --registry=https://registry.npmjs.org
 
+      - name: Cache platform wheel metadata
+        # 缓存的是 PyPI JSON（每包一份），不是 wheel 本体。key 跟着两份依赖文件的
+        # hash 走：依赖一改就换 key，绝不会拿旧元数据替新版本背书。
+        # 路径必须与守卫的默认 --cache-dir 一致（~/.cache/rf-wheel-coverage）。
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/rf-wheel-coverage
+          key: rf-wheel-coverage-${{ hashFiles('backend/requirements.runtime.lock.txt', 'backend/requirements.txt') }}
+          restore-keys: |
+            rf-wheel-coverage-
+
+      - name: Verify every release platform has a prebuilt wheel (blocking)
+        # 发行平台红线：Windows x64 / macOS arm64 / macOS x86_64 / Linux x86_64 /
+        # Linux aarch64 × Python 3.11–3.13，锁里每个包都必须有预编译 wheel。
+        # 2.4.0 停发 x64.dmg 的根因就是 cryptography 50.x 没有 Intel macOS wheel；
+        # 这条闸门把"下次还会这样"拦在 PR 上，而不是等发版时才发现。
+        #
+        # **每次 PR 都跑 --all，不做 paths 过滤**：skipped 的检查不会拦住任何人。
+        # 退出码 1 = 依赖真不满足；2 = 守卫自己没跑成（网络/解析/包查不到）。
+        # 两者文案不同，看输出就能分清"要改依赖"还是"要修守卫"。
+        run: |
+          python -m pip install "packaging>=26"
+          python scripts/check_platform_wheel_coverage.py \
+            --lock backend/requirements.runtime.lock.txt \
+            --requirements backend/requirements.txt \
+            --all \
+            --json runtime/wheel-coverage.json
+
+      - name: Upload platform wheel coverage report
+        # `if: always()` 是必须的：守卫红的时候才是留证最有价值的时候，而默认的
+        # success() 恰恰会把这一步跳过，于是"红了但看不到矩阵"。
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: platform-wheel-coverage
+          path: runtime/wheel-coverage.json
+          retention-days: 30
+          if-no-files-found: error
+
   desktop-shell:
     name: Desktop shell (windows packaging)
     runs-on: windows-latest
