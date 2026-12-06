@@ -3,17 +3,22 @@
 
 三件事，都是**只读**的：
 
-1. **归一化 CID 编码**（:func:`normalize_cid_encoding`）：fpdf2 2.9 用 OTF/CFF 字体导出
-   时，Type0 字体的 ``/Encoding`` 是内嵌 CMap 流（``CMapName=Adobe-Identity-UCS``），
-   而 pdfminer.six 只按 CMap **名字**查预定义表，查不到就退回一个空 CMap——表现为
-   整份 PDF 零个字形，会被误判成扫描件。改写成 ``/Identity-H`` 语义完全等价
-   （2 字节码就是 CID），``/ToUnicode`` 照旧负责 CID → Unicode。**只改分析用的副本**，
-   输出的 PDF 一个字节都不动。
-2. **字形提取**（:func:`scan_pdf`）：pdfminer.six 逐页取 ``LTChar``，连同字号、基线
-   （``LTChar.matrix`` 的平移量，不是 bbox 顶边）与旋转角一起交出去。
-3. **能力探测**：解析失败 / 加密 / 表单字段 / 没有文本层（扫描件）/ 文字已转曲
+1. **字形提取**（:func:`scan_pdf`）：pypdfium2 逐字取文本与几何，连同字号、基线
+   （``FPDFText_GetCharOrigin`` 的 y，不是 bbox 顶边）与旋转角一起交出去。
+2. **能力探测**：解析失败 / 加密 / 表单字段 / 没有文本层（扫描件）/ 文字已转曲
    → 抛 :class:`PdfEditError`（带原因码），由接口层转成 4xx。**宁可拒绝，不产出压坏的
    PDF**——这与项目里"登录状态无法判断要说清原因"是同一条原则。
+3. **字体能力**：系统 CJK 字体的路径与字符集（导出链与编辑链共用）。
+
+**为什么不再改写 ``/Encoding``**：fpdf2 2.9 用 OTF/CFF 字体导出时，Type0 字体的
+``/Encoding`` 是内嵌 CMap 流，且 ``code → CID`` **不是恒等映射**。早先那版会把
+``/Encoding`` 直接改写成 ``/Identity-H``（于是 code 直接当 CID），
+``/ToUnicode`` 照旧负责 CID → Unicode，看上去"文本等价"——但 ``/W`` 的键是 CID，
+映射被抹平后比例宽度字全部查不到、按 1 em 推进，同一条行内 x 逐字累积漂移：
+实测自导出件上块宽可达 913pt 而页宽只有 595pt，英文词间空格也恢复不出来。
+PDFium 原生就读内嵌 CMap，不需要这条改写；把映射抹平反而会把这个错位强加给新引擎
+（实测 PDFium 读归一化副本的漂移与旧引擎逐值同量级）。所以这条路径整段删除，
+连同它的 3 个生产调用点。
 
 不在这层做的事：切块（见 ``external_resume_pdf_blocks``）与写回（见
 ``external_resume_pdf``）。这一层不认识"块"，只认识"字形"。
@@ -21,20 +26,19 @@
 
 from __future__ import annotations
 
+import ctypes
 import logging
+import math
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_raw
 from fontTools.ttLib import TTFont
-from pdfminer.converter import PDFPageAggregator
-from pdfminer.layout import LAParams, LTChar, LTContainer, LTFigure
-from pdfminer.pdfinterp import PDFPageInterpreter, PDFResourceManager
-from pdfminer.pdfpage import PDFPage
-from pypdf import PdfReader, PdfWriter
-from pypdf.generic import NameObject
+from pypdf import PdfReader
 
-from .external_resume_pdf_blocks import Glyph, glyph_angle
+from .external_resume_pdf_blocks import Glyph
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +62,11 @@ _MESSAGES = {
 
 # 转曲判据：没有字形、却有大量矢量路径算子。
 _OUTLINED_PATHS = 50
-# 解析深度上限：防御异常嵌套的 LTContainer 链。
-_MAX_DEPTH = 12
+# PDFium 用这几个码点表示"这里没有可映射的字符"。它们不是正文，混进去会把
+# 行/块的字符数算错（真实语料里 PDFium 返回 24253 个字符，其中 6039 个是空白）。
+_BLANK_UNICODE = frozenset({"\ufffe", "\ufffd", "\uffff", "\u0000"})
+# 页几何读不出来时的兜底：Letter。只在 pypdf 也读不出 mediabox 时才会用到。
+_FALLBACK_BOX = (0.0, 0.0, 612.0, 792.0)
 
 
 class PdfEditError(ValueError):
@@ -83,8 +90,6 @@ class PdfScan:
     page_count: int = 0
     # 逐页字形（下标 0 = 第 1 页）。
     pages: list[list[Glyph]] = field(default_factory=list)
-    # 被归一化改写 /Encoding 的 Type0 字体数（诊断用；0 = 原文件本来就标准）。
-    normalized_fonts: int = 0
 
     @property
     def glyph_count(self) -> int:
@@ -99,84 +104,177 @@ def read_reader(data: bytes) -> PdfReader | None:
         return None
 
 
-def normalize_cid_encoding(data: bytes) -> tuple[bytes, int]:
-    """把「内嵌 CMap 的 2 字节恒等编码」改写成 ``/Identity-H``，返回（新字节, 改写数）。"""
-    reader = read_reader(data)
-    if reader is None:
-        return data, 0
-    rewritten = 0
+# --------------------------------------------------------------------------- #
+# 坐标与角度对齐
+# --------------------------------------------------------------------------- #
+def _ctm_of(mediabox: tuple[float, float, float, float], rotate: int) -> tuple[float, ...]:
+    """复现 ``PDFPageInterpreter.process_page``（旧读引擎）构造的 ctm。
+
+    PDFium 给的是**未平移、未按 /Rotate 旋转**的 PDF 用户空间；编辑链下游（切块阈值、
+    基线、右对齐）用的都是"按 MediaBox 原点平移 + 按 /Rotate 旋转"之后的空间。
+    这里把前者换算到后者，换算公式与探针逐值一致（0/90/180/270 四个旋转下自检通过）。
+    """
+    x0, y0, x1, y1 = mediabox
+    if rotate == 90:
+        return (0.0, -1.0, 1.0, 0.0, -y0, x1)
+    if rotate == 180:
+        return (-1.0, 0.0, 0.0, -1.0, x1, y1)
+    if rotate == 270:
+        return (0.0, 1.0, -1.0, 0.0, y1, -x0)
+    return (1.0, 0.0, 0.0, 1.0, -x0, -y0)
+
+
+def _apply_ctm(ctm: tuple[float, ...], x: float, y: float) -> tuple[float, float]:
+    a, b, c, d, e, f = ctm
+    return (a * x + c * y + e, b * x + d * y + f)
+
+
+def _norm_degrees(value: float) -> float:
+    """归一到 (-180, 180]。"""
+    while value > 180.0:
+        value -= 360.0
+    while value <= -180.0:
+        value += 360.0
+    return value
+
+
+def _page_frame(reader: PdfReader, index: int) -> tuple[tuple[float, float, float, float], int]:
+    """取第 ``index`` 页的（mediabox, /Rotate）。
+
+    **必须走 pypdf，不能用 PDFium 的 ``get_mediabox()``**：fpdf2 把 ``/MediaBox`` 挂在
+    ``/Pages`` 节点上（PDF 允许继承），而 ``FPDFPage_GetMediaBox`` 只读页字典，读不到就
+    回退成 Letter ``612×792``——实测 16 份样本里 9 份读错，含真实语料 3/10（正是本应用
+    自己导出的那三份「作品集」）。页尺寸本身用 ``get_size()`` 是对的（0/16 读错），但它
+    拿不到**原点**，而 ctm 需要原点。所以页几何一律取 pypdf。
+    """
     try:
-        for page in reader.pages:
-            fonts = (page.get("/Resources") or {}).get("/Font") or {}
-            for ref in dict(fonts).values():
+        page = reader.pages[index]
+        box = page.mediabox
+        mediabox = (float(box.left), float(box.bottom), float(box.right), float(box.top))
+        return mediabox, int(page.rotation or 0)
+    except Exception:  # noqa: BLE001 - 页几何读不出来就用兜底，别让整份文件炸掉
+        logger.info("读取第 %s 页的页几何失败，按 Letter 兜底", index + 1, exc_info=True)
+        return _FALLBACK_BOX, 0
+
+
+# --------------------------------------------------------------------------- #
+# PDFium 逐字取字
+# --------------------------------------------------------------------------- #
+def _font_size(handle: object, index: int) -> float:
+    """``Tf`` 的字号（**未**乘文本矩阵缩放）。"""
+    return float(pdfium_raw.FPDFText_GetFontSize(handle, index))
+
+
+def _matrix_scale(handle: object, index: int) -> float:
+    """文本矩阵的缩放 ``hypot(a, b)``：把 ``Tf`` 字号还原成实际字号。
+
+    真实语料里有 7/10 份带 0.75 缩放（``Tf 10.2`` + ``matrix a=d=0.75`` → 实际 7.65pt），
+    直接用裸字号会让字号整体偏大 1/0.75，字号一致率只剩 24.67%。
+    """
+    matrix = pdfium_raw.FS_MATRIX()
+    if not pdfium_raw.FPDFText_GetMatrix(handle, index, ctypes.byref(matrix)):
+        return 1.0
+    scale = math.hypot(float(matrix.a), float(matrix.b))
+    return scale if scale > 0.0 else 1.0
+
+
+def _char_origin(handle: object, index: int) -> tuple[float, float]:
+    """字形原点 = 基线起点。"""
+    x = ctypes.c_double(0.0)
+    y = ctypes.c_double(0.0)
+    if not pdfium_raw.FPDFText_GetCharOrigin(handle, index, ctypes.byref(x), ctypes.byref(y)):
+        return (0.0, 0.0)
+    return (x.value, y.value)
+
+
+def _loose_box(handle: object, index: int) -> tuple[float, float, float, float]:
+    """loose 盒 = ``origin.x → origin.x + advance``，即字形的推进盒（不是 ink 盒）。"""
+    rect = pdfium_raw.FS_RECTF()
+    if not pdfium_raw.FPDFText_GetLooseCharBox(handle, index, ctypes.byref(rect)):
+        return (0.0, 0.0, 0.0, 0.0)
+    return (float(rect.left), float(rect.right), float(rect.bottom), float(rect.top))
+
+
+def _char_angle(handle: object, index: int) -> float:
+    """字形旋转角（弧度）。PDFium 不含 /Rotate 的 ctm 旋转，调用方要显式减掉。"""
+    return float(pdfium_raw.FPDFText_GetCharAngle(handle, index))
+
+
+def _glyphs_of(textpage: object, mediabox: tuple[float, float, float, float], rotate: int):
+    """一页字形。空白字、PDFium 自动生成的字符（换行/连字符）与不可映射字符都丢弃。"""
+    ctm = _ctm_of(mediabox, rotate)
+    ctm_angle = math.degrees(math.atan2(ctm[1], ctm[0]))
+    handle = textpage.raw
+    glyphs: list[Glyph] = []
+    for index in range(int(pdfium_raw.FPDFText_CountChars(handle))):
+        text = textpage.get_text_range(index, 1)
+        if not text:
+            code = int(pdfium_raw.FPDFText_GetUnicode(handle, index))
+            text = chr(code) if code else ""
+        if not text.strip() or text in _BLANK_UNICODE:
+            continue
+        if int(pdfium_raw.FPDFText_IsGenerated(handle, index)):
+            # PDFium 自己插的换行/连字符：原 PDF 里不存在，会把行与块的切分算错。
+            continue
+        if int(pdfium_raw.FPDFText_HasUnicodeMapError(handle, index)):
+            # /ToUnicode 映射失败：取到的是码位而不是字，留着只会污染正文。
+            continue
+        size = _font_size(handle, index) * _matrix_scale(handle, index)
+        if size <= 0.0:
+            continue
+        origin_x, origin_y = _char_origin(handle, index)
+        left, right, bottom, top = _loose_box(handle, index)
+
+        x0, y0 = _apply_ctm(ctm, left, bottom)
+        x1, y1 = _apply_ctm(ctm, right, top)
+        _baseline_x, baseline = _apply_ctm(ctm, origin_x, origin_y)
+        if x1 < x0:
+            x0, x1 = x1, x0
+        if y1 < y0:
+            y0, y1 = y1, y0
+
+        angle = _norm_degrees(math.degrees(_char_angle(handle, index)) - ctm_angle)
+        # bbox 顶边按基线口径还原：loose.top 是 ascent 线（与 em 盒差 5.98pt / 8.06pt），
+        # 而下游的"字号 ≈ y1 - y0"与行高判断都按 em 盒写的，所以取 y1 = y0 + size。
+        glyphs.append(
+            Glyph(
+                ch=text,
+                x0=x0,
+                x1=x1,
+                y0=y0,
+                y1=y0 + size,
+                size=size,
+                baseline=baseline,
+                angle=angle,
+            )
+        )
+    return glyphs
+
+
+def _page_glyphs(
+    data: bytes, frames: list[tuple[tuple[float, float, float, float], int]]
+) -> list[list[Glyph]]:
+    """整份 PDF 的逐页字形：PDFium 文档只打开一次。"""
+    pages: list[list[Glyph]] = []
+    document = pdfium.PdfDocument(data)
+    try:
+        total = len(document)
+        for index, (mediabox, rotate) in enumerate(frames):
+            if index >= total:
+                pages.append([])
+                continue
+            page = document[index]
+            try:
+                textpage = page.get_textpage()
                 try:
-                    font = ref.get_object()
-                except Exception:  # noqa: BLE001 - 单个字体坏掉不影响其它字体
-                    continue
-                if font.get("/Subtype") != "/Type0":
-                    continue
-                encoding = font.get("/Encoding")
-                if encoding is None or not hasattr(encoding, "get"):
-                    # 已经是 /Identity-H 这类名字，或根本没有编码声明：不动。
-                    continue
-                if "Identity" not in str(encoding.get("/CMapName") or ""):
-                    continue
-                font[NameObject("/Encoding")] = NameObject("/Identity-H")
-                rewritten += 1
-        if not rewritten:
-            return data, 0
-        buffer = BytesIO()
-        PdfWriter(clone_from=reader).write(buffer)
-        return buffer.getvalue(), rewritten
-    except Exception:  # noqa: BLE001 - 归一化失败就交回原文，让解析去报它自己的错
-        logger.info("PDF 编码归一化失败，按原文件继续", exc_info=True)
-        return data, 0
-
-
-def _iter_chars(node, depth: int = 0):
-    """递归取字形；``LTFigure`` 自带坐标变换，跳过（里面的字位置不可比）。"""
-    if depth > _MAX_DEPTH:
-        return
-    if isinstance(node, LTChar):
-        yield node
-        return
-    if isinstance(node, LTFigure):
-        return
-    if isinstance(node, LTContainer):
-        for child in node:
-            yield from _iter_chars(child, depth + 1)
-
-
-def _glyph_of(char: LTChar) -> Glyph | None:
-    """``LTChar`` → :class:`Glyph`；空白字与缺矩阵的字形丢弃。"""
-    text = char.get_text()
-    if not text or not text.strip():
-        return None
-    matrix = getattr(char, "matrix", None)
-    if matrix is None:
-        return None
-    return Glyph(
-        ch=text,
-        x0=float(char.x0),
-        x1=float(char.x1),
-        y0=float(char.y0),
-        y1=float(char.y1),
-        size=float(char.size or 0.0),
-        # 基线 = 文本矩阵的平移量（bbox 顶边会让中英混排改完错半格）。
-        baseline=float(matrix[5]) + float(getattr(char, "rise", 0) or 0),
-        angle=glyph_angle(matrix),
-    )
-
-
-def _page_layouts(data: bytes) -> list:
-    manager = PDFResourceManager()
-    device = PDFPageAggregator(manager, laparams=LAParams())
-    interpreter = PDFPageInterpreter(manager, device)
-    layouts = []
-    for page in PDFPage.get_pages(BytesIO(data), check_extractable=True):
-        interpreter.process_page(page)
-        layouts.append(device.get_result())
-    return layouts
+                    pages.append(_glyphs_of(textpage, mediabox, rotate))
+                finally:
+                    textpage.close()
+            finally:
+                page.close()
+    finally:
+        document.close()
+    return pages
 
 
 def _content_stats(reader: PdfReader | None) -> tuple[int, int]:
@@ -233,19 +331,17 @@ def scan_pdf(data: bytes) -> PdfScan:
         logger.info("读取 PDF 根对象失败（表单检测跳过）", exc_info=True)
 
     try:
-        analysis_bytes, normalized = normalize_cid_encoding(data)
-        layouts = _page_layouts(analysis_bytes)
+        try:
+            frames = [_page_frame(reader, index) for index in range(len(reader.pages))]
+        except Exception as exc:  # noqa: BLE001 - 页树坏了同样是"这份文件不能用"
+            raise PdfEditError(CODE_PARSE_FAILED, f"{type(exc).__name__}") from exc
+        pages = _page_glyphs(data, frames)
     except PdfEditError:
         raise
     except Exception as exc:  # noqa: BLE001 - 解析失败一律拒绝，不产出坏 PDF
         raise PdfEditError(CODE_PARSE_FAILED, f"{type(exc).__name__}") from exc
 
-    pages: list[list[Glyph]] = []
-    for layout in layouts:
-        glyphs = [glyph for glyph in (_glyph_of(char) for char in _iter_chars(layout)) if glyph]
-        pages.append(glyphs)
-
-    scan = PdfScan(page_count=len(pages), pages=pages, normalized_fonts=normalized)
+    scan = PdfScan(page_count=len(pages), pages=pages)
     if scan.glyph_count == 0:
         paths, images = _content_stats(reader)
         if images:
@@ -309,7 +405,6 @@ __all__ = [
     "CODE_UNSUPPORTED",
     "PdfEditError",
     "PdfScan",
-    "normalize_cid_encoding",
     "read_reader",
     "scan_pdf",
     "system_font_charset",

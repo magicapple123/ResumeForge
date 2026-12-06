@@ -43,7 +43,7 @@ SAMPLE_NAMES: tuple[str, ...] = (
 )
 
 # 样本字体刻意用**仓库自带的思源黑体 OTF**：它走 CFF/CIDFontType0 那条路，产物的
-# `/Encoding` 是内嵌 CMap 流——正是 pdfminer.six 读不出字、必须做编码归一化的那一类。
+# `/Encoding` 是内嵌 CMap 流——正是旧读引擎读不出字、必须做编码改写的那一类。
 # 用系统 TrueType（msyh）生成会写成 `/Identity-H`，把这条最关键的坑盖住。
 SAMPLE_FONT = Path(__file__).resolve().parents[2] / "data" / "fonts" / "SourceHanSansSC-Regular.otf"
 

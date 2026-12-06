@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""探针（#5 步骤 0）：pdfminer.six 能不能把真实简历 PDF 切成可编辑文本块。
+"""探针（#5 步骤 0）：PDFium 能不能把真实简历 PDF 切成可编辑文本块。
 
 **为什么先跑探针**：外部简历「应用内编辑」的前提是"文字版 PDF 能被稳定切成以文本块
 为单位的编辑单元"。这个前提读文档确认不了——真实语料里有扫描件、有转曲的作品集、
@@ -71,13 +71,13 @@ _USAGE_HINT = (
 
 
 def _environment(regular_font: Path) -> str:
-    """环境指纹：换了 pdfminer 版本或字体，数字就可能不同，报告里要能对上。"""
+    """环境指纹：换了逐字几何引擎或字体，数字就可能不同，报告里要能对上。"""
     import fontTools
-    import pdfminer
     import pypdf
+    import pypdfium2.version as pdfium_version
 
     return (
-        f"pdfminer.six {getattr(pdfminer, '__version__', '?')} / pypdf {pypdf.__version__} / "
+        f"pypdfium2 {pdfium_version.PYPDFIUM_INFO} / pypdf {pypdf.__version__} / "
         f"fontTools {fontTools.version} / Python {sys.version.split()[0]}；"
         f"系统 CJK 字体 {regular_font.name}"
     )

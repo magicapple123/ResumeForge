@@ -46,12 +46,21 @@ def _pdf_text(raw: bytes) -> str:
 
 
 def _pdf_page_texts(raw: bytes) -> list[str]:
-    """逐页提取 PDF 文字（最多前 ``MAX_PDF_PAGES`` 页）；失败转成用户可读的 ``ValueError``。"""
+    """逐页提取 PDF 文字（最多前 ``MAX_PDF_PAGES`` 页）；失败转成用户可读的 ``ValueError``。
+
+    ``\\x00`` 必须剔除：pypdf 读"2 字节 CID 字体且 ``/Encoding`` 是内嵌 CMap"的 PDF
+    （fpdf2 + OTF/CFF 导出的那一类）时，会在每个字前多吐一个 ``NUL``——正文因此变成
+    ``"\\x00思\\x00源"`` 这种形状。那是 pypdf 的取字细节，不是文档内容；留在正文里会让
+    字数统计、搜索和展示全部错位。早先这里靠先把 ``/Encoding`` 改写成 ``/Identity-H``
+    绕开它，现在那条归一化已删除，改在出口处一次剔干净。
+    """
     try:
         reader = PdfReader(io.BytesIO(raw))
         if reader.is_encrypted and not reader.decrypt(""):
             raise ValueError("文件有密码保护，请先解除限制后再上传")
-        return [page.extract_text() or "" for page in reader.pages[:MAX_PDF_PAGES]]
+        return [
+            (page.extract_text() or "").replace("\x00", "") for page in reader.pages[:MAX_PDF_PAGES]
+        ]
     except ValueError:
         raise
     except Exception as exc:  # noqa: BLE001 - 第三方解析器抛出的异常类型不固定

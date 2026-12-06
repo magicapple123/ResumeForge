@@ -50,7 +50,6 @@ from .document_text import (
 )
 from .external_resume_actions import _live_job, update_external_resume  # noqa: F401  (re-export)
 from .external_resume_analysis import analyze_external_resume
-from .external_resume_pdf_scan import normalize_cid_encoding
 from .external_resume_queries import (  # noqa: F401  (re-export)
     DEFAULT_EXTERNAL_SORT_KEY,
     DEFAULT_EXTERNAL_SORT_ORDER,
@@ -175,14 +174,8 @@ def prepare_upload(original_name: str, content: bytes) -> ExtractedUpload:
     # 图片型简历（#30）：没有文字层可提，直接按"无正文"入库；视觉识别是 #31 的链路。
     if material_suffix(name).lstrip(".") in EXTERNAL_IMAGE_SUFFIXES:
         return ExtractedUpload(name=name, text="", warnings=[IMAGE_NO_TEXT_WARNING])
-    payload = content
-    if material_suffix(name) == ".pdf":
-        # fpdf2 2.9 + OTF 导出的 PDF 用内嵌 CMap 做 /Encoding，pdfminer 只按 CMap **名字**
-        # 查表，读出来是零个字形——不先归一化成 /Identity-H，本应用自己导出的 PDF 会被
-        # 误判成扫描件（正文空、"没有文字层"）。归一化只作用于解析副本，原件不动。
-        payload = normalize_cid_encoding(content)[0]
     try:
-        extracted = extract_material_text(name, payload, render_scan_pages=False)
+        extracted = extract_material_text(name, content, render_scan_pages=False)
     except ValueError as exc:
         if str(exc) in _NO_TEXT_MESSAGES:
             return ExtractedUpload(name=name, text="", warnings=[NO_TEXT_WARNING])
