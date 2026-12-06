@@ -10,6 +10,7 @@ import type { SortOrder } from "antd/es/table/interface";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { HTMLAttributes } from "react";
 import type { Dispatch, SetStateAction } from "react";
+import { DEFAULT_PAGE_SIZE_OPTIONS } from "../../hooks/usePageSizePreference";
 import { RowActions, type RowActionItem } from "../../components/common/RowActions";
 import { CtrlClickJobLink } from "../../components/common/CtrlClickJobLink";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
@@ -47,7 +48,9 @@ interface Props {
   page: number;
   setPage: Dispatch<SetStateAction<number>>;
   pageSize: number;
-  setPageSize: Dispatch<SetStateAction<number>>;
+  setPageSize: (pageSize: number) => void;
+  /** 每页条数选项（Q1：由页面传模块级常量）。 */
+  pageSizeOptions?: readonly number[];
   toggleFavorite: (record: ResumeBrief) => Promise<void>;
   remove: (id: number) => Promise<void>;
   setPreviewId: (id: number | null) => void;
@@ -77,6 +80,7 @@ export default function ResumeTable({
   setPage,
   pageSize,
   setPageSize,
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   toggleFavorite,
   remove,
   setPreviewId,
@@ -424,6 +428,7 @@ export default function ResumeTable({
               pageSize,
               total: data?.total ?? 0,
               showSizeChanger: true,
+              pageSizeOptions: [...pageSizeOptions],
               showTotal: (total) => t("resumes.list.total", { total }),
               onChange: (nextPage, nextPageSize) => {
                 setPage(nextPage);

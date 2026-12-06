@@ -13,6 +13,15 @@ const externalEdit = {
   "externalEdit.tab.revisions": "Version history",
   "externalEdit.tab.suggestions": "Suggestions",
 
+  // ── Beta badge (Q4: editing / version history are experimental) ──
+  "externalEdit.beta.tag": "Beta",
+  "externalEdit.beta.tooltip":
+    "Experimental: still being tested, may be unstable and results may not be ideal.",
+  "externalEdit.beta.editAlert":
+    "The original file stays untouched; every edit saves a new version, and the edited result may not look ideal.",
+  "externalEdit.beta.revisionsAlert":
+    "Version history is still experimental and may be unstable; please confirm the content before restoring.",
+
   // ── Loading the edit units / capability probe ──────────────
   "externalEdit.blocksLoading": "Checking what can be edited in this file…",
   "externalEdit.blocksFailed": "Could not read the editable units of this file",
@@ -286,11 +295,29 @@ const externalEdit = {
   "externalEdit.suggestions.failed": "Could not generate suggestions",
   "externalEdit.suggestions.empty": "No improvements to suggest for now",
   "externalEdit.suggestions.goEdit": "Edit this",
+  "externalEdit.suggestions.editDisabledHint":
+    "Editing is off. You can enable it in Settings → Experimental features.",
   "externalEdit.suggestions.locateFailed":
     "Could not locate this passage in the current version; find it manually in the list on the left.",
   "externalEdit.suggestions.priorityHigh": "High",
   "externalEdit.suggestions.priorityMedium": "Medium",
   "externalEdit.suggestions.priorityLow": "Low",
+  // Q3: explain first, then start (never auto-run). External resumes have no one-click adopt.
+  "externalEdit.suggestions.intro.title": "Generate job-tailored suggestions",
+  "externalEdit.suggestions.intro.body":
+    "Reads this external resume and the linked job JD, then calls the model once for itemized suggestions; about 10–60 seconds. You can close the window and get notified when it finishes. External resumes have no one-click adopt — use “Go to edit”.",
+  "externalEdit.suggestions.action.start": "Start generating",
+  "externalEdit.suggestions.scanning.elapsed": "Generating suggestions… {seconds}s elapsed",
+  "externalEdit.suggestions.scanning.hint": "You can close this window; generation continues",
+  "externalEdit.suggestions.action.cancel": "Cancel generation",
+  "externalEdit.suggestions.action.regenerate": "Generate again",
+
+  // ── Quality check (Q3: text check / risk scan / ATS) ───────
+  "externalEdit.quality.tabText": "Text check",
+  "externalEdit.quality.tabRisk": "Risk scan",
+  "externalEdit.quality.tabAts": "ATS check",
+  "externalEdit.quality.atsNotice":
+    "An external resume is plain text: only format and keyword checks that text can prove are scored; position and date ranges are not.",
 
   // ── Scanned / image resume text recognition (#31) ──────────
   "externalEdit.recognize.action": "Recognize text",

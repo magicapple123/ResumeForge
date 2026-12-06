@@ -30,6 +30,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { useSearchParams } from "react-router-dom";
+import {
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  usePageSizePreference,
+} from "../../hooks/usePageSizePreference";
 import type { ResumeBrief } from "../../types";
 import { useGroupedResumes } from "../../features/resume/list/useGroupedResumes";
 import type { GroupedResumeData } from "../../features/resume/list/useGroupedResumes";
@@ -55,8 +59,8 @@ import { buildVersionNumbers } from "./resumeVersionNumbers";
 /** 每页默认条数（组页与条页共用同一个数字，与搬迁前一致）。 */
 const DEFAULT_PAGE_SIZE = 10;
 
-/** 每页条数上限：与后端 `GET /api/resumes` 的 `page_size` 上限（le=100）对齐。 */
-const MAX_PAGE_SIZE = 100;
+/** 简历中心的每页条数选项：三个视图共用（Q1 决策：卡片视图也补 100）。 */
+export const RESUME_PAGE_SIZE_OPTIONS = DEFAULT_PAGE_SIZE_OPTIONS;
 
 /**
  * 从 URL 读页码（R5）。
@@ -73,17 +77,13 @@ function readPageParam(raw: string | null): number {
 }
 
 /**
- * 从 URL 读每页条数（R5）。`?page_size=-5` 以前会原样喂给 antd（负 pageSize 的
- * 切片是"负数起点 + 负数长度"，表格空白且分页器没有可选项）；非整数 / 超上限 /
- * 0 一律回落到默认值。
+ * 从 URL 读每页条数（R5 / Q1）。这里只判「是否是正整数」，**是否在选项内**交给
+ * `usePageSizePreference` 统一校验（选项外的值回落存储或默认，不会喂给 antd）。
  */
-function readPageSizeParam(raw: string | null): number {
-  if (raw === null) return DEFAULT_PAGE_SIZE;
+function readPageSizeParam(raw: string | null): number | null {
+  if (raw === null) return null;
   const value = Number(raw.trim());
-  if (!Number.isSafeInteger(value) || value < 1 || value > MAX_PAGE_SIZE) {
-    return DEFAULT_PAGE_SIZE;
-  }
-  return value;
+  return Number.isSafeInteger(value) && value >= 1 ? value : null;
 }
 
 /**
@@ -146,7 +146,7 @@ export interface ResumesPageView {
   /** 就地把一份简历的列表字段写回（收藏 / 重命名 / 备注），不触发重拉。 */
   patchResume: (id: number, patch: ResumeListPatch) => void;
   setPage: Dispatch<SetStateAction<number>>;
-  setPageSize: Dispatch<SetStateAction<number>>;
+  setPageSize: (pageSize: number) => void;
   applyKeyword: (value: string) => void;
   applyJobFilter: (jobId: number | undefined) => void;
   /** 公司筛选（001）：写 URL 的 `company` / `company_empty`，undefined = 清空。 */
@@ -170,7 +170,13 @@ export function useResumesPageView(): ResumesPageView {
 
   const [keyword, setKeyword] = useState(searchParams.get("keyword") ?? "");
   const [page, setPage] = useState(() => readPageParam(searchParams.get("page")));
-  const [pageSize, setPageSize] = useState(() => readPageSizeParam(searchParams.get("page_size")));
+  // 每页条数：URL > 本地偏好 > 10（Q1）。三视图共用一份状态与同一个存储键。
+  const [pageSize, setPageSize] = usePageSizePreference({
+    scope: "resumes",
+    options: RESUME_PAGE_SIZE_OPTIONS,
+    fallback: DEFAULT_PAGE_SIZE,
+    urlValue: readPageSizeParam(searchParams.get("page_size")),
+  });
   const [hasJobFilter, setHasJobFilter] = useState<boolean | undefined>(() =>
     readBoolParam("has_job"),
   );

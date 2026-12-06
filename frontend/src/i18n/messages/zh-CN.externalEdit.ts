@@ -25,6 +25,14 @@ const externalEdit = {
   "externalEdit.tab.revisions": "历史版本",
   "externalEdit.tab.suggestions": "建议",
 
+  // ── Beta 标记（Q4：编辑 / 历史版本为实验性功能）─────────────
+  "externalEdit.beta.tag": "Beta",
+  "externalEdit.beta.tooltip": "实验性功能：仍在测试阶段，可能不稳定，效果可能不理想",
+  "externalEdit.beta.editAlert":
+    "原始文件不会被改动；每次修改都会另存一个新版本；改字效果可能不理想。",
+  "externalEdit.beta.revisionsAlert":
+    "历史版本仍在测试阶段，可能不稳定；恢复前请先确认版本内容。",
+
   // ── 取块 / 能力探测 ────────────────────────────────────────
   "externalEdit.blocksLoading": "正在分析这份文件能改哪些地方…",
   "externalEdit.blocksFailed": "没能读到这份文件的编辑单元",
@@ -278,10 +286,28 @@ const externalEdit = {
   "externalEdit.suggestions.failed": "生成建议失败",
   "externalEdit.suggestions.empty": "暂时没有可改进的建议",
   "externalEdit.suggestions.goEdit": "去修改",
+  "externalEdit.suggestions.editDisabledHint":
+    "编辑功能未开启，可在设置 → 实验性功能中开启。",
   "externalEdit.suggestions.locateFailed": "没能在当前版本里定位到这段原文，可在左侧清单手动查找。",
   "externalEdit.suggestions.priorityHigh": "高优先",
   "externalEdit.suggestions.priorityMedium": "中优先",
   "externalEdit.suggestions.priorityLow": "低优先",
+  // Q3：先说明 → 开始生成（不自动跑）。外部简历不提供一键采纳，只能「去修改」。
+  "externalEdit.suggestions.intro.title": "生成岗位优化建议",
+  "externalEdit.suggestions.intro.body":
+    "会读取这份外部简历与关联岗位 JD，调用一次大模型生成逐条建议；约 10–60 秒，生成期间可以关闭窗口，完成后会通知你。外部简历不提供一键采纳，可点「去修改」自己改。",
+  "externalEdit.suggestions.action.start": "开始生成",
+  "externalEdit.suggestions.scanning.elapsed": "正在生成建议…已用时 {seconds}s",
+  "externalEdit.suggestions.scanning.hint": "可以关闭此窗口，生成会继续",
+  "externalEdit.suggestions.action.cancel": "取消生成",
+  "externalEdit.suggestions.action.regenerate": "重新生成建议",
+
+  // ── 质量检测（Q3：文本检查 / 风险扫描 / ATS 三合一）───────────
+  "externalEdit.quality.tabText": "文本检查",
+  "externalEdit.quality.tabRisk": "风险扫描",
+  "externalEdit.quality.tabAts": "ATS 检测",
+  "externalEdit.quality.atsNotice":
+    "外部简历只有提取出的纯文本：这里只做格式与关键词两项可证明的检查，不做信息位置与日期区间评分",
 
   // ── 扫描件 / 图片识别文字（#31）─────────────────────────────
   "externalEdit.recognize.action": "识别文字",

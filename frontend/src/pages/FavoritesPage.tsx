@@ -16,6 +16,7 @@ import { setExternalResumeFavorite } from "../api/externalResumes";
 import { updateResumeFavorite } from "../api/resumes";
 import EmptyState, { EmptyWatermark } from "../components/common/EmptyState";
 import ErrorState from "../components/common/ErrorState";
+import { DEFAULT_PAGE_SIZE_OPTIONS, usePageSizePreference } from "../hooks/usePageSizePreference";
 import FavoriteJobsTable from "../features/favorites/FavoriteJobsTable";
 import FavoriteResumeTable from "../features/favorites/FavoriteResumeTable";
 import FavoritesBatchBar from "../features/favorites/FavoritesBatchBar";
@@ -51,7 +52,14 @@ export default function FavoritesPage() {
     searchParams.get("kind") === "resumes" ? "resumes" : "jobs",
   );
   const [page, setPage] = useState(Number(searchParams.get("page")) || 1);
-  const [pageSize, setPageSize] = useState(Number(searchParams.get("page_size")) || 10);
+  // 每页条数：URL > 本地偏好 > 10（Q1）。岗位页签与简历页签共用一份。
+  const urlPageSize = Number(searchParams.get("page_size"));
+  const [pageSize, setPageSize] = usePageSizePreference({
+    scope: "favorites",
+    options: DEFAULT_PAGE_SIZE_OPTIONS,
+    fallback: 10,
+    urlValue: Number.isSafeInteger(urlPageSize) ? urlPageSize : null,
+  });
   const [keywordInput, setKeywordInput] = useState("");
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -359,6 +367,7 @@ export default function FavoritesPage() {
             current: page,
             pageSize,
             showSizeChanger: true,
+            pageSizeOptions: [...DEFAULT_PAGE_SIZE_OPTIONS],
             onChange: (nextPage, nextPageSize) => {
               setPage(nextPage);
               setPageSize(nextPageSize);
@@ -380,6 +389,7 @@ export default function FavoritesPage() {
           busyKey={updatingKey}
           pageIndex={page}
           pageSize={pageSize}
+          pageSizeOptions={DEFAULT_PAGE_SIZE_OPTIONS}
           onPageChange={(nextPage, nextPageSize) => {
             setPage(nextPage);
             setPageSize(nextPageSize);

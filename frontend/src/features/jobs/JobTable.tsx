@@ -56,12 +56,16 @@ interface Props {
   onAddToTrack?: (job: JobList) => void;
   onViewResumes: (job: JobList) => void;
   onEdit: (job: JobList) => void;
+  /** Q9：行菜单「修改备注」。不传就不渲染这一项（嵌入/测试场景不凭空多动作）。 */
+  onEditNote?: (job: JobList) => void;
   onDelete: (job: JobList) => void;
   /** 右键菜单「批量选择」的动作：进入选择模式（工具栏按钮已收进这里，R8）。 */
   onEnterSelecting: () => void;
   /** 多选态的整行右键菜单：只给批量动作（逐个执行，不是合成一份结果）。 */
   bulkActions: RowActionItem[];
   onPageChange: (page: number, pageSize: number) => void;
+  /** 每页条数选项：传模块级常量，保证存储偏好一定落在选项内（Q1）。 */
+  pageSizeOptions?: readonly number[];
   /** 当前排序（受控）：列头箭头由它决定，点击列头经 onSortChange 回到 URL 状态里。 */
   sortState: JobSortState;
   onSortChange: (state: JobSortState) => void;
@@ -88,10 +92,12 @@ export default function JobTable({
   onAddToTrack,
   onViewResumes,
   onEdit,
+  onEditNote,
   onDelete,
   onEnterSelecting,
   bulkActions,
   onPageChange,
+  pageSizeOptions,
   sortState,
   onSortChange,
 }: Props) {
@@ -312,6 +318,16 @@ export default function JobTable({
       onClick: () => setGraphJob(job),
     },
     jobCopyMenu(job, toast),
+    // Q9：备注放在「复制」之后、「编辑」之前——它改的是这条记录的标记，不是整份表单。
+    ...(onEditNote
+      ? [
+          {
+            key: "note",
+            label: t("jobTable.action.note"),
+            onClick: () => onEditNote(job),
+          } satisfies RowActionItem,
+        ]
+      : []),
     { key: "edit", label: t("jobTable.action.edit"), onClick: () => onEdit(job) },
     {
       key: "delete",
@@ -384,6 +400,7 @@ export default function JobTable({
           total: jobs?.total ?? 0,
           disabled: batchAction !== null,
           showSizeChanger: true,
+          pageSizeOptions: [...(pageSizeOptions ?? [10, 20, 50, 100])],
           showTotal: (total) => t("jobTable.pagination.total", { total }),
           onChange: onPageChange,
         }}
