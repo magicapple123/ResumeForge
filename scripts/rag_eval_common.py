@@ -274,7 +274,12 @@ def _log2(value: float) -> float:
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    # newline="\n"：调用方里既有 runtime/（gitignore）也有
+    # backend/tests/fixtures/rag_eval/dataset.json（**被 git 跟踪**）。不钉行尾时
+    # Windows 会写出 CRLF，进仓库就被行尾闸门拦下。
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n"
+    )
 
 
 def read_json(path: Path) -> dict[str, Any]:

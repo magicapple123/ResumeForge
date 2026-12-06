@@ -451,7 +451,11 @@ def drift(data: dict, root: Path, ref: str | None) -> list[str]:
 def _write_index(root: Path, data: dict, today: dt.date) -> int:
     text = render_index(data, today)
     path = root / INDEX
-    path.write_text(text, encoding="utf-8")
+    # newline="\n" 是硬要求：这些是**被 git 跟踪的**文件，仓库用 .gitattributes 钉了
+    # eol=lf。不写死行尾时，Windows 会把每一行都写成 CRLF，于是 pre-commit 的
+    # 「行尾必须是 LF」闸门必然拦下这次提交——而 `_check_index` 用的 read_text 会做
+    # 通用换行归一，比对照样通过，症状看起来就像"内容没问题却提交不了"。
+    path.write_text(text, encoding="utf-8", newline="\n")
     print(
         f"已生成 {INDEX}（现役 {sum(1 for d in data['docs'] if d.get('status') == 'current')} 篇）"
     )
@@ -488,7 +492,10 @@ def _review(root: Path, data: dict, targets: list[str], today: dt.date) -> int:
             entry["last_reviewed"] = today.isoformat()
             print(f"已登记复核：{entry['path']} → {today}")
     path = root / REGISTRY
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # 同 _write_index：登记表也被 git 跟踪，行尾必须钉成 LF。
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     return 0
 
 
