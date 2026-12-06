@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+﻿# SPDX-License-Identifier: Apache-2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'DesktopPackageUpgrade.psm1') -Force
 
@@ -75,5 +75,52 @@ Assert-Rejected { Assert-DesktopPackageReleaseReady $release $repository $tag ma
 $release.assets = @($assets)
 $release.assets[0].browser_download_url = "https://github.com/$repository/releases/download/v2.3.0/$($assetNames[0])"
 Assert-Rejected { Assert-DesktopPackageReleaseReady $release $repository $tag macos arm64 } 'Unexpected public download URL'
+
+# macOS Intel 的停发区间是 [v2.4.0, v2.5.0)。下面几条钉住边界语义：区间内跳过、区间外必须要求。
+# 把 $script:MacosIntelRestoredFrom 临时改成 'v99.0.0'，v2.5.0 那两条会精确变红（v2.5.0 被
+# 当成停发期）——这就是"Intel 已恢复发布"这件事的可执行判据，不要把它降级成注释。
+if (-not (Test-DesktopPackageMacosIntelInDiscontinuedRange macos x64 '2.4.0')) {
+    throw 'v2.4.0 is the first release inside the Intel discontinued range'
+}
+if (-not (Test-DesktopPackageMacosIntelInDiscontinuedRange macos x64 '2.4.2')) {
+    throw 'v2.4.2 must still be inside the Intel discontinued range'
+}
+if (Test-DesktopPackageMacosIntelInDiscontinuedRange macos x64 '2.5.0') {
+    throw 'v2.5.0 must be outside the Intel discontinued range (Intel restored)'
+}
+if (Test-DesktopPackageMacosIntelInDiscontinuedRange macos x64 '2.3.11') {
+    throw 'v2.3.11 predates the discontinuation and must not be treated as skipped'
+}
+if (Test-DesktopPackageMacosIntelInDiscontinuedRange macos arm64 '2.4.2') {
+    throw 'arm64 is never part of the Intel discontinued range'
+}
+
+# 恢复之后 macos/x64 的 dmg 必须真的在 Release 里：只挂 arm64 的 2.5.0 要被判缺件。
+$restoredTag = 'v2.5.0'
+$armAssets = @(Get-DesktopPackageAssetNames macos arm64 '2.5.0' | ForEach-Object {
+    [pscustomobject]@{
+        name = $_
+        state = 'uploaded'
+        size = 100
+        browser_download_url = "https://github.com/$repository/releases/download/$restoredTag/$_"
+    }
+})
+$intelAssets = @(Get-DesktopPackageAssetNames macos x64 '2.5.0' | ForEach-Object {
+    [pscustomobject]@{
+        name = $_
+        state = 'uploaded'
+        size = 100
+        browser_download_url = "https://github.com/$repository/releases/download/$restoredTag/$_"
+    }
+})
+$restoredRelease = [pscustomobject]@{
+    tag_name = $restoredTag; draft = $false; prerelease = $false; assets = $armAssets
+}
+Assert-Rejected {
+    Assert-DesktopPackageReleaseReady $restoredRelease $repository $restoredTag macos x64
+} 'Missing or incomplete'
+# 补齐 x64 的两个资产后必须通过——否则上一条会因为"永远拒绝"而空转。
+$restoredRelease.assets = @($armAssets) + @($intelAssets)
+Assert-DesktopPackageReleaseReady $restoredRelease $repository $restoredTag macos x64
 
 Write-Output 'PASS: native package upgrade matrix and public macOS/Linux asset contracts'

@@ -570,14 +570,14 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          # 只附 arm64：macOS Intel（x64）安装包自 v2.4.0 起不再随 Release 发布
-          # （cryptography 50.x 没有 Intel wheel，见 CHANGELOG 2.4.0）。构建作业仍会
-          # 产出 x64.dmg 供内部排查，但那不是给用户下载的资产——上游恢复 Intel wheel
-          # 之后把这里的 glob 改回 ResumeForge-*.dmg，并同步删掉
-          # DesktopPackageUpgrade.psm1 里的 $script:MacosIntelDiscontinuedFrom。
+          # 双架构都附：macOS Intel（x64）在 [v2.4.0, v2.5.0) 停发过一段时间（cryptography
+          # 50.x 没有 Intel macOS wheel，见 CHANGELOG 2.4.0），v2.5.0 起恢复——逐字几何改由
+          # PDFium 提供之后那条依赖整条移除。停发区间与恢复版本线由
+          # scripts/tests/DesktopPackageUpgrade.psm1 的 $script:MacosIntelRestoredFrom 定义，
+          # 发布资产校验与升级矩阵都读它，这里不要再写死任何架构过滤。
           gh release upload "$TAG" \
-            macos-installers/ResumeForge-*-arm64.dmg \
-            macos-installers/ResumeForge-*-arm64.dmg.sha256 \
+            macos-installers/ResumeForge-*.dmg \
+            macos-installers/ResumeForge-*.dmg.sha256 \
             --repo "$GITHUB_REPOSITORY" --clobber
 
   linux-appimage:
