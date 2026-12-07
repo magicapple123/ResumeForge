@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 简历相关接口：生成（SSE）、历史、渲染预览、导出下载。 */
+/** 简历相关接口：生成（SSE）、渲染预览、导出下载；建议历史见 `resumeSuggestionHistory.ts`。 */
 import { t } from "../i18n";
 import type { ResumeFormatConfig } from "../types/resumeFormat";
 import type {
