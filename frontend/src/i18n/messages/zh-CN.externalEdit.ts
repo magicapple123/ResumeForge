@@ -293,7 +293,7 @@ const externalEdit = {
   // Q3：先说明 → 开始生成（不自动跑）。外部简历不提供一键采纳，只能「去修改」。
   "externalEdit.suggestions.intro.title": "生成岗位优化建议",
   "externalEdit.suggestions.intro.body":
-    "会读取这份外部简历与关联岗位 JD，调用一次大模型生成逐条建议；约 10–60 秒，生成期间可以关闭窗口，完成后会通知你。外部简历不提供一键采纳，可点「去修改」自己改。",
+    "会读取这份简历与关联岗位 JD，调用一次大模型逐条生成建议；约 10–60 秒，可关闭窗口，完成后通知你。外部简历不提供一键采纳，可点「去修改」自己改。",
   "externalEdit.suggestions.action.start": "开始生成",
   "externalEdit.suggestions.scanning.elapsed": "正在生成建议…已用时 {seconds}s",
   "externalEdit.suggestions.scanning.hint": "可以关闭此窗口，生成会继续",

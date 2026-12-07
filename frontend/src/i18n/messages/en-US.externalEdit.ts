@@ -305,7 +305,7 @@ const externalEdit = {
   // Q3: explain first, then start (never auto-run). External resumes have no one-click adopt.
   "externalEdit.suggestions.intro.title": "Generate job-tailored suggestions",
   "externalEdit.suggestions.intro.body":
-    "Reads this external resume and the linked job JD, then calls the model once for itemized suggestions; about 10–60 seconds. You can close the window and get notified when it finishes. External resumes have no one-click adopt — use “Go to edit”.",
+    "Reads this external resume and the linked job JD and asks the model once for itemized suggestions; takes 10–60 s, and you can close the window meanwhile.",
   "externalEdit.suggestions.action.start": "Start generating",
   "externalEdit.suggestions.scanning.elapsed": "Generating suggestions… {seconds}s elapsed",
   "externalEdit.suggestions.scanning.hint": "You can close this window; generation continues",

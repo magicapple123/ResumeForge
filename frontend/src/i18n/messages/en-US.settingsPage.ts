@@ -61,7 +61,7 @@ const settingsPage = {
     "Automatic backups, manual snapshots and privacy-related behavior. These control how your data is kept and what is never sent out, independently of the current dataset.",
   "settings.about.intro": "Version, updates, diagnostics and reminder behavior of the app itself.",
   "settings.experimental.intro":
-    "Tested-off features that may be incomplete or unstable. Entries appear only after you enable them; turning a switch off hides the entry but never deletes existing data.",
+    "Features that may be incomplete or unstable. Off by default; turning a switch off hides the entry but keeps existing data.",
   "settings.experimental.title": "Experimental features",
   "settings.experimental.warning":
     "These features are still being tested and may be incomplete or unstable. They are off by default and only appear in the external resume details once enabled.",
