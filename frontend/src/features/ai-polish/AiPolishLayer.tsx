@@ -86,8 +86,11 @@ export default function AiPolishLayer() {
       const node = event.target;
       // 卡片自己的输入框里右键是用户在写字：放行原生菜单。
       if (node instanceof Node && cardRef.current?.contains(node)) return;
-      // antd 弹层里右键：放行（那里没有"润色这段"的上下文）。
-      if (node instanceof Element && node.closest(ANTD_POPUP_SELECTOR)) return;
+      // antd 弹层里右键：下拉/选择器/消息没有"润色这段"的上下文，放行原生菜单；
+      // 但 Popover 里的真实文本输入（进度卡「快速编辑」的阶段说明等）是要润色的正文。
+      if (node instanceof Element && node.closest(ANTD_POPUP_SELECTOR)) {
+        if (!node.closest("textarea, [contenteditable='true']")) return;
+      }
       // I-25：行内格式字段有自己的右键菜单（InlineMarkContextMenu）。同一块输入框上
       // 两份菜单一起弹，正是「两张菜单打架」的同类问题。选区在行内字段里时交给它。
       if (node instanceof Element && node.closest(".rf-inline-mark-host")) return;
