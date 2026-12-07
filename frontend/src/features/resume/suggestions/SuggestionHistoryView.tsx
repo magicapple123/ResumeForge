@@ -20,7 +20,7 @@ import type { ResumeSuggestions } from "../../../types";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { formatDateTime } from "../../../utils/format";
-import SuggestionList from "./SuggestionList";
+import SuggestionList from "../preview/SuggestionList";
 
 interface SuggestionHistoryViewProps {
   resumeId: number;

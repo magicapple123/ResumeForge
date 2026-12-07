@@ -248,7 +248,7 @@ const applyUi = {
   "applyUi.loginStatus.keepalive.runError": "保活失败，请稍后重试",
   "applyUi.loginStatus.keepalive.opened": "已打开浏览器，请登录 BOSS",
   "applyUi.loginStatus.keepalive.note":
-    "自动保活只在应用运行时生效：到点后台拉起浏览器，只加载 BOSS 首页、不点任何东西、完成即关。不破解验证码；续期是尽力而为，失效后请手动重新登录。Cookie 只留在本机专用浏览器里，不上传、不导出，这里只读过期时间。",
+    "保活只在应用运行时生效：到点后台拉起浏览器加载 BOSS 首页，不点任何东西、完成即关；不破解验证码。Cookie 只留在本机专用浏览器里，这里只读过期时间。",
 } as const;
 
 export default applyUi;

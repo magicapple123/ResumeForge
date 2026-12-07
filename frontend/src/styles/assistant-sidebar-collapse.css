@@ -23,7 +23,7 @@
   border-radius: 8px;
   background: var(--rf-surface);
   color: var(--rf-text-secondary);
-  box-shadow: var(--rf-shadow-sm);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--rf-text-body) 12%, transparent);
   cursor: pointer;
   transition:
     color 0.15s ease,
@@ -32,12 +32,12 @@
 }
 
 .assistant-sidebar-expand-fab:hover {
-  color: var(--rf-text);
+  color: var(--rf-text-body);
   border-color: var(--rf-border);
   background: var(--rf-surface-alt);
 }
 
 .assistant-sidebar-expand-fab:focus-visible {
-  outline: 2px solid var(--rf-accent);
+  outline: 2px solid var(--rf-focus-visible);
   outline-offset: 2px;
 }

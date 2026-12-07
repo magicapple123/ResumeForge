@@ -38,7 +38,7 @@
     "dayjs": "^1.11.23",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
-    "prismjs": "1.29.0",
+    "prismjs": "1.30.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

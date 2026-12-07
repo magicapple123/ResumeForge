@@ -264,7 +264,7 @@ const applyUi = {
   "applyUi.loginStatus.keepalive.runError": "Keep-alive failed, please retry",
   "applyUi.loginStatus.keepalive.opened": "Browser opened, please sign in to BOSS",
   "applyUi.loginStatus.keepalive.note":
-    "Automatic keep-alive only runs while the app is open: when due, it launches the browser in the background, loads the BOSS homepage only, clicks nothing, then closes it. CAPTCHAs are never bypassed; renewal is best-effort, so sign in manually if it expires. Cookies stay in the local dedicated browser profile: never uploaded, exported, or read for values — only their expiry time.",
+    "Runs only while the app is open: it loads the BOSS homepage in a background browser at the due time, clicks nothing, then closes. No CAPTCHA bypass.",
 } as const;
 
 export default applyUi;

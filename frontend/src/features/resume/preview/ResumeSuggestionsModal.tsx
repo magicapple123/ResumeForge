@@ -25,7 +25,7 @@ import type { ResumeDetail, ResumeSuggestion } from "../../../types";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import SuggestionList from "./SuggestionList";
-import SuggestionHistoryView from "./SuggestionHistoryView";
+import SuggestionHistoryView from "../suggestions/SuggestionHistoryView";
 
 interface Props {
   open: boolean;
