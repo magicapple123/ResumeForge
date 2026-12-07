@@ -38,6 +38,11 @@ export interface ExternalVersionBarProps {
   onViewRevision: (revision: VersionPick) => void;
   /** #13 体检判定异常时的「可能已损坏」标记；正常时传 `null` / 不传。 */
   health?: ReactNode;
+  /**
+   * 历史版本实验开关是否开启（Q4-C）。关闭时隐藏「查看最初上传的版本」入口，
+   * 不删除任何历史版本数据；版本条本身（当前版本标识）照常显示。
+   */
+  showRevisionEntry?: boolean;
 }
 
 /**
@@ -55,6 +60,7 @@ export function ExternalVersionBar({
   record,
   onViewRevision,
   health = null,
+  showRevisionEntry = true,
 }: ExternalVersionBarProps) {
   useLocale();
   const source = record.current_source ?? "";
@@ -124,7 +130,7 @@ export function ExternalVersionBar({
             {t("externalEdit.versionBar.viewFailed")}
           </Typography.Text>
         ) : null}
-        {source === "upload" ? null : (
+        {showRevisionEntry && source !== "upload" ? (
           <Button
             size="small"
             type="link"
@@ -134,7 +140,7 @@ export function ExternalVersionBar({
           >
             {buttonLabel}
           </Button>
-        )}
+        ) : null}
       </Space>
     </div>
   );

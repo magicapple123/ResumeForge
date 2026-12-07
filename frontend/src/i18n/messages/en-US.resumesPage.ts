@@ -168,6 +168,7 @@ const resumesPage = {
   "resumesPage.external.batchDelete.partial": "Deleted {done}; {failed} could not be deleted",
   "resumesPage.external.batchDelete.failed": "Bulk delete failed, try again",
   "resumesPage.external.preview": "Preview original",
+  "resumesPage.external.open": "View",
   "resumesPage.external.viewText": "View text",
   "resumesPage.external.check": "Text check",
   "resumesPage.external.useForInterview": "Use for interview",
@@ -201,7 +202,7 @@ const resumesPage = {
   "resumesPage.external.detailTitle": "External resume",
   "resumesPage.external.tabOriginal": "Original",
   "resumesPage.external.tabText": "Text",
-  "resumesPage.external.tabCheck": "Text check",
+  "resumesPage.external.tabCheck": "Quality check",
   "resumesPage.external.originalUnsupported":
     "This format cannot be previewed in the browser; download it and open it locally",
   "resumesPage.external.downloadOriginal": "Download original",

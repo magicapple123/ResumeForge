@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  externalResumeDeepLink,
   jobDeepLink,
   jobMatchHistoryDeepLink,
   resumeDeepLink,
@@ -48,6 +49,14 @@ describe("taskDeepLinks", () => {
     expect(resumeDeepLink(3.5)).toBeNull();
     expect(jobDeepLink("12&analysis=1")).toBeNull();
     expect(jobDeepLink("  ")).toBeNull();
+  });
+
+  it("maps an external resume id to the external resume page", () => {
+    // 外部与内部简历是两套 id 空间：落点必须带 `?resume=`，不能复用 `resume_id`。
+    expect(externalResumeDeepLink(42)).toBe("/resumes/external?resume=42");
+    expect(taskDeepLink("external_resume", "42")).toBe("/resumes/external?resume=42");
+    expect(taskDeepLink("external_resume", 0)).toBeNull();
+    expect(taskDeepLink("external_resume")).toBeNull();
   });
 
   it("maps page-level task kinds to their landing page", () => {

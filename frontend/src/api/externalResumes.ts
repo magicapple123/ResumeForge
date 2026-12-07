@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 外部简历接口：上传 / 列表 / 详情 / 改名与关联岗位 / 软删 / 原件 / 文本检查。 */
 import { buildQuery, request } from "./client";
+import type { AtsCheckResult } from "../types/ats";
 
 /** 检查项 key 是**协议值**（与后端 schemas/external_resume.py 的 ANALYSIS_CHECK_KEYS 一致），
  * 前端按它取语言包文案；不随语言变。 */
@@ -228,20 +229,50 @@ export function getExternalResumeAnalysis(id: number): Promise<ExternalResumeAna
 }
 
 /**
+ * ATS 子集检测（Q3）：纯文本可证明的 `format` / `keyword` 两项，无 `position`。
+ *
+ * 无 JD 时后端返回 `score: null`（关键词分项没有分母），界面必须显示「—」；
+ * 无正文时 422（`detail` 为"这份简历没有提取到文字，无法进行 ATS 检测"）。
+ */
+export function checkExternalResumeAts(id: number, jdText: string): Promise<AtsCheckResult> {
+  return request(`/external-resumes/${id}/ats-check`, {
+    method: "POST",
+    body: JSON.stringify({ jd_text: jdText }),
+    budget: "task",
+  });
+}
+
+/**
  * 原件 raw 直链：PDF 用 pdf.js 取字节渲染，其余格式走下载。
  *
  * 给 `revisionId` 时返回**那一版**的原件（后端 `GET /{id}/file?revision_id=` 已支持），
  * 历史版本行的「预览 / 下载」都走同一个端点，不必为"看一版旧文件"再开接口。
  *
  * 给 `download` 时是「导出原件」（T28）：后端只改 `Content-Disposition: attachment`，
- * 文件名取上传时的原始名、字节原样——所以扩展名与内容都是用户当初交上来的那份。
+ * 字节原样。文件名三种模式（Q5）：`original` 用上传原件名、`current`（默认）用简历通内
+ * 当前名称、`custom` 用 `customName`；不给模式就是历史行为（当前名称 + 原扩展名）。
  * 默认 `false` 保持既有预览链路不变（inline 才能喂给 pdf.js / img）。
  */
-export function externalResumeFileUrl(id: number, revisionId?: number, download = false): string {
+export type ExternalResumeFilenameMode = "original" | "current" | "custom";
+
+export function externalResumeFileUrl(
+  id: number,
+  revisionId?: number,
+  download = false,
+  filename?: { mode: ExternalResumeFilenameMode; customName?: string },
+): string {
   const base = `/api/external-resumes/${id}/file`;
   const params = new URLSearchParams();
   if (revisionId != null) params.set("revision_id", String(revisionId));
-  if (download) params.set("download", "true");
+  if (download) {
+    params.set("download", "true");
+    if (filename) {
+      params.set("filename_mode", filename.mode);
+      if (filename.mode === "custom" && filename.customName) {
+        params.set("custom_name", filename.customName);
+      }
+    }
+  }
   const query = params.toString();
   return query ? `${base}?${query}` : base;
 }
