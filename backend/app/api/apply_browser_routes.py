@@ -16,13 +16,28 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..schemas.apply import BrowserStatusOut
-from ..services.apply import apply_service
+from ..services.apply import apply_service, login_keepalive
+from .apply_login_keepalive import router as apply_login_keepalive_router
 
 router = APIRouter(tags=["apply"])
+
+# Q10「登录保持」端点与浏览器端点同属一个域，在这里一并挂到 /api/apply 下
+# （api/apply.py 已贴 500 行预算，不再为一行 include 去挤它）。
+router.include_router(apply_login_keepalive_router)
 
 
 def _raise(exc: apply_service.ApplyServiceError) -> None:
     raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+def _reject_during_background_keepalive() -> None:
+    """后台保活正在跑时拒绝用户动作。
+
+    后台实例与用户窗口共用同一个 ``user-data-dir``：此时启动/打开会抢 profile，
+    或者把后台实例转交给用户窗口后又按 ``started_by_us`` 关掉。
+    """
+    if login_keepalive.keepalive_in_progress():
+        raise HTTPException(status_code=409, detail=login_keepalive.BUSY_MESSAGE)
 
 
 @router.get("/browser/status", response_model=BrowserStatusOut)
@@ -38,6 +53,7 @@ def browser_start(open_entry: bool = True, db: Session = Depends(get_db)):
     页面来让用户登录；把浏览器当渲染引擎借用的调用方则传 ``false``，否则用户会莫名其妙
     跳出一个他这次没打算访问的招聘网站。
     """
+    _reject_during_background_keepalive()
     try:
         return apply_service.start_browser(db, open_entry=open_entry)
     except apply_service.ApplyServiceError as exc:
@@ -47,6 +63,7 @@ def browser_start(open_entry: bool = True, db: Session = Depends(get_db)):
 @router.post("/browser/open", response_model=BrowserStatusOut)
 def browser_open(db: Session = Depends(get_db)):
     """在已启动的专用浏览器里重新打开招聘网站入口（标签页被关掉或跳走后使用）。"""
+    _reject_during_background_keepalive()
     try:
         return apply_service.open_browser_url(db)
     except apply_service.ApplyServiceError as exc:

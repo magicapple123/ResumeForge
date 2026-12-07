@@ -20,7 +20,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { LoginStatusRow, LoginStatusSite, WebFormSiteList } from "../../api/loginStatus";
 import LoginStatusDrawer from "./LoginStatusDrawer";
-
 const apiMocks = vi.hoisted(() => ({
   listLoginStatuses: vi.fn(),
   checkLoginStatus: vi.fn(),
@@ -35,6 +34,7 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../api/loginStatus", () => apiMocks);
+vi.mock("./LoginKeepaliveCard", () => ({ default: () => null }));
 
 function site(host: string, status: LoginStatusSite["status"]): LoginStatusSite {
   return {
