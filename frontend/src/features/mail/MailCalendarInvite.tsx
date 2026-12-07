@@ -33,7 +33,7 @@ export default function MailCalendarInvite({ attachments, onDownload }: Props) {
     () => attachments.find((attachment) => isCalendarFile(attachment)) ?? null,
     [attachments],
   );
-  const [loaded, setLoaded] = useState<{ id: string; data: MailCalendarInviteData } | null>(null);
+  const [loaded, setLoaded] = useState<{ id: number; data: MailCalendarInviteData } | null>(null);
 
   useEffect(() => {
     if (!calendarAttachment) return undefined;
@@ -42,7 +42,8 @@ export default function MailCalendarInvite({ attachments, onDownload }: Props) {
       try {
         const text = await fetchAttachmentText(calendarAttachment.id);
         if (cancelled) return;
-        setLoaded({ id: calendarAttachment.id, data: parseCalendarInvite(text) });
+        const parsed = parseCalendarInvite(text);
+        setLoaded(parsed ? { id: calendarAttachment.id, data: parsed } : null);
       } catch {
         if (!cancelled) setLoaded(null);
       }

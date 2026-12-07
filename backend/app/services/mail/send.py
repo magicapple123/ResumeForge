@@ -461,7 +461,9 @@ def send_mail(db: Session, payload: MailSendIn, *, provider_factory=None) -> Sen
     except MailFlagError as exc:
         if draft is not None:
             _mark_failed(db, draft, exc.message, account, exc.code)
-        raise MailSendError(str(exc), saved_draft_id=draft.id if draft else None) from exc
+        raise MailSendError(
+            exc.message, saved_draft_id=draft.id if draft else None, code=exc.code
+        ) from exc
     except Exception as exc:  # noqa: BLE001 - 未知异常也要保留草稿
         logger.exception("邮件发送出现未预期异常 account_id=%s", account.id)
         if draft is not None:

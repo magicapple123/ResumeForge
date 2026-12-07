@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime
 from email.message import EmailMessage
 from email.utils import format_datetime
@@ -140,6 +141,27 @@ def test_html_to_text_strips_tags_and_scripts():
     text = html_to_text("<p>你好</p><script>alert(1)</script><div>世界</div>")
     assert "你好" in text and "世界" in text
     assert "alert" not in text and "<" not in text
+
+
+def test_html_to_text_stays_linear_on_adversarial_markup():
+    """正文是不可信输入：`<p<p<p…` 这类没有一个 `>` 的串曾让正则退化成二次复杂度。
+
+    现在走逐字符扫描，10 万字符也应在毫秒级完成；这里用 5 秒做上界，
+    既能拦住"把正则加回来"，又不会在慢机器上偶发变红。
+    """
+    payload = "<p<p" * 40_000
+    started = time.monotonic()
+    text = html_to_text(payload)
+    elapsed = time.monotonic() - started
+    assert elapsed < 5.0, f"html_to_text 在畸形输入上耗时 {elapsed:.1f}s，疑似退回回溯正则"
+    assert "<p<p" in text.replace("\n", "").replace(" ", "")
+
+
+def test_html_to_text_drops_unclosed_script_content():
+    """缺结束标签时只丢开始标签，内容按文本处理——不能整段吞掉后面的正文。"""
+    text = html_to_text("正文<script>alert(1)<p>后续</p>")
+    assert "正文" in text and "后续" in text
+    assert "<" not in text
 
 
 def test_sanitize_keeps_plain_paragraphs():

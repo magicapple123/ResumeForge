@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import datetime
+from urllib.parse import urlparse
 
 import pytest
 from app.models.job import Job
@@ -178,7 +179,7 @@ def test_ai_status_and_config_are_env_only(monkeypatch):
 
     config = create_mail_llm(environ={"DEEPSEEK_API_KEY": FAKE_KEY}, provider_factory=factory)
     assert config.model == "deepseek-flash"
-    assert config.base_url.endswith("api.deepseek.com")
+    assert urlparse(config.base_url).hostname == "api.deepseek.com"
     assert config.api_key == FAKE_KEY
     assert ai_status(environ={"DEEPSEEK_API_KEY": FAKE_KEY})["configured"] is True
 
