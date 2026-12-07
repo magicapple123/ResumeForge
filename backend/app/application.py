@@ -292,6 +292,10 @@ async def lifespan(_app: FastAPI):
     from .services.user_files import schedule_backfill
 
     schedule_backfill()
+    # Q10：BOSS 登录保活的自动拉起调度（仅应用运行时；从未保活过的安装不打扰）。
+    from .services.apply import login_keepalive_scheduler
+
+    login_keepalive_scheduler.start_scheduler()
     try:
         yield
     finally:
@@ -396,6 +400,9 @@ def _shutdown_runtime_services(job_match_runner: JobMatchBackgroundRunner) -> No
         webform_browser.reset_browser_manager()
     except Exception:  # noqa: BLE001 - 退出路径必须继续清理其它资源
         logging.getLogger(__name__).warning("关闭网申专用浏览器失败", exc_info=True)
+    from .services.apply import login_keepalive_scheduler
+
+    login_keepalive_scheduler.stop_scheduler()
 
 
 def _frontend_dist_dir() -> Path:
