@@ -86,6 +86,9 @@ interface Props {
   onContentChange: (value: string) => void;
   onJobIdsChange: (ids: number[]) => void;
   onResumeRefsChange: (refs: string[]) => void;
+  /** 邮件中心「交给投投分析」带入的邮件上下文 chip（只读，可移除）。 */
+  mailContextLabel?: string;
+  onClearMailContext?: () => void;
   onWebSearchChange: (value: boolean) => void;
   onReasoningEffortChange: (value: ReasoningEffort) => void;
   onToggleSkill: (skill: AssistantSkill, enabled: boolean) => void;
@@ -142,6 +145,8 @@ export default function AssistantComposer({
   onContentChange,
   onJobIdsChange,
   onResumeRefsChange,
+  mailContextLabel,
+  onClearMailContext,
   onWebSearchChange,
   onReasoningEffortChange,
   onToggleSkill,
@@ -326,6 +331,8 @@ export default function AssistantComposer({
             resumeLabels={resumeLabels}
             onJobIdsChange={onJobIdsChange}
             onResumeRefsChange={onResumeRefsChange}
+            mailContextLabel={mailContextLabel}
+            onClearMailContext={onClearMailContext}
           />
         )}
         {/* 对话技能 chip 行（T14）：只在已选时出现（空态入口同样收进 `+`）。 */}

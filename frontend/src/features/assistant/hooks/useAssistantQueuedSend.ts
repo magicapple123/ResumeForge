@@ -31,6 +31,10 @@ interface Options {
   stop: () => void;
   clearContent: () => void;
   notify: (text: string) => void;
+  /** 发送前给正文追加本轮上下文（邮件深链用）；队列里的原文仍是用户看到的那句。 */
+  transformText?: (text: string) => string;
+  /** 真正发出后清掉一次性上下文（例如邮件 chip）；空内容/重复点击不会触发。 */
+  onAfterSend?: () => void;
 }
 
 export function useAssistantQueuedSend({
@@ -42,6 +46,8 @@ export function useAssistantQueuedSend({
   stop,
   clearContent,
   notify,
+  transformText,
+  onAfterSend,
 }: Options) {
   const allQueue = useSyncExternalStore(subscribeAssistantQueue, getAssistantQueue);
   // UI 只展示当前会话的待发消息；别的会话的队列留着，切回去再发，不能串台也不能丢。
@@ -67,8 +73,9 @@ export function useAssistantQueuedSend({
     if (head.conversationId !== conversationId) return;
     dispatchingRef.current = true;
     removeQueuedAssistantMessage(head.id);
-    send(head.text, clearContent, head.refs);
-  }, [sending, paused, allQueue, conversationId, send, clearContent]);
+    send(transformText ? transformText(head.text) : head.text, clearContent, head.refs);
+    onAfterSend?.();
+  }, [sending, paused, allQueue, conversationId, send, clearContent, transformText, onAfterSend]);
 
   const submit = useCallback(
     (refs?: AssistantMessageReferences) => {
@@ -90,9 +97,20 @@ export function useAssistantQueuedSend({
         return;
       }
       if (!text && attachmentsCount === 0) return;
-      send(body, clearContent, refs);
+      send(transformText ? transformText(body) : body, clearContent, refs);
+      onAfterSend?.();
     },
-    [sending, content, attachmentsCount, conversationId, send, clearContent, notify],
+    [
+      sending,
+      content,
+      attachmentsCount,
+      conversationId,
+      send,
+      clearContent,
+      notify,
+      transformText,
+      onAfterSend,
+    ],
   );
 
   const interruptAndSend = useCallback(

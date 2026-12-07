@@ -26,6 +26,7 @@ import {
   InterviewPage,
   JobsPage,
   KnowledgePage,
+  MailPage,
   MaterialsPage,
   ProfilePage,
   ResumesPage,
@@ -52,6 +53,7 @@ export const APP_ROOT_ROUTE: ReactElement = (
     <Route path="/resumes/external" element={<ExternalResumesPage />} />
     <Route path="/apply" element={<ApplyPage />} />
     <Route path="/webform" element={<WebFormPage />} />
+    <Route path="/mail" element={<MailPage />} />
     <Route path="/tracker" element={<TrackerPage />} />
     <Route path="/analytics" element={<AnalyticsPage />} />
     {/* T07：公司/岗位背景调研（卡片 + 带编号引用的简报）。 */}

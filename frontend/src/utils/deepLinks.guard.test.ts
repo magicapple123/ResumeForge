@@ -36,6 +36,9 @@ const ACTIONS: readonly DeepLinkAction[] = [
   "prefill",
   "restore",
   "attach-context",
+  // 预填后自动提交一次（"hand this record to TouTou for analysis"）。落地页必须
+  // 做一次性守卫：同一份 URL 刷新/回退不能重复替用户发出提问。
+  "auto-run",
 ];
 
 /** 参数名只允许字母开头的字母数字下划线（含 camelCase，如 `externalResumeId`）。 */

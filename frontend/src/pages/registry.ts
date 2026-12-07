@@ -78,6 +78,8 @@ export const ResumesPage = lazyPage(() => import("./ResumesPage"));
 export const ExternalResumesPage = lazyPage(() => import("./ExternalResumesPage"));
 export const ApplyPage = lazyPage(() => import("./ApplyPage"));
 export const WebFormPage = lazyPage(() => import("./WebFormPage"));
+// 求职邮件中心：列表 + 阅读区 + 求职上下文三栏（窄屏单栏）。
+export const MailPage = lazyPage(() => import("./MailPage"));
 export const TrackerPage = lazyPage(() => import("./TrackerPage"));
 export const FavoritesPage = lazyPage(() => import("./FavoritesPage"));
 export const AssistantPage = lazyPage<AssistantPageProps>(() => import("./AssistantPage"));

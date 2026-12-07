@@ -117,6 +117,11 @@ const TOOL_LABELS: Record<string, MessageKey> = {
   task_cancel: "toolLabel.task_cancel",
   // #29A 知识库检索
   search_knowledge: "toolLabel.search_knowledge",
+  // 求职邮件中心（只读；范围默认关闭）
+  search_mail: "toolLabel.search_mail",
+  get_mail_message: "toolLabel.get_mail_message",
+  list_mail_threads: "toolLabel.list_mail_threads",
+  summarize_mail_actions: "toolLabel.summarize_mail_actions",
 };
 
 /** 工具名的本地化说法（步骤视图等处复用）；没登记的工具返回原名。 */

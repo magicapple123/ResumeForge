@@ -68,6 +68,7 @@ export const DEMO_ROUTES = [
   "/resumes",
   "/apply",
   "/webform",
+  "/mail",
   "/tracker",
   "/analytics",
   "/interview",

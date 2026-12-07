@@ -26,7 +26,7 @@ import SettingsProvenanceSection from "./SettingsProvenanceSection";
 import SearchCard from "./SearchCard";
 import BatchOperationCard from "./BatchOperationCard";
 import AssistantRelaxedModeCard from "./AssistantRelaxedModeCard";
-// #4 助手「数据范围」：9 个范围 + 3 个预设，紧跟在权限档位之后（同属"助手能读什么"）。
+// #4 助手「数据范围」：10 个范围 + 3 个预设，紧跟在权限档位之后（同属"助手能读什么"）。
 import AssistantDataScopeCard from "./AssistantDataScopeCard";
 import AssistantLimitCard from "./AssistantLimitCard";
 import AssistantToolsCard from "../assistant/tools/AssistantToolsCard";
@@ -107,7 +107,7 @@ export function AssistantBehaviorPanel() {
       <SearchCard />
       {/* 助手的数据可见范围开关：放宽模式（默认关，开启前有明确告知）。 */}
       <AssistantRelaxedModeCard />
-      {/* 数据范围（#4）：9 个范围 + 3 个预设——数据出网边界，不是界面过滤。 */}
+      {/* 数据范围（#4）：10 个范围 + 3 个预设——数据出网边界，不是界面过滤。 */}
       <AssistantDataScopeCard />
       {/* 运行上限（需求 #5）：轮次上限与整链时间预算，DB 优先、缺省回默认。 */}
       <AssistantLimitCard />

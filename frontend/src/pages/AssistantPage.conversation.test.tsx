@@ -6,13 +6,13 @@ import type {
   AssistantConversationDetail,
   AssistantStreamEvent,
 } from "../types";
-import { MessageAttachments } from "../features/assistant/components/AssistantMessageContent";
 import {
   AssistantMessageContent,
+  MessageAttachments,
   MessageReasoning,
   MessageSources,
   StreamingStatus,
-} from "./AssistantPage";
+} from "../features/assistant/components/AssistantMessageContent";
 import {
   CONVERSATIONS,
   CREATED_AT,
