@@ -68,33 +68,28 @@ export default function InterviewExperienceFormModal({
         <Form.Item label={t("interview.experienceForm.field.title")} name="title">
           <Input maxLength={200} placeholder={t("interview.experienceForm.placeholder.title")} />
         </Form.Item>
-        <Space style={{ display: "flex" }} align="start">
-          <Form.Item
-            label={t("interview.experienceForm.field.company")}
-            name="company"
-            style={{ flex: 1 }}
-          >
-            <Input
-              maxLength={128}
-              placeholder={t("interview.experienceForm.placeholder.company")}
-            />
-          </Form.Item>
-          <Form.Item
-            label={t("interview.experienceForm.field.position")}
-            name="position"
-            style={{ flex: 1 }}
-          >
-            <Input
-              maxLength={128}
-              placeholder={t("interview.experienceForm.placeholder.position")}
-            />
-          </Form.Item>
-        </Space>
+        {/* 公司/岗位已从界面移除（Q12）：绑定岗位后由后端按岗位快照回填，没绑岗位就不填。
+            两个 hidden 字段仍注册在表单里——编辑旧数据时必须原样带回已有快照；
+            只 setFieldsValue 而不渲染字段拿不到值。 */}
+        <Form.Item name="company" hidden>
+          <Input />
+        </Form.Item>
+        <Form.Item name="position" hidden>
+          <Input />
+        </Form.Item>
         <Form.Item label={t("interview.experienceForm.field.job")} name="job_id">
           <Select
             allowClear
             placeholder={t("interview.experienceForm.placeholder.job")}
             {...jobSelect.selectProps}
+            onChange={(value: number | null | undefined) => {
+              // 换到另一个岗位：清空旧快照，让后端按新岗位回填（不清就会带着旧公司的快照存下去）。
+              // 清空岗位时**保留**快照——那是旧面经仅存的公司/岗位信息，抹掉就找不回来了。
+              const originalJobId = editing?.job_id ?? null;
+              if ((value ?? null) !== null && (value ?? null) !== originalJobId) {
+                form.setFieldsValue({ company: "", position: "" });
+              }
+            }}
           />
         </Form.Item>
         <Form.Item label={t("interview.experienceForm.field.content")} name="content">
