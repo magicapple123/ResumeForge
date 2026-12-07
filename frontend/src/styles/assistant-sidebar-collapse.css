@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Q17：宽档内联会话侧栏收起的版面收口与左缘展开入口（assistant-sidebar.css 已贴 500 行预算）。 */
+
+
+/* Q17：宽档内联侧栏收起后完全隐藏，页面靠 `:has()` 收成一列（不留 20px gap）。 */
+.assistant-page:has(.assistant-sidebar-slot.is-collapsed) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 收起后在页面左缘、垂直居中给一个浮层展开入口（不是窄轨）。 */
+.assistant-sidebar-expand-fab {
+  position: fixed;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 8px;
+  background: var(--rf-surface);
+  color: var(--rf-text-secondary);
+  box-shadow: var(--rf-shadow-sm);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.assistant-sidebar-expand-fab:hover {
+  color: var(--rf-text);
+  border-color: var(--rf-border);
+  background: var(--rf-surface-alt);
+}
+
+.assistant-sidebar-expand-fab:focus-visible {
+  outline: 2px solid var(--rf-accent);
+  outline-offset: 2px;
+}

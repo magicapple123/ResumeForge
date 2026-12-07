@@ -72,6 +72,7 @@ function ConversationSidebar({
   onRestored,
   search,
   onSearchChange,
+  onCollapse,
 }: Props) {
   useLocale();
   const { message, modal } = App.useApp();
@@ -411,6 +412,7 @@ function ConversationSidebar({
         search={search ?? ""}
         onSearchChange={(value) => onSearchChange?.(value)}
         onCreate={onCreate}
+        onCollapse={onCollapse}
       />
       {onBatchDelete && batch.selecting && (
         <div style={{ marginTop: 8 }}>

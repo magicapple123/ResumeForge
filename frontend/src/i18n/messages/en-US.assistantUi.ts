@@ -224,6 +224,8 @@ const assistantUi = {
   "assistantUi.sidebar.empty": "No conversations",
   "assistantUi.sidebar.pinned": "Pinned",
   "assistantUi.sidebar.resizeAria": "Resize sidebar",
+  "assistantUi.sidebar.collapseAria": "Collapse conversation sidebar",
+  "assistantUi.sidebar.expandAria": "Expand conversation sidebar",
   "assistantUi.sidebar.recent": "Recent",
   "assistantUi.sidebar.viewMore": "Show more ({count})",
   "assistantUi.sidebar.collapse": "Collapse",

@@ -43,4 +43,6 @@ export interface Props {
   search?: string;
   /** 搜索输入变化回调（父级负责防抖触发重拉）。 */
   onSearchChange?: (value: string) => void;
+  /** 收起会话栏（Q17）：只有宽档内联侧栏传入；Drawer / 浮窗不传。 */
+  onCollapse?: () => void;
 }
