@@ -237,10 +237,12 @@ def send(payload: MailSendIn, db: Session = Depends(get_db)):
 
         result = send_mail(db, payload)
     except MailSendError as exc:
+        # 只回呈我们自己的可读文案（`exc.message`），不把异常对象的 repr/栈带回给前端；
+        # 再压成单行并限长，避免邮件服务器返回的多行响应把响应体撑爆。
         return JSONResponse(
             status_code=502,
             content={
-                "detail": str(exc),
+                "detail": " ".join(str(exc.message).split())[:500],
                 "code": exc.code,
                 "saved_draft_id": exc.saved_draft_id,
                 "retryable": exc.retryable,

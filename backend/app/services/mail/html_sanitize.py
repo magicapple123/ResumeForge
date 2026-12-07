@@ -101,8 +101,15 @@ _ALLOWED_ATTRS: dict[str, frozenset[str]] = {
     "th": frozenset({"colspan", "rowspan"}),
 }
 _SAFE_LINK_PREFIXES = ("http://", "https://", "mailto:")
-_TAG_RE = re.compile(r"(?s)<[^>]+>")
-_BLOCK_RE = re.compile(r"(?i)</?(?:p|div|br|li|tr|h[1-6]|blockquote)[^>]*>")
+#: 纯文本化时当作换行的块级标签。
+#: 注意：这一层**刻意不用正则**。原先的 `<[^>]+>` / `</?(?:p|div|…)[^>]*>` /
+#: `<(script|style)[^>]*>.*?</\1>` 在"`<<<<<<…`""`<p<p<p…`""`<style<style<style…`"
+#: 这类畸形输入上是二次复杂度（每个起点都要扫到串尾才失败），而正文来自不可信邮件。
+#: 改成逐字符线性扫描后，最坏情况是 O(n)，与输入规模同阶。
+_BLOCK_TAGS: frozenset[str] = frozenset(
+    {"p", "div", "br", "li", "tr", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"}
+)
+_DROP_ELEMENT_TAGS: frozenset[str] = frozenset({"script", "style"})
 
 
 def _safe_link(value: str) -> str:
@@ -208,11 +215,74 @@ def sanitize_html(value: str) -> str:
     return "".join(parser.parts)
 
 
+def _tag_at(value: str, lt: int) -> tuple[str, int, bool]:
+    """解析 `<` 位置上的标签名。
+
+    返回 ``(小写标签名, 名字后的下标, 是否结束标签)``；`<` 后面不是标签名时返回
+    ``("", -1, False)``。只做有界扫描，不做回溯。
+    """
+    length = len(value)
+    index = lt + 1
+    closing = False
+    if index < length and value[index] == "/":
+        closing = True
+        index += 1
+    start = index
+    while index < length and (value[index].isalnum() or value[index] in "-_"):
+        index += 1
+    if index == start:
+        return "", -1, False
+    return value[start:index].lower(), index, closing
+
+
+def _find_close_tag(value: str, name: str, search_from: int) -> int:
+    """找到 `</name …>` 的 `>` 位置；找不到返回 -1。"""
+    while True:
+        close_lt = value.find("</", search_from)
+        if close_lt == -1:
+            return -1
+        close_name, close_after, _ = _tag_at(value, close_lt)
+        if close_name == name:
+            return value.find(">", close_after)
+        search_from = close_lt + 2
+
+
 def html_to_text(value: str) -> str:
     """把 HTML 压成纯文本（只在没有 text/plain 正文时兜底）。"""
-    text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", value or "")
-    text = _BLOCK_RE.sub("\n", text)
-    text = _TAG_RE.sub(" ", text)
+    source = (value or "")[:MAX_HTML_CHARS]
+    parts: list[str] = []
+    index = 0
+    length = len(source)
+    while index < length:
+        lt = source.find("<", index)
+        if lt == -1:
+            parts.append(source[index:])
+            break
+        parts.append(source[index:lt])
+        name, after, closing = _tag_at(source, lt)
+        if not name:
+            # 不是标签：`<` 按普通字符保留，继续往后扫。
+            parts.append("<")
+            index = lt + 1
+            continue
+        tag_end = source.find(">", after)
+        if tag_end == -1:
+            # 没有闭合的 `>`：剩下的部分当作文本原样保留。
+            parts.append(source[lt:])
+            break
+        if not closing and name in _DROP_ELEMENT_TAGS:
+            close_end = _find_close_tag(source, name, tag_end + 1)
+            if close_end == -1:
+                # 元素没有结束标签：只丢开始标签，内容继续按文本处理。
+                parts.append(" ")
+                index = tag_end + 1
+                continue
+            index = close_end + 1
+            parts.append(" ")
+            continue
+        parts.append("\n" if name in _BLOCK_TAGS else " ")
+        index = tag_end + 1
+    text = "".join(parts)
     text = html_lib.unescape(text)
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)

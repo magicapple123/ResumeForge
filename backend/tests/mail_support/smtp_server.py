@@ -313,14 +313,18 @@ class _SmtpSession(threading.Thread):
                 line = self._readline()
                 if line is None:
                     break
-                self._handle(line)
+                self._handle_line(line)
         finally:
             self.close()
             with self.server._sessions_lock:
                 self.server._sessions.discard(self)
 
     # -- 命令 -----------------------------------------------------------
-    def _handle(self, line: str) -> None:
+    def _handle_line(self, line: str) -> None:
+        # 注意：**不能**把这个方法命名成 `_handle`。Python 3.13 起
+        # `threading.Thread` 自己会用 `_handle` 保存 `_thread._ThreadHandle`，
+        # `Thread.start()` 之后它会把同名方法覆盖掉，`run()` 里再调用就变成
+        # "TypeError: '_thread._ThreadHandle' object is not callable"。
         command, _, argument = line.partition(" ")
         command = command.upper()
         self.server.log_command(command + (" " + argument if argument else ""))

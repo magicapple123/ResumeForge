@@ -458,10 +458,10 @@ def _finish_run(
     run.updated_count = sum(outcome.updated for outcome in outcomes)
     run.deleted_count = sum(outcome.deleted for outcome in outcomes)
     errors = [outcome.error for outcome in outcomes if outcome.error]
-    trusted = bool(outcomes) and all(
+    complete_snapshot = bool(outcomes) and all(
         outcome.complete and not outcome.error and outcome.effective_full for outcome in outcomes
     )
-    run.trusted = trusted
+    run.trusted = complete_snapshot
     run.finished_at = utcnow()
     if not errors:
         run.status = MAIL_SYNC_STATUS_SUCCEEDED
@@ -474,10 +474,10 @@ def _finish_run(
     account.last_sync_error = run.error
     db.commit()
     logger.info(
-        "邮件同步完成 account_id=%s status=%s trusted=%s fetched=%s deleted=%s",
+        "邮件同步完成 account_id=%s status=%s trusted=%d fetched=%s deleted=%s",
         account.id,
         run.status,
-        trusted,
+        int(complete_snapshot),
         run.fetched_count,
         run.deleted_count,
     )
