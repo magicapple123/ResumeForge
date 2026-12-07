@@ -134,9 +134,21 @@ function windowChromeOptions({ platform = process.platform } = {}) {
  * @param {function(): (object|null)} deps.getWindow 当前主窗口
  * @param {string} [deps.platform] process.platform 的可注入替身
  * @param {function(string): void} [deps.logLine] 诊断日志
+ * @param {object} [deps.Menu] Electron Menu（win32/linux 上用来移除默认应用菜单）
  */
 function createTitleBarController(deps) {
-  const { getWindow, platform = process.platform, logLine = () => {} } = deps;
+  const { getWindow, platform = process.platform, logLine = () => {}, Menu } = deps;
+
+  // Q18：win32/linux 不显示 Electron 默认英文菜单（File/Edit/View/Window）。这些 role
+  // 不是应用的动作，点了没有可见效果；置空后主窗口与所有 `setWindowOpenHandler` 允许的
+  // 子窗口都不再显示菜单栏，Alt 也不会再唤出。macOS 必须保留系统应用菜单（Cmd+C/V/Q）。
+  if (platform !== "darwin" && Menu && typeof Menu.setApplicationMenu === "function") {
+    try {
+      Menu.setApplicationMenu(null);
+    } catch (error) {
+      logLine(`titlebar: failed to clear application menu: ${error}`);
+    }
+  }
 
   function liveWindow() {
     const win = getWindow();
