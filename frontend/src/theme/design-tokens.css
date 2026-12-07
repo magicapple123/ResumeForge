@@ -11,7 +11,8 @@
   --rf-brand: #16365c;
   --rf-brand-tint: #eaf1f8;
   --rf-brand-wash: #f7faff;
-  --rf-surface-alt: #f6f8fb;  --rf-text-secondary: #5f6b7a;
+  --rf-surface-alt: #f6f8fb;
+  --rf-text-secondary: #5f6b7a;
   /* 三级文字同时适用于白底和应用浅底，与 tokens.ts 同步。 */
   --rf-text-tertiary: #626f7f;
   /* antd 次级说明文字的达标替代（原硬编码 #8c8c8c 只有 3.36:1）。 */
