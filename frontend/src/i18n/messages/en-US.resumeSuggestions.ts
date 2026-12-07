@@ -8,7 +8,7 @@
  * lives here; the separator between evidence items travels as `separator.evidence`.
  */
 const resumeSuggestions = {
-  "resumeSuggestions.modal.title": "Suggestions for this job",
+  "resumeSuggestions.modal.title": "Job optimization suggestions",
 
   "resumeSuggestions.priority.high": "Fix first",
   "resumeSuggestions.priority.medium": "Recommended",
@@ -18,7 +18,6 @@ const resumeSuggestions = {
   "resumeSuggestions.adoptFailed": "Could not apply the suggestion. Try again later",
   "resumeSuggestions.generateFailed": "Could not generate suggestions. Try again later",
 
-  "resumeSuggestions.intro.title": "Generate suggestions for this job",
   "resumeSuggestions.intro.body":
     "Reads this resume and the job description of the linked job, then makes one model call to produce a suggestion list. It takes about 10–60 seconds; you can close the window while it runs and you will be notified when it finishes.",
   "resumeSuggestions.action.start": "Start generating",
@@ -48,6 +47,17 @@ const resumeSuggestions = {
     "The resume is {chars} characters against a limit of {limit}; the largest section is {section}. Trim the resume or switch to a model with a larger context window before applying.",
   "resumeSuggestions.budget.adoptDisabledTooltip":
     "The resume exceeds the current model limit; suggestions cannot be applied yet",
+
+  "resumeSuggestions.history.title": "History",
+  "resumeSuggestions.history.open": "History",
+  "resumeSuggestions.history.back": "Back",
+  "resumeSuggestions.history.empty": "No suggestions have been generated yet",
+  "resumeSuggestions.history.generatedAt": "History · generated at {time}",
+  "resumeSuggestions.history.readOnly":
+    "Generated from the resume version at that time; for reference only",
+  "resumeSuggestions.history.loadFailed": "Could not load history. Try again later",
+  "resumeSuggestions.history.suggestionCount": "{count} suggestions",
+  "resumeSuggestions.history.selectPrompt": "Select an entry on the left to view it",
 } as const;
 
 export default resumeSuggestions;

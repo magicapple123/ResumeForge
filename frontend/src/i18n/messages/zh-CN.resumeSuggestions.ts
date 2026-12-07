@@ -20,7 +20,7 @@
  * 不同，所以整句是一条 key，不是「前半句 + 数字 + 后半句」拼出来的。
  */
 const resumeSuggestions = {
-  "resumeSuggestions.modal.title": "岗位化修改建议",
+  "resumeSuggestions.modal.title": "岗位优化建议",
 
   /** 三档优先级的显示名；`priority` 本身是后端给的值，不翻。 */
   "resumeSuggestions.priority.high": "优先修改",
@@ -34,10 +34,8 @@ const resumeSuggestions = {
   /** 生成失败（后端没给错误文本时）。 */
   "resumeSuggestions.generateFailed": "生成建议失败，请稍后重试",
 
-  /** 说明卡的标题（用户点开弹窗先看到的那一句）。 */
-  "resumeSuggestions.intro.title": "生成岗位优化建议",
   /**
-   * 说明卡的正文：讲清读什么、大概多久、能不能走开。
+   * 说明卡的正文：讲清读什么、大概多久、能不能走开。说明区不再重复标题（标题在弹窗头部）。
    *
    * 原文里 `10–60` 用的是 en dash（不是连字符），这里逐字保留，英文同样写 `10–60 seconds`。
    */
@@ -82,6 +80,24 @@ const resumeSuggestions = {
     "正文 {chars} 字，上限 {limit} 字；占用最多的栏目：{section}。请精简简历或更换上下文窗口更大的模型后再采纳。",
   /** #20：超限后采纳按钮的悬停提示。 */
   "resumeSuggestions.budget.adoptDisabledTooltip": "简历超出当前模型上限，暂不能采纳建议",
+
+  /** 历史记录视图：标题与入口按钮。 */
+  "resumeSuggestions.history.title": "历史记录",
+  "resumeSuggestions.history.open": "历史记录",
+  /** 历史视图返回主视图。 */
+  "resumeSuggestions.history.back": "返回",
+  /** 还没有生成过建议的空态。 */
+  "resumeSuggestions.history.empty": "还没有生成过建议",
+  /** 详情头部：`{time}` 为生成时间（本地时区格式化）。 */
+  "resumeSuggestions.history.generatedAt": "历史记录 · 生成于 {time}",
+  /** 只读提示：旧建议基于当时版本生成，不能采纳。 */
+  "resumeSuggestions.history.readOnly": "基于当时版本生成，仅供参考",
+  /** 历史拉取失败（后端没给错误文本时）。 */
+  "resumeSuggestions.history.loadFailed": "历史记录加载失败，请稍后重试",
+  /** 列表行：建议条数。 */
+  "resumeSuggestions.history.suggestionCount": "{count} 条建议",
+  /** 未选中历史条目时右侧详情占位。 */
+  "resumeSuggestions.history.selectPrompt": "从左侧选择一条记录查看",
 } as const;
 
 export default resumeSuggestions;
