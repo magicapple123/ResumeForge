@@ -28,22 +28,16 @@ export interface ExternalRowActionDeps {
   enterSelecting: () => void;
 }
 
-/** 主操作：有文字看文本，没文字看原件（没有文字层时"查看文本"必然一片空白）。 */
+/** 主操作（Q4-A）：恒落「原件」页，文案「查看」；「查看文本」留在行菜单里。 */
 export function buildMainAction(
   item: ExternalResumeItem,
   deps: ExternalRowActionDeps,
 ): RowActionItem {
-  return item.has_text
-    ? {
-        key: "text",
-        label: t("resumesPage.external.viewText"),
-        onClick: () => deps.onOpenText(item),
-      }
-    : {
-        key: "preview",
-        label: t("resumesPage.external.preview"),
-        onClick: () => deps.onOpenOriginal(item),
-      };
+  return {
+    key: "preview",
+    label: t("resumesPage.external.open"),
+    onClick: () => deps.onOpenOriginal(item),
+  };
 }
 
 /** 单条动作全集：行尾「⋯」与整行右键共用这一份，两处不会漂。 */

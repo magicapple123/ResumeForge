@@ -51,6 +51,7 @@ import { installTouTouCardGuards } from "../tou-tou/touTouCardGuards";
 import { useNavigationVisibility } from "../../hooks/useNavigationVisibility";
 import { useSiderCollapse } from "../../hooks/useSiderCollapse";
 import { useResponsiveShell } from "../../hooks/useResponsiveShell";
+import { resolveResumeCenterEntry } from "../../utils/resumeCenterDefaultView";
 import { useBrandMarkGesture } from "./useBrandMarkGesture";
 import {
   AnalyticsPage,
@@ -181,6 +182,12 @@ export default function AppShell() {
     },
     [preloaders],
   );
+  /** 侧栏入口统一出口：只有「简历中心」按用户偏好改写目标（Q2），其余原样。 */
+  const navigateFromNav = (key: string) => {
+    const target = resolveResumeCenterEntry(key);
+    void preloadPage(target);
+    navigate(target);
+  };
   const menuItems = useMemo(() => {
     // t() 是模块级函数，不会自己触发重算；语言变了要重新生成侧栏文案。
     void locale;
@@ -386,10 +393,7 @@ export default function AppShell() {
               inlineCollapsed={siderCollapsed}
               selectedKeys={[selectedKey]}
               items={menuItems}
-              onClick={({ key }) => {
-                void preloadPage(String(key));
-                navigate(key);
-              }}
+              onClick={({ key }) => navigateFromNav(String(key))}
             />
             <div className="app-sider-footer">
               <div className="app-sider-footer-row">
@@ -462,10 +466,7 @@ export default function AppShell() {
           selectedKey={selectedKey}
           onClose={closeMobileNavigation}
           onOpenGuide={() => setGuideOpen(true)}
-          onNavigate={(path) => {
-            void preloadPage(path);
-            navigate(path);
-          }}
+          onNavigate={(path) => navigateFromNav(path)}
         />
         {guideOpen && (
           <Suspense fallback={null}>

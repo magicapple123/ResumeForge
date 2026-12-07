@@ -26,6 +26,7 @@ const settingsPage = {
   "settings.tab.data": "数据与存储",
   "settings.tab.backup": "备份与隐私",
   "settings.tab.about": "更新与帮助",
+  "settings.tab.experimental": "实验性功能",
   "settings.search.placeholder": "搜索设置项",
   "settings.search.empty": "没有匹配的设置项",
   // 口头词别名：只给标题里没有用户说法的那几张卡（见 settingsIndex.ts 的口径）。
@@ -64,6 +65,16 @@ const settingsPage = {
   "settings.backup.intro":
     "自动备份、手动快照与隐私相关的行为。这些设置管的是「数据怎么保、哪些不发出去」，与数据集本身无关。",
   "settings.about.intro": "应用本身的版本、更新、诊断与提醒行为。",
+  "settings.experimental.intro":
+    "默认关闭的测试功能，可能不完善或不稳定；开启后相关入口才会出现，关闭只隐藏入口，不删除已有数据。",
+  "settings.experimental.title": "实验性功能",
+  "settings.experimental.warning":
+    "这些功能仍在测试阶段，可能不完善或不稳定；默认关闭，开启后才会在外部简历详情中出现。",
+  "settings.experimental.edit.label": "外部简历编辑",
+  "settings.experimental.edit.hint": "在详情里直接改字，每次另存新版本；测试阶段，效果可能不理想。",
+  "settings.experimental.revisions.label": "外部简历历史版本",
+  "settings.experimental.revisions.hint": "查看与恢复历史版本；测试阶段，可能不稳定。",
+  "settings.experimental.autoSaveHint": "切换即生效并自动保存。",
   "settings.about.buildFull": "构建于 {time} · 提交 {commit}",
   "settings.about.buildTime": "构建于 {time}",
   "settings.about.buildCommit": "提交 {commit}",
@@ -75,6 +86,15 @@ const settingsPage = {
   "settings.locale.option.zh-CN": "界面文案、按钮与提示使用简体中文",
   "settings.locale.option.en-US": "界面文案、按钮与提示使用英文（简历内容与导出格式不受影响）",
   "settings.locale.autoSaveHint": "点一下立即生效并自动保存，不需要再点保存。",
+  // 简历中心默认视图（Q2）：只影响侧栏入口，不改直链与返回路径。
+  "resumeCenterDefaultView.title": "简历中心默认视图",
+  "resumeCenterDefaultView.option.internal": "内部简历",
+  "resumeCenterDefaultView.option.internalHint": "制作台、版本与批量导出",
+  "resumeCenterDefaultView.option.external": "外部简历",
+  "resumeCenterDefaultView.option.externalHint": "上传原件、改字与文本检查",
+  "resumeCenterDefaultView.scopeHint":
+    "只影响从侧栏进入简历中心时先显示哪一类；直接打开简历页仍显示内部简历。",
+  "resumeCenterDefaultView.autoSaveHint": "选中即生效并自动保存。",
   // —— 设置项「恢复默认」（I-10）：卡片级按钮、字段级 ↺ 与二次确认弹层 ——
   "settings.reset.cardButton": "恢复默认",
   "settings.reset.fieldButton": "把这一项恢复默认",

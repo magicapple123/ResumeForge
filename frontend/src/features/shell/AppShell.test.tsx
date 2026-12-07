@@ -18,6 +18,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppShell from "./AppShell";
 import { t } from "../../i18n";
+import { writeResumeCenterDefaultView } from "../../utils/resumeCenterDefaultView";
 import { getViewRefreshVersion, resetViewRefreshForTests } from "./viewRefresh";
 import { PRIMARY_NAVIGATION_ITEMS } from "./navigationConfig";
 
@@ -337,5 +338,38 @@ describe("AppShell · 品牌图标手势（P5-1 / P5-2 / P5-3）", () => {
     // 谁把 Tooltip 加回来，它会立刻变红。全局延迟 0.6s，等满 600ms 仍为空才算数。
     expect(document.querySelector(".ant-tooltip")).toBeNull();
     expect(brandMark().getAttribute("aria-label")).toBe(t("navigation.shell.scrollTop"));
+  });
+});
+
+describe("AppShell · 简历中心默认视图（Q2）", () => {
+  function clickNav(label: string): void {
+    fireEvent.click(within(menu()).getByText(label));
+  }
+
+  it("偏好 internal：点「简历中心」到 /resumes", () => {
+    writeResumeCenterDefaultView("internal");
+    renderShellAt("/jobs");
+
+    clickNav("简历中心");
+
+    expect(currentPath()).toBe("/resumes");
+  });
+
+  it("偏好 external：点「简历中心」直接到外部简历页", () => {
+    writeResumeCenterDefaultView("external");
+    renderShellAt("/jobs");
+
+    clickNav("简历中心");
+
+    expect(currentPath()).toBe("/resumes/external");
+  });
+
+  it("其他导航项不受偏好影响", () => {
+    writeResumeCenterDefaultView("external");
+    renderShellAt("/");
+
+    clickNav("岗位广场");
+
+    expect(currentPath()).toBe("/jobs");
   });
 });

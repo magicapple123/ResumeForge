@@ -73,7 +73,6 @@ import {
 } from "./externalResumeSort";
 import type { ExternalSortState } from "./externalResumeSort";
 import { buildPrimaryActions, buildRowMenu, jobCell } from "./externalResumeRowActions";
-import { defaultDetailTab } from "./useExternalResumeDetail";
 import { buildSelectionColumn } from "./externalResumeSelectionColumn";
 import { FAVORITE_COLUMN_WIDTH } from "./resumeFavoriteColumn";
 import GroupFavoriteBadge from "./GroupFavoriteBadge";
@@ -203,10 +202,9 @@ export default function ExternalResumeFileTable({
 
   const openJob = useCallback((jobId: number) => navigate(`/jobs?job_id=${jobId}`), [navigate]);
 
-  /** 有文字看文本、没文字看原件（没有文字层时"查看文本"必然一片空白）；默认页签判断与行菜单共用。 */
+  /** 文件名点击恒落「原件」页（Q4-A）；想看文本走行菜单「查看文本」。 */
   const openByContent = (item: ExternalResumeItem): void => {
-    if (defaultDetailTab(item) === "text") onOpenText(item);
-    else onOpenOriginal(item);
+    onOpenOriginal(item);
   };
 
   /** 动作回调打包：行菜单 / 平铺主操作都从 `externalResumeRowActions` 构造。 */

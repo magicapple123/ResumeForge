@@ -58,7 +58,7 @@ from ..services.llm import create_provider
 from ..services.llm.client_pool import aclose_clients_for_current_loop
 from ..services.model_context_windows import configured_model_window
 from ..services.profile.ai_profile import load_ai_profile
-from ..services.resume import document_io
+from ..services.resume import document_io, suggestion_history
 from ..services.resume.resume_prompt_budget import derive_resume_prompt_chars
 from ..services.resume.resume_risk import scan_resume_risks
 from ..services.resume.resume_suggestions import generate_suggestions, measure_resume_prompt_budget
@@ -293,13 +293,28 @@ def handle_resume_rewrite(ctx: Any) -> None:
     ctx.set_progress(95, "正在整理修改建议")
     char_limit = derive_resume_prompt_chars(configured_model_window(config).tokens)
     budget = measure_resume_prompt_budget(resume, char_limit)
+    suggestion_items = [item.model_dump(mode="json") for item in suggestions]
+    # 成功且拿到建议才落历史；失败 / 取消在上面已提前抛出，不会走到这里。
+    # 历史是增强项：写失败由服务层吞掉并记日志，不影响任务结果回传。
+    suggestion_history.record_internal(
+        session,
+        resume_id=resume_id,
+        job_id=job.id,
+        job_title=job.title,
+        company=job.company,
+        suggestions=suggestion_items,
+        chars=budget["chars"],
+        limit=budget["limit"],
+        can_adopt=budget["can_adopt"],
+        top_section=budget["top_section"],
+    )
     ctx.set_result(
         {
             "resume_id": resume_id,
             "job_id": job.id,
             "job_title": job.title,
             "company": job.company,
-            "suggestions": [item.model_dump(mode="json") for item in suggestions],
+            "suggestions": suggestion_items,
             **budget,
         }
     )

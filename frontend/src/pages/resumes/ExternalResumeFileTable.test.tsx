@@ -4,8 +4,7 @@
  *
  * 面板那一层（取数、URL、删除）在 `ExternalResumePanel.test.tsx`；这里只钉表格自己的三件事：
  *
- * 1. **文件名可点**：有文字 → 打开「文本」页，没文字 → 打开「原件」页（文本页对扫描件
- *    必然是一片空白）；
+ * 1. **文件名可点**（Q4-A）：恒打开「原件」页；想看文本走行菜单「查看文本」；
  * 2. **列头三态**：无序 → 升 → 降 → 回默认，方向序列必须与列的默认方向一致（时间列
  *    默认降序，否则第一次点击会被 antd 当成"取消排序"，用户看到的是"点了没反应"）；
  * 3. **分页**：分页器常驻（与内部简历列表同口径），显示「共 N 份」与每页条数；
@@ -24,7 +23,7 @@ import ExternalResumeFileTable, {
 } from "./ExternalResumeFileTable";
 import type { ExternalSortState } from "./ExternalResumeFileTable";
 import { fileUnit } from "../../features/external-resume/externalResumeUnits";
-import { buildRowMenu } from "./externalResumeRowActions";
+import { buildPrimaryActions, buildRowMenu } from "./externalResumeRowActions";
 import type { ExternalRowActionDeps } from "./externalResumeRowActions";
 import { defaultDetailTab } from "./useExternalResumeDetail";
 
@@ -141,9 +140,24 @@ describe("ExternalResumeFileTable · #21 行菜单「设置目标岗位」", () 
     expect(onOpenOriginal).not.toHaveBeenCalled();
   });
 
-  it("defaultDetailTab：有文字 → 文本页；扫描件 → 原件页", () => {
-    expect(defaultDetailTab({ has_text: true })).toBe("text");
+  it("defaultDetailTab（Q4-A）：恒回「原件」页，不再按文字层分流", () => {
+    expect(defaultDetailTab({ has_text: true })).toBe("original");
     expect(defaultDetailTab({ has_text: false })).toBe("original");
+  });
+
+  it("主操作恒落原件页：有文字 / 扫描件都调 onOpenOriginal，文案为「查看」", () => {
+    for (const scanned of [false, true]) {
+      const onOpenOriginal = vi.fn();
+      const onOpenText = vi.fn();
+      const [action] = buildPrimaryActions(
+        item({ has_text: !scanned }),
+        baselineDeps({ onOpenOriginal, onOpenText }),
+      );
+      action.onClick?.();
+      expect(action.label).toBe(t("resumesPage.external.open"));
+      expect(onOpenOriginal).toHaveBeenCalledTimes(1);
+      expect(onOpenText).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -164,16 +178,16 @@ describe("parseExternalSort · URL → 排序状态", () => {
   });
 });
 
-describe("ExternalResumeFileTable · 文件名可点（R9-2）", () => {
-  it("有文字的文件名点开「文本」页", () => {
+describe("ExternalResumeFileTable · 文件名可点（Q4-A）", () => {
+  it("有文字的文件名也点开「原件」页，不再自动落「文本」页", () => {
     const onOpenText = vi.fn();
     const onOpenOriginal = vi.fn();
     renderTable(table({ onOpenText, onOpenOriginal }));
 
     fireEvent.click(screen.getByRole("button", { name: "external-a.txt" }));
 
-    expect(onOpenText).toHaveBeenCalledTimes(1);
-    expect(onOpenOriginal).not.toHaveBeenCalled();
+    expect(onOpenOriginal).toHaveBeenCalledTimes(1);
+    expect(onOpenText).not.toHaveBeenCalled();
   });
 
   it("没有文字层的文件名点开「原件」页（文本页对扫描件是空白）", () => {
