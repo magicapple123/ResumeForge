@@ -287,4 +287,10 @@ from . import ai_task_handlers_memory as _memory  # noqa: E402,F401
 
 _ = _memory  # 同上：导入的副作用（注册）才是本行存在的理由。
 
+# Q3 外部简历的两支（岗位化建议 / 风险扫描）：输入是纯文本快照，单独一个兄弟模块；
+# 同样"导入即注册"，且必须在任务表初始化时就被看见。
+from . import ai_task_handlers_external_quality as _external_quality  # noqa: E402,F401
+
+_ = _external_quality  # 同上。
+
 __all__ = ["handle_job_match", "handle_rag_warmup", "handle_resume_generate"]

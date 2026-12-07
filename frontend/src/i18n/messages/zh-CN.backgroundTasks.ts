@@ -80,6 +80,23 @@ const backgroundTasks = {
   "backgroundTasks.aiTask.rewrite.failed.description": "回到简历详情重新生成。",
   "backgroundTasks.aiTask.rewrite.cancelled.title": "已取消岗位优化建议",
   "backgroundTasks.aiTask.rewrite.action.viewResume": "查看建议",
+  // Q3：外部简历（只读快照）的两支。落点是外部简历页的 `?resume=<id>`，不是内部简历。
+  "backgroundTasks.aiTask.externalRewrite.label": "外部简历岗位建议",
+  "backgroundTasks.aiTask.externalRewrite.done.title": "外部简历建议已生成",
+  "backgroundTasks.aiTask.externalRewrite.done.description":
+    "回到外部简历打开「建议」页签查看，改字请点「去修改」。",
+  "backgroundTasks.aiTask.externalRewrite.failed.title": "外部简历建议生成失败",
+  "backgroundTasks.aiTask.externalRewrite.failed.description": "回到外部简历重新生成。",
+  "backgroundTasks.aiTask.externalRewrite.cancelled.title": "已取消外部简历建议",
+  "backgroundTasks.aiTask.externalRewrite.action.viewResume": "查看建议",
+  "backgroundTasks.aiTask.externalRisk.label": "外部简历风险扫描",
+  "backgroundTasks.aiTask.externalRisk.done.title": "外部简历风险扫描完成",
+  "backgroundTasks.aiTask.externalRisk.done.description":
+    "回到外部简历打开「质量检测 · 风险扫描」查看。",
+  "backgroundTasks.aiTask.externalRisk.failed.title": "外部简历风险扫描失败",
+  "backgroundTasks.aiTask.externalRisk.failed.description": "回到外部简历重新扫描。",
+  "backgroundTasks.aiTask.externalRisk.cancelled.title": "已取消外部简历风险扫描",
+  "backgroundTasks.aiTask.externalRisk.action.viewResume": "查看简历",
   "backgroundTasks.aiTask.webform.label": "网申字段识别",
   "backgroundTasks.aiTask.webform.done.title": "网申字段识别完成",
   "backgroundTasks.aiTask.webform.done.description":

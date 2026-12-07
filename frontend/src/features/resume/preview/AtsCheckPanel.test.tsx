@@ -3,6 +3,7 @@
  * 建议与关联岗位 JD 自动载入、操作行布局（开始检测与重新载入同一行）。 */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App as AntdApp } from "antd";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import AtsCheckPanel from "./AtsCheckPanel";
@@ -218,6 +219,23 @@ describe("AtsCheckPanel", () => {
     expect(await screen.findByText(t("atsCheck.jd.autoLoaded"))).toBeInTheDocument();
 
     // 「自动载入」只填不跑：用户没点之前不该有任何检测（更不该拿空 JD 打一次分）。
+    expect(apiMocks.runAtsCheck).not.toHaveBeenCalled();
+  });
+
+  it("StrictMode 的「挂载即重放」也填得上 JD（首次请求被清理吞掉时要能重来）", async () => {
+    apiMocks.getJob.mockResolvedValue(jobPayload());
+    render(
+      <StrictMode>
+        <AntdApp>
+          <AtsCheckPanel resumeId={7} jobId={5} />
+        </AntdApp>
+      </StrictMode>,
+    );
+
+    const jd = screen.getByLabelText(t("atsCheck.jd.label")) as HTMLTextAreaElement;
+    // 真实入口（main.tsx）就开着 StrictMode：effect 会「执行 → 清理 → 再执行」一次。
+    // 旧实现把 ref 记在第一次执行里，清理后请求被丢弃，重放又因 ref 直接早退，JD 永远空着。
+    await waitFor(() => expect(jd.value).toBe(JOB_JD));
     expect(apiMocks.runAtsCheck).not.toHaveBeenCalled();
   });
 

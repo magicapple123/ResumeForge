@@ -85,6 +85,25 @@ const backgroundTasks = {
   "backgroundTasks.aiTask.rewrite.failed.description": "Open the resume and generate them again.",
   "backgroundTasks.aiTask.rewrite.cancelled.title": "Job-tailored suggestions cancelled",
   "backgroundTasks.aiTask.rewrite.action.viewResume": "View suggestions",
+  // Q3: external resume (read-only snapshot) tasks. Landing: /resumes/external?resume=<id>.
+  "backgroundTasks.aiTask.externalRewrite.label": "External resume suggestions",
+  "backgroundTasks.aiTask.externalRewrite.done.title": "External resume suggestions ready",
+  "backgroundTasks.aiTask.externalRewrite.done.description":
+    "Open the external resume and check the “Suggestions” tab; edit via “Go to edit”.",
+  "backgroundTasks.aiTask.externalRewrite.failed.title": "External resume suggestions failed",
+  "backgroundTasks.aiTask.externalRewrite.failed.description":
+    "Open the external resume and generate them again.",
+  "backgroundTasks.aiTask.externalRewrite.cancelled.title": "External resume suggestions cancelled",
+  "backgroundTasks.aiTask.externalRewrite.action.viewResume": "View suggestions",
+  "backgroundTasks.aiTask.externalRisk.label": "External resume risk scan",
+  "backgroundTasks.aiTask.externalRisk.done.title": "External resume risk scan complete",
+  "backgroundTasks.aiTask.externalRisk.done.description":
+    "Open the external resume and check “Quality check · Risk scan”.",
+  "backgroundTasks.aiTask.externalRisk.failed.title": "External resume risk scan failed",
+  "backgroundTasks.aiTask.externalRisk.failed.description":
+    "Open the external resume and scan again.",
+  "backgroundTasks.aiTask.externalRisk.cancelled.title": "External resume risk scan cancelled",
+  "backgroundTasks.aiTask.externalRisk.action.viewResume": "View resume",
   "backgroundTasks.aiTask.webform.label": "Web form field detection",
   "backgroundTasks.aiTask.webform.done.title": "Web form field detection complete",
   "backgroundTasks.aiTask.webform.done.description":

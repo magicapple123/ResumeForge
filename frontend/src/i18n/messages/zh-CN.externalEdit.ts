@@ -30,8 +30,7 @@ const externalEdit = {
   "externalEdit.beta.tooltip": "实验性功能：仍在测试阶段，可能不稳定，效果可能不理想",
   "externalEdit.beta.editAlert":
     "原始文件不会被改动；每次修改都会另存一个新版本；改字效果可能不理想。",
-  "externalEdit.beta.revisionsAlert":
-    "历史版本仍在测试阶段，可能不稳定；恢复前请先确认版本内容。",
+  "externalEdit.beta.revisionsAlert": "历史版本仍在测试阶段，可能不稳定；恢复前请先确认版本内容。",
 
   // ── 取块 / 能力探测 ────────────────────────────────────────
   "externalEdit.blocksLoading": "正在分析这份文件能改哪些地方…",
@@ -286,8 +285,7 @@ const externalEdit = {
   "externalEdit.suggestions.failed": "生成建议失败",
   "externalEdit.suggestions.empty": "暂时没有可改进的建议",
   "externalEdit.suggestions.goEdit": "去修改",
-  "externalEdit.suggestions.editDisabledHint":
-    "编辑功能未开启，可在设置 → 实验性功能中开启。",
+  "externalEdit.suggestions.editDisabledHint": "编辑功能未开启，可在设置 → 实验性功能中开启。",
   "externalEdit.suggestions.locateFailed": "没能在当前版本里定位到这段原文，可在左侧清单手动查找。",
   "externalEdit.suggestions.priorityHigh": "高优先",
   "externalEdit.suggestions.priorityMedium": "中优先",

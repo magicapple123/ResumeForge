@@ -70,6 +70,11 @@ export interface ExternalResumeEditTabProps {
    * 不让用户把"我改的是那一版"当成本来就成立的事。
    */
   viewingRevision?: number;
+  /**
+   * 历史版本实验开关是否开启（Q4-C）。关闭时隐藏跳转到「历史版本」的动作按钮，
+   * 不删除任何版本数据；告警正文照常提示。
+   */
+  revisionsEnabled?: boolean;
 }
 
 /** 成功条里的那点信息：第几版（拿不到时留空）+ 当前总字数 + 这次顺带发生了什么。 */
@@ -122,6 +127,7 @@ export function ExternalResumeEditTab({
   onGotoTab,
   locateFragment,
   viewingRevision,
+  revisionsEnabled = true,
 }: ExternalResumeEditTabProps) {
   useLocale();
   const [blocks, setBlocks] = useState<ExternalResumeBlocks | null>(null);
@@ -324,9 +330,11 @@ export function ExternalResumeEditTab({
             title={t("externalEdit.health.damagedTitle")}
             description={t("externalEdit.health.damagedHint")}
             action={
-              <Button size="small" onClick={() => onGotoTab?.("revisions")}>
-                {t("externalEdit.health.restore")}
-              </Button>
+              revisionsEnabled ? (
+                <Button size="small" onClick={() => onGotoTab?.("revisions")}>
+                  {t("externalEdit.health.restore")}
+                </Button>
+              ) : undefined
             }
           />
         ) : null}
@@ -349,9 +357,11 @@ export function ExternalResumeEditTab({
             title={t("externalEdit.timeout.title")}
             description={t("externalEdit.timeout.hint")}
             action={
-              <Button size="small" onClick={() => onGotoTab?.("revisions")}>
-                {t("externalEdit.timeout.openHistory")}
-              </Button>
+              revisionsEnabled ? (
+                <Button size="small" onClick={() => onGotoTab?.("revisions")}>
+                  {t("externalEdit.timeout.openHistory")}
+                </Button>
+              ) : undefined
             }
           />
         ) : null}

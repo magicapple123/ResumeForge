@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 外部简历详情弹层（T10 / T11 / T12）：原件 / 文本 / 文本检查三个只读视图，
- * 以及编辑与历史版本两个页签。
+ * 外部简历详情弹层（T10 / T11 / T12）：原件 / 文本两个只读视图，以及编辑与历史版本两个页签。
  *
  * 改之前这里守的是"PDF 直接嵌 iframe"；R9-4 / R12 把它换成了 1080 × 86vh 的居中
  * Modal + pdf.js 画布，断言跟着改成"画布与自建工具栏在、iframe 不在"。
+ *
+ * 「质量检测」三合一（文本检查 / 风险扫描 / ATS）在 Q3 拆到
+ * `ExternalResumeDetailDrawer.quality.test.tsx`：那份文件负责它自己的状态与任务载荷，
+ * 这里的断言一条没删。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -12,11 +15,13 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import { formatDateTime } from "../../../utils/format";
+import { resetExperimentalFeaturesForTests } from "../../experimental/experimentalFeatures";
 import ExternalResumeDetailDrawer from "./ExternalResumeDetailDrawer";
 
 const apiMocks = vi.hoisted(() => ({
   getExternalResume: vi.fn(),
   getExternalResumeAnalysis: vi.fn(),
+  checkExternalResumeAts: vi.fn(),
   getExternalResumeBlocks: vi.fn(),
   measureExternalResumeBlock: vi.fn(),
   editExternalResumeBlock: vi.fn(),
@@ -74,26 +79,17 @@ const RECORD = {
  */
 const EDITED_TEXT = "Zhang San \u65b0\u7248";
 
-const ANALYSIS = {
-  resume_id: 7,
-  text_chars: 12,
-  line_count: 1,
-  estimated_pages: 0.1,
-  has_text: true,
-  warnings: [],
-  checks: [
-    {
-      key: "placeholder",
-      count: 1,
-      ratio: null,
-      sample_size: 1,
-      items: [{ line: 1, text: "TO-DO project" }],
-      keywords: null,
-    },
-    { key: "contact", count: 0, ratio: null, sample_size: 1, items: [], keywords: null },
-    { key: "length", count: 12, ratio: null, sample_size: 1, items: [], keywords: null },
-  ],
-};
+/** Q4-C：在渲染前写入实验开关（默认关；这些用例要直接进 Beta 页签）。 */
+function enableExperimentalFlags(options: { edit?: boolean; revisions?: boolean }): void {
+  window.localStorage.setItem(
+    "resumeforge.experimental.externalResumeEdit",
+    options.edit ? "1" : "0",
+  );
+  window.localStorage.setItem(
+    "resumeforge.experimental.externalResumeRevisions",
+    options.revisions ? "1" : "0",
+  );
+}
 
 function renderDrawer(
   resumeId: number | null,
@@ -121,8 +117,10 @@ function renderDrawer(
 }
 
 beforeEach(() => {
+  resetExperimentalFeaturesForTests();
   apiMocks.getExternalResume.mockReset().mockResolvedValue(RECORD);
-  apiMocks.getExternalResumeAnalysis.mockReset().mockResolvedValue(ANALYSIS);
+  apiMocks.getExternalResumeAnalysis.mockReset();
+  apiMocks.checkExternalResumeAts.mockReset();
   apiMocks.getExternalResumeBlocks.mockReset().mockResolvedValue({
     resume_id: 7,
     kind: "pdf",
@@ -187,6 +185,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetExperimentalFeaturesForTests();
   document.body.innerHTML = "";
 });
 
@@ -229,6 +228,7 @@ describe("ExternalResumeDetailDrawer", () => {
   });
 
   it("「编辑」页签：切过去才去取块，页签名字与界面语汇一致", async () => {
+    enableExperimentalFlags({ edit: true, revisions: true });
     renderDrawer(7, "edit");
 
     expect(await screen.findByText(t("externalEdit.tab.edit"))).toBeInTheDocument();
@@ -240,6 +240,7 @@ describe("ExternalResumeDetailDrawer", () => {
   });
 
   it("「历史版本」页签：当前版本进横幅并标出来，历史行不重复列出", async () => {
+    enableExperimentalFlags({ revisions: true });
     renderDrawer(7, "revisions");
 
     expect(await screen.findByTestId("external-revision-current")).toHaveTextContent(
@@ -273,6 +274,7 @@ describe("ExternalResumeDetailDrawer", () => {
       lines_after: 1,
       warnings: [],
     });
+    enableExperimentalFlags({ edit: true, revisions: true });
     renderDrawer(7, "edit", onChanged);
 
     fireEvent.click(await screen.findByTestId("external-block-p1b0"));
@@ -294,7 +296,7 @@ describe("ExternalResumeDetailDrawer", () => {
       }),
     ).toHaveAttribute("href", "/api/external-resumes/7/file?v=22");
 
-    fireEvent.click(screen.getByRole("tab", { name: t("externalEdit.tab.edit") }));
+    fireEvent.click(screen.getByRole("tab", { name: new RegExp(t("externalEdit.tab.edit")) }));
     fireEvent.click(await screen.findByTestId("external-success-text"));
     expect(await screen.findByText(EDITED_TEXT)).toBeInTheDocument();
   });
@@ -328,34 +330,6 @@ describe("ExternalResumeDetailDrawer", () => {
     renderDrawer(7, "text");
 
     expect(await screen.findByText("Zhang San Backend Engineer")).toBeInTheDocument();
-  });
-
-  it("文本检查：条目化结论带行号，未覆盖的联系方式给出明显提示", async () => {
-    renderDrawer(7, "check");
-
-    expect(await screen.findByText(t("resumesPage.external.checkHint"))).toBeInTheDocument();
-    expect(screen.getByText(t("resumesPage.external.checkPlaceholder"))).toBeInTheDocument();
-    expect(
-      screen.getByText(t("resumesPage.external.checkPlaceholderDetail", { count: 1 })),
-    ).toBeInTheDocument();
-    expect(screen.getByText(t("resumesPage.external.checkContactMissing"))).toBeInTheDocument();
-    expect(screen.getByText(/TO-DO/)).toBeInTheDocument();
-  });
-
-  it("没有提取到文字：只说明无法检查，不发检查请求、也不出现「正常」", async () => {
-    apiMocks.getExternalResume.mockResolvedValue({
-      ...RECORD,
-      name: "scan-file.pdf",
-      has_text: false,
-      text: "",
-      text_chars: 0,
-    });
-    renderDrawer(7, "check");
-
-    expect(await screen.findByText(t("resumesPage.external.textEmpty"))).toBeInTheDocument();
-    expect(screen.getByText(t("resumesPage.external.checkNoText"))).toBeInTheDocument();
-    expect(screen.queryByText(t("resumesPage.external.checkStatusOk"))).toBeNull();
-    expect(apiMocks.getExternalResumeAnalysis).not.toHaveBeenCalled();
   });
 
   it("TXT 原件：不再说「不支持预览」，直接按等宽原文显示（R9-7）", async () => {
@@ -427,6 +401,7 @@ describe("ExternalResumeDetailDrawer", () => {
         },
       ],
     });
+    enableExperimentalFlags({ revisions: true });
     renderDrawer(7);
 
     expect(await screen.findByTestId("external-version-label")).toHaveTextContent(
@@ -459,5 +434,38 @@ describe("ExternalResumeDetailDrawer", () => {
       t("externalEdit.versionBar.uploaded"),
     );
     expect(screen.queryByTestId("external-version-view-uploaded")).toBeNull();
+  });
+
+  it("Q4-C 默认关闭：编辑 / 历史版本入口隐藏，也不触发块清单与版本列表懒加载", async () => {
+    renderDrawer(7);
+
+    await screen.findByTestId("external-original-canvas");
+    expect(screen.queryByRole("tab", { name: new RegExp(t("externalEdit.tab.edit")) })).toBeNull();
+    expect(
+      screen.queryByRole("tab", { name: new RegExp(t("externalEdit.tab.revisions")) }),
+    ).toBeNull();
+    expect(apiMocks.getExternalResumeBlocks).not.toHaveBeenCalled();
+    expect(apiMocks.listExternalResumeRevisions).not.toHaveBeenCalled();
+  });
+
+  it("Q4-C 深链落到被关闭的页签时回退原件页", async () => {
+    renderDrawer(7, "edit");
+
+    await screen.findByTestId("external-original-canvas");
+    expect(
+      screen.getByRole("tab", { name: new RegExp(t("resumesPage.external.tabOriginal")) }),
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("Q4-B 开启后：Beta 页签带徽标，编辑 / 历史两处页内 warning 说明都在", async () => {
+    enableExperimentalFlags({ edit: true, revisions: true });
+    renderDrawer(7, "edit");
+
+    await screen.findByTestId("external-block-p1b0");
+    expect(screen.getAllByTestId("beta-tag")).toHaveLength(2);
+    expect(screen.getByText(t("externalEdit.beta.editAlert"))).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: new RegExp(t("externalEdit.tab.revisions")) }));
+    expect(await screen.findByText(t("externalEdit.beta.revisionsAlert"))).toBeInTheDocument();
   });
 });
