@@ -75,6 +75,24 @@ describe("isEditableElement", () => {
     expect(isEditableElement(editable)).toBe(true);
     expect(isEditableElement(plain)).toBe(false);
   });
+
+  it("combobox 只排除 input：textarea / contenteditable（求职助手输入框）可润色（Q15）", () => {
+    const input = mount(document.createElement("input"));
+    input.type = "text";
+    input.setAttribute("role", "combobox");
+
+    const area = makeTextarea("负责后端接口开发");
+    area.setAttribute("role", "combobox");
+
+    const editable = mount(document.createElement("div"));
+    editable.setAttribute("contenteditable", "true");
+    editable.setAttribute("role", "combobox");
+    editable.textContent = "负责后端接口开发";
+
+    expect(isEditableElement(input)).toBe(false);
+    expect(isEditableElement(area)).toBe(true);
+    expect(isEditableElement(editable)).toBe(true);
+  });
 });
 
 describe("getSelectionTarget", () => {
