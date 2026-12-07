@@ -19,7 +19,7 @@
 // the window or sets quitting before app.quit(). Window chrome (self-drawn
 // 32px title bar + WCO buttons) lives in lib/titlebar.js + lib/tray-menu.js.
 
-const { app, BrowserWindow, Notification, Tray, clipboard, dialog, ipcMain, nativeTheme, screen, session, shell, systemPreferences } = require("electron");
+const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeTheme, screen, session, shell, systemPreferences } = require("electron");
 const path = require("path");
 const { BackendManager } = require("./backend-manager");
 const { createShellLogging, announceDegradedOnReady } = require("./lib/preflight");
@@ -32,6 +32,8 @@ const { createPreferenceStore } = require("./lib/close-behavior");
 const { createClosePrompt } = require("./lib/close-dialog");
 const { createWindowShell } = require("./lib/window-shell");
 const { createTitleBarController, installTitleBarFallbackOnLoad } = require("./lib/titlebar");
+const { installWindowBehaviors } = require("./lib/window-behaviors");
+const { createStageSender } = require("./lib/splash-events");
 const { createSplashClock } = require("./lib/splash-timing");
 const { createShellTheme } = require("./lib/shell-theme");
 
@@ -146,11 +148,8 @@ async function resolveUserDataDir() {
   return { userDataDir: result.userDataDir, aborted: false };
 }
 
-function sendStage(stage, detail) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send("splash:stage", { stage, detail });
-  }
-}
+/** 启动页阶段事件（判断与实现见 lib/splash-events.js）。 */
+const sendStage = createStageSender({ getWindow: () => mainWindow });
 
 /** 窗口尺寸 / 位置 / 缩放的读写（纯函数在 lib/window-state.js，有离线用例）。 */
 const windowState = createWindowStateStore({ app, getWindow: () => mainWindow });
@@ -158,7 +157,7 @@ const windowState = createWindowStateStore({ app, getWindow: () => mainWindow })
 const splashClock = createSplashClock();
 
 // 窗口壳（§18 §19 + Q11）：托盘 / 关闭卡片 / 标题栏覆盖层全部在 lib/ 下，决策可离线断言。
-const titleBar = createTitleBarController({ getWindow: () => mainWindow, logLine });
+const titleBar = createTitleBarController({ getWindow: () => mainWindow, logLine, Menu });
 // Q11：关闭提示改成**自绘无边框窗口**（原生 MessageBox 的外观没有任何可调参数）。
 // 决策逻辑仍在 lib/close-behavior.js：这里只把"怎么弹"注入进去。
 const promptClose = createClosePrompt({
@@ -316,6 +315,7 @@ async function startBackend() {
   // 一条 body padding 并写 warning（决策与常量在 lib/titlebar.js）。必须挂在 loadURL
   // **之前**，否则事件可能已经过去了。
   installTitleBarFallbackOnLoad({ webContents: mainWindow.webContents, logLine });
+  installWindowBehaviors({ webContents: mainWindow.webContents, backendUrl: url, shell, logLine });
   await mainWindow.loadURL(url);
   return url;
 }

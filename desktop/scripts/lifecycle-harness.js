@@ -250,7 +250,14 @@ function loadMain(options = {}) {
     destroy() { events.trayDestroyed = true; }
   }
   // 自绘菜单不再用原生 Menu：误用 buildFromTemplate 直接抛，别静默回到旧实现。
-  const MenuStub = { buildFromTemplate: () => { throw new Error("native tray menu is gone"); } };
+  // Q18：主进程会调用 `Menu.setApplicationMenu(null)`；保留 buildFromTemplate 的旧桩，
+  // 同时补上置空入口，否则真实 main.js 启动路径会在这里因缺方法分叉。
+  const MenuStub = {
+    buildFromTemplate: () => {
+      throw new Error("native tray menu is gone");
+    },
+    setApplicationMenu: () => {},
+  };
 
   // 「启动失败」的用例把 state.startBackend 设成一个抛错的函数，start() 就失败——
   // 这是唯一不需要真的起后端就能走到 whenReady catch 的办法。
