@@ -98,6 +98,9 @@ class Reminder(Base):
     # CR-22 的投递标记。CR-28 起**不再写入**：投递幂等改由 ``ReminderOccurrence.notified_at``
     # 承担（每次到期各有自己的标记）。列先保留，避免为一次语义迁移做一次丢数据的列删除。
     last_notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # 由哪封邮件确认创建（求职邮件中心，迁移 0040）。刻意不加外键：邮件被外部删除后
+    # 提醒必须保留，界面按 id 查不到墓碑即标注「原邮件已删除」。
+    source_mail_message_id: Mapped[int | None] = mapped_column(nullable=True, index=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

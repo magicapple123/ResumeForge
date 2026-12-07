@@ -193,7 +193,6 @@ ALLOW_MODELS_SCHEMAS: dict[tuple[str, str], str] = {
 # 领域词表已下沉到 ``app/vocabulary``（D8），schema 校验只取词表、不取 ORM 实体与数据库层。
 # **现状为空表**：空表就是"schemas 目前零反向依赖 models"的存证，再出现只能新增登记。
 ALLOW_SCHEMAS_MODELS: dict[tuple[str, str], str] = {}
-
 # 显式公共层：被多个路由复用属于合规形态，不按"跨模块耦合"计。逐个列名而不是按
 # ``_shared.py`` 通配——新增一个公共层应当是一次有意识的改动，而不是改名就自动豁免。
 SHARED_API_MODULES: frozenset[str] = frozenset(
@@ -208,9 +207,10 @@ SHARED_API_MODULES: frozenset[str] = frozenset(
         "app.api.drill_units",
         # 外部简历子域共享层：列表/详情/原件 与 在线改字 两支路由共用的 DTO 组装与 404 语义
         "app.api.external_resume_shared",
+        # 求职邮件中心共享层（无路由的公共层）：查行/序列化 + 上下文/详情。
+        "app.api.mail_common", "app.api.mail_context",
     }
 )
-
 # 规则 api-cross-module-imports（app/api 内跨子模块复用，须经公共层）
 ALLOW_API_CROSS: dict[tuple[str, str], str] = {
     # --- assistant 子域：SSE 编排与文件/上下文/预算/持久化/工具执行等公共实现已下沉到

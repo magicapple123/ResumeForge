@@ -105,6 +105,16 @@ HOME_JOBS_AND_FAVORITES: tuple[FeatureEntry, ...] = (
 )
 
 PROGRESS_AND_ASSISTANT: tuple[FeatureEntry, ...] = (
+    # ===== 求职邮件中心 =====
+    FeatureEntry(
+        "mail_center",
+        "邮件",
+        "求职邮件中心",
+        "左侧导航「邮件」（网申填表之后、求职进度之前）：多邮箱绑定与统一切换（QQ/163 授权码、"
+        "通用 IMAP、Gmail/Outlook OAuth）；首次同步近 90 天收件箱与已发送/草稿/归档并增量对账外部"
+        "删除/已读/星标/回复；阅读、回复、回复全部、转发、写信，附件可混合内部简历/外部简历/设备文件；"
+        "求职视图可解释可手动纠正，进度与提醒确认后才写入；AI 只出可编辑草稿；投投读邮件默认关闭。",
+    ),
     # ===== 求职进度 =====
     FeatureEntry(
         "tracker",

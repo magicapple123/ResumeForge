@@ -244,11 +244,14 @@ class AutoBackupIntervalSetting(BaseModel):
     interval_days: int = Field(default=7, ge=1, le=365)
 
 
-#: 助手「可读取的数据范围」的 9 个稳定键（#4）。**这里是不重复定义的那一份**：
+#: 助手「可读取的数据范围」的 10 个稳定键（#4）。**这里是不重复定义的那一份**：
 #: 请求模型用它做校验（拼错一个词 → 422），服务层 ``assistant_tools.data_scope`` 用
 #: ``get_args`` 从它派生 ``SCOPE_KEYS``。为什么定义在 schemas：``test_import_direction``
 #: 禁止 schemas 反过来依赖 services，而"哪些键合法"本身就是接口契约。
-#: 顺序 = 界面上 9 个开关的顺序（前端直接用后端返回的 ``scope_keys``）。
+#: 顺序 = 界面上开关的顺序（前端直接用后端返回的 ``scope_keys``）。
+#:
+#: ``mail`` 是 2026-12 求职邮件中心新增的敏感数据源：升级后**默认关闭**，不沿用
+#: 「缺键全开」——邮件正文的敏感度与岗位/简历不同，必须由用户显式开启（见 data_scope）。
 AssistantDataScopeKey = Literal[
     "jobs",
     "applications",
@@ -259,11 +262,12 @@ AssistantDataScopeKey = Literal[
     "materials",
     "knowledge",
     "interview",
+    "mail",
 ]
 
 
 class AssistantDataScopeSetting(BaseModel):
-    """求职助手「可读取的数据范围」：9 个稳定键的**子集**（空数组 = 全关）。
+    """求职助手「可读取的数据范围」：10 个稳定键的**子集**（空数组 = 全关）。
 
     这是**数据出网边界**（哪些数据可以进模型上下文），不是界面过滤——关掉某个范围后
     界面照旧能看能改，只是助手读不到。请求只接受 :data:`AssistantDataScopeKey` 里的键：
@@ -271,7 +275,7 @@ class AssistantDataScopeSetting(BaseModel):
     或以为开着、其实关着，两种都更糟）。
     """
 
-    scopes: list[AssistantDataScopeKey] = Field(default_factory=list, max_length=9)
+    scopes: list[AssistantDataScopeKey] = Field(default_factory=list, max_length=10)
 
     @field_validator("scopes")
     @classmethod

@@ -144,4 +144,12 @@ def test_dpapi_failure_fails_loudly_and_never_persists_key(client, db_session, m
         "/api/settings/llm/records", json={"name": "记录", **config.model_dump()}
     )
     assert record_response.status_code == 503
-    assert db_session.query(AppSetting).count() == 0
+    # 失败不落盘：不能留下这条「记录」，也不能有任何一个设置行带着这把密钥。
+    # 注意不能直接断言 AppSetting 总数为 0——启动期的邮件中心会写自己的版本标记行
+    # （mail_recognition_rules_version），那条与本次失败无关。
+    records = client.get("/api/settings/llm/records").json()
+    assert all(entry.get("name") != "记录" for entry in records)
+    db_session.expire_all()
+    assert all(
+        "sk-test" not in (row.value or "") for row in db_session.query(AppSetting).all()
+    )
