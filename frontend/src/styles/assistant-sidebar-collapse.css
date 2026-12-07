@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Q17：宽档内联会话侧栏收起的版面收口与左缘展开入口（assistant-sidebar.css 已贴 500 行预算）。 */
 
-
 /* Q17：宽档内联侧栏收起后完全隐藏，页面靠 `:has()` 收成一列（不留 20px gap）。 */
 .assistant-page:has(.assistant-sidebar-slot.is-collapsed) {
   grid-template-columns: minmax(0, 1fr);
