@@ -7,6 +7,8 @@
 @import "./styles/assistant-generating-indicator.css";
 /* 侧栏样式单独成片：assistant-layout.css 已贴 500 行预算，侧栏改版要有独立增长空间。 */
 @import "./styles/assistant-sidebar.css";
+/* Q17 收起态的版面收口与左缘展开入口：assistant-sidebar.css 已贴 500 行预算。 */
+@import "./styles/assistant-sidebar-collapse.css";
 /* #23/#26 一行消息的外壳（article / 用户气泡 / 署名 / 末尾信息 / 多选态）。
    必须排在 assistant-content.css **之前**：正文排版依赖外壳先定好盒模型。 */
 @import "./styles/assistant-message-shell.css";
