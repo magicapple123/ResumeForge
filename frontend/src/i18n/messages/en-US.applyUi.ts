@@ -221,6 +221,50 @@ const applyUi = {
   "applyUi.loginStatus.noProbe.webform": "Open a URL in web-form filling first, then check again.",
   "applyUi.loginStatus.noProbe.track":
     "Configure the application records page first, then check again.",
+  // ===== Q10 login keep-alive (BOSS keep-alive + session cookie renewal) =====
+  "applyUi.loginStatus.keepalive.title": "Keep me signed in",
+  "applyUi.loginStatus.keepalive.cookie": "Keep sign-in (renew session cookies)",
+  "applyUi.loginStatus.keepalive.cookie.hint":
+    "Renews temporary cookies in this browser; server-side tokens such as BOSS are not affected.",
+  "applyUi.loginStatus.keepalive.daysOption": "{days} days",
+  "applyUi.loginStatus.keepalive.boss": "BOSS keep-alive",
+  "applyUi.loginStatus.keepalive.autoLaunch": "Launch a hidden browser when due",
+  "applyUi.loginStatus.keepalive.lastAt": "Last keep-alive: {time}",
+  "applyUi.loginStatus.keepalive.never": "Not run yet",
+  "applyUi.loginStatus.keepalive.credential.live":
+    "Credential valid for about {days} days (read now)",
+  "applyUi.loginStatus.keepalive.credential.stale":
+    "Credential valid for about {days} days (recorded at {time})",
+  "applyUi.loginStatus.keepalive.credential.unknown": "Credential validity: —",
+  "applyUi.loginStatus.keepalive.due": "Next due: {time}",
+  "applyUi.loginStatus.keepalive.due.none": "Next due: —",
+  "applyUi.loginStatus.keepalive.browser.running": "Browser: running",
+  "applyUi.loginStatus.keepalive.browser.stopped": "Browser: not running",
+  "applyUi.loginStatus.keepalive.result.none": "Not run",
+  "applyUi.loginStatus.keepalive.result.ok": "Succeeded",
+  "applyUi.loginStatus.keepalive.result.login_required": "Sign-in required",
+  "applyUi.loginStatus.keepalive.result.captcha": "CAPTCHA hit (backing off 3 days)",
+  "applyUi.loginStatus.keepalive.result.error": "Failed",
+  "applyUi.loginStatus.keepalive.trigger.auto": "Auto",
+  "applyUi.loginStatus.keepalive.trigger.manual": "Manual",
+  "applyUi.loginStatus.keepalive.history": "Keep-alive history",
+  "applyUi.loginStatus.keepalive.history.empty": "No keep-alive records yet",
+  "applyUi.loginStatus.keepalive.history.days": "{days} days left",
+  "applyUi.loginStatus.keepalive.history.daysUnknown": "Days left unknown",
+  "applyUi.loginStatus.keepalive.action.save": "Save sign-in now",
+  "applyUi.loginStatus.keepalive.action.run": "Keep alive now",
+  "applyUi.loginStatus.keepalive.action.open": "Open BOSS sign-in",
+  "applyUi.loginStatus.keepalive.action.refresh": "Refresh status",
+  "applyUi.loginStatus.keepalive.saved": "Renewed {promoted} sign-in cookies",
+  "applyUi.loginStatus.keepalive.savedNone": "No session cookies to renew",
+  "applyUi.loginStatus.keepalive.runOk": "Keep-alive finished",
+  "applyUi.loginStatus.keepalive.runOkDays": "Keep-alive finished, about {days} days left",
+  "applyUi.loginStatus.keepalive.runLoginRequired": "Sign-in expired, please sign in again",
+  "applyUi.loginStatus.keepalive.runCaptcha": "CAPTCHA hit, backing off 3 days",
+  "applyUi.loginStatus.keepalive.runError": "Keep-alive failed, please retry",
+  "applyUi.loginStatus.keepalive.opened": "Browser opened, please sign in to BOSS",
+  "applyUi.loginStatus.keepalive.note":
+    "Runs only while the app is open: it loads the BOSS homepage in a background browser at the due time, clicks nothing, then closes. No CAPTCHA bypass.",
 } as const;
 
 export default applyUi;

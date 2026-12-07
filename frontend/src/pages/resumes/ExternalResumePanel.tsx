@@ -363,6 +363,8 @@ export default function ExternalResumePanel({
         // 改名弹窗与岗位选择器都在那里，不在列表侧另起一套弹窗。
         onRename={(item) => openDetail(item, "original")}
         onOpenJobLink={openJobLink}
+        // Q9：备注也进详情抽屉（动作条上的备注弹窗是唯一保存实现），并自动弹出一次。
+        onEditNote={(item) => openDetail(item, "original", "note")}
       />
     );
   };
@@ -417,6 +419,7 @@ export default function ExternalResumePanel({
         initialTab={detail?.tab ?? "original"}
         onClose={closeDetail}
         focusJob={detail?.focus === "job"}
+        focusNote={detail?.focus === "note"}
         onAutoOpened={clearDetailFocus}
         // CONTRACT 第 1 节：写操作成功后通知列表刷新（字数、排序位置、计数）。
         // 必须幂等：抽屉可能连着调两次（编辑后再恢复），这里只做 `reload()`。

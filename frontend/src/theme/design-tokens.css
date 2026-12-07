@@ -93,6 +93,25 @@
      同名同序的一份在 dark-tokens.css。 */
   --rf-fill-secondary: color-mix(in srgb, var(--rf-text-body) 6%, var(--rf-surface));
   --rf-fill-tertiary: color-mix(in srgb, var(--rf-text-body) 4%, var(--rf-surface));
+  /* 助手代码块（Q16）：浅色走 GitHub-light 风格，深色在 dark-tokens.css 覆盖。 */
+  --rf-code-surface: #f6f8fa;
+  --rf-code-header: #eef1f4;
+  --rf-code-border: #d8dee4;
+  --rf-code-text: #24292f;
+  --rf-code-muted: #6e7781;
+  --rf-code-keyword: #cf222e;
+  --rf-code-string: #0a3069;
+  --rf-code-number: #0550ae;
+  --rf-code-comment: #6e7781;
+  --rf-code-function: #8250df;
+  --rf-code-class: #953800;
+  --rf-code-operator: #cf222e;
+  --rf-code-punctuation: #24292f;
+  --rf-code-property: #0550ae;
+  --rf-code-builtin: #953800;
+  --rf-code-regex: #116329;
+  --rf-code-deleted: #82071e;
+  --rf-code-inserted: #116329;
   --rf-fill-quaternary: color-mix(in srgb, var(--rf-text-body) 2.5%, var(--rf-surface));
   /* 「资料缺失」徽标底：由错误文字色派生，保证与 --rf-error-text 同色系。 */
   --rf-error-bg: color-mix(in srgb, var(--rf-error-text) 10%, var(--rf-surface));

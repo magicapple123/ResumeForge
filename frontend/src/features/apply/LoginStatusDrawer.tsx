@@ -43,6 +43,7 @@ import {
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import AccountNote from "./AccountNote";
+import LoginKeepaliveCard from "./LoginKeepaliveCard";
 import LoginStatusSiteTable, { LoginStatusActions } from "./LoginStatusSiteTable";
 import { STATUS_COLOR, isoTimeText, statusLabel } from "./loginStatusLabels";
 
@@ -286,6 +287,9 @@ export default function LoginStatusDrawer({
       <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 16 }}>
         {t("applyUi.loginStatus.probeAndSiteHint")}
       </Typography.Paragraph>
+
+      {/* Q10：登录保持卡片（BOSS 保活 + 会话 Cookie 续期）。只读状态，不触发检测。 */}
+      <LoginKeepaliveCard />
 
       <Space orientation="vertical" size={12} style={{ width: "100%" }}>
         {(loading && rows.length === 0 ? [] : rows).map((row) => (

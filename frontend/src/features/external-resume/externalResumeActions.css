@@ -9,14 +9,10 @@
 
 /* ── 列表文件格（ExternalResumeFileCell）──────────────────────────── */
 
-/* 备注行：比状态副行更弱（它是用户自己写的补充，不是文件的属性）。
-   单行省略由 antd 的 `Typography.Text ellipsis` 负责，这里只管上下间距。 */
-.external-resume-note {
+/* 备注列（Q9）：列宽 180，单行省略由 antd 的 `Typography.Text ellipsis` 负责。 */
+.external-resume-note-cell {
   display: block;
   font-size: 12px;
-  line-height: 1.5;
-  margin-top: 2px;
-  opacity: 0.9;
 }
 
 /* 图片型简历的列表缩略图（#30）：固定小尺寸，不撑高文件行。 */

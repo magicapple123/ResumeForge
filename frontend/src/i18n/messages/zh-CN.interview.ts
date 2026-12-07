@@ -63,7 +63,7 @@ const interview = {
   "interview.experienceForm.field.position": "岗位",
   "interview.experienceForm.placeholder.position": "岗位名",
   "interview.experienceForm.field.job": "关联岗位（选填，删除岗位不影响面经）",
-  "interview.experienceForm.placeholder.job": "绑定后自动回填公司/岗位快照（输入关键词搜索）",
+  "interview.experienceForm.placeholder.job": "输入关键词搜索岗位（自动带出公司/岗位）",
   "interview.experienceForm.field.content": "正文（面试过程、怎么答的）",
   "interview.experienceForm.placeholder.content": "记录面试流程与心得",
   "interview.experienceForm.field.questions": "被问到的真实问题",

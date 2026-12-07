@@ -135,6 +135,14 @@
   flex: 0 1 auto;
 }
 
+/* 备注格（Q9）：与父表备注列同一个盒，内边距取与其它格相同的变量，竖线才对得上。 */
+.resume-version-note-cell {
+  min-width: 0;
+  padding-inline: var(--rf-group-cell-pad-x, 8px);
+  font-size: 12px;
+  overflow: hidden;
+}
+
 /* 时间：与父表「最近更新」列同一竖线。父表那一侧是 `td` 的 padding 定位文字，
    这一侧必须用同一个变量给同样的 padding，否则就是 8/16px 的平移。 */
 .resume-version-time {

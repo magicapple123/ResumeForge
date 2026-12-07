@@ -14,6 +14,9 @@ export type AiTaskKind =
   | "job_analysis"
   | "resume_risk"
   | "resume_rewrite"
+  // Q3：外部简历（只读快照）的两支。输入是纯文本，落点标识是 `external_resume_id`。
+  | "external_resume_rewrite"
+  | "external_resume_risk"
   | "webform_fill";
 
 /**

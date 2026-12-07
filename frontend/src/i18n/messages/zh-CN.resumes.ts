@@ -24,7 +24,7 @@ const resumes = {
   // ── 行操作（行内主操作 + 整行右键菜单） ──────────────────────
   "resumes.list.preview": "预览 / 导出",
   "resumes.list.rename": "重命名",
-  "resumes.list.note": "编辑备注",
+  "resumes.list.note": "修改备注",
   "resumes.list.diff": "版本对比",
   "resumes.list.favorite": "收藏",
   "resumes.list.unfavorite": "取消收藏",

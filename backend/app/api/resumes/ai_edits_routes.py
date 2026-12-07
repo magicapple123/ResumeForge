@@ -37,7 +37,7 @@ from ...services.llm import usage_ledger
 from ...services.llm.base import LLMError
 from ...services.model_context_windows import configured_model_window
 from ...services.profile.ai_profile import load_ai_profile
-from ...services.resume import document_io, fact_locks
+from ...services.resume import document_io, fact_locks, suggestion_history
 from ...services.resume.document_identity import sanitize_document_ids
 from ...services.resume.document_revision import (
     REVISION_NOT_APPLIED_CODE,
@@ -152,6 +152,22 @@ async def suggest_resume_edits(resume_id: int, db: Session = Depends(get_db)):
         logger.exception("简历岗位建议发生内部错误")
         raise HTTPException(status_code=502, detail="生成修改建议失败") from exc
     budget = measure_resume_prompt_budget(prep.resume, prep.char_limit)
+    # 生成成功且拿到非空建议才落历史；失败 / 异常在上面已提前抛出，不会走到这里。
+    # 历史是增强项：写失败由服务层吞掉并记日志，不影响本次建议返回。
+    if suggestions:
+        await run_sync(
+            suggestion_history.record_internal,
+            db,
+            resume_id=resume_id,
+            job_id=prep.job_id,
+            job_title=prep.job_title,
+            company=prep.company,
+            suggestions=[item.model_dump(mode="json") for item in suggestions],
+            chars=budget["chars"],
+            limit=budget["limit"],
+            can_adopt=budget["can_adopt"],
+            top_section=budget["top_section"],
+        )
     return ResumeSuggestionsOut(
         job_id=prep.job_id,
         job_title=prep.job_title,
@@ -159,6 +175,19 @@ async def suggest_resume_edits(resume_id: int, db: Session = Depends(get_db)):
         suggestions=suggestions,
         **budget,
     )
+
+
+@router.get("/{resume_id}/suggestions/history")
+def list_suggestion_history(
+    resume_id: int, limit: int | None = None, db: Session = Depends(get_db)
+):
+    """只读回看该简历历次生成的岗位优化建议；不触发模型，不提供采纳。
+
+    简历不存在 / 已硬删 / 在回收站一律 404；历史行保留在库中，恢复简历后仍可查看。
+    ``limit`` 夹在 1..20，默认 20。
+    """
+    items = suggestion_history.list_internal(db, resume_id, limit=limit)
+    return {"items": items}
 
 
 REVISION_NOT_APPLIED_DETAIL = "模型没有执行这条修改要求，正文未改动"

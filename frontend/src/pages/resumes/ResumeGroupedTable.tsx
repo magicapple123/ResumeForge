@@ -45,13 +45,14 @@ import type { TableColumnsType } from "antd";
 import type { SortOrder } from "antd/es/table/interface";
 import type { Dispatch, HTMLAttributes, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_PAGE_SIZE_OPTIONS } from "../../hooks/usePageSizePreference";
 import type { RowActionItem } from "../../components/common/RowActions";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import { mqMax } from "../../theme/breakpoints";
+import { mqMax, mqMin } from "../../theme/breakpoints";
 import type { ResumeBrief } from "../../types";
 import type { DiffViewData } from "../../types/resumeFieldDiff";
 import { nextGroupSortState, type GroupSortState } from "../../utils/groupSort";
@@ -92,7 +93,9 @@ interface Props {
   page: number;
   setPage: Dispatch<SetStateAction<number>>;
   pageSize: number;
-  setPageSize: Dispatch<SetStateAction<number>>;
+  setPageSize: (pageSize: number) => void;
+  /** 每页条数选项（Q1：由页面传模块级常量）。 */
+  pageSizeOptions?: readonly number[];
   toggleFavorite: (record: ResumeBrief) => Promise<void>;
   remove: (id: number) => Promise<void>;
   setPreviewId: (id: number | null) => void;
@@ -125,6 +128,7 @@ export default function ResumeGroupedTable({
   setPage,
   pageSize,
   setPageSize,
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   toggleFavorite,
   remove,
   setPreviewId,
@@ -145,6 +149,11 @@ export default function ResumeGroupedTable({
   const toast = useToast();
   /** 窄档与 `ResumeResultList` 同源（同一份断点表，见 `theme/breakpoints.ts`）。 */
   const narrow = useMediaQuery(mqMax("narrow"));
+  /**
+   * 备注列（Q9）只在内容区够宽时下发：1366 是用户给出的最低支持线，低于它加 180px
+   * 会把唯一的弹性身份列压到不可用。1092–1365 保持原来的 4 列。
+   */
+  const showNote = useMediaQuery(mqMin("base"));
 
   const deps = useMemo<RowActionDeps>(
     () => ({
@@ -304,8 +313,9 @@ export default function ResumeGroupedTable({
         onGroupSortChange: onGroupSortChange ?? noopSortChange,
         setPreviewId,
         narrow,
+        showNote,
       }),
-    [menuCtx, groupSortState, onGroupSortChange, setPreviewId, narrow],
+    [menuCtx, groupSortState, onGroupSortChange, setPreviewId, narrow, showNote],
   );
 
   /**
@@ -407,6 +417,7 @@ export default function ResumeGroupedTable({
                       menuCtx={menuCtx}
                       batch={batch}
                       narrow={narrow}
+                      showNote={showNote}
                     />
                   </VersionsRegion>
                 ),
@@ -448,6 +459,7 @@ export default function ResumeGroupedTable({
                 pageSize,
                 total: totalGroups,
                 showSizeChanger: true,
+                pageSizeOptions: [...pageSizeOptions],
                 // `total` 是**组数**：只写"共 N 条记录"会与用户认知（22 份简历）对不上。
                 showTotal: (total) =>
                   t("resumesPage.list.totalGroups", { groups: total, resumes: resumeCount }),

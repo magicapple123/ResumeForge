@@ -154,3 +154,42 @@ describe("ResumesPage 分页越界（R5 / T04）", () => {
     expect(document.querySelector(".ant-pagination-item-2")).not.toBeNull();
   });
 });
+
+describe("ResumesPage 每页条数偏好（Q1）", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("没有 URL 时按本地存储的条数展示（50）", async () => {
+    window.localStorage.setItem("resumeforge.pageSize.resumes", "50");
+    const items = makeItems(60);
+    apiMocks.listResumes.mockResolvedValue({ items, total: 60 });
+
+    renderResumesPage(["/resumes"]);
+
+    expect(await screen.findByText(resumeTitle(50))).toBeInTheDocument();
+    expect(screen.queryByText(resumeTitle(51))).toBeNull();
+  });
+
+  it("URL 的 page_size 优先于存储值", async () => {
+    window.localStorage.setItem("resumeforge.pageSize.resumes", "20");
+    const items = makeItems(60);
+    apiMocks.listResumes.mockResolvedValue({ items, total: 60 });
+
+    renderResumesPage(["/resumes?page_size=50"]);
+
+    expect(await screen.findByText(resumeTitle(50))).toBeInTheDocument();
+    expect(screen.queryByText(resumeTitle(51))).toBeNull();
+  });
+
+  it("存储里的非法值被忽略，回到默认 10", async () => {
+    window.localStorage.setItem("resumeforge.pageSize.resumes", "7");
+    const items = makeItems(60);
+    apiMocks.listResumes.mockResolvedValue({ items, total: 60 });
+
+    renderResumesPage(["/resumes"]);
+
+    expect(await screen.findByText(resumeTitle(10))).toBeInTheDocument();
+    expect(screen.queryByText(resumeTitle(11))).toBeNull();
+  });
+});

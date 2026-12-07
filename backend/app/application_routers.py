@@ -37,6 +37,7 @@ from .api import (
     datasets,
     drill,
     external_resume_edits,
+    external_resume_quality,
     external_resume_recognize,
     external_resume_suggestions,
     external_resumes,
@@ -152,6 +153,9 @@ ROUTERS = (
     external_resume_edits.router,
     external_resume_recognize.router,
     external_resume_suggestions.router,
+    # Q3：外部简历质量检测（纯文本 ATS 子集，`POST /{id}/ats-check`）。与前几条同前缀、
+    # 路径不重叠；纯本地计算，不走任务地基。
+    external_resume_quality.router,
     resume_writing.router,
     # A1：职业场景（独立前缀，不与 /api/resumes、/api/profile 抢路径）。
     career_scenarios.router,

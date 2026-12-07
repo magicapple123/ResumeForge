@@ -136,6 +136,10 @@ def scope_for_path(path: str) -> str:
         return "assistant_context"
     if path.startswith("/api/webform/"):
         return "profile+webform"
+    # Q3：外部简历只喂"提取出的纯文本 + 关联岗位 JD"（风险扫描的模型增强另经
+    # resume_risk_outbound 脱敏），与内部简历的 resume+profile+job 不是同一范围。
+    if path.startswith("/api/external-resumes/"):
+        return "external_resume"
     if path.startswith("/api/settings/"):
         return "none"
     # A2：面试只喂简历 + 岗位 + 用户选定的面试材料；深挖只喂事实台账 + 个人资料。
@@ -158,6 +162,9 @@ _TASK_ROUTES: tuple[tuple[str, str | None], ...] = (
     # /revise 由端点手工记账（需要 resume_id 关联），这里返回 None 让自动记账让路。
     (r"^/api/resumes/\d+/revise$", None),
     (r"^/api/resumes/\d+/risk-scan$", TASK_RESUME_RISK),
+    # Q3：外部简历的岗位化建议（纯文本 + 关联岗位 JD）归到「建议」类；ATS 子集是纯本地
+    # 计算、不调模型，没有映射也不影响用量。
+    (r"^/api/external-resumes/\d+/suggestions$", TASK_RESUME_SUGGESTIONS),
     (r"^/api/resumes/\d+/variants/\d+/translate$", TASK_RESUME_TRANSLATE),
     (r"^/api/resumes/\d+/scenario-variants", TASK_RESUME_SCENARIO),
     (r"^/api/resumes/generate($|/)", TASK_RESUME_GENERATE),
@@ -189,6 +196,9 @@ _AI_KIND_TO_TASK: dict[str, str] = {
     "job_analysis": TASK_JOB_ANALYSIS,
     "resume_risk": TASK_RESUME_RISK,
     "resume_rewrite": TASK_RESUME_SUGGESTIONS,
+    # Q3：外部简历的两支与内部同类归并——按任务视图不因"简历是外部的"而多两个类别。
+    "external_resume_rewrite": TASK_RESUME_SUGGESTIONS,
+    "external_resume_risk": TASK_RESUME_RISK,
     "webform_fill": TASK_WEBFORM,
 }
 

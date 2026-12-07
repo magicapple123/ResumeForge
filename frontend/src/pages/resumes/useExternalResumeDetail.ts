@@ -10,27 +10,31 @@ import type { ExternalResumeItem } from "../../api/externalResumes";
 import type { ExternalResumeDetailTab } from "../../features/resume/list/ExternalResumeDetailDrawer";
 
 /**
- * 默认落地页：有文字层 → 文本页；扫描件（没提取到文字）→ 原件页。
- * 文件表「点文件名」与行菜单「设置目标岗位」共用这一份判断，不要各写一遍三元。
+ * 默认落地页（Q4-A）：恒为「原件」页，不再按"有没有文字"自动跳到「文本」。
+ *
+ * 保留函数与 `has_text` 入参是为了不改动既有调用方的签名；想看文本的人走行菜单
+ * 「查看文本」，两条路径分开。
  */
 export function defaultDetailTab(
-  item: Pick<ExternalResumeItem, "has_text">,
+  _item: Pick<ExternalResumeItem, "has_text">,
 ): ExternalResumeDetailTab {
-  return item.has_text ? "text" : "original";
+  // 保留入参是为了不动调用方签名；Q4-A 起不再按它选页签（ESLint 也不允许留空参）。
+  void _item;
+  return "original";
 }
 
 interface DetailState {
   id: number;
   tab: ExternalResumeDetailTab;
-  /** #21：一次性焦点意图——从行菜单「设置目标岗位」进来，目标岗位弹层自动展开一次。 */
-  focus?: "job";
+  /** 一次性焦点意图：`job` = 自动展开目标岗位弹层；`note` = 自动打开备注编辑（Q9）。 */
+  focus?: "job" | "note";
 }
 
 export function useExternalResumeDetail() {
   const [detail, setDetail] = useState<DetailState | null>(null);
 
   const openDetail = useCallback(
-    (item: ExternalResumeItem, tab: ExternalResumeDetailTab, focus?: "job"): void => {
+    (item: ExternalResumeItem, tab: ExternalResumeDetailTab, focus?: "job" | "note"): void => {
       setDetail({ id: item.id, tab, focus });
     },
     [],

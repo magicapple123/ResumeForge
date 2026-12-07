@@ -131,6 +131,8 @@ export interface ExternalResumeRevision {
   ref_count?: number;
   /** #13 L1：相邻两版都是编辑、字数暴涨 >50% 时标「可能已损坏」（提示，不是判定）。 */
   suspicious?: boolean;
+  /** Q5：这一版文件的上传原件名（导出弹窗按「原件名」下载时预览它）。 */
+  original_name?: string;
 }
 
 export interface ExternalResumeRevisions {

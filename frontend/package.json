@@ -38,6 +38,7 @@
     "dayjs": "^1.11.23",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
+    "prismjs": "1.30.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
@@ -49,6 +50,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
+    "@types/prismjs": "^1.26.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "6.3.0",

@@ -85,7 +85,9 @@ class InterviewExperienceCreate(BaseModel):
         self.company = self.company.strip()
         self.position = self.position.strip()
         if not self.title and not self.company and not self.content.strip() and not self.questions:
-            raise ValueError("请至少填写标题、公司、正文或真实问题清单")
+            # 界面已去掉公司/岗位输入框（Q12），提示里不能再指向不存在的字段；
+            # 校验条件保持原样：只填了关联岗位的空面经仍然不保存。
+            raise ValueError("请至少填写标题、正文或真实问题清单（关联岗位会自动带出公司/岗位）")
         return self
 
 

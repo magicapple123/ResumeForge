@@ -43,6 +43,7 @@ const jobTable = {
   "jobGraph.reset": "Fit to window",
   "jobGraph.canvas": "Resume relationships canvas",
   "jobTable.action.edit": "Edit",
+  "jobTable.action.note": "Edit note",
   "jobTable.sort.title": "Sort by job title",
   "jobTable.sort.company": "Sort by company name",
   "jobTable.sort.postedAt": "Sort by posting date (jobs without one use their import date)",
@@ -51,6 +52,9 @@ const jobTable = {
   "jobTable.source.manual": "Manual",
   "jobTable.note.imageCount": "{count} images",
   "jobTable.note.imageHint": "The note has {count} images - open the details to view them",
+  "jobTable.note.placeholder": "A short note about this job (optional)",
+  "jobTable.note.saved": "Job note saved",
+  "jobTable.note.failed": "Could not save the job note. Try again",
   "jobTable.pagination.total": "{total} jobs in total",
   // One level of submenu used only when the row menu cannot fit a short window.
   "jobTable.menuGroup.resume": "Resume actions",

@@ -112,6 +112,11 @@ files:
   - lib/window-state.js
   # 启动页最短可见 1.0s（T05）：main.js 顶层 require，漏打包 = 安装版启动即崩。
   - lib/splash-timing.js
+  # 启动页阶段事件发送（Q18 行数下沉重构）：main.js 顶层 require，漏打包即崩。
+  - lib/splash-events.js
+  # Q18 子窗口/外链策略与它的主进程入口：main.js 在 loadURL 前挂载，漏打包即崩。
+  - lib/window-open.js
+  - lib/window-behaviors.js
   # 壳层主题裁决（splash 主题 / 窗口图标）：main.js 顶层 require，漏打包 =
   # 安装版启动即崩（守卫 tests/test_desktop_asar_deps_check.py 抓到过这条）。
   - lib/shell-theme.js

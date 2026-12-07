@@ -205,7 +205,7 @@ describe("ResumesPage 行操作（三点菜单与右键菜单一致）", () => {
     expect(await screen.findByRole("button", { name: "更多操作" })).toBeInTheDocument();
     fireEvent.contextMenu(title.closest("tr") as HTMLElement);
     expect(await screen.findByRole("menuitem", { name: "重命名" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "编辑备注" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: t("resumes.list.note") })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "版本对比" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "收藏" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "删除" })).toBeInTheDocument();

@@ -216,6 +216,8 @@ const assistantUi = {
   "assistantUi.sidebar.empty": "暂无对话",
   "assistantUi.sidebar.pinned": "置顶",
   "assistantUi.sidebar.resizeAria": "调整侧栏宽度",
+  "assistantUi.sidebar.collapseAria": "收起会话栏",
+  "assistantUi.sidebar.expandAria": "展开会话栏",
   "assistantUi.sidebar.recent": "最近",
   "assistantUi.sidebar.viewMore": "查看更多（{count}）",
   "assistantUi.sidebar.collapse": "收起",

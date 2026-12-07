@@ -28,6 +28,10 @@ const interviewExperience = {
   "interviewExperience.field.updatedAt": "Updated",
   "interviewExperience.section.content": "Content",
   "interviewExperience.section.questions": "Real questions ({count})",
+  /** Reading-style detail drawer (Q11): drawer title, content heading, footer times. */
+  "interviewExperience.detail.title": "Interview note",
+  "interviewExperience.detail.content": "Content",
+  "interviewExperience.detail.createdUpdated": "Created {created} · Updated {updated}",
   "interviewExperience.toast.updated": "Interview note updated",
   "interviewExperience.toast.created": "Interview note created",
   "interviewExperience.toast.deleted": "Deleted this interview note",

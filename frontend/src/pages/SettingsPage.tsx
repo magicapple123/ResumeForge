@@ -38,6 +38,7 @@ import {
   BackupPanel,
   ConnectionsPanel,
   DataPanel,
+  ExperimentalPanel,
   InteractionPanel,
   MemorySkillsPanel,
   ModelPanel,
@@ -396,6 +397,8 @@ export default function SettingsPage() {
         return <InteractionPanel />;
       case "notifications":
         return <NotificationsPanel />;
+      case "experimental":
+        return <ExperimentalPanel />;
       case "data":
         return <DataPanel datasetsCard={datasetsCard} />;
       case "backup":

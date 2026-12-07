@@ -46,6 +46,14 @@ const interviewReview = {
 
   "interviewReview.action.optimize": "反向优化简历",
   "interviewReview.action.save": "保存复盘",
+  /** 历史查看态（Q13）：短板/追问默认只读，一个按钮同时进入两个分区的编辑态。 */
+  "interviewReview.action.editInputs": "编辑短板与追问",
+  "interviewReview.action.done": "完成",
+  "interviewReview.action.cancel": "取消",
+  /** 只读列表一条都没有时的占位：写清"没记录"，而不是留一块空白。 */
+  "interviewReview.inputs.empty": "未记录",
+  /** 编辑态小字：必须说明改的值不落库，否则用户切记录后以为编辑丢了。 */
+  "interviewReview.editInputs.note": "只用于本次反向优化，不会改动已保存的复盘",
   "interviewReview.optimize.note": "只产出建议列表，不直接改简历正文。",
   /** 两个输入都空时的说明，同时是按钮禁用原因（此前用户只看到"请至少填写一条…"却找不到地方填）。 */
   "interviewReview.optimize.needInput": "先写一条面试里被问住的地方，或让面试官追问过的问题",

@@ -129,5 +129,11 @@ def test_job_hard_delete_sets_experience_job_id_null(db_session):
 
 def test_validation_rejects_bad_source_and_requires_content(client):
     assert client.post("/api/interview-experiences", json={"source": "未知来源"}).status_code == 422
-    # 标题、公司、正文、问题清单四者至少其一。
+    # 标题、正文、问题清单三者至少其一（公司/岗位已从界面移除，只绑岗位不填内容仍拒绝）。
     assert client.post("/api/interview-experiences", json={"title": ""}).status_code == 422
+    # 提示不再指向公司输入框（Q12）：只说标题/正文/问题，并说明公司岗位由关联岗位带出。
+    response = client.post("/api/interview-experiences", json={"title": "", "content": ""})
+    detail = response.json()["detail"]
+    message = str(detail.get("message", detail)) if isinstance(detail, dict) else str(detail)
+    assert "公司" not in message.replace("（关联岗位会自动带出公司/岗位）", "")
+    assert "标题" in message and "真实问题清单" in message

@@ -344,6 +344,11 @@
   color: var(--rf-text-tertiary);
 }
 
+/* 备注（Q9）：与时间列同一档小字，单行省略交给 antd 的 `Typography.Text ellipsis`。 */
+.rf-group-note {
+  font-size: 12px;
+}
+
 /* 操作列右对齐：与版本行的操作区落在同一条竖线上。 */
 .resume-group-table .rf-group-actions {
   justify-content: flex-end;

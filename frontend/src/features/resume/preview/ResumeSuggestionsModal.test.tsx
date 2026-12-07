@@ -169,7 +169,10 @@ describe("ResumeSuggestionsModal", () => {
     mockedGenerate.mockReturnValue(pending.promise);
     renderModal();
 
-    expect(await screen.findByText("生成岗位优化建议")).toBeInTheDocument();
+    expect(await screen.findByText(/会读取这份简历/)).toBeInTheDocument();
+    // 标题去重：弹窗头部的「岗位优化建议」只出现一次，说明区不再重复第二个标题。
+    // textContent 核对，不走 ByText 中文断言（棘轮口径见 i18n/cjkScan）。
+    expect(screen.getByRole("dialog").textContent?.match(/岗位优化建议/g)).toHaveLength(1);
     // 打开即调模型是上一版的行为，正是这一版要修掉的：说明卡阶段一次请求都不能发。
     expect(mockedGenerate).not.toHaveBeenCalled();
 
@@ -209,7 +212,7 @@ describe("ResumeSuggestionsModal", () => {
     fireEvent.click(screen.getByRole("button", { name: /取消生成/ }));
 
     // 取消 = 真 abort，状态退回 idle（不是 error），界面回到说明卡。
-    expect(await screen.findByText("生成岗位优化建议")).toBeInTheDocument();
+    expect(await screen.findByText(/会读取这份简历/)).toBeInTheDocument();
     expect(getSuggestionScanState(9).status).toBe("idle");
     expect(screen.queryByText(/正在生成建议/)).toBeNull();
   });
@@ -274,7 +277,7 @@ describe("ResumeSuggestionsModal", () => {
     rerenderWith({ resetKey: 1 });
 
     await waitFor(() => expect(getSuggestionScanState(9).status).toBe("idle"));
-    expect(await screen.findByText("生成岗位优化建议")).toBeInTheDocument();
+    expect(await screen.findByText(/会读取这份简历/)).toBeInTheDocument();
     // 旧建议对应的是旧正文，不能留着让人对着它点「采纳」。
     expect(screen.queryByText("缺少量化结果")).toBeNull();
   });

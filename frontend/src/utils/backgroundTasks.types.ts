@@ -18,6 +18,8 @@ export type BackgroundTaskKind =
   | "job_analysis"
   | "resume_risk"
   | "resume_rewrite"
+  | "external_resume_rewrite"
+  | "external_resume_risk"
   | "webform_fill"
   | (string & {});
 

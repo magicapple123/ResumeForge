@@ -21,7 +21,13 @@ import { t, type MessageKey } from "../i18n";
 import type { AiTaskSnapshot, AiTaskStatus } from "../types";
 import type { ResumeGenerateTask, ResumeGenerateTaskStatus } from "../types";
 import { dispatchAiTaskResult } from "./aiTaskResultSink";
-import { jobAnalysisDeepLink, jobDeepLink, resumeDeepLink, taskDeepLink } from "./taskDeepLinks";
+import {
+  externalResumeDeepLink,
+  jobAnalysisDeepLink,
+  jobDeepLink,
+  resumeDeepLink,
+  taskDeepLink,
+} from "./taskDeepLinks";
 import type {
   BackgroundTaskKind,
   BackgroundTaskNotices,
@@ -112,6 +118,7 @@ function aiTaskDeepLink(
   kind: string,
   jobId: number | null,
   resumeId: number | null,
+  externalResumeId: number | null,
 ): string | null {
   switch (kind) {
     case "job_match":
@@ -125,6 +132,10 @@ function aiTaskDeepLink(
     case "resume_risk":
     case "resume_rewrite":
       return resumeDeepLink(resumeId);
+    // Q3：外部简历是另一套 id 空间，落点是外部简历页的 `?resume=<id>`。
+    case "external_resume_rewrite":
+    case "external_resume_risk":
+      return externalResumeDeepLink(externalResumeId);
     // 网申预览是整页型结果（页面本身就是落点，没有可定位的记录 id）。
     case "webform_fill":
       return taskDeepLink("webform");
@@ -139,6 +150,8 @@ export function updateFromAiTask(task: AiTaskSnapshot): BackgroundTaskUpdate {
   const ref = task.result_ref ?? null;
   const resumeId = positiveRef(ref?.resume_id);
   const jobId = positiveRef(ref?.job_id);
+  // 外部简历的 id 是独立空间：只用于深链与 store 定位，绝不塞进 `resumeId`。
+  const externalResumeId = positiveRef(ref?.external_resume_id);
   const status = aiStatusToTaskStatus(task.status);
   return {
     jobId,
@@ -147,8 +160,8 @@ export function updateFromAiTask(task: AiTaskSnapshot): BackgroundTaskUpdate {
     progressPercent: status === "completed" ? 100 : Math.max(0, Math.min(100, task.progress)),
     receivedChars: 0,
     resumeId,
-    refId: jobId ?? resumeId,
-    deepLink: aiTaskDeepLink(task.kind, jobId, resumeId),
+    refId: jobId ?? resumeId ?? externalResumeId,
+    deepLink: aiTaskDeepLink(task.kind, jobId, resumeId, externalResumeId),
     // `result_ref` 原样带走：没有业务表的那几种入口，结果就在这里面。
     resultData: ref,
     error: task.error,
@@ -285,6 +298,26 @@ export const webformFillTaskAdapter = aiTaskAdapter("webform_fill", {
   viewLabel: "backgroundTasks.aiTask.webform.action.viewWebform",
 });
 
+/** Q3：外部简历岗位化建议，通知落点是外部简历详情（`?resume=<id>`）。 */
+export const externalResumeRewriteTaskAdapter = aiTaskAdapter("external_resume_rewrite", {
+  doneTitle: "backgroundTasks.aiTask.externalRewrite.done.title",
+  doneDescription: "backgroundTasks.aiTask.externalRewrite.done.description",
+  failedTitle: "backgroundTasks.aiTask.externalRewrite.failed.title",
+  failedDescription: "backgroundTasks.aiTask.externalRewrite.failed.description",
+  cancelledTitle: "backgroundTasks.aiTask.externalRewrite.cancelled.title",
+  viewLabel: "backgroundTasks.aiTask.externalRewrite.action.viewResume",
+});
+
+/** Q3：外部简历风险扫描，通知落点同上；报告随 `result_ref` 回来。 */
+export const externalResumeRiskTaskAdapter = aiTaskAdapter("external_resume_risk", {
+  doneTitle: "backgroundTasks.aiTask.externalRisk.done.title",
+  doneDescription: "backgroundTasks.aiTask.externalRisk.done.description",
+  failedTitle: "backgroundTasks.aiTask.externalRisk.failed.title",
+  failedDescription: "backgroundTasks.aiTask.externalRisk.failed.description",
+  cancelledTitle: "backgroundTasks.aiTask.externalRisk.cancelled.title",
+  viewLabel: "backgroundTasks.aiTask.externalRisk.action.viewResume",
+});
+
 /** 登记（或替换）一种任务的适配器——接新入口就调这一个函数。 */
 export function registerBackgroundTaskAdapter(adapter: BackgroundTaskAdapter): void {
   ADAPTERS.set(adapter.kind, adapter);
@@ -353,4 +386,6 @@ registerBackgroundTaskAdapter(jobMatchTaskAdapter);
 registerBackgroundTaskAdapter(jobAnalysisTaskAdapter);
 registerBackgroundTaskAdapter(resumeRiskTaskAdapter);
 registerBackgroundTaskAdapter(resumeRewriteTaskAdapter);
+registerBackgroundTaskAdapter(externalResumeRewriteTaskAdapter);
+registerBackgroundTaskAdapter(externalResumeRiskTaskAdapter);
 registerBackgroundTaskAdapter(webformFillTaskAdapter);

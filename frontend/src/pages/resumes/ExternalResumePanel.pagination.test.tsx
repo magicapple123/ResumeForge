@@ -100,6 +100,68 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
+describe("外部简历每页条数偏好（Q1）", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("没有 URL 时用本地存储的条数（10）", async () => {
+    window.localStorage.setItem("resumeforge.pageSize.externalResumes", "10");
+    apiMocks.listExternalResumes.mockResolvedValue({
+      items: items(10),
+      total: 30,
+      page: 1,
+      page_size: 10,
+    });
+
+    renderWithProbe("/");
+
+    await waitFor(() =>
+      expect(apiMocks.listExternalResumes).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, page_size: 10 }),
+      ),
+    );
+    expect(await screen.findByText("r-10.txt")).toBeInTheDocument();
+  });
+
+  it("URL 的 page_size 优先于存储值", async () => {
+    window.localStorage.setItem("resumeforge.pageSize.externalResumes", "10");
+    apiMocks.listExternalResumes.mockResolvedValue({
+      items: items(10),
+      total: 60,
+      page: 1,
+      page_size: 50,
+    });
+
+    renderWithProbe("/?page_size=50");
+
+    await waitFor(() =>
+      expect(apiMocks.listExternalResumes).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, page_size: 50 }),
+      ),
+    );
+  });
+
+  it("用户切换条数后写入本地偏好", async () => {
+    apiMocks.listExternalResumes.mockResolvedValue({
+      items: items(9),
+      total: 9,
+      page: 1,
+      page_size: 20,
+    });
+    renderWithProbe("/");
+    await screen.findByText("r-1.txt");
+
+    const bar = pagination();
+    fireEvent.mouseDown(bar!.querySelector(".ant-pagination-options .ant-select") as Element);
+    fireEvent.click(await screen.findByRole("option", { name: /^10\b/ }));
+
+    await waitFor(() =>
+      expect(window.localStorage.getItem("resumeforge.pageSize.externalResumes")).toBe("10"),
+    );
+  });
+});
+
 describe("ExternalResumePanel · 分页写回 URL（#36）", () => {
   it("9 条也有分页器并显示「共 9 份」；切 10 条只请求一次、回第 1 页、URL 带 page_size", async () => {
     apiMocks.listExternalResumes.mockResolvedValue({
