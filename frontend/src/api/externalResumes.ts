@@ -43,6 +43,8 @@ export interface ExternalResumeDetail extends ExternalResumeItem {
   text: string;
   /** 当前版本来源协议值（`upload`/`edit`/`restore`/`recognize`）；空串 = 取不到。 */
   current_source?: string;
+  /** Q5：上传时的原件名（导出弹窗「原件名」选项的预览）；取不到为空串。 */
+  original_name?: string;
 }
 
 /**

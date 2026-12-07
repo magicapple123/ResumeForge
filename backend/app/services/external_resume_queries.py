@@ -374,6 +374,15 @@ def user_file_mimes(db: Session, file_ids: list[int]) -> dict[int, str]:
     return {int(file_id): str(mime or "") for file_id, mime in rows}
 
 
+def user_file_original_names(db: Session, file_ids: list[int]) -> dict[int, str]:
+    """批量取上传时的原件名：导出弹窗要预览「原件名」这种文件名（Q5）。"""
+    wanted = [file_id for file_id in set(file_ids) if file_id]
+    if not wanted:
+        return {}
+    rows = db.query(UserFile.id, UserFile.original_name).filter(UserFile.id.in_(wanted)).all()
+    return {int(file_id): str(name or "") for file_id, name in rows}
+
+
 __all__ = [
     "DEFAULT_EXTERNAL_SORT_KEY",
     "DEFAULT_EXTERNAL_SORT_ORDER",
@@ -384,4 +393,5 @@ __all__ = [
     "job_titles",
     "list_external_resumes",
     "user_file_mimes",
+    "user_file_original_names",
 ]

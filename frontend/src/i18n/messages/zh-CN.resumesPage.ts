@@ -195,6 +195,18 @@ const resumesPage = {
   "resumesPage.external.rename.failed": "重命名失败，请重试",
   /** 导出原件（T28）：下载的是上传时那份文件（原名 + 原扩展名 + 原字节）。 */
   "resumesPage.external.exportOriginal": "导出原件",
+  /** Q5：导出弹窗（文件名三选一；只改下载后的名字，不碰字节）。 */
+  "resumesPage.external.export.title": "导出原件",
+  "resumesPage.external.export.hint": "只影响下载后的文件名，文件内容与格式不变。",
+  "resumesPage.external.export.modeOriginal": "原件名",
+  "resumesPage.external.export.modeCurrent": "当前名称",
+  "resumesPage.external.export.modeCustom": "临时自定义",
+  "resumesPage.external.export.originalFallback": "上传时的文件名",
+  "resumesPage.external.export.customPlaceholder": "输入文件名，扩展名会自动补上",
+  "resumesPage.external.export.customEmpty": "文件名不能为空",
+  "resumesPage.external.export.customInvalid": '文件名不能包含 / \\ : * ? " < > | 这些字符',
+  "resumesPage.external.export.customTooLong": "文件名最多 {max} 个字符",
+  "resumesPage.external.export.action": "导出",
   /** 批量删除：先确认（进回收站可恢复），批量场景不叠 5 秒撤销条。 */
   "resumesPage.external.batchDelete.title": "删除选中的 {count} 份外部简历？",
   "resumesPage.external.batchDelete.done": "已删除 {count} 份外部简历",

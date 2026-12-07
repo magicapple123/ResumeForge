@@ -71,6 +71,8 @@ class ExternalResumeDetail(ExternalResumeBrief):
     # 当前版本的来源协议值（``upload`` / ``edit`` / ``restore`` / ``recognize``）；
     # 历史遗留行取不到时为空串，前端按"无标记"处理。``recognize`` = 机器识别，需核对。
     current_source: str = ""
+    # 上传时的原件名（Q5）：导出弹窗的「原件名」选项要预览它，缺失时为空串。
+    original_name: str = ""
 
 
 class ExternalResumeUnitOut(BaseModel):
@@ -328,6 +330,8 @@ class ExternalResumeRevisionOut(BaseModel):
     # #13 L1：相邻两版都是编辑、字数却暴涨 >50%（或从有文字变成没文字）时，标这一版
     # 「可能已损坏」。只读已存字段，不解析 PDF。
     suspicious: bool = False
+    # Q5：这一版文件的上传原件名（导出弹窗按「原件名」下载旧版时预览它）。
+    original_name: str = ""
 
 
 class ExternalResumeRevisionsOut(BaseModel):
