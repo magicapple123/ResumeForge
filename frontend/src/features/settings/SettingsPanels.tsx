@@ -42,6 +42,7 @@ import WebFormRelaxedModeCard from "./WebFormRelaxedModeCard";
 import LocaleSettingsCard from "./LocaleSettingsCard";
 import ResumeFontCard from "./ResumeFontCard";
 import NavigationSettingsCard from "./NavigationSettingsCard";
+import ResumeCenterDefaultViewCard from "./ResumeCenterDefaultViewCard";
 import ShortcutSettingsCard from "./ShortcutSettingsCard";
 import DatasetsCard from "./DatasetsCard";
 import ArchivedConversationsCard from "./ArchivedConversationsCard";
@@ -54,6 +55,7 @@ import PrivacyCard from "./PrivacyCard";
 import UpdateCard from "./UpdateCard";
 import HelpDiagnosticsCard from "./HelpDiagnosticsCard";
 import NotificationsCard from "./NotificationsCard";
+import ExperimentalFeaturesCard from "./ExperimentalFeaturesCard";
 import ReminderPopupCard from "./ReminderPopupCard";
 import DesktopLaunchAtLoginCard from "./DesktopLaunchAtLoginCard";
 import ConnectionsCard from "./ConnectionsCard";
@@ -188,6 +190,8 @@ export function AppearancePanel() {
       <LocaleSettingsCard />
       <ResumeFontCard />
       <NavigationSettingsCard />
+      {/* 简历中心默认视图（Q2）：只改侧栏入口，其他进入方式不变。 */}
+      <ResumeCenterDefaultViewCard />
       <AssistantOrbCard />
       {/* 桌面版托盘图标（WF-20）：浏览器与旧壳里这张卡自己不渲染。 */}
       {/* 开机自启（WF-08）：值与安装器写的同一条注册表项，读不到时渲染成 disabled。 */}
@@ -215,6 +219,16 @@ export function NotificationsPanel() {
   return (
     <>
       <NotificationsCard />
+    </>
+  );
+}
+
+/** 实验性功能（Q4-C）：默认关闭的测试入口开关，即时保存。 */
+export function ExperimentalPanel() {
+  useLocale();
+  return (
+    <>
+      <ExperimentalFeaturesCard />
     </>
   );
 }

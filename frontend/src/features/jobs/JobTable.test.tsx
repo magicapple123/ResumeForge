@@ -67,6 +67,7 @@ function renderTable(
     selectionMode?: boolean;
     bulkActions?: RowActionItem[];
     onAddToTrack?: (job: JobList) => void;
+    onEditNote?: (job: JobList) => void;
   } = {},
 ) {
   const page: Page<JobList> = { items: jobs, total: jobs.length };
@@ -91,6 +92,7 @@ function renderTable(
           onEdit={noop}
           onDelete={noop}
           onAddToTrack={options.onAddToTrack}
+          onEditNote={options.onEditNote}
           onEnterSelecting={noop}
           bulkActions={options.bulkActions ?? []}
           onPageChange={noop}
@@ -242,8 +244,28 @@ describe("JobTable 空表可访问性", () => {
 
     const content = container.querySelector<HTMLElement>(".ant-table-content");
     expect(content?.style.overflowX).toBe("auto");
-    // 操作列 170 → 190（条目 01：多一个三点按钮），列宽和 1344 → 1364，scroll.x 同步 +20。
+    // 去掉薪资列后把 130px 并入岗位列（260 → 390），9 列宽度和仍为 1364，
+    // 因此 scroll.x 仍是 1350（与 Q7 的「总宽不变」口径一致）。
     expect(container.querySelector<HTMLElement>("table")?.style.width).toBe("1350px");
+  });
+
+  it("不再显示薪资列，岗位列宽度为 390（Q6+Q7）", () => {
+    const { container } = renderTable([makeJob()]);
+
+    expect(screen.queryByRole("columnheader", { name: "薪资" })).toBeNull();
+    // 表头顺序保持：岗位 → 公司 → 地点 → 类型
+    const headers = Array.from(container.querySelectorAll("thead th")).map((th) =>
+      (th.textContent ?? "").trim(),
+    );
+    const titleIndex = headers.findIndex((text) => text.includes("岗位"));
+    expect(titleIndex).toBeGreaterThan(-1);
+    expect(headers[titleIndex + 1]).toContain("公司");
+    expect(headers[titleIndex + 2]).toContain("城市");
+
+    const colgroup = container.querySelector<HTMLTableColElement>("colgroup");
+    const cols = Array.from(colgroup?.querySelectorAll("col") ?? []);
+    // 第一列是多选框（64），第二列是岗位（390）
+    expect(cols[1]?.style.width).toBe("390px");
   });
 });
 
@@ -258,6 +280,21 @@ describe("JobTable 行内三点（条目 01）", () => {
     // 「详情 / 生成简历」已经平铺在行上，菜单里重复一遍只会让用户多点一步。
     expect(screen.queryByRole("menuitem", { name: /详情/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /生成简历/ })).toBeNull();
+  });
+
+  it("Q9：「修改备注」在「复制」与「编辑」之间，点击上报当前行", async () => {
+    const job = makeJob();
+    const onEditNote = vi.fn();
+    renderTable([job], { onEditNote });
+
+    fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    const noteItem = await screen.findByRole("menuitem", { name: t("jobTable.action.note") });
+    // 顺序：复制子菜单 → 修改备注 → 编辑。备注改的是标记，不该排到整份表单编辑之后。
+    const labels = screen.getAllByRole("menuitem").map((item) => item.textContent);
+    expect(labels.indexOf(t("jobTable.action.note"))).toBeLessThan(labels.indexOf("编辑"));
+
+    fireEvent.click(noteItem);
+    expect(onEditNote).toHaveBeenCalledWith(job);
   });
 
   it("选择模式下三点与行内主操作一并禁用（batchAction 之外的第二个条件）", () => {

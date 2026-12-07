@@ -68,10 +68,11 @@
   color: var(--rf-info);
 }
 
-/* 空态：虚线胶囊。默认透明不占视线，悬停整行（或键盘进入本行）才出现；
+/* 空态：虚线胶囊。**默认不参与布局**（display: none），否则即使看不见也会把右侧的
+   关联链接图标推开，让岗位名后面出现一段空白；悬停整行（或键盘进入本行）才出现。
    触屏没有 hover，唯一入口是 ⋮ 菜单里的「快速编辑」。 */
 .track-quick-placeholder {
-  display: inline-flex;
+  display: none;
   flex: 0 0 auto;
   align-items: center;
   height: 18px;
@@ -84,14 +85,18 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s ease;
 }
 
 .track-card:hover .track-quick-placeholder,
 .track-card:focus-within .track-quick-placeholder,
 .track-quick-placeholder:focus-visible {
+  display: inline-flex;
   opacity: 1;
+}
+
+/* 只读场景的空态胶囊永远不出现：悬停时露一个点不开的按钮只会误导。 */
+.track-quick-placeholder.is-static {
+  display: none;
 }
 
 .track-quick-placeholder:hover,

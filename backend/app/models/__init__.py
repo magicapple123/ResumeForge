@@ -194,6 +194,10 @@ from .resume_export import (
     ResumeExportArtifact,
     ResumeExportPreset,
 )
+from .resume_suggestion_history import (
+    ExternalResumeSuggestionHistory,
+    ResumeSuggestionHistory,
+)
 from .resume_template import (
     TEMPLATE_KIND_FORMAT,
     TEMPLATE_KIND_STYLE,
@@ -328,8 +332,10 @@ __all__ = [
     "Skill",
     "Award",
     "ResumeRecord",
+    "ResumeSuggestionHistory",
     "ExternalResume",
     "ExternalResumeRevision",
+    "ExternalResumeSuggestionHistory",
     "REVISION_SOURCES",
     "SOURCE_EDIT",
     "SOURCE_RESTORE",

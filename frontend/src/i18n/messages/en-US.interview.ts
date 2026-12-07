@@ -70,7 +70,7 @@ const interview = {
   "interview.experienceForm.placeholder.position": "Role name",
   "interview.experienceForm.field.job": "Related job (optional; deleting the job keeps this note)",
   "interview.experienceForm.placeholder.job":
-    "Fills in the company and role snapshot once linked (type keywords to search)",
+    "Type keywords to search a job (company and role fill in)",
   "interview.experienceForm.field.content": "Body (the interview and how you answered)",
   "interview.experienceForm.placeholder.content": "Note the interview flow and your takeaways",
   "interview.experienceForm.field.questions": "Real questions asked",

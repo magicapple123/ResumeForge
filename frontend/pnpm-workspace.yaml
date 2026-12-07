@@ -15,6 +15,10 @@ overrides:
   # 是纯补丁升级；由 eslint → @eslint-community/eslint-utils 引入，无法直接改顶层
   # 依赖，按 override 钉死。
   cross-spawn: 7.1.1
+  # GHSA-37g9-w4hg-h9qr：ws 对自动 pong 响应没有上限，可被内存耗尽打崩。
+  # 8.23.0 起修复；ws 只经 code-inspector-plugin（开发期点击定位）传递进来，
+  # 顶层依赖不动，按 override 钉补丁版本。
+  ws: ^8.23.0
 
 allowBuilds:
   # 传递依赖（code-inspector-plugin → node-pty）。自带 win32-x64 prebuild，

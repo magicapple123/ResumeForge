@@ -154,7 +154,7 @@
 | [🎙 实时语音通话](https://magicapple123.github.io/ResumeForge-official/docs.html#interview) | 全屏通话视图：面试官头像、呼吸波形、**当前问题与你的回答**，转写自动滚动（页面本身不滚）。说出的回答被转写后发送；**面试官由云端 TTS 朗读**（百炼 `qwen3-tts-flash`，默认 Cherry），逐句合成并预取下句，合成失败时**回落到浏览器语音并显示原因**，不会静默失败。九个参数（音色 / 语速 / 音量 / 停顿阈值 / 语气词后停顿 / 自动发送 / 打断灵敏度 / 单段最长 / 朗读开关）存在本机、即时生效、可重置；关掉自动发送时每段转写都落成**可编辑气泡**，能改、能重说（只限最新一段）或丢弃，已提交的回答也能**改完重问** |
 | [🎯 个性化题库](https://magicapple123.github.io/ResumeForge-official/docs.html#bank-questions) | 按岗位生成**基础 / 项目深挖 / 反问 HR** 三类题，可单题出参考答案；真实面试题可反推改简历 |
 | [🔎 面试深挖](https://magicapple123.github.io/ResumeForge-official/docs.html#drill) | 按台账逐条压力测试，**标准在你看到问题之前就定下**；用「已验证 / 部分验证 / 未验证 / 存在矛盾」代替分数 |
-| [🧠 面经知识库](https://magicapple123.github.io/ResumeForge-official/docs.html#bank-exp) | 沉淀真实面试经验（公司 / 岗位 / 题目 / 复盘），可检索，单击卡片查看全文 |
+| [🧠 面经知识库](https://magicapple123.github.io/ResumeForge-official/docs.html#bank-exp) | 沉淀真实面试经验（题目 / 复盘；公司、岗位由关联岗位自动带出，不用手填），可检索，单击卡片查看全文 |
 | [📖 知识库](https://magicapple123.github.io/ResumeForge-official/docs.html#materials) | 面经总结、简历技巧、求职策略等成文内容，带分类标签与 Markdown 预览；支持面试速览、抽题自测、证据链标注与复习队列；助手可检索增改 |
 | [💬 AI 求职助手](https://magicapple123.github.io/ResumeForge-official/docs.html#assistant) | 流式问答，可关联岗位 / 简历 / 资料与联网搜索；能查提醒、内推、面经、统计等，**只在明确要求时写数据**；回答前会拿到本地时间与星期（深夜提醒早点休息）；工具集覆盖投递失败诊断、查询版式、面经与内推录入；任意页面都可从「投投」悬浮球打开；侧栏与浮窗聊天记录分开保存，浮窗只展示联网和思考强度控制 |
 | [🎛 求职偏好](https://magicapple123.github.io/ResumeForge-official/docs.html#assistant) | 设置 → 「助手行为」→「求职偏好」：把反复交代的长期约束（岗位方向 / 城市 / 薪资底线 / 工作方式 / 用工形式 / 排除公司 / 排除行业 / 加班接受度 / 禁用词 / 篇幅 / 语气 / 可到岗时间 / 仅本次对话，共 13 类）记下来，不用每个新对话重说一遍。一条 = 一次确认的完整取值；助手说「已记住」不算数，必须由你在确认卡上点「以后都这样」或「只在这次对话」；每条可编辑、删除进回收站、撤销到上一版；**只约束助手行为，不会写进简历正文或事实台账** |

@@ -210,3 +210,51 @@ describe("MarkdownBlock 的安全边界", () => {
     expect(container.textContent).toContain("javascript:alert(1)");
   });
 });
+
+describe("MarkdownBlock 代码高亮（Q16）", () => {
+  it("Python：关键字 / 注释 / 字符串分别着色，textContent 仍是原文", () => {
+    const code = 'def greet(name):\n    # 问候\n    return "hi " + name';
+    const container = renderBlock("```python\n" + code + "\n```");
+    const pre = container.querySelector("pre code");
+
+    expect(pre?.textContent).toBe(code);
+    expect(pre?.querySelector(".token.keyword")?.textContent).toBe("def");
+    expect(pre?.querySelector(".token.comment")?.textContent).toContain("问候");
+    expect(pre?.querySelector(".token.string")?.textContent).toContain('"hi "');
+  });
+
+  it("py 别名与 python 同级生效，Rust / PowerShell 语言包可用", () => {
+    const py = renderBlock("```py\nreturn 1\n```");
+    expect(py.querySelector(".token.keyword")?.textContent).toBe("return");
+
+    const rust = renderBlock("```rs\npub struct A;\n```");
+    expect(rust.querySelector(".token.keyword")).not.toBeNull();
+
+    const shell = renderBlock("```ps1\nGet-ChildItem\n```");
+    expect(shell.querySelector("pre code")?.textContent).toBe("Get-ChildItem");
+  });
+
+  it("未知语言 / 无语言：纯文本，不生成假高亮", () => {
+    const unknown = renderBlock("```klingon\nfoo bar\n```");
+    expect(unknown.querySelector(".token")).toBeNull();
+    expect(unknown.querySelector("pre code")?.textContent).toBe("foo bar");
+
+    const plain = renderBlock("```\n<b>raw</b>\n```");
+    expect(plain.querySelector(".token")).toBeNull();
+    expect(plain.querySelector("pre code")?.textContent).toBe("<b>raw</b>");
+    expect(plain.querySelector("b")).toBeNull();
+  });
+
+  it("高亮不改变复制内容（原始缩进逐字进剪贴板）", async () => {
+    clipboard.copyTextToClipboard.mockResolvedValue(true);
+    const container = renderBlock("```ts\n  const a = 1;\n```");
+    fireEvent.click(container.querySelector(".assistant-code-block-copy") as HTMLElement);
+
+    await waitFor(() =>
+      expect(clipboard.copyTextToClipboard).toHaveBeenCalledWith("  const a = 1;", document, {
+        trim: false,
+      }),
+    );
+    expect(container.querySelector(".token.keyword")?.textContent).toBe("const");
+  });
+});

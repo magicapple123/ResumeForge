@@ -17,6 +17,7 @@ const settingsPage = {
   "settings.tab.data": "Data & storage",
   "settings.tab.backup": "Backup & privacy",
   "settings.tab.about": "Updates & help",
+  "settings.tab.experimental": "Experimental",
   "settings.search.placeholder": "Search settings",
   "settings.search.empty": "No matching settings",
   // Spoken-word aliases: only for cards whose title lacks the everyday wording
@@ -59,6 +60,18 @@ const settingsPage = {
   "settings.backup.intro":
     "Automatic backups, manual snapshots and privacy-related behavior. These control how your data is kept and what is never sent out, independently of the current dataset.",
   "settings.about.intro": "Version, updates, diagnostics and reminder behavior of the app itself.",
+  "settings.experimental.intro":
+    "Features that may be incomplete or unstable. Off by default; turning a switch off hides the entry but keeps existing data.",
+  "settings.experimental.title": "Experimental features",
+  "settings.experimental.warning":
+    "These features are still being tested and may be incomplete or unstable. They are off by default and only appear in the external resume details once enabled.",
+  "settings.experimental.edit.label": "Edit external resumes",
+  "settings.experimental.edit.hint":
+    "Edit text in the details view; every change saves a new version. Experimental, results may not be ideal.",
+  "settings.experimental.revisions.label": "External resume version history",
+  "settings.experimental.revisions.hint":
+    "Browse and restore previous versions. Experimental and may be unstable.",
+  "settings.experimental.autoSaveHint": "Switching applies and saves instantly.",
   "settings.about.buildFull": "Built {time} · commit {commit}",
   "settings.about.buildTime": "Built {time}",
   "settings.about.buildCommit": "Commit {commit}",
@@ -70,6 +83,15 @@ const settingsPage = {
   "settings.locale.option.en-US":
     "Interface copy, buttons and tips in English (resume content and export format are unaffected)",
   "settings.locale.autoSaveHint": "Click to apply and save instantly — there is no save button.",
+  // Resume center default view (Q2): sidebar entry only; direct links and back paths stay as-is.
+  "resumeCenterDefaultView.title": "Default resume center view",
+  "resumeCenterDefaultView.option.internal": "Internal resumes",
+  "resumeCenterDefaultView.option.internalHint": "Studio, versions and batch export",
+  "resumeCenterDefaultView.option.external": "External resumes",
+  "resumeCenterDefaultView.option.externalHint": "Upload originals, edit text and check content",
+  "resumeCenterDefaultView.scopeHint":
+    "Only affects what opens first when you enter the resume center from the sidebar; opening a resume page directly still shows internal resumes.",
+  "resumeCenterDefaultView.autoSaveHint": "Selection applies and saves instantly.",
   // Reset-to-default (I-10): card-level button, field-level undo icon and confirm dialog.
   "settings.reset.cardButton": "Reset to defaults",
   "settings.reset.fieldButton": "Reset this setting to its default",

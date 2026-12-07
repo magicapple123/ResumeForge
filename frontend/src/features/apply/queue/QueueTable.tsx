@@ -24,6 +24,10 @@ import { Badge, Button, Dropdown, Space, Table, Tag, Tooltip, Typography } from 
 import type { BadgeProps, TableColumnsType } from "antd";
 import type { TableRowSelection } from "antd/es/table/interface";
 import { type KeyboardEvent as ReactKeyboardEvent, useMemo, useState } from "react";
+import {
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  usePageSizePreference,
+} from "../../../hooks/usePageSizePreference";
 import { t } from "../../../i18n";
 import { QUEUE_STATUS_LABEL_KEYS } from "../../../i18n/enum/apply";
 import { useLocale } from "../../../i18n/i18nContext";
@@ -71,6 +75,13 @@ export function QueueTable({
   const [sortKey, setSortKey] = useState<QueueSortKey>("joined");
   const rows = useMemo(() => sortQueueItems(items, sortKey), [items, sortKey]);
   const initialPageSize = typeof window !== "undefined" && window.innerHeight >= 900 ? 20 : 10;
+  // 每页条数：本地偏好 > 视口默认（10 / 20）。受控分页，切换条数回第 1 页（Q1）。
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSizePreference({
+    scope: "applyQueue",
+    options: DEFAULT_PAGE_SIZE_OPTIONS,
+    fallback: initialPageSize,
+  });
 
   /**
    * 打开某一行的右键菜单：菜单项与「···」下拉同源，二次确认也走同一套（`run`）。
@@ -325,10 +336,20 @@ export function QueueTable({
         dataSource={rows}
         // 高视口首屏展示更多队列条目；条数切换仍由 Table 内部状态管理。
         pagination={{
-          defaultPageSize: initialPageSize,
+          current: page,
+          pageSize,
+          pageSizeOptions: [...DEFAULT_PAGE_SIZE_OPTIONS],
           hideOnSinglePage: true,
           showSizeChanger: true,
           showTotal: (total) => t("applyQueue.table.total", { total }),
+          onChange: (nextPage, nextPageSize) => {
+            if (nextPageSize !== pageSize) {
+              setPageSize(nextPageSize);
+              setPage(1);
+              return;
+            }
+            setPage(nextPage);
+          },
         }}
         rowSelection={rowSelection}
         tableLayout="fixed"

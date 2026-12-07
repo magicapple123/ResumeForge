@@ -30,3 +30,6 @@ interface Window {
 declare const __RF_BUILD_TIME__: string | undefined;
 /** L-21：短提交号，vite.config.ts 构建期 define 注入；非 git 环境回落空串。 */
 declare const __RF_GIT_COMMIT__: string | undefined;
+
+/** Prism 的语言组件是给浏览器 <script> 用的纯副作用文件，没有类型声明。 */
+declare module "prismjs/components/*";

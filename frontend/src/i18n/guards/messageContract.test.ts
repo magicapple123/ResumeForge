@@ -23,6 +23,7 @@ const EXEMPT_FIXTURES = {
   "provenance.usage.tokens": "token",
   "trial.export.all": "HTML / PDF / Word",
   "trackerForm.status.offer": "Offer",
+  "externalEdit.beta.tag": "Beta",
   "appConfig.preset.minimax": "MiniMax",
   "appConfig.preset.openai": "OpenAI",
   "appConfig.preset.xai": "xAI Grok",

@@ -61,16 +61,19 @@ function isVisible(element: HTMLElement): boolean {
 /**
  * 这个元素是否「可以就地润色」。
  *
- * 排除项与理由：禁用/只读改不了（替换会失败）、`role="combobox"` 是 antd 的
- * 选择器输入框（文字是查询条件，不是要润色的内容）、`data-ai-polish-ignore`
+ * 排除项与理由：禁用/只读改不了（替换会失败）、**输入框形态**的 `role="combobox"`
+ * 是 antd 选择器的查询输入（文字是过滤条件，不是要润色的内容）、`data-ai-polish-ignore`
  * 给页面自己留一个"这里别弹"的开关、敏感字段见 `SENSITIVE_FIELD`。
+ *
+ * combobox 只排除 `<input>`：`<textarea role="combobox">`（求职助手输入框为了斜杠面板
+ * 的无障碍接线就是这么写的）里是用户真正要润色的正文；`contenteditable` 同理。
  */
 export function isEditableElement(element: Element | null): element is HTMLElement {
   if (!(element instanceof HTMLElement)) return false;
   if (element.closest("[data-ai-polish-ignore]")) return false;
-  if (element.getAttribute("role") === "combobox") return false;
 
   if (element instanceof HTMLInputElement) {
+    if (element.getAttribute("role") === "combobox") return false;
     if (!ALLOWED_INPUT_TYPES.has((element.type || "text").toLowerCase())) return false;
     if (element.disabled || element.readOnly) return false;
   } else if (element instanceof HTMLTextAreaElement) {

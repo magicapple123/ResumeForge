@@ -6,16 +6,23 @@ import { useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { getJob, listJobs } from "../../api/jobs";
 import { useApi } from "../../hooks/useApi";
+import {
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  usePageSizePreference,
+} from "../../hooks/usePageSizePreference";
 import { t } from "../../i18n";
 import type { Job, JobList } from "../../types";
 import { DEFAULT_JOB_SORT_STATE, type JobSortState } from "../../utils/jobSort";
 import { useJobPositionDeepLink } from "./useJobPositionDeepLink";
 
+/** 岗位广场的每页条数选项（Q1：显式传给分页器，保证存储值一定在选项内）。 */
+export const JOB_PAGE_SIZE_OPTIONS = DEFAULT_PAGE_SIZE_OPTIONS;
+
 /** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
 export const DEEP_LINK_PARAMS: readonly string[] = ["job_id", "collect_task_ids"];
 
 export type JobFavoritePatch = Partial<
-  Pick<Job, "favorite" | "favorited_at" | "favorited_at_estimated">
+  Pick<Job, "favorite" | "favorited_at" | "favorited_at_estimated" | "note">
 >;
 
 export function useJobsPageState() {
@@ -32,7 +39,14 @@ export function useJobsPageState() {
     return raw === "collected" || raw === "manual" ? raw : "";
   });
   const [page, setPage] = useState(Number(searchParams.get("page")) || 1);
-  const [pageSize, setPageSize] = useState(Number(searchParams.get("page_size")) || 10);
+  // 每页条数：URL > 本地偏好 > 10（Q1）。URL 写回 effect 保持不变。
+  const urlPageSize = Number(searchParams.get("page_size"));
+  const [pageSize, setPageSize] = usePageSizePreference({
+    scope: "jobs",
+    options: JOB_PAGE_SIZE_OPTIONS,
+    fallback: 10,
+    urlValue: Number.isSafeInteger(urlPageSize) ? urlPageSize : null,
+  });
   // 数据完整度筛选（CR-36）：缺公司 + 缺薪资 + 无来源链接。进 URL（?incomplete=1）所以
   // 链接可分享、刷新不丢；判定口径只在后端 `filtered_query` 里，这里只持有一个布尔。
   const [incomplete, setIncomplete] = useState(searchParams.get("incomplete") === "1");
@@ -202,7 +216,7 @@ export function useJobsPageState() {
       });
   }, [detailRequestTick, jobs, linkedJobId, loading, message, setSearchParams]);
 
-  /** 只合并收藏相关字段（列表项是瘦身版 JobList：整对象替换会丢掉 has_description）。 */
+  /** 只合并行内可写字段（收藏与备注；列表项是瘦身版 JobList，整对象替换会丢 has_description）。 */
   const patchJob = useCallback(
     (jobId: number, patch: JobFavoritePatch) => {
       setData((previous) => {

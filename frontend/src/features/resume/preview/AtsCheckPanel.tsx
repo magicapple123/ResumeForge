@@ -23,7 +23,13 @@ import { runAtsCheck } from "../../../api/ats";
 import { getJob } from "../../../api/jobs";
 import { MAX_JOB_TEXT_CHARS } from "../../../config";
 import { useApi } from "../../../hooks/useApi";
-import type { AtsIssue, AtsIssueCategory, AtsKeywordHit, AtsSeverity } from "../../../types/ats";
+import type {
+  AtsCheckResult,
+  AtsIssue,
+  AtsIssueCategory,
+  AtsKeywordHit,
+  AtsSeverity,
+} from "../../../types/ats";
 import { copyText } from "../../../utils/clipboard";
 import { priorityMeta } from "../../../utils/priorityMeta";
 import { MaxLengthHint } from "../../../components/common/MaxLengthHint";
@@ -77,6 +83,18 @@ interface Props {
    * 面板自己再去请求一次简历只为拿 id 不划算，拿不到还会多一次失败态。
    */
   jobId?: number;
+  /**
+   * 检测请求的替身（Q3 外部简历用）：外部简历走 `/external-resumes/{id}/ats-check`，
+   * 默认仍走内部 `/resumes/{id}/ats-check`。父组件传箭头函数即可，`useApi` 始终用最新的它。
+   */
+  runCheck?: (jdText: string) => Promise<AtsCheckResult>;
+  /**
+   * 不展示的分项（Q3 外部简历只传 `["position"]`）。
+   *
+   * 只影响**展示**：外部后端本来就不会产出 position 结论；这里同时把"信息位置"的
+   * 分项条与汇总标签隐藏，避免一个永远 0 分的分项让人以为"位置检查失败"。
+   */
+  hiddenCategories?: AtsIssueCategory[];
 }
 
 /** 把 issues 拼成可粘贴的改进清单（标题 + 建议，按严重程度保序）。 */
@@ -118,10 +136,14 @@ function keywordTags(result: {
   };
 }
 
-export default function AtsCheckPanel({ resumeId, jobId }: Props) {
+export default function AtsCheckPanel({ resumeId, jobId, runCheck, hiddenCategories }: Props) {
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后这一屏停在旧文案。
   useLocale();
   const { message } = App.useApp();
+  const visibleCategories = useMemo(
+    () => CATEGORY_ORDER.filter((item) => !(hiddenCategories ?? []).includes(item.key)),
+    [hiddenCategories],
+  );
   const [jdText, setJdText] = useState("");
   const [loadingJd, setLoadingJd] = useState(false);
   /** 自动载入的提示行：带上 jobId，换岗位后旧提示自然不再显示。 */
@@ -132,7 +154,7 @@ export default function AtsCheckPanel({ resumeId, jobId }: Props) {
   // 不自动检测：JD 是异步载入的，挂载即请求必然赶在 JD 之前，等于"用户还没点就开始打分"。
   // 只有「开始检测」走 reload()（版本守卫与 deps 无关，按钮路径照常工作）。
   const { data, loading, error, reload } = useApi(
-    () => runAtsCheck(resumeId, jdTextRef.current),
+    () => (runCheck ? runCheck(jdTextRef.current) : runAtsCheck(resumeId, jdTextRef.current)),
     [resumeId],
     { enabled: false },
   );
@@ -169,8 +191,11 @@ export default function AtsCheckPanel({ resumeId, jobId }: Props) {
     if (jdText.trim() !== "") return;
     autoLoadedJobId.current = jobId;
     let cancelled = false;
+    /** 这次 effect 是否已经处理完（成功或失败）。没处理完就被清理 = 请求被丢弃。 */
+    let handled = false;
     void fetchJobJd(jobId).then((text) => {
       if (cancelled) return;
+      handled = true;
       if (!text) {
         // 自动路径不弹阻塞错误：保留手动按钮，留一行次要提示就够了。
         setJdNotice({ jobId, kind: "failed" });
@@ -182,6 +207,12 @@ export default function AtsCheckPanel({ resumeId, jobId }: Props) {
     });
     return () => {
       cancelled = true;
+      // StrictMode 会在挂载后立刻「清理 + 重新执行」一次 effect：第一次的请求被
+      // `cancelled` 吞掉，而 ref 已经记成"载入过"，重放的那次会直接早退——结果是
+      // 开发态永远填不上 JD（生产态没有这次重放，所以只在 dev 看得见）。
+      // 只在"这次请求没被处理"时把 ref 还原，让重放重新载入；已成功/已失败的情况
+      // 保持 ref 不变，用户手动清空后仍然不会被填回来。
+      if (!handled && autoLoadedJobId.current === jobId) autoLoadedJobId.current = null;
     };
   }, [fetchJobJd, jdText, jobId]);
 
@@ -234,8 +265,8 @@ export default function AtsCheckPanel({ resumeId, jobId }: Props) {
       list.push(issue);
       map.set(issue.category, list);
     }
-    return CATEGORY_ORDER.map((item) => ({ ...item, issues: map.get(item.key) ?? [] }));
-  }, [data]);
+    return visibleCategories.map((item) => ({ ...item, issues: map.get(item.key) ?? [] }));
+  }, [data, visibleCategories]);
 
   const keywords = useMemo(() => (data ? keywordTags(data) : { matched: [], missing: [] }), [data]);
 
@@ -319,7 +350,7 @@ export default function AtsCheckPanel({ resumeId, jobId }: Props) {
               )}
             </Space>
             <Space orientation="vertical" size={4} style={{ minWidth: 180 }}>
-              {CATEGORY_ORDER.map((item) => (
+              {visibleCategories.map((item) => (
                 <div key={item.key}>
                   <Typography.Text type="secondary">{t(item.labelKey)}</Typography.Text>
                   {/* 关键词分项没有分母就不参与计分：如实说"需要 JD"，不用 0 分表达。 */}
@@ -343,7 +374,7 @@ export default function AtsCheckPanel({ resumeId, jobId }: Props) {
               // 没有可比对的关键词：显示"未识别到"，绝不显示 100%（旧后端的满分假象）。
               <Tag color="default">{t("atsCheck.coverage.none")}</Tag>
             )}
-            {CATEGORY_ORDER.map((item) => {
+            {visibleCategories.map((item) => {
               const count = data.summary?.[item.key] ?? 0;
               if (!count) return null;
               return (

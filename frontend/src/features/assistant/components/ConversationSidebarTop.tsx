@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 侧栏顶部：新对话 + 放大镜 / 整行搜索（L-11）。 */
-import { CloseOutlined, DownOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
+/** 侧栏顶部：新对话 + 放大镜 / 整行搜索（L-11）+ 收起（Q17，仅宽档内联侧栏传入）。 */
+import {
+  CloseOutlined,
+  DownOutlined,
+  MenuFoldOutlined,
+  PlusOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
 import { Button, Dropdown, Input, Space, Tooltip } from "antd";
 import { useRef, useState } from "react";
 import { t } from "../../../i18n";
@@ -10,9 +16,16 @@ interface Props {
   search: string;
   onSearchChange: (value: string) => void;
   onCreate: (opts?: { memoryOff?: boolean }) => void;
+  /** 收起会话栏；平板 Drawer 与浮窗不传，因而不渲染这颗按钮。 */
+  onCollapse?: () => void;
 }
 
-export default function ConversationSidebarTop({ search, onSearchChange, onCreate }: Props) {
+export default function ConversationSidebarTop({
+  search,
+  onSearchChange,
+  onCreate,
+  onCollapse,
+}: Props) {
   useLocale();
   const [searchOpen, setSearchOpen] = useState(() => Boolean(search.trim()));
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -107,6 +120,17 @@ export default function ConversationSidebarTop({ search, onSearchChange, onCreat
               onClick={() => setSearchOpen(true)}
             />
           </Tooltip>
+          {onCollapse && (
+            <Tooltip title={t("assistantUi.sidebar.collapseAria")}>
+              <Button
+                className="assistant-sidebar-collapse-button"
+                icon={<MenuFoldOutlined />}
+                aria-label={t("assistantUi.sidebar.collapseAria")}
+                aria-expanded
+                onClick={onCollapse}
+              />
+            </Tooltip>
+          )}
         </div>
       )}
     </>

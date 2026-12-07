@@ -418,9 +418,10 @@ describe("ExternalResumePanel · 关联岗位的 Ctrl＋单击（#5）", () => {
     renderPanel();
 
     await screen.findByText("external-a.txt");
-    // 岗位列不出现任何可点的东西——死链比"没有链接"更糟。
+    // 岗位列不出现任何可点的东西——死链比"没有链接"更糟。备注列上线后页面里会有
+    // 多个「—」，这里只要求"至少一个岗位占位"，不锁死数量。
     expect(screen.queryByRole("button", { name: "#7" })).toBeNull();
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
   it("岗位名为空但 id 有值：纯文本 #id + 已删除提示，不再给死链（#39b）", async () => {

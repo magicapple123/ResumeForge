@@ -6,8 +6,16 @@
  * 「会话搜索」「批量删除」这类能力会在某一处悄悄缺失。本组件承担三件事——会话列表的
  * props 接线、新建/切换会话时清空岗位/简历关联（F36）、三种容器形态的摆放。
  */
-import { Drawer } from "antd";
-import { useRef, useState, type CSSProperties, type Dispatch, SetStateAction } from "react";
+import { MenuUnfoldOutlined } from "@ant-design/icons";
+import { Drawer, Tooltip } from "antd";
+import {
+  useCallback,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import ConversationSidebar from "../features/assistant/components/ConversationSidebar";
 import type { Props as ConversationSidebarProps } from "../features/assistant/components/ConversationSidebar.types";
 import { useContextResetOnSwitch } from "../features/assistant/hooks/useAssistantContextSelection";
@@ -96,6 +104,28 @@ export default function AssistantSidebarSlot({
   const dragStateRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const gripRef = useRef<HTMLDivElement | null>(null);
 
+  // #Q17 收起 / 展开：只作用于宽档内联侧栏，收起后完全隐藏（不留窄轨）。
+  const SIDEBAR_COLLAPSED_KEY = "assistant.sidebar.collapsed";
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+      } catch {
+        // 存不下只影响下次启动，本次仍然收起 / 展开。
+      }
+      return next;
+    });
+  }, []);
+  const inlineWide = !compact && !drawerVisible;
+
   const persistSidebarWidth = (width: number) => {
     const clamped = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)));
     setSidebarWidth(clamped);
@@ -158,6 +188,7 @@ export default function AssistantSidebarSlot({
       onCreateInGroup={handleCreateInGroup}
       onRenameGroup={openRenameGroup}
       onDissolveGroup={handleDissolveGroup}
+      onCollapse={inlineWide ? toggleCollapsed : undefined}
       // 会话搜索（P0-2）：输入防抖后走服务端 keyword 过滤。
       search={conversationSearch}
       onSearchChange={handleConversationSearch}
@@ -174,34 +205,52 @@ export default function AssistantSidebarSlot({
           onClick={() => onHistoryOpenChange(false)}
         />
       )}
-      {!compact && !drawerVisible ? (
-        <div
-          className="assistant-sidebar-resize"
-          style={
-            {
-              width: `${sidebarWidth}px`,
-              "--assistant-sidebar-w": `${sidebarWidth}px`,
-            } as CSSProperties
-          }
-        >
-          {sidebarNode}
+      {inlineWide ? (
+        collapsed ? (
+          <>
+            {/* 零尺寸标记：父级栅格靠 `:has()` 收成一列，不留 20px 空洞。 */}
+            <div className="assistant-sidebar-slot is-collapsed" hidden aria-hidden />
+            <Tooltip title={t("assistantUi.sidebar.expandAria")}>
+              <button
+                type="button"
+                className="assistant-sidebar-expand-fab"
+                aria-label={t("assistantUi.sidebar.expandAria")}
+                aria-expanded={false}
+                onClick={toggleCollapsed}
+              >
+                <MenuUnfoldOutlined />
+              </button>
+            </Tooltip>
+          </>
+        ) : (
           <div
-            ref={gripRef}
-            className="assistant-sidebar-grip"
-            role="separator"
-            tabIndex={0}
-            aria-orientation="vertical"
-            aria-label={t("assistantUi.sidebar.resizeAria")}
-            aria-valuemin={SIDEBAR_MIN_WIDTH}
-            aria-valuemax={SIDEBAR_MAX_WIDTH}
-            aria-valuenow={sidebarWidth}
-            onMouseDown={startResize}
-            onDoubleClick={() => persistSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
-            onKeyDown={onGripKeyDown}
+            className="assistant-sidebar-resize"
+            style={
+              {
+                width: `${sidebarWidth}px`,
+                "--assistant-sidebar-w": `${sidebarWidth}px`,
+              } as CSSProperties
+            }
           >
-            <span className="assistant-sidebar-grip-glow" />
+            {sidebarNode}
+            <div
+              ref={gripRef}
+              className="assistant-sidebar-grip"
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label={t("assistantUi.sidebar.resizeAria")}
+              aria-valuemin={SIDEBAR_MIN_WIDTH}
+              aria-valuemax={SIDEBAR_MAX_WIDTH}
+              aria-valuenow={sidebarWidth}
+              onMouseDown={startResize}
+              onDoubleClick={() => persistSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
+              onKeyDown={onGripKeyDown}
+            >
+              <span className="assistant-sidebar-grip-glow" />
+            </div>
           </div>
-        </div>
+        )
       ) : compact && historyOpen ? (
         sidebarNode
       ) : null}

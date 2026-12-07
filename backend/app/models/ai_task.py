@@ -42,6 +42,12 @@ AI_TASK_KIND_RESUME_RISK = "resume_risk"
 #: （``POST /resumes/{id}/suggestions``）。逐句润色/翻译不进来，理由见
 #: ``services/ai_task_handlers_ai_entries.py`` 的模块 docstring。
 AI_TASK_KIND_RESUME_REWRITE = "resume_rewrite"
+#: 外部简历（只读快照）的岗位优化建议：与 ``resume_rewrite`` 同口径，但输入是纯文本，
+#: 且**不提供采纳**（只给建议 + 「去修改」）。``result_ref`` 用 ``external_resume_id``，
+#: **绝不能**复用 ``resume_id``——两张表 id 空间独立，撞号会让通知跳到错误的简历。
+AI_TASK_KIND_EXTERNAL_RESUME_REWRITE = "external_resume_rewrite"
+#: 外部简历的质量检测（风险扫描）：纯文本转伪文档后复用内部风险规则，``claims=[]``。
+AI_TASK_KIND_EXTERNAL_RESUME_RISK = "external_resume_risk"
 AI_TASK_KIND_WEBFORM_FILL = "webform_fill"
 #: RAG 语义检索索引的**后台预热**（不是用户可见的生成/分析任务）：生成请求内编码
 #: 超预算时登记它，把缺失向量交给现成 ai_task 执行器补齐；无用户可见产物。
@@ -57,6 +63,8 @@ AI_TASK_KINDS: tuple[str, ...] = (
     AI_TASK_KIND_JOB_ANALYSIS,
     AI_TASK_KIND_RESUME_RISK,
     AI_TASK_KIND_RESUME_REWRITE,
+    AI_TASK_KIND_EXTERNAL_RESUME_REWRITE,
+    AI_TASK_KIND_EXTERNAL_RESUME_RISK,
     AI_TASK_KIND_WEBFORM_FILL,
     AI_TASK_KIND_RAG_WARMUP,
     AI_TASK_KIND_ASSISTANT_MEMORY,
@@ -136,6 +144,8 @@ class AiTask(Base):
 __all__ = [
     "AI_TASK_ACTIVE_STATUSES",
     "AI_TASK_KIND_ASSISTANT_MEMORY",
+    "AI_TASK_KIND_EXTERNAL_RESUME_REWRITE",
+    "AI_TASK_KIND_EXTERNAL_RESUME_RISK",
     "AI_TASK_KIND_JOB_ANALYSIS",
     "AI_TASK_KIND_JOB_MATCH",
     "AI_TASK_KIND_RAG_WARMUP",

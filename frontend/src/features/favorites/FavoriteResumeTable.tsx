@@ -41,6 +41,8 @@ interface Props {
   busyKey: string;
   pageIndex: number;
   pageSize: number;
+  /** 每页条数选项（Q1：由页面传模块级常量）。 */
+  pageSizeOptions?: readonly number[];
   onPageChange: (page: number, pageSize: number) => void;
   /** 点标题 / 「打开详情」：内部开详情弹层，外部开原件与历史版本弹层。 */
   onOpen: (item: FavoriteResumeItem) => void;
@@ -67,6 +69,7 @@ export default function FavoriteResumeTable({
   busyKey,
   pageIndex,
   pageSize,
+  pageSizeOptions = [10, 20, 50, 100],
   onPageChange,
   onOpen,
   onOpenInHub,
@@ -214,6 +217,7 @@ export default function FavoriteResumeTable({
         pageSize,
         total: page?.total ?? 0,
         showSizeChanger: true,
+        pageSizeOptions: [...(pageSizeOptions ?? [10, 20, 50, 100])],
         showTotal: (total) => t("favorites.pagination.total", { total }),
         onChange: onPageChange,
       }}

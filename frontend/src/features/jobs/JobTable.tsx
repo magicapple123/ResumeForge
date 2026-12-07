@@ -56,12 +56,16 @@ interface Props {
   onAddToTrack?: (job: JobList) => void;
   onViewResumes: (job: JobList) => void;
   onEdit: (job: JobList) => void;
+  /** Q9：行菜单「修改备注」。不传就不渲染这一项（嵌入/测试场景不凭空多动作）。 */
+  onEditNote?: (job: JobList) => void;
   onDelete: (job: JobList) => void;
   /** 右键菜单「批量选择」的动作：进入选择模式（工具栏按钮已收进这里，R8）。 */
   onEnterSelecting: () => void;
   /** 多选态的整行右键菜单：只给批量动作（逐个执行，不是合成一份结果）。 */
   bulkActions: RowActionItem[];
   onPageChange: (page: number, pageSize: number) => void;
+  /** 每页条数选项：传模块级常量，保证存储偏好一定落在选项内（Q1）。 */
+  pageSizeOptions?: readonly number[];
   /** 当前排序（受控）：列头箭头由它决定，点击列头经 onSortChange 回到 URL 状态里。 */
   sortState: JobSortState;
   onSortChange: (state: JobSortState) => void;
@@ -88,10 +92,12 @@ export default function JobTable({
   onAddToTrack,
   onViewResumes,
   onEdit,
+  onEditNote,
   onDelete,
   onEnterSelecting,
   bulkActions,
   onPageChange,
+  pageSizeOptions,
   sortState,
   onSortChange,
 }: Props) {
@@ -132,7 +138,9 @@ export default function JobTable({
       title: t("jobTable.column.title"),
       dataIndex: "title",
       key: "title",
-      width: 260,
+      // Q7：吸收原「薪资」列的 130px（260 → 390），9 列宽度和仍为 1364，
+      // 表格总宽不变，因此不会新增横向滚动。
+      width: 390,
       // 排序走服务端（R14）：本页数据本地排序在分页下必错。
       sorter: true,
       sortOrder: sortOrderFor("title", sortState),
@@ -180,12 +188,6 @@ export default function JobTable({
       title: t("jobTable.column.location"),
       dataIndex: "location",
       width: 90,
-      render: (value) => value || "-",
-    },
-    {
-      title: t("jobTable.column.salary"),
-      dataIndex: "salary",
-      width: 130,
       render: (value) => value || "-",
     },
     {
@@ -316,6 +318,16 @@ export default function JobTable({
       onClick: () => setGraphJob(job),
     },
     jobCopyMenu(job, toast),
+    // Q9：备注放在「复制」之后、「编辑」之前——它改的是这条记录的标记，不是整份表单。
+    ...(onEditNote
+      ? [
+          {
+            key: "note",
+            label: t("jobTable.action.note"),
+            onClick: () => onEditNote(job),
+          } satisfies RowActionItem,
+        ]
+      : []),
     { key: "edit", label: t("jobTable.action.edit"), onClick: () => onEdit(job) },
     {
       key: "delete",
@@ -358,9 +370,9 @@ export default function JobTable({
         // 空表（无当前页行）时不启用横向滚动：否则 `.ant-table-content` 会变成
         // "可横滚、区域内却没有任何可聚焦元素"的容器，命中 axe 的
         // `scrollable-region-focusable`（serious）。有数据时照旧按列宽固定横滚。
-        // 10 列宽度之和 = 64+260+130+90+130+80+90+180+150+190 = 1364；
-        // 沿用「比列宽和少 14px」的历史取值（原来 1330 / 1344），避免操作列加宽后
-        // 表格总宽突然多出一截。
+        // 9 列宽度之和 = 64+390+130+90+80+90+180+150+190 = 1364（薪资列已移除，
+        // 其 130px 并入岗位列）；沿用「比列宽和少 14px」的历史取值（原来 1330 /
+        // 1344），避免操作列加宽后表格总宽突然多出一截。
         scroll={jobs?.items?.length ? { x: 1350 } : undefined}
         components={{
           body: {
@@ -388,6 +400,7 @@ export default function JobTable({
           total: jobs?.total ?? 0,
           disabled: batchAction !== null,
           showSizeChanger: true,
+          pageSizeOptions: [...(pageSizeOptions ?? [10, 20, 50, 100])],
           showTotal: (total) => t("jobTable.pagination.total", { total }),
           onChange: onPageChange,
         }}

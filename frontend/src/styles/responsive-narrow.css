@@ -212,6 +212,15 @@
   white-space: nowrap;
 }
 
+/* 备注（Q9）：与元信息同一档小字；有备注才渲染，空备注不留空行。 */
+.resume-card-note {
+  overflow: hidden;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .resume-card-actions {
   display: flex;
   align-items: center;

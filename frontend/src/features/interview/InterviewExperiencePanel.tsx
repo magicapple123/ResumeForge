@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 面经知识库（R-15）：真实面经的增删改查，可绑定岗位、沉淀真实问题清单。 */
-import { EditOutlined, PlusOutlined } from "@ant-design/icons";
-import { App, Button, Card, Form, Input, Listy, Select, Space, Tag } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
+import { App, Button, Card, Form, Input, Listy, Select, Space } from "antd";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import EmptyState from "../../components/common/EmptyState";
 import { useCallback, useEffect, useState } from "react";
@@ -18,19 +18,14 @@ import BatchDeleteButton from "../../components/common/BatchDeleteButton";
 import { useBatchSelection } from "../../hooks/useBatchSelection";
 import InterviewExperienceFormModal from "./InterviewExperienceFormModal";
 import InterviewExperienceListItem from "./InterviewExperienceListItem";
+import InterviewExperienceDetailDrawer from "./InterviewExperienceDetailDrawer";
 import { EXPERIENCE_SOURCES } from "../../types";
 import type {
   ExperienceSource,
   InterviewExperience,
   InterviewExperiencePayload,
 } from "../../types";
-import {
-  EXPERIENCE_SOURCE_LABEL_KEYS,
-  experienceRoundTypeLabelKey,
-  experienceSourceLabelKey,
-} from "../../i18n/enum/interview";
-import { formatDateTime } from "../../utils/format";
-import { RecordDetailDrawer } from "../../components/common/RecordDetail";
+import { EXPERIENCE_SOURCE_LABEL_KEYS } from "../../i18n/enum/interview";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 
@@ -52,10 +47,11 @@ export default function InterviewExperiencePanel() {
   const [detail, setDetail] = useState<InterviewExperience | null>(null);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm<InterviewExperiencePayload>();
-  // 详情抽屉的标签和列表同一套显示名：来源/轮次是协议值（原样入库），
-  // 白名单外的历史值原样显示，不丢信息。
-  const detailSourceKey = detail ? experienceSourceLabelKey(detail.source) : undefined;
-  const detailRoundKey = detail ? experienceRoundTypeLabelKey(detail.round_type) : undefined;
+  // 详情抽屉里的「关联岗位」名称：从同一个远程候选池按 id 查（打开详情时会 ensure 补进候选）。
+  // 查不到就传 undefined，让抽屉整行不渲染——不摆一个 "-" 让人以为字段没填。
+  const detailJobLabel = detail
+    ? jobSelect.options.find((option) => option.value === detail.job_id)?.label
+    : undefined;
 
   // 纯取数（不含 setState）：effect 内联调用时 Compiler 才能验证非同步更新；
   // 返回 null 表示失败（错误提示在这里统一给出）。
@@ -273,85 +269,16 @@ export default function InterviewExperiencePanel() {
         onOk={() => void save()}
       />
 
-      <RecordDetailDrawer
+      <InterviewExperienceDetailDrawer
         open={detail !== null}
-        title={detail?.title || t("interviewExperience.untitled")}
-        subtitle={
-          detail
-            ? [detail.company, detail.position, detail.difficulty].filter(Boolean).join(" · ")
-            : undefined
-        }
-        tags={
-          detail && (
-            <Space size={6} wrap>
-              <Tag color="geekblue">{detailSourceKey ? t(detailSourceKey) : detail.source}</Tag>
-              {detail.round_type && (
-                <Tag>{detailRoundKey ? t(detailRoundKey) : detail.round_type}</Tag>
-              )}
-              {detail.interview_date && <Tag>{detail.interview_date}</Tag>}
-              {detail.tags.map((tag) => (
-                <Tag key={tag}>{tag}</Tag>
-              ))}
-            </Space>
-          )
-        }
-        fields={
-          detail
-            ? [
-                {
-                  label: t("interviewExperience.field.job"),
-                  // 岗位可能已被删除：查不到就给 undefined，让这一行整行消失，
-                  // 而不是摆一个 "-" 让人以为是"岗位字段没填"。
-                  value:
-                    jobSelect.options.find((option) => option.value === detail.job_id)?.label ??
-                    undefined,
-                },
-                {
-                  label: t("interviewExperience.field.createdAt"),
-                  value: formatDateTime(detail.created_at),
-                },
-                {
-                  label: t("interviewExperience.field.updatedAt"),
-                  value: formatDateTime(detail.updated_at),
-                },
-              ]
-            : []
-        }
-        sections={
-          detail
-            ? [
-                { title: t("interviewExperience.section.content"), content: detail.content },
-                {
-                  title: t("interviewExperience.section.questions", {
-                    count: detail.questions.length,
-                  }),
-                  content:
-                    detail.questions.length > 0 ? (
-                      <ol style={{ margin: 0, paddingLeft: 20 }}>
-                        {detail.questions.map((question, index) => (
-                          <li key={`${question}-${index}`}>{question}</li>
-                        ))}
-                      </ol>
-                    ) : undefined,
-                },
-              ].filter((section) => section.content !== undefined && section.content !== "")
-            : []
-        }
-        actions={
-          detail && (
-            <Button
-              type="primary"
-              icon={<EditOutlined />}
-              onClick={() => {
-                openEdit(detail);
-                setDetail(null);
-              }}
-            >
-              {t("interviewExperience.action.edit")}
-            </Button>
-          )
-        }
+        detail={detail}
+        jobLabel={detailJobLabel}
         onClose={() => setDetail(null)}
+        onEdit={(experience) => {
+          // 编辑要走弹窗：先关详情再开表单，避免抽屉与弹窗叠在一起。
+          openEdit(experience);
+          setDetail(null);
+        }}
       />
     </Space>
   );

@@ -10,6 +10,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiTaskSnapshot } from "../types";
+import { t } from "../i18n";
 import {
   backgroundTaskKey,
   cancelBackgroundTask,
@@ -203,5 +204,72 @@ describe("通用 AI 任务（/ai-tasks）", () => {
     // 恢复时登记表会立刻拉一次进度，这里给同一个快照即可。
     aiMocks.getAiTask.mockResolvedValue(makeAiTask({ id: 21 }));
     expect(getBackgroundTasks().map((task) => task.key)).toEqual(["job_match#21"]);
+  });
+});
+
+describe("Q3 外部简历的两支任务", () => {
+  it("外部建议任务：深链落外部简历页（?resume=），绝不借用内部 resume_id", async () => {
+    aiMocks.getAiTask.mockResolvedValue(
+      makeAiTask({
+        kind: "external_resume_rewrite",
+        result_ref: { external_resume_id: 33, job_id: 12 },
+      }),
+    );
+    watchAiTask(makeAiTask({ kind: "external_resume_rewrite" }), "生成外部简历建议");
+
+    await runOneTick(1);
+
+    const [task] = getBackgroundTasks();
+    expect(task.deepLink).toBe("/resumes/external?resume=33");
+    // 内部简历 id 必须还是空的：两套 id 空间撞号会跳到另一份简历上。
+    expect(task.resumeId).toBeNull();
+    expect(aiMocks.getAiTask).toHaveBeenCalledWith(5);
+  });
+
+  it("外部建议任务完成：用专属文案提醒，并原样带着 result_ref", async () => {
+    const resultRef = {
+      external_resume_id: 33,
+      job_id: 12,
+      job_title: "AI 产品经理",
+      company: "阿里云",
+      suggestions: [],
+      warnings: [],
+    };
+    aiMocks.getAiTask.mockResolvedValue(
+      makeAiTask({
+        kind: "external_resume_rewrite",
+        status: "succeeded",
+        progress: 100,
+        result_ref: resultRef,
+      }),
+    );
+    watchAiTask(makeAiTask({ kind: "external_resume_rewrite" }), "生成外部简历建议");
+
+    await runOneTick();
+
+    expect(
+      notices.some((item) => item.title === t("backgroundTasks.aiTask.externalRewrite.done.title")),
+    ).toBe(true);
+    expect(getBackgroundTasks()).toEqual([]);
+  });
+
+  it("外部风险扫描取消：走 /ai-tasks 的 cancel，并提示已取消", async () => {
+    aiMocks.getAiTask.mockResolvedValue(
+      makeAiTask({ kind: "external_resume_risk", result_ref: { external_resume_id: 33 } }),
+    );
+    aiMocks.cancelAiTask.mockResolvedValue(
+      makeAiTask({ kind: "external_resume_risk", status: "canceled" }),
+    );
+    watchAiTask(makeAiTask({ kind: "external_resume_risk" }), "扫描外部简历风险");
+
+    await cancelBackgroundTask(backgroundTaskKey("external_resume_risk", 5));
+
+    expect(aiMocks.cancelAiTask).toHaveBeenCalledWith(5);
+    expect(
+      notices.some(
+        (item) => item.title === t("backgroundTasks.aiTask.externalRisk.cancelled.title"),
+      ),
+    ).toBe(true);
+    expect(getBackgroundTasks()).toEqual([]);
   });
 });

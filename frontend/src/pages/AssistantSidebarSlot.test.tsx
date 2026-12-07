@@ -6,8 +6,14 @@ import { t } from "../i18n";
 import AssistantSidebarSlot, { type AssistantSidebarSlotProps } from "./AssistantSidebarSlot";
 
 vi.mock("../features/assistant/components/ConversationSidebar", () => ({
-  default: ({ className }: { className?: string }) => (
-    <aside className={className ? `assistant-sidebar ${className}` : "assistant-sidebar"} />
+  default: ({ className, onCollapse }: { className?: string; onCollapse?: () => void }) => (
+    <aside className={className ? `assistant-sidebar ${className}` : "assistant-sidebar"}>
+      {onCollapse && (
+        <button type="button" aria-label="collapse-mock" onClick={onCollapse}>
+          collapse
+        </button>
+      )}
+    </aside>
   ),
 }));
 
@@ -94,5 +100,66 @@ describe("AssistantSidebarSlot width variable sync (Q1)", () => {
     fireEvent.doubleClick(grip);
     expect(resizeBox?.style.width).toBe("280px");
     expect(resizeBox?.style.getPropertyValue("--assistant-sidebar-w")).toBe("280px");
+  });
+});
+
+describe("AssistantSidebarSlot 会话栏收起 / 展开（Q17）", () => {
+  const COLLAPSED_KEY = "assistant.sidebar.collapsed";
+  const WIDTH_KEY = "assistant.sidebar.width";
+
+  function renderSlot(overrides: Partial<AssistantSidebarSlotProps> = {}) {
+    return render(
+      <AntdApp>
+        <AssistantSidebarSlot {...buildSlotProps()} {...overrides} />
+      </AntdApp>,
+    );
+  }
+
+  it("点「收起会话栏」后完整侧栏消失，只留浮层展开按钮", () => {
+    const { container } = renderSlot();
+    expect(container.querySelector(".assistant-sidebar-resize")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "collapse-mock" }));
+
+    expect(container.querySelector(".assistant-sidebar-resize")).toBeNull();
+    expect(container.querySelector(".assistant-sidebar")).toBeNull();
+    expect(container.querySelector(".assistant-sidebar-slot.is-collapsed")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: t("assistantUi.sidebar.expandAria") }),
+    ).toBeInTheDocument();
+    expect(window.localStorage.getItem(COLLAPSED_KEY)).toBe("1");
+  });
+
+  it("点浮层按钮恢复侧栏，并回到原来的宽度偏好", () => {
+    window.localStorage.setItem(COLLAPSED_KEY, "1");
+    window.localStorage.setItem(WIDTH_KEY, "320");
+    const { container } = renderSlot();
+
+    expect(container.querySelector(".assistant-sidebar-resize")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.sidebar.expandAria") }));
+
+    const resizeBox = container.querySelector<HTMLElement>(".assistant-sidebar-resize");
+    expect(resizeBox).not.toBeNull();
+    expect(resizeBox?.style.width).toBe("320px");
+    expect(window.localStorage.getItem(COLLAPSED_KEY)).toBe("0");
+  });
+
+  it("存储里的坏值回退展开", () => {
+    window.localStorage.setItem(COLLAPSED_KEY, "yes");
+    const { container } = renderSlot();
+
+    expect(container.querySelector(".assistant-sidebar-resize")).not.toBeNull();
+    expect(container.querySelector(".assistant-sidebar-expand-fab")).toBeNull();
+  });
+
+  it("浮窗（compact）与平板抽屉（drawerVisible）没有收起 / 展开入口", () => {
+    const compact = renderSlot({ compact: true, historyOpen: true });
+    expect(screen.queryByRole("button", { name: "collapse-mock" })).toBeNull();
+    expect(compact.container.querySelector(".assistant-sidebar-expand-fab")).toBeNull();
+    cleanup();
+
+    const drawer = renderSlot({ drawerVisible: true });
+    expect(screen.queryByRole("button", { name: "collapse-mock" })).toBeNull();
+    expect(drawer.container.querySelector(".assistant-sidebar-expand-fab")).toBeNull();
   });
 });

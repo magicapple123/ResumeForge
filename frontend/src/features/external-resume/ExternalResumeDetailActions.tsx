@@ -33,9 +33,8 @@
  */
 import { DownloadOutlined } from "@ant-design/icons";
 import { Button, Input, Modal, Space, Typography } from "antd";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  externalResumeFileUrl,
   setExternalResumeFavorite,
   setExternalResumeNote,
   updateExternalResume,
@@ -45,6 +44,8 @@ import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import ResumeFavoriteButton from "../../components/common/ResumeFavoriteButton";
+import NoteEditModal from "../../components/common/NoteEditModal";
+import { ExternalResumeExportModal } from "./ExternalResumeExportModal";
 import { ExternalResumeJobLink } from "./ExternalResumeJobLink";
 import "./externalResumeActions.css";
 
@@ -61,8 +62,12 @@ export interface ExternalResumeDetailActionsProps {
   onRecordChange: (next: ExternalResumeDetail) => void;
   /** 正在看的历史版本号：给了它，「导出原件」导的是那一版。 */
   revisionId?: number;
+  /** Q5：那一版的原件名（导出弹窗的「原件名」预览用）；缺省回落详情回显。 */
+  originalName?: string;
   /** #21：从行菜单「设置目标岗位」进入时，目标岗位弹层自动展开一次。 */
   focusJob?: boolean;
+  /** Q9：从行菜单「修改备注」进入时，备注弹窗自动打开一次。 */
+  focusNote?: boolean;
   /** 目标岗位弹层自动展开完成后的一次性回调。 */
   onAutoOpened?: () => void;
 }
@@ -71,7 +76,9 @@ export function ExternalResumeDetailActions({
   record,
   onRecordChange,
   revisionId,
+  originalName,
   focusJob = false,
+  focusNote = false,
   onAutoOpened,
 }: ExternalResumeDetailActionsProps) {
   useLocale();
@@ -89,6 +96,8 @@ export function ExternalResumeDetailActions({
   const [renameDraft, setRenameDraft] = useState("");
   const [renameError, setRenameError] = useState("");
   const [renameBusy, setRenameBusy] = useState(false);
+  /** Q5：导出弹窗打开态。点「导出原件」先问文件名，不再直接下载。 */
+  const [exportOpen, setExportOpen] = useState(false);
 
   const toggleFavorite = useCallback(() => {
     setFavoriteBusy(true);
@@ -102,6 +111,23 @@ export function ExternalResumeDetailActions({
     setNoteDraft(note);
     setNoteOpen(true);
   }, [note]);
+
+  /**
+   * Q9：行菜单「修改备注」带 `focusNote` 进来，自动打开一次。
+   * 用「记录 id + focus 标志」双闸门：保存后备注变化会让 `openNote` 换引用，
+   * 但同一个 id 不重复弹；父级清除焦点后重置，下一次从菜单进来才会再弹。
+   */
+  const focusedNoteId = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focusNote) {
+      focusedNoteId.current = null;
+      return;
+    }
+    if (focusedNoteId.current === record.id) return;
+    focusedNoteId.current = record.id;
+    openNote();
+    onAutoOpened?.();
+  }, [focusNote, record.id, openNote, onAutoOpened]);
 
   const saveNote = useCallback(() => {
     setNoteBusy(true);
@@ -169,13 +195,12 @@ export function ExternalResumeDetailActions({
         <Button size="small" data-testid="external-rename-open" onClick={openRename}>
           {t("resumesPage.external.rename.action")}
         </Button>
-        {/* 导出原件：同一个 `/file` 端点，只是 `download=true`（attachment + 原始文件名）。 */}
+        {/* 导出原件：先选文件名（Q5），弹窗内再点「导出」走同一个 `/file` 端点。 */}
         <Button
           size="small"
           data-testid="external-export-original"
           icon={<DownloadOutlined />}
-          href={externalResumeFileUrl(record.id, revisionId, true)}
-          download
+          onClick={() => setExportOpen(true)}
         >
           {t("resumesPage.external.exportOriginal")}
         </Button>
@@ -192,27 +217,19 @@ export function ExternalResumeDetailActions({
         </Typography.Paragraph>
       ) : null}
 
-      <Modal
+      <NoteEditModal
         open={noteOpen}
         title={t("resumesPage.external.note.label")}
-        okText={t("common.action.save")}
-        cancelText={t("common.action.cancel")}
+        placeholder={t("resumesPage.external.note.placeholder")}
+        value={noteDraft}
+        maxLength={MAX_EXTERNAL_NOTE_CHARS}
         confirmLoading={noteBusy}
+        onChange={setNoteDraft}
         onOk={saveNote}
         onCancel={() => setNoteOpen(false)}
-        okButtonProps={{ "data-testid": "external-note-save" }}
-        destroyOnHidden
-      >
-        <Input.TextArea
-          data-testid="external-note-input"
-          value={noteDraft}
-          onChange={(event) => setNoteDraft(event.target.value)}
-          placeholder={t("resumesPage.external.note.placeholder")}
-          maxLength={MAX_EXTERNAL_NOTE_CHARS}
-          showCount
-          autoSize={{ minRows: 3, maxRows: 8 }}
-        />
-      </Modal>
+        inputTestId="external-note-input"
+        okTestId="external-note-save"
+      />
 
       <Modal
         open={renameOpen}
@@ -247,6 +264,15 @@ export function ExternalResumeDetailActions({
           ) : null}
         </Space>
       </Modal>
+
+      <ExternalResumeExportModal
+        key={exportOpen ? "export-open" : "export-closed"}
+        open={exportOpen}
+        record={record}
+        revisionId={revisionId}
+        originalName={originalName}
+        onClose={() => setExportOpen(false)}
+      />
     </div>
   );
 }

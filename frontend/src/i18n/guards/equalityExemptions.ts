@@ -25,6 +25,8 @@ export const EQUALITY_EXEMPT_KEYS = {
   "trial.export.all": "Official export format names",
   // Chinese recruiting says "Offer" too; the label is the same word in both languages.
   "trackerForm.status.offer": "Recruiting loanword spelled identically in both languages",
+  // 「Beta」是发布阶段的通用标识，中英文都直接沿用这个词。
+  "externalEdit.beta.tag": "Release-stage label spelled identically in both languages",
   // Provider brand names are spelled the same in every locale.
   "appConfig.preset.minimax": "Provider brand name, identical in both languages",
   "appConfig.preset.openai": "Provider brand name, identical in both languages",

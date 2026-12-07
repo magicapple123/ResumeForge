@@ -18,7 +18,15 @@
 
 /** 能映射成前端路由的任务类型（= 任务的 `ref_kind`）。 */
 export type TaskDeepLinkKind =
-  "resume" | "job" | "job_match_batch" | "assistant" | "interview" | "webform" | "drill" | "claim";
+  | "resume"
+  | "job"
+  | "job_match_batch"
+  | "external_resume"
+  | "assistant"
+  | "interview"
+  | "webform"
+  | "drill"
+  | "claim";
 
 /** 结果标识：后端 id 可能是数字，也可能从 query / localStorage 回来的是字符串。 */
 export type TaskDeepLinkRef = number | string | null | undefined;
@@ -50,6 +58,17 @@ export function resumeDeepLink(resumeId: TaskDeepLinkRef): string | null {
 export function jobDeepLink(jobId: TaskDeepLinkRef): string | null {
   const id = positiveId(jobId);
   return id === null ? null : `/jobs?job_id=${id}`;
+}
+
+/**
+ * 外部简历页并打开那一份详情（`/resumes/external?resume=<id>`）。
+ *
+ * 与 `resumeDeepLink` 分两个函数：内部/外部简历是两套 id 空间，混用一个参数会把
+ * 通知跳到同号的另一份简历上（页面已经在消费 `?resume=` 并校验"不存在就提示"）。
+ */
+export function externalResumeDeepLink(externalResumeId: TaskDeepLinkRef): string | null {
+  const id = positiveId(externalResumeId);
+  return id === null ? null : `/resumes/external?resume=${id}`;
 }
 
 /**
@@ -86,6 +105,8 @@ export function taskDeepLink(kind: TaskDeepLinkKind, refId?: TaskDeepLinkRef): s
       return resumeDeepLink(refId);
     case "job":
       return jobDeepLink(refId);
+    case "external_resume":
+      return externalResumeDeepLink(refId);
     case "job_match_batch":
       return jobMatchHistoryDeepLink();
     // 下面几个是"整页型"结果：页面本身就是落点，没有可定位的记录 id。

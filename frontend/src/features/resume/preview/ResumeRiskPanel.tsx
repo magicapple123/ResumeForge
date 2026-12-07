@@ -33,6 +33,12 @@ import {
   startRiskScan,
   useRiskScan,
 } from "../riskScanStore";
+import {
+  cancelExternalRiskScan,
+  markExternalRiskPanelAttached,
+  startExternalRiskScan,
+  useExternalRiskScan,
+} from "../external/externalRiskScanStore";
 import type { RiskCategory, RiskPoint, RiskSeverity } from "../../../types/resumeRisk";
 import { t } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
@@ -86,6 +92,14 @@ interface Props {
   resumeId: number;
   /** 当前简历内容的签名；与扫描时的签名不同就提示「建议重新扫描」。 */
   contentSignature?: string;
+  /**
+   * 槽的归属（Q3）：`internal`（默认）读内部简历的 `riskScanStore`，`external` 读
+   * 外部简历的 `externalRiskScanStore`。两者 id 空间独立，绝不能共用一个槽。
+   *
+   * 外部简历只借这个面板的**展示与规则说明**：报告里的 `resume_id` 恒为 0，"沉淀为经验"
+   * 按钮隐藏（它不是事实台账里的一条简历）。
+   */
+  scope?: "internal" | "external";
 }
 
 /** 「AI 增强」偏好的本地存储键：本机单用户工具，不引入服务端设置项。 */
@@ -120,12 +134,15 @@ function initialEnhancePreference(): boolean {
   }
 }
 
-export default function ResumeRiskPanel({ resumeId, contentSignature }: Props) {
+export default function ResumeRiskPanel({ resumeId, contentSignature, scope = "internal" }: Props) {
   useLocale();
   const { message } = App.useApp();
   const [savingKnowledge, setSavingKnowledge] = useState(false);
   const [enhance, setEnhance] = useState(initialEnhancePreference);
-  const state = useRiskScan(resumeId);
+  // 两个 hook 都订阅（调用顺序必须稳定）；只取本 scope 的那一份作为显示状态。
+  const internalState = useRiskScan(resumeId);
+  const externalState = useExternalRiskScan(resumeId);
+  const state = scope === "external" ? externalState : internalState;
 
   /** #29B：把诊断结论沉淀为一条经验（服务端重跑本地规则并生成正文）。 */
   const saveDiagnosisExperience = async () => {
@@ -147,7 +164,10 @@ export default function ResumeRiskPanel({ resumeId, contentSignature }: Props) {
   };
 
   // 声明"面板正开着"：watcher 据此决定要不要弹全局通知（返回 detach 由 effect 清理）。
-  useEffect(() => markRiskPanelAttached(resumeId), [resumeId]);
+  useEffect(() => {
+    const attach = scope === "external" ? markExternalRiskPanelAttached : markRiskPanelAttached;
+    return attach(resumeId);
+  }, [resumeId, scope]);
 
   const changeEnhance = (next: boolean) => {
     setEnhance(next);
@@ -158,7 +178,21 @@ export default function ResumeRiskPanel({ resumeId, contentSignature }: Props) {
     }
   };
 
-  const beginScan = () => startRiskScan(resumeId, { enhance, signature: contentSignature });
+  const beginScan = () => {
+    if (scope === "external") {
+      startExternalRiskScan(resumeId, { enhance, signature: contentSignature });
+      return;
+    }
+    startRiskScan(resumeId, { enhance, signature: contentSignature });
+  };
+
+  const stopScan = () => {
+    if (scope === "external") {
+      cancelExternalRiskScan(resumeId);
+      return;
+    }
+    cancelRiskScan(resumeId);
+  };
 
   const grouped = useMemo(() => {
     const map = new Map<RiskCategory, RiskPoint[]>();
@@ -171,7 +205,7 @@ export default function ResumeRiskPanel({ resumeId, contentSignature }: Props) {
   }, [state.result]);
 
   if (state.status === "scanning") {
-    return <ScanningCard startedAt={state.startedAt} onCancel={() => cancelRiskScan(resumeId)} />;
+    return <ScanningCard startedAt={state.startedAt} onCancel={stopScan} />;
   }
 
   if (state.status === "done" && state.result) {
@@ -216,15 +250,18 @@ export default function ResumeRiskPanel({ resumeId, contentSignature }: Props) {
           <Button size="small" icon={<ReloadOutlined />} onClick={beginScan}>
             {t("riskPanel.action.rescan")}
           </Button>
-          {/* #29B 回流：诊断结论 → 「求职策略」经验；正文由服务端从简历重算生成。 */}
-          <Button
-            size="small"
-            icon={<BookOutlined />}
-            loading={savingKnowledge}
-            onClick={() => void saveDiagnosisExperience()}
-          >
-            {t("knowledgePage.capture.experience")}
-          </Button>
+          {/* #29B 回流：诊断结论 → 「求职策略」经验；正文由服务端从简历重算生成。
+              外部简历不在事实台账里，这个入口对它不成立（Q3）。 */}
+          {scope === "internal" && (
+            <Button
+              size="small"
+              icon={<BookOutlined />}
+              loading={savingKnowledge}
+              onClick={() => void saveDiagnosisExperience()}
+            >
+              {t("knowledgePage.capture.experience")}
+            </Button>
+          )}
           {data.remote_enhancement_available && (
             <EnhanceToggle checked={enhance} onChange={changeEnhance} />
           )}

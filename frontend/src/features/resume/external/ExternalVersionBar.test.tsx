@@ -108,6 +108,15 @@ describe("ExternalVersionBar", () => {
     );
   });
 
+  it("Q4-C 历史开关关闭：即使来源是编辑，也不给「查看最初上传的版本」入口", () => {
+    render(
+      <AntdApp>
+        <ExternalVersionBar record={RECORD} onViewRevision={vi.fn()} showRevisionEntry={false} />
+      </AntdApp>,
+    );
+    expect(screen.queryByTestId("external-version-view-uploaded")).toBeNull();
+  });
+
   it("来源是 upload：说「最初上传的版本」，没有跳转按钮、也不挂来源 chip", () => {
     renderBar({ current_source: "upload" });
 

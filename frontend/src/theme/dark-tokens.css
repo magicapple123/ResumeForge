@@ -20,6 +20,25 @@
   --rf-brand-wash: #1d232c;
   --rf-surface: #1a1e24;
   --rf-surface-alt: #15181d;
+  /* 助手代码块（Q16）：深色走 GitHub-dark 风格，浅色在 design-tokens.css。 */
+  --rf-code-surface: #0d1117;
+  --rf-code-header: #161b22;
+  --rf-code-border: #30363d;
+  --rf-code-text: #e6edf3;
+  --rf-code-muted: #8b949e;
+  --rf-code-keyword: #ff7b72;
+  --rf-code-string: #a5d6ff;
+  --rf-code-number: #79c0ff;
+  --rf-code-comment: #8b949e;
+  --rf-code-function: #d2a8ff;
+  --rf-code-class: #ffa657;
+  --rf-code-operator: #ff7b72;
+  --rf-code-punctuation: #e6edf3;
+  --rf-code-property: #79c0ff;
+  --rf-code-builtin: #ffa657;
+  --rf-code-regex: #7ee787;
+  --rf-code-deleted: #ffdcd7;
+  --rf-code-inserted: #aff5b4;
   /* 浮起面：下拉、Tooltip、Popover、页头上的 chip。比卡片面亮一档，才浮得起来。 */
   --rf-surface-elevated: #22272f;
 

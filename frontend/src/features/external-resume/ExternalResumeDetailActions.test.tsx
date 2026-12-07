@@ -181,12 +181,18 @@ describe("ExternalResumeDetailActions · 重命名", () => {
 });
 
 describe("ExternalResumeDetailActions · 导出原件", () => {
-  it("导出链接带 download=true（后端据此换 attachment + 原始文件名）", () => {
+  it("点「导出原件」先打开文件名弹窗，不再直接下载（Q5）", () => {
     renderActions();
 
     fireEvent.click(screen.getByTestId("external-export-original"));
 
-    expect(api.externalResumeFileUrl).toHaveBeenCalledWith(7, undefined, true);
+    expect(screen.getByTestId("external-export-mode-current")).toBeTruthy();
+    expect(api.externalResumeFileUrl).toHaveBeenCalledWith(
+      7,
+      undefined,
+      true,
+      expect.objectContaining({ mode: "current" }),
+    );
   });
 
   it("看历史版本时导的是那一版", () => {
@@ -194,6 +200,11 @@ describe("ExternalResumeDetailActions · 导出原件", () => {
 
     fireEvent.click(screen.getByTestId("external-export-original"));
 
-    expect(api.externalResumeFileUrl).toHaveBeenCalledWith(7, 42, true);
+    expect(api.externalResumeFileUrl).toHaveBeenCalledWith(
+      7,
+      42,
+      true,
+      expect.objectContaining({ mode: "current" }),
+    );
   });
 });

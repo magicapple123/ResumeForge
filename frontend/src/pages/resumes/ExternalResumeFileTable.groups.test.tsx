@@ -116,6 +116,7 @@ function renderTable({
         pendingFavoriteIds={new Set()}
         onRename={noop}
         onOpenJobLink={noop}
+        onEditNote={noop}
       />
     </AntdApp>,
   );
@@ -158,8 +159,9 @@ describe("ExternalResumeFileTable · 组头信息完整（002 / 方案 A）", ()
 
     // 操作列：「展开」（文字按钮，不带份数）。
     expect(expandButton().textContent).toBe(t("resumesPage.external.group.expandLabel"));
-    // 组头行里没有任何「—」占位。
-    expect(within(groupRow()).queryByText("—")).toBeNull();
+    // 备注列（Q9）是唯一允许为空的列：空备注给破折号，不渲染备注文本节点。
+    expect(groupRow().querySelector(".external-resume-note-cell")).toBeNull();
+    expect(within(groupRow()).getByText("—")).toBeInTheDocument();
   });
 
   /**
@@ -169,15 +171,39 @@ describe("ExternalResumeFileTable · 组头信息完整（002 / 方案 A）", ()
    * 整行断成两截。合并后标题从左边连续读，份数变成跟在标题后的徽标；六列信息一个不少
    * （收藏 / 合并格 / 上传时间 / 最近更新 / 操作），只是少了中间那块空白。
    */
-  it("组头把「文件 + 目标岗位」两列并成一格：5 个单元格、合并格同时含标题与份数", () => {
+  it("组头把「文件 + 目标岗位」两列并成一格：6 个单元格、合并格同时含标题与份数", () => {
     renderTable();
 
     const cells = [...groupRow().querySelectorAll<HTMLTableCellElement>("td")];
-    // 岗位列 `colSpan: 0` 让位后 antd 不再渲染那一格，所以是 5 个 td。
-    expect(cells.map((cell) => cell.colSpan)).toEqual([1, 2, 1, 1, 1]);
+    // 岗位列 `colSpan: 0` 让位后 antd 不再渲染那一格；备注列（Q9）排在岗位之后。
+    expect(cells.map((cell) => cell.colSpan)).toEqual([1, 2, 1, 1, 1, 1]);
     const merged = cells[1];
     expect(merged.textContent).toContain("Backend Engineer");
     expect(merged.textContent).toContain(t("resumesPage.external.group.count", { count: 3 }));
+  });
+
+  it("备注列：组头给组内最新文件，展开后每行给各自的备注", () => {
+    const { container } = renderTable({
+      units: [
+        groupUnit({
+          files: [item(1, { note: "group-latest" }), item(2, { note: "second-version" })],
+          total_count: 2,
+          matched_count: 2,
+        }),
+      ],
+    });
+
+    expect(groupRow().querySelector(".external-resume-note-cell")?.textContent).toBe(
+      "group-latest",
+    );
+
+    fireEvent.click(expandButton());
+    const noteCells = [...container.querySelectorAll(".external-resume-note-cell")];
+    expect(noteCells.map((cell) => cell.textContent)).toEqual([
+      "group-latest",
+      "group-latest",
+      "second-version",
+    ]);
   });
 
   it("三态星标：0 份收藏是空心星，全部收藏是实心星全色", () => {
@@ -265,14 +291,14 @@ describe("ExternalResumeFileTable · 子项层级（003）", () => {
     expect(container.querySelectorAll(".external-resume-child-row.is-last")).toHaveLength(1);
   });
 
-  it("组内文件行只有五格：文件列跨两列，岗位格让位（不重复岗位信息）", () => {
+  it("组内文件行只有六格：文件列跨两列，岗位格让位（不重复岗位信息）", () => {
     renderTable();
     fireEvent.click(expandButton());
 
     const childRow = screen.getByText("resume-1.pdf").closest("tr") as HTMLElement;
     const cells = [...childRow.querySelectorAll<HTMLTableCellElement>("td")];
-    // 收藏 / 文件(colSpan 2) / 上传时间 / 最近更新 / 操作 —— 岗位格 colSpan 0 不产生节点。
-    expect(cells).toHaveLength(5);
+    // 收藏 / 文件(colSpan 2) / 备注 / 上传时间 / 最近更新 / 操作 —— 岗位格 colSpan 0 不产生节点。
+    expect(cells).toHaveLength(6);
     expect(cells[1].colSpan).toBe(2);
     // 子项里只有一份岗位名（组头那一个），文件行不再重复。
     expect(within(childRow).queryByText("Backend Engineer")).toBeNull();
@@ -300,8 +326,8 @@ describe("ExternalResumeFileTable · 子项层级（003）", () => {
 
     const childRow = screen.getByText("resume-1.pdf").closest("tr") as HTMLElement;
     const cells = [...childRow.querySelectorAll<HTMLTableCellElement>("td")];
-    // 勾选 + 收藏 + 文件(colSpan 2) + 两列时间 + 操作 = 六格，缩进类名不受影响。
-    expect(cells).toHaveLength(6);
+    // 勾选 + 收藏 + 文件(colSpan 2) + 备注 + 两列时间 + 操作 = 七格，缩进类名不受影响。
+    expect(cells).toHaveLength(7);
     expect(cells[2].colSpan).toBe(2);
   });
 });

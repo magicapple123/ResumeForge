@@ -4,8 +4,7 @@
  *
  * 面板那一层（取数、URL、删除）在 `ExternalResumePanel.test.tsx`；这里只钉表格自己的三件事：
  *
- * 1. **文件名可点**：有文字 → 打开「文本」页，没文字 → 打开「原件」页（文本页对扫描件
- *    必然是一片空白）；
+ * 1. **文件名可点**（Q4-A）：恒打开「原件」页；想看文本走行菜单「查看文本」；
  * 2. **列头三态**：无序 → 升 → 降 → 回默认，方向序列必须与列的默认方向一致（时间列
  *    默认降序，否则第一次点击会被 antd 当成"取消排序"，用户看到的是"点了没反应"）；
  * 3. **分页**：分页器常驻（与内部简历列表同口径），显示「共 N 份」与每页条数；
@@ -24,7 +23,7 @@ import ExternalResumeFileTable, {
 } from "./ExternalResumeFileTable";
 import type { ExternalSortState } from "./ExternalResumeFileTable";
 import { fileUnit } from "../../features/external-resume/externalResumeUnits";
-import { buildRowMenu } from "./externalResumeRowActions";
+import { buildPrimaryActions, buildRowMenu } from "./externalResumeRowActions";
 import type { ExternalRowActionDeps } from "./externalResumeRowActions";
 import { defaultDetailTab } from "./useExternalResumeDetail";
 
@@ -106,6 +105,7 @@ function table({
       pendingFavoriteIds={new Set()}
       onRename={noop}
       onOpenJobLink={noop}
+      onEditNote={noop}
       {...overrides}
     />
   );
@@ -123,6 +123,7 @@ describe("ExternalResumeFileTable · #21 行菜单「设置目标岗位」", () 
     onToggleFavorite: noop,
     onRename: noop,
     onOpenJobLink: noop,
+    onEditNote: noop,
     enterSelecting: noop,
     ...overrides,
   });
@@ -139,9 +140,24 @@ describe("ExternalResumeFileTable · #21 行菜单「设置目标岗位」", () 
     expect(onOpenOriginal).not.toHaveBeenCalled();
   });
 
-  it("defaultDetailTab：有文字 → 文本页；扫描件 → 原件页", () => {
-    expect(defaultDetailTab({ has_text: true })).toBe("text");
+  it("defaultDetailTab（Q4-A）：恒回「原件」页，不再按文字层分流", () => {
+    expect(defaultDetailTab({ has_text: true })).toBe("original");
     expect(defaultDetailTab({ has_text: false })).toBe("original");
+  });
+
+  it("主操作恒落原件页：有文字 / 扫描件都调 onOpenOriginal，文案为「查看」", () => {
+    for (const scanned of [false, true]) {
+      const onOpenOriginal = vi.fn();
+      const onOpenText = vi.fn();
+      const [action] = buildPrimaryActions(
+        item({ has_text: !scanned }),
+        baselineDeps({ onOpenOriginal, onOpenText }),
+      );
+      action.onClick?.();
+      expect(action.label).toBe(t("resumesPage.external.open"));
+      expect(onOpenOriginal).toHaveBeenCalledTimes(1);
+      expect(onOpenText).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -162,16 +178,16 @@ describe("parseExternalSort · URL → 排序状态", () => {
   });
 });
 
-describe("ExternalResumeFileTable · 文件名可点（R9-2）", () => {
-  it("有文字的文件名点开「文本」页", () => {
+describe("ExternalResumeFileTable · 文件名可点（Q4-A）", () => {
+  it("有文字的文件名也点开「原件」页，不再自动落「文本」页", () => {
     const onOpenText = vi.fn();
     const onOpenOriginal = vi.fn();
     renderTable(table({ onOpenText, onOpenOriginal }));
 
     fireEvent.click(screen.getByRole("button", { name: "external-a.txt" }));
 
-    expect(onOpenText).toHaveBeenCalledTimes(1);
-    expect(onOpenOriginal).not.toHaveBeenCalled();
+    expect(onOpenOriginal).toHaveBeenCalledTimes(1);
+    expect(onOpenText).not.toHaveBeenCalled();
   });
 
   it("没有文字层的文件名点开「原件」页（文本页对扫描件是空白）", () => {
@@ -324,16 +340,37 @@ describe("ExternalResumeFileTable · 收藏与备注（T28）", () => {
     expect(button.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("有备注才渲染备注行；没有备注不留空行（验收项 2）", () => {
+  it("备注列存在：行内展示自己的备注，文件格不再内联同一份备注", () => {
     const { container, rerender } = renderTable(
-      table({ files: [item({ note: "client-version" })] }),
-    );
-    expect(container.querySelector(".external-resume-note")?.textContent).toContain(
-      "client-version",
+      table({
+        files: [item({ id: 1, note: "client-version" }), item({ id: 2, name: "b.pdf", note: "" })],
+      }),
     );
 
-    rerender(<AntdApp>{table({ files: [item({ note: "" })] })}</AntdApp>);
+    const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(headers.some((text) => text?.includes(t("resumesPage.external.column.note")))).toBe(
+      true,
+    );
+
+    const noteCells = [...container.querySelectorAll(".external-resume-note-cell")];
+    expect(noteCells.map((cell) => cell.textContent)).toEqual(["client-version"]);
+
+    // 同一份备注不再出现在文件格里（列是唯一展示）。
     expect(container.querySelector(".external-resume-note")).toBeNull();
+
+    rerender(<AntdApp>{table({ files: [item({ note: "" })] })}</AntdApp>);
+    expect(container.querySelector(".external-resume-note-cell")).toBeNull();
+  });
+
+  it("备注列让表格宽增加 180（七列 1156）", () => {
+    const { container } = renderTable(table());
+    const tableEl = container.querySelector<HTMLTableElement>(".ant-table-content table");
+    if (!tableEl) throw new Error("external table not rendered");
+    expect(tableEl.style.width).toBe("1156px");
+    const widths = [...tableEl.querySelectorAll<HTMLTableColElement>("colgroup col")].map(
+      (col) => col.style.width,
+    );
+    expect(widths).toEqual(["48px", "260px", "232px", "180px", "128px", "128px", "180px"]);
   });
 
   it("「最近更新」列默认降序：第一次点击就是降序（不是「取消排序」）", () => {

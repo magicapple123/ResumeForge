@@ -26,13 +26,13 @@
  */
 import { Alert, Modal, Space, Tabs, Tag, Typography } from "antd";
 import { useCallback, useEffect, useState } from "react";
-import { getExternalResume, getExternalResumeAnalysis } from "../../../api/externalResumes";
-import type { ExternalResumeAnalysis, ExternalResumeDetail } from "../../../api/externalResumes";
+import { getExternalResume } from "../../../api/externalResumes";
+import type { ExternalResumeDetail } from "../../../api/externalResumes";
 import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
 import { ExternalResumeDetailActions } from "../../external-resume/ExternalResumeDetailActions";
 import { fileKindBadge, fileKindOf } from "../../../utils/fileKind";
-import { ExternalResumeCheckList } from "../external/ExternalResumeCheckList";
+import ExternalResumeQualityPanel from "../external/ExternalResumeQualityPanel";
 import { ExternalResumeEditTab } from "../external/ExternalResumeEditTab";
 import { ExternalResumeRecognizeEmptyState } from "../external/ExternalResumeRecognizeEmptyState";
 import { ExternalResumeTextView } from "../external/ExternalResumeTextView";
@@ -43,8 +43,10 @@ import { ExternalResumeRevisions } from "../external/ExternalResumeRevisions";
 import { ExternalRevisionNotice } from "../external/ExternalRevisionNotice";
 import { ExternalVersionBar } from "../external/ExternalVersionBar";
 import type { VersionPick } from "../external/revisionLabels";
+import { useExternalResumeExperimentalFlags } from "../../experimental/experimentalFeatures";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import ExternalBetaTabLabel from "./ExternalBetaTabLabel";
 import "../external/externalPreview.css";
 
 export type ExternalResumeDetailTab =
@@ -80,6 +82,8 @@ export interface ExternalResumeDetailDrawerProps {
   revisionId?: number;
   /** #21：动作条的目标岗位弹层自动展开一次（行菜单「设置目标岗位」深链）。 */
   focusJob?: boolean;
+  /** Q9：动作条的备注弹窗自动打开一次（行菜单「修改备注」深链）。 */
+  focusNote?: boolean;
   /** 目标岗位弹层自动展开完成后的一次性回调。 */
   onAutoOpened?: () => void;
 }
@@ -93,6 +97,7 @@ export function ExternalResumeDetailDrawer({
   refreshKey,
   revisionId,
   focusJob = false,
+  focusNote = false,
   onAutoOpened,
 }: ExternalResumeDetailDrawerProps) {
   useLocale();
@@ -105,12 +110,6 @@ export function ExternalResumeDetailDrawer({
     id: number;
     record: ExternalResumeDetail | null;
     error: string;
-  } | null>(null);
-  const [analysisState, setAnalysisState] = useState<{
-    id: number;
-    data: ExternalResumeAnalysis | null;
-    error: string;
-    loading: boolean;
   } | null>(null);
   const [tabState, setTabState] = useState<{
     id: number;
@@ -134,10 +133,12 @@ export function ExternalResumeDetailDrawer({
     at: string;
     /** 那一版的来源协议值（#15：提示条与版本条共用一套标签）；深链取不到时为 ""。 */
     source: string;
+    /** Q5：那一版文件的上传原件名（导出弹窗预览「原件名」）；深链取不到时为空串。 */
+    originalName: string;
   } | null>(
     revisionId === undefined || resumeId === null
       ? null
-      : { id: resumeId, revisionId, at: "", source: "" },
+      : { id: resumeId, revisionId, at: "", source: "", originalName: "" },
   );
   const open = openProp ?? resumeId !== null;
   const record = detail !== null && detail.id === resumeId ? detail.record : null;
@@ -146,6 +147,18 @@ export function ExternalResumeDetailDrawer({
   const viewing = viewState !== null && viewState.id === resumeId ? viewState : null;
   const locateFragment =
     locateState !== null && locateState.id === resumeId ? locateState.fragment : null;
+
+  /**
+   * Q4-C：实验开关（默认关）。关闭只隐藏入口与跳转按钮，不删除任何历史版本数据；
+   * 重新开启后版本列表仍完整。
+   */
+  const { editEnabled, revisionsEnabled } = useExternalResumeExperimentalFlags();
+
+  /** 当前页签被开关关掉时回退「原件」，避免 Tabs 渲染一个已被过滤掉的页签。 */
+  const effectiveTab: ExternalResumeDetailTab =
+    (tab === "edit" && !editEnabled) || (tab === "revisions" && !revisionsEnabled)
+      ? "original"
+      : tab;
 
   /**
    * 编辑 / 恢复之后换掉本弹层里的记录，并把文本检查的缓存作废。
@@ -159,7 +172,6 @@ export function ExternalResumeDetailDrawer({
       setDetail((previous) =>
         previous !== null && previous.id === next.id ? { ...previous, record: next } : previous,
       );
-      setAnalysisState(null);
       // 恢复 / 编辑都会产生**新版本**：提示条上那句"当前版本没有改变"已经不成立，收起来。
       // 收藏 / 备注 / 重命名（T28）不改版本，所以保持"正在看的那一版"不被踢掉。
       if (!keepView) setViewState(null);
@@ -182,45 +194,17 @@ export function ExternalResumeDetailDrawer({
         revisionId: revision.id,
         at: revision.created_at,
         source: revision.source,
+        originalName: revision.original_name ?? "",
       });
     },
     [resumeId],
   );
 
   /**
-   * 文本检查按需加载（只对"有文字"的简历有意义；空正文由界面直接说明）。
-   *
-   * 由**事件**触发（切到检查标签 / 详情带 initialTab=check 回来），不在 effect 里
-   * 跟着状态跑：那会在 setState 后重跑 effect、把上一次请求的 cancelled 置真，
-   * 表现是"永远转圈"。这里按记录 id 缓存结果，重复点同一标签不重复请求。
+   * 质量检测（文本检查 / 风险扫描 / ATS）整体搬进 `ExternalResumeQualityPanel`（Q3）：
+   * 它自持「按 file_id 缓存的文本检查 + 风险 store + ATS 按需检测」三套状态。本弹层只负责
+   * 把当前记录与"是否在看历史版本"传下去——正文一变，面板按 `file_id` 自己重取。
    */
-  const loadAnalysis = useCallback((id: number, force = false) => {
-    setAnalysisState((previous) => {
-      if (!force && previous && previous.id === id && (previous.loading || previous.data)) {
-        return previous;
-      }
-      return { id, data: null, error: "", loading: true };
-    });
-    void getExternalResumeAnalysis(id)
-      .then((next) => {
-        setAnalysisState((previous) =>
-          previous && previous.id === id ? { id, data: next, error: "", loading: false } : previous,
-        );
-      })
-      .catch((error: unknown) => {
-        setAnalysisState((previous) =>
-          previous && previous.id === id
-            ? {
-                id,
-                data: null,
-                error:
-                  error instanceof Error ? error.message : t("resumesPage.external.checkFailed"),
-                loading: false,
-              }
-            : previous,
-        );
-      });
-  }, []);
 
   // 打开/切换记录：取详情（旧记录的数据靠渲染层的 id 匹配自然失效，不用先清空）。
   useEffect(() => {
@@ -230,8 +214,6 @@ export function ExternalResumeDetailDrawer({
       .then((next) => {
         if (cancelled) return;
         setDetail({ id: resumeId, record: next, error: "" });
-        // 深链直接落在「文本检查」时，详情到手后再拉检查结果（有正文才值得拉）。
-        if (initialTab === "check" && next.has_text) loadAnalysis(next.id);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -244,26 +226,27 @@ export function ExternalResumeDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [resumeId, initialTab, loadAnalysis]);
+  }, [resumeId]);
 
-  /** 成功条 / 深链用的页签切换。 */
+  /** 成功条 / 深链用的页签切换；被实验开关关掉的页签直接忽略（入口已隐藏，兜底防深链）。 */
   const goto = useCallback(
     (next: ExternalResumeDetailTab) => {
       if (resumeId === null) return;
+      if (next === "edit" && !editEnabled) return;
+      if (next === "revisions" && !revisionsEnabled) return;
       setTabState({ id: resumeId, tab: next });
-      if (next === "check" && record !== null && record.has_text) loadAnalysis(record.id);
     },
-    [resumeId, record, loadAnalysis],
+    [resumeId, editEnabled, revisionsEnabled],
   );
 
-  /** 建议页签「去修改」：记下待定位片段并切到编辑页签。 */
+  /** 建议页签「去修改」：记下待定位片段并切到编辑页签；编辑开关关闭时不跳转。 */
   const gotoEditWithFragment = useCallback(
     (fragment: string) => {
-      if (resumeId === null) return;
+      if (resumeId === null || !editEnabled) return;
       setLocateState({ id: resumeId, fragment });
       setTabState({ id: resumeId, tab: "edit" });
     },
-    [resumeId],
+    [resumeId, editEnabled],
   );
 
   const textView = () => {
@@ -296,37 +279,6 @@ export function ExternalResumeDetailDrawer({
         <ExternalResumeTextView record={record} />
       </Space>
     );
-  };
-
-  const checkView = () => {
-    if (!record) return null;
-    // #36：看历史版本时检查结论仍是当前版本的，明确提示而不是沿用旧结果。
-    if (viewing !== null) {
-      return <Alert type="info" showIcon title={t("resumesPage.external.revisionCheckNotice")} />;
-    }
-    if (!record.has_text) {
-      return (
-        <Alert
-          type="warning"
-          showIcon
-          title={t("resumesPage.external.textEmpty")}
-          description={t("resumesPage.external.checkNoText")}
-        />
-      );
-    }
-    // 检查结果按记录缓存：打开时要么在加载、要么已有结果（由 loadAnalysis 维护）。
-    const current = analysisState && analysisState.id === record.id ? analysisState : null;
-    if (current === null || current.loading) {
-      return <LoadingBlock tip={t("resumesPage.external.checkLoading")} />;
-    }
-    if (current.error) return <ErrorState description={current.error} />;
-    if (current.data === null) {
-      return <LoadingBlock tip={t("resumesPage.external.checkLoading")} />;
-    }
-    if (current.data.warnings.length > 0) {
-      return <Alert type="warning" showIcon title={current.data.warnings[0]} />;
-    }
-    return <ExternalResumeCheckList analysis={current.data} />;
   };
 
   const badge = record === null ? null : fileKindBadge(fileKindOf(record.mime, record.name));
@@ -391,11 +343,13 @@ export function ExternalResumeDetailDrawer({
             record={record}
             onRecordChange={(next) => applyRecord(next, true)}
             revisionId={viewing?.revisionId}
+            originalName={viewing?.originalName || record.original_name}
             focusJob={focusJob}
+            focusNote={focusNote}
             onAutoOpened={onAutoOpened}
           />
           <Tabs
-            activeKey={tab}
+            activeKey={effectiveTab}
             // 占满弹层 body 的剩余高度；`minHeight: 0` 是 flex 子项能收缩、内部才能滚动的关键。
             style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
             styles={{
@@ -414,7 +368,11 @@ export function ExternalResumeDetailDrawer({
                     {/* #15：先回答"这一页是哪一版"。看历史版本时不显示——提示条已经在说
                       这件事了，两条并排会让人以为"当前版本"指的是正在看的那一版。 */}
                     {viewing === null ? (
-                      <ExternalVersionBar record={record} onViewRevision={showRevision} />
+                      <ExternalVersionBar
+                        record={record}
+                        onViewRevision={showRevision}
+                        showRevisionEntry={revisionsEnabled}
+                      />
                     ) : null}
                     <ExternalOriginalPreview record={record} revisionId={viewing?.revisionId} />
                   </div>
@@ -428,7 +386,15 @@ export function ExternalResumeDetailDrawer({
               {
                 key: "check",
                 label: t("resumesPage.external.tabCheck"),
-                children: <div style={{ padding: "12px 16px" }}>{checkView()}</div>,
+                // Q3：质量检测（文本检查 / 风险扫描 / ATS）整体由面板持有自己的状态。
+                children: (
+                  <div style={{ padding: "12px 16px" }}>
+                    <ExternalResumeQualityPanel
+                      record={record}
+                      revisionId={viewing?.revisionId ?? null}
+                    />
+                  </div>
+                ),
               },
               {
                 key: "suggestions",
@@ -441,40 +407,62 @@ export function ExternalResumeDetailDrawer({
                       record={record}
                       onLocate={gotoEditWithFragment}
                       onRecordChange={(next) => applyRecord(next, true)}
+                      active={tab === "suggestions"}
+                      editAvailable={editEnabled}
                     />
                   </div>
                 ),
               },
-              {
-                key: "edit",
-                label: t("externalEdit.tab.edit"),
-                // 页签内容按需挂载：`blocks` 要读整份文件并解析，切到这一页才值得付这个成本。
-                children: (
-                  <ExternalResumeEditTab
-                    resumeId={record.id}
-                    record={record}
-                    onRecordChange={applyRecord}
-                    onGotoTab={goto}
-                    locateFragment={locateFragment ?? undefined}
-                    viewingRevision={viewing?.revisionId}
-                  />
-                ),
-              },
-              {
-                key: "revisions",
-                label: t("externalEdit.tab.revisions"),
-                children: (
-                  <div style={{ padding: "12px 16px" }}>
-                    <ExternalResumeRevisions
-                      resumeId={record.id}
-                      record={record}
-                      refreshKey={refreshKey ?? record.file_id}
-                      onRestored={applyRecord}
-                      onViewVersion={showRevision}
-                    />
-                  </div>
-                ),
-              },
+              // Q4-C：编辑 / 历史版本是实验性入口，开关关闭时不进页签列表；数据与接口照常保留。
+              ...(editEnabled
+                ? [
+                    {
+                      key: "edit",
+                      label: <ExternalBetaTabLabel label={t("externalEdit.tab.edit")} />,
+                      // 页签内容按需挂载：`blocks` 要读整份文件并解析，切到这一页才值得付这个成本。
+                      children: (
+                        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+                          <Alert type="warning" showIcon title={t("externalEdit.beta.editAlert")} />
+                          <ExternalResumeEditTab
+                            resumeId={record.id}
+                            record={record}
+                            onRecordChange={applyRecord}
+                            onGotoTab={goto}
+                            locateFragment={locateFragment ?? undefined}
+                            viewingRevision={viewing?.revisionId}
+                            revisionsEnabled={revisionsEnabled}
+                          />
+                        </Space>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(revisionsEnabled
+                ? [
+                    {
+                      key: "revisions",
+                      label: <ExternalBetaTabLabel label={t("externalEdit.tab.revisions")} />,
+                      children: (
+                        <div style={{ padding: "12px 16px" }}>
+                          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+                            <Alert
+                              type="warning"
+                              showIcon
+                              title={t("externalEdit.beta.revisionsAlert")}
+                            />
+                            <ExternalResumeRevisions
+                              resumeId={record.id}
+                              record={record}
+                              refreshKey={refreshKey ?? record.file_id}
+                              onRestored={applyRecord}
+                              onViewVersion={showRevision}
+                            />
+                          </Space>
+                        </div>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
         </>

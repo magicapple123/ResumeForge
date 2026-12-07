@@ -61,6 +61,7 @@ from .external_resume_queries import (  # noqa: F401  (re-export)
     list_external_resume_units,
     list_external_resumes,
     user_file_mimes,
+    user_file_original_names,
 )
 from .user_files import save_from_bytes, user_files_dir
 
@@ -275,11 +276,13 @@ def detail_of(
     job_title: str = "",
     mime: str = "",
     current_source: str = "",
+    original_name: str = "",
 ) -> ExternalResumeDetail:
     return ExternalResumeDetail(
         **brief_of(row, job_title=job_title, mime=mime).model_dump(),
         text=row.text or "",
         current_source=current_source,
+        original_name=original_name,
     )
 
 
@@ -396,5 +399,6 @@ __all__ = [
     "resolve_original_path",
     "update_external_resume",
     "user_file_mimes",
+    "user_file_original_names",
     "validate_upload",
 ]

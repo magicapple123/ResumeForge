@@ -46,6 +46,7 @@ from .browser_manager_i18n import login_hint
 from .browser_shutdown import request_browser_close, shutdown_browser
 from .cdp_client import DEFAULT_HOST, WebsocketCdpClient
 from .profile_identity import prepare_profile_dir, profile_dir_or_root
+from .window_args import window_position_args
 
 logger = logging.getLogger(__name__)
 
@@ -302,13 +303,13 @@ class BrowserManager:
 
     # ===== 启动 / 停止 =====
 
-    def start(self, url: str | None = None) -> BrowserStatus:
+    def start(self, url: str | None = None, *, background: bool = False) -> BrowserStatus:
         """拉起专用浏览器。
 
         ``url`` 是启动后要打开的页面，**由调用方决定**——这个浏览器现在有两个用途，
         它们要的入口不一样：投递要站点入口页（用户要在那上面扫码登录），
         官网采集什么站点页面都不要（它只要一个能渲染 JS 的浏览器，采集自己会导航）。
-        传 ``None`` 就停在 ``about:blank``。
+        传 ``None`` 就停在 ``about:blank``；``background=True`` 时窗口移出屏幕并最小化（后台保活用）。
 
         对**已经在运行的实例**是 no-op（只返回状态，不做任何导航）：这时窗口里有用户
         自己开的标签页，不该被重新启动的调用动到——所以「换个入口再启一次」不会生效，
@@ -342,6 +343,7 @@ class BrowserManager:
             "--no-first-run",
             "--no-default-browser-check",
             "--new-window",
+            *window_position_args(background),
             "about:blank",
         ]
         try:
