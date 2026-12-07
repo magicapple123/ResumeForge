@@ -30,7 +30,7 @@ import threading
 import time
 from collections.abc import Iterator, Mapping
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy.orm import Session
 
@@ -41,6 +41,7 @@ from ...schemas.apply.login_keepalive import (
     CookieSaveOut,
     CredentialExpiryOut,
     KeepaliveHistoryItemOut,
+    KeepaliveResult,
     LoginKeepaliveOut,
 )
 from ..browser import boss_keepalive, session_cookie_keepalive
@@ -184,7 +185,7 @@ def credential_expiry_days(manager: Any, *, now: float | None = None) -> int | N
     """
     if manager is None or not manager.is_running():
         return None
-    client: Any | None = None
+    client: Any = None
     try:
         client = manager.client()
         result = client.send("Storage.getCookies", {})
@@ -268,7 +269,10 @@ def read_state(
             enabled=boss.enabled,
             auto_launch=read_auto_launch(db),
             last_at=boss.last_at,
-            last_result=boss.last_result if boss.last_result in _RESULT_CODES else "",
+            last_result=cast(
+                KeepaliveResult,
+                boss.last_result if boss.last_result in _RESULT_CODES else "",
+            ),
             due=_next_due(boss, now=current),
             browser_running=running,
             credential=credential,
