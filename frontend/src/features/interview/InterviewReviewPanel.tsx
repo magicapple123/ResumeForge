@@ -390,6 +390,9 @@ export default function InterviewReviewPanel({
           onSave={record || workRecordId !== null ? undefined : () => void saveReviewRecord()}
           saving={saving}
           resetKey={record?.id ?? "live"}
+          // 历史查看态（Q13）：短板/追问默认只读，点「编辑短板与追问」才出输入框。
+          // 注意 `record` 是可选属性：只有真的拿到一条记录才算历史态（undefined 不是）。
+          historyMode={Boolean(record)}
         />
       ) : (
         !record && <EmptyState description={t("interviewReview.empty")} />
