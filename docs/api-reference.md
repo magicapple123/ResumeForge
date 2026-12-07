@@ -174,6 +174,75 @@
 **逐跳**重新判定；`stdio` 只允许本机执行，首次启用需要显式确认。工具名在下发给模型时统一加前缀
 `mcp__<server>__<tool>`；工具执行结果按**不可信资料**处理（限长 + 来源标注），不当作指令。
 
+## 求职邮件中心：/api/mail（2026-12）
+
+完整端点清单以 `GET /openapi.json` 为准，这里只写**协议语义**。
+
+### 账户与授权
+
+- `GET/POST /api/mail/accounts`、`PATCH/DELETE /api/mail/accounts/{id}`、`POST /api/mail/accounts/test`、`POST /api/mail/accounts/{id}/reauth`：
+  绑定/测试/改名/解绑/重新授权。**任何响应都不含授权码、密码或令牌**；`storage` 只回
+  `dpapi` / `keychain` / `secret_service` / `session_only`。平台无安全存储时只有
+  `remember=false`（仅本次会话）能保存，否则 409 `secure_storage_unavailable`。
+- `GET /api/mail/oauth/{provider}/authorize-url`、`GET /api/mail/oauth/{provider}/callback`：
+  Gmail / Outlook 授权码 + PKCE；回调 302 回 `/mail?oauth_success=1&account_id=N` 或
+  `/mail?oauth_error=<code>`（令牌不进 URL）。未配置 OAuth 应用时返回可读错误。
+- `GET /api/mail/providers`：内置预设（主机/端口/加密方式/能力）与安全存储能力，不含密钥。
+
+### 同步
+
+- `POST /api/mail/sync` `{account_ids?, full?}` → `{run_ids, started_at}`：后台执行，
+  HTTP 立即返回；`GET /api/mail/sync/status`、`GET /api/mail/sync/runs/{id}` 轮询。
+- 首次同步近 90 天收件箱 + 已发送/草稿/归档；之后增量。**只有 trusted=True 的批次**才做
+  删除对账（墓碑 `remote_deleted_at`），失败/分页缺失/认证失败一律不动本地数据。
+- 默认每 5 分钟自动同步（可配 0/1/5/15 分钟），启动时补齐；读取正文用 BODY.PEEK，不改已读。
+
+### 读取与状态
+
+- `GET /api/mail/messages?view=all|job|starred|unread|sent|drafts&account_id&keyword&has_attachment&cursor&limit`：
+  游标分页（`received_at + id` 倒序），返回每封邮件的账户身份与求职分类。
+- `GET /api/mail/messages/{id}`、`GET /api/mail/threads/{id}`：详情/会话；详情含清洗后的
+  正文、附件元数据、识别依据与求职上下文（岗位/进度/提醒/投递快照/时间线），
+  外部删除的来源邮件标注「原邮件已删除」。
+- `POST /api/mail/messages/{id}/flags` `{is_read?, is_starred?}`：先远端 STORE 成功才落库，
+  失败 502 且本地不变。
+- `POST /api/mail/messages/{id}/job-view` `{action: include|exclude|reset, job_id?, track_id?, create_job?}`：
+  手动加入/移出或纠正关联岗位，手动优先于自动识别。
+- `GET /api/mail/messages/{id}/reply-draft`：返回 `to/cc/subject/body_text/can_reply_all`；
+  **当前账户是唯一收件人且没有抄送时 `can_reply_all=false`**（前端据此隐藏「回复全部」）。
+- `POST /api/mail/messages/{id}/recognition/confirm` `{apply_track?, create_reminder?, reminder?, track_id?, job_id?}`：
+  两个勾选独立；都不勾 = 只记录已确认、业务数据零写入。进度写入沿用现有状态规则
+  （只前进、拒信例外、乱序不回退），并回填 `source_mail_message_id`。
+
+### 写信、附件与草稿
+
+- `POST /api/mail/send`：附件只传**引用**（内部简历 / 外部简历 / 设备文件 id），服务端解析
+  字节；发送前先落本地草稿，失败返回 502 `{detail, code, saved_draft_id, retryable}`，
+  正文/附件不丢；成功后写本地已发送副本并尝试 APPEND 到 Sent。
+- `GET /api/mail/attachment-sources`、`POST /api/mail/attachments/upload`（multipart，
+  单文件 25MB）、`GET /api/mail/attachments/{id}/download|preview`：三类附件统一入口；
+  远端附件按需缓存，文件名与路径做安全化，响应带 nosniff。
+- `POST /api/mail/drafts` / `PUT /api/mail/drafts/{id}` / `GET /api/mail/drafts` / `DELETE`。
+
+### 设置、AI 与投投
+
+- `GET/PUT /api/mail/settings`：同步间隔（0/1/5/15）、首次同步天数、AI 识别开关、
+  `ai_configured`（只回布尔）与 AI 起草默认偏好。
+- `GET/PUT /api/mail/assistant-scope`：投投读取范围 `{enabled, scope: job|current_thread|accounts|all, account_ids, thread_id}`，
+  **默认 `enabled=false`**。
+- `GET /api/mail/ai/status`、`POST /api/mail/ai/draft`、`GET/PUT /api/mail/ai/preferences`、
+  `POST /api/mail/ai/classify`：模型固定 `deepseek-flash`，密钥只读环境变量
+  `DEEPSEEK_API_KEY`；未配置时 200 + `degraded=true` + 可读原因（不是假装成功）。
+  起草返回的 `outbound_preview` 复用现有外发预览（memory_only、敏感信息检查），
+  输出永远是可编辑草稿，不自动发送。
+
+### 备份与恢复语义
+
+普通备份包含邮件元数据/正文/识别与求职关联，**不包含邮箱授权凭据**（整表剥离，
+与「包含 API Key」选项无关）；恢复后邮箱账户保留但状态为 `reauth_required`。
+远端附件缓存属于 RUNTIME_ONLY（可重新下载、不进包）；设备附件走既有 user_file 资产。
+外部删除的邮件从视图消失，但用户已确认的进度/提醒/投递记录保留并标注「原邮件已删除」。
+
 ## 相关文档
 
 - 外部简历能用在哪些页面、有哪些限制：[外部简历](external-resume.md)

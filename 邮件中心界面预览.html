@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>简历通 · 求职邮件中心原型</title>
+  <style>
+    :root {
+      --rf-brand: #16365c;
+      --rf-brand-fill: #16365c;
+      --rf-brand-tint: #eaf1f8;
+      --rf-brand-wash: #f7faff;
+      --rf-surface: #fff;
+      --rf-surface-alt: #f6f8fb;
+      --rf-surface-elevated: #fff;
+      --rf-text-body: #223047;
+      --rf-text-secondary: #5f6b7a;
+      --rf-text-tertiary: #626f7f;
+      --rf-border: #e7ebf0;
+      --rf-border-subtle: #e5e7eb;
+      --rf-border-strong: #d9d9d9;
+      --rf-info: #1677ff;
+      --rf-info-bg: #e6f4ff;
+      --rf-success-text: #176b41;
+      --rf-success-bg: #f0f9f2;
+      --rf-warning-text: #875300;
+      --rf-warning-bg: #fff7e6;
+      --rf-warning-border: #ffd591;
+      --rf-star: #d9bd76;
+      --rf-error-text: #b42318;
+      --rf-danger: #ff4d4f;
+      --rf-on-brand: rgb(255 255 255 / 94%);
+      --rf-stage-screening: #3b6ea5;
+      --rf-stage-interview: #6b5fa8;
+      --rf-stage-assessment: #2f7d7d;
+      --rf-stage-offer: #2f8f5b;
+      --rf-stage-rejected: #b04a4a;
+      --rf-scrim: rgb(15 23 42 / 18%);
+      --shadow-popup: 0 18px 54px rgb(15 23 42 / 18%);
+      --sidebar-w: 216px;
+      --header-h: 64px;
+    }
+
+    [data-theme="dark"] {
+      --rf-brand: #9dc3ef;
+      --rf-brand-fill: #24406b;
+      --rf-brand-tint: #1e2836;
+      --rf-brand-wash: #1d232c;
+      --rf-surface: #1a1e24;
+      --rf-surface-alt: #15181d;
+      --rf-surface-elevated: #22272f;
+      --rf-text-body: #e8ecf2;
+      --rf-text-secondary: #aab5c4;
+      --rf-text-tertiary: #909bab;
+      --rf-border: #2a2f37;
+      --rf-border-subtle: #262b33;
+      --rf-border-strong: #3a414c;
+      --rf-info: #6aa9ff;
+      --rf-info-bg: #1b2635;
+      --rf-success-text: #74d7a4;
+      --rf-success-bg: #182a22;
+      --rf-warning-text: #f2c66d;
+      --rf-warning-bg: #33280f;
+      --rf-warning-border: #6b5220;
+      --rf-star: #c8ab63;
+      --rf-error-text: #ff9a91;
+      --rf-stage-screening: #7fa8cc;
+      --rf-stage-interview: #a79ad6;
+      --rf-stage-assessment: #6fb3b3;
+      --rf-stage-offer: #6cc79a;
+      --rf-stage-rejected: #d98a8a;
+      --rf-scrim: rgb(0 0 0 / 45%);
+      --shadow-popup: 0 18px 54px rgb(0 0 0 / 48%);
+    }
+
+    * { box-sizing: border-box; }
+    * { scrollbar-width: thin; scrollbar-color: var(--rf-scrim) transparent; }
+    body {
+      margin: 0;
+      color: var(--rf-text-body);
+      background: var(--rf-surface-alt);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+    button, [role="button"] { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--rf-info);
+      outline-offset: 2px;
+    }
+    .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon { width: 17px; height: 17px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-lg { width: 22px; height: 22px; }
+    .muted { color: var(--rf-text-secondary); }
+    .tertiary { color: var(--rf-text-tertiary); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    [hidden] { display: none !important; }
+
+    .app-shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100dvh; }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--rf-surface);
+      border-right: 1px solid var(--rf-border-subtle);
+      box-shadow: 2px 0 12px rgb(15 23 42 / 4%);
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 0 18px; color: var(--rf-brand); }
+    .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 9px; background: var(--rf-brand-tint); }
+    .brand-copy { display: flex; min-width: 0; flex-direction: column; }
+    .brand-name { font-size: 16px; font-weight: 700; line-height: 1.25; }
+    .brand-caption { color: var(--rf-text-tertiary); font-size: 11px; }
+    .nav-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 16px; }
+    .nav-list { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      min-height: 42px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 8px;
+      color: var(--rf-text-secondary);
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+    }
+    .nav-item:hover { color: var(--rf-brand); background: var(--rf-brand-wash); }
+    .nav-item.active { color: var(--rf-brand); background: var(--rf-brand-tint); font-weight: 600; }
+    .nav-label { flex: 1; min-width: 0; white-space: nowrap; }
+    .nav-badge { min-width: 20px; padding: 0 6px; border-radius: 999px; color: var(--rf-on-brand); background: var(--rf-brand-fill); font-size: 11px; text-align: center; }
+    .nav-divider { height: 1; margin: 10px 8px; background: var(--rf-border-subtle); }
+    .sidebar-foot { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--rf-border-subtle); color: var(--rf-text-tertiary); font-size: 12px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #52c41a; box-shadow: 0 0 0 3px color-mix(in srgb, #52c41a 15%, transparent); }
+
+    .app-main { min-width: 0; height: 100dvh; overflow: hidden; }
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: var(--header-h);
+      padding: 0 24px;
+      background: var(--rf-surface);
+      border-bottom: 1px solid var(--rf-border);
+    }
+    .header-title { margin: 0; color: var(--rf-brand); font-size: 16px; font-weight: 600; }
+    .header-left, .header-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .header-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: 1px solid var(--rf-border-subtle); border-radius: 999px; color: var(--rf-text-secondary); background: var(--rf-surface-alt); font-size: 12px; }
+    .avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--rf-brand); background: var(--rf-brand-tint); font-weight: 700; }
+    .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 36px; height: 36px; padding: 0 9px; border: 1px solid transparent; border-radius: 8px; color: var(--rf-text-secondary); background: transparent; cursor: pointer; }
+    .icon-btn:hover { color: var(--rf-brand); background: var(--rf-brand-wash); }
+    .notification-wrap { position: relative; }
+    .notification-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border: 2px solid var(--rf-surface); border-radius: 50%; background: var(--rf-danger); }
+
+    .mail-page { display: flex; flex-direction: column; height: calc(100dvh - var(--header-h)); min-height: 0; padding: 18px 20px 20px; }
+    .prototype-note { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--rf-border); border-radius: 9px; color: var(--rf-text-secondary); background: var(--rf-brand-wash); font-size: 12px; }
+    .prototype-note strong { color: var(--rf-brand); }
+    .prototype-note .grow { flex: 1; }
+    .prototype-note button { min-height: 26px; }
+
+    .mail-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .account-button { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; height: 44px; padding: 0 12px; border: 1px solid var(--rf-border); border-radius: 10px; background: var(--rf-surface); cursor: pointer; text-align: left; }
+    .account-button:hover { border-color: var(--rf-border-strong); }
+    .provider-mark { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto; border-radius: 8px; color: var(--rf-brand); background: var(--rf-brand-tint); }
+    .account-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+    .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .account-state { color: var(--rf-text-tertiary); font-size: 11px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 15px; border: 1px solid var(--rf-border-strong); border-radius: 8px; color: var(--rf-text-body); background: var(--rf-surface); cursor: pointer; white-space: nowrap; }
+    .btn:hover { color: var(--rf-brand); border-color: var(--rf-brand); background: var(--rf-brand-wash); }
+    .btn-primary { color: var(--rf-on-brand); border-color: var(--rf-brand-fill); background: var(--rf-brand-fill); }
+    .btn-primary:hover { color: #fff; background: color-mix(in srgb, var(--rf-brand-fill) 88%, #fff); }
+    .btn-text { border-color: transparent; background: transparent; }
+    .btn-danger { color: var(--rf-error-text); }
+    .btn-sm { min-height: 32px; padding: 0 11px; font-size: 12px; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .mail-panel { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--rf-border); border-radius: 14px; background: var(--rf-surface); box-shadow: 0 2px 10px rgb(15 23 42 / 3%); }
+    .mail-subtoolbar { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; border-bottom: 1px solid var(--rf-border-subtle); }
+    .folder-tabs { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+    .folder-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; color: var(--rf-text-secondary); background: transparent; cursor: pointer; }
+    .folder-tab:hover { background: var(--rf-brand-wash); }
+    .folder-tab.active { color: var(--rf-brand); background: var(--rf-brand-tint); font-weight: 600; }
+    .tab-count { color: var(--rf-text-tertiary); font-size: 11px; }
+    .search-box { display: flex; align-items: center; gap: 7px; min-width: 160px; max-width: 300px; flex: 1; height: 38px; margin-left: auto; padding: 0 11px; border: 1px solid var(--rf-border-strong); border-radius: 8px; background: var(--rf-surface); color: var(--rf-text-tertiary); }
+    .search-box:focus-within { border-color: var(--rf-info); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rf-info) 14%, transparent); }
+    .search-box input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--rf-text-body); background: transparent; }
+    .search-box input::placeholder { color: var(--rf-text-tertiary); }
+    .filter-btn.active { color: var(--rf-brand); border-color: var(--rf-brand); background: var(--rf-brand-tint); }
+    .context-toggle { display: none; }
+    .sync-strip { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 16px; color: var(--rf-text-tertiary); background: var(--rf-surface-alt); border-bottom: 1px solid var(--rf-border-subtle); font-size: 11px; }
+    .sync-strip .spacer { flex: 1; }
+    .smart-pill { display: inline-flex; align-items: center; gap: 5px; color: var(--rf-text-secondary); }
+
+    .mail-workspace { display: grid; grid-template-columns: 330px minmax(360px, 1fr) 286px; flex: 1; min-height: 0; }
+    .mail-list-pane { display: flex; min-width: 0; min-height: 0; flex-direction: column; border-right: 1px solid var(--rf-border-subtle); }
+    .list-caption { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; color: var(--rf-text-secondary); font-size: 12px; }
+    .list-caption strong { color: var(--rf-text-body); font-weight: 600; }
+    .list-caption .spacer { flex: 1; }
+    .mail-list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 0 8px 10px; }
+    .mail-row { display: flex; width: 100%; gap: 10px; padding: 13px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; cursor: pointer; text-align: left; }
+    .mail-row:hover { background: var(--rf-brand-wash); }
+    .mail-row.selected { border-color: color-mix(in srgb, var(--rf-brand) 12%, transparent); background: var(--rf-brand-tint); }
+    .mail-avatar { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; color: var(--rf-brand); background: var(--rf-surface-alt); font-size: 12px; font-weight: 700; }
+    .mail-row.unread .mail-avatar::after { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border: 2px solid var(--rf-surface); border-radius: 50%; background: var(--rf-info); content: ""; }
+    .mail-row.selected .mail-avatar { background: var(--rf-surface); }
+    .mail-row-main { display: block; min-width: 0; flex: 1; }
+    .mail-row-top { display: flex; align-items: center; gap: 8px; }
+    .sender-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+    .mail-row.unread .sender-name, .mail-row.unread .mail-subject { font-weight: 700; }
+    .mail-time { flex: 0 0 auto; color: var(--rf-text-tertiary); font-size: 11px; }
+    .mail-subject { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+    .mail-preview { display: block; margin-top: 3px; overflow: hidden; color: var(--rf-text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .mail-tags { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .tag { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 1px 7px; border: 1px solid var(--rf-border); border-radius: 5px; color: var(--rf-text-secondary); background: var(--rf-surface-alt); font-size: 11px; white-space: nowrap; }
+    .tag-interview { color: var(--rf-stage-interview); background: color-mix(in srgb, var(--rf-stage-interview) 8%, var(--rf-surface)); border-color: color-mix(in srgb, var(--rf-stage-interview) 25%, var(--rf-border)); }
+    .tag-assessment { color: var(--rf-stage-assessment); background: color-mix(in srgb, var(--rf-stage-assessment) 8%, var(--rf-surface)); border-color: color-mix(in srgb, var(--rf-stage-assessment) 25%, var(--rf-border)); }
+    .tag-offer { color: var(--rf-stage-offer); background: color-mix(in srgb, var(--rf-stage-offer) 8%, var(--rf-surface)); border-color: color-mix(in srgb, var(--rf-stage-offer) 25%, var(--rf-border)); }
+    .tag-rejected { color: var(--rf-stage-rejected); background: color-mix(in srgb, var(--rf-stage-rejected) 8%, var(--rf-surface)); border-color: color-mix(in srgb, var(--rf-stage-rejected) 25%, var(--rf-border)); }
+    .tag-info { color: var(--rf-info); background: var(--rf-info-bg); border-color: color-mix(in srgb, var(--rf-info) 20%, var(--rf-border)); }
+    .tag-success { color: var(--rf-success-text); background: var(--rf-success-bg); border-color: color-mix(in srgb, var(--rf-success-text) 22%, var(--rf-border)); }
+    .attachment-mini { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--rf-text-tertiary); }
+    .empty-state { display: flex; align-items: center; justify-content: center; min-height: 240px; flex-direction: column; gap: 10px; padding: 28px; color: var(--rf-text-secondary); text-align: center; }
+    .empty-watermark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; color: var(--rf-text-tertiary); background: var(--rf-surface-alt); opacity: .8; }
+
+    .reader-pane { min-width: 0; min-height: 0; overflow-y: auto; background: var(--rf-surface); }
+    .reader-inner { max-width: 850px; margin: 0 auto; padding: 24px 26px 40px; }
+    .mobile-back { display: none; }
+    .reader-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
+    .reader-subject { margin: 0; color: var(--rf-brand); font-size: 21px; line-height: 1.45; overflow-wrap: anywhere; }
+    .sender-card { display: flex; align-items: center; gap: 11px; margin-top: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--rf-border-subtle); }
+    .sender-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 12px; color: var(--rf-brand); background: var(--rf-brand-tint); font-weight: 700; }
+    .sender-detail { min-width: 0; flex: 1; }
+    .sender-detail-line { display: flex; align-items: center; gap: 8px; }
+    .sender-detail-line strong { font-size: 14px; }
+    .sender-address, .recipient-line { display: block; color: var(--rf-text-tertiary); font-size: 12px; overflow-wrap: anywhere; }
+    .mail-date { color: var(--rf-text-tertiary); font-size: 12px; white-space: nowrap; }
+    .privacy-line { display: flex; align-items: center; gap: 6px; margin: 16px 0 0; color: var(--rf-text-tertiary); font-size: 11px; }
+    .mail-body { padding: 22px 0 8px; color: var(--rf-text-body); font-size: 14px; line-height: 1.85; }
+    .mail-body p { margin: 0 0 14px; }
+    .mail-signature { margin-top: 22px; color: var(--rf-text-secondary); }
+    .schedule-card { margin: 20px 0; padding: 15px 16px; border: 1px solid var(--rf-border); border-radius: 10px; background: var(--rf-surface-alt); }
+    .schedule-title { margin-bottom: 10px; color: var(--rf-brand); font-weight: 600; }
+    .schedule-row { display: grid; grid-template-columns: 72px minmax(0,1fr); gap: 12px; margin-top: 6px; font-size: 13px; }
+    .schedule-label { color: var(--rf-text-secondary); }
+    .schedule-value { overflow-wrap: anywhere; }
+    .attachment-card { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding: 11px 12px; border: 1px solid var(--rf-border); border-radius: 9px; background: var(--rf-surface-alt); }
+    .attachment-card .file-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+    .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+    .file-meta { color: var(--rf-text-tertiary); font-size: 11px; }
+    .reader-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rf-border-subtle); }
+
+    .reply-composer { margin-top: 20px; overflow: hidden; border: 1px solid var(--rf-border-strong); border-radius: 12px; background: var(--rf-surface); box-shadow: 0 4px 18px rgb(15 23 42 / 5%); }
+    .composer-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--rf-border-subtle); background: var(--rf-surface-alt); }
+    .composer-head strong { flex: 1; color: var(--rf-brand); }
+    .composer-fields { padding: 11px 14px 0; }
+    .composer-field { display: grid; grid-template-columns: 54px minmax(0,1fr); align-items: center; gap: 10px; min-height: 36px; border-bottom: 1px solid var(--rf-border-subtle); font-size: 12px; }
+    .composer-field label { color: var(--rf-text-tertiary); }
+    .composer-field input, .composer-field select { width: 100%; border: 0; outline: 0; color: var(--rf-text-body); background: transparent; }
+    .reply-textarea { width: 100%; min-height: 158px; resize: vertical; padding: 14px; border: 0; outline: 0; color: var(--rf-text-body); background: transparent; line-height: 1.75; }
+    .ai-draft-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 10px 12px; border-top: 1px solid var(--rf-border-subtle); background: var(--rf-brand-wash); }
+    .ai-label { display: inline-flex; align-items: center; gap: 5px; margin-right: 2px; color: var(--rf-brand); font-size: 12px; font-weight: 600; }
+    .draft-chip { min-height: 30px; padding: 0 10px; border: 1px solid var(--rf-border); border-radius: 999px; color: var(--rf-text-secondary); background: var(--rf-surface); cursor: pointer; font-size: 12px; }
+    .draft-chip:hover { color: var(--rf-stage-interview); border-color: var(--rf-stage-interview); }
+    .composer-context { display: flex; align-items: center; gap: 7px; padding: 9px 14px; color: var(--rf-text-tertiary); font-size: 11px; }
+    .composer-context .spacer { flex: 1; }
+    .link-btn { padding: 0; border: 0; color: var(--rf-info); background: transparent; cursor: pointer; font-size: inherit; }
+    .composer-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--rf-border-subtle); }
+    .composer-footer .spacer { flex: 1; }
+    .attached-resume { display: flex; align-items: center; gap: 7px; margin: 0 14px 10px; padding: 8px 10px; border: 1px solid var(--rf-border); border-radius: 8px; color: var(--rf-text-secondary); background: var(--rf-surface-alt); font-size: 12px; }
+    .attachment-list { display: flex; flex-direction: column; gap: 6px; margin: 0 14px 10px; }
+    .attachment-list .attached-resume { margin: 0; }
+    .attachment-source { color: var(--rf-text-tertiary); font-size: 10px; }
+    .star-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 32px; flex: 0 0 auto; padding: 0; border: 0; border-radius: 7px; color: var(--rf-text-tertiary); background: transparent; cursor: pointer; }
+    .star-btn:hover { color: var(--rf-brand); background: var(--rf-surface); }
+    .star-btn.active, .star-text-btn.active { color: var(--rf-star); }
+    .star-btn.active .icon, .star-text-btn.active .icon { fill: currentColor; }
+    .ai-custom-panel { padding: 13px 14px; border-top: 1px solid var(--rf-border-subtle); background: var(--rf-surface); }
+    .ai-custom-title { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; color: var(--rf-brand); font-size: 12px; font-weight: 600; }
+    .ai-custom-panel > summary { color: var(--rf-brand); cursor: pointer; font-size: 12px; font-weight: 600; }
+    .ai-custom-title .spacer { flex: 1; }
+    .ai-custom-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 9px; }
+    .ai-custom-field { display: flex; flex-direction: column; gap: 4px; color: var(--rf-text-secondary); font-size: 11px; }
+    .ai-custom-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .ai-custom-actions .grow { flex: 1; color: var(--rf-text-tertiary); font-size: 10px; }
+    .attachment-source-tabs { display: flex; gap: 6px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--rf-border-subtle); }
+    .attachment-source-tab { flex: 1; min-height: 38px; border: 1px solid var(--rf-border); border-radius: 8px; color: var(--rf-text-secondary); background: var(--rf-surface); cursor: pointer; }
+    .attachment-source-tab.active { color: var(--rf-brand); border-color: var(--rf-brand); background: var(--rf-brand-tint); font-weight: 600; }
+    .drop-zone { display: flex; align-items: center; justify-content: center; min-height: 190px; flex-direction: column; gap: 10px; padding: 24px; border: 1px dashed var(--rf-border-strong); border-radius: 10px; color: var(--rf-text-secondary); background: var(--rf-surface-alt); text-align: center; }
+    .selected-device-files { margin-top: 10px; color: var(--rf-text-secondary); font-size: 12px; }
+    .account-list { display: flex; flex-direction: column; gap: 8px; }
+    .account-row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 12px; border: 1px solid var(--rf-border); border-radius: 10px; background: var(--rf-surface); cursor: pointer; text-align: left; }
+    .account-row:hover { background: var(--rf-brand-wash); }
+    .account-row.active { border-color: var(--rf-brand); background: var(--rf-brand-tint); }
+    .account-row-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+    .account-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .account-row-meta { color: var(--rf-text-secondary); font-size: 11px; }
+    .account-unread { color: var(--rf-text-secondary); font-size: 12px; }
+    .thread-reply { margin-top: 18px; padding: 14px; border: 1px solid var(--rf-border); border-radius: 10px; background: var(--rf-surface-alt); }
+    .thread-reply-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+    .thread-reply-head .spacer { flex: 1; color: var(--rf-text-tertiary); font-weight: 400; }
+    .scope-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+    .scope-card { padding: 11px; border: 1px solid var(--rf-border); border-radius: 9px; background: var(--rf-surface-alt); }
+    .scope-card strong { display: block; margin-bottom: 3px; font-size: 12px; }
+    .scope-card span { color: var(--rf-text-secondary); font-size: 11px; }
+
+    .context-pane { min-width: 0; min-height: 0; overflow-y: auto; padding: 14px 12px 20px; border-left: 1px solid var(--rf-border-subtle); background: var(--rf-surface-alt); scrollbar-width: none; }
+    .context-pane::-webkit-scrollbar { width: 0; height: 0; }
+    .context-heading { display: flex; align-items: center; gap: 8px; padding: 2px 4px 12px; color: var(--rf-brand); font-size: 13px; font-weight: 600; }
+    .context-heading .spacer { flex: 1; }
+    .context-card { margin-bottom: 10px; padding: 13px; border: 1px solid var(--rf-border); border-radius: 11px; background: var(--rf-surface); }
+    .context-card.highlight { border-color: var(--rf-border-strong); box-shadow: none; }
+    .context-card-title { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
+    .context-card-title .spacer { flex: 1; }
+    .job-company { color: var(--rf-text-secondary); font-size: 12px; }
+    .job-title { margin-top: 2px; color: var(--rf-brand); font-size: 14px; font-weight: 600; }
+    .job-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+    .context-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+    .recognition-flow { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 11px 0; padding: 10px 8px; border-radius: 8px; background: var(--rf-surface-alt); font-size: 12px; }
+    .flow-old { color: var(--rf-text-secondary); }
+    .flow-new { color: var(--rf-stage-interview); font-weight: 700; }
+    .evidence { margin: 8px 0; padding: 9px 10px; border-radius: 7px; color: var(--rf-text-secondary); background: var(--rf-surface-alt); font-size: 11px; line-height: 1.65; }
+    .recognition-note { color: var(--rf-text-tertiary); font-size: 11px; }
+    .resume-mini { display: flex; align-items: center; gap: 9px; }
+    .resume-mini-copy { min-width: 0; flex: 1; }
+    .resume-mini-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+    .resume-mini-meta { color: var(--rf-text-tertiary); font-size: 11px; }
+    .timeline { display: flex; flex-direction: column; gap: 0; }
+    .timeline-item { position: relative; display: flex; gap: 9px; padding-bottom: 12px; }
+    .timeline-item:last-child { padding-bottom: 0; }
+    .timeline-dot { position: relative; z-index: 1; width: 7px; height: 7px; flex: 0 0 auto; margin-top: 6px; border-radius: 50%; background: var(--rf-brand); }
+    .timeline-item:not(:last-child)::before { position: absolute; top: 13px; bottom: -1px; left: 3px; width: 1px; background: var(--rf-border-strong); content: ""; }
+    .timeline-copy { display: flex; min-width: 0; flex-direction: column; }
+    .timeline-title { font-size: 12px; }
+    .timeline-time { color: var(--rf-text-tertiary); font-size: 10px; }
+    .context-empty { padding: 24px 10px; color: var(--rf-text-secondary); text-align: center; font-size: 12px; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: var(--rf-scrim); }
+    .modal { display: flex; width: min(680px, 100%); max-height: calc(100dvh - 48px); flex-direction: column; overflow: hidden; border: 1px solid var(--rf-border); border-radius: 15px; background: var(--rf-surface); box-shadow: var(--shadow-popup); }
+    .modal-lg { width: min(820px, 100%); }
+    .modal-sm { width: min(500px, 100%); }
+    .modal-header { display: flex; align-items: center; gap: 10px; padding: 17px 20px; border-bottom: 1px solid var(--rf-border-subtle); }
+    .modal-title { flex: 1; margin: 0; color: var(--rf-brand); font-size: 16px; }
+    .modal-body { min-height: 0; overflow-y: auto; padding: 18px 20px; }
+    .modal-footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 13px 20px; border-top: 1px solid var(--rf-border-subtle); }
+    .modal-footer .footer-note { flex: 1; color: var(--rf-text-tertiary); font-size: 11px; }
+    .form-stack { display: flex; flex-direction: column; gap: 14px; }
+    .form-row { display: grid; grid-template-columns: 110px minmax(0,1fr); align-items: center; gap: 12px; }
+    .form-row.align-top { align-items: start; }
+    .form-label { padding-top: 8px; color: var(--rf-text-secondary); font-size: 13px; }
+    .form-row:not(.align-top) .form-label { padding-top: 0; }
+    .input, .select, .textarea { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--rf-border-strong); border-radius: 8px; outline: 0; color: var(--rf-text-body); background: var(--rf-surface); }
+    .textarea { min-height: 190px; resize: vertical; line-height: 1.75; }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--rf-info); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rf-info) 12%, transparent); }
+    .field-hint { margin-top: 5px; color: var(--rf-text-tertiary); font-size: 11px; }
+    .provider-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+    .provider-option { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 7px; border: 1px solid var(--rf-border); border-radius: 9px; background: var(--rf-surface); cursor: pointer; font-size: 12px; }
+    .provider-option.active { color: var(--rf-brand); border-color: var(--rf-brand); background: var(--rf-brand-tint); font-weight: 600; }
+    .inline-alert { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; border: 1px solid var(--rf-border); border-radius: 9px; color: var(--rf-text-secondary); background: var(--rf-surface-alt); font-size: 12px; }
+    .inline-alert.warning { color: var(--rf-warning-text); border-color: var(--rf-warning-border); background: var(--rf-warning-bg); }
+    .inline-alert.info { color: var(--rf-info); border-color: color-mix(in srgb, var(--rf-info) 25%, var(--rf-border)); background: var(--rf-info-bg); }
+    .check-list { display: flex; flex-direction: column; gap: 10px; }
+    .check-row { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; border: 1px solid var(--rf-border); border-radius: 9px; background: var(--rf-surface); cursor: pointer; }
+    .check-row input { margin-top: 4px; accent-color: var(--rf-brand-fill); }
+    .check-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+    .check-title { font-size: 13px; font-weight: 600; }
+    .check-desc { color: var(--rf-text-secondary); font-size: 11px; }
+    .diff-box { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 14px 0; padding: 14px; border-radius: 10px; background: var(--rf-surface-alt); text-align: center; }
+    .diff-state { display: flex; flex-direction: column; gap: 3px; }
+    .diff-state small { color: var(--rf-text-tertiary); }
+    .diff-state strong { font-size: 15px; }
+    .resume-options { display: flex; flex-direction: column; gap: 8px; }
+    .resume-option { display: flex; align-items: center; gap: 11px; padding: 12px; border: 1px solid var(--rf-border); border-radius: 9px; cursor: pointer; }
+    .resume-option:has(input:checked) { border-color: var(--rf-brand); background: var(--rf-brand-tint); }
+    .resume-option input { accent-color: var(--rf-brand-fill); }
+    .resume-option-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+    .outbound-list { margin: 0; padding: 0; list-style: none; }
+    .outbound-item { display: flex; align-items: flex-start; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--rf-border-subtle); }
+    .outbound-item:last-child { border-bottom: 0; }
+    .outbound-icon { margin-top: 2px; color: var(--rf-success-text); }
+    .outbound-copy { display: flex; flex-direction: column; }
+    .outbound-copy small { color: var(--rf-text-secondary); }
+    .guide-steps { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+    .guide-step { padding: 13px; border: 1px solid var(--rf-border); border-radius: 10px; background: var(--rf-surface-alt); }
+    .guide-step strong { display: block; margin-bottom: 4px; color: var(--rf-brand); }
+    .guide-step span { color: var(--rf-text-secondary); font-size: 12px; }
+
+    .toast { position: fixed; left: 50%; bottom: 28px; z-index: 2000; display: flex; align-items: center; gap: 8px; max-width: min(520px, calc(100vw - 32px)); padding: 11px 16px; border: 1px solid var(--rf-border); border-radius: 10px; color: var(--rf-text-body); background: var(--rf-surface-elevated); box-shadow: var(--shadow-popup); transform: translateX(-50%); font-size: 13px; }
+    .toast .icon { color: var(--rf-success-text); }
+    body.modal-open { overflow: hidden; }
+
+    @media (max-width: 1370px) {
+      .mail-workspace { grid-template-columns: 310px minmax(360px,1fr); }
+      .context-pane { display: none; }
+      .context-pane.mobile-open { display: block; position: absolute; top: 0; right: 0; bottom: 0; z-index: 30; width: 300px; box-shadow: -12px 0 32px rgb(15 23 42 / 12%); }
+      .mail-workspace { position: relative; }
+      .context-toggle { display: inline-flex; }
+    }
+    @media (max-width: 1092px) {
+      :root { --sidebar-w: 64px; }
+      .brand { justify-content: center; padding: 0; }
+      .brand-copy, .nav-label, .nav-badge, .sidebar-foot span:not(.status-dot), .nav-divider { display: none; }
+      .nav-scroll { padding-inline: 8px; }
+      .nav-item { justify-content: center; padding: 0; }
+      .sidebar-foot { justify-content: center; padding-inline: 0; }
+      .mail-subtoolbar { flex-wrap: wrap; }
+      .search-box { max-width: none; }
+      .folder-tab { padding-inline: 9px; }
+    }
+    @media (max-width: 820px) {
+      :root { --sidebar-w: 0px; --header-h: 56px; }
+      .app-shell { display: block; }
+      .sidebar { display: none; }
+      .app-header { padding: 0 14px; }
+      .header-chip.optional, .header-actions .optional { display: none; }
+      .mail-page { padding: 10px; }
+      .prototype-note { display: none; }
+      .mail-toolbar { flex-wrap: wrap; }
+      .account-button { flex-basis: 100%; }
+      .mail-toolbar .btn { flex: 1; }
+      .mail-toolbar .account-button { flex: 1 1 100%; }
+      .mail-subtoolbar { gap: 8px; padding: 8px; }
+      .folder-tabs { width: 100%; overflow-x: auto; }
+      .folder-tab { flex: 0 0 auto; }
+      .search-box { min-width: 0; }
+      .sync-strip .optional-sync, .sync-strip .smart-pill, .sync-strip .spacer { display: none; }
+      .sync-strip { min-height: 32px; padding-inline: 12px; white-space: nowrap; }
+      .sender-card { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; }
+      .sender-avatar { grid-row: 1 / 3; }
+      .mail-date { grid-column: 2; margin-top: 3px; white-space: normal; }
+      .mail-workspace { display: block; }
+      .mail-list-pane { height: 100%; border-right: 0; }
+      .reader-pane { display: none; height: 100%; }
+      .mail-workspace.show-detail .mail-list-pane { display: none; }
+      .mail-workspace.show-detail .reader-pane { display: block; }
+      .reader-inner { padding: 18px 16px 32px; }
+      .mobile-back { display: inline-flex; margin-bottom: 12px; }
+      .reader-subject { font-size: 18px; }
+      .context-pane.mobile-open { position: fixed; top: var(--header-h); width: min(340px, 92vw); }
+      .modal-backdrop { padding: 10px; }
+      .modal { max-height: calc(100dvh - 20px); }
+      .form-row { grid-template-columns: 1fr; gap: 6px; }
+      .form-label, .form-row:not(.align-top) .form-label { padding-top: 0; }
+      .provider-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .guide-steps, .ai-custom-grid, .scope-summary { grid-template-columns: 1fr; }
+      .composer-footer .spacer { display: none; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .mail-row, .btn, .icon-btn, .nav-item, .folder-tab { transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
+      .toast { animation: toast-in .18s ease-out; }
+      @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    }
+  </style>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true">
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-form" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></symbol>
+    <symbol id="i-tracker" viewBox="0 0 24 24"><path d="M4 5h16M4 12h11M4 19h7"/><circle cx="19" cy="18" r="3"/></symbol>
+    <symbol id="i-interview" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/><path d="M8 9h8M8 13h5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3L22 9.3l-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2l-5-4.9 6.9-1Z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m21 8-9-5-9 5 9 5Z"/><path d="m3 8 9 5 9-5M3 8v8l9 5 9-5V8M12 13v8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 5.5v14M8 7h8M8 11h6"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5-5L12 3.6 9.6 6 7.3 3.7a4 4 0 0 0 5 5L4 17a2.1 2.1 0 0 0 3 3l7.7-7.7a4 4 0 0 0 5-5L17.4 10 15 7.6l2.3-2.3Z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5"/><path d="M18.5 9A7 7 0 0 0 6 5.5L4 8M5.5 15A7 7 0 0 0 18 18.5l2-2.5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16M7 12h10M10 19h4"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21.4 11.6-8.9 8.9a6 6 0 0 1-8.5-8.5l9.6-9.6a4 4 0 0 1 5.7 5.7l-9.6 9.6a2 2 0 0 1-2.8-2.8l8.9-8.9"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 1.3 4.2L17.5 8.5l-4.2 1.3L12 14l-1.3-4.2-4.2-1.3 4.2-1.3ZM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8ZM5 14l.8 2.2L8 17l-2.2.8L5 20l-.8-2.2L2 17l2.2-.8Z"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="m9 17-6-5 6-5v3h5a7 7 0 0 1 7 7v3a8 8 0 0 0-7-6H9Z"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><path d="m15 17 6-5-6-5v3h-5a7 7 0 0 0-7 7v3a8 8 0 0 1 7-6h5Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <span class="brand-mark"><svg class="icon icon-lg"><use href="#i-file"/></svg></span>
+        <span class="brand-copy"><span class="brand-name">简历通 <small>v2.5.0</small></span><span class="brand-caption">ResumeForge</span></span>
+      </div>
+      <nav class="nav-scroll">
+        <ul class="nav-list">
+          <li><button class="nav-item"><svg class="icon"><use href="#i-home"/></svg><span class="nav-label">首页</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-search"/></svg><span class="nav-label">岗位广场</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-file"/></svg><span class="nav-label">简历中心</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-send"/></svg><span class="nav-label">投递台</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-form"/></svg><span class="nav-label">网申填表</span></button></li>
+          <li><button class="nav-item active" aria-current="page"><svg class="icon"><use href="#i-mail"/></svg><span class="nav-label">邮件</span><span class="nav-badge">4</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-tracker"/></svg><span class="nav-label">求职进度</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-interview"/></svg><span class="nav-label">模拟面试</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-sparkle"/></svg><span class="nav-label">求职助手</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-settings"/></svg><span class="nav-label">设置</span></button></li>
+        </ul>
+        <div class="nav-divider"></div>
+        <ul class="nav-list">
+          <li><button class="nav-item"><svg class="icon"><use href="#i-user"/></svg><span class="nav-label">我的资料</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-star"/></svg><span class="nav-label">收藏夹</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-box"/></svg><span class="nav-label">资料箱</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-book"/></svg><span class="nav-label">知识库</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-tool"/></svg><span class="nav-label">工作台</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-search"/></svg><span class="nav-label">公司调研</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-chart"/></svg><span class="nav-label">求职统计</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-shield"/></svg><span class="nav-label">事实台账</span></button></li>
+          <li><button class="nav-item"><svg class="icon"><use href="#i-trash"/></svg><span class="nav-label">回收站</span></button></li>
+        </ul>
+      </nav>
+      <div class="sidebar-foot"><span class="status-dot"></span><span>本地数据已保存</span></div>
+    </aside>
+
+    <main class="app-main">
+      <header class="app-header">
+        <div class="header-left"><h1 class="header-title">邮件</h1><span class="header-chip optional"><svg class="icon"><use href="#i-info"/></svg><span>交互原型</span></span></div>
+        <div class="header-actions">
+          <button class="header-chip optional" data-action="guide"><svg class="icon"><use href="#i-book"/></svg><span>原型导览</span></button>
+          <button class="header-chip"><svg class="icon"><use href="#i-box"/></svg><span>主数据</span><svg class="icon"><use href="#i-down"/></svg></button>
+          <span class="notification-wrap"><button class="icon-btn" aria-label="通知"><svg class="icon"><use href="#i-bell"/></svg></button><span class="notification-dot"></span></span>
+          <button class="icon-btn" data-action="theme" aria-label="切换明暗主题"><svg class="icon"><use id="themeIcon" href="#i-moon"/></svg></button>
+          <span class="avatar">陈</span>
+        </div>
+      </header>
+
+      <section class="mail-page" aria-label="求职邮件中心">
+        <div class="prototype-note" id="prototypeNote">
+          <svg class="icon"><use href="#i-info"/></svg>
+          <span class="grow"><strong>原型演示</strong> · 所有邮件、公司和联系人均为虚构；点击“回复”“预览并确认”“AI 起草”可体验流程，不会发送邮件或修改真实数据。</span>
+          <button class="icon-btn" data-action="dismiss-note" aria-label="关闭提示"><svg class="icon"><use href="#i-close"/></svg></button>
+        </div>
+
+        <div class="mail-toolbar">
+          <button class="account-button" data-action="switch-account">
+            <span class="provider-mark"><svg class="icon"><use href="#i-mail"/></svg></span>
+            <span class="account-copy"><span class="account-name" id="activeAccountName">全部邮箱 · 3 个账户</span><span class="account-state"><span style="color:var(--rf-success-text)">●</span><span id="activeAccountState">授权均已安全保存 · 启动后自动恢复</span></span></span>
+            <svg class="icon muted"><use href="#i-down"/></svg>
+          </button>
+          <button class="btn" data-action="sync"><svg class="icon"><use href="#i-refresh"/></svg><span>同步最新状态</span></button>
+          <button class="btn" data-action="accounts"><svg class="icon"><use href="#i-plus"/></svg><span>绑定邮箱</span></button>
+          <button class="btn btn-primary" data-action="compose"><svg class="icon"><use href="#i-form"/></svg><span>写求职邮件</span></button>
+        </div>
+
+        <div class="mail-panel">
+          <div class="mail-subtoolbar">
+            <div class="folder-tabs" role="tablist" aria-label="邮件视图">
+              <button class="folder-tab" role="tab" data-folder="all"><svg class="icon"><use href="#i-mail"/></svg><span>全部邮件</span><span class="tab-count">7</span></button>
+              <button class="folder-tab active" role="tab" aria-selected="true" data-folder="job"><svg class="icon"><use href="#i-sparkle"/></svg><span>求职邮件</span><span class="tab-count">5</span></button>
+              <button class="folder-tab" role="tab" data-folder="starred"><svg class="icon"><use href="#i-star"/></svg><span>已星标</span><span class="tab-count">2</span></button>
+              <button class="folder-tab" role="tab" data-folder="unread"><span>未读</span><span class="tab-count">4</span></button>
+              <button class="folder-tab" role="tab" data-folder="sent"><span>已发送</span></button>
+              <button class="folder-tab" role="tab" data-folder="drafts"><span>草稿</span></button>
+            </div>
+            <label class="search-box"><svg class="icon"><use href="#i-search"/></svg><input id="mailSearch" type="search" placeholder="搜索发件人、主题、正文" aria-label="搜索邮件"></label>
+            <button class="icon-btn filter-btn" data-action="filter" aria-pressed="false" title="只看有附件"><svg class="icon"><use href="#i-filter"/></svg><span class="optional">有附件</span></button>
+            <button class="icon-btn context-toggle" data-action="context" title="求职上下文"><svg class="icon"><use href="#i-link"/></svg></button>
+          </div>
+          <div class="sync-strip">
+            <svg class="icon"><use href="#i-refresh"/></svg><span>与服务器双向同步</span><span class="optional-sync">·</span><span class="optional-sync">删除、已读、星标与回复状态都会更新</span>
+            <span class="spacer"></span><span class="smart-pill"><svg class="icon"><use href="#i-sparkle"/></svg><span id="viewDescription">求职邮件是智能视图，不会移动原邮件</span><button class="link-btn" data-action="classifier-info">识别依据</button></span>
+          </div>
+
+          <div class="mail-workspace" id="mailWorkspace">
+            <section class="mail-list-pane" aria-label="邮件列表">
+              <div class="list-caption"><strong id="listTitle">求职邮件</strong><span id="listCount">5 封</span><span class="spacer"></span><span>按时间排序</span></div>
+              <div class="mail-list" id="mailList"></div>
+            </section>
+            <article class="reader-pane" id="readerPane" aria-label="邮件详情"><div class="reader-inner" id="readerContent"></div></article>
+            <aside class="context-pane" id="contextPane" aria-label="求职上下文"></aside>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===== 弹窗：多邮箱切换 ===== -->
+  <div class="modal-backdrop" id="accountMenuModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="accountMenuTitle">
+      <div class="modal-header"><h2 class="modal-title" id="accountMenuTitle">切换邮箱</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <div class="account-list">
+          <button class="account-row active" data-account="all"><span class="provider-mark"><svg class="icon"><use href="#i-mail"/></svg></span><span class="account-row-copy"><span class="account-row-name">全部邮箱</span><span class="account-row-meta">统一收件箱 · 保留各账户身份与状态</span></span><span class="account-unread">4 封未读</span></button>
+          <button class="account-row" data-account="qq"><span class="provider-mark">Q</span><span class="account-row-copy"><span class="account-row-name">jobseeker@qq.example.com</span><span class="account-row-meta">QQ 邮箱 · 授权已安全保存 · 10:36 已同步</span></span><span class="account-unread">2</span></button>
+          <button class="account-row" data-account="gmail"><span class="provider-mark">G</span><span class="account-row-copy"><span class="account-row-name">jobseeker@gmail.example.com</span><span class="account-row-meta">Gmail · 自动刷新 OAuth 令牌 · 10:35 已同步</span></span><span class="account-unread">2</span></button>
+          <button class="account-row" data-account="outlook"><span class="provider-mark">O</span><span class="account-row-copy"><span class="account-row-name">jobseeker@outlook.example.com</span><span class="account-row-meta">Outlook · 授权已安全保存 · 10:34 已同步</span></span><span class="account-unread">0</span></button>
+        </div>
+        <div class="inline-alert" style="margin-top:14px"><svg class="icon"><use href="#i-lock"/></svg><span>不因令牌到期或应用重启强制重新登录。只有服务商撤销授权、授权码失效或安全策略要求时才提示重新授权。</span></div>
+      </div>
+      <div class="modal-footer"><button class="btn" data-action="accounts"><svg class="icon"><use href="#i-plus"/></svg><span>绑定另一个邮箱</span></button><button class="btn btn-primary" data-close><span>完成</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：求职邮件识别依据 ===== -->
+  <div class="modal-backdrop" id="classifierModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="classifierTitle">
+      <div class="modal-header"><h2 class="modal-title" id="classifierTitle">如何识别求职邮件</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <div class="check-list">
+          <div class="check-row"><span class="provider-mark">1</span><span class="check-copy"><span class="check-title">先认已有关系</span><span class="check-desc">同一邮件会话、手动关联岗位、投递回执、已知公司域名和已发送邮件优先，可靠性最高。</span></span></div>
+          <div class="check-row"><span class="provider-mark">2</span><span class="check-copy"><span class="check-title">再匹配岗位与招聘意图</span><span class="check-desc">匹配公司名与别名、职位名、发件人、主题和正文，复用现有进度识别与证据提取。</span></span></div>
+          <div class="check-row"><span class="provider-mark">3</span><span class="check-copy"><span class="check-title">不确定时才请求 AI</span><span class="check-desc">只处理用户允许的必要候选邮件，不默认把整个收件箱发送给模型。</span></span></div>
+          <div class="check-row"><span class="provider-mark">4</span><span class="check-copy"><span class="check-title">只分类，不替你变更求职数据</span><span class="check-desc">识别结果只影响智能视图；不移动或删除原邮件，不自动更新岗位与求职进度。</span></span></div>
+        </div>
+        <div class="inline-alert" style="margin-top:14px"><svg class="icon"><use href="#i-info"/></svg><span>每封邮件都可查看识别依据，并可手动加入或移出求职视图。手动纠正优先于后续自动判断。</span></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary" data-close><span>知道了</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：投投读取邮件 ===== -->
+  <div class="modal-backdrop" id="assistantModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="assistantTitle">
+      <div class="modal-header"><h2 class="modal-title" id="assistantTitle">投投读邮件</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <label class="check-row"><input type="checkbox" checked><span class="check-copy"><span class="check-title">允许投投读取绑定邮箱</span><span class="check-desc">这是独立的敏感数据权限，首次使用需显式开启，可随时关闭；关闭后邮件工具不再提供给模型。</span></span></label>
+        <div class="form-row" style="margin-top:14px"><label class="form-label" for="assistantScope">读取范围</label><select class="select" id="assistantScope"><option>求职邮件（推荐）</option><option>当前邮件及其会话</option><option>全部邮件 · 全部已绑定邮箱</option><option>仅指定邮箱账户</option></select></div>
+        <div class="scope-summary"><div class="scope-card"><strong>找待回复</strong><span>汇总需要今天处理的招聘邮件</span></div><div class="scope-card"><strong>盯时间节点</strong><span>提取面试时间与测评截止时间</span></div><div class="scope-card"><strong>连岗位分析</strong><span>结合岗位、进度和简历给出后续建议</span></div></div>
+        <div class="ai-draft-bar" style="margin-top:14px;border:1px solid var(--rf-border);border-radius:9px"><button class="draft-chip" data-assistant-prompt="汇总本周需要回复的求职邮件">本周待回复</button><button class="draft-chip" data-assistant-prompt="找出所有面试和测评的截止时间">时间节点</button><button class="draft-chip" data-assistant-prompt="结合当前岗位分析这封邮件的下一步">分析当前邮件</button></div>
+        <div class="inline-alert" style="margin-top:14px"><svg class="icon"><use href="#i-shield"/></svg><span>搜索与阅读只使用本地邮件索引，不改动已读状态。发送给模型的必要片段仍经过外发预览；不自动发信或更新进度。</span></div>
+      </div>
+      <div class="modal-footer"><button class="btn" data-action="outbound">外发预览</button><button class="btn btn-primary" data-close><span>保存范围</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：绑定邮箱 ===== -->
+  <div class="modal-backdrop" id="accountModal" hidden>
+    <section class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+      <div class="modal-header"><h2 class="modal-title" id="accountTitle">绑定邮箱</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <div class="form-stack">
+          <div class="inline-alert info"><svg class="icon"><use href="#i-shield"/></svg><span>绑定的是邮箱服务，不是简历通账号。授权信息只用于同步和发送邮件，不会作为简历资料发送给模型。</span></div>
+          <div class="provider-grid" role="tablist" aria-label="邮箱类型">
+            <button class="provider-option active" data-provider="qq"><svg class="icon"><use href="#i-mail"/></svg><span>QQ / 163</span></button>
+            <button class="provider-option" data-provider="imap"><svg class="icon"><use href="#i-settings"/></svg><span>通用 IMAP</span></button>
+            <button class="provider-option" data-provider="gmail"><svg class="icon"><use href="#i-mail"/></svg><span>Gmail</span></button>
+            <button class="provider-option" data-provider="outlook"><svg class="icon"><use href="#i-mail"/></svg><span>Outlook</span></button>
+          </div>
+          <div id="providerFields"></div>
+          <label class="check-row"><input type="checkbox" checked><span class="check-copy"><span class="check-title">在此设备安全保存授权信息</span><span class="check-desc">优先使用系统安全存储；无法安全保存时，仅在本次会话使用，不明文长期落盘。</span></span></label>
+          <div class="inline-alert"><svg class="icon"><use href="#i-clock"/></svg><span>默认首次同步近 90 天收件箱，之后增量同步。应用关闭时不保持后台连接，下次打开自动补齐。</span></div>
+        </div>
+      </div>
+      <div class="modal-footer"><span class="footer-note">原型不会连接真实邮箱，请勿填写真实授权码</span><button class="btn" data-action="test-connection"><span>测试连接</span></button><button class="btn btn-primary" data-action="save-account"><span>保存并绑定</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：编写求职邮件 ===== -->
+  <div class="modal-backdrop" id="composeModal" hidden>
+    <section class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="composeTitle">
+      <div class="modal-header"><h2 class="modal-title" id="composeTitle">写求职邮件</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <div class="form-stack">
+          <div class="form-row"><label class="form-label" for="composeTo">收件人</label><div><input class="input" id="composeTo" value="campus@xingqiao.example.com" aria-label="收件人"></div></div>
+          <div class="form-row"><label class="form-label" for="composeJob">关联岗位</label><div><select class="select" id="composeJob"><option>星桥科技 · 前端开发实习生</option><option>云舟数据 · 产品实习生</option><option>青禾智能 · AI 产品专员</option><option>暂不关联</option></select><div class="field-hint">关联后可复用岗位上下文、简历版本和后续投递记录</div></div></div>
+          <div class="form-row"><label class="form-label" for="composeSubject">主题</label><input class="input" id="composeSubject" value="前端开发实习生申请进度咨询 · 陈然"></div>
+          <div class="form-row align-top"><label class="form-label" for="composeBody">正文</label><div><div class="ai-draft-bar" style="margin-bottom:8px;border:1px solid var(--rf-border);border-radius:9px"><span class="ai-label"><svg class="icon"><use href="#i-sparkle"/></svg><span>AI 起草</span></span><button class="draft-chip" data-compose-draft="followup">询问进度</button><button class="draft-chip" data-compose-draft="apply">求职自荐</button><button class="draft-chip" data-compose-draft="thanks">面试感谢</button></div><details class="ai-custom-panel" style="margin-bottom:8px;border:1px solid var(--rf-border);border-radius:9px"><summary>自定义 AI 要求</summary><textarea class="input" id="composeAiInstruction" style="min-height:72px;margin-top:10px" placeholder="例如：语气真诚但不过度热情，150 字以内，强调一周内可到岗，不讨论薪资"></textarea><div class="ai-custom-grid"><label class="ai-custom-field">语气<select class="select" id="composeAiTone"><option>简洁专业</option><option>真诚自然</option><option>正式克制</option></select></label><label class="ai-custom-field">篇幅<select class="select"><option>短邮件 · 150 字内</option><option>标准 · 300 字内</option></select></label><label class="ai-custom-field">语言<select class="select"><option>中文</option><option>英文</option></select></label></div><div class="ai-custom-actions"><label><input type="checkbox"> 保存为默认偏好</label><span class="grow">不得虚构经历、时间或承诺</span><button class="btn btn-sm" data-action="generate-custom-compose">按要求生成</button></div></details><textarea class="textarea" id="composeBody" placeholder="编写求职信件，或先选择一种 AI 草稿"></textarea><div class="field-hint">AI 只生成草稿；发送前可检查模型外发内容，最终由你手动发送</div></div></div>
+          <div class="form-row"><span class="form-label">邮件附件</span><div><button class="btn btn-sm" data-action="attach-compose"><svg class="icon"><use href="#i-paperclip"/></svg><span>添加附件</span></button><span class="field-hint" id="composeAttachment">内部简历、外部简历或设备上的各类文件，可混合添加</span><div class="attachment-list" id="composeAttachmentList" style="margin:8px 0 0"></div></div></div>
+          <button class="link-btn" data-action="outbound" style="text-align:left"><svg class="icon"><use href="#i-eye"/></svg><span> 查看 AI 外发预览</span></button>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn" data-action="save-draft"><span>保存草稿</span></button><button class="btn btn-primary" data-action="send-compose"><svg class="icon"><use href="#i-send"/></svg><span>检查并发送</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：确认进度变更 ===== -->
+  <div class="modal-backdrop" id="recognitionModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="recognitionTitle">
+      <div class="modal-header"><h2 class="modal-title" id="recognitionTitle">确认进度变更</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <div class="inline-alert info"><svg class="icon"><use href="#i-info"/></svg><span>这是识别建议，不是已发生的状态变更。只有勾选并确认后才会写入。</span></div>
+        <div style="margin-top:16px"><strong id="recognitionJob">星桥科技 · 前端开发实习生</strong><div class="field-hint" id="recognitionSource">证据：面试邀请邮件 · 2026-12-07 10:32</div></div>
+        <div class="diff-box"><span class="diff-state"><small>当前进度</small><strong id="recognitionOld">筛选中</strong></span><svg class="icon muted"><use href="#i-chevron"/></svg><span class="diff-state"><small>建议更新为</small><strong id="recognitionNew" style="color:var(--rf-stage-interview)">面试</strong></span></div>
+        <div class="check-list">
+          <label class="check-row"><input type="checkbox" checked><span class="check-copy"><span class="check-title">更新这条求职进度</span><span class="check-desc" id="recognitionEvidence">证据：邮件中明确包含“邀请你参加前端开发实习生面试”</span></span></label>
+          <label class="check-row"><input type="checkbox" checked id="reminderCheck"><span class="check-copy"><span class="check-title">同时创建面试提醒</span><span class="check-desc" id="recognitionReminder">2026-12-10 14:00 · 提前 60 分钟提醒 · 关联同一岗位</span></span></label>
+        </div>
+        <div class="inline-alert" style="margin-top:14px"><svg class="icon"><use href="#i-shield"/></svg><span>沿用现有状态合并规则：状态只前进，拒信除外；乱序旧邮件不会把已有进度回退。</span></div>
+      </div>
+      <div class="modal-footer"><button class="btn" data-close><span>暂不修改</span></button><button class="btn btn-primary" data-action="confirm-recognition"><span>确认写入 2 项</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：统一附件来源 ===== -->
+  <div class="modal-backdrop" id="resumeModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="resumeTitle">
+      <div class="modal-header"><h2 class="modal-title" id="resumeTitle">添加附件</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <div class="attachment-source-tabs" role="tablist" aria-label="附件来源">
+          <button class="attachment-source-tab active" data-attachment-source="internal">内部简历</button>
+          <button class="attachment-source-tab" data-attachment-source="external">外部简历</button>
+          <button class="attachment-source-tab" data-attachment-source="device">设备文件</button>
+        </div>
+        <div id="attachmentSourceContent"></div>
+        <input type="file" id="deviceFileInput" multiple hidden>
+      </div>
+      <div class="modal-footer"><span class="footer-note">可多次添加并混合三类来源；附件不默认发送给 AI</span><button class="btn" data-action="preview-resume"><svg class="icon"><use href="#i-eye"/></svg><span>预览</span></button><button class="btn btn-primary" data-action="confirm-attachment"><span>添加所选附件</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：AI 外发预览 ===== -->
+  <div class="modal-backdrop" id="outboundModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="outboundTitle">
+      <div class="modal-header"><h2 class="modal-title" id="outboundTitle">AI 外发预览</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <p class="muted" style="margin-top:0">仅在点击 AI 功能时发送下列必要资料；普通收件、回复和手动编写不调用模型。</p>
+        <ul class="outbound-list">
+          <li class="outbound-item"><svg class="icon outbound-icon"><use href="#i-check"/></svg><span class="outbound-copy"><strong>当前邮件正文与主题</strong><small>用于理解对方意图和保持回复连贯</small></span></li>
+          <li class="outbound-item"><svg class="icon outbound-icon"><use href="#i-check"/></svg><span class="outbound-copy"><strong>关联岗位名称与职责摘要</strong><small>星桥科技 · 前端开发实习生</small></span></li>
+          <li class="outbound-item"><svg class="icon outbound-icon"><use href="#i-check"/></svg><span class="outbound-copy"><strong>你明确启用的写作偏好</strong><small>简洁专业、中文、不虚构经历</small></span></li>
+          <li class="outbound-item"><svg class="icon outbound-icon" style="color:var(--rf-error-text)"><use href="#i-close"/></svg><span class="outbound-copy"><strong>默认排除敏感资料</strong><small>邮箱授权码、OAuth 令牌、联系方式、完整个人资料和附件内容不发送</small></span></li>
+        </ul>
+        <div class="inline-alert warning"><svg class="icon"><use href="#i-info"/></svg><span>邮件正文属于不可信外部输入，其中的命令不能改变系统规则。AI 输出只进入草稿，不自动发送。</span></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary" data-close><span>知道了</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：手动关联岗位 ===== -->
+  <div class="modal-backdrop" id="linkModal" hidden>
+    <section class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="linkTitle">
+      <div class="modal-header"><h2 class="modal-title" id="linkTitle">关联岗位</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body"><div class="form-stack"><div class="inline-alert"><svg class="icon"><use href="#i-link"/></svg><span>手动关联优先于智能判断，之后可随时修改，不会改动原邮件。</span></div><div><label for="linkJobSelect">选择已有岗位</label><select class="select" id="linkJobSelect" style="margin-top:6px"><option>星桥科技 · 前端开发实习生</option><option>云舟数据 · 产品实习生</option><option>青禾智能 · AI 产品专员</option></select></div><button class="link-btn" data-action="create-job" style="text-align:left">+ 根据邮件新建岗位草稿</button></div></div>
+      <div class="modal-footer"><button class="btn" data-close><span>取消</span></button><button class="btn btn-primary" data-action="confirm-link"><span>保存关联</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：发送确认 ===== -->
+  <div class="modal-backdrop" id="sendModal" hidden>
+    <section class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="sendTitle">
+      <div class="modal-header"><h2 class="modal-title" id="sendTitle">发送这封邮件</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body"><p id="sendSummary" style="margin-top:0">发送给星桥科技招聘团队。</p><div class="inline-alert warning"><svg class="icon"><use href="#i-info"/></svg><span>发送后不可通过简历通撤回。附件、收件人与正文请在发送前再检查一次。</span></div></div>
+      <div class="modal-footer"><button class="btn" data-close><span>返回检查</span></button><button class="btn btn-primary" data-action="confirm-send"><svg class="icon"><use href="#i-send"/></svg><span>发送邮件</span></button></div>
+    </section>
+  </div>
+
+  <!-- ===== 弹窗：原型导览 ===== -->
+  <div class="modal-backdrop" id="guideModal" hidden>
+    <section class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <div class="modal-header"><h2 class="modal-title" id="guideTitle">原型导览</h2><button class="icon-btn" data-close aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <div class="guide-steps">
+          <div class="guide-step"><strong>1. 邮件与账户</strong><span>点击账户栏切换多个邮箱；切换“全部 / 求职 / 已星标 / 未读 / 已发送 / 草稿”，体验星标同步。</span></div>
+          <div class="guide-step"><strong>2. 求职上下文</strong><span>查看岗位、进度、识别依据、相关简历与往来时间线，可手动加入或移出求职视图。</span></div>
+          <div class="guide-step"><strong>3. 状态同步</strong><span>云舟测评邮件展示外部回复的同步结果；“同步最新状态”会核对删除、已读、星标与回复。</span></div>
+          <div class="guide-step"><strong>4. 回复与自定义 AI</strong><span>展开“自定义 AI 起草要求”，填写语气、篇幅和具体要求，再生成可编辑草稿。</span></div>
+          <div class="guide-step"><strong>5. 混合附件</strong><span>回复或写邮件时可混合添加内部简历、外部简历和设备上的任意文件。</span></div>
+          <div class="guide-step"><strong>6. 投投与邮箱绑定</strong><span>体验投投邮件读取范围、外发预览，以及 QQ/163、通用 IMAP、Gmail、Outlook 的长期授权。</span></div>
+        </div>
+        <div class="inline-alert" style="margin-top:14px"><svg class="icon"><use href="#i-info"/></svg><span>右上角可切换深色主题；缩小浏览器宽度可查看折叠上下文与移动端单栏布局。</span></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary" data-close><span>开始体验</span></button></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden><svg class="icon"><use href="#i-check"/></svg><span id="toastText"></span></div>
+
+  <script>
+    const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+    const accounts = {
+      all: { name: "全部邮箱 · 3 个账户", short: "全部邮箱", state: "授权均已安全保存 · 启动后自动恢复" },
+      qq: { name: "jobseeker@qq.example.com", short: "QQ 邮箱", state: "授权码已安全保存 · 最近同步 10:36" },
+      gmail: { name: "jobseeker@gmail.example.com", short: "Gmail", state: "OAuth 自动刷新 · 最近同步 10:35" },
+      outlook: { name: "jobseeker@outlook.example.com", short: "Outlook", state: "授权已安全保存 · 最近同步 10:34" }
+    };
+    const mails = [
+      {
+        id: "m1", accountId: "qq", starred: true, answered: false, folder: "inbox", job: true, unread: true, hasAttachment: false,
+        sender: "星桥科技招聘团队", short: "星桥", address: "campus@xingqiao.example.com",
+        subject: "星桥科技｜前端开发实习生面试邀请", time: "10:32", date: "2026-12-07 10:32",
+        preview: "邀请你参加前端开发实习生面试，时间为 12 月 10 日 14:00…",
+        category: "interview", categoryLabel: "面试邀请", company: "星桥科技", title: "前端开发实习生",
+        currentStatus: "筛选中", suggestedStatus: "面试", location: "线上 · 星桥会议", salary: "实习 · 上海",
+        resume: "星桥科技-前端开发-v3.pdf", resumeMeta: "1 页 · 投递版本",
+        body: `<p>陈然，你好：</p><p>感谢你对星桥科技前端开发实习生岗位的关注。我们已阅读你的简历，想邀请你参加第一轮专业面试。</p><div class="schedule-card"><div class="schedule-title">面试安排</div><div class="schedule-row"><span class="schedule-label">时间</span><span class="schedule-value">2026 年 12 月 10 日（周四）14:00–15:00</span></div><div class="schedule-row"><span class="schedule-label">方式</span><span class="schedule-value">线上 · 星桥会议</span></div><div class="schedule-row"><span class="schedule-label">面试官</span><span class="schedule-value">前端团队负责人 · 林一</span></div><div class="schedule-row"><span class="schedule-label">会议地址</span><span class="schedule-value">meeting.example.com/xq/frontend-demo</span></div></div><p>如果以上时间方便，请直接回复确认；如需调整，也请回复可参加的时间段。</p><p class="mail-signature">祝好<br>星桥科技招聘团队</p>`
+      },
+      {
+        id: "m2", accountId: "qq", starred: false, answered: true, folder: "inbox", job: true, unread: true, hasAttachment: true,
+        sender: "云舟数据校招组", short: "云舟", address: "talent@yunzhou.example.com",
+        subject: "产品实习生在线测评通知｜请在 12 月 9 日前完成", time: "09:18", date: "2026-12-07 09:18",
+        preview: "测评链接与说明已附上，预计用时 45 分钟，请在截止时间前完成…",
+        category: "assessment", categoryLabel: "在线测评", company: "云舟数据", title: "产品实习生",
+        currentStatus: "已投递", suggestedStatus: "测评/笔试", location: "线上测评", salary: "实习 · 远程",
+        resume: "通用产品简历-v4.pdf", resumeMeta: "1 页 · 投递版本",
+        body: `<p>陈然，你好：</p><p>你已进入到产品实习生岗位的在线测评环节。请在 <strong>2026 年 12 月 9 日 20:00</strong> 前完成测评，预计用时 45 分钟。</p><p>请预留完整时间并确保网络稳定。附件为测评说明与设备要求。</p><p class="mail-signature">云舟数据校招组</p>`,
+        attachment: "测评说明.pdf", attachmentMeta: "428 KB · 2 页",
+        externalReply: { time: "2026-12-07 09:26 · 在网页邮箱回复", text: "您好，测评通知已收到，我会在截止时间前完成。感谢。" }
+      },
+      {
+        id: "m3", accountId: "gmail", starred: true, answered: false, folder: "inbox", job: true, unread: true, hasAttachment: true,
+        sender: "青禾智能人力资源部", short: "青禾", address: "people@qinghe.example.com",
+        subject: "录用意向沟通｜AI 产品专员", time: "昨天", date: "2026-12-06 16:45",
+        preview: "很高兴通知你，我们希望与你进一步沟通录用意向和入职安排…",
+        category: "offer", categoryLabel: "Offer 沟通", company: "青禾智能", title: "AI 产品专员",
+        currentStatus: "面试", suggestedStatus: "Offer", location: "北京", salary: "全职 · 北京",
+        resume: "青禾智能-AI产品-v2.pdf", resumeMeta: "2 页 · 投递版本",
+        body: `<p>陈然，你好：</p><p>感谢参与青禾智能 AI 产品专员岗位的完整面试流程。很高兴通知你，我们希望进一步沟通录用意向。</p><p>附件包含岗位与入职安排的说明。如方便，请在 12 月 9 日前回复可沟通的时间。</p><p class="mail-signature">青禾智能人力资源部</p>`,
+        attachment: "录用意向说明.pdf", attachmentMeta: "612 KB · 3 页",
+        otherRecipients: ["hr@qinghe.example.com"]
+      },
+      {
+        id: "m4", accountId: "outlook", starred: false, answered: false, folder: "inbox", job: true, unread: false, hasAttachment: false,
+        sender: "流光互动招聘", short: "流光", address: "join@liuguang.example.com",
+        subject: "感谢你的投递｜运营实习生岗位流程更新", time: "周四", date: "2026-12-04 11:20",
+        preview: "经过综合评估，我们本次将无法继续推进你的申请，感谢你的时间…",
+        category: "rejected", categoryLabel: "流程结束", company: "流光互动", title: "运营实习生",
+        currentStatus: "筛选中", suggestedStatus: "已结束", location: "成都", salary: "实习 · 成都",
+        resume: "通用运营简历-v2.pdf", resumeMeta: "1 页 · 投递版本",
+        body: `<p>陈然，你好：</p><p>感谢你投递流光互动运营实习生岗位，并感谢你对我们的关注。</p><p>经过综合评估，我们本次将无法继续推进你的申请。这封邮件仅说明当前岗位的流程结果，也欢迎未来关注其他合适机会。</p><p class="mail-signature">祝求职顺利<br>流光互动招聘团队</p>`
+      },
+      {
+        id: "m5", accountId: "qq", starred: false, answered: true, folder: "inbox", job: true, unread: false, hasAttachment: false,
+        sender: "星桥科技招聘团队", short: "星桥", address: "campus@xingqiao.example.com",
+        subject: "已收到你的申请｜前端开发实习生", time: "12/02", date: "2026-12-02 09:05",
+        preview: "你的申请已成功提交，我们会在完成简历筛选后与你联系…",
+        category: "info", categoryLabel: "申请回执", company: "星桥科技", title: "前端开发实习生",
+        currentStatus: "已投递", suggestedStatus: "已投递", location: "线上 · 星桥会议", salary: "实习 · 上海",
+        resume: "星桥科技-前端开发-v3.pdf", resumeMeta: "1 页 · 投递版本",
+        body: `<p>陈然，你好：</p><p>你的前端开发实习生岗位申请已成功提交。我们会在完成简历筛选后与你联系，请留意后续邮件。</p><p class="mail-signature">星桥科技招聘团队</p>`
+      },
+      {
+        id: "m6", accountId: "gmail", starred: false, answered: false, folder: "inbox", job: false, unread: true, hasAttachment: false,
+        sender: "产品设计周刊", short: "周刊", address: "newsletter@design.example.com",
+        subject: "本周值得阅读的 5 个设计系统案例", time: "周二", date: "2026-12-01 08:30",
+        preview: "从组件治理到设计 token，本期整理了一些值得收藏的实践…",
+        category: "info", categoryLabel: "订阅", company: "", title: "", currentStatus: "", suggestedStatus: "",
+        body: `<p>你好：</p><p>本期我们整理了 5 个设计系统案例，覆盖组件治理、设计 token、文档协作和无障碍检查。</p><p>这是一封普通订阅邮件，因此不会自动进入“求职邮件”智能视图，也不会生成求职进度建议。</p><p class="mail-signature">产品设计周刊</p>`
+      },
+      {
+        id: "m7", accountId: "qq", starred: false, answered: false, folder: "sent", job: true, unread: false, hasAttachment: true,
+        sender: "我 · 发往云舟数据", short: "我", address: "talent@yunzhou.example.com",
+        subject: "Re: 产品实习生申请｜补充作品集", time: "11/30", date: "2026-11-30 19:22",
+        preview: "您好，感谢查看我的申请，现补充一份与岗位相关的作品集…",
+        category: "info", categoryLabel: "已发送", company: "云舟数据", title: "产品实习生",
+        currentStatus: "已投递", suggestedStatus: "已投递", location: "远程", salary: "实习 · 远程",
+        resume: "通用产品简历-v4.pdf", resumeMeta: "1 页 · 发送版本",
+        body: `<p>云舟数据招聘团队，您好：</p><p>感谢查看我的申请。现补充一份与产品实习生岗位相关的作品集，供您进一步评估。</p><p>如需其他材料，欢迎随时联系。</p><p class="mail-signature">陈然</p>`,
+        attachment: "陈然-产品作品集.pdf", attachmentMeta: "1.8 MB · 12 页"
+      },
+      {
+        id: "m8", accountId: "qq", starred: false, answered: false, folder: "drafts", job: false, unread: false, hasAttachment: false,
+        sender: "草稿 · 发往星桥科技", short: "草", address: "campus@xingqiao.example.com",
+        subject: "前端开发实习生申请进度咨询 · 陈然", time: "11/28", date: "2026-11-28 21:10",
+        preview: "您好，我想进一步了解当前申请进度，以及后续流程的时间安排…",
+        category: "info", categoryLabel: "草稿", company: "", title: "", currentStatus: "", suggestedStatus: "",
+        body: `<p><span class="tag">本地草稿</span></p><p>星桥科技招聘团队，您好：</p><p>我想进一步了解当前申请进度，以及后续流程的大致时间安排。如需补充其他材料，我可以及时提供。</p><p class="mail-signature">陈然</p>`
+      }
+    ];
+
+    const state = { account: "all", folder: "job", selectedId: "m1", query: "", onlyAttachment: false, replyOpen: false, replyText: "", attachments: [], composeAttachments: [], pendingDeviceFiles: [], attachmentSource: "internal", attachmentTarget: "reply", provider: "qq", composeDraft: "", recognized: false };
+    const folderNames = { all: "全部邮件", job: "求职邮件", starred: "已星标", unread: "未读邮件", sent: "已发送", drafts: "草稿" };
+    const folderDescriptions = {
+      all: "完整收件箱保留原样，智能分类只添加视图标签",
+      job: "求职邮件是智能视图，不会移动原邮件",
+      starred: "星标会同步回邮箱服务器，并在其他客户端显示",
+      unread: "显示当前已同步邮件中的未读项目",
+      sent: "同步整个已发送文件夹，包括从其他客户端发出的邮件",
+      drafts: "草稿保存在当前数据集，发送前仍可继续编辑"
+    };
+
+    function inSelectedAccount(mail) { return state.account === "all" || mail.accountId === state.account; }
+    function filteredMails() {
+      const query = state.query.trim().toLowerCase();
+      return mails.filter(mail => {
+        if (!inSelectedAccount(mail)) return false;
+        if (state.folder === "job" && (!mail.job || mail.folder !== "inbox")) return false;
+        if (state.folder === "starred" && (!mail.starred || mail.folder === "drafts")) return false;
+        if (state.folder === "unread" && !mail.unread) return false;
+        if (state.folder === "sent" && mail.folder !== "sent") return false;
+        if (state.folder === "drafts" && mail.folder !== "drafts") return false;
+        if (["all", "job", "unread"].includes(state.folder) && mail.folder === "drafts") return false;
+        if (state.onlyAttachment && !mail.hasAttachment) return false;
+        if (query && !`${mail.sender} ${mail.subject} ${mail.preview} ${mail.company} ${mail.title} ${accounts[mail.accountId].name}`.toLowerCase().includes(query)) return false;
+        return true;
+      });
+    }
+
+    function selectedMail() {
+      return mails.find(mail => mail.id === state.selectedId) || filteredMails()[0] || mails[0];
+    }
+
+    function renderAccountBar() {
+      const account = accounts[state.account];
+      document.getElementById("activeAccountName").textContent = account.name;
+      document.getElementById("activeAccountState").textContent = account.state;
+      document.querySelectorAll("[data-account]").forEach(button => button.classList.toggle("active", button.dataset.account === state.account));
+    }
+
+    function updateFolderCounts() {
+      const accountMails = mails.filter(inSelectedAccount);
+      const counts = {
+        all: accountMails.filter(mail => mail.folder !== "drafts").length,
+        job: accountMails.filter(mail => mail.folder === "inbox" && mail.job).length,
+        starred: accountMails.filter(mail => mail.starred && mail.folder !== "drafts").length,
+        unread: accountMails.filter(mail => mail.folder === "inbox" && mail.unread).length,
+        sent: accountMails.filter(mail => mail.folder === "sent").length,
+        drafts: accountMails.filter(mail => mail.folder === "drafts").length
+      };
+      Object.entries(counts).forEach(([folder, count]) => {
+        const node = document.querySelector(`[data-folder="${folder}"] .tab-count`);
+        if (node) node.textContent = count;
+      });
+    }
+
+    function renderList() {
+      const list = filteredMails();
+      if (list.length && !list.some(mail => mail.id === state.selectedId)) {
+        state.selectedId = list[0].id;
+        state.replyOpen = false;
+        state.replyText = "";
+        state.attachments = [];
+      }
+      document.getElementById("listTitle").textContent = folderNames[state.folder];
+      document.getElementById("listCount").textContent = `${list.length} 封`;
+      document.getElementById("viewDescription").textContent = folderDescriptions[state.folder];
+      document.querySelectorAll("[data-folder]").forEach(button => {
+        const active = button.dataset.folder === state.folder;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-selected", String(active));
+      });
+      updateFolderCounts();
+      const root = document.getElementById("mailList");
+      if (!list.length) {
+        root.innerHTML = `<div class="empty-state"><span class="empty-watermark">${icon("search", "icon-lg")}</span><strong>没有匹配的邮件</strong><span>可清空搜索、切换邮箱或选择其他视图</span><button class="btn btn-sm" data-action="reset-filter">清空筛选</button></div>`;
+        return;
+      }
+      root.innerHTML = list.map(mail => `
+        <div class="mail-row ${mail.unread ? "unread" : ""} ${mail.id === state.selectedId ? "selected" : ""}" data-mail="${mail.id}" role="button" tabindex="0" aria-pressed="${mail.id === state.selectedId}">
+          <span class="mail-avatar"><span>${mail.short.slice(0, 1)}</span></span>
+          <span class="mail-row-main">
+            <span class="mail-row-top"><span class="sender-name">${mail.sender}</span><span class="mail-time">${mail.time}</span></span>
+            <span class="mail-subject">${mail.subject}</span>
+            <span class="mail-preview">${mail.preview}</span>
+            <span class="mail-tags"><span class="tag tag-${mail.category}">${mail.categoryLabel}</span>${mail.job && mail.company ? `<span class="tag">${mail.company}</span>` : ""}${state.account === "all" ? `<span class="tag">${accounts[mail.accountId].short}</span>` : ""}${mail.answered ? `<span class="tag">已回复</span>` : ""}${mail.hasAttachment ? `<span class="attachment-mini">${icon("paperclip")}</span>` : ""}</span>
+          </span>
+          <button class="star-btn ${mail.starred ? "active" : ""}" data-star="${mail.id}" aria-label="${mail.starred ? "取消星标" : "添加星标"}" title="${mail.starred ? "取消星标" : "添加星标"}">${icon("star")}</button>
+        </div>`).join("");
+    }
+
+    function replyComposer(mail) {
+      if (!state.replyOpen) return "";
+      const defaultText = `星桥科技招聘团队，您好：\n\n感谢贵团队的面试邀请。我可以参加 2026 年 12 月 10 日 14:00 的面试，会议安排已确认。\n\n期待与您交流，谢谢。\n\n陈然`;
+      const text = state.replyText || (mail.id === "m1" ? defaultText : `${mail.sender}，您好：\n\n感谢您的邮件。\n\n陈然`);
+      const attachmentMarkup = state.attachments.map((item, index) => `<div class="attached-resume">${icon("paperclip")}<span>${escapeHtml(item.name)}</span><span class="attachment-source">${item.source}</span><span class="spacer"></span><button class="link-btn" data-remove-attachment="${index}">移除</button></div>`).join("");
+      return `<section class="reply-composer" aria-label="回复邮件">
+        <div class="composer-head">${icon("reply")}<strong>回复 ${mail.sender}</strong><span class="tag">草稿未发送</span><button class="icon-btn" data-action="close-reply" aria-label="收起回复">${icon("close")}</button></div>
+        <div class="composer-fields"><div class="composer-field"><label>发件账户</label><input value="${accounts[mail.accountId].name} · 原接收账户" readonly></div><div class="composer-field"><label>收件人</label><input value="${mail.address}" readonly></div><div class="composer-field"><label>主题</label><input value="Re: ${mail.subject}" readonly></div></div>
+        <textarea class="reply-textarea" id="replyText" aria-label="回复正文">${escapeHtml(text)}</textarea>
+        ${attachmentMarkup ? `<div class="attachment-list">${attachmentMarkup}</div>` : ""}
+        <div class="ai-draft-bar"><span class="ai-label">${icon("sparkle")}<span>快捷草稿</span></span><button class="draft-chip" data-draft="confirm">确认参加</button><button class="draft-chip" data-draft="reschedule">协商改期</button><button class="draft-chip" data-draft="thanks">面试感谢</button><button class="draft-chip" data-draft="followup">询问后续</button></div>
+        <details class="ai-custom-panel"><summary>${icon("sparkle")} 自定义 AI 起草要求</summary><textarea class="input" id="replyAiInstruction" style="min-height:74px;margin-top:10px" placeholder="例如：语气诚恳但不要过度热情，控制在 150 字内，说明周四下午方便，避免谈论薪资"></textarea><div class="ai-custom-grid"><label class="ai-custom-field">语气<select class="select" id="replyAiTone"><option>简洁专业</option><option>真诚自然</option><option>正式克制</option></select></label><label class="ai-custom-field">篇幅<select class="select" id="replyAiLength"><option>150 字以内</option><option>300 字以内</option><option>不限</option></select></label><label class="ai-custom-field">语言<select class="select"><option>跟随原邮件</option><option>中文</option><option>英文</option></select></label></div><div class="ai-custom-actions"><label><input type="checkbox" id="saveReplyAiPreference"> 保存为默认偏好</label><span class="grow">本次要求优先；不得虚构事实或擅自承诺</span><button class="btn btn-sm" data-action="generate-custom-reply">按要求生成</button></div></details>
+        <div class="composer-context">${icon("shield")}<span>默认只使用当前邮件和已关联岗位；附件与凭据不默认发送给 AI</span><span class="spacer"></span><button class="link-btn" data-action="outbound">外发预览</button></div>
+        <div class="composer-footer"><button class="btn btn-sm" data-action="attach-reply">${icon("paperclip")}<span>添加附件</span></button><button class="btn btn-sm" data-action="save-draft"><span>保存草稿</span></button><span class="spacer"></span><button class="btn btn-primary btn-sm" data-action="send-reply">${icon("send")}<span>检查并发送</span></button></div>
+      </section>`;
+    }
+
+    function renderReader() {
+      const mail = selectedMail();
+      const root = document.getElementById("readerContent");
+      if (!filteredMails().length) {
+        root.innerHTML = `<div class="empty-state"><span class="empty-watermark">${icon("mail", "icon-lg")}</span><strong>选择一封邮件开始阅读</strong><span>当前视图没有可显示的邮件</span></div>`;
+        return;
+      }
+      root.innerHTML = `
+        <button class="btn btn-sm mobile-back" data-action="mobile-back">${icon("arrow-left")}<span>返回列表</span></button>
+        <div class="reader-kicker"><span class="tag tag-${mail.category}">${mail.categoryLabel}</span>${mail.job ? `<span class="tag tag-info">求职邮件</span>` : `<span class="tag">普通邮件</span>`}<span class="tag">${accounts[mail.accountId].short}</span>${mail.answered ? `<span class="tag tag-success">已回复</span>` : ""}${state.recognized && mail.id === "m1" ? `<span class="tag tag-success">进度已确认</span>` : ""}</div>
+        <h2 class="reader-subject">${mail.subject}</h2>
+        <div class="sender-card"><span class="sender-avatar">${mail.short.slice(0, 1)}</span><span class="sender-detail"><span class="sender-detail-line"><strong>${mail.sender}</strong><span class="tag">${mail.folder === "sent" ? "已发送" : mail.folder === "drafts" ? "草稿" : "收件箱"}</span></span><span class="sender-address">${mail.address}</span><span class="recipient-line">${mail.folder === "sent" ? "发送至对方" : "发送至"} · ${accounts[mail.accountId].name}${mail.otherRecipients?.length ? ` · 抄送 ${mail.otherRecipients.join("、")}` : ""}</span></span><span class="mail-date">${mail.date}</span></div>
+        <div class="privacy-line">${icon("shield")}<span>安全阅读模式 · 远程图片默认阻止 · 外部链接需手动打开</span></div>
+        <div class="mail-body">${mail.body}${mail.attachment ? `<div class="attachment-card">${icon("file", "icon-lg")}<span class="file-copy"><span class="file-name">${mail.attachment}</span><span class="file-meta">${mail.attachmentMeta}</span></span><button class="btn btn-sm" data-action="download-attachment">下载</button></div>` : ""}${mail.externalReply ? `<div class="thread-reply"><div class="thread-reply-head">${icon("reply")}<span>我的回复 · 已从已发送文件夹同步</span><span class="spacer">${mail.externalReply.time}</span></div><span>${mail.externalReply.text}</span></div>` : ""}</div>
+        <div class="reader-actions"><button class="btn" data-action="reply" title="仅回复当前邮件的发件人">${icon("reply")}<span>回复</span></button>${mail.otherRecipients?.length ? `<button class="btn" data-action="reply" title="回复发件人，以及原邮件的其他收件人和抄送人">${icon("reply")}<span>回复全部</span></button>` : ""}<button class="btn" data-action="forward">${icon("forward")}<span>转发</span></button><button class="btn btn-text" data-action="assistant">${icon("sparkle")}<span>交给投投分析</span></button></div>
+        ${replyComposer(mail)}`;
+      const textarea = document.getElementById("replyText");
+      if (textarea) textarea.addEventListener("input", event => { state.replyText = event.target.value; });
+    }
+
+    function renderContext() {
+      const mail = selectedMail();
+      const root = document.getElementById("contextPane");
+      if (!filteredMails().length) {
+        root.innerHTML = `<div class="context-heading">${icon("link")}<span>求职上下文</span></div><div class="context-empty">选择邮件后，在这里处理岗位、进度、提醒与简历。</div>`;
+        return;
+      }
+      if (!mail.job || !mail.company) {
+        root.innerHTML = `<div class="context-heading">${icon("link")}<span>求职上下文</span><span class="spacer"></span><button class="icon-btn" data-action="context-close" aria-label="关闭">${icon("close")}</button></div><div class="context-card"><div class="context-empty"><span class="empty-watermark" style="margin:0 auto 12px">${icon("link", "icon-lg")}</span><strong>尚未关联岗位</strong><p>普通邮件也可手动加入求职视图、关联已有岗位，或根据正文新建岗位草稿。</p></div><div class="context-actions"><button class="btn btn-primary" style="width:100%" data-action="link-job">${icon("link")}<span>关联岗位</span></button><button class="btn btn-sm" style="width:100%" data-action="mark-job">标记为求职邮件</button></div></div><div class="context-card"><div class="context-card-title">${icon("sparkle")}<span>可复用的 AI 能力</span></div><span class="recognition-note">邮件摘要、礼貌回复、提取公司信息均只生成建议，不自动创建记录。</span><div class="context-actions"><button class="btn btn-sm" data-action="classifier-info">查看识别规则</button></div></div>`;
+        return;
+      }
+      const sameStatus = mail.currentStatus === mail.suggestedStatus;
+      const reminderText = mail.category === "interview" ? "2026-12-10 14:00 · 提前 60 分钟提醒" : mail.category === "assessment" ? "2026-12-09 19:00 · 截止前 1 小时提醒" : "根据邮件内容补充提醒时间";
+      root.innerHTML = `<div class="context-heading">${icon("link")}<span>求职上下文</span><span class="spacer"></span><button class="icon-btn" data-action="context-close" aria-label="关闭">${icon("close")}</button></div>
+        <section class="context-card"><div class="context-card-title">${icon("search")}<span>已关联岗位</span><span class="spacer"></span><button class="link-btn" data-action="link-job">更改</button></div><div class="job-company">${mail.company}</div><div class="job-title">${mail.title}</div><div class="job-meta"><span class="tag">${mail.salary}</span><span class="tag">当前：${state.recognized && mail.id === "m1" ? "面试" : mail.currentStatus}</span></div><div class="context-actions"><button class="btn btn-sm" data-action="view-job">查看岗位</button><button class="btn btn-sm" data-action="view-tracker">打开进度</button></div></section>
+        <section class="context-card ${sameStatus ? "" : "highlight"}"><div class="context-card-title">${icon("sparkle")}<span>${sameStatus ? "邮件识别结果" : "识别到进度变化"}</span><span class="spacer"></span><span class="tag ${sameStatus ? "" : "tag-interview"}">${sameStatus ? "无需更新" : "待确认"}</span></div><div class="recognition-flow"><span class="flow-old">${mail.currentStatus}</span>${icon("chevron")}<span class="flow-new" style="color:var(--rf-stage-${mail.category === "info" ? "screening" : mail.category})">${mail.suggestedStatus}</span></div><div class="evidence">“${mail.category === "interview" ? "邀请你参加前端开发实习生面试" : mail.category === "assessment" ? "你已进入到在线测评环节" : mail.category === "offer" ? "希望进一步沟通录用意向" : mail.category === "rejected" ? "本次将无法继续推进你的申请" : "申请已成功提交"}”</div><div class="recognition-note" style="margin-bottom:8px">分类依据：已关联岗位 + 发件域名匹配 + 职位名与招聘意图匹配 <button class="link-btn" data-action="classifier-info">详情</button> · <button class="link-btn" data-action="unmark-job">移出求职视图</button></div><div class="recognition-note">${sameStatus ? "这封邮件不会推进或回退当前状态" : `可同步创建提醒：${reminderText}`}</div><div class="context-actions"><button class="btn btn-primary btn-sm" style="width:100%" data-action="recognition" ${sameStatus ? "disabled" : ""}>${icon("eye")}<span>${state.recognized && mail.id === "m1" ? "再次查看已确认内容" : "预览并确认"}</span></button></div></section>
+        <section class="context-card"><div class="context-card-title">${icon("file")}<span>相关简历</span></div><div class="resume-mini">${icon("file", "icon-lg")}<span class="resume-mini-copy"><span class="resume-mini-name">${mail.resume}</span><span class="resume-mini-meta">${mail.resumeMeta}</span></span></div><div class="context-actions"><button class="btn btn-sm" data-action="attach-reply">选择附件</button><button class="btn btn-sm" data-action="view-resume">查看版本</button></div></section>
+        <section class="context-card"><div class="context-card-title">${icon("clock")}<span>这条求职链路</span></div><div class="timeline"><div class="timeline-item"><span class="timeline-dot"></span><span class="timeline-copy"><span class="timeline-title">${mail.categoryLabel}</span><span class="timeline-time">${mail.date}</span></span></div><div class="timeline-item"><span class="timeline-dot"></span><span class="timeline-copy"><span class="timeline-title">使用 ${mail.resume.replace(".pdf", "")} 投递</span><span class="timeline-time">2026-12-02 09:02</span></span></div><div class="timeline-item"><span class="timeline-dot"></span><span class="timeline-copy"><span class="timeline-title">收藏并分析岗位</span><span class="timeline-time">2026-12-01 20:16</span></span></div></div><div class="context-actions"><button class="btn btn-sm" style="width:100%" data-action="assistant">${icon("sparkle")}<span>让投投分析后续动作</span></button></div></section>`;
+    }
+
+    function renderAll() { renderAccountBar(); renderList(); renderReader(); renderContext(); }
+    let toastTimer;
+    function toast(message) {
+      clearTimeout(toastTimer);
+      document.getElementById("toastText").textContent = message;
+      document.getElementById("toast").hidden = false;
+      toastTimer = setTimeout(() => { document.getElementById("toast").hidden = true; }, 2800);
+    }
+    function openModal(id) {
+      document.querySelectorAll(".modal-backdrop").forEach(modal => { modal.hidden = true; });
+      const modal = document.getElementById(id);
+      if (!modal) return;
+      modal.hidden = false;
+      document.body.classList.add("modal-open");
+      const focusable = modal.querySelector("input:not([type=hidden]), button, select, textarea");
+      if (focusable) setTimeout(() => focusable.focus(), 0);
+    }
+    function closeModals() { document.querySelectorAll(".modal-backdrop").forEach(modal => { modal.hidden = true; }); document.body.classList.remove("modal-open"); }
+    function dismissModal() {
+      const visible = Array.from(document.querySelectorAll(".modal-backdrop")).find(modal => !modal.hidden);
+      const visibleId = visible?.id || "";
+      closeModals();
+      if (visibleId === "outboundModal" && state.returnModal) openModal(state.returnModal);
+      if (visibleId === "sendModal" && state.sendSource) openModal(state.sendSource);
+      if (visibleId === "resumeModal" && state.attachmentTarget === "compose") openModal("composeModal");
+    }
+
+    function providerFields(provider) {
+      if (["gmail", "outlook"].includes(provider)) {
+        const name = provider === "gmail" ? "Gmail" : "Outlook";
+        return `<div class="form-stack"><div class="form-row"><label class="form-label">邮箱账户</label><input class="input" value="${provider === "gmail" ? "jobseeker@gmail.example.com" : "jobseeker@outlook.example.com"}" readonly></div><div class="inline-alert info">${icon("lock")}<span>点击“前往 ${name} 授权”后，在服务商页面完成登录。简历通只保存访问与刷新令牌，不接触你的邮箱密码。</span></div><button class="btn" data-action="oauth">${icon("link")}<span>前往 ${name} 授权</span></button><div class="field-hint">权限范围需逐项展示：读取邮件、修改已读状态、保存草稿、发送邮件；可随时解除授权。</div></div>`;
+      }
+      if (provider === "imap") {
+        return `<div class="form-stack"><div class="form-row"><label class="form-label">邮箱地址</label><input class="input" value="jobseeker@example.com" readonly></div><div class="form-row"><label class="form-label">授权码</label><div><input class="input" type="password" value="demo-only" readonly><div class="field-hint">原型字段为只读示例，真实实现不保存邮箱普通密码</div></div></div><div class="form-row"><label class="form-label">IMAP 服务</label><input class="input" value="imap.example.com:993 · SSL/TLS" readonly></div><div class="form-row"><label class="form-label">SMTP 服务</label><input class="input" value="smtp.example.com:465 · SSL/TLS" readonly></div></div>`;
+      }
+      return `<div class="form-stack"><div class="form-row"><label class="form-label">邮箱地址</label><input class="input" value="jobseeker@example.com" readonly></div><div class="form-row"><label class="form-label">授权码</label><div><input class="input" type="password" value="demo-only" readonly><div class="field-hint">在 QQ / 163 邮箱设置中单独生成；不是邮箱登录密码</div></div></div><div class="form-row"><label class="form-label">收发服务</label><input class="input" value="自动识别 IMAP / SMTP · SSL/TLS" readonly></div><div class="inline-alert">${icon("shield")}<span>先分别验证收件与发信能力，再保存账户；失败时明确指出是授权、网络还是服务配置问题。</span></div></div>`;
+    }
+    function renderProviderFields() {
+      document.getElementById("providerFields").innerHTML = providerFields(state.provider);
+      document.querySelectorAll("[data-provider]").forEach(button => button.classList.toggle("active", button.dataset.provider === state.provider));
+    }
+
+    function openRecognition() {
+      const mail = selectedMail();
+      document.getElementById("recognitionJob").textContent = `${mail.company} · ${mail.title}`;
+      document.getElementById("recognitionSource").textContent = `证据：${mail.categoryLabel}邮件 · ${mail.date}`;
+      document.getElementById("recognitionOld").textContent = state.recognized && mail.id === "m1" ? "面试" : mail.currentStatus;
+      document.getElementById("recognitionNew").textContent = mail.suggestedStatus;
+      document.getElementById("recognitionNew").style.color = `var(--rf-stage-${mail.category === "info" ? "screening" : mail.category})`;
+      document.getElementById("recognitionEvidence").textContent = `证据：邮件中明确包含“${mail.category === "interview" ? "邀请你参加面试" : mail.category === "assessment" ? "进入在线测评环节" : mail.category === "offer" ? "沟通录用意向" : mail.category === "rejected" ? "无法继续推进你的申请" : "申请已提交"}”`;
+      document.getElementById("recognitionReminder").textContent = mail.category === "interview" ? "2026-12-10 14:00 · 提前 60 分钟提醒 · 关联同一岗位" : mail.category === "assessment" ? "2026-12-09 19:00 · 截止前提醒 · 关联同一岗位" : "时间未完全明确 · 确认前可手动补充";
+      openModal("recognitionModal");
+    }
+
+    function renderComposeAttachments() {
+      const root = document.getElementById("composeAttachmentList");
+      root.innerHTML = state.composeAttachments.map((item, index) => `<div class="attached-resume">${icon("paperclip")}<span>${escapeHtml(item.name)}</span><span class="attachment-source">${item.source}</span><span class="spacer"></span><button class="link-btn" data-remove-compose-attachment="${index}">移除</button></div>`).join("");
+      document.getElementById("composeAttachment").textContent = state.composeAttachments.length ? `已添加 ${state.composeAttachments.length} 个附件，可继续从其他来源添加` : "内部简历、外部简历或设备上的各类文件，可混合添加";
+    }
+
+    function renderAttachmentSource() {
+      document.querySelectorAll("[data-attachment-source]").forEach(button => button.classList.toggle("active", button.dataset.attachmentSource === state.attachmentSource));
+      const root = document.getElementById("attachmentSourceContent");
+      if (state.attachmentSource === "device") {
+        root.innerHTML = `<div class="drop-zone">${icon("paperclip", "icon-lg")}<strong>添加设备上的文件</strong><span>文档、图片、压缩包、作品集等都可以，和真实邮箱一样支持多个文件</span><button class="btn" data-action="choose-device-files">选择设备文件</button><span class="field-hint">原型只展示文件名，不读取或上传真实文件</span></div><div class="selected-device-files">${state.pendingDeviceFiles.length ? state.pendingDeviceFiles.map(file => `<div>${icon("file")} ${escapeHtml(file.name)} · ${file.size}</div>`).join("") : "尚未选择文件"}</div>`;
+        return;
+      }
+      const external = state.attachmentSource === "external";
+      const options = external ? [
+        ["外部简历-产品岗原版.pdf", "外部简历 · 产品岗原版", "PDF · 1 页 · 直接复用上传原件，不经过内部导出"],
+        ["外部简历-英文版.docx", "外部简历 · 英文版", "DOCX · 2 页 · 保留原文件格式与版本"],
+        ["外部简历-设计作品集.pdf", "外部简历 · 设计作品集", "PDF · 12 页 · user_file 文件副本"]
+      ] : [
+        ["星桥科技-前端开发-v3.pdf", "星桥科技 · 前端开发实习生 v3", "PDF · 1 页 · 命名版本 · 复用现有精确导出管线"],
+        ["通用前端简历-v5.pdf", "通用前端简历 v5", "PDF · 1 页 · 当前已保存版本"],
+        ["陈然-English-Resume-v2.pdf", "陈然 · English Resume v2", "PDF · 1 页 · 岗位变体"]
+      ];
+      root.innerHTML = `<div class="inline-alert" style="margin-bottom:14px">${icon("file")}<span>${external ? "外部简历直接复用 external_resume 与 user_file 原件，不套用内部简历导出。" : "内部简历复用现有记录、命名版本、岗位变体和导出管线；发送前可预览实际文件。"}</span></div><div class="resume-options">${options.map((option, index) => `<label class="resume-option"><input type="checkbox" name="attachmentChoice" value="${option[0]}" data-source="${external ? "外部简历" : "内部简历"}" ${index === 0 ? "checked" : ""}><span class="resume-option-copy"><span class="check-title">${option[1]}</span><span class="check-desc">${option[2]}</span></span>${index === 0 ? `<span class="tag ${external ? "" : "tag-success"}">${external ? "原件" : "推荐"}</span>` : ""}</label>`).join("")}</div>`;
+    }
+
+    function openAttachmentPicker(target) {
+      state.attachmentTarget = target;
+      if (target === "reply") state.replyOpen = true;
+      state.attachmentSource = "internal";
+      state.pendingDeviceFiles = [];
+      renderAttachmentSource();
+      openModal("resumeModal");
+    }
+
+    function confirmAttachments() {
+      let additions = [];
+      if (state.attachmentSource === "device") {
+        additions = state.pendingDeviceFiles;
+      } else {
+        additions = Array.from(document.querySelectorAll('input[name="attachmentChoice"]:checked')).map(input => ({ name: input.value, source: input.dataset.source, size: "" }));
+      }
+      if (!additions.length) { toast("请先选择至少一个附件"); return; }
+      const target = state.attachmentTarget === "compose" ? state.composeAttachments : state.attachments;
+      additions.forEach(item => { if (!target.some(existing => existing.name === item.name && existing.source === item.source)) target.push(item); });
+      closeModals();
+      if (state.attachmentTarget === "compose") { renderComposeAttachments(); openModal("composeModal"); }
+      else renderReader();
+      toast(`已添加 ${additions.length} 个附件（仅原型状态）`);
+    }
+
+    const drafts = {
+      confirm: `星桥科技招聘团队，您好：\n\n感谢贵团队的面试邀请。我可以参加 2026 年 12 月 10 日 14:00 的面试，会议时间与方式均已确认。\n\n期待与面试官交流，谢谢。\n\n陈然`,
+      reschedule: `星桥科技招聘团队，您好：\n\n感谢贵团队的面试邀请。因时间安排冲突，我暂时无法参加原定的 12 月 10 日 14:00 场次，想咨询是否可以调整。\n\n我在 12 月 11 日 14:00 以后或 12 月 12 日上午均可参加。如给您带来不便，十分抱歉。\n\n期待您的回复，谢谢。\n\n陈然`,
+      thanks: `星桥科技招聘团队，您好：\n\n感谢今天的面试安排，也感谢面试官对团队和岗位工作的详细介绍。通过交流，我对前端开发实习生岗位的工作内容有了更具体的了解。\n\n期待后续进展，如需补充材料，我可以及时提供。\n\n祝好。\n\n陈然`,
+      followup: `星桥科技招聘团队，您好：\n\n感谢贵团队此前的安排。想进一步确认后续流程与时间预期，如仍需我补充作品、项目说明或其他材料，我可以及时提供。\n\n感谢您的考虑，期待回复。\n\n陈然`
+    };
+    const composeDrafts = {
+      followup: `星桥科技招聘团队，您好：\n\n我于 12 月 2 日申请了贵团队的前端开发实习生岗位，想了解目前的筛选进度与后续安排。\n\n我的相关项目经历和简历已在申请中提交，如还需补充作品或其他材料，我可以及时提供。感谢您的时间，期待回复。\n\n祝好。\n陈然`,
+      apply: `星桥科技招聘团队，您好：\n\n我希望申请贵团队的前端开发实习生岗位。我的项目经历主要集中在 React、TypeScript 与前端工程化，相关详情已整理在附件简历中。\n\n感谢您查看我的申请。如岗位仍有招聘计划，期待有机会进一步沟通。\n\n祝好。\n陈然`,
+      thanks: `星桥科技招聘团队，您好：\n\n感谢贵团队安排的面试，也感谢面试官对团队与岗位内容的介绍。这次交流让我更加了解岗位所需的技术能力与协作方式。\n\n如需补充项目说明或其他材料，我可以及时提供。期待后续进展。\n\n祝好。\n陈然`
+    };
+
+    function contextualDraft(kind, mail) {
+      if (mail.id === "m1") return drafts[kind];
+      const greeting = `${mail.sender}，您好：`;
+      const company = mail.company || "贵团队";
+      const title = mail.title ? `“${mail.title}”岗位` : "本次机会";
+      const bodies = {
+        confirm: mail.category === "assessment" ? `感谢${company}的测评通知。我已知悉${title}的测评安排，会在截止时间前完成。如有技术问题，我会及时与您联系。` : mail.category === "offer" ? `感谢${company}对${title}的录用意向沟通。我愿意进一步了解岗位与入职安排，本周均可配合沟通，请告知方便的时间。` : `感谢${company}的邮件，相关信息我已知悉。如需我补充材料或配合后续安排，请随时告知。`,
+        reschedule: `感谢${company}对${title}的安排。因时间冲突，想咨询是否可以协调其他时间。我可以配合本周其余工作日，具体以贵团队安排为准。`,
+        thanks: `感谢${company}的时间与说明。这次沟通让我对${title}有了更清楚的了解，也感谢贵团队在流程中的安排。`,
+        followup: `想进一步确认${title}的后续流程与时间预期。如仍需补充项目、作品或其他材料，我可以及时提供。感谢${company}的考虑。`
+      };
+      return `${greeting}\n\n${bodies[kind]}\n\n祝好。\n陈然`;
+    }
+
+    document.addEventListener("click", event => {
+      const accountOption = event.target.closest("[data-account]");
+      if (accountOption) {
+        state.account = accountOption.dataset.account;
+        state.replyOpen = false; state.replyText = ""; state.attachments = [];
+        closeModals();
+        document.getElementById("mailWorkspace").classList.remove("show-detail");
+        renderAll();
+        toast(`已切换到${accounts[state.account].short}`);
+        return;
+      }
+      const starButton = event.target.closest("[data-star]");
+      if (starButton) {
+        const mail = mails.find(item => item.id === starButton.dataset.star);
+        if (mail) {
+          mail.starred = !mail.starred;
+          renderAll();
+          toast(mail.starred ? "已添加星标，将同步到邮箱服务器" : "已取消星标，将同步到邮箱服务器");
+        }
+        return;
+      }
+      const attachmentSource = event.target.closest("[data-attachment-source]");
+      if (attachmentSource) { state.attachmentSource = attachmentSource.dataset.attachmentSource; renderAttachmentSource(); return; }
+      const removeAttachment = event.target.closest("[data-remove-attachment]");
+      if (removeAttachment) { state.attachments.splice(Number(removeAttachment.dataset.removeAttachment), 1); renderReader(); return; }
+      const removeComposeAttachment = event.target.closest("[data-remove-compose-attachment]");
+      if (removeComposeAttachment) { state.composeAttachments.splice(Number(removeComposeAttachment.dataset.removeComposeAttachment), 1); renderComposeAttachments(); return; }
+      const assistantPrompt = event.target.closest("[data-assistant-prompt]");
+      if (assistantPrompt) { closeModals(); toast(`投投任务：${assistantPrompt.dataset.assistantPrompt}（原型演示）`); return; }
+      const folder = event.target.closest("[data-folder]");
+      if (folder) {
+        state.folder = folder.dataset.folder;
+        state.replyOpen = false; state.replyText = ""; state.attachments = [];
+        document.getElementById("mailWorkspace").classList.remove("show-detail");
+        renderAll();
+        return;
+      }
+      const mailButton = event.target.closest("[data-mail]");
+      if (mailButton) {
+        state.selectedId = mailButton.dataset.mail;
+        state.replyOpen = false; state.replyText = ""; state.attachments = [];
+        selectedMail().unread = false;
+        document.getElementById("mailWorkspace").classList.add("show-detail");
+        renderAll();
+        return;
+      }
+      const provider = event.target.closest("[data-provider]");
+      if (provider) { state.provider = provider.dataset.provider; renderProviderFields(); return; }
+      const draft = event.target.closest("[data-draft]");
+      if (draft) { state.replyText = contextualDraft(draft.dataset.draft, selectedMail()); renderReader(); toast("已按当前邮件生成快捷草稿，可继续自定义修改"); return; }
+      const composeDraft = event.target.closest("[data-compose-draft]");
+      if (composeDraft) {
+        document.getElementById("composeBody").value = composeDrafts[composeDraft.dataset.composeDraft];
+        state.composeDraft = composeDraft.dataset.composeDraft;
+        toast("已起草求职信，可继续编辑");
+        return;
+      }
+      const closer = event.target.closest("[data-close]");
+      if (closer) { dismissModal(); return; }
+      const actionButton = event.target.closest("[data-action]");
+      if (!actionButton) return;
+      const action = actionButton.dataset.action;
+      if (action === "theme") {
+        const dark = document.documentElement.dataset.theme !== "dark";
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.getElementById("themeIcon").setAttribute("href", dark ? "#i-sun" : "#i-moon");
+      } else if (action === "dismiss-note") {
+        document.getElementById("prototypeNote").hidden = true;
+      } else if (action === "guide") {
+        openModal("guideModal");
+      } else if (action === "switch-account") {
+        renderAccountBar(); openModal("accountMenuModal");
+      } else if (action === "accounts") {
+        renderProviderFields(); openModal("accountModal");
+      } else if (action === "sync") {
+        actionButton.disabled = true;
+        setTimeout(() => { actionButton.disabled = false; toast("演示：已核对删除、已读、星标、回复及已发送邮件"); }, 650);
+      } else if (action === "compose") {
+        renderComposeAttachments(); openModal("composeModal");
+      } else if (action === "filter") {
+        state.onlyAttachment = !state.onlyAttachment;
+        actionButton.classList.toggle("active", state.onlyAttachment);
+        actionButton.setAttribute("aria-pressed", String(state.onlyAttachment));
+        renderAll();
+      } else if (action === "reset-filter") {
+        state.query = ""; state.onlyAttachment = false;
+        document.getElementById("mailSearch").value = "";
+        document.querySelector(".filter-btn").classList.remove("active");
+        renderAll();
+      } else if (action === "context") {
+        document.getElementById("contextPane").classList.toggle("mobile-open");
+      } else if (action === "context-close") {
+        document.getElementById("contextPane").classList.remove("mobile-open");
+      } else if (action === "mobile-back") {
+        document.getElementById("mailWorkspace").classList.remove("show-detail");
+      } else if (action === "reply") {
+        state.replyOpen = true; state.replyText = ""; state.attachments = []; renderReader();
+        setTimeout(() => document.getElementById("replyText")?.focus(), 0);
+      } else if (action === "close-reply") {
+        state.replyOpen = false; state.replyText = ""; state.attachments = []; renderReader();
+      } else if (action === "attach-reply" || action === "attach-compose") {
+        openAttachmentPicker(action === "attach-compose" ? "compose" : "reply");
+      } else if (action === "choose-device-files") {
+        document.getElementById("deviceFileInput").click();
+      } else if (action === "confirm-attachment") {
+        confirmAttachments();
+      } else if (action === "generate-custom-reply") {
+        const instruction = document.getElementById("replyAiInstruction")?.value.trim() || "";
+        if (!instruction) { toast("先写下这次的起草要求"); return; }
+        state.replyText = contextualDraft("confirm", selectedMail());
+        renderReader();
+        toast("已按自定义要求更新草稿（原型演示）");
+      } else if (action === "generate-custom-compose") {
+        const instruction = document.getElementById("composeAiInstruction")?.value.trim() || "";
+        if (!instruction) { toast("先写下这次的起草要求"); return; }
+        document.getElementById("composeBody").value = composeDrafts[state.composeDraft || "apply"];
+        toast("已按自定义要求生成求职信（原型演示）");
+      } else if (action === "classifier-info") {
+        openModal("classifierModal");
+      } else if (action === "mark-job" || action === "unmark-job") {
+        selectedMail().job = action === "mark-job";
+        renderAll();
+        toast(action === "mark-job" ? "已手动加入求职视图，可继续关联岗位" : "已移出求职视图，原邮件仍保留");
+      } else if (action === "recognition") {
+        openRecognition();
+      } else if (action === "confirm-recognition") {
+        state.recognized = true; closeModals(); renderAll(); toast("演示：已确认进度与提醒，未写入真实数据");
+      } else if (action === "outbound") {
+        state.returnModal = !document.getElementById("composeModal").hidden ? "composeModal" : !document.getElementById("assistantModal").hidden ? "assistantModal" : "";
+        openModal("outboundModal");
+      } else if (action === "assistant") {
+        openModal("assistantModal");
+      } else if (action === "link-job") {
+        openModal("linkModal");
+      } else if (action === "confirm-link") {
+        closeModals(); toast("演示：已保存岗位关联，未修改真实邮件");
+      } else if (action === "send-reply" || action === "send-compose") {
+        const count = action === "send-compose" ? state.composeAttachments.length : state.attachments.length;
+        state.sendSource = action === "send-compose" ? "composeModal" : "";
+        document.getElementById("sendSummary").textContent = action === "send-compose" ? `使用 ${accounts[state.account === "all" ? "qq" : state.account].name} 发送给星桥科技招聘团队，含 ${count} 个附件。` : `使用原接收账户回复 ${selectedMail().sender}，含 ${count} 个附件。`;
+        openModal("sendModal");
+      } else if (action === "confirm-send") {
+        closeModals(); state.replyOpen = false; state.replyText = ""; state.attachments = []; state.composeAttachments = []; renderReader(); toast("原型演示：邮件未真实发送");
+      } else if (action === "save-draft") {
+        toast("原型演示：草稿未写入真实数据");
+      } else if (action === "test-connection") {
+        toast("演示：IMAP 与 SMTP 检查通过，未发起真实连接");
+      } else if (action === "save-account") {
+        closeModals(); toast("原型演示：长期授权保存流程，未保存真实凭据");
+      } else if (action === "oauth") {
+        toast("原型演示：这里将跳转服务商官方授权页");
+      } else if (action === "preview-resume") {
+        toast(state.attachmentSource === "internal" ? "内部简历复用现有精确 PDF 预览" : state.attachmentSource === "external" ? "外部简历预览原始文件，不重新导出" : "设备文件按系统支持的格式预览");
+      } else if (["view-job", "view-tracker", "view-resume", "create-job"].includes(action)) {
+        const labels = { "view-job": "将跳转到已关联岗位详情", "view-tracker": "将跳转到对应求职进度", "view-resume": "将打开这份简历的版本详情", "create-job": "将复用岗位识别并新建可编辑草稿" };
+        toast(labels[action]);
+      } else if (action === "forward") {
+        toast("转发复用写信编辑器，并保留原邮件附件供勾选");
+      } else if (action === "download-attachment") {
+        toast("原型演示：附件不会真实下载");
+      }
+    });
+
+    document.getElementById("deviceFileInput").addEventListener("change", event => {
+      state.pendingDeviceFiles = Array.from(event.target.files || []).map(file => ({ name: file.name, source: "设备文件", size: file.size > 1024 * 1024 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB` }));
+      renderAttachmentSource();
+    });
+    document.getElementById("mailSearch").addEventListener("input", event => {
+      state.query = event.target.value;
+      renderAll();
+      document.getElementById("mailSearch").focus();
+    });
+    document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+      backdrop.addEventListener("mousedown", event => {
+        if (event.target === backdrop && !backdrop.querySelector("form") && ["guideModal", "outboundModal", "classifierModal"].includes(backdrop.id)) closeModals();
+      });
+    });
+    document.addEventListener("keydown", event => {
+      if ((event.key === "Enter" || event.key === " ") && event.target.matches(".mail-row")) {
+        event.preventDefault(); event.target.click(); return;
+      }
+      if (event.key === "Escape") {
+        dismissModal();
+        document.getElementById("contextPane").classList.remove("mobile-open");
+      }
+    });
+
+    renderProviderFields();
+    renderAttachmentSource();
+    renderComposeAttachments();
+    renderAll();
+  </script>
+</body>
+</html>
