@@ -26,7 +26,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ...database_migrations import backup_sqlite_database, snapshot_sqlite_file
 from ...dataset_registry import DatasetError, read_active_dataset_id, read_metadata
-from .api_keys import _assert_no_plaintext_key, _plaintext_api_keys_in, _strip_api_keys
+from .api_keys import (
+    _assert_no_mail_credentials,
+    _assert_no_plaintext_key,
+    _plaintext_api_keys_in,
+    _strip_api_keys,
+    _strip_mail_credentials,
+)
 from .asset_manifest import ASSET_CATEGORIES, build_asset_manifest
 from .asset_safety import safe_asset_path
 from .coverage import data_root, scan_uncovered
@@ -86,6 +92,10 @@ def create_backup_archive(
     snapshot = backup_sqlite_database(bind, output_dir=staging_dir)
     if snapshot is None:
         raise BackupError("无法创建数据库快照，请确认数据目录可写", status_code=500)
+    # 邮箱授权凭据**无条件**剥离（与 include_api_keys 无关）：那个选项只针对模型
+    # API Key，邮箱授权码 / OAuth 令牌任何时候都不进普通备份；账户行保留并标记
+    # reauth_required，恢复后界面提示重新授权。
+    _strip_mail_credentials(snapshot)
 
     archive_path = (
         staging_dir
@@ -109,6 +119,7 @@ def create_backup_archive(
                 )
             copy = staging_dir / f"{secrets.token_hex(8)}.db"
             snapshot_sqlite_file(item.source, copy)
+            _strip_mail_credentials(copy)
             if not include_api_keys:
                 secrets_to_find.extend(_plaintext_api_keys_in(copy))
                 _strip_api_keys(copy)
@@ -121,6 +132,10 @@ def create_backup_archive(
                 ),
             )
             extras.append((item, copy))
+        # 凭据剥离的最终闸与 include_api_keys 无关：包内任何位置都不许出现邮箱凭据。
+        _assert_no_mail_credentials(snapshot)
+        for _, copy in extras:
+            _assert_no_mail_credentials(copy)
         if not include_api_keys:
             _assert_no_plaintext_key(snapshot, secrets_to_find)
             for _, copy in extras:

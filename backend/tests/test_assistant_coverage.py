@@ -25,6 +25,18 @@ from app.services.assistant_tools import tool_names
 # - 「知道信息」= 至少有一个工具能读到这张表里的内容；
 # - 「操作数据」= 至少有工具能改它（只读也算覆盖，但要在理由里说清是只读）。
 COVERAGE: dict[str, tuple[str, ...] | str] = {
+    # ===== 求职邮件中心（2026-12）：只读邮件索引；授权凭据与同步内部状态刻意不暴露 =====
+    "mail_account": ("search_mail", "list_mail_threads"),
+    "mail_folder": "不暴露：文件夹是同步内部状态（远端名 / UIDVALIDITY / 游标），"
+    "助手需要的是邮件本身，暴露它只会让模型把实现细节当业务信息。",
+    "mail_message": ("search_mail", "get_mail_message"),
+    "mail_thread": ("list_mail_threads", "summarize_mail_actions"),
+    "mail_attachment": ("get_mail_message",),
+    "mail_credential": "不暴露：邮箱授权凭据（授权码 / OAuth 令牌）。是否可读由用户单独"
+    "授权的邮件数据范围决定，凭据本身永不进入模型上下文。",
+    "mail_sync_run": "不暴露：同步批次是内部状态（游标 / 计数 / 错误码），助手读邮件即可，"
+    "同步诊断留给界面上的同步状态条。",
+    "mail_draft": "不暴露：用户正在编辑的草稿正文属于未发送的私有内容，助手不读也不改。",
     # ===== 设置与密钥：刻意不暴露 =====
     "app_setting": "不暴露：全局设置（数据集、界面偏好）。改动会影响整个应用的行为，"
     "应当由用户在设置页显式操作，助手不代为修改。",

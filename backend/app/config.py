@@ -201,6 +201,20 @@ class Settings(BaseSettings):
         "codeload.github.com,api.github.com"
     )
 
+    # ===== 求职邮件中心（2026-12）=====
+    # Gmail / Outlook OAuth 应用凭据：只从环境变量 / .env 读，默认空 = 未配置
+    # （绑定入口会明确提示需要配置 OAuth 应用，不会假装能授权）。
+    mail_gmail_client_id: str = ""
+    mail_gmail_client_secret: str = ""
+    mail_outlook_client_id: str = ""
+    mail_outlook_client_secret: str = ""
+    # OAuth 回调基地址；空 = 按当前请求的 Host 推导（本地默认 127.0.0.1:8000）。
+    mail_oauth_redirect_base: str = ""
+    # IMAP / SMTP 连接与命令超时（秒）。外部网络 IO 必须有上限，避免同步卡死。
+    mail_network_timeout_seconds: float = Field(default=30.0, ge=5.0, le=300.0)
+    # 首次同步向前追溯天数（用户可在账户/设置里覆盖，默认近 90 天）。
+    mail_first_sync_days: int = Field(default=90, ge=1, le=365)
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",

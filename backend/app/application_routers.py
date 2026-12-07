@@ -96,6 +96,9 @@ from .api import (
     glossary_routes as glossary_api,
 )
 from .api import (
+    mail as mail_api,
+)
+from .api import (
     outbound as outbound_api,
 )
 from .api import (
@@ -223,6 +226,8 @@ ROUTERS = (
     provenance_api.router,
     usage_api.router,
     outbound_api.router,
+    # 求职邮件中心（2026-12）：账户/同步/读取/发送/AI/投投范围。
+    mail_api.router,
     # W17 私有表达资产：独立前缀 /api/resume-phrases（本地操作，不外发）。
     resume_phrases_api.router,
     # W18 离线对象批注：/api/share-packages/{id}/annotations 与 /api/resume-annotations。

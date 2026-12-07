@@ -36,7 +36,7 @@ from .runtime.log_redact import RedactExceptionFilter
 # 422 中文文案的唯一映射表放在中立层：HTTP 出口（本文件）与 action 契约层
 # （``services.actions.spec.validate_input``）共用同一份，避免两侧文案分叉。
 from .runtime.validation_copy import VALIDATION_MESSAGE_MAX_CHARS, validation_message
-from .services import startup_gate
+from .services import mail_lifecycle, startup_gate
 from .services.agent_task_recovery import recover_running_tasks
 from .services.ai_task_recovery import fail_orphaned_ai_tasks
 from .services.apply import apply_service
@@ -290,15 +290,16 @@ async def lifespan(_app: FastAPI):
     # 用户文件副本的启动回填同样放后台：扫描的是 base64 大字段，但 best-effort、
     # 幂等，失败只记日志，绝不阻断启动或请求。
     from .services.user_files import schedule_backfill
-
     schedule_backfill()
     # Q10：BOSS 登录保活的自动拉起调度（仅应用运行时；从未保活过的安装不打扰）。
     from .services.apply import login_keepalive_scheduler
-
     login_keepalive_scheduler.start_scheduler()
+    # 求职邮件中心：启动补齐 + 按配置间隔自动同步（详见 services/mail_lifecycle.py）。
+    mail_lifecycle.start_mail_sync_scheduler()
     try:
         yield
     finally:
+        mail_lifecycle.stop_mail_sync_scheduler()
         # 进程退出时收拢仍在后台跑的助手任务，保证释放连接与租约。
         await get_assistant_run_registry().shutdown()
         # LLM 共享连接池（AI 提速）：连接绑定在事件循环上，进程收尾时统一关闭。

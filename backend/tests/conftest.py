@@ -443,6 +443,12 @@ def client():
         from app.services import agent_task_events
 
         agent_task_events.stop_scheduler()
+        # 邮件中心的启动同步/定时同步同样会在 lifespan 里起后台线程：测试不连真实邮箱，
+        # 让它跑起来只会留下跨用例的后台写入；需要调度行为的用例自己 start/stop。
+        from app.services.mail import scheduler as mail_sync_scheduler
+
+        mail_sync_scheduler.stop_scheduler()
+        mail_sync_scheduler.reset_for_tests()
         yield test_client
     app.dependency_overrides.clear()
 

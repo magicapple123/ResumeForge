@@ -22,6 +22,7 @@ from ._tools_specs_data import DATA_TOOLS
 from ._tools_specs_diagnosis import DIAGNOSIS_TOOLS
 from ._tools_specs_document import DOCUMENT_TOOLS
 from ._tools_specs_external_resume import EXTERNAL_RESUME_TOOLS
+from ._tools_specs_mail import MAIL_TOOLS
 from ._tools_specs_quality import QUALITY_TOOLS
 from ._tools_specs_relaxed import RELAXED_TOOLS
 from ._tools_specs_report import REPORT_TOOLS
@@ -55,6 +56,9 @@ _TOOL_GROUPS: tuple[tuple[str, tuple[Tool, ...]], ...] = (
     ("tasks", TASK_TOOLS),
     # #3 外部简历只读两条（枚举 + 读正文），追加在末尾，不重排既有分组。
     ("external_resume", EXTERNAL_RESUME_TOOLS),
+    # 求职邮件中心（2026-12）：投投的邮件只读工具，同样追加在末尾，不重排既有分组。
+    # 默认不下发：数据范围 mail 默认关闭（见 data_scope.DEFAULT_SCOPES）。
+    ("mail", MAIL_TOOLS),
 )
 _TOOLS: tuple[Tool, ...] = tuple(tool for _, group in _TOOL_GROUPS for tool in group)
 

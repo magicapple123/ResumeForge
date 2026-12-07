@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""设置接口：求职助手「可读取的数据范围」（9 个范围 + 3 个预设）。
+"""设置接口：求职助手「可读取的数据范围」（10 个范围 + 3 个预设）。
 
 **为什么单独成文件**：``api/settings.py`` 已贴 500 行硬预算（与本文件的挂载方式同一
 理由，见 ``register_compaction_setting_routes``）。
