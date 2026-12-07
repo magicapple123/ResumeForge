@@ -21,6 +21,7 @@ export type SettingsSectionKey =
   | "appearance"
   | "interaction"
   | "notifications"
+  | "experimental"
   | "data"
   | "backup"
   | "about";
@@ -100,6 +101,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     navGroup: "interface",
     titleKey: "notificationsSettings.nav",
     introKey: "notificationsSettings.intro",
+  },
+  {
+    // Q4-C：实验性功能（默认关闭）挂在界面档末尾——它改的是"界面上出不出入口"。
+    key: "experimental",
+    navGroup: "interface",
+    titleKey: "settings.tab.experimental",
+    introKey: "settings.experimental.intro",
   },
   {
     key: "data",

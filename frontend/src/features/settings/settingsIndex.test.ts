@@ -30,6 +30,7 @@ const PANEL_SECTIONS: Record<string, SettingsSectionKey> = {
   AppearancePanel: "appearance",
   InteractionPanel: "interaction",
   NotificationsPanel: "notifications",
+  ExperimentalPanel: "experimental",
   DataPanel: "data",
   BackupPanel: "backup",
   AboutPanel: "about",
@@ -60,6 +61,7 @@ const CARD_IDS: Record<string, string> = {
   LocaleSettingsCard: "locale",
   ResumeFontCard: "font",
   NavigationSettingsCard: "navigation",
+  ResumeCenterDefaultViewCard: "resume-center-default-view",
   AssistantOrbCard: "orb",
   ShortcutSettingsCard: "shortcuts",
   BatchOperationCard: "batch",
@@ -75,6 +77,7 @@ const CARD_IDS: Record<string, string> = {
   HelpDiagnosticsCard: "diagnostics",
   ReminderPopupCard: "reminders",
   NotificationsCard: "notifications",
+  ExperimentalFeaturesCard: "experimental",
 };
 
 function panelsSource(): string {
@@ -101,7 +104,7 @@ function cardsOfPanel(source: string, panel: string): string[] {
 }
 
 describe("设置项索引", () => {
-  it("has a unique id per entry and covers all eleven sections", () => {
+  it("has a unique id per entry and covers all twelve sections", () => {
     const ids = SETTINGS_INDEX.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
 
@@ -109,7 +112,7 @@ describe("设置项索引", () => {
       const entries = SETTINGS_INDEX.filter((entry) => entry.section === section.key);
       expect(entries.length, `分组 ${section.key} 没有索引项`).toBeGreaterThan(0);
     }
-    expect(SETTINGS_SECTIONS).toHaveLength(11);
+    expect(SETTINGS_SECTIONS).toHaveLength(12);
     expect(SETTINGS_INDEX).toHaveLength(Object.keys(CARD_IDS).length);
   });
 
