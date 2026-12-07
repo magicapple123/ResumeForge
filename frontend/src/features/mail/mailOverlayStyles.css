@@ -1,0 +1,460 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Overlay surfaces of the job mail center (bind/link/recognition/compose/scope).
+ * Same rules as mail.css: tokens only, rf-mail-* scoping, no .ant-* overrides.
+ */
+
+/* ===== Modals (shared bits) ===== */
+.rf-mail-modal-intro {
+  margin: 0 0 12px;
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+}
+
+.rf-mail-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.rf-mail-form-label {
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+}
+
+.rf-mail-form-hint {
+  margin: 4px 0 0;
+  line-height: 1.55;
+}
+
+.rf-mail-form-grid,
+.rf-mail-compose-row,
+.rf-mail-send-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px 12px;
+  margin-top: 14px;
+}
+
+.rf-mail-compose-row,
+.rf-mail-send-row {
+  align-items: center;
+}
+
+.rf-mail-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rf-mail-remember {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 14px;
+}
+
+.rf-mail-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+
+.rf-mail-provider-grid .rf-mail-provider-option {
+  width: 100%;
+  height: auto;
+  padding: 6px 4px;
+  font-size: 12px;
+  white-space: normal;
+}
+
+/* ===== Accounts modal ===== */
+.rf-mail-account-list,
+.rf-mail-account-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rf-mail-account-item {
+  gap: 2px;
+  padding: 2px 6px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+}
+
+.rf-mail-account-list .rf-mail-account-row {
+  padding: 8px 6px;
+}
+
+.rf-mail-account-row.is-active {
+  background: var(--rf-brand-tint);
+}
+
+.rf-mail-account-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.rf-mail-account-email {
+  width: 100%;
+  font-weight: 500;
+}
+
+.rf-mail-account-meta {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-account-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* ===== Link-job modal ===== */
+.rf-mail-job-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  margin: 8px 0;
+  overflow-y: auto;
+}
+
+.rf-mail-job-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 4px;
+}
+
+.rf-mail-job-create {
+  margin-top: 10px;
+}
+
+/* ===== Attachment picker ===== */
+.rf-mail-attach-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rf-mail-attach-tabs,
+.rf-mail-attach-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rf-mail-attach-options {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.rf-mail-attach-option {
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
+}
+
+.rf-mail-attach-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rf-mail-attach-progress {
+  margin: 0;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+/* ===== Compose fields ===== */
+.rf-mail-compose-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.rf-mail-compose-account,
+.rf-mail-compose-body,
+.rf-mail-ai-instruction,
+.rf-mail-recognition-note {
+  width: 100%;
+}
+
+.rf-mail-compose-body {
+  resize: vertical;
+}
+
+.rf-mail-compose-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rf-mail-compose-attachment-head,
+.rf-mail-ai-head,
+.rf-mail-outbound-body-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ===== AI panel ===== */
+.rf-mail-ai-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
+}
+
+.rf-mail-ai-title {
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rf-mail-ai-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rf-mail-ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.rf-mail-ai-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ===== Send confirm / outbound preview ===== */
+.rf-mail-send-summary,
+.rf-mail-outbound {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rf-mail-outbound-body {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-outbound-warning {
+  margin: 0;
+  color: var(--rf-error-text);
+  font-size: 12px;
+}
+
+/* ===== Recognition confirm ===== */
+.rf-mail-recognition-job {
+  margin: 12px 0 4px;
+  font-weight: 600;
+}
+
+.rf-mail-recognition-diff {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
+}
+
+.rf-mail-diff-state {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+.rf-mail-diff-arrow {
+  color: var(--rf-text-tertiary);
+}
+
+.rf-mail-recognition-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+.rf-mail-recognition-check-title {
+  display: block;
+  font-weight: 500;
+}
+
+.rf-mail-recognition-check-hint {
+  display: block;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.rf-mail-recognition-reminder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: 22px;
+}
+
+/* ===== Classifier ===== */
+.rf-mail-classifier-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rf-mail-classifier-index {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 1px solid var(--rf-border);
+  border-radius: 50%;
+  background: var(--rf-surface-alt);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.rf-mail-classifier-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rf-mail-classifier-title {
+  font-weight: 600;
+}
+
+/* ===== Assistant scope ===== */
+.rf-mail-scope-enable {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rf-border-subtle);
+}
+
+.rf-mail-scope-enable-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rf-mail-scope-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rf-mail-scope-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.rf-mail-scope-accounts {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.rf-mail-scope-ai {
+  margin-top: 8px;
+  border-top: 1px solid var(--rf-border-subtle);
+  border-bottom: 0;
+}
+
+.rf-mail-attach-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
+}
+
+.rf-mail-security-select {
+  width: 132px;
+}
+
+.rf-mail-classifier-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rf-mail-classifier-desc {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.rf-mail-context-label {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.rf-mail-outbound-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rf-mail-context-hint {
+  margin: 0;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.rf-mail-context-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rf-mail-context-value {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

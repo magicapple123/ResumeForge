@@ -55,7 +55,7 @@ export interface AssistantRelaxedModeSetting {
 }
 
 /**
- * 助手「可读取的数据范围」的 9 个稳定键（与后端 `data_scope.SCOPE_KEYS` 逐字一致）。
+ * 助手「可读取的数据范围」的 10 个稳定键（与后端 `data_scope.SCOPE_KEYS` 逐字一致）。
  *
  * 这是**数据出网边界**：关掉某个范围后界面照旧能看能改，只是助手读不到它。
  */
@@ -68,7 +68,8 @@ export type AssistantDataScopeKey =
   | "profile_claims"
   | "materials"
   | "knowledge"
-  | "interview";
+  | "interview"
+  | "mail";
 
 /** 一个预设（键名 + 成员）。集合由后端给，前端不复制一份以免两边漂移。 */
 export interface AssistantDataScopePreset {

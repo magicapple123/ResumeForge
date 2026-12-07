@@ -1,0 +1,350 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Mail center shell layout (prototype `.mail-page` / `.mail-panel` / list).
+ * Colors and radii follow the project tokens; the only literal color is the neutral
+ * panel elevation shadow, which has no design token.
+ */
+
+/* The page owns its viewport area: the shared scroller must not scroll twice. */
+.app-content:has(> .rf-mail-page) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.rf-mail-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 12px;
+  padding: 18px 20px 20px;
+  color: var(--rf-text-body);
+}
+
+/* ===== Mailbox toolbar ===== */
+.rf-mail-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+}
+
+.rf-mail-toolbar .rf-mail-account-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  background: var(--rf-surface);
+  text-align: left;
+}
+
+.rf-mail-toolbar .rf-mail-account-button:hover {
+  border-color: var(--rf-border-strong);
+}
+
+.rf-mail-provider-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--rf-brand);
+  background: var(--rf-brand-tint);
+}
+
+.rf-mail-account-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.rf-mail-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rf-mail-account-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-account-caret {
+  flex: none;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.rf-mail-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Toolbar action buttons follow the taller account card (52px row, 44px buttons). */
+.rf-mail-toolbar-actions .rf-mail-action-button {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+}
+
+.rf-mail-account-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--rf-success-text);
+  vertical-align: middle;
+}
+
+/* ===== Single mail panel card ===== */
+.rf-mail-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--rf-border);
+  border-radius: 14px;
+  background: var(--rf-surface);
+  box-shadow: 0 2px 10px rgb(15 23 42 / 3%);
+}
+
+/* ===== Panel sub-toolbar: folder pills + search + filters ===== */
+.rf-mail-subtoolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--rf-border-subtle);
+  flex-wrap: wrap;
+}
+
+.rf-mail-folder-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Native buttons so the hover background stays a single layer (antd text buttons added a
+   1px hover border and a translucent overlay on top of the pill). */
+.rf-mail-folder-tabs .rf-mail-folder-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  appearance: none;
+  color: var(--rf-text-secondary);
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rf-mail-folder-tabs .rf-mail-folder-tab:focus-visible {
+  outline: 2px solid var(--rf-info);
+  outline-offset: -2px;
+}
+
+.rf-mail-folder-tabs .rf-mail-folder-tab:hover {
+  color: var(--rf-brand);
+  background: var(--rf-brand-wash);
+}
+
+.rf-mail-folder-tabs .rf-mail-folder-tab.is-active {
+  color: var(--rf-brand);
+  background: var(--rf-brand-tint);
+  font-weight: 600;
+}
+
+.rf-mail-folder-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rf-mail-tab-count {
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-search-box {
+  min-width: 160px;
+  max-width: 300px;
+  flex: 1;
+  margin-left: auto;
+}
+
+.rf-mail-search-box .ant-input-affix-wrapper {
+  height: 36px;
+  padding-block: 0;
+}
+
+.rf-mail-search-box input {
+  height: 32px;
+}
+
+.rf-mail-subtoolbar .rf-mail-filter-button,
+.rf-mail-subtoolbar .rf-mail-context-toggle {
+  height: 36px;
+  border-radius: 8px;
+  color: var(--rf-text-secondary);
+}
+
+.rf-mail-filter-button.is-active {
+  color: var(--rf-brand);
+  border-color: var(--rf-brand);
+  background: var(--rf-brand-tint);
+}
+
+/* ===== Thin sync strip ===== */
+.rf-mail-sync-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 34px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--rf-border-subtle);
+  background: var(--rf-surface-alt);
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-sync-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rf-mail-sync-note {
+  color: var(--rf-text-tertiary);
+}
+
+.rf-mail-sync-spacer {
+  flex: 1;
+}
+
+.rf-mail-sync-auto {
+  white-space: nowrap;
+}
+
+.rf-mail-sync-select {
+  width: 96px;
+}
+
+.rf-mail-sync-smart {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--rf-text-secondary);
+}
+
+/* ===== Three-pane workspace ===== */
+.rf-mail-workspace {
+  display: grid;
+  grid-template-columns: 330px minmax(360px, 1fr) 286px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ===== Responsive ===== */
+/* Below the `base` viewport the context pane moves into a drawer (see MailPage),
+   so the workspace keeps two readable columns instead of squeezing three. */
+@media (max-width: 1366px) {
+  .rf-mail-workspace {
+    grid-template-columns: 310px minmax(0, 1fr);
+  }
+
+  .rf-mail-search-box {
+    max-width: none;
+  }
+
+  .rf-mail-folder-tabs .rf-mail-folder-tab {
+    padding: 0 9px;
+  }
+}
+
+@media (max-width: 767px) {
+  .rf-mail-page {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .rf-mail-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .rf-mail-toolbar .rf-mail-account-button {
+    flex: 1 1 100%;
+  }
+
+  .rf-mail-toolbar-actions {
+    flex: 1;
+  }
+
+  .rf-mail-toolbar-actions .rf-mail-action-button {
+    flex: 1;
+  }
+
+  .rf-mail-subtoolbar {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .rf-mail-folder-tabs {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .rf-mail-folder-tabs .rf-mail-folder-tab {
+    flex: 0 0 auto;
+  }
+
+  .rf-mail-search-box {
+    flex: 1 1 100%;
+  }
+
+  .rf-mail-sync-auto {
+    display: none;
+  }
+
+  .rf-mail-workspace {
+    display: block;
+  }
+
+  .rf-mail-list-pane {
+    height: 100%;
+    border-right: 0;
+  }
+
+  .rf-mail-workspace.is-detail .rf-mail-list-pane {
+    display: none;
+  }
+
+  .rf-mail-workspace.is-detail .rf-mail-reader-pane {
+    display: block;
+  }
+}

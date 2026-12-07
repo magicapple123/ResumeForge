@@ -12,8 +12,8 @@ import AssistantMessageList from "../features/assistant/components/AssistantMess
 import AssistantWorkspaceHeader from "../features/assistant/components/AssistantWorkspaceHeader";
 import { t } from "../i18n";
 import { useLocale } from "../i18n/i18nContext";
-import { readStoredReasoningEffort } from "../features/assistant/readStoredReasoningEffort";
-import { readStoredWebSearch, writeStoredWebSearch } from "../features/assistant/webSearchPref";
+import { useAssistantMailAnalysis } from "../features/assistant/hooks/useAssistantMailAnalysis";
+import { useAssistantPagePreferences } from "../features/assistant/hooks/useAssistantPagePreferences";
 import type { StarterPrompt } from "../features/assistant/assistantTypes";
 import { positiveId } from "../features/assistant/assistantUtils";
 import { useAssistantAttachments } from "../features/assistant/hooks/useAssistantAttachments";
@@ -42,17 +42,17 @@ import { useRestoreStreamingConversation } from "../features/assistant/hooks/use
 import { useAssistantDisplayStream } from "../features/assistant/hooks/useThrottledStreamingText";
 import AssistantSidebarSlot from "./AssistantSidebarSlot";
 import type { AssistantPageProps } from "./assistantPageTypes";
-import type { AssistantConversationBrief, AssistantSurface, ReasoningEffort } from "../types";
-
-export {
-  AssistantMessageContent,
-  MessageReasoning,
-  MessageSources,
-  StreamingStatus,
-} from "../features/assistant/components/AssistantMessageContent";
+import type { AssistantConversationBrief, AssistantSurface } from "../types";
 
 /** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
-export const DEEP_LINK_PARAMS: readonly string[] = ["surface", "ask", "conversation", "new"];
+export const DEEP_LINK_PARAMS: readonly string[] = [
+  "surface",
+  "ask",
+  "conversation",
+  "new",
+  "mail_message_id",
+  "autosend",
+];
 
 export default function AssistantPage({
   autoFocusComposer = false,
@@ -71,10 +71,8 @@ export default function AssistantPage({
   // F36：岗位/简历关联的状态、发送后清空、切会话清空与引用片跳转都由这个 hook 统一持有。
   const { jobIds, resumeRefs, setJobIds, setResumeRefs, clearContextRefs, openReference } =
     useAssistantContextSelection(searchParams);
-  // 允许联网：惰性读上次的选择（首帧就是对的，不会先闪一下"关"再变"开"）。
-  const [webSearch, setWebSearch] = useState(readStoredWebSearch);
-  const [reasoningEffort, setReasoningEffort] =
-    useState<ReasoningEffort>(readStoredReasoningEffort);
+  const { webSearch, setWebSearch, reasoningEffort, setReasoningEffort } =
+    useAssistantPagePreferences();
   const [groupTarget, setGroupTarget] = useState<AssistantConversationBrief | null>(null);
   const [groupValue, setGroupValue] = useState("");
   const [groupMode, setGroupMode] = useState<GroupEditorMode>("move");
@@ -178,6 +176,7 @@ export default function AssistantPage({
     stop,
     regenerate,
   } = stream;
+  const mailAnalysis = useAssistantMailAnalysis({ content, setContent, send });
   const { displayText, displayReasoning } = useAssistantDisplayStream(stream);
   const historyMessages = detail?.messages ?? [];
   // #30：编辑用户消息 = 删除该条及之后的消息再重跑；确认后走批量删除 + 原发送链路。
@@ -199,6 +198,8 @@ export default function AssistantPage({
     stop,
     clearContent: () => setContent(""),
     notify: (text) => message.warning(text),
+    transformText: mailAnalysis.transformText,
+    onAfterSend: mailAnalysis.clearMailContext,
   });
   // 上下文用量（需求 #6）：流式事件优先，切会话时补一次 GET（失败静默）。
   const editQueued = useCallback(
@@ -253,17 +254,6 @@ export default function AssistantPage({
     surface,
     selectConversation,
   });
-
-  // 思考强度：切一次记一次，下次打开助手页沿用上次的选择。
-  useEffect(() => {
-    window.localStorage.setItem("resumeforge.assistant.reasoning_effort", reasoningEffort);
-  }, [reasoningEffort]);
-
-  // 允许联网：与思考强度并排记一次。走 webSearchPref 而不是直接写 localStorage，
-  // 是为了在存储被禁用时不抛（那会让整页白屏）。
-  useEffect(() => {
-    writeStoredWebSearch(webSearch);
-  }, [webSearch]);
 
   // 深链 / ?new=1 / 欢迎草稿三段引导 effect：整域下沉到 useAssistantUrlBootstrap。
   useAssistantUrlBootstrap({
@@ -404,6 +394,7 @@ export default function AssistantPage({
           progressText={progressText}
           streamError={streamError}
           messageEndRef={messageEndRef}
+          mailNotice={mailAnalysis.notice}
           hasEarlier={detail?.has_earlier ?? false}
           earlierLoading={earlierLoading}
           onLoadEarlier={() => void handleLoadEarlier()}
@@ -466,6 +457,8 @@ export default function AssistantPage({
           onContentChange={setContent}
           onJobIdsChange={setJobIds}
           onResumeRefsChange={setResumeRefs}
+          mailContextLabel={mailAnalysis.chipLabel}
+          onClearMailContext={mailAnalysis.clearMailContext}
           onWebSearchChange={setWebSearch}
           onReasoningEffortChange={setReasoningEffort}
           onToggleSkill={(skill, enabled) => void handleToggleSkill(skill, enabled)}

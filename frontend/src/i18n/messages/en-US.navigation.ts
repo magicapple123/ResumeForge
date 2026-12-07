@@ -11,6 +11,7 @@ const navigation = {
   "navigation.item.resumes": "Resume Center",
   "navigation.item.apply": "Apply desk",
   "navigation.item.webform": "Web form",
+  "navigation.item.mail": "Mail",
   "navigation.item.tracker": "Job tracker",
   "navigation.item.interview": "Mock interview",
   "navigation.item.assistant": "Job assistant",

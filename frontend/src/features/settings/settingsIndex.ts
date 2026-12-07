@@ -48,7 +48,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   // 助手行为
   { id: "search", section: "assistant-behavior", titleKey: "searchCard.title" },
   { id: "relaxed", section: "assistant-behavior", titleKey: "assistantPermission.settings.title" },
-  // #4 数据范围：9 个范围 + 3 个预设（数据出网边界）。
+  // #4 数据范围：10 个范围 + 3 个预设（数据出网边界）。
   { id: "data-scope", section: "assistant-behavior", titleKey: "assistantScope.settings.title" },
   { id: "limits", section: "assistant-behavior", titleKey: "assistantLimits.settings.title" },
   { id: "tools", section: "assistant-behavior", titleKey: "assistantTools.title" },

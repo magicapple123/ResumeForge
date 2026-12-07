@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 设置页「求职助手 · 数据范围」卡（#4）：9 个范围 + 3 个预设、脏标记、保存与边界文案。 */
+/** 设置页「求职助手 · 数据范围」卡（#4）：10 个范围 + 3 个预设、脏标记、保存与边界文案。 */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ import AssistantDataScopeCard from "./AssistantDataScopeCard";
 import { t } from "../../i18n";
 import type { AssistantDataScopeKey, AssistantDataScopeSetting } from "../../types";
 
-const ALL: AssistantDataScopeKey[] = [
+const ALL_KEYS: AssistantDataScopeKey[] = [
   "jobs",
   "applications",
   "outreach",
@@ -25,10 +25,14 @@ const ALL: AssistantDataScopeKey[] = [
   "materials",
   "knowledge",
   "interview",
+  "mail",
 ];
 
+/** 预设 all 只覆盖升级前那 9 个范围；mail 需要用户单独开启。 */
+const PREFS_ALL: AssistantDataScopeKey[] = ALL_KEYS.filter((key) => key !== "mail");
+
 const PRESETS = [
-  { key: "all", scopes: ALL },
+  { key: "all", scopes: PREFS_ALL },
   {
     key: "job_loop",
     scopes: [
@@ -44,7 +48,7 @@ const PRESETS = [
 ];
 
 function payload(scopes: AssistantDataScopeKey[], preset = "custom"): AssistantDataScopeSetting {
-  return { scopes, preset, scope_keys: ALL, presets: PRESETS };
+  return { scopes, preset, scope_keys: ALL_KEYS, presets: PRESETS };
 }
 
 function renderCard() {
@@ -62,7 +66,7 @@ async function checkboxFor(scope: AssistantDataScopeKey) {
 
 beforeEach(() => {
   apiMocks.getAssistantDataScope.mockReset();
-  apiMocks.getAssistantDataScope.mockResolvedValue(payload(ALL, "all"));
+  apiMocks.getAssistantDataScope.mockResolvedValue(payload(PREFS_ALL, "all"));
   apiMocks.saveAssistantDataScope.mockReset();
   apiMocks.saveAssistantDataScope.mockImplementation(async (body: { scopes: string[] }) =>
     payload(body.scopes as AssistantDataScopeKey[]),
@@ -74,10 +78,10 @@ afterEach(() => {
 });
 
 describe("AssistantDataScopeCard 数据范围", () => {
-  it("渲染 9 个范围与 3 个预设，并写明这是数据出网边界而不是界面过滤", async () => {
+  it("渲染 10 个范围与 3 个预设，并写明这是数据出网边界而不是界面过滤", async () => {
     renderCard();
 
-    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(9));
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(10));
     expect(await screen.findByText(t("assistantScope.settings.intro"))).toBeInTheDocument();
     expect(screen.getByText(t("assistantScope.settings.boundary"))).toBeInTheDocument();
     expect(screen.getByText(t("assistantScope.preset.all"))).toBeInTheDocument();
@@ -87,8 +91,8 @@ describe("AssistantDataScopeCard 数据范围", () => {
 
   it("每个开关都写清关掉后的能力损失", async () => {
     renderCard();
-    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(9));
-    for (const scope of ALL) {
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(10));
+    for (const scope of ALL_KEYS) {
       expect(
         screen.getByText(t(`assistantScope.scope.${scope}.loss` as Parameters<typeof t>[0])),
       ).toBeInTheDocument();
@@ -97,7 +101,7 @@ describe("AssistantDataScopeCard 数据范围", () => {
 
   it("切预设只改勾选（不直接落库），保存时才 PUT 整组范围", async () => {
     renderCard();
-    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(9));
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(10));
 
     fireEvent.click(screen.getByText(t("assistantScope.preset.minimal")));
     expect(apiMocks.saveAssistantDataScope).not.toHaveBeenCalled();
@@ -121,7 +125,7 @@ describe("AssistantDataScopeCard 数据范围", () => {
 
   it("撤销修改回到已保存的勾选，且脏标记消失", async () => {
     renderCard();
-    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(9));
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(10));
 
     fireEvent.click(await checkboxFor("jobs"));
     expect(screen.getByText(t("assistantScope.settings.dirty"))).toBeInTheDocument();
@@ -134,7 +138,7 @@ describe("AssistantDataScopeCard 数据范围", () => {
   it("保存失败时保留当前勾选并提示原因", async () => {
     apiMocks.saveAssistantDataScope.mockRejectedValue(new Error("forbidden"));
     renderCard();
-    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(9));
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(10));
 
     fireEvent.click(await checkboxFor("jobs"));
     fireEvent.click(screen.getByRole("button", { name: t("assistantScope.settings.save") }));

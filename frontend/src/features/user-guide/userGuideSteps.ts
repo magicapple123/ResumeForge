@@ -11,6 +11,7 @@
 import type { GuideStep } from "./guideTypes";
 import { ASSISTANT_STEPS } from "./assistantSteps";
 import { DATA_BACKUP_STEPS } from "./dataBackupSteps";
+import { MAIL_STEPS } from "./mailSteps";
 import { RESUME_STEPS } from "./resumeSteps";
 import { SETUP_PROFILE_STEPS } from "./setupProfileSteps";
 import { WORKFLOW_STEPS } from "./workflowSteps";
@@ -22,5 +23,6 @@ export const GUIDE_STEPS: GuideStep[] = [
   ...WORKFLOW_STEPS,
   ...RESUME_STEPS,
   ...ASSISTANT_STEPS,
+  ...MAIL_STEPS,
   ...DATA_BACKUP_STEPS,
 ];

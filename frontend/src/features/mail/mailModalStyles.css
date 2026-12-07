@@ -1,0 +1,498 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Mail-center overlay chrome and form rows (prototype `.modal` / `.form-row`).
+ * Loaded after mailOverlayStyles.css so it can supersede the first-round rules.
+ */
+
+.rf-mail-modal {
+  color: var(--rf-text-body);
+}
+
+.rf-mail-modal-title {
+  color: var(--rf-brand);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Shared inline notice block (prototype `.inline-alert`). */
+.rf-mail-inline-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 12px 0;
+  padding: 11px 12px;
+  border: 1px solid var(--rf-border);
+  border-radius: 9px;
+  background: var(--rf-surface-alt);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.rf-mail-inline-alert.is-info {
+  border-color: color-mix(in srgb, var(--rf-info) 25%, var(--rf-border));
+  background: var(--rf-info-bg);
+  color: var(--rf-info);
+}
+
+.rf-mail-modal-intro {
+  margin: 0 0 12px;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.rf-mail-modal-footnote {
+  flex: 1;
+  min-width: 0;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ===== Form rows: 110px label column + control column ===== */
+.rf-mail-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.rf-mail-form-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.rf-mail-form-row.is-top {
+  align-items: start;
+}
+
+.rf-mail-form-row.is-top .rf-mail-form-label {
+  padding-top: 9px;
+}
+
+.rf-mail-form-label {
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+}
+
+/* Prototype form controls inherit the 14px body size; antd's 16px made the centered
+   cards read noticeably larger than every other card in the app. */
+.rf-mail-form-control .ant-input,
+.rf-mail-form-control .ant-input-affix-wrapper,
+.rf-mail-form-control .ant-input-number,
+.rf-mail-form-control .ant-select,
+.rf-mail-form-control .ant-select-selection-item,
+.rf-mail-form-control .ant-select-selection-placeholder,
+.rf-mail-form-control textarea {
+  font-size: 14px;
+}
+
+.rf-mail-form-control .ant-input,
+.rf-mail-form-control .ant-input-affix-wrapper,
+.rf-mail-form-control .ant-select-selector,
+.rf-mail-form-control textarea {
+  line-height: 1.5;
+}
+
+.rf-mail-form-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rf-mail-form-hint {
+  margin: 0;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.rf-mail-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rf-mail-security-select {
+  width: 132px;
+}
+
+/* Checkbox row (prototype `.check-row`). */
+.rf-mail-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 1px solid var(--rf-border);
+  border-radius: 9px;
+  background: var(--rf-surface);
+}
+
+.rf-mail-check-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rf-mail-check-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rf-mail-check-desc {
+  color: var(--rf-text-secondary);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+/* ===== Provider grid (bind modal) ===== */
+.rf-mail-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+
+.rf-mail-provider-grid .rf-mail-provider-option {
+  width: 100%;
+  height: 48px;
+  padding: 7px 4px;
+  border: 1px solid var(--rf-border);
+  border-radius: 9px;
+  background: var(--rf-surface);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  white-space: normal;
+}
+
+.rf-mail-provider-grid .rf-mail-provider-option.is-active {
+  border-color: var(--rf-brand);
+  background: var(--rf-brand-tint);
+  color: var(--rf-brand);
+  font-weight: 600;
+}
+
+/* ===== Accounts modal ===== */
+.rf-mail-account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rf-mail-account-item {
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  background: var(--rf-surface);
+  overflow: hidden;
+}
+
+/* Native buttons so the row keeps one hover background and a stable height (the antd
+   text-button hover used to add a 1px border and a translucent layer, same bug as the list). */
+.rf-mail-account-list .rf-mail-account-row {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--rf-text-body);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.rf-mail-account-list .rf-mail-account-row:hover {
+  background: var(--rf-brand-wash);
+}
+
+.rf-mail-account-list .rf-mail-account-row:focus-visible {
+  outline: 2px solid var(--rf-info);
+  outline-offset: -2px;
+}
+
+.rf-mail-account-list .rf-mail-account-row.is-active,
+.rf-mail-account-list .rf-mail-account-row.is-active:hover {
+  background: var(--rf-brand-tint);
+}
+
+.rf-mail-account-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.rf-mail-account-email {
+  overflow: hidden;
+  color: var(--rf-text-body);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rf-mail-account-meta {
+  overflow: hidden;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rf-mail-account-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.rf-mail-account-status {
+  min-height: 20px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--rf-warning-text) 30%, var(--rf-border));
+  border-radius: 4px;
+  background: var(--rf-warning-bg);
+  color: var(--rf-warning-text);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.rf-mail-account-unread {
+  color: var(--rf-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.rf-mail-account-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0 8px 6px;
+}
+
+/* ===== Compose: AI bar above the body ===== */
+.rf-mail-ai-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border);
+  border-radius: 9px;
+  background: var(--rf-brand-wash);
+}
+
+.rf-mail-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rf-mail-ai-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--rf-brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rf-mail-ai-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rf-mail-ai-collapse {
+  background: transparent;
+}
+
+.rf-mail-ai-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rf-mail-ai-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rf-mail-ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--rf-text-secondary);
+  font-size: 11px;
+}
+
+.rf-mail-ai-custom-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rf-mail-compose-body {
+  width: 100%;
+  resize: vertical;
+}
+
+.rf-mail-compose-attachment-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ===== Link-job modal ===== */
+.rf-mail-job-search {
+  margin-bottom: 10px;
+}
+
+.rf-mail-job-list {
+  max-height: 300px;
+  min-height: 120px;
+  overflow-y: auto;
+  padding: 2px;
+  border: 1px solid var(--rf-border);
+  border-radius: 9px;
+  background: var(--rf-surface-alt);
+}
+
+.rf-mail-radio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.rf-mail-job-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--rf-surface);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+}
+
+.rf-mail-job-option:hover {
+  background: var(--rf-brand-wash);
+}
+
+.rf-mail-job-option:has(input:checked) {
+  border-color: var(--rf-brand);
+  background: var(--rf-brand-tint);
+}
+
+.rf-mail-job-option-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rf-mail-job-option-company {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-job-option-title {
+  color: var(--rf-text-body);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-job-create {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rf-border-subtle);
+}
+
+.rf-mail-account-item {
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  background: var(--rf-surface);
+  overflow: hidden;
+}
+
+.rf-mail-account-item > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--rf-text-body);
+  text-align: left;
+  white-space: normal;
+}
+
+.rf-mail-account-item > button.is-active {
+  background: var(--rf-brand-tint);
+}
+
+.rf-mail-account-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 11px 12px;
+  border: 1px solid color-mix(in srgb, var(--rf-error-text) 25%, var(--rf-border));
+  border-radius: 9px;
+  background: var(--rf-error-bg);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.rf-mail-account-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rf-mail-compose-quote-collapse {
+  margin-top: 4px;
+  background: transparent;
+}
+
+.rf-mail-compose-quote {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--rf-border-strong);
+  border-radius: 0 8px 8px 0;
+  background: var(--rf-surface-alt);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

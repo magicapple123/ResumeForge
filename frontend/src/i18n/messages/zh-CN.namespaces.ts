@@ -37,6 +37,7 @@ import research from "./zh-CN.research";
 import external from "./zh-CN.external";
 // 外部简历「在应用内改字 / 历史版本」（issue #5）：编辑流程与只读详情是两件事。
 import externalEdit from "./zh-CN.externalEdit";
+import mail from "./zh-CN.mail";
 import ocrScan from "./zh-CN.ocrScan";
 import voiceMemo from "./zh-CN.voiceMemo";
 import responsive from "./zh-CN.responsive";
@@ -156,7 +157,7 @@ import assistantHooks from "./zh-CN.assistantHooks";
 import assistantBreadth from "./zh-CN.assistantBreadth";
 import assistantMemory from "./zh-CN.assistantMemory";
 import assistantLimits from "./zh-CN.assistantLimits";
-// 助手「数据范围」（#4）：9 个范围 + 3 个预设。
+// 助手「数据范围」（#4）：10 个范围 + 3 个预设。
 import assistantScope from "./zh-CN.assistantScope";
 import contactSeparator from "./zh-CN.contactSeparator";
 import skillColumns from "./zh-CN.skillColumns";
@@ -479,6 +480,8 @@ const namespaces = {
   ...interviewKnowledge,
   /** 外部简历的编辑页与历史版本（#5）。放最后展开：新增命名空间，不与既有 key 重名。 */
   ...externalEdit,
+  /** 求职邮件中心（2026-12）：邮件列表/阅读/回复/附件/AI/投投范围。 */
+  ...mail,
 } as const;
 
 export default namespaces;

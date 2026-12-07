@@ -240,6 +240,36 @@ const userGuideFlow = {
     "页头「面试速览」按公司一页汇总调研、面经、问答与反问，可打印；「抽题自测」把问答卡翻面看答案。详情弹窗标注来源是否还在（待补来源 / 来源已删除）；「复习队列」按还记得 / 需要重写 / 跳过逐条复核。",
   "userGuideFlow.assistant.step2.actionLabel": "打开资料箱",
   // ── 第 1 步 · 数据备份与更新（dataBackupSteps.ts） ──
+  // ── 求职邮件中心（2026-12，mailSteps.ts）──
+  "userGuideFlow.mail.step1.title": "查收与回复求职邮件",
+  "userGuideFlow.mail.step1.heading": "面试通知、测评截止和 HR 回复都在邮箱里",
+  "userGuideFlow.mail.step1.description":
+    "绑定常用邮箱后，收件、回复、简历附件与岗位进度在同一页完成；识别只给建议，不替你改数据。",
+  "userGuideFlow.mail.step1.point1.lead": "先绑定邮箱",
+  "userGuideFlow.mail.step1.point1.text":
+    "QQ/163 填授权码，通用邮箱填 IMAP/SMTP，Gmail 与 Outlook 用 OAuth；授权存系统安全存储，重启自动恢复，不会隔三差五要求重登。",
+  "userGuideFlow.mail.step1.point2.lead": "首次同步90天",
+  "userGuideFlow.mail.step1.point2.text":
+    "首次会完整收取近 90 天收件箱并同步已发送 / 草稿 / 归档，之后增量同步；运行期间默认每 5 分钟同步一次，也可手动点「同步最新状态」。",
+  "userGuideFlow.mail.step1.point3.lead": "状态跟随服务器",
+  "userGuideFlow.mail.step1.point3.text":
+    "在别的客户端删除、已读、星标或回复，同步后这里会一致；外部回复会并入原会话，只有完整同步成功才删本地邮件，断网不会误删。",
+  "userGuideFlow.mail.step1.point4.lead": "回复全部的条件",
+  "userGuideFlow.mail.step1.point4.text":
+    "当前账户是唯一收件人且没有抄送时不显示「回复全部」；有其它 To/Cc 时才显示，并自动排除你自己、去重。",
+  "userGuideFlow.mail.step1.point5.lead": "三类附件混合加",
+  "userGuideFlow.mail.step1.point5.text":
+    "回复和写信都可加内部简历（真实导出）、外部简历原件或设备上的任意文件；发送失败会保留正文与附件，不会丢。",
+  "userGuideFlow.mail.step1.point6.lead": "识别依据可核对",
+  "userGuideFlow.mail.step1.point6.text":
+    "求职邮件视图会列出识别依据，可手动加入 / 移出或纠正关联岗位；进度与提醒只在你勾选并确认后才写入。",
+  "userGuideFlow.mail.step1.point7.lead": "AI 只出草稿",
+  "userGuideFlow.mail.step1.point7.text":
+    "回复和写信可按自定义语气、篇幅和要求生成草稿，发送前先看外发预览；草稿可改，永远不会自动发出。",
+  "userGuideFlow.mail.step1.point8.lead": "投投读邮件默认关",
+  "userGuideFlow.mail.step1.point8.text":
+    "助手读取邮件是独立权限，升级后默认关闭；开启后默认只读求职邮件，可扩到当前会话、指定账户或全部，读取不会改变已读状态。",
+  "userGuideFlow.mail.step1.actionLabel": "前往邮件",
   "userGuideFlow.dataBackup.step1.title": "数据备份与更新",
   "userGuideFlow.dataBackup.step1.heading": "把数据带走，或换一份",
   "userGuideFlow.dataBackup.step1.description": "所有数据都在这台电脑上；换机器前先导出一份。",
@@ -303,7 +333,7 @@ const userGuideFlow = {
   "userGuideFlow.modal.title": "欢迎使用简历通",
   "userGuideFlow.modal.quickStart.heading": "从这里开始",
   "userGuideFlow.modal.quickStart.description": "三条路都通向你的第一份可交付简历，选一条顺的走。",
-  "userGuideFlow.modal.action.viewFullGuide": "查看完整指南（8 步）",
+  "userGuideFlow.modal.action.viewFullGuide": "查看完整指南（9 步）",
   "userGuideFlow.modal.action.loadSample": "载入示例数据体验",
   "userGuideFlow.modal.action.later": "稍后查看",
   "userGuideFlow.modal.action.prev": "上一步",

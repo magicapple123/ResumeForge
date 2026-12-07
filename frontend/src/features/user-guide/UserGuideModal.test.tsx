@@ -269,7 +269,7 @@ describe("快速开始首屏（initialQuickStart）", () => {
   it("点「查看完整指南（8 步）」切到步骤视图，从第 1 步开始", () => {
     renderGuide({ initialQuickStart: true });
 
-    fireEvent.click(screen.getByRole("button", { name: /查看完整指南（8 步）/ }));
+    fireEvent.click(screen.getByRole("button", { name: /查看完整指南（9 步）/ }));
     expect(screen.getByText("选择预设或自定义模型")).toBeInTheDocument();
     // 完整视图的底部按钮原样保留。
     expect(screen.getByRole("button", { name: /载入示例数据体验/ })).toBeInTheDocument();

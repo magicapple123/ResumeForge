@@ -39,6 +39,7 @@ const registryMock = vi.hoisted(() => {
     "ExternalResumesPage",
     "ApplyPage",
     "WebFormPage",
+    "MailPage",
     "TrackerPage",
     "FavoritesPage",
     "AssistantPage",

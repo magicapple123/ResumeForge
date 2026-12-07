@@ -13,6 +13,7 @@ const navigation = {
   "navigation.item.resumes": "简历中心",
   "navigation.item.apply": "投递台",
   "navigation.item.webform": "网申填表",
+  "navigation.item.mail": "邮件",
   "navigation.item.tracker": "求职进度",
   "navigation.item.interview": "模拟面试",
   "navigation.item.assistant": "求职助手",

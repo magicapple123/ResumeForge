@@ -242,6 +242,37 @@ const userGuideFlow = {
     "The header's “Interview overview” sums up research, interview reviews, Q&A and follow-ups per company on one printable page; “Quiz yourself” flips through Q&A cards. The detail dialog marks whether the source still exists (Source to add / Source deleted); the “Review queue” reviews entries one by one as Remember it / Needs rewrite / Skip.",
   "userGuideFlow.assistant.step2.actionLabel": "Open the material library",
   // ── Step 1 · Backup and updates (dataBackupSteps.ts) ──
+  // ── Job mail center (2026-12, mailSteps.ts) ──
+  "userGuideFlow.mail.step1.title": "Read and reply to job mail",
+  "userGuideFlow.mail.step1.heading":
+    "Interview invites, assessment deadlines and HR replies all live in your inbox",
+  "userGuideFlow.mail.step1.description":
+    "Connect your mailboxes and read, reply, attach resumes and link jobs on one page; recognition only suggests and never changes your data.",
+  "userGuideFlow.mail.step1.point1.lead": "Connect a mailbox",
+  "userGuideFlow.mail.step1.point1.text":
+    "QQ/163 use app passwords, generic mailboxes fill in IMAP/SMTP, Gmail and Outlook use OAuth. Credentials stay in the OS secure store and survive restart.",
+  "userGuideFlow.mail.step1.point2.lead": "First sync 90 days",
+  "userGuideFlow.mail.step1.point2.text":
+    "First sync pulls the full 90-day inbox plus Sent / Drafts / Archive, then runs incrementally; default interval 5 minutes, manual sync always available.",
+  "userGuideFlow.mail.step1.point3.lead": "State follows the server",
+  "userGuideFlow.mail.step1.point3.text":
+    "State matches the server after sync; remote replies merge into the thread; local mail is removed only after a complete trusted sync, never on error.",
+  "userGuideFlow.mail.step1.point4.lead": "When reply-all appears",
+  "userGuideFlow.mail.step1.point4.text":
+    "Reply-all is hidden when this account is the only recipient and there is no Cc; otherwise it appears with your own address excluded and duplicates removed.",
+  "userGuideFlow.mail.step1.point5.lead": "Mix three attachment sources",
+  "userGuideFlow.mail.step1.point5.text":
+    "Reply and compose can mix an internal resume (real export), an external resume original, or any device file; a failed send keeps the body and attachments.",
+  "userGuideFlow.mail.step1.point6.lead": "Check the evidence",
+  "userGuideFlow.mail.step1.point6.text":
+    "Each mail shows why it was classified; you can include, exclude or relink it. Progress and reminders are written only after you tick and confirm.",
+  "userGuideFlow.mail.step1.point7.lead": "AI drafts only",
+  "userGuideFlow.mail.step1.point7.text":
+    "Reply and compose can generate an editable draft with your own tone, length and instructions, behind the outbound preview; a draft is never sent automatically.",
+  "userGuideFlow.mail.step1.point8.lead": "Assistant mail access is off",
+  "userGuideFlow.mail.step1.point8.text":
+    "Mail access is a permission, off by default; enabled, it starts with job mail and may widen to a thread, accounts or all mail, never changing read state.",
+  "userGuideFlow.mail.step1.actionLabel": "Go to Mail",
   "userGuideFlow.dataBackup.step1.title": "Backup and updates",
   "userGuideFlow.dataBackup.step1.heading": "Take your data with you, or start a new copy",
   "userGuideFlow.dataBackup.step1.description":
@@ -310,7 +341,7 @@ const userGuideFlow = {
   "userGuideFlow.modal.quickStart.heading": "Start here",
   "userGuideFlow.modal.quickStart.description":
     "All three roads lead to your first deliverable Resume — take whichever feels natural.",
-  "userGuideFlow.modal.action.viewFullGuide": "View the full guide (8 steps)",
+  "userGuideFlow.modal.action.viewFullGuide": "View the full guide (9 steps)",
   "userGuideFlow.modal.action.loadSample": "Load sample data to explore",
   "userGuideFlow.modal.action.later": "Later",
   "userGuideFlow.modal.action.prev": "Back",
