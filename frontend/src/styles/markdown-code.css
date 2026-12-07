@@ -15,9 +15,9 @@
 .assistant-code-block {
   margin: 10px 0;
   overflow: hidden;
-  border: 1px solid var(--rf-border-strong);
+  border: 1px solid var(--rf-code-border);
   border-radius: 6px;
-  background: var(--rf-surface-alt);
+  background: var(--rf-code-surface);
 }
 
 .assistant-code-block-head {
@@ -26,8 +26,9 @@
   justify-content: space-between;
   gap: 8px;
   padding: 4px 8px 4px 10px;
-  border-bottom: 1px solid var(--rf-border-subtle);
-  color: var(--rf-text-secondary);
+  border-bottom: 1px solid var(--rf-code-border);
+  color: var(--rf-code-muted);
+  background: var(--rf-code-header);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -77,9 +78,10 @@
   margin: 0;
   padding: 10px 12px;
   overflow: auto;
-  color: var(--rf-text-body);
+  color: var(--rf-code-text);
   background: transparent;
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-family:
+    "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-size: 12.5px;
   line-height: 1.6;
   white-space: pre;
@@ -126,4 +128,86 @@
     max-height: 52vh;
     font-size: 12px;
   }
+}
+
+/* Prism token 着色（Q16）：全部限定在代码块内，不污染页面其它 token/class。 */
+.assistant-code-block-pre .token.comment,
+.assistant-code-block-pre .token.prolog,
+.assistant-code-block-pre .token.doctype,
+.assistant-code-block-pre .token.cdata {
+  color: var(--rf-code-comment);
+  font-style: italic;
+}
+
+.assistant-code-block-pre .token.punctuation {
+  color: var(--rf-code-punctuation);
+}
+
+.assistant-code-block-pre .token.property,
+.assistant-code-block-pre .token.tag,
+.assistant-code-block-pre .token.constant,
+.assistant-code-block-pre .token.symbol,
+.assistant-code-block-pre .token.deleted {
+  color: var(--rf-code-property);
+}
+
+.assistant-code-block-pre .token.boolean,
+.assistant-code-block-pre .token.number {
+  color: var(--rf-code-number);
+}
+
+.assistant-code-block-pre .token.selector,
+.assistant-code-block-pre .token.attr-name,
+.assistant-code-block-pre .token.string,
+.assistant-code-block-pre .token.char,
+.assistant-code-block-pre .token.builtin,
+.assistant-code-block-pre .token.inserted {
+  color: var(--rf-code-string);
+}
+
+.assistant-code-block-pre .token.operator,
+.assistant-code-block-pre .token.entity,
+.assistant-code-block-pre .token.url,
+.assistant-code-block-pre .token.variable {
+  color: var(--rf-code-operator);
+}
+
+.assistant-code-block-pre .token.atrule,
+.assistant-code-block-pre .token.attr-value,
+.assistant-code-block-pre .token.keyword {
+  color: var(--rf-code-keyword);
+}
+
+.assistant-code-block-pre .token.function,
+.assistant-code-block-pre .token.function-name {
+  color: var(--rf-code-function);
+}
+
+.assistant-code-block-pre .token.class-name,
+.assistant-code-block-pre .token.maybe-class-name,
+.assistant-code-block-pre .token.namespace {
+  color: var(--rf-code-class);
+}
+
+.assistant-code-block-pre .token.regex,
+.assistant-code-block-pre .token.important {
+  color: var(--rf-code-regex);
+}
+
+.assistant-code-block-pre .token.important,
+.assistant-code-block-pre .token.bold {
+  font-weight: 600;
+}
+
+.assistant-code-block-pre .token.italic {
+  font-style: italic;
+}
+
+/* diff：整行底色的深浅由主题 token 决定。 */
+.assistant-code-block-pre .token.deleted {
+  color: var(--rf-code-deleted);
+}
+
+.assistant-code-block-pre .token.inserted {
+  color: var(--rf-code-inserted);
 }
