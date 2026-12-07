@@ -93,14 +93,9 @@ export function useInterviewReviewOptimize({
     if (record) {
       setRecordOptimizeResult(outcome.data);
       try {
-        await updateReview(record.id, {
-          analysis: {
-            ...viewAnalysis,
-            pitfalls: effectiveWeaknesses,
-            follow_up: effectiveFollowUps,
-          },
-          suggestions: outcome.data.suggestions,
-        });
+        // 只写回建议，**不动 `analysis`**：短板/追问的编辑值只用于这一次反向优化，
+        // 不写回已保存的复盘（Q13）。省略字段 = 后端保持原模型分析不变。
+        await updateReview(record.id, { suggestions: outcome.data.suggestions });
       } catch (error) {
         message.warning(
           error instanceof Error ? error.message : t("interviewReview.error.writeBackFailed"),

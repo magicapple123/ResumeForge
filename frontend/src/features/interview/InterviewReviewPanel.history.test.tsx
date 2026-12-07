@@ -163,15 +163,11 @@ describe("InterviewReviewPanel 自动保存与历史富还原", () => {
       expect.anything(),
     );
 
-    // 生成结果写回同一条历史记录（PATCH）。
+    // 生成结果只写回建议；已保存的复盘分析保持原样（Q13：手填值只用于本次优化）。
     await waitFor(() =>
-      expect(apiMocks.updateReview).toHaveBeenCalledWith(
-        9,
-        expect.objectContaining({
-          analysis: ANALYSIS,
-          suggestions: OPTIMIZE.suggestions,
-        }),
-      ),
+      expect(apiMocks.updateReview).toHaveBeenCalledWith(9, {
+        suggestions: OPTIMIZE.suggestions,
+      }),
     );
   });
 
@@ -221,6 +217,9 @@ describe("InterviewReviewPanel optimize preconditions (issue 12)", () => {
   it("enables the button once one weakness is typed, and sends exactly that", async () => {
     renderPanel({ record: OLD_RECORD });
 
+    // 历史查看态默认只读（Q13）：先点「编辑短板与追问」才出现输入框。
+    fireEvent.click(screen.getByRole("button", { name: t("interviewReview.action.editInputs") }));
+
     const weaknesses = screen.getByLabelText(
       t("interviewReview.field.weaknesses"),
     ) as HTMLTextAreaElement;
@@ -249,23 +248,20 @@ describe("InterviewReviewPanel optimize preconditions (issue 12)", () => {
       ),
     );
 
-    // The hand-written lists are written back into `analysis`, so reopening the record shows them.
+    // 手填值只用于这次反向优化：写回时只带建议，不改已保存的复盘分析。
     await waitFor(() =>
-      expect(apiMocks.updateReview).toHaveBeenCalledWith(
-        11,
-        expect.objectContaining({
-          analysis: expect.objectContaining({
-            pitfalls: ["Could not explain the metric"],
-            follow_up: [],
-          }),
-        }),
-      ),
+      expect(apiMocks.updateReview).toHaveBeenCalledWith(11, {
+        suggestions: OPTIMIZE.suggestions,
+      }),
     );
+    const [, payload] = apiMocks.updateReview.mock.calls[0] as [number, Record<string, unknown>];
+    expect(payload).not.toHaveProperty("analysis");
   });
 
   it("submits with follow-ups only when weaknesses stay empty", async () => {
     renderPanel({ record: OLD_RECORD });
 
+    fireEvent.click(screen.getByRole("button", { name: t("interviewReview.action.editInputs") }));
     fireEvent.change(screen.getByLabelText(t("interviewReview.field.followUps")), {
       target: { value: "How is this metric calculated?" },
     });

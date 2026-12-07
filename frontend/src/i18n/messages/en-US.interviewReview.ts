@@ -41,6 +41,15 @@ const interviewReview = {
 
   "interviewReview.action.optimize": "Optimize resume from this",
   "interviewReview.action.save": "Save review",
+  /** Saved-review mode (Q13): one button opens both inputs for editing. */
+  "interviewReview.action.editInputs": "Edit weaknesses & follow-ups",
+  "interviewReview.action.done": "Done",
+  "interviewReview.action.cancel": "Cancel",
+  /** Placeholder when a read-only list has no entries. */
+  "interviewReview.inputs.empty": "Not recorded",
+  /** The edits only feed this optimization; nothing is saved back. */
+  "interviewReview.editInputs.note":
+    "Only used for this optimization; the saved review stays unchanged",
   "interviewReview.optimize.note":
     "Only a suggestion list is produced; the resume text itself is not edited.",
   /** Shown when both inputs are empty, and the reason the button is disabled. */
