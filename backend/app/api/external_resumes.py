@@ -29,6 +29,7 @@ from ..models.user_file import UserFile
 from ..runtime.blocking import run_sync
 from ..schemas.external_resume import (
     MAX_EXTERNAL_RESUME_BYTES,
+    MAX_NAME_CHARS,
     ExternalResumeAnalysisOut,
     ExternalResumeBrief,
     ExternalResumeDetail,
@@ -46,6 +47,7 @@ from ..schemas.external_resume import (
 from ..services import external_resume_actions as actions
 from ..services import external_resume_versions as versions
 from ..services import external_resumes as service
+from ..services.exporter import sanitize_filename
 from .external_resume_shared import NOT_FOUND_DETAIL, detail_of, get_or_404, revision_out
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,28 @@ router = APIRouter(prefix="/api/external-resumes", tags=["external-resumes"])
 
 # 列表单页上限：本机界面，一次不需要看更多。
 _MAX_PAGE_SIZE = 100
+
+
+def with_original_extension(base: str, ext: str) -> str:
+    """补上原件的扩展名；已经以它结尾（用户改名时自己写了 `.pdf`）就不重复拼。"""
+    if ext and base.lower().endswith(ext.lower()):
+        return base
+    return f"{base}{ext}"
+
+
+def _download_name(mode: str, custom_name: str, current: str, original: str, ext: str) -> str:
+    """下载文件名（Q5）：原件名 / 简历通内当前名称 / 临时自定义。
+
+    `custom` 先过 `sanitize_filename`（去 CRLF、引号、路径分隔符），再补原扩展名——
+    文件名只影响下载后的名字，字节与 MIME 始终是原件。
+    """
+    if mode == "original":
+        return original or with_original_extension(current, ext)
+    if mode == "custom":
+        if not custom_name.strip(" ._/\\"):
+            raise HTTPException(status_code=422, detail="文件名不能为空")
+        return with_original_extension(sanitize_filename(custom_name), ext)
+    return with_original_extension(current, ext)
 
 
 def _persist_upload(
@@ -322,6 +346,8 @@ def read_external_resume_file(
     resume_id: int,
     revision_id: int | None = Query(default=None, ge=1),
     download: bool = Query(default=False),
+    filename_mode: Literal["original", "current", "custom"] = Query(default="current"),
+    custom_name: str = Query(default="", max_length=MAX_NAME_CHARS),
     db: Session = Depends(get_db),
 ) -> FileResponse:
     """原件：默认 inline（PDF 可直接嵌 iframe / pdf.js，图片/文本交给浏览器）。
@@ -330,9 +356,10 @@ def read_external_resume_file(
     不必为"看一版旧文件"再开一个端点。
 
     ``download=true``（T28「导出原件」）只改 ``Content-Disposition``：``attachment`` +
-    ``filename=<上传时的原始文件名>``。**文件名与字节都原样**——不重新编码、不改扩展名，
-    浏览器存下来的就是用户当初上传的那份（扩展名来自 ``user_file.original_name``，
-    改名只改展示名 ``external_resume.name``，不影响这里）。
+    下载文件名。**字节与 MIME 始终原样**——不重新编码、不改扩展名，浏览器存下来的就是
+    用户当初上传的那份。文件名有三种模式（Q5）：``original`` 用上传时的原件名，
+    ``current``（默认，历史行为）用简历通内展示名 + 原扩展名，``custom`` 用
+    ``custom_name``（清洗后补原扩展名）。``revision_id`` 时原件名取那一版的。
     """
     row = get_or_404(db, resume_id)
     file_id = row.file_id
@@ -346,11 +373,11 @@ def read_external_resume_file(
     except versions.RevisionFileMissing as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     user_file = db.get(UserFile, file_id)
-    # 导出文件名（#23）：展示名 + 原扩展名。扩展名取自上传原件，展示名是用户起的 `name`；
-    # 两者拼起来既保留用户改的名字，又不让浏览器猜错格式。
+    # 导出文件名（#23 / Q5 三选一）：扩展名一律取自上传原件，避免用户把它改成 `.txt`
+    # 却还是 PDF 的字节；`current` 是历史行为（展示名 + 原扩展名）。
     original = (user_file.original_name if user_file is not None else "") or path.name
     ext = Path(original).suffix
-    download_name = f"{row.name}{ext}"
+    download_name = _download_name(filename_mode, custom_name, row.name, original, ext)
     return FileResponse(
         path,
         media_type=(user_file.mime if user_file is not None else "") or "application/octet-stream",
@@ -368,6 +395,9 @@ def list_external_resume_revisions(resume_id: int, db: Session = Depends(get_db)
     row = get_or_404(db, resume_id)
     summaries, total, total_bytes = versions.revision_summaries(db, row)
     suspicious = versions.suspicious_ids(summaries)
+    originals = service.user_file_original_names(
+        db, [int(summary["revision"].file_id) for summary in summaries]
+    )
     return ExternalResumeRevisionsOut(
         resume_id=int(row.id),
         items=[
@@ -379,6 +409,7 @@ def list_external_resume_revisions(resume_id: int, db: Session = Depends(get_db)
                 blocked_reason=summary["blocked_reason"],
                 ref_count=summary["ref_count"],
                 suspicious=int(summary["revision"].id) in suspicious,
+                original_name=originals.get(int(summary["revision"].file_id), ""),
             )
             for summary in summaries
         ],

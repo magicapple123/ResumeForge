@@ -23,6 +23,8 @@ export interface VersionPick {
   id: number;
   created_at: string;
   source: string;
+  /** Q5：那一版文件的上传原件名（导出弹窗预览「原件名」用）；缺省 = 不知道。 */
+  original_name?: string;
 }
 
 /** 正在看的那一版：提示条只需要时刻与来源两项。 */

@@ -133,10 +133,12 @@ export function ExternalResumeDetailDrawer({
     at: string;
     /** 那一版的来源协议值（#15：提示条与版本条共用一套标签）；深链取不到时为 ""。 */
     source: string;
+    /** Q5：那一版文件的上传原件名（导出弹窗预览「原件名」）；深链取不到时为空串。 */
+    originalName: string;
   } | null>(
     revisionId === undefined || resumeId === null
       ? null
-      : { id: resumeId, revisionId, at: "", source: "" },
+      : { id: resumeId, revisionId, at: "", source: "", originalName: "" },
   );
   const open = openProp ?? resumeId !== null;
   const record = detail !== null && detail.id === resumeId ? detail.record : null;
@@ -192,6 +194,7 @@ export function ExternalResumeDetailDrawer({
         revisionId: revision.id,
         at: revision.created_at,
         source: revision.source,
+        originalName: revision.original_name ?? "",
       });
     },
     [resumeId],
@@ -340,6 +343,7 @@ export function ExternalResumeDetailDrawer({
             record={record}
             onRecordChange={(next) => applyRecord(next, true)}
             revisionId={viewing?.revisionId}
+            originalName={viewing?.originalName || record.original_name}
             focusJob={focusJob}
             focusNote={focusNote}
             onAutoOpened={onAutoOpened}

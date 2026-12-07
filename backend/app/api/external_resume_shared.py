@@ -47,11 +47,13 @@ def job_title(db: Session, row: ExternalResume) -> str:
 def detail_of(db: Session, row: ExternalResume) -> ExternalResumeDetail:
     """详情回显：关联岗位标题 + 原件 MIME + 当前版本来源一起带上（前端据此选预览形态）。"""
     mime = service.user_file_mimes(db, [row.file_id]).get(row.file_id, "")
+    original_name = service.user_file_original_names(db, [row.file_id]).get(row.file_id, "")
     return service.detail_of(
         row,
         job_title=job_title(db, row),
         mime=mime,
         current_source=service.current_revision_source(db, row),
+        original_name=original_name,
     )
 
 
@@ -72,6 +74,7 @@ def revision_out(
     blocked_reason: str = "",
     ref_count: int = 0,
     suspicious: bool = False,
+    original_name: str = "",
 ) -> ExternalResumeRevisionOut:
     """版本回显；``current`` 用"指向的仍是简历当前文件"判定，不另存标记。
 
@@ -91,4 +94,5 @@ def revision_out(
         blocked_reason=blocked_reason,
         ref_count=ref_count,
         suspicious=suspicious,
+        original_name=original_name,
     )
