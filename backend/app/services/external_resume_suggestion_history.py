@@ -15,7 +15,6 @@ import logging
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from ..models.external_resume import ExternalResume
@@ -47,8 +46,8 @@ def _trim_oldest(db: Session, external_resume_id: int) -> None:
         db.query(ExternalResumeSuggestionHistory.id)
         .filter(ExternalResumeSuggestionHistory.external_resume_id == external_resume_id)
         .order_by(
-            desc(ExternalResumeSuggestionHistory.created_at),
-            desc(ExternalResumeSuggestionHistory.id),
+            ExternalResumeSuggestionHistory.created_at.desc(),
+            ExternalResumeSuggestionHistory.id.desc(),
         )
         .all()
     )
@@ -123,8 +122,8 @@ def list_external(
         db.query(ExternalResumeSuggestionHistory)
         .filter(ExternalResumeSuggestionHistory.external_resume_id == external_resume_id)
         .order_by(
-            desc(ExternalResumeSuggestionHistory.created_at),
-            desc(ExternalResumeSuggestionHistory.id),
+            ExternalResumeSuggestionHistory.created_at.desc(),
+            ExternalResumeSuggestionHistory.id.desc(),
         )
         .limit(page_size)
         .all()

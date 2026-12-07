@@ -22,7 +22,6 @@ import logging
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from ...models.resume import ResumeRecord
@@ -54,7 +53,7 @@ def _trim_oldest(db: Session, resume_id: int) -> None:
     rows = (
         db.query(ResumeSuggestionHistory.id)
         .filter(ResumeSuggestionHistory.resume_id == resume_id)
-        .order_by(desc(ResumeSuggestionHistory.created_at), desc(ResumeSuggestionHistory.id))
+        .order_by(ResumeSuggestionHistory.created_at.desc(), ResumeSuggestionHistory.id.desc())
         .all()
     )
     old_ids = [row[0] for row in rows[KEEP_LIMIT:]]
@@ -143,7 +142,7 @@ def list_internal(
     rows = (
         db.query(ResumeSuggestionHistory)
         .filter(ResumeSuggestionHistory.resume_id == resume_id)
-        .order_by(desc(ResumeSuggestionHistory.created_at), desc(ResumeSuggestionHistory.id))
+        .order_by(ResumeSuggestionHistory.created_at.desc(), ResumeSuggestionHistory.id.desc())
         .limit(page_size)
         .all()
     )
