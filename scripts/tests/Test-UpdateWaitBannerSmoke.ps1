@@ -94,6 +94,22 @@ function Wait-VisibleWindow {
   return [IntPtr]::Zero
 }
 
+# 置顶是"两步": update-wait-banner.nsh 先 Banner::show（窗口此时就已可见），
+# 再对拿到的句柄调 SetWindowPos(HWND_TOPMOST)。两步之间有一段窗口"可见但还没
+# 置顶"的间隙；CI runner 被抢占时，紧接着采样会正好落在间隙里，于是同一份产物
+# 时红时绿（本机与上一次 CI 都是绿的）。这里给置顶一个很短的等待：属性仍然必须
+# 真的成立，只是允许它稍后到位——等不到就是真回归，依旧会抛错。
+function Wait-TopmostWindow {
+  param([IntPtr]$Handle, [int]$TimeoutSeconds = 5)
+
+  $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+  while ((Get-Date) -lt $deadline) {
+    if ([RFUpdateWaitSmokeWin]::IsTopmost($Handle)) { return $true }
+    Start-Sleep -Milliseconds 100
+  }
+  return [RFUpdateWaitSmokeWin]::IsTopmost($Handle)
+}
+
 function Stop-Probe {
   param($Process)
 
@@ -268,7 +284,8 @@ FunctionEnd
   $caption = [RFUpdateWaitSmokeWin]::GetTitle($handle)
   $width = [RFUpdateWaitSmokeWin]::GetWidth($handle)
   $height = [RFUpdateWaitSmokeWin]::GetHeight($handle)
-  $topmost = [RFUpdateWaitSmokeWin]::IsTopmost($handle)
+  # 置顶由 nsh 在窗口显示之后单独设置，见 Wait-TopmostWindow 的注释。
+  $topmost = Wait-TopmostWindow -Handle $handle
 
   if (-not $topmost) { throw '等待窗口存在，但没有 WS_EX_TOPMOST（会被其它窗口盖住）' }
   if ($width -lt 150 -or $height -lt 40) { throw "等待窗口尺寸异常：${width}x${height}" }
