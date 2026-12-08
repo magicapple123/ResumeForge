@@ -2,9 +2,11 @@
 /**
  * 长回答折叠（#13B）：内容高度超过阈值时折到 480px，底部渐隐 +「展开全文（还有 N 行）」。
  *
- * 只包助手消息（用户消息不折）。展开状态不持久（刷新回到折叠）——刻意如此：
- * 否则一条长回答会把整个消息列表永久撑高。折叠只影响显示：复制走完整正文（见
- * AssistantMessageActions 的复制实现），不是可见部分。
+ * 只包助手消息（用户消息不折）。**每条消息的展开状态不持久**（刷新回到初始状态）——
+ * 刻意如此：否则一条长回答会把整个消息列表永久撑高。初始值来自设置
+ * `assistant_expand_long_replies`（#18，默认收起＝保持既有体验）；设置只影响**之后挂载**
+ * 的消息，改完不会回头展开已经渲染的回答（那会让列表高度瞬间跳变、把滚动位置甩掉）。
+ * 折叠只影响显示：复制走完整正文（见 AssistantMessageActions 的复制实现），不是可见部分。
  */
 import { DownOutlined, UpOutlined } from "@ant-design/icons";
 import { Button } from "antd";
@@ -12,6 +14,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import { isLongReplyExpandedByDefault } from "../assistantTurnSettings";
 
 /** 折叠高度阈值（px）。CSS 里 .assistant-message-collapse-fade 的渐隐高度与之一致。 */
 export const MESSAGE_COLLAPSE_HEIGHT = 480;
@@ -30,7 +33,8 @@ export default function MessageCollapse({ enabled, content, children }: Props) {
   useLocale();
   const bodyRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  // 初始值只在挂载时取一次：之后改设置不影响这条已经渲染的回答（#18 的明确取舍）。
+  const [expanded, setExpanded] = useState(isLongReplyExpandedByDefault);
   const [remainingLines, setRemainingLines] = useState(1);
 
   useLayoutEffect(() => {

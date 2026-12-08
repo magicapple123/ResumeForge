@@ -26,6 +26,7 @@ import PermissionMenu from "./PermissionMenu";
 import type { PermissionMenuProps } from "./PermissionMenu";
 import ReasoningChip from "./ReasoningChip";
 import { SendUpIcon, StopSquareIcon } from "./SendUpIcon";
+import { useAssistantMidTurnMode } from "../../hooks/useAssistantMidTurnMode";
 
 export interface ComposerToolbarProps {
   compact: boolean;
@@ -97,8 +98,13 @@ export default function ComposerToolbar({
   // 表达（文字去掉之后，只靠颜色在小尺寸下几乎看不出不可点）。待执行命令也算可提交（04）。
   const sendDisabled =
     attachmentReads > 0 || (!content.trim() && attachmentsCount === 0 && !hasDraftCommand);
-  // 「打断并发送」只发正文，不会执行待执行命令：所以它不因标签而变成可点。
-  const interruptDisabled = attachmentReads > 0 || (!content.trim() && attachmentsCount === 0);
+  // 生成中「再发一条」的可用性：只发正文，不执行待执行命令，所以命令标签不算可点。
+  // **这个条件同时决定第二个按钮出不出**（#17）：为真时只渲染停止，不再渲染一个变灰的
+  // 发送/打断键——那正是"发送按钮像没被停止替代"的来源。
+  const midTurnDisabled = attachmentReads > 0 || (!content.trim() && attachmentsCount === 0);
+  // #17：生成中第二枚按钮长什么样由设置决定（默认排队）。真正的分流在
+  // `useAssistantQueuedSend.submit`——Enter 与这里点下去走的是同一条路，不会一个排队一个打断。
+  const midTurnMode = useAssistantMidTurnMode();
 
   return (
     <div className="assistant-composer-actions">
@@ -140,6 +146,9 @@ export default function ComposerToolbar({
           发送 / 停止：只留图标，不渲染文字（`action.send` / `action.stop` 只给 Tooltip 用，
           `aria.*` 保留给读屏）。外层 `<span>` 不是多余的：disabled 的 antd Button 不派发
           鼠标事件，不包一层 Tooltip 在空输入时永远不出现。
+
+          顺序固定「停止在前、第二个按钮在后」（#17）：第二个按钮从右侧出现，停止键位置不动，
+          按钮组变宽也不会把停止顶走造成误点。
         */}
         {sending ? (
           <>
@@ -156,7 +165,8 @@ export default function ComposerToolbar({
                 />
               </span>
             </Tooltip>
-            {onInterruptAndSend ? (
+            {midTurnDisabled ? null : midTurnMode === "interrupt" && onInterruptAndSend ? (
+              // 打断并发送：插到队首 + 停本轮 + 取消暂停（实现在 `interruptAndSend`）。
               <Tooltip title={t("assistantComposer.action.interruptSend")} placement="top">
                 <span className="assistant-composer-send-wrap">
                   <Button
@@ -165,12 +175,25 @@ export default function ComposerToolbar({
                     className="assistant-composer-send"
                     aria-label={t("assistantComposer.aria.interruptSend")}
                     icon={<SendUpIcon />}
-                    disabled={interruptDisabled}
                     onClick={onInterruptAndSend}
                   />
                 </span>
               </Tooltip>
-            ) : null}
+            ) : (
+              // 排队模式：就是普通发送键，点下去进队列（与本轮结束后 Enter 的行为一致）。
+              <Tooltip title={t("assistantComposer.action.send")} placement="top">
+                <span className="assistant-composer-send-wrap">
+                  <Button
+                    type="primary"
+                    shape="circle"
+                    className="assistant-composer-send"
+                    aria-label={t("assistantComposer.aria.send")}
+                    icon={<SendUpIcon />}
+                    onClick={onSend}
+                  />
+                </span>
+              </Tooltip>
+            )}
           </>
         ) : (
           <Tooltip title={t("assistantComposer.action.send")} placement="top">

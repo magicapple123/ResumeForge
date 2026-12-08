@@ -157,6 +157,7 @@ import assistantHooks from "./zh-CN.assistantHooks";
 import assistantBreadth from "./zh-CN.assistantBreadth";
 import assistantMemory from "./zh-CN.assistantMemory";
 import assistantLimits from "./zh-CN.assistantLimits";
+import assistantTurn from "./zh-CN.assistantTurn";
 // 助手「数据范围」（#4）：10 个范围 + 3 个预设。
 import assistantScope from "./zh-CN.assistantScope";
 import contactSeparator from "./zh-CN.contactSeparator";
@@ -426,6 +427,7 @@ const namespaces = {
   ...assistantBreadth,
   ...assistantMemory,
   ...assistantLimits,
+  ...assistantTurn,
   ...assistantScope,
   ...contactSeparator,
   ...skillColumns,

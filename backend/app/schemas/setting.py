@@ -229,6 +229,47 @@ class AssistantRelaxedModeSetting(BaseModel):
     enabled: bool = False
 
 
+#: 助手生成中「再发一条」的两种处理方式（与前端 ``AssistantMidTurnMode`` 逐字一致）。
+#: ``queue`` = 排队等本轮结束（默认，Enter 一直是它）；``interrupt`` = 插到队首并打断本轮。
+AssistantMidTurnMode = Literal["queue", "interrupt"]
+
+
+class AssistantTurnSetting(BaseModel):
+    """助手输入区与长回答显示的两项设置（清单 #17 + #18，同一条记录）。
+
+    两项放在同一个对象里：它们都是"这一轮怎么发 / 这条回答怎么显示"的助手行为参数，
+    设置页在同一张卡里改，整对象 PUT（只带一项会把另一项打回默认）。
+
+    - ``mid_turn_mode``：生成中再发一条 = 排队（默认）还是打断并发送；
+    - ``expand_long_replies``：长回答挂载时是否默认展开（默认收起）。
+    """
+
+    mid_turn_mode: AssistantMidTurnMode = "queue"
+    expand_long_replies: bool = False
+
+
+class WebFormLiveOrbSetting(BaseModel):
+    """网申填表「历历球」（悬浮球）的总开关（清单 #26，默认开）。
+
+    语义是**全浏览器统一记忆**：关一次，所有网站的 live 会话都不再自动出现；
+    读写的真实入口在 ``services/webform/live_targets``（本次只提供设置存储与端点，
+    存储值由 #26 的实现在切换时读写）。
+    """
+
+    enabled: bool = True
+
+
+class BrowserDockSetting(BaseModel):
+    """投递台 / 网申填表打开的浏览器是否贴靠简历通窗口，以及贴靠宽度（清单 #22）。
+
+    ``width`` 范围 480–1600：小于 480 放不下网申表单的主要控件，大于 1600 在常见
+    1080p 主屏上一定越界（越界夹取由 #22 的 ``dock_args`` 负责，这里只存用户意愿）。
+    """
+
+    enabled: bool = True
+    width: int = Field(default=720, ge=480, le=1600)
+
+
 #: 划词区域（协议值，与前端 ``TOU_TU_SELECTION_REGIONS`` 逐字一致）。
 TouTouSelectionRegion = Literal["resume-experience", "job-description", "clipboard", "text"]
 

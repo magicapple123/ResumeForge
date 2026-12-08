@@ -51,6 +51,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   // #4 数据范围：10 个范围 + 3 个预设（数据出网边界）。
   { id: "data-scope", section: "assistant-behavior", titleKey: "assistantScope.settings.title" },
   { id: "limits", section: "assistant-behavior", titleKey: "assistantLimits.settings.title" },
+  // #17 / #18 输入区与长回答：生成中再发一条怎么处理、长回答默认展开。
+  { id: "assistant-turn", section: "assistant-behavior", titleKey: "assistantTurn.settings.title" },
   { id: "tools", section: "assistant-behavior", titleKey: "assistantTools.title" },
   { id: "job-preference", section: "assistant-behavior", titleKey: "jobPreference.title" },
   { id: "webform", section: "assistant-behavior", titleKey: "settingsUi.webFormRelaxed.title" },

@@ -95,6 +95,7 @@ from .assistant_compaction_api import register_compaction_setting_routes
 from .model_window_api import register_model_window_routes
 from .settings_assistant_scope import register_assistant_data_scope_routes
 from .settings_assistant_search import register_assistant_search_routes
+from .settings_assistant_turn import register_assistant_turn_routes
 from .settings_inline_format_preview import router as inline_format_preview_router
 from .settings_notifications import router as notifications_router
 from .settings_reset_api import register_settings_reset_routes
@@ -120,6 +121,8 @@ register_settings_reset_routes(router)
 register_assistant_data_scope_routes(router)
 # 助手「一轮最多搜几次」：同上，本文件只留注册一行（额度判断见 assistant_search_budget）。
 register_assistant_search_routes(router)
+# 助手回合 / 网申历历球 / 浏览器贴靠（#17 #18 #22 #26）：同上，本文件只留注册一行。
+register_assistant_turn_routes(router)
 
 
 def _is_loopback_request(request: Request) -> bool:
@@ -160,8 +163,7 @@ def delete_llm_session_key() -> None:
 def read_search_settings(db: Session = Depends(get_db)):
     """联网搜索设置（**全局一份**，所有数据集共用）：来源、SearXNG 地址、抓取与条数上限。
 
-    升级后首次读取会把当前数据集的旧 ``search_config` / ``search_deepseek_api_key`
-    一次性迁移到全局（见 ``services.web_search_settings`），旧行保留不删。
+    升级后首次读取会把当前数据集的旧 ``search_config`` 一次性迁移到全局，旧行保留不删。
     """
     return get_search_config(db)
 
@@ -228,9 +230,8 @@ def write_webform_relaxed_mode(payload: WebFormRelaxedModeSetting, db: Session =
 
 @router.get("/assistant-relaxed-mode", response_model=AssistantRelaxedModeSetting)
 def read_assistant_relaxed_mode(db: Session = Depends(get_db)):
-    """求职助手「放宽模式」（默认关）：助手可读取完整资料（含敏感信息）。
-
-    开启前的前端卡片会写明解锁范围与始终不解锁的凭据边界。
+    """求职助手「放宽模式」（默认关）：助手可读取完整资料（含敏感信息）；前端卡片会写明
+    解锁范围与始终不解锁的凭据边界。
     """
     return AssistantRelaxedModeSetting(enabled=get_assistant_relaxed_mode(db))
 
@@ -287,9 +288,7 @@ def pick_export_save_folder(request: Request, db: Session = Depends(get_db)) -> 
     File System Access API 拿不到完整路径）。环境不支持时返回 503，前端提示重试；不接受
     通过 HTTP 手工提交目录路径。
 
-    与上方密钥查看同一套回环校验：接口会弹出原生系统对话框，若放任任意来源调用，
-    恶意网页可以反复骚扰用户（对话框是模态的，还会挡住别的窗口），所以只允许
-    直连本机的客户端触发。
+    与上方密钥查看同一套回环校验：接口会弹出模态系统对话框，只允许直连本机的客户端调用。
     """
     if not _is_loopback_request(request):
         raise HTTPException(status_code=403, detail="选择文件夹只能在运行后端的本机操作")
@@ -450,8 +449,8 @@ async def test_llm(payload: LLMTestRequest, db: Session = Depends(get_db)):
 def read_backup_status(db: Session = Depends(get_db)) -> dict:
     """当前数据集的自动备份保护摘要（RF-05 / A02）：是否被保护、最近成功、快照清单。
 
-    响应契约见 schemas/backup_status.py：auto_backup_enabled 来自部署配置（无 UI 开关），
-    disabled/state 让前端能把"自动备份被关掉"如实展示，而不是显示成"受保护"。
+    响应契约见 schemas/backup_status.py：disabled/state 让前端能把"自动备份被关掉"如实
+    展示，而不是显示成"受保护"。
     """
     from ..services.data_backup.status import backup_status
 

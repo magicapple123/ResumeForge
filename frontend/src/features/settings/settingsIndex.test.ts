@@ -46,6 +46,7 @@ const CARD_IDS: Record<string, string> = {
   AssistantRelaxedModeCard: "relaxed",
   AssistantDataScopeCard: "data-scope",
   AssistantLimitCard: "limits",
+  AssistantComposerCard: "assistant-turn",
   AssistantToolsCard: "tools",
   JobPreferenceCard: "job-preference",
   WebFormRelaxedModeCard: "webform",

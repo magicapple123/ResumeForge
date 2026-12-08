@@ -29,6 +29,8 @@ import AssistantRelaxedModeCard from "./AssistantRelaxedModeCard";
 // #4 助手「数据范围」：10 个范围 + 3 个预设，紧跟在权限档位之后（同属"助手能读什么"）。
 import AssistantDataScopeCard from "./AssistantDataScopeCard";
 import AssistantLimitCard from "./AssistantLimitCard";
+// #17 / #18 输入区与长回答：紧跟在运行上限之后（同属"助手这一轮怎么跑"）。
+import AssistantComposerCard from "./AssistantComposerCard";
 import AssistantToolsCard from "../assistant/tools/AssistantToolsCard";
 import AssistantMemoryCard from "./AssistantMemoryCard";
 import AgentTaskEventsCard from "./AgentTaskEventsCard";
@@ -112,6 +114,8 @@ export function AssistantBehaviorPanel() {
       <AssistantDataScopeCard />
       {/* 运行上限（需求 #5）：轮次上限与整链时间预算，DB 优先、缺省回默认。 */}
       <AssistantLimitCard />
+      {/* 输入区与长回答（#17 / #18）：生成中再发一条怎么处理、长回答默认展开。 */}
+      <AssistantComposerCard />
       <AssistantToolsCard />
       {/* 求职偏好（T14）：用户亲口设的约束，助手照着做但不当事实。 */}
       <JobPreferenceCard />

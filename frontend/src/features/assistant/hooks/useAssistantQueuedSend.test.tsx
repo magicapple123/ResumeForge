@@ -3,6 +3,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clearAssistantTurnSettingCache,
+  setAssistantTurnSettingCache,
+} from "../assistantTurnSettings";
+import {
   ASSISTANT_QUEUE_LIMIT,
   clearAssistantQueue,
   enqueueAssistantMessage,
@@ -24,8 +28,14 @@ function options(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** #17：写「生成中再发一条」的设置（缓存没就绪时默认排队）。 */
+function setMidTurnMode(mode: "queue" | "interrupt") {
+  setAssistantTurnSettingCache({ mid_turn_mode: mode, expand_long_replies: false });
+}
+
 beforeEach(() => {
   clearAssistantQueue();
+  clearAssistantTurnSettingCache();
 });
 
 describe("assistantQueueStore", () => {
@@ -39,7 +49,7 @@ describe("assistantQueueStore", () => {
 });
 
 describe("useAssistantQueuedSend", () => {
-  it("生成中提交只入队并清空输入；流结束后自动发队首", async () => {
+  it("默认（queue）生成中提交只入队并清空输入；流结束后自动发队首", async () => {
     const props = options();
     const { result, rerender } = renderHook(
       (current: ReturnType<typeof options>) => useAssistantQueuedSend(current),
@@ -47,12 +57,43 @@ describe("useAssistantQueuedSend", () => {
     );
     act(() => result.current.submit());
     expect(props.send).not.toHaveBeenCalled();
+    // 排队不打断本轮：stop 一次都不该被调用（#17 的默认行为）。
+    expect(props.stop).not.toHaveBeenCalled();
     expect(props.clearContent).toHaveBeenCalledTimes(1);
     expect(result.current.queue.map((item) => item.text)).toEqual(["下一问"]);
 
     rerender({ ...props, sending: false });
     await waitFor(() => expect(props.send).toHaveBeenCalledTimes(1));
     expect(props.send.mock.calls[0][0]).toBe("下一问");
+    expect(result.current.queue).toHaveLength(0);
+  });
+
+  it("interrupt 模式：生成中 submit 走「插队首 + 停本轮 + 取消暂停」（#17）", async () => {
+    setMidTurnMode("interrupt");
+    const props = options();
+    const { result, rerender } = renderHook(
+      (current: ReturnType<typeof options>) => useAssistantQueuedSend(current),
+      { initialProps: props },
+    );
+    act(() => result.current.submit());
+    // 打断本轮，但这一句已经插到队首，等 sending 变 false 就发出。
+    expect(props.stop).toHaveBeenCalledTimes(1);
+    expect(props.send).not.toHaveBeenCalled();
+    expect(props.clearContent).toHaveBeenCalledTimes(1);
+    expect(result.current.queue.map((item) => item.text)).toEqual(["下一问"]);
+
+    rerender({ ...props, sending: false });
+    await waitFor(() => expect(props.send).toHaveBeenCalledTimes(1));
+    expect(props.send.mock.calls[0][0]).toBe("下一问");
+  });
+
+  it("interrupt 模式下空正文不打断也不入队（不发半截消息）", () => {
+    setMidTurnMode("interrupt");
+    const props = options({ content: "" });
+    const { result } = renderHook(() => useAssistantQueuedSend(props));
+    act(() => result.current.submit());
+    expect(props.stop).not.toHaveBeenCalled();
+    expect(props.send).not.toHaveBeenCalled();
     expect(result.current.queue).toHaveLength(0);
   });
 

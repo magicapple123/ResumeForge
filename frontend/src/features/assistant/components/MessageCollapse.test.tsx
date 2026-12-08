@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-/** MessageCollapse (#13B): >480px collapses, expands, assistant-only. */
+/** MessageCollapse (#13B): >480px collapses, expands, assistant-only; #18 默认展开设置。 */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
+import {
+  clearAssistantTurnSettingCache,
+  setAssistantTurnSettingCache,
+} from "../assistantTurnSettings";
 import MessageCollapse from "./MessageCollapse";
 
 const LONG_TEXT = "This is a very long answer line.\n".repeat(120);
@@ -12,8 +16,19 @@ function expandName() {
   return new RegExp(t("assistantUi.collapse.expand").split("{lines}")[0]);
 }
 
+/** #18：写模块缓存（组件只在挂载时读一次初始值，所以必须"先设缓存、后 render"）。 */
+function setExpandByDefault(expand: boolean) {
+  setAssistantTurnSettingCache({ mid_turn_mode: "queue", expand_long_replies: expand });
+}
+
+beforeEach(() => {
+  // 默认用例走"出厂值"：缓存空 = 收起，与 #18 之前的体验一致。
+  clearAssistantTurnSettingCache();
+});
+
 afterEach(() => {
   cleanup();
+  clearAssistantTurnSettingCache();
   vi.restoreAllMocks();
 });
 
@@ -64,5 +79,47 @@ describe("MessageCollapse", () => {
       </MessageCollapse>,
     );
     expect(screen.queryByRole("button", { name: expandName() })).toBeNull();
+  });
+
+  it("设置「长回答默认展开」后，新挂载的长回答直接铺开、没有折叠按钮（#18）", () => {
+    setExpandByDefault(true);
+    mockScrollHeight(900);
+    const { container } = render(
+      <MessageCollapse enabled content={LONG_TEXT}>
+        <p>first conclusion</p>
+        <p>last detail</p>
+      </MessageCollapse>,
+    );
+    // 没有折叠入口，也没有 480px 的高度上限与底部渐隐。
+    expect(screen.queryByRole("button", { name: expandName() })).toBeNull();
+    const body = container.querySelector(".assistant-message-collapse-body") as HTMLElement;
+    expect(body.style.maxHeight).toBe("");
+    expect(container.querySelector(".assistant-message-collapse-fade")).toBeNull();
+    expect(screen.getByText("last detail")).toBeTruthy();
+  });
+
+  it("改设置不追溯：已挂载的消息保持挂载时的收起状态（#18 的明确取舍）", () => {
+    mockScrollHeight(900);
+    const { rerender } = render(
+      <MessageCollapse enabled content={LONG_TEXT}>
+        <p>first conclusion</p>
+        <p>last detail</p>
+      </MessageCollapse>,
+    );
+    const expand = screen.getByRole("button", { name: expandName() });
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+
+    // 打开设置后再回来：组件重渲染，但初始值只在挂载时读一次。
+    setExpandByDefault(true);
+    rerender(
+      <MessageCollapse enabled content={LONG_TEXT}>
+        <p>first conclusion</p>
+        <p>last detail</p>
+      </MessageCollapse>,
+    );
+    expect(screen.getByRole("button", { name: expandName() })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 });

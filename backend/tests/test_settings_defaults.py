@@ -42,6 +42,11 @@ from app.services.assistant_tools.data_scope import get_enabled_scopes
 from app.services.batch_operation import read_batch_operation_config
 from app.services.llm_settings import get_dataset_llm_config
 from app.services.notification_settings import read_notification_settings
+from app.services.settings_assistant_turn import (
+    get_assistant_turn_setting,
+    get_browser_dock_setting,
+    get_webform_live_orb_setting,
+)
 from sqlalchemy.orm import Session
 
 _LLM_FIELDS = tuple(settings_defaults.SETTINGS_REGISTRY["llm_config"].resolved_default())
@@ -102,6 +107,10 @@ _READERS: dict[str, Callable[[Session], Any]] = {
     # #4 数据范围：读口是范围集合，注册表出厂值按排序后的 9 个键比对（顺序无意义）。
     "assistant_data_scopes": lambda db: sorted(get_enabled_scopes(db)),
     "agent_task_events_enabled": settings_service.get_agent_task_events_enabled,
+    # #17 / #18：#26 / #22 的存储层与它们同型（整份 JSON 对象），读口即端点返回的模型。
+    "assistant_turn": lambda db: get_assistant_turn_setting(db).model_dump(),
+    "webform_live_orb_enabled": lambda db: get_webform_live_orb_setting(db).model_dump(),
+    "browser_dock": lambda db: get_browser_dock_setting(db).model_dump(),
     "notify_reminder_due": settings_service.get_notify_reminder_due,
     "notify_task_waiting": lambda db: read_notification_settings(db).task_waiting,
     "notify_task_done": lambda db: read_notification_settings(db).task_done,

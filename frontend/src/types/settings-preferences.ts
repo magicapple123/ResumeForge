@@ -31,6 +31,21 @@ export interface WebFormRelaxedModeSetting {
 }
 
 /**
+ * 划词「问助手」三项（与后端 `AskAssistantSetting` 逐字一致）。
+ *
+ * `suffix` 是拼在选中文本之后的 **prompt 片段**（不是界面文案）：默认「请帮我分析这段内容：」，
+ * 用户可在设置里改成任意语言，所以它**不进语言包**。
+ */
+export interface AskAssistantSetting {
+  /** 点完之后落在哪儿：悬浮球助手（默认）或助手页。 */
+  target: "floating" | "page";
+  /** 落地后是否直接发送这一问；默认 false（只预填）。 */
+  auto_send: boolean;
+  /** 后缀文字（最长 500，前端按 4000 字规则截断正文、保后缀完整）。 */
+  suffix: string;
+}
+
+/**
  * 「投投」悬浮球的设置（入口与提示标语，默认均开）。
  *
  * **每个后端字段都必须在这里出现**：这个接口是整份替换语义，少声明一个字段就会在
@@ -47,6 +62,19 @@ export interface AssistantOrbSetting {
    * 且保存时不凭空补一个值——缺字段的那一侧本来就存不下它。
    */
   selection_enabled?: boolean;
+  /**
+   * 划词「问助手」三项（清单 #12）。可选：缺省时前端回落到
+   * `ASK_ASSISTANT_DEFAULT`（悬浮球 / 不自动发送 / 默认后缀），因此老数据无需迁移。
+   */
+  ask_assistant?: AskAssistantSetting;
+  /**
+   * 按区域覆盖浮条动作（清单 #13B）。可选：缺省（或某区域缺键）时回落到
+   * `touTouSelection.ts` 里的 `REGION_ACTIONS`。
+   *
+   * 形状是 `区域 → 动作 id 数组`；值用 `string[]` 而不是联合类型，是为了让"不认识 / 已下线
+   * 的动作 id"能被 `resolveSelectionActions` 在运行时过滤掉，而不是靠类型断言骗过去。
+   */
+  selection_actions?: Partial<Record<string, string[]>>;
 }
 
 /** 求职助手「放宽模式」：开启后助手可读取完整资料（含敏感信息），默认关。 */
@@ -112,6 +140,47 @@ export interface AssistantCompactionSetting {
   model: string;
   mask_percent: number;
   summary_percent: number;
+}
+
+/**
+ * 生成中再发一条时怎么处理（清单 #17，与后端 `AssistantMidTurnMode` 逐字一致）。
+ *
+ * - `queue`：排队等本轮结束再发（默认，Enter 一直是它）；
+ * - `interrupt`：插到队首并打断本轮，立刻发这一句。
+ */
+export type AssistantMidTurnMode = "queue" | "interrupt";
+
+/**
+ * 助手输入区 / 长回答显示的两项设置（清单 #17 + #18，同一条记录，整对象 PUT）。
+ *
+ * 默认「排队」+「长回答收起」：前者与 Enter 的既有行为一致，后者是 #18 之前的现状。
+ * 两项必须一起提交——只带一项会把另一项打回默认。
+ */
+export interface AssistantTurnSetting {
+  mid_turn_mode: AssistantMidTurnMode;
+  /** 长回答挂载时是否默认展开；只影响**之后**新出现的回答，不追溯已渲染的。 */
+  expand_long_replies: boolean;
+}
+
+/**
+ * 网申填表「历历球」（悬浮球）总开关（清单 #26，默认开）。
+ *
+ * 语义是**全浏览器统一记忆**：关一次，所有网站的 live 会话都不再自动出现。
+ * 本次只提供设置读写；把开关接到 live 会话是 #26 的实现。
+ */
+export interface WebFormLiveOrbSetting {
+  enabled: boolean;
+}
+
+/**
+ * 投递台 / 网申填表打开的浏览器贴靠设置（清单 #22，默认开、720px）。
+ *
+ * `width` 480–1600：后端按此值算 Chrome 启动宽度，越界夹取由 `dock_args` 负责。
+ * 本次只提供设置读写；窗口贴靠行为是 #22 的实现。
+ */
+export interface BrowserDockSetting {
+  enabled: boolean;
+  width: number;
 }
 
 export interface NavigationVisibility {

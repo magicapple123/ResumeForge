@@ -20,6 +20,10 @@ vi.mock("../../../../api/settings", () => settingsMocks);
 
 import ComposerToolbar from "./ComposerToolbar";
 import type { ComposerToolbarProps } from "./ComposerToolbar";
+import {
+  clearAssistantTurnSettingCache,
+  setAssistantTurnSettingCache,
+} from "../../assistantTurnSettings";
 import { resetLLMConfigListenersForTests } from "../../../settings/llmConfigEvents";
 import { FOLLOW_GLOBAL } from "../../assistantPermission";
 import { t } from "../../../../i18n";
@@ -117,9 +121,16 @@ function stopButton() {
   return screen.getByRole("button", { name: t("assistantComposer.aria.stop") });
 }
 
+/** #17：把「生成中再发一条」的模式写进模块缓存（工具栏只读缓存、不发请求）。 */
+function setMidTurnMode(mode: "queue" | "interrupt") {
+  setAssistantTurnSettingCache({ mid_turn_mode: mode, expand_long_replies: false });
+}
+
 beforeEach(() => {
   resetLLMConfigListenersForTests();
   window.localStorage.clear();
+  // 每个用例从"没读到设置"起步：工具栏此时按出厂值（排队）渲染，用例再按需覆盖。
+  clearAssistantTurnSettingCache();
   settingsMocks.getLLMConfig.mockReset();
   settingsMocks.listLLMConfigRecords.mockReset();
   settingsMocks.getLLMConfig.mockResolvedValue({ record_id: RECORD.id, model: RECORD.model });
@@ -128,6 +139,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearAssistantTurnSettingCache();
   resetLLMConfigListenersForTests();
 });
 
@@ -241,25 +253,91 @@ describe("发送键图标化", () => {
     expect(send).toHaveClass("ant-btn-circle");
   });
 
-  it("生成中换成停止键：同样没有文字，位置在同一处", () => {
+  it("生成中换成停止键：同样没有文字，位置在同一处，第二枚按钮跟在它后面", () => {
     renderToolbar({ sending: true });
-    expect(screen.queryByRole("button", { name: t("assistantComposer.aria.send") })).toBeNull();
     const stop = stopButton();
     expect(stop.textContent?.trim()).toBe("");
     expect(stop).toHaveClass("ant-btn-circle");
+    // 默认排队：生成中 + 有内容 → 第二枚是普通发送键（不是打断），且排在停止键之后。
+    const midTurn = sendButton();
+    expect(midTurn.textContent?.trim()).toBe("");
+    expect(stop.compareDocumentPosition(midTurn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("生成中停止键旁有「打断并发送」：空输入禁用，有内容可点（#30）", () => {
+  /**
+   * #17 的四种组合（矩阵）：生成中第二枚按钮出不出、叫什么，由「有无内容 × 设置模式」决定。
+   * 空输入**只有停止**——这正是清单里"多渲染了一个变灰的纸飞机"的修法。
+   */
+  describe("生成中第二枚按钮：{queue, interrupt} × {空输入, 有内容}", () => {
+    const cases = [
+      { mode: "queue" as const, content: "", expectSend: false, expectInterrupt: false },
+      { mode: "queue" as const, content: "下一问", expectSend: true, expectInterrupt: false },
+      { mode: "interrupt" as const, content: "", expectSend: false, expectInterrupt: false },
+      { mode: "interrupt" as const, content: "下一问", expectSend: false, expectInterrupt: true },
+    ];
+    for (const { mode, content, expectSend, expectInterrupt } of cases) {
+      it(`${mode} + ${content === "" ? "空输入" : "有内容"}`, () => {
+        setMidTurnMode(mode);
+        const onSend = vi.fn();
+        const onInterruptAndSend = vi.fn();
+        renderToolbar({ sending: true, content, onSend, onInterruptAndSend });
+
+        // 停止键任何组合下都在，且在第二枚按钮之前。
+        const stop = stopButton();
+        expect(stop).toBeInTheDocument();
+
+        const midTurnSend = screen.queryByRole("button", {
+          name: t("assistantComposer.aria.send"),
+        });
+        const interrupt = screen.queryByRole("button", {
+          name: t("assistantComposer.aria.interruptSend"),
+        });
+        // 出现的按钮集合严格按矩阵：不该出现的**不渲染**（不是 disabled）。
+        expect(midTurnSend !== null).toBe(expectSend);
+        expect(interrupt !== null).toBe(expectInterrupt);
+        // 两枚按钮不会同时出现：第二枚按钮只有一个身份。
+        expect(midTurnSend !== null && interrupt !== null).toBe(false);
+
+        if (expectSend) {
+          expect(
+            stop.compareDocumentPosition(midTurnSend as HTMLElement) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ).toBeTruthy();
+          fireEvent.click(midTurnSend as HTMLElement);
+          expect(onSend).toHaveBeenCalledTimes(1);
+          expect(onInterruptAndSend).not.toHaveBeenCalled();
+        }
+        if (expectInterrupt) {
+          expect(
+            stop.compareDocumentPosition(interrupt as HTMLElement) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ).toBeTruthy();
+          fireEvent.click(interrupt as HTMLElement);
+          expect(onInterruptAndSend).toHaveBeenCalledTimes(1);
+          expect(onSend).not.toHaveBeenCalled();
+        }
+        if (!expectSend && !expectInterrupt) {
+          expect(stop).toBeInTheDocument();
+        }
+      });
+    }
+  });
+
+  it("生成中「打断并发送」：有内容可点、点了就打断（#30）", () => {
+    setMidTurnMode("interrupt");
     const onInterruptAndSend = vi.fn();
     const { props, rerender } = renderToolbar({
       sending: true,
       content: "",
       onInterruptAndSend,
     });
-    const interrupt = screen.getByRole("button", {
-      name: t("assistantComposer.aria.interruptSend"),
-    });
-    expect(interrupt).toBeDisabled();
+    // 空输入：这枚按钮**不渲染**（不是禁用），只剩停止。
+    expect(
+      screen.queryByRole("button", { name: t("assistantComposer.aria.interruptSend") }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: t("assistantComposer.aria.send") })).toBeNull();
+    expect(stopButton()).toBeInTheDocument();
+
     rerender(
       <AntdApp>
         <ComposerToolbar {...props} content="下一问" />
@@ -310,16 +388,19 @@ describe("待执行命令与浮窗紧凑钩子", () => {
     expect(sendButton()).toBeEnabled();
   });
 
-  it("「打断并发送」不因命令标签而变成可点（它只发正文）", () => {
+  it("「打断并发送」不因命令标签而出现（它只发正文，空正文就没有第二枚按钮）", () => {
+    setMidTurnMode("interrupt");
     renderToolbar({
       content: "",
       sending: true,
       hasDraftCommand: true,
       onInterruptAndSend: vi.fn(),
     });
+    // 比"禁用了"更强：这枚按钮根本不渲染，只留停止。
     expect(
-      screen.getByRole("button", { name: t("assistantComposer.aria.interruptSend") }),
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: t("assistantComposer.aria.interruptSend") }),
+    ).toBeNull();
+    expect(stopButton()).toBeInTheDocument();
   });
 
   it("权限档位文字与「允许联网」文字各自有独立元素（#05 靠它们做 sr-only 压缩）", () => {

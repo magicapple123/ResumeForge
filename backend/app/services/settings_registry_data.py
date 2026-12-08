@@ -153,6 +153,14 @@ REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（s
         default=False,
         note="提醒到期自动建卡，默认关：只建卡、不执行写操作",
     ),
+    SettingDefault(
+        key="assistant_turn",
+        scope="assistant",
+        # 整份出厂值与 `AssistantTurnSetting().model_dump()` 逐字段一致：
+        # 生成中再发一条默认**排队**（与 Enter 的既有行为一致），长回答默认收起。
+        default={"mid_turn_mode": "queue", "expand_long_replies": False},
+        note="助手回合设置（#17 中途插入模式 / #18 长回答默认展开），默认排队 + 收起",
+    ),
     # CR-22：到期通知与「任务卡」开关**解耦**。提醒是产品承诺的功能，默认开——
     # 关掉它才需要用户显式动作；任务卡是否生成是另一件事，仍由上一行决定。
     SettingDefault(
@@ -199,6 +207,14 @@ REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（s
         scope="webform",
         default=False,
         note="会代点下拉/弹层控件，默认关",
+    ),
+    SettingDefault(
+        key="webform_live_orb_enabled",
+        scope="webform",
+        # 整份出厂值与 `WebFormLiveOrbSetting().model_dump()` 逐字段一致。语义是
+        # 「全浏览器统一记忆」（#26）：关一次 = 所有网站的历历球都不再自动出现，默认开。
+        default={"enabled": True},
+        note="网申历历球总开关，默认开；#26 的持久化真源就是这一行",
     ),
     # —— 卡：界面与导航（scope=ui）——
     SettingDefault(
@@ -252,6 +268,14 @@ REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（s
         note="空清单 = 不屏蔽任何公司/关键词",
     ),
     SettingDefault(key="apply_greeting_templates", scope="apply", default=[]),
+    SettingDefault(
+        key="browser_dock",
+        scope="apply",
+        # 整份出厂值与 `BrowserDockSetting().model_dump()` 一致：#22 贴靠默认**开**
+        # （这是该需求的核心价值），宽度 720（480–1600 之外由模型校验拒绝）。
+        default={"enabled": True, "width": 720},
+        note="投递台/网申浏览器贴靠开关与宽度（#22 的存储层），默认开、720px",
+    ),
     # —— T8 招呼语配图（scope=apply）——
     # 两个键都 ``resettable=False``，理由与 T1 的登录保持三键同一口径：它们不是"改错了要
     # 回去"的参数，而是用户对**外发内容**的明确意愿。发图不可撤回、且比文本更容易被站点
