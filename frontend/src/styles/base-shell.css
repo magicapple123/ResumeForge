@@ -279,3 +279,20 @@ body {
 .app-shell.is-sider-collapsed .app-guide-label {
   display: none;
 }
+
+/*
+ * 装饰性图片不是拖拽源：`<img>` 默认 `draggable=true`，按住图片拖会被全局拖放
+ * （`features/shell/GlobalFileDrop`）当成"拖入文件"——Chromium 此时同样在
+ * `dataTransfer.types` 里带 `"Files"`，于是整屏弹出「松开即可导入」，松手又报
+ * "不支持的类型"（问题 19）。
+ *
+ * 只排除显式 `[draggable="true"]`：真正要拖的节点（如 `HeaderChip` 的
+ * `draggable={canMove}`）不受影响。`-webkit-user-drag` 只管"把元素拖出去"，不影响
+ * 图内选中与复制，也不影响把选中的文字拖进输入框。
+ *
+ * 与 `features/resume/editor/document-item-editor.css` 的局部同款规则同一手法；
+ * Firefox 不认这个属性，那边的兜底是 `GlobalFileDrop` 里 `hasFiles` 的 items 判据。
+ */
+img:not([draggable="true"]) {
+  -webkit-user-drag: none;
+}

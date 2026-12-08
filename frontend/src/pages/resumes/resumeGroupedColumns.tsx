@@ -30,7 +30,7 @@ import { t } from "../../i18n";
 import { formatDateTime } from "../../utils/format";
 import { groupSortDirections, groupSortOrderFor, type GroupSortState } from "../../utils/groupSort";
 import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
-import { GROUP_COLUMN_WIDTHS } from "./resumeGroupLayout";
+import type { GroupGridLayout } from "./resumeGroupLayout";
 import type { GroupMenuContext } from "./resumeGroupMenu";
 import { GroupExpandButton, GroupRowActions } from "./groupRowInteraction";
 import { buildFavoriteColumn, FavoriteCell } from "./resumeFavoriteColumn";
@@ -39,9 +39,9 @@ import GroupFavoriteBadge from "./GroupFavoriteBadge";
 /**
  * 列定义入参。
  *
- * **只放会影响列结构的东西**（#05）：`narrow` / `groupSortState`。
- * 展开状态通过 `GroupExpandProvider` 交给 `GroupExpandButton` / `GroupRowActions`
- * 自行订阅；多选态通过 `SelectionModeProvider` 交给动作格与收藏格（#6）——
+ * **只放会影响列结构的东西**（#05）：`layout`（这一宽度下可见哪些列、每列多宽）与
+ * `groupSortState`。展开状态通过 `GroupExpandProvider` 交给 `GroupExpandButton` /
+ * `GroupRowActions` 自行订阅；多选态通过 `SelectionModeProvider` 交给动作格与收藏格（#6）——
  * 这里放 `isExpanded` / `selecting` 的话，每次展开或切多选都会让 `columns` 换引用、整表重建。
  */
 export interface GroupedColumnArgs {
@@ -49,10 +49,11 @@ export interface GroupedColumnArgs {
   groupSortState: GroupSortState;
   onGroupSortChange: (next: GroupSortState) => void;
   setPreviewId: (id: number) => void;
-  /** 窄档（`mqMax("narrow")`）：收窄时间列，收起「投递」列。 */
-  narrow: boolean;
-  /** 内容区够宽（`mqMin("base")`，≥1366）才下发备注列，避免压缩唯一的弹性身份列。 */
-  showNote: boolean;
+  /**
+   * 容器宽驱动的列布局（条目 7）：`visible` 决定下发哪些列、`widths` 是每列实际宽度。
+   * 父表列宽与版本行栅格共用这一份，改一次不会错位。
+   */
+  layout: GroupGridLayout;
 }
 
 /** 多版本组 / 单版本组 / 通用简历的主身份都是"岗位名或简历标题"，副行各有各的写法。 */
@@ -172,9 +173,9 @@ function groupActions(group: ResumeGroup, args: GroupedColumnArgs) {
   return <GroupRowActions group={group} menuCtx={args.menuCtx} />;
 }
 
-/** 五列定义。`narrow` 时**不下发**投递列——见文件头的说明。 */
+/** 列定义：可见性与每列宽度都来自 `layout`（`fitColumns` 的结果），顺序固定。 */
 export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<ResumeGroup> {
-  const { groupSortState, narrow, showNote } = args;
+  const { groupSortState, layout } = args;
 
   /**
    * 三态列头：升 → 降 → 取消回默认。默认态不显示箭头（`groupSortOrderFor` 返回 null），
@@ -193,41 +194,52 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
     showSorterTooltip: { title: t(hintKey) },
   });
 
-  const columns: TableColumnsType<ResumeGroup> = [
-    /**
-     * 收藏列（#15 / #17；L-04）：多版本组行渲染只读聚合徽标（0 / 部分 / 全部），不再一键
-     * 收藏 `latest`；单版本组行与平铺表、版本行一样仍是可点的 `FavoriteCell`。展开后每个
-     * 版本各有自己的星星（同一列、同一竖线）。
-     *
-     * 它排在身份列之前（#17）：与岗位广场、平铺表一致，第一列就是收藏。它不参与排序
-     * （`sorter` 缺省）：排序是组级的，按"有没有收藏"排队会把组打散成
-     * "收藏过的版本最近更新"这种说不清的次序。
-     */
-    buildFavoriteColumn<ResumeGroup>(
-      (group) => group.latest,
-      (group) =>
-        group.versionCount > 1 ? (
-          <GroupFavoriteBadge count={group.favoriteCount} total={group.versionCount} />
-        ) : (
-          <FavoriteCell record={group.latest} />
-        ),
-    ),
-    {
-      title: t("resumesPage.list.column.titleJob"),
-      // 列 key 用 `company`（#3）：antd 把 `columnKey` 原样回传给 `onChange`，而组级排序
-      // 状态按 key 查字段表——key 留在 `identity` 会让这一列的箭头点不动。
-      key: "company",
-      ...sortProps("company", "resumesPage.list.sort.company"),
-      render: (_, group) => groupIdentity(group, args),
-    },
-  ];
+  const columns: TableColumnsType<ResumeGroup> = [];
 
-  if (showNote && !narrow) {
+  /**
+   * 收藏列（#15 / #17；L-04）：多版本组行渲染只读聚合徽标（0 / 部分 / 全部），不再一键
+   * 收藏 `latest`；单版本组行与平铺表、版本行一样仍是可点的 `FavoriteCell`。展开后每个
+   * 版本各有自己的星星（同一列、同一竖线）。
+   *
+   * 它排在身份列之前（#17）：与岗位广场、平铺表一致，第一列就是收藏。它不参与排序
+   * （`sorter` 缺省）：排序是组级的，按"有没有收藏"排队会把组打散成
+   * "收藏过的版本最近更新"这种说不清的次序。
+   *
+   * 极窄容器下它是第一批被收掉的列（`priority 1`）：每行的右键菜单里同样有收藏动作。
+   */
+  if (layout.visible.has("favorite")) {
+    columns.push(
+      buildFavoriteColumn<ResumeGroup>(
+        (group) => group.latest,
+        (group) =>
+          group.versionCount > 1 ? (
+            <GroupFavoriteBadge count={group.favoriteCount} total={group.versionCount} />
+          ) : (
+            <FavoriteCell record={group.latest} />
+          ),
+      ),
+    );
+  }
+
+  columns.push({
+    title: t("resumesPage.list.column.titleJob"),
+    // 列 key 用 `company`（#3）：antd 把 `columnKey` 原样回传给 `onChange`，而组级排序
+    // 状态按 key 查字段表——key 留在 `identity` 会让这一列的箭头点不动。
+    //
+    // **不写 width**：身份列是唯一的弹性列，`tableLayout: fixed` 下它吃掉剩余空间，
+    // 内部靠省略号收缩（见 `resumeGroupLayout.ts` 文件头）。`layout.widths.identity`
+    // 只用于求解"这一宽度下会不会挤掉别的列"，不作为列宽下发。
+    key: "company",
+    ...sortProps("company", "resumesPage.list.sort.company"),
+    render: (_, group) => groupIdentity(group, args),
+  });
+
+  if (layout.visible.has("note")) {
     // 组行显示组内**最新版本**的备注（与「最近更新」列的取值版本一致）；空备注给破折号。
     columns.push({
       title: t("resumes.list.column.note"),
       key: "note",
-      width: GROUP_COLUMN_WIDTHS.note,
+      width: layout.widths.note,
       render: (_, group) =>
         group.latest.note ? (
           <Typography.Text
@@ -246,7 +258,7 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
   columns.push({
     title: t("resumes.list.column.lastUpdated"),
     key: "updated",
-    width: narrow ? GROUP_COLUMN_WIDTHS.updatedNarrow : GROUP_COLUMN_WIDTHS.updated,
+    width: layout.widths.updated,
     ...sortProps("updated", "resumesPage.list.sort.updated"),
     render: (_, group) =>
       group.latestUpdatedAt ? (
@@ -256,11 +268,11 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
       ),
   });
 
-  if (!narrow) {
+  if (layout.visible.has("delivery")) {
     columns.push({
       title: t("resumes.list.column.delivery"),
       key: "delivery",
-      width: GROUP_COLUMN_WIDTHS.delivery,
+      width: layout.widths.delivery,
       ...sortProps("delivery", "resumesPage.list.sort.delivery"),
       render: (_, group) =>
         group.deliveryCount > 0 ? (
@@ -276,7 +288,8 @@ export function buildGroupedColumns(args: GroupedColumnArgs): TableColumnsType<R
   columns.push({
     title: t("resumes.list.column.actions"),
     key: "actions",
-    width: GROUP_COLUMN_WIDTHS.actions,
+    // 操作列可能与身份列同时成为"必显"，它的宽度直接取求解结果（min = ideal，不会被压）。
+    width: layout.widths.actions,
     align: "right",
     render: (_, group) => <span className="rf-group-actions">{groupActions(group, args)}</span>,
   });

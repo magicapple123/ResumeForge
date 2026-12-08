@@ -12,7 +12,7 @@ import { Button, Table, Tag, Tooltip, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 import type { SortOrder, TableRowSelection } from "antd/es/table/interface";
 import type { HTMLAttributes } from "react";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import JobResumeGraphModal from "./graph/JobResumeGraphModal";
 import { JOB_STATUS_META, type JobList, type Page } from "../../types";
 import { formatDateTime } from "../../utils/format";
@@ -25,6 +25,16 @@ import { nextSortState, sortOrderFor, type JobSortState } from "../../utils/jobS
 import { t } from "../../i18n";
 import { jobTypeLabelKey } from "../../i18n/enum/jobs";
 import { useLocale } from "../../i18n/i18nContext";
+import { fitColumns } from "../tables/columnFit";
+import { useElementWidth } from "../../hooks/useElementWidth";
+import {
+  JOB_COL_WIDTH,
+  JOB_COLUMN_SPECS,
+  JOB_COLUMN_SPECS_WITH_SELECTION,
+  JOB_NOTE_TEXT_MAX_WIDTH,
+  JOB_TABLE_IDEAL_WIDTH,
+  JOB_TABLE_IDEAL_WIDTH_WITH_SELECTION,
+} from "./jobColumnLayout";
 import { jobCopyMenu } from "./jobRowCopyActions";
 import { jobStatusText, normalizeJobStatus } from "./jobStatusText";
 import { useJobExternalResumeUpload } from "./useJobExternalResumeUpload";
@@ -106,13 +116,29 @@ export default function JobTable({
   // 「复制」的 Toast：工厂用同一个 message key 覆盖，连点不会堆成一列。
   const toast = useToast();
   const [graphJob, setGraphJob] = useState<JobList | null>(null);
+  /**
+   * 窄宽度策略（条目 6 + 条目 7）：判据是这块表格**自己**能拿到的宽度，不是视口。
+   * `scroll.x` 也不再写死——列宽与表宽都由 `JOB_COLUMN_SPECS` 算出来，改列宽不会再
+   * 出现"改了列没改 scroll.x"的漂移（1928×1308 下操作列被切正是那次漂移）。
+   */
+  const hostRef = useRef<HTMLDivElement>(null);
+  /**
+   * 多选态的勾选列并进 specs（`priority 0`，见 `jobColumnLayout.ts`）：这样
+   * `scroll.x` 恒为 `fit.tableWidth`，不必在调用点再加一次 32。
+   */
+  const specs = selectionMode ? JOB_COLUMN_SPECS_WITH_SELECTION : JOB_COLUMN_SPECS;
+  const containerWidth = useElementWidth(
+    hostRef,
+    selectionMode ? JOB_TABLE_IDEAL_WIDTH_WITH_SELECTION : JOB_TABLE_IDEAL_WIDTH,
+  );
+  const fit = useMemo(() => fitColumns(specs, containerWidth), [specs, containerWidth]);
   // 「添加外部简历」的弹窗与上传流程（岗位由入口那一行预设，见 hook 文件头）。
   const externalResumeUpload = useJobExternalResumeUpload();
-  const columns: TableColumnsType<JobList> = [
+  const allColumns: TableColumnsType<JobList> = [
     {
       title: t("jobTable.column.favorite"),
       key: "favorite",
-      width: 64,
+      width: JOB_COL_WIDTH.favorite,
       align: "center",
       render: (_, job) => (
         <Tooltip
@@ -138,9 +164,9 @@ export default function JobTable({
       title: t("jobTable.column.title"),
       dataIndex: "title",
       key: "title",
-      // Q7：吸收原「薪资」列的 130px（260 → 390），9 列宽度和仍为 1364，
-      // 表格总宽不变，因此不会新增横向滚动。
-      width: 390,
+      // 宽度见 `features/jobs/jobColumnLayout.ts`：9 列 `ideal` 之和 1170，`scroll.x` 由它
+      // 求和 / 四档伸缩算出，不再手写（条目 6 的 1350 vs 1364 漂移就是手写造成的）。
+      width: JOB_COL_WIDTH.title,
       // 排序走服务端（R14）：本页数据本地排序在分页下必错。
       sorter: true,
       sortOrder: sortOrderFor("title", sortState),
@@ -178,7 +204,7 @@ export default function JobTable({
       title: t("jobTable.column.company"),
       dataIndex: "company",
       key: "company",
-      width: 130,
+      width: JOB_COL_WIDTH.company,
       sorter: true,
       sortOrder: sortOrderFor("company", sortState),
       showSorterTooltip: { title: t("jobTable.sort.company") },
@@ -187,13 +213,15 @@ export default function JobTable({
     {
       title: t("jobTable.column.location"),
       dataIndex: "location",
-      width: 90,
+      key: "location",
+      width: JOB_COL_WIDTH.location,
       render: (value) => value || "-",
     },
     {
       title: t("jobTable.column.jobType"),
       dataIndex: "job_type",
-      width: 80,
+      key: "job_type",
+      width: JOB_COL_WIDTH.jobType,
       // 展示名走语言包，落库的 job_type 一个字符不动；表里没有的取值原样显示。
       render: (value: string) => {
         const labelKey = jobTypeLabelKey(value);
@@ -203,7 +231,8 @@ export default function JobTable({
     {
       title: t("jobTable.column.status"),
       dataIndex: "status",
-      width: 90,
+      key: "status",
+      width: JOB_COL_WIDTH.status,
       render: (value: string) => {
         // 先归一再查表：`active` / `open` 是历史落库值（见 jobStatusText.ts）。
         // 颜色仍来自 `types/job.ts` 的 JOB_STATUS_META（唯一来源），展示名来自语言包；
@@ -219,7 +248,8 @@ export default function JobTable({
     {
       title: t("jobTable.column.note"),
       dataIndex: "note",
-      width: 180,
+      key: "note",
+      width: JOB_COL_WIDTH.note,
       render: (_, job) => {
         const hasImages = (job.note_images?.length ?? 0) > 0;
         const text = job.note || "";
@@ -228,7 +258,7 @@ export default function JobTable({
             <Typography.Text
               type={text ? undefined : "secondary"}
               ellipsis={text ? { tooltip: text } : undefined}
-              style={{ display: "block", maxWidth: 160 }}
+              style={{ display: "block", maxWidth: JOB_NOTE_TEXT_MAX_WIDTH }}
             >
               {text || "-"}
             </Typography.Text>
@@ -249,7 +279,7 @@ export default function JobTable({
       // 列里展示招聘信息自己写的 posted_at；排序键 `posted_desc` 也按它排——
       // 解析不出日期（空串 / "3 天前"）时后端回落到导入日期，不会把这类岗位甩到两端。
       key: "posted_at",
-      width: 150,
+      width: JOB_COL_WIDTH.postedAt,
       sorter: true,
       sortOrder: sortOrderFor("posted_at", sortState),
       // 默认就是倒序：把方向序列反过来，第一下点击才会真的变成升序。
@@ -262,8 +292,8 @@ export default function JobTable({
     {
       title: t("jobTable.column.actions"),
       key: "actions",
-      // 190 = 两个主操作按钮 + 一个「更多」三点（原来 170 只放得下两个按钮）。
-      width: 190,
+      // 178 = 「详情 / 生成简历」两颗按钮 + 一个「⋯」（压缩后的定值，见 `JOB_COL_WIDTH`）。
+      width: JOB_COL_WIDTH.actions,
       render: (_, job) => (
         // 三点与右键菜单共用同一份次级操作（见 secondaryActions）；`disabled` 一处同时
         // 作用于主按钮和三点——批量任务运行中、以及勾选（选择模式）下都不该对单行动手，
@@ -276,6 +306,18 @@ export default function JobTable({
       ),
     },
   ];
+
+  /**
+   * 只下发这一宽度下可见的列，并**按求解结果改列宽**：第 2 档的"按比例压"就靠这一步。
+   * 只改 `scroll.x` 不改 `width` 的话，`table-layout: fixed` 会把表撑回九列 ideal 之和
+   * （1170），容器照样横滚——压宽等于没做。
+   */
+  const columns = allColumns
+    .filter((column) => fit.visible.has(String(column.key)))
+    .map((column) => {
+      const width = fit.widths[String(column.key)];
+      return width === undefined ? column : { ...column, width };
+    });
 
   /** 主操作直接平铺在行上；其余操作（含删除）进行内「更多」下拉与整行右键菜单。 */
   const primaryActions = (job: JobList): RowActionItem[] => [
@@ -358,60 +400,61 @@ export default function JobTable({
 
   return (
     <>
-      <Table
-        className="jobs-table"
-        rowKey="id"
-        // 深链定位到的行（#38）：临时底色，2 秒后由 useJobPositionDeepLink 摘掉。
-        rowClassName={(job) => (job.id === highlightedJobId ? "job-row-highlight" : "")}
-        rowSelection={selectionMode ? rowSelection : undefined}
-        columns={columns}
-        dataSource={jobs?.items ?? []}
-        loading={loading}
-        // 空表（无当前页行）时不启用横向滚动：否则 `.ant-table-content` 会变成
-        // "可横滚、区域内却没有任何可聚焦元素"的容器，命中 axe 的
-        // `scrollable-region-focusable`（serious）。有数据时照旧按列宽固定横滚。
-        // 9 列宽度之和 = 64+390+130+90+80+90+180+150+190 = 1364（薪资列已移除，
-        // 其 130px 并入岗位列）；沿用「比列宽和少 14px」的历史取值（原来 1330 /
-        // 1344），避免操作列加宽后表格总宽突然多出一截。
-        scroll={jobs?.items?.length ? { x: 1350 } : undefined}
-        components={{
-          body: {
-            // 整行右键即可编辑/删除；批量模式下不拦截右键，避免和选择操作打架。
-            row: (props: HTMLAttributes<HTMLTableRowElement>) => {
-              const rowKey = String((props as { "data-row-key"?: string })["data-row-key"] ?? "");
-              const job = (jobs?.items ?? []).find((item) => String(item.id) === rowKey);
-              if (batchAction !== null || !job) return <tr {...props} />;
-              return (
-                <RowContextMenu
-                  items={contextActions(job)}
-                  adaptive
-                  groups={jobRowMenuGroups()}
-                  menuClassName="rf-jobs-row-menu"
-                >
-                  <tr {...props} />
-                </RowContextMenu>
-              );
+      <div className="job-table-host" ref={hostRef}>
+        <Table
+          className="jobs-table"
+          rowKey="id"
+          // 深链定位到的行（#38）：临时底色，2 秒后由 useJobPositionDeepLink 摘掉。
+          rowClassName={(job) => (job.id === highlightedJobId ? "job-row-highlight" : "")}
+          rowSelection={selectionMode ? rowSelection : undefined}
+          columns={columns}
+          dataSource={jobs?.items ?? []}
+          loading={loading}
+          // 空表（无当前页行）时不启用横向滚动：否则 `.ant-table-content` 会变成
+          // "可横滚、区域内却没有任何可聚焦元素"的容器，命中 axe 的
+          // `scrollable-region-focusable`（serious）。有数据时表宽由 `fit.tableWidth` 给：
+          // 放得下就等于容器宽（不横滚），落到第 4 档才大于容器（允许横滚）。多选态的
+          // 勾选列已经算在 specs 里，所以这里不再额外相加。
+          scroll={jobs?.items?.length ? { x: fit.tableWidth } : undefined}
+          components={{
+            body: {
+              // 整行右键即可编辑/删除；批量模式下不拦截右键，避免和选择操作打架。
+              row: (props: HTMLAttributes<HTMLTableRowElement>) => {
+                const rowKey = String((props as { "data-row-key"?: string })["data-row-key"] ?? "");
+                const job = (jobs?.items ?? []).find((item) => String(item.id) === rowKey);
+                if (batchAction !== null || !job) return <tr {...props} />;
+                return (
+                  <RowContextMenu
+                    items={contextActions(job)}
+                    adaptive
+                    groups={jobRowMenuGroups()}
+                    menuClassName="rf-jobs-row-menu"
+                  >
+                    <tr {...props} />
+                  </RowContextMenu>
+                );
+              },
             },
-          },
-        }}
-        pagination={{
-          current: page,
-          pageSize,
-          total: jobs?.total ?? 0,
-          disabled: batchAction !== null,
-          showSizeChanger: true,
-          pageSizeOptions: [...(pageSizeOptions ?? [10, 20, 50, 100])],
-          showTotal: (total) => t("jobTable.pagination.total", { total }),
-          onChange: onPageChange,
-        }}
-        // 排序交给服务端：只把"排序动作"翻译成 API 参数，分页/筛选的动作各走各的。
-        onChange={(_pagination, _filters, sorter, extra) => {
-          if (extra.action !== "sort") return;
-          const active = Array.isArray(sorter) ? sorter[0] : sorter;
-          const columnKey = String(active?.columnKey ?? active?.field ?? "");
-          onSortChange(nextSortState(columnKey, active?.order as SortOrder | null | undefined));
-        }}
-      />
+          }}
+          pagination={{
+            current: page,
+            pageSize,
+            total: jobs?.total ?? 0,
+            disabled: batchAction !== null,
+            showSizeChanger: true,
+            pageSizeOptions: [...(pageSizeOptions ?? [10, 20, 50, 100])],
+            showTotal: (total) => t("jobTable.pagination.total", { total }),
+            onChange: onPageChange,
+          }}
+          // 排序交给服务端：只把"排序动作"翻译成 API 参数，分页/筛选的动作各走各的。
+          onChange={(_pagination, _filters, sorter, extra) => {
+            if (extra.action !== "sort") return;
+            const active = Array.isArray(sorter) ? sorter[0] : sorter;
+            const columnKey = String(active?.columnKey ?? active?.field ?? "");
+            onSortChange(nextSortState(columnKey, active?.order as SortOrder | null | undefined));
+          }}
+        />
+      </div>
       {graphJob && (
         <JobResumeGraphModal
           key={graphJob.id}

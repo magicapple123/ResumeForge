@@ -39,7 +39,9 @@ import { DEFAULT_GROUP_SORT_STATE, sortGroups, type GroupSortState } from "../..
 import { groupResumes } from "../../features/resume/list/resumeGroups";
 import { useState } from "react";
 import ResumeGroupedTable from "./ResumeGroupedTable";
-import { GROUP_COLUMN_WIDTHS } from "./resumeGroupLayout";
+import { fitColumns } from "../../features/tables/columnFit";
+import { stubHostWidth } from "../../test/hostWidth";
+import { GROUP_COLUMN_SPECS } from "./resumeGroupLayout";
 
 function resume(overrides: Partial<ResumeBrief> & { id: number }): ResumeBrief {
   return {
@@ -286,9 +288,21 @@ describe("ResumeGroupedTable 岗位名 Ctrl＋单击（#5）", () => {
   });
 });
 
+/** 在给定内容盒宽度下渲染（jsdom 量不到布局，宽度由 `stubHostWidth` 注入）。 */
+function renderAtWidth(width: number) {
+  const restore = stubHostWidth(".resume-group-table", width);
+  try {
+    return renderTable();
+  } finally {
+    // 宽度在挂载的首帧就读进 state，之后的重渲染不受影响。
+    restore();
+  }
+}
+
 describe("ResumeGroupedTable 列宽声明", () => {
-  it("定宽布局：身份列不写宽度（独占剩余空间），其余列写死，且没有独立的展开列", () => {
-    const { container } = renderTable();
+  it("定宽布局：身份列不写宽度（独占剩余空间），其余列取自 fit.widths，且没有独立的展开列", () => {
+    const WIDTH = 1400;
+    const { container } = renderAtWidth(WIDTH);
     const table = container.querySelector<HTMLTableElement>(".ant-table-content table");
     if (!table) throw new Error("grouped table not rendered");
 
@@ -302,15 +316,45 @@ describe("ResumeGroupedTable 列宽声明", () => {
     const widths = [...table.querySelectorAll<HTMLTableColElement>("colgroup col")].map(
       (col) => col.style.width,
     );
+    const fit = fitColumns(GROUP_COLUMN_SPECS, WIDTH);
+    // 宽容器（≥ Σideal）：全部列按 ideal，收列与压缩都不触发。
+    expect(fit.overflow).toBe(false);
+    expect(fit.visible.size).toBe(GROUP_COLUMN_SPECS.length);
     // R1 第五条：44px 的展开列已去掉（箭头挪进身份格）。
-    // #17：收藏列（48px）排第一，身份列（不写宽度）第二、吃剩余空间。
+    // #17：收藏列排第一，身份列（不写宽度）第二、吃剩余空间。
     expect(widths).toEqual([
-      `${GROUP_COLUMN_WIDTHS.favorite}px`,
+      `${fit.widths.favorite}px`,
       "",
-      `${GROUP_COLUMN_WIDTHS.updated}px`,
-      `${GROUP_COLUMN_WIDTHS.delivery}px`,
-      `${GROUP_COLUMN_WIDTHS.actions}px`,
+      `${fit.widths.note}px`,
+      `${fit.widths.updated}px`,
+      `${fit.widths.delivery}px`,
+      `${fit.widths.actions}px`,
     ]);
+    // 身份列是唯一不写宽度的列：它的宽度来自 `layout.widths.identity` 的求解，而不是 colgroup。
+    expect(fit.widths.identity).toBeGreaterThan(0);
+  });
+
+  it("900 视口的内容盒（≈642）：备注与投递被收掉，必显列与时间列仍在，且不横滚", () => {
+    const WIDTH = 642;
+    const { container } = renderAtWidth(WIDTH);
+    const fit = fitColumns(GROUP_COLUMN_SPECS, WIDTH);
+
+    expect(fit.overflow).toBe(false);
+    expect(fit.visible.has("note")).toBe(false);
+    expect(fit.visible.has("delivery")).toBe(false);
+    expect(fit.visible.has("updated")).toBe(true);
+    expect(fit.visible.has("actions")).toBe(true);
+
+    const headers = [...container.querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
+      (th.textContent ?? "").trim(),
+    );
+    expect(headers).toHaveLength(fit.visible.size);
+    expect(headers.some((text) => text.includes(t("resumes.list.column.delivery")))).toBe(false);
+    expect(headers.some((text) => text.includes(t("resumes.list.column.note")))).toBe(false);
+    // 表宽被压到容器宽：不是靠横滚把列推出去。
+    expect(container.querySelector<HTMLElement>(".ant-table-content table")?.style.width).toBe(
+      `${WIDTH}px`,
+    );
   });
 
   it("表头第一格是「收藏」，排序入口整体右移一格", () => {

@@ -48,11 +48,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_PAGE_SIZE_OPTIONS } from "../../hooks/usePageSizePreference";
 import type { RowActionItem } from "../../components/common/RowActions";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useElementWidth } from "../../hooks/useElementWidth";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import { mqMax, mqMin } from "../../theme/breakpoints";
+import { fitColumns } from "../../features/tables/columnFit";
 import type { ResumeBrief } from "../../types";
 import type { DiffViewData } from "../../types/resumeFieldDiff";
 import { nextGroupSortState, type GroupSortState } from "../../utils/groupSort";
@@ -63,6 +63,7 @@ import VersionsRegion, { type VersionsRegionState } from "./VersionsRegion";
 import type { GroupMenuContext } from "./resumeGroupMenu";
 import type { RowActionDeps } from "./resumeTableActions";
 import { buildGroupedColumns } from "./resumeGroupedColumns";
+import { GROUP_COLUMN_SPECS, GROUP_TABLE_IDEAL_WIDTH } from "./resumeGroupLayout";
 import { groupVersionsRegionId } from "./groupExpandContext";
 import GroupExpandProvider from "./GroupExpandProvider";
 import FavoritePendingProvider from "./FavoritePendingProvider";
@@ -147,13 +148,21 @@ export default function ResumeGroupedTable({
 }: Props) {
   useLocale();
   const toast = useToast();
-  /** 窄档与 `ResumeResultList` 同源（同一份断点表，见 `theme/breakpoints.ts`）。 */
-  const narrow = useMediaQuery(mqMax("narrow"));
   /**
-   * 备注列（Q9）只在内容区够宽时下发：1366 是用户给出的最低支持线，低于它加 180px
-   * 会把唯一的弹性身份列压到不可用。1092–1365 保持原来的 4 列。
+   * 窄宽度策略（条目 7）：判据是**这张表自己能拿到的宽度**，不是视口。侧栏折叠前后
+   * 同一视口下内容盒能差约 200px，`mqMax("narrow")` / `mqMin("base")` 那种视口判断会
+   * 在"视口很宽但表格被挤窄"时误判；阈值也不再是 1366 这种魔法数，而是列宽算出来的。
    */
-  const showNote = useMediaQuery(mqMin("base"));
+  const hostRef = useRef<HTMLDivElement>(null);
+  const containerWidth = useElementWidth(hostRef, GROUP_TABLE_IDEAL_WIDTH);
+  /**
+   * 多选态的勾选列**不参与**求解：它只让弹性身份列少 40px 自己吸收。若把它算进来，
+   * "切多选"就会改变 `fit` → 换掉 `columns`，打掉 #05 那条"列定义跨渲染稳定"的保证
+   * （`ResumeGroupedTable.columns.test.tsx` 守着这一条）。
+   */
+  const fit = useMemo(() => fitColumns(GROUP_COLUMN_SPECS, containerWidth), [containerWidth]);
+  /** 父表列宽与版本行栅格共用的同一份布局（`visible` + `widths`）。 */
+  const layout = useMemo(() => ({ visible: fit.visible, widths: fit.widths }), [fit]);
 
   const deps = useMemo<RowActionDeps>(
     () => ({
@@ -300,8 +309,8 @@ export default function ResumeGroupedTable({
   );
 
   /**
-   * 列定义只依赖会影响**列结构**的东西（#05）：`narrow`（投递列下不下发）、
-   * `groupSortState`（列头箭头）、`batch.selecting`（行内动作是否停用）与几个稳定回调。
+   * 列定义只依赖会影响**列结构**的东西（#05）：`layout`（这一宽度下哪些列可见、多宽）、
+   * `groupSortState`（列头箭头）与几个稳定回调。
    * 展开状态、选中集合、数据本身都不在这里——它们变化时 antd 收到的是同一份 `columns`，
    * 不会重建整张表。
    */
@@ -312,10 +321,9 @@ export default function ResumeGroupedTable({
         groupSortState,
         onGroupSortChange: onGroupSortChange ?? noopSortChange,
         setPreviewId,
-        narrow,
-        showNote,
+        layout,
       }),
-    [menuCtx, groupSortState, onGroupSortChange, setPreviewId, narrow, showNote],
+    [menuCtx, groupSortState, onGroupSortChange, setPreviewId, layout],
   );
 
   /**
@@ -346,7 +354,7 @@ export default function ResumeGroupedTable({
     <FavoritePendingProvider pendingIds={pendingFavoriteIds} onToggle={toggleFavorite}>
       <SelectionModeProvider selecting={batch.selecting}>
         <GroupExpandProvider expandedKeys={expandedKeys} toggleGroup={toggleGroup}>
-          <div className="resume-group-table">
+          <div className="resume-group-table" ref={hostRef}>
             <Table
               rowKey="key"
               /*
@@ -359,9 +367,14 @@ export default function ResumeGroupedTable({
                * 定宽布局：默认的 `auto` 会把每一列撑到它的 min-content，而身份列是
                * `white-space: nowrap`（要省略号），min-content 就是整串岗位名——940 视口
                * 实测把身份列撑到 653，四列合计 968 > 容器 834，「操作」列被裁掉半截。
-               * `fixed` 让它严格按 `GROUP_COLUMN_WIDTHS` 分配，身份列独占剩余空间。
+               * `fixed` 让它严格按 `layout.widths`（四档伸缩的结果）分配，身份列独占剩余空间。
                */
               tableLayout="fixed"
+              /**
+               * `scroll.x` 不再是魔法数：放得下时它等于容器宽（不横滚），落到第 4 档时
+               * 才大于容器（允许横滚，不把列压到不可读）。多选态的勾选列由身份列让出。
+               */
+              scroll={{ x: fit.tableWidth }}
               loading={loading}
               columns={columns}
               dataSource={groups}
@@ -416,8 +429,7 @@ export default function ResumeGroupedTable({
                       toast={toast}
                       menuCtx={menuCtx}
                       batch={batch}
-                      narrow={narrow}
-                      showNote={showNote}
+                      layout={layout}
                     />
                   </VersionsRegion>
                 ),

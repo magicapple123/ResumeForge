@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import { idealWidthOf } from "../../features/tables/columnFit";
+import type { ColumnFitSpec } from "../../features/tables/columnFit";
+
 /**
  * 折叠视图的列宽（唯一一份）。
  *
@@ -30,8 +33,10 @@
  * 所以：**身份列不写宽度**（`fixed` 布局里它独占剩余空间，由内部省略号负责收缩），
  * 其余列写死，总和必须留得住身份列的最小可用宽度。
  *
- * 窄档（`mqMax("narrow")`）只收窄时间列，并**去掉了「投递」列**——见
- * `resumeGroupedColumns.tsx` 的说明（为什么不是给 `td` 加 `display: none`）。
+ * 窄容器（侧栏展开、窗口变小）不再读视口断点，而是按**容器宽**四档伸缩：先压列宽到
+ * `min`，再逐列收掉可牺牲的列，最后只剩必显列时才允许横滚。参数在 `GROUP_COLUMN_SPECS`，
+ * 列定义与版本行栅格都从同一份结果（`GroupGridLayout`）取值——为什么不是给 `td` 加
+ * `display: none`，见 `resumeGroupedColumns.tsx`。
  */
 export const GROUP_COLUMN_WIDTHS = {
   /**
@@ -88,28 +93,86 @@ export const GROUP_COLUMN_WIDTHS = {
   expand: 44,
 } as const;
 
+/** 身份列的伸缩区间（唯一弹性列，父表那边不写宽度，独占剩余空间）。 */
+export const GROUP_IDENTITY_IDEAL = 420;
+export const GROUP_IDENTITY_MIN = 220;
+
+/**
+ * 这张表的四档伸缩参数（顺序即列序：同优先级从后往前收）。
+ *
+ * 判据是**容器宽**而不是视口宽（条目 7）：侧栏折叠前后同一视口差约 200px，用
+ * `mqMax("narrow")` 会在"视口很宽但内容盒被挤窄"时误判。阈值就是这里每个数，
+ * 改列宽不必再同步改任何断点。
+ *
+ * - `priority 0`：身份、操作。身份列是"这一行是什么"的唯一出口；「操作」列在 `min` 宽下
+ *   刚好放得下两颗主按钮 +「⋯」，压穿它等于让人点不到（所以它连压缩余量都不留）。
+ * - `priority 1`：收藏、最近更新、投递。收藏在行菜单里也有；时间与投递次数在详情页能看到。
+ * - `priority 2`：备注。它是最"附带"的一列——收列时第一个走，这也与 Q9 引入它时的
+ *   "只在够宽时下发"同一个取舍。
+ */
+export const GROUP_COLUMN_SPECS: ColumnFitSpec[] = [
+  {
+    key: "favorite",
+    ideal: GROUP_COLUMN_WIDTHS.favorite,
+    min: GROUP_COLUMN_WIDTHS.favorite,
+    priority: 1,
+  },
+  { key: "identity", ideal: GROUP_IDENTITY_IDEAL, min: GROUP_IDENTITY_MIN, priority: 0 },
+  { key: "note", ideal: GROUP_COLUMN_WIDTHS.note, min: 160, priority: 2 },
+  {
+    key: "updated",
+    ideal: GROUP_COLUMN_WIDTHS.updated,
+    // 旧窄档的时间列宽（136）正好是"`YYYY-MM-DD HH:mm` 不被裁掉分钟"的下限，
+    // 所以它直接当 `min`：压缩只在这里为止，再窄就只能收列。
+    min: GROUP_COLUMN_WIDTHS.updatedNarrow,
+    priority: 1,
+  },
+  {
+    key: "delivery",
+    ideal: GROUP_COLUMN_WIDTHS.delivery,
+    min: GROUP_COLUMN_WIDTHS.delivery,
+    priority: 1,
+  },
+  {
+    key: "actions",
+    ideal: GROUP_COLUMN_WIDTHS.actions,
+    min: GROUP_COLUMN_WIDTHS.actions,
+    priority: 0,
+  },
+];
+
+/** 理想总宽：量不到容器宽度时的兜底（宁可全显 + 横滚，也不凭空调走数据列）。 */
+export const GROUP_TABLE_IDEAL_WIDTH = idealWidthOf(GROUP_COLUMN_SPECS);
+
 /**
  * 版本行栅格的列宽串（`grid-template-columns`）。
  *
  * 与父表**同一套列**：首格 `minmax(0,1fr)` 吃掉身份列，收藏列排在它前面（#17），
- * 其余列照抄 `GROUP_COLUMN_WIDTHS`；没有 `column-gap`，横向呼吸由每格的
- * `--rf-group-cell-pad-x` 提供（详见文件头）。父表没有独立的展开列（箭头在身份格内），
- * 所以这里的跟踪列数量与父表相同。
+ * 其余列照抄父表这一轮实际用的宽度（四档伸缩算出来的整数，见 `GROUP_COLUMN_SPECS`）；
+ * 没有 `column-gap`，横向呼吸由每格的 `--rf-group-cell-pad-x` 提供（详见文件头）。
+ * 父表没有独立的展开列（箭头在身份格内），所以这里的跟踪列数量与父表相同。
  *
- * 窄档父表**不下发**投递列（见 `resumeGroupedColumns.tsx`），这里也必须跟着少一列：
- * 留一个 `0px` 的空跟踪列虽然在父表里"看不见"，但它仍然会跟着后面的列一起参与排布，
- * 是"少一列"与"零宽列"两种口径混用的开始（`ResumeGroupedTable.test.tsx` 为此守了一条）。
+ * 宽度**从父表传入**而不是这里再算一次：窄档父表会**不下发**投递列、备注列也可能被收掉
+ * （`resumeGroupedColumns.tsx`）。留一个 `0px` 的空跟踪列虽然在父表里"看不见"，但它仍然
+ * 会跟着后面的列一起参与排布，是"少一列"与"零宽列"两种口径混用的开始
+ * （`ResumeGroupedTable.test.tsx` 为此守了一条）。
  */
-export function versionGridColumns(narrow: boolean, showNote = false): string {
-  const updated = narrow ? GROUP_COLUMN_WIDTHS.updatedNarrow : GROUP_COLUMN_WIDTHS.updated;
+export interface GroupGridLayout {
+  /** 父表这一宽度下可见的列 key（`fitColumns` 的结果）。 */
+  visible: ReadonlySet<string>;
+  /** 父表这一宽度下每列实际用的宽度（整数 px）。 */
+  widths: Record<string, number>;
+}
+
+export function versionGridColumns(layout: GroupGridLayout): string {
+  const tracks: string[] = [];
+  if (layout.visible.has("favorite")) tracks.push(`${layout.widths.favorite}px`);
   // `minmax(0,1fr)` 不写空格，方便用例按空格切分核对（CSS 不要求空格）。
-  const leading = "minmax(0,1fr)";
-  // 收藏列（#17）排第一，与父表第一列、岗位广场和平铺表一致。
-  const favorite = GROUP_COLUMN_WIDTHS.favorite;
-  // 备注列（Q9）只在宽档出现，位置与父表一致：身份之后、最近更新之前。
-  const note = showNote && !narrow ? ` ${GROUP_COLUMN_WIDTHS.note}px` : "";
-  if (narrow) {
-    return `${favorite}px ${leading} ${updated}px ${GROUP_COLUMN_WIDTHS.actions}px`;
-  }
-  return `${favorite}px ${leading}${note} ${updated}px ${GROUP_COLUMN_WIDTHS.delivery}px ${GROUP_COLUMN_WIDTHS.actions}px`;
+  // 身份列永远是弹性列：父表那一侧也**不写宽度**，两边的"剩余空间"才是同一个数。
+  tracks.push("minmax(0,1fr)");
+  if (layout.visible.has("note")) tracks.push(`${layout.widths.note}px`);
+  tracks.push(`${layout.widths.updated}px`);
+  if (layout.visible.has("delivery")) tracks.push(`${layout.widths.delivery}px`);
+  tracks.push(`${layout.widths.actions}px`);
+  return tracks.join(" ");
 }

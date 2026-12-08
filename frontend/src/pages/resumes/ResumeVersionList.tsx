@@ -38,6 +38,7 @@ import { formatDateTime } from "../../utils/format";
 import type { ResumeGroup } from "../../features/resume/list/resumeGroups";
 import { copyMenuFor } from "./resumeRowCopyActions";
 import { GROUP_COLUMN_WIDTHS, versionGridColumns } from "./resumeGroupLayout";
+import type { GroupGridLayout } from "./resumeGroupLayout";
 import { batchSelectFor, versionRowActions, type GroupMenuContext } from "./resumeGroupMenu";
 import { primaryActionsFor, secondaryActionsFor, type RowActionDeps } from "./resumeTableActions";
 import { FavoriteCell } from "./resumeFavoriteColumn";
@@ -61,38 +62,31 @@ interface Props {
   menuCtx: GroupMenuContext;
   /** 多选状态本体：版本行的勾选框直接改它，组行的全选/半选由份数反推。 */
   batch: BatchSelection<number>;
-  /** 窄档：收起备注，时间列收窄（列宽仍由 `resumeGroupLayout` 一处给出）。 */
-  narrow: boolean;
-  /** 宽档才下发备注格（与父表的备注列同宽同序，Q9）。 */
-  showNote: boolean;
+  /**
+   * 父表这一宽度下的列布局（可见列 + 每列宽度，条目 7）。版本行必须跟着它走：
+   * 父表收掉哪一列，这一行就少一个格，否则后面的格会顶到别的跟踪列上。
+   */
+  layout: GroupGridLayout;
 }
 
-export default function ResumeVersionList({
-  group,
-  deps,
-  toast,
-  menuCtx,
-  batch,
-  narrow,
-  showNote,
-}: Props) {
+export default function ResumeVersionList({ group, deps, toast, menuCtx, batch, layout }: Props) {
   useLocale();
   // 多选态订阅上下文（#6）：切多选只重渲染展开的版本行，不换父表列定义。
   const selecting = useSelectionMode();
   /**
-   * 列宽唯一来源：与父表同一份常量，改一次不会错位。
+   * 列宽唯一来源：与父表同一份**求解结果**（`layout`），改一次不会错位。
    * `--rf-group-version-index` 把「第 N 版」的定宽前缀也交给同一份常量——它在首格里，
    * 不参与列宽分配，但每一行必须是同一个宽度，否则组内标题左缘会一行一个位置。
    *
-   * 多选态要给父表的勾选列让出一格：那一格只放一个空占位，作用是让后面四格的左缘与
-   * 父表的同名四列对齐（详见 `GROUP_SELECTION_COLUMN_WIDTH` 的说明）。
+   * 多选态要给父表的勾选列让出一格：那一格只放一个空占位，作用是让后面几格的左缘与
+   * 父表的同名列对齐（详见 `GROUP_SELECTION_COLUMN_WIDTH` 的说明）。
    *
-   * #17 起收藏格排第一：多选态顺序是 `[gutter][favorite][leading][time][delivery][actions]`，
+   * #17 起收藏格排第一：多选态顺序是 `[gutter][favorite][leading][…][actions]`，
    * 与父表「勾选列 → 收藏 → 身份 → …」逐列对齐。
    */
   const gridColumns = selecting
-    ? `${GROUP_SELECTION_COLUMN_WIDTH}px ${versionGridColumns(narrow, showNote)}`
-    : versionGridColumns(narrow, showNote);
+    ? `${GROUP_SELECTION_COLUMN_WIDTH}px ${versionGridColumns(layout)}`
+    : versionGridColumns(layout);
   const rowStyle = {
     gridTemplateColumns: gridColumns,
     "--rf-group-version-index": `${GROUP_COLUMN_WIDTHS.versionIndex}px`,
@@ -122,10 +116,12 @@ export default function ResumeVersionList({
               {/* 父表勾选列的占位（只在多选态出现）：让后面四格与父表同名四列对齐。 */}
               {selecting ? <span className="resume-version-gutter" aria-hidden="true" /> : null}
               {/* 收藏格（#15/#17）：排第一，与父表收藏列同宽同序（48px），
-                  星标因此与组行落在同一条竖线。 */}
-              <div className="resume-version-favorite">
-                <FavoriteCell record={record} />
-              </div>
+                  星标因此与组行落在同一条竖线。极窄容器下父表会收掉这一列。 */}
+              {layout.visible.has("favorite") ? (
+                <div className="resume-version-favorite">
+                  <FavoriteCell record={record} />
+                </div>
+              ) : null}
               {/* 身份格 = 父表的「岗位/简历」列：里面是「勾选框 + 第 N 版」+ 标题。 */}
               <div className="resume-version-leading">
                 {selecting ? (
@@ -153,8 +149,9 @@ export default function ResumeVersionList({
                   </Button>
                 </div>
               </div>
-              {/* 备注（Q9）：从标题后的内联小字改成独立格，与父表备注列同宽同序。 */}
-              {showNote && !narrow && (
+              {/* 备注（Q9）：从标题后的内联小字改成独立格，与父表备注列同宽同序。
+                  父表收掉备注列时这里也必须不渲染（理由同下面的投递占位）。 */}
+              {layout.visible.has("note") && (
                 <div className="resume-version-note-cell">
                   {record.note ? (
                     <Typography.Text
@@ -173,9 +170,11 @@ export default function ResumeVersionList({
                 {formatDateTime(record.updated_at ?? record.created_at)}
               </Typography.Text>
               {/* 投递列在版本行没有内容（投递按岗位聚合）：占位保持栅格对齐。
-                  窄档父表不下发这一列，这里也必须不渲染——多一个格子会顶到 0 宽的
-                  跟踪列上，操作列就整体左移（与 `versionGridColumns` 同一条理由）。 */}
-              {!narrow && <span className="resume-version-delivery" aria-hidden="true" />}
+                  父表收掉这一列时这里也必须不渲染——多一个格子会顶到别的跟踪列上，
+                  操作列就整体左移（与 `versionGridColumns` 同一条理由）。 */}
+              {layout.visible.has("delivery") && (
+                <span className="resume-version-delivery" aria-hidden="true" />
+              )}
               <span className="resume-version-actions">
                 <RowActions
                   primary={primaryActionsFor(record, deps)}

@@ -26,6 +26,9 @@ import { fileUnit } from "../../features/external-resume/externalResumeUnits";
 import { buildPrimaryActions, buildRowMenu } from "./externalResumeRowActions";
 import type { ExternalRowActionDeps } from "./externalResumeRowActions";
 import { defaultDetailTab } from "./useExternalResumeDetail";
+import { fitColumns } from "../../features/tables/columnFit";
+import { stubHostWidth } from "../../test/hostWidth";
+import { EXTERNAL_COLUMN_SPECS, EXTERNAL_TABLE_IDEAL_WIDTH } from "./externalResumeFileColumns";
 
 function item(overrides: Partial<ExternalResumeItem> = {}): ExternalResumeItem {
   return {
@@ -371,6 +374,54 @@ describe("ExternalResumeFileTable · 收藏与备注（T28）", () => {
       (col) => col.style.width,
     );
     expect(widths).toEqual(["48px", "260px", "232px", "180px", "128px", "128px", "180px"]);
+  });
+
+  /**
+   * 条目 7：判据是**容器宽**。1092 视口（侧栏展开）的内容盒约 834——旧实现用
+   * `mqMax("narrow")` 按视口隐藏「最近更新」，侧栏一折叠就判错；现在按列宽算档：
+   * 先收 priority 2（最近更新、备注、收藏），上传时间（priority 1）留下。
+   */
+  it("1092 视口的内容盒（834）：收掉「最近更新」，不靠横滚把列推出去", () => {
+    const WIDTH = 834;
+    const restore = stubHostWidth(".external-resume-files-wrapper", WIDTH);
+    let container: HTMLElement;
+    try {
+      container = renderTable(table()).container;
+    } finally {
+      restore();
+    }
+    const fit = fitColumns(EXTERNAL_COLUMN_SPECS, WIDTH);
+
+    expect(fit.overflow).toBe(false);
+    expect(fit.visible.has("updated")).toBe(false);
+    expect(fit.visible.has("note")).toBe(false);
+    // 上传时间（priority 1）比「最近更新」（priority 2）更晚被收。
+    expect(fit.visible.has("created")).toBe(true);
+    expect(fit.visible.has("file")).toBe(true);
+    expect(fit.visible.has("actions")).toBe(true);
+
+    const tableEl = container.querySelector<HTMLTableElement>(".ant-table-content table");
+    if (!tableEl) throw new Error("external table not rendered");
+    // 表宽 == 容器宽：不是靠横向滚动把收不下的列推到屏幕外。
+    expect(tableEl.style.width).toBe(`${WIDTH}px`);
+    expect(
+      screen.queryByRole("columnheader", {
+        name: new RegExp(t("resumesPage.external.column.updated")),
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("columnheader", {
+        name: new RegExp(t("resumesPage.external.column.created")),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("容器够宽（≥ Σideal）：七列全显，表宽等于列宽和，与兜底常量同源", () => {
+    const fit = fitColumns(EXTERNAL_COLUMN_SPECS, EXTERNAL_TABLE_IDEAL_WIDTH);
+
+    expect(fit.visible.size).toBe(EXTERNAL_COLUMN_SPECS.length);
+    expect(fit.overflow).toBe(false);
+    expect(fit.tableWidth).toBe(EXTERNAL_TABLE_IDEAL_WIDTH);
   });
 
   it("「最近更新」列默认降序：第一次点击就是降序（不是「取消排序」）", () => {
