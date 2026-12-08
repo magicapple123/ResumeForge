@@ -52,6 +52,34 @@ describe("选区矩形并集", () => {
     expect(selectionAnchorRect([])).toBeNull();
     expect(selectionAnchorRect([rect(100, 40, 0, 0)])).toBeNull();
   });
+
+  it("末尾的 0×0 矩形不参与并集（否则浮条被拉低一行）", () => {
+    // 实测形状：/mail 正文里 range 终点落在下一段文本节点 offset 0，
+    // getClientRects() 会多给一个 width=0、height=19、top 低一整行的矩形。
+    const anchor = selectionAnchorRect([rect(100, 40, 300, 20), rect(100, 340, 0, 0)]);
+    expect(anchor).toEqual(rect(100, 40, 300, 20));
+    expect(anchor?.bottom).toBe(120);
+
+    // 零宽但整行高（真实的 phantom）：同样不参与，并集停在有内容的行
+    const phantom = selectionAnchorRect([rect(100, 40, 300, 20), rect(124, 340, 0, 20)]);
+    expect(phantom).toEqual(rect(100, 40, 300, 20));
+
+    // 零高但整行宽：也是退化矩形
+    const flat = selectionAnchorRect([rect(100, 40, 300, 20), rect(160, 40, 300, 0)]);
+    expect(flat).toEqual(rect(100, 40, 300, 20));
+  });
+
+  it("两行正常矩形仍是并集（过滤不放宽正常选区的覆盖）", () => {
+    const anchor = selectionAnchorRect([rect(100, 40, 300, 20), rect(124, 40, 260, 20)]);
+    expect(anchor).toEqual(rect(100, 40, 300, 44));
+  });
+
+  it("全是退化矩形时退回未过滤的并集（浮条不因过滤而消失）", () => {
+    const anchor = selectionAnchorRect([rect(100, 40, 0, 20), rect(100, 40, 0, 20)]);
+    expect(anchor).toEqual(rect(100, 40, 0, 20));
+    // 1px 也算退化，但退回后仍给出矩形
+    expect(selectionAnchorRect([rect(100, 40, 1, 1)])).toEqual(rect(100, 40, 1, 1));
+  });
 });
 
 describe("浮条落点（距选区 8px）", () => {

@@ -183,14 +183,16 @@ export function toSelectionRect(rect: {
 }
 
 /**
- * 选区矩形并集。
+ * 退化矩形的边长上限：宽或高不超过它就算 caret / 换行产生的空矩形。
  *
- * 一个 Range 跨段落/跨元素时会给出多个矩形（每行一段、每个元素一段），取并集才能
- * 把浮条放在"整段选中"的下方；只取第一段会让浮条跑到第一行下面。
- * 完全空（没有矩形，或全是 0 大小的 caret）返回 `null`，调用方据此不显示浮条。
+ * 实测（2026-12，/mail 的 HTML 正文，1440×950）：`range.getClientRects()` 会在
+ * "选区终点落在下一段文本节点第 0 个字符"时额外给出 `width=0, height=19` 的矩形，
+ * 它的 `top` 比最后一个有内容的矩形低**整整一行**（36.5px）。取并集会把 `bottom`
+ * 拉到那一行，浮条因此落在选区下方一行——这正是「水平居中但对不齐」的成因。
  */
-export function selectionAnchorRect(rects: readonly SelectionRect[]): SelectionRect | null {
-  if (rects.length === 0) return null;
+const MIN_SELECTION_RECT_SIDE = 1;
+
+function unionOfRects(rects: readonly SelectionRect[]): SelectionRect | null {
   let top = Number.POSITIVE_INFINITY;
   let left = Number.POSITIVE_INFINITY;
   let right = Number.NEGATIVE_INFINITY;
@@ -206,6 +208,25 @@ export function selectionAnchorRect(rects: readonly SelectionRect[]): SelectionR
   const height = Math.max(0, bottom - top);
   if (width === 0 && height === 0) return null;
   return { top, left, right, bottom, width, height };
+}
+
+/**
+ * 选区矩形并集。
+ *
+ * 一个 Range 跨段落/跨元素时会给出多个矩形（每行一段、每个元素一段），取并集才能
+ * 把浮条放在"整段选中"的下方；只取第一段会让浮条跑到第一行下面。
+ *
+ * **先丢掉退化矩形**（宽或高 ≤ 1px 的空矩形）：它们不是用户选中的内容，却可能落在
+ * 下一行的行首，把并集的下沿拉低一整行（见 `MIN_SELECTION_RECT_SIDE` 的实测记录）。
+ * 全被过滤时退回未过滤的并集——只选中一个零宽字符这类极端情况，浮条该出现还是出现。
+ * 完全空（没有矩形，或全是 0 大小的 caret）返回 `null`，调用方据此不显示浮条。
+ */
+export function selectionAnchorRect(rects: readonly SelectionRect[]): SelectionRect | null {
+  if (rects.length === 0) return null;
+  const solid = rects.filter(
+    (rect) => rect.width > MIN_SELECTION_RECT_SIDE && rect.height > MIN_SELECTION_RECT_SIDE,
+  );
+  return unionOfRects(solid.length > 0 ? solid : rects);
 }
 
 export interface MenuPlacement {
