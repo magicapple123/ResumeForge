@@ -246,9 +246,13 @@ def test_worst_case_prompt_estimate_stays_bounded(client, db_session):
     # 没有上调上限，改为压掉 catalog 里的冗长措辞（能力点未删）。
     # #15 在 base 段补了一句多份岗位/简历的指代约定（32 字符 + 分隔符），实测 26,734；
     # 上限按实测 + 余量取 27,000。非本批部分仍按 23,800 的目标压缩，这里不是放松口径。
-    assert len(system_prompt) <= 27_000, (
+    # 2026-12（求职邮件中心）：能力地图新增一条「求职邮件中心」界面功能（含功能域「邮件」），
+    # 已压到最小粒度（在哪 + 能做什么 + 不做什么），实测 27,444。按既定"本批条目单独计量"
+    # 口径，阈值 27,000 → 27,600（实测 + 156 ≈ 0.6% 余量）。非本批部分仍按 23,800 的目标
+    # 压缩——27,600 不是新的"正常水位"；真正的成本闸门仍是 MAX_PROMPT_TOKENS_ESTIMATE。
+    assert len(system_prompt) <= 27_600, (
         f"系统提示固定成本回涨到 {len(system_prompt)} 字符"
-        "（2026-11-11 剩余 11 条三轮能力进提示后应 ≤ 27,000）"
+        "（邮件中心之后应 ≤ 27,600；非本批部分目标仍是 23,800）"
     )
     # 2026-11-14：工具 schema 实测 46,413（`_tools_specs_document` 与 document_support 的
     # 参数说明扩写）。45,000 是上一批的实测 + 余量，不是硬上限；按同一口径上调到 **47,000**
@@ -258,7 +262,11 @@ def test_worst_case_prompt_estimate_stays_bounded(client, db_session):
     # （重复规则与结束条件），通知与角标相关工具同步扩写；工具 schema 实测 47,390。
     # 按同一口径（实测 + 余量，约 1.3%）上调到 **48,000**——它不是新的"正常水位"，
     # 真正的成本闸门仍是 MAX_PROMPT_TOKENS_ESTIMATE（60,000 token，当前估算远低于它）。
-    assert len(tools_text) <= 48_000
+    # 2026-12（求职邮件中心）：新增 4 个只读邮件工具（搜索/读信/会话/汇总），schema 合计
+    # 约 1.5k 字符，实测 49,678。阈值 48,000 → 50,000（实测 + 322 ≈ 0.65% 余量）。
+    # 邮件工具描述已压到"做什么 + 边界"的最小粒度；真正的成本闸门仍是
+    # MAX_PROMPT_TOKENS_ESTIMATE（60,000 token），这里不是无限放宽。
+    assert len(tools_text) <= 50_000
     # 去重但**不丢功能覆盖**：每个功能域与每个界面功能名都还必须能在系统提示里找到。
     from app.services.feature_catalog import FEATURES, FUNCTIONAL_DOMAINS
 

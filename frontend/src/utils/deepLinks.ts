@@ -37,8 +37,14 @@ export type DeepLinkAction =
   | "prefill"
   /** 恢复上一次会话、快照或导入态。 */
   | "restore"
-  /** 给助手关联岗位 / 简历上下文。 */
-  | "attach-context";
+  /** 给助手关联岗位 / 简历 / 邮件上下文。 */
+  | "attach-context"
+  /**
+   * 预填后**自动提交一次**（仅一次）：用于「把这条记录交给助手直接分析」这类
+   * 一键入口。与 prefill 的区别是"会替用户发出这一次提问"，所以只允许明确标注
+   * autosend 的入口，落地页必须做一次性守卫。
+   */
+  | "auto-run";
 
 /** 一条深链登记项。 */
 export interface DeepLinkSpec {
@@ -96,6 +102,21 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
   },
 
   // ── 外部简历 /resumes/external ─────────────────────────────────────────
+  // ── 求职邮件中心 /mail ──────────────────────────────────────────────────
+  {
+    route: "/mail",
+    param: "oauth_success",
+    kind: "open-view",
+    source: "features/mail/useMailOAuthResult.ts",
+    note: "After an OAuth redirect, toast success, refresh accounts and strip the marker.",
+  },
+  {
+    route: "/mail",
+    param: "oauth_error",
+    kind: "open-view",
+    source: "features/mail/useMailOAuthResult.ts",
+    note: "After a failed OAuth redirect, explain the reason and strip the marker.",
+  },
   {
     route: "/resumes/external",
     param: "resume",
@@ -201,6 +222,20 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
     kind: "attach-context",
     source: "features/assistant/hooks/useAssistantContextSelection.ts",
     note: "Legacy form: attach the internal resume by id.",
+  },
+  {
+    route: "/assistant",
+    param: "mail_message_id",
+    kind: "attach-context",
+    source: "pages/AssistantPage.tsx",
+    note: "Attach the mail message as this turn's context (removable chip) and gate on mail permission.",
+  },
+  {
+    route: "/assistant",
+    param: "autosend",
+    kind: "auto-run",
+    source: "pages/AssistantPage.tsx",
+    note: "Submit the prefilled question once after the mail context is ready; never silently repeat.",
   },
 
   // ── 投递台 /apply ──────────────────────────────────────────────────────

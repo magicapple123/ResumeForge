@@ -1,0 +1,370 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Mail list pane and row styling (prototype `.mail-list` / `.mail-row` / chips).
+ */
+
+/* ===== List pane ===== */
+.rf-mail-list-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--rf-border-subtle);
+}
+
+.rf-mail-list-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.rf-mail-list-caption strong {
+  color: var(--rf-text-body);
+  font-weight: 600;
+}
+
+.rf-mail-list-caption-hint {
+  margin-left: auto;
+  color: var(--rf-text-tertiary);
+}
+
+.rf-mail-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 8px 10px;
+}
+
+.rf-mail-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rf-mail-list-note {
+  padding: 8px;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.rf-mail-row {
+  display: flex;
+  width: 100%;
+  padding: 2px 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.rf-mail-row:hover {
+  background: var(--rf-brand-wash);
+}
+
+.rf-mail-row.is-active {
+  border-color: color-mix(in srgb, var(--rf-brand) 12%, transparent);
+  background: var(--rf-brand-tint);
+}
+
+/* Native buttons on purpose: antd's text-button hover added a translucent layer on top of
+   the row background and a 1px hover border that grew the row by 2px and re-wrapped text. */
+.rf-mail-list .rf-mail-row-open {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 11px 8px 11px 10px;
+  border: 0;
+  border-radius: 8px;
+  appearance: none;
+  background: transparent;
+  color: var(--rf-text-body);
+  font: inherit;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.rf-mail-list .rf-mail-row-open:focus-visible {
+  outline: 2px solid var(--rf-info);
+  outline-offset: -2px;
+}
+
+.rf-mail-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--rf-brand);
+  background: var(--rf-surface-alt);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rf-mail-row.is-unread .rf-mail-avatar::after {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--rf-surface);
+  border-radius: 50%;
+  background: var(--rf-info);
+  content: "";
+}
+
+.rf-mail-row.is-active .rf-mail-avatar {
+  background: var(--rf-surface);
+}
+
+.rf-mail-row-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.rf-mail-row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rf-mail-row-sender {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.rf-mail-row.is-unread .rf-mail-row-sender,
+.rf-mail-row.is-unread .rf-mail-row-subject {
+  font-weight: 700;
+}
+
+.rf-mail-row-time {
+  flex: none;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-row-subject {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.rf-mail-row-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 3px;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rf-mail-row-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.rf-mail-row-clip {
+  margin-left: auto;
+  color: var(--rf-text-tertiary);
+}
+
+.rf-mail-star-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  flex: none;
+  margin: 8px 4px 0 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--rf-text-tertiary);
+  font-size: 14px;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.rf-mail-star-button:hover,
+.rf-mail-star-button:focus-visible {
+  color: var(--rf-favorite);
+  opacity: 1;
+}
+
+.rf-mail-star-button:focus-visible {
+  outline: 2px solid var(--rf-info);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.rf-mail-star-button:disabled {
+  cursor: default;
+}
+
+.rf-mail-star-button.is-starred {
+  color: var(--rf-favorite);
+  opacity: 1;
+}
+
+/* ===== Chips shared by list/reader/context ===== */
+.rf-mail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 1px 7px;
+  border: 1px solid var(--rf-border);
+  border-radius: 5px;
+  color: var(--rf-text-secondary);
+  background: var(--rf-surface-alt);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.rf-mail-chip-interview {
+  color: var(--rf-stage-interview);
+  border-color: color-mix(in srgb, var(--rf-stage-interview) 25%, var(--rf-border));
+  background: color-mix(in srgb, var(--rf-stage-interview) 8%, var(--rf-surface));
+}
+
+.rf-mail-chip-assessment {
+  color: var(--rf-stage-assessment);
+  border-color: color-mix(in srgb, var(--rf-stage-assessment) 25%, var(--rf-border));
+  background: color-mix(in srgb, var(--rf-stage-assessment) 8%, var(--rf-surface));
+}
+
+.rf-mail-chip-offer {
+  color: var(--rf-stage-offer);
+  border-color: color-mix(in srgb, var(--rf-stage-offer) 25%, var(--rf-border));
+  background: color-mix(in srgb, var(--rf-stage-offer) 8%, var(--rf-surface));
+}
+
+.rf-mail-chip-rejection {
+  color: var(--rf-stage-rejected);
+  border-color: color-mix(in srgb, var(--rf-stage-rejected) 25%, var(--rf-border));
+  background: color-mix(in srgb, var(--rf-stage-rejected) 8%, var(--rf-surface));
+}
+
+.rf-mail-chip-info {
+  color: var(--rf-info);
+  border-color: color-mix(in srgb, var(--rf-info) 20%, var(--rf-border));
+  background: var(--rf-info-bg);
+}
+
+.rf-mail-chip-neutral {
+  color: var(--rf-text-secondary);
+  background: var(--rf-surface-alt);
+}
+
+/* ===== Local drafts / empty states ===== */
+.rf-mail-local-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding: 4px 4px 8px;
+  border-bottom: 1px dashed var(--rf-border-subtle);
+}
+
+.rf-mail-local-draft {
+  border-radius: 10px;
+}
+
+.rf-mail-local-drafts .rf-mail-local-draft-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 8px;
+  text-align: left;
+  white-space: normal;
+}
+
+.rf-mail-local-draft-title {
+  font-size: 13px;
+}
+
+.rf-mail-local-draft-meta {
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-empty-accounts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+}
+
+.rf-mail-empty-hint {
+  margin: 0;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.rf-mail-row-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+}
+
+.rf-mail-sort-button {
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-local-draft-content {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 10px;
+}
+
+.rf-mail-local-draft-content .rf-mail-local-draft-open {
+  flex: 1;
+}
+
+.rf-mail-local-draft-delete {
+  color: var(--rf-text-tertiary);
+  opacity: 0;
+  transition: opacity var(--rf-motion-duration) ease-in-out;
+}
+
+.rf-mail-local-draft-content:hover .rf-mail-local-draft-delete,
+.rf-mail-local-draft-delete:focus-visible {
+  opacity: 1;
+}

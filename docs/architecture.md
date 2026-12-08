@@ -737,6 +737,54 @@ sequenceDiagram
 - **助手不能替用户确认**：`create_claim` / `update_claim` 的写入路径都不接受 `verification_status`，新建条目一律「待确认」。让模型把自己新建的条目标成「已确认」等于让它自己给自己发通行证，那正是台账要防的事。
 - **用 `subject` 文本关联而不是外键**：台账记的是"关于某段经历的主张"，资料库怎么改都不该连带删掉用户已经整理好的事实基线。这也是 `0011` 迁移只加表、不建外键的原因。
 
+## 核心数据流：求职邮件中心（2026-12）
+
+**目标**：把只在邮箱里的求职信息（面试通知、测评截止、Offer/拒信、HR 回复）接回岗位、
+简历、进度、提醒与投递记录，而不是另做一个独立邮箱。
+
+**分层**（单文件 ≤500 行，按职责拆）：
+
+- `models/mail_account.py | mail_content.py | mail_sync.py`：8 张表（账户/凭据/文件夹、
+  会话/邮件/附件、同步批次/草稿）+ 三张既有表的 `source_mail_message_id` 来源列。
+  每张表带 `dataset_key` 防御性校验；邮件用 `remote_deleted_at` 墓碑而不是删行。
+- `services/mail/provider/**`：统一 `MailProvider`（测试连接、列夹、分页 FETCH、
+  raw 读取、FLAGS、APPEND、SMTP 发送），QQ/163/通用 IMAP 与 Gmail/Outlook 的差异在
+  适配器内；IMAP/SMTP 只用标准库（无新增运行时依赖）；OAuth 走授权码 + PKCE，
+  `services/mail/secrets.py` 负责 DPAPI / Keychain / Secret Service（无安全存储时
+  只允许 session-only，绝不落明文）。
+- `services/mail/sync.py + sync_store.py + thread_merge.py + body.py`：首次 90 天窗口、
+  增量游标、UIDVALIDITY 整夹重扫、**只有完整可信快照才做删除对账**、BODY.PEEK 取正文
+  （不改已读）、Message-ID/In-Reply-To/References 线程归并；同步批次落
+  `mail_sync_run`（trusted/counts/folder_results/error，日志只留错误码）。
+- `services/mail/recognition.py + tracker_extract_adapter.py`：强关系 → 规则 → 仅不确定
+  候选且用户开启 AI 才请求；只写识别视图字段，**绝不写 tracker/reminder**；手动
+  `job_view/link_source` 优先。
+- `services/mail_links.py`：用户确认后才写业务数据（复用 `tracker.create_track` /
+  `set_track_status` / `reminder_service.create_reminder`），回填来源邮件 id；
+  邮件被外部删除后业务记录保留并标注「原邮件已删除」。
+- `services/mail/send.py + attachments.py + delivery.py`：三类附件（内部简历走现有
+  `build_export_delivery` 精确导出、外部简历原件、设备文件 user_file 副本）；先落
+  草稿再发、失败保留；成功后写本地已发送副本并尝试 APPEND；带简历附件且关联岗位时
+  以 `source="mail"` 冻结 `ResumeDeliveryRecord`（幂等键可重建）。
+- `services/mail_ai/**`：AI 起草（模型固定 `deepseek-flash`，密钥只读
+  `DEEPSEEK_API_KEY`，复用 `build_outbound_preview` 外发预览）与不确定候选分类；
+  投投只读工具在 `assistant_tools/_tools_specs_mail.py`，数据范围 `mail`
+  **升级后默认关闭**。
+- `api/mail*.py` + `api/mail_common.py/mail_context.py`：账户/同步/读取/写信/AI/投投
+  六组路由，共享层只做行查询与 DTO 组装（已登记进 `SHARED_API_MODULES`）。
+- 调度：`services/mail/scheduler.py` 由 `services/mail_lifecycle.py` 在 lifespan
+  启动/停止；启动先补一次同步，之后按 0/1/5/15 分钟；失败不阻断启动。
+
+**备份**：8 张表自动进 manifest（冻结快照已更新）；`mail_credential` 在导出副本里
+**无条件整表剥离**（与 `include_api_keys` 无关），恢复后账户标 `reauth_required`；
+远端附件缓存目录登记为 `RUNTIME_ONLY`。详见 `docs/user-guide.md` 6.7 与
+`docs/api-reference.md` 的 /api/mail 段。
+
+**验证层级**：本地真实协议（`backend/tests/mail_support`：真实 TCP IMAP/SMTP）
+已覆盖；Gmail/Outlook 的 OAuth 只用模拟 token 端点验证；QQ/163/Gmail/Outlook 的
+**线上服务商**与真实 `DEEPSEEK_API_KEY` 调用未完成，需用户提供测试账户/OAuth 应用
+与密钥后复验（见最终实施报告的 Provider 验证层级表）。
+
 ## 核心数据流：求职进度
 
 投递台记录的是**动作**（这个岗位投出去了、失败了），求职进度记录的是**结果**（对方走到哪一步了）。

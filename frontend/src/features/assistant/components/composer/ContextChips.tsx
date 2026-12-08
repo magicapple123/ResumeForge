@@ -27,6 +27,9 @@ interface Props {
   resumeLabels: string[];
   onJobIdsChange: (ids: number[]) => void;
   onResumeRefsChange: (refs: string[]) => void;
+  /** 邮件中心「交给投投分析」带入的邮件上下文（只读 chip，可移除）。 */
+  mailContextLabel?: string;
+  onClearMailContext?: () => void;
 }
 
 export default function ContextChips({
@@ -36,11 +39,13 @@ export default function ContextChips({
   resumeLabels,
   onJobIdsChange,
   onResumeRefsChange,
+  mailContextLabel,
+  onClearMailContext,
 }: Props) {
   // 本组件用模块级 t()：必须订阅语言变化。
   useLocale();
 
-  if (jobIds.length === 0 && resumeRefs.length === 0) return null;
+  if (jobIds.length === 0 && resumeRefs.length === 0 && !mailContextLabel) return null;
 
   const removeJob = (id: number) => onJobIdsChange(jobIds.filter((item) => item !== id));
   const removeResume = (ref: string) =>
@@ -74,6 +79,19 @@ export default function ContextChips({
           />
         </Tag>
       ))}
+      {mailContextLabel ? (
+        <Tag className="assistant-context-chip" icon={<LinkOutlined />}>
+          <span className="assistant-context-chip-text">{mailContextLabel}</span>
+          <Button
+            type="text"
+            size="small"
+            className="assistant-context-chip-close"
+            aria-label={t("assistantComposer.mailContext.removeAria")}
+            icon={<CloseOutlined />}
+            onClick={onClearMailContext}
+          />
+        </Tag>
+      ) : null}
     </div>
   );
 }

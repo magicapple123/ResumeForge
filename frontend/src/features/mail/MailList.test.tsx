@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: Apache-2.0
+import { App as AntdApp } from "antd";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
+import MailList from "./MailList";
+import { makeList, makeLocalDraft, makeMessage } from "../../test/mailFixtures";
+
+function renderList(overrides: Partial<Parameters<typeof MailList>[0]> = {}) {
+  const props: Parameters<typeof MailList>[0] = {
+    view: "all",
+    items: makeList().items,
+    total: 1,
+    loading: false,
+    error: "",
+    sort: "newest",
+    selectedId: 11,
+    starPendingId: null,
+    rowDetails: {},
+    localDrafts: [],
+    localDraftsError: "",
+    searchActive: false,
+    onReload: vi.fn(),
+    onResetFilters: vi.fn(),
+    onSortChange: vi.fn(),
+    onOpen: vi.fn(),
+    onToggleStar: vi.fn(),
+    onMenuOpen: vi.fn(),
+    onMenuAction: vi.fn(),
+    onOpenLocalDraft: vi.fn(),
+    onDeleteLocalDraft: vi.fn(),
+    ...overrides,
+  };
+  render(
+    <AntdApp>
+      <MailList {...props} />
+    </AntdApp>,
+  );
+  return props;
+}
+
+describe("MailList states", () => {
+  it("shows the loading block while the first page is in flight", () => {
+    renderList({ items: [], total: 0, loading: true });
+    expect(screen.getByRole("status", { name: t("mail.loading.mail") })).toBeInTheDocument();
+  });
+
+  it("shows a retryable error state", () => {
+    const props = renderList({ items: [], total: 0, error: "boom" });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    fireEvent.click(alert.querySelector("button") as HTMLButtonElement);
+    expect(props.onReload).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses a folder-specific empty description", () => {
+    renderList({ view: "job", items: [], total: 0 });
+    expect(screen.getByText(t("mail.empty.messages.job"))).toBeInTheDocument();
+  });
+
+  it("offers a filter reset when the empty list is caused by a search", () => {
+    const props = renderList({ items: [], total: 0, searchActive: true });
+    fireEvent.click(screen.getByRole("button", { name: t("mail.empty.messages.reset") }));
+    expect(props.onResetFilters).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("MailList rows", () => {
+  it("renders the sender and subject without an account chip", () => {
+    renderList();
+    expect(screen.getByText("Recruiter")).toBeInTheDocument();
+    expect(screen.getByText("Interview invitation")).toBeInTheDocument();
+    expect(screen.queryByText(t("mail.provider.qq"))).not.toBeInTheDocument();
+  });
+
+  it("opens a row from the keyboard (button semantics) and marks the active one", () => {
+    const props = renderList();
+    const row = screen.getByRole("button", {
+      name: t("mail.list.openAria", { subject: "Interview invitation" }),
+    });
+    expect(row).toHaveAttribute("aria-current", "true");
+    fireEvent.click(row);
+    expect(props.onOpen).toHaveBeenCalledWith(11);
+  });
+
+  it("exposes the star as a pressed toggle and reports the intended state", () => {
+    const props = renderList();
+    const star = screen.getByRole("button", {
+      name: t("mail.list.unstarAria", { subject: "Interview invitation" }),
+    });
+    expect(star).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(star);
+    expect(props.onToggleStar).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows local drafts at the top of the drafts view", () => {
+    const props = renderList({
+      view: "drafts",
+      items: [],
+      total: 0,
+      localDrafts: [makeLocalDraft()],
+    });
+    fireEvent.click(screen.getByRole("button", { name: t("mail.drafts.open") }));
+    expect(props.onOpenLocalDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes the sort order from the caption dropdown", async () => {
+    const props = renderList();
+    fireEvent.click(screen.getByRole("button", { name: t("mail.list.sortAria") }));
+    fireEvent.click(await screen.findByText(t("mail.list.sort.oldest")));
+    expect(props.onSortChange).toHaveBeenCalledWith("oldest");
+  });
+
+  it("opens the row context menu from the keyboard", async () => {
+    renderList();
+    const row = screen
+      .getByRole("button", { name: t("mail.list.openAria", { subject: "Interview invitation" }) })
+      .closest(".rf-mail-row-content") as HTMLElement;
+    fireEvent.keyDown(row, { key: "F10", shiftKey: true });
+    expect(await screen.findByText(t("mail.rowMenu.reply"))).toBeInTheDocument();
+  });
+
+  it("offers a delete action on local draft rows", () => {
+    const props = renderList({
+      view: "drafts",
+      items: [],
+      total: 0,
+      localDrafts: [makeLocalDraft()],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: t("mail.drafts.deleteAria", { name: "Draft subject" }) }),
+    );
+    expect(props.onDeleteLocalDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks remote-deleted mail with the deleted notice", () => {
+    renderList({ items: makeList([makeMessage({ remote_deleted: true })]).items });
+    expect(screen.getByText(t("mail.list.notice"))).toBeInTheDocument();
+  });
+});

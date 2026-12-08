@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""助手「可读取的数据范围」：9 个稳定范围 + 3 个预设 + 一张工具归属表。
+"""助手「可读取的数据范围」：10 个稳定范围 + 3 个预设 + 一张工具归属表。
 
 这是**数据出网边界**，不是界面过滤：范围关掉后，该范围的数据不再进入模型的任何
 通路（工具不下发、显式引用报结构化错误、界面选中被丢弃、总览裁剪并如实说明）。
 界面上用户仍然看得到、改得动那些数据——两者不是一回事，卡片文案也必须这么写。
 
-## 9 个范围（键名稳定，前端与系统提示共用）
+## 10 个范围（键名稳定，前端与系统提示共用）
 
 ``jobs`` 岗位（含备选岗位、岗位发现、适配度分析）/
 ``applications`` 投递与求职进度（队列、投递记录、进度、统计看板、诊断）/
@@ -15,7 +15,14 @@
 ``profile_claims`` 个人资料与事实台账（含求职偏好）/
 ``materials`` 资料箱（含文件副本库）/
 ``knowledge`` 知识库与技能（含产品文档、技能知识文件）/
-``interview`` 面试（模拟面试、深挖、面经、题库、复盘）。
+``interview`` 面试（模拟面试、深挖、面经、题库、复盘）/
+``mail`` 求职邮件（邮件正文、会话、识别与岗位关联；2026-12 新增，**默认关闭**）。
+
+## mail 的默认值（唯一例外）
+
+前 9 个范围沿用「缺键 = 全开」的升级行为；``mail`` 是新增敏感数据源，缺键时**关闭**。
+``DEFAULT_SCOPES`` 因此不含 mail：用户显式保存过含 mail 的数组才会开启它。空数组仍
+表示全关；已知键集合与开关顺序由 schemas 的 ``AssistantDataScopeKey`` 唯一派生。
 
 ## 存储（零迁移）
 
@@ -63,7 +70,7 @@ logger = logging.getLogger(__name__)
 #: ``AppSetting.key``（KV 表，值是 JSON 字符串）。
 SETTING_KEY = "assistant_data_scopes"
 
-#: 9 个范围键：**单一真值在 schema 的 ``Literal``**（接口契约与这里是同一份）。
+#: 10 个范围键：**单一真值在 schema 的 ``Literal``**（接口契约与这里是同一份）。
 #: ``get_args`` 保留字面量的书写顺序，因此它就是界面上的开关顺序。
 SCOPE_KEYS: tuple[str, ...] = get_args(AssistantDataScopeKey)
 
@@ -78,12 +85,13 @@ SCOPE_LABELS: dict[str, str] = {
     "materials": "资料箱",
     "knowledge": "知识库与技能",
     "interview": "面试记录",
+    "mail": "求职邮件",
 }
 
 #: 预设：键名稳定（前后端与文案共用），值为范围集合。
 PRESETS: dict[str, tuple[str, ...]] = {
-    # 默认：与升级前逐项一致（全部可见）。
-    "all": SCOPE_KEYS,
+    # 默认：与升级前逐项一致（除新增的 mail 外全部可见；mail 必须由用户显式开启）。
+    "all": tuple(key for key in SCOPE_KEYS if key != "mail"),
     # 求职闭环：投递一条龙需要的六个范围；不含面试记录、资料箱与知识库。
     "job_loop": (
         "jobs",
@@ -97,8 +105,9 @@ PRESETS: dict[str, tuple[str, ...]] = {
     "minimal": ("jobs", "resumes"),
 }
 
-#: 缺键 / 损坏时的默认值：全部开启（升级不改变既有行为）。
-DEFAULT_SCOPES: frozenset[str] = frozenset(SCOPE_KEYS)
+#: 缺键 / 损坏时的默认值：升级前已存在的 9 个范围全部开启（升级不改变既有行为），
+#: 新增的 mail 范围默认关闭——邮件属于新增敏感数据源，不能因「缺键全开」自动开放。
+DEFAULT_SCOPES: frozenset[str] = frozenset(key for key in SCOPE_KEYS if key != "mail")
 
 #: 工具 → 范围（``None`` = 不受范围门禁，理由见模块 docstring）。
 #: **新增工具必须在这里加一行**，守卫测试会逐个比对 ``_registry`` 的注册表。
@@ -208,6 +217,11 @@ TOOL_SCOPE: dict[str, str | None] = {
     # —— external_resume（#3 外部简历只读枚举与正文读取）——
     "list_external_resumes": "external_resumes",
     "get_external_resume": "external_resumes",
+    # —— mail（求职邮件中心只读工具；范围默认关闭，由用户在设置里显式开启）——
+    "search_mail": "mail",
+    "get_mail_message": "mail",
+    "list_mail_threads": "mail",
+    "summarize_mail_actions": "mail",
 }
 
 

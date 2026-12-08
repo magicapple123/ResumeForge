@@ -131,6 +131,62 @@ def _strip_api_keys(database: Path) -> None:
         connection.execute("VACUUM")
 
 
+#: 邮件授权凭据整表剥离：授权码、OAuth 刷新/访问令牌绝不以任何形态进入备份包。
+#: 与 include_api_keys 选项无关——那个选项只表示"带上模型 API Key"，不表示
+#: "带上邮箱授权"。恢复后邮箱账户保留、状态置为 reauth_required，界面提示重新授权。
+_MAIL_CREDENTIAL_TABLE = "mail_credential"
+_MAIL_ACCOUNT_TABLE = "mail_account"
+
+
+def _strip_mail_credentials(database: Path) -> None:
+    """从备份副本里删掉全部邮箱授权凭据，并把账户标记为需重新授权。
+
+    只改副本：原库里的凭据原样保留。删除前开 secure_delete，再 VACUUM，
+    避免已释放页面里的令牌残留被逐页复制进备份。
+    """
+    with closing(sqlite3.connect(database, timeout=30)) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if _MAIL_CREDENTIAL_TABLE not in tables and _MAIL_ACCOUNT_TABLE not in tables:
+            return
+        connection.execute("PRAGMA secure_delete = ON")
+        if _MAIL_CREDENTIAL_TABLE in tables:
+            connection.execute(f"DELETE FROM {_MAIL_CREDENTIAL_TABLE}")
+        if _MAIL_ACCOUNT_TABLE in tables:
+            connection.execute(
+                f"UPDATE {_MAIL_ACCOUNT_TABLE} SET status = ?, status_reason = ? "
+                "WHERE status != ?",
+                (
+                    "reauth_required",
+                    "备份不包含邮箱授权信息，恢复后请重新授权",
+                    "reauth_required",
+                ),
+            )
+        connection.commit()
+        connection.execute("VACUUM")
+
+
+def _assert_no_mail_credentials(database: Path) -> None:
+    """最终闸：备份副本里不允许存在任何邮箱凭据行。"""
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if _MAIL_CREDENTIAL_TABLE not in tables:
+            return
+        count = connection.execute(
+            f"SELECT COUNT(*) FROM {_MAIL_CREDENTIAL_TABLE}"
+        ).fetchone()[0]
+    if count:
+        raise BackupError(
+            "导出已取消：备份中仍包含邮箱授权凭据，请联系维护者",
+            status_code=500,
+        )
+
+
 def _assert_no_plaintext_key(database: Path, secrets_to_find: list[str]) -> None:
     """导出前的最后一道闸：确认快照里再也找不到任何明文密钥。"""
     if not secrets_to_find:

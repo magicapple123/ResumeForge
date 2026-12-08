@@ -1,0 +1,490 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Reader pane (prototype `.reader-pane`): sender card, body and action bar.
+ */
+
+.rf-mail-reader-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--rf-surface);
+}
+
+.rf-mail-reader-inner {
+  max-width: 850px;
+  margin: 0 auto;
+  padding: 24px 26px 40px;
+}
+
+.rf-mail-mobile-back {
+  display: none;
+  margin-bottom: 12px;
+}
+
+.rf-mail-reader-kicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.rf-mail-reader-subject {
+  margin: 0;
+  color: var(--rf-brand);
+  font-size: 21px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-sender-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--rf-border-subtle);
+}
+
+.rf-mail-sender-avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  color: var(--rf-brand);
+  background: var(--rf-brand-tint);
+  font-weight: 700;
+}
+
+.rf-mail-sender-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.rf-mail-sender-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rf-mail-sender-name {
+  color: var(--rf-text-body);
+  font-size: 14px;
+}
+
+.rf-mail-sender-address,
+.rf-mail-recipient-line {
+  display: block;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-date {
+  flex: none;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.rf-mail-privacy-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-deleted-notice {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border);
+  border-radius: 8px;
+  background: var(--rf-surface-alt);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.rf-mail-body-wrap {
+  padding: 22px 0 8px;
+}
+
+.rf-mail-body {
+  color: var(--rf-text-body);
+  font-size: 14px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-body p {
+  margin: 0 0 14px;
+}
+
+.rf-mail-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.rf-mail-body a {
+  color: var(--rf-info);
+}
+
+.rf-mail-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.rf-mail-body th,
+.rf-mail-body td {
+  padding: 6px 8px;
+  border: 1px solid var(--rf-border);
+  text-align: left;
+}
+
+.rf-mail-body-empty,
+.rf-mail-blocked-note {
+  margin-top: 10px;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.rf-mail-attachments-title {
+  margin: 0 0 8px;
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+}
+
+.rf-mail-attachment-rows,
+.rf-mail-attach-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rf-mail-attachment-copy,
+.rf-mail-attach-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.rf-mail-attachment-name,
+.rf-mail-attach-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.rf-mail-attachment-meta,
+.rf-mail-attach-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-avatar-wrap {
+  display: contents;
+}
+
+@media (max-width: 767px) {
+  .rf-mail-mobile-back {
+    display: inline-flex;
+  }
+
+  .rf-mail-reader-inner {
+    padding: 18px 16px 32px;
+  }
+
+  .rf-mail-reader-subject {
+    font-size: 18px;
+  }
+
+  .rf-mail-sender-card {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .rf-mail-sender-avatar {
+    grid-row: 1 / 3;
+  }
+
+  .rf-mail-date {
+    grid-column: 2;
+    margin-top: 3px;
+    white-space: normal;
+  }
+}
+
+/* ===== Message body typography (prototype .mail-body ~ generic mail HTML) ===== */
+.rf-mail-body {
+  line-height: 1.75;
+}
+
+.rf-mail-body p {
+  margin: 0 0 12px;
+}
+
+.rf-mail-body h1,
+.rf-mail-body h2,
+.rf-mail-body h3,
+.rf-mail-body h4 {
+  margin: 18px 0 8px;
+  color: var(--rf-text-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.rf-mail-body h1 {
+  font-size: 20px;
+}
+
+.rf-mail-body h2 {
+  font-size: 18px;
+}
+
+.rf-mail-body h3 {
+  font-size: 16px;
+}
+
+.rf-mail-body h4 {
+  font-size: 14px;
+}
+
+.rf-mail-body ul,
+.rf-mail-body ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.rf-mail-body li {
+  margin: 4px 0;
+}
+
+.rf-mail-body li > p {
+  margin: 0;
+}
+
+.rf-mail-body blockquote {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--rf-border-strong);
+  border-radius: 0 6px 6px 0;
+  background: var(--rf-surface-alt);
+  color: var(--rf-text-secondary);
+}
+
+.rf-mail-body pre {
+  margin: 12px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--rf-border);
+  border-radius: 8px;
+  background: var(--rf-surface-alt);
+}
+
+.rf-mail-body code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--rf-surface-alt);
+  font-size: 12px;
+}
+
+.rf-mail-body pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.rf-mail-body hr {
+  margin: 18px 0;
+  border: 0;
+  border-top: 1px solid var(--rf-border-subtle);
+}
+
+.rf-mail-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 12px 0;
+}
+
+/* Newsletter layouts must fit the pane: no horizontal scrolling, cells wrap instead. */
+.rf-mail-table-scroll {
+  max-width: 100%;
+  margin: 12px 0;
+  overflow-x: hidden;
+}
+
+.rf-mail-body table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: auto;
+}
+
+/* Layout tables (most transactional mail) should not draw a grid: their cells are just
+   rows of text/images. Borders came from the generic rule above and looked like artifacts. */
+.rf-mail-body th,
+.rf-mail-body td {
+  padding: 2px 4px;
+  border: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: top;
+}
+
+.rf-mail-body a {
+  color: var(--rf-info);
+  text-decoration: none;
+}
+
+.rf-mail-body a:hover {
+  text-decoration: underline;
+}
+
+/* Concatenated links in HTML mails (e.g. RSVP rows) must not run together. */
+.rf-mail-body a + a {
+  margin-left: 10px;
+}
+
+/* Empty paragraphs/single-break paragraphs from Outlook/Word leave large blank gaps. */
+.rf-mail-body p:empty,
+.rf-mail-body div:empty,
+.rf-mail-body p:has(> br:only-child) {
+  display: none;
+}
+
+/* ===== Compact reader toolbar (was the bottom action bar) ===== */
+.rf-mail-reader-actions.rf-mail-reader-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+  border-top: 0;
+  border-bottom: 1px solid var(--rf-border-subtle);
+}
+
+.rf-mail-reader-toolbar-spacer {
+  flex: 1;
+}
+
+/* ===== Attachment cards ===== */
+.rf-mail-attachments {
+  margin-top: 20px;
+}
+
+.rf-mail-attachment-rows {
+  gap: 8px;
+}
+
+.rf-mail-attachment-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--rf-surface);
+}
+
+.rf-mail-attachment-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--rf-surface-alt);
+  color: var(--rf-brand);
+  font-size: 20px;
+}
+
+.rf-mail-attachment-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-attachment-download {
+  flex: none;
+  border-radius: 8px;
+}
+
+/* ===== Calendar invitation card ===== */
+.rf-mail-calendar {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  background: var(--rf-surface-alt);
+}
+
+.rf-mail-calendar-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--rf-brand-tint);
+  color: var(--rf-brand);
+  font-size: 18px;
+}
+
+.rf-mail-calendar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.rf-mail-calendar-when {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.rf-mail-calendar-title {
+  color: var(--rf-text-body);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-calendar-meta {
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.rf-mail-calendar-download {
+  flex: none;
+  border-radius: 8px;
+}
+
+@media (max-width: 767px) {
+  .rf-mail-calendar {
+    flex-wrap: wrap;
+  }
+
+  .rf-mail-attachment-row {
+    flex-wrap: wrap;
+  }
+}

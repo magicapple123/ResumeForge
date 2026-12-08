@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""助手「可读取的数据范围」（#4）：9 个范围 + 3 个预设 + 五条数据出网路径。
+"""助手「可读取的数据范围」（#4）：10 个范围 + 3 个预设 + 五条数据出网路径。
 
 这是**数据出网边界**（哪些数据能进模型上下文），不是界面过滤。守卫按"漏一条等于
 没关"来写，五条路径各至少一条用例：
@@ -88,7 +88,7 @@ def _clean_scope_setting(db_session: Session):
 
 def test_every_registered_tool_has_exactly_one_home():
     """``TOOL_SCOPE`` 与注册表**双向相等**：漏标（工具没归属）与多标（写了不存在的
-    工具名）都会红；值只能是 9 个范围键或 ``None``。"""
+    工具名）都会红；值只能是 10 个范围键或 ``None``。"""
     registered = set(tool_names())
     mapped = set(data_scope.TOOL_SCOPE)
     assert registered - mapped == set(), "这些已注册工具没有登记数据范围"
@@ -108,7 +108,7 @@ def test_unscoped_tools_are_exactly_the_documented_set():
 
 
 def test_scope_keys_and_presets_are_stable():
-    """9 个键与 3 个预设是前后端契约（前端文案按这些键取），顺序与成员都钉住。"""
+    """10 个键与 3 个预设是前后端契约（前端文案按这些键取），顺序与成员都钉住。"""
     assert data_scope.SCOPE_KEYS == (
         "jobs",
         "applications",
@@ -119,9 +119,11 @@ def test_scope_keys_and_presets_are_stable():
         "materials",
         "knowledge",
         "interview",
+        "mail",
     )
     assert set(data_scope.PRESETS) == {"all", "job_loop", "minimal"}
-    assert set(data_scope.PRESETS["all"]) == set(data_scope.SCOPE_KEYS)
+    # mail 是新增敏感范围：预设 all 只覆盖升级前那 9 个，mail 必须单独显式开启。
+    assert set(data_scope.PRESETS["all"]) == set(data_scope.SCOPE_KEYS) - {"mail"}
     assert set(data_scope.PRESETS["job_loop"]) == {
         "jobs",
         "applications",
@@ -138,14 +140,26 @@ def test_scope_keys_and_presets_are_stable():
 # ===== 2. 存储语义：缺键=全开、空数组=全关、未知键忽略 =====
 
 
-def test_missing_key_means_all_on(db_session: Session):
-    assert data_scope.get_enabled_scopes(db_session) == ALL
+def test_missing_key_means_all_on_except_mail(db_session: Session):
+    """升级后的默认：既有 9 个范围全开，新增的 mail 范围默认关闭。"""
+    scopes = data_scope.get_enabled_scopes(db_session)
+    assert scopes == ALL
+    assert "mail" not in scopes
+    assert "jobs" in scopes
+
+
+def test_mail_scope_needs_explicit_enable(db_session: Session):
+    """只有用户显式保存含 mail 的数组才打开它（缺键全开不适用于邮件）。"""
+    _write_scopes(db_session, [*data_scope.SCOPE_KEYS])
+    assert "mail" in data_scope.get_enabled_scopes(db_session)
+    _write_scopes(db_session, ["jobs"])
+    assert "mail" not in data_scope.get_enabled_scopes(db_session)
 
 
 def test_empty_array_means_all_off(db_session: Session):
     _write_scopes(db_session, [])
     assert data_scope.get_enabled_scopes(db_session) == frozenset()
-    assert len(data_scope.disabled_scopes(data_scope.get_enabled_scopes(db_session))) == 9
+    assert len(data_scope.disabled_scopes(data_scope.get_enabled_scopes(db_session))) == 10
 
 
 def test_unknown_keys_are_ignored_with_warning(db_session: Session, caplog):
@@ -156,8 +170,9 @@ def test_unknown_keys_are_ignored_with_warning(db_session: Session, caplog):
     assert any("no_such_scope" in record.getMessage() for record in caplog.records)
 
 
-def test_corrupt_value_falls_back_to_all_on(db_session: Session):
-    """坏值按缺键处理：宁可回到"与升级前一致"，也不要一个坏字节把助手锁死。"""
+def test_corrupt_value_falls_back_to_default_without_mail(db_session: Session):
+    """坏值按缺键处理：宁可回到"与升级前一致"，也不要一个坏字节把助手锁死；
+    mail 仍保持默认关闭（坏值不构成用户开启邮件的授权）。"""
     row = db_session.get(AppSetting, data_scope.SETTING_KEY)
     if row is None:
         row = AppSetting(key=data_scope.SETTING_KEY, value="{not json")
@@ -165,7 +180,9 @@ def test_corrupt_value_falls_back_to_all_on(db_session: Session):
     else:
         row.value = "{not json"
     db_session.commit()
-    assert data_scope.get_enabled_scopes(db_session) == ALL
+    scopes = data_scope.get_enabled_scopes(db_session)
+    assert scopes == ALL
+    assert "mail" not in scopes
 
 
 def test_preset_of_recognizes_the_three_presets():
@@ -182,7 +199,10 @@ def _names(ctx) -> set[str]:
 
 
 def test_default_scopes_send_exactly_the_same_tools_as_before():
-    """缺键（升级后首次运行）时的工具列表与"完全不做范围过滤"逐项一致。"""
+    """缺键（升级后首次运行）时的工具列表 = 升级前可见集合（仅少掉新增的 mail 工具）。"""
+    mail_tools = {
+        name for name, scope in data_scope.TOOL_SCOPE.items() if scope == "mail"
+    }
     for relaxed in (False, True):
         for web in (False, True):
             legacy = _names(
@@ -191,7 +211,15 @@ def test_default_scopes_send_exactly_the_same_tools_as_before():
             with_scopes = _names(
                 tool_policy.build_context(web_search=web, relaxed=relaxed, scopes=ALL)
             )
-            assert with_scopes == legacy, f"relaxed={relaxed} web={web} 下发集合变了"
+            assert with_scopes == legacy - mail_tools, (
+                f"relaxed={relaxed} web={web} 下发集合变了"
+            )
+            with_mail = _names(
+                tool_policy.build_context(
+                    web_search=web, relaxed=relaxed, scopes=ALL | {"mail"}
+                )
+            )
+            assert with_mail == legacy, f"relaxed={relaxed} web={web} 开启邮件后不一致"
 
 
 def test_disabling_a_scope_removes_its_tools():
@@ -294,6 +322,9 @@ def test_disabled_profile_scope_skips_profile_context(db_session: Session):
 
 
 def test_overview_trims_counts_and_reports_disabled_scopes(db_session: Session):
+    # 本用例验"关闭某个范围后总览怎么裁剪"：先显式全开（含 mail）作为起点，
+    # 否则 mail 的默认关闭会让"没有 disabled_scopes"这条断言从第一天起就是假红。
+    _write_scopes(db_session, list(data_scope.SCOPE_KEYS))
     job = Job(title="后端工程师（范围门禁用例）", company="范围门禁公司")
     db_session.add(job)
     db_session.commit()
@@ -319,6 +350,8 @@ def test_overview_trims_counts_and_reports_disabled_scopes(db_session: Session):
 
 
 def test_system_prompt_lists_disabled_scopes(db_session: Session):
+    # 同上：先显式全开（含 mail）再验"全部开启时不多出这一段"。
+    _write_scopes(db_session, list(data_scope.SCOPE_KEYS))
     enabled = build_system_prompt_parts(db_session)["base"]
     assert "本轮数据范围" not in enabled, "全部开启时不应多出这一段（默认提示逐字不变）"
 
@@ -332,12 +365,14 @@ def test_system_prompt_lists_disabled_scopes(db_session: Session):
 # ===== 8. 设置 API：读、写、未知键 422、恢复默认 =====
 
 
-def test_settings_api_reads_all_on_by_default(client):
+def test_settings_api_reads_existing_scopes_on_and_mail_off_by_default(client):
+    """升级后默认：既有 9 个范围全开（预设 all），求职邮件仍关闭，等用户显式开启。"""
     response = client.get("/api/settings/assistant-data-scope")
     assert response.status_code == 200
     body = response.json()
     assert body["preset"] == "all"
-    assert set(body["scopes"]) == set(data_scope.SCOPE_KEYS)
+    assert set(body["scopes"]) == set(data_scope.SCOPE_KEYS) - {"mail"}
+    assert "mail" not in body["scopes"]
     assert body["scope_keys"] == list(data_scope.SCOPE_KEYS)
     assert {item["key"] for item in body["presets"]} == {"all", "job_loop", "minimal"}
 
@@ -371,6 +406,6 @@ def test_registry_default_is_all_scopes(db_session: Session):
     """注册表出厂值 = 9 个范围全开（「恢复默认」就是回到升级后第一天的样子）。"""
     from app.services import settings_defaults
 
-    assert settings_defaults.default_for(data_scope.SETTING_KEY) == sorted(data_scope.SCOPE_KEYS)
+    assert settings_defaults.default_for(data_scope.SETTING_KEY) == sorted(data_scope.DEFAULT_SCOPES)
     _write_scopes(db_session, ["jobs"])
     assert sorted(data_scope.get_enabled_scopes(db_session)) == ["jobs"]

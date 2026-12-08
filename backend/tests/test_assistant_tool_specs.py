@@ -24,6 +24,7 @@ from app.services.assistant_tools._tools_specs_data import DATA_TOOLS
 from app.services.assistant_tools._tools_specs_diagnosis import DIAGNOSIS_TOOLS
 from app.services.assistant_tools._tools_specs_document import DOCUMENT_TOOLS
 from app.services.assistant_tools._tools_specs_external_resume import EXTERNAL_RESUME_TOOLS
+from app.services.assistant_tools._tools_specs_mail import MAIL_TOOLS
 from app.services.assistant_tools._tools_specs_quality import QUALITY_TOOLS
 from app.services.assistant_tools._tools_specs_relaxed import RELAXED_TOOLS
 from app.services.assistant_tools._tools_specs_report import REPORT_TOOLS
@@ -101,6 +102,8 @@ EXPECTED_TOOL_ORDER = (
     *(tool.name for tool in TASK_TOOLS),
     # #3 外部简历只读组（枚举 + 读正文，追加在末尾，不重排既有分组）。
     *(tool.name for tool in EXTERNAL_RESUME_TOOLS),
+    # 求职邮件中心只读组（搜索/读信/会话/汇总，追加在末尾，不重排既有分组）。
+    *(tool.name for tool in MAIL_TOOLS),
 )
 
 

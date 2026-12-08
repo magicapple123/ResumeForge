@@ -503,6 +503,8 @@ Windows 侧对应的是 `windows-end-to-end`（从干净检出走完整启动链
 | 新增 **base64 原件来源**（业务列） | `user_files._backfill_*` 与 `_lookup_original` 加一支 | 副本丢了补不回来，预览 404、导出永久报缺失 |
 | 包内**新增成员/字段语义** | 升 `BACKUP_FORMAT_*` + 导入侧 fail-closed 校验 | 老版本安静地只恢复数据库，用户以为都回来了 |
 | 后端**新增模型表** | 清单从 `Base.metadata` 推导，但 `backend/tests/fixtures/backup_table_snapshot.json` 的冻结表名要**手工更新** | `test_backup_table_coverage` 会红并点名缺/多的表 |
+| 新增**可下载/可重建的运行产物目录**（如邮件远端附件缓存） | `services/data_backup/coverage.py` 的 `RUNTIME_ONLY` | 每次导出都会把它报进 `uncovered`，成为消不掉的噪音 |
+| 新增**授权凭据类表**（如 `mail_credential`） | 导出侧在 `api_keys._strip_mail_credentials` 里整表剥离（与 `include_api_keys` **无关**：那个开关只表示模型 API Key），恢复后把账户标 `reauth_required` | 备份包里会带上可直接使用的授权码 / OAuth 令牌，属于安全事故 |
 
 三条永久红灯（写错就红，不需要谁记得去查文档）：
 

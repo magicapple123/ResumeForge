@@ -116,7 +116,7 @@ register_compaction_setting_routes(router)
 register_model_window_routes(router)
 # 设置「恢复默认」与快照（I-10）：本文件已贴 500 行硬预算，同样只留注册一行。
 register_settings_reset_routes(router)
-# 助手「数据范围」（9 个范围 / 3 个预设）：同上，本文件只留注册一行。
+# 助手「数据范围」（10 个范围 / 3 个预设）：同上，本文件只留注册一行。
 register_assistant_data_scope_routes(router)
 # 助手「一轮最多搜几次」：同上，本文件只留注册一行（额度判断见 assistant_search_budget）。
 register_assistant_search_routes(router)

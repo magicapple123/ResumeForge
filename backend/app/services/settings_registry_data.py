@@ -23,7 +23,9 @@ def _all_scope_keys() -> list[str]:
     """
     from .assistant_tools.data_scope import SCOPE_KEYS
 
-    return sorted(SCOPE_KEYS)
+    # mail 是新增敏感数据源，升级后默认关闭；「恢复默认」也必须回到这个默认，
+    # 否则一次重置就悄悄把邮件读取权打开了。
+    return sorted(key for key in SCOPE_KEYS if key != "mail")
 
 
 REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（scope=model）——
@@ -135,15 +137,15 @@ REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（s
         default=True,
         note="记忆注入总开关（T23）：默认开，升级不改变既有行为",
     ),
-    # 助手「可读取的数据范围」（#4）：缺键 = 全部开启（升级后行为逐项不变），空数组 =
-    # 全关。默认值写成排序后的 9 个键，与 `data_scope.get_enabled_scopes` 的空库读回值
-    # 逐项相等（守卫见 tests/test_settings_defaults.py 的 _READERS 与
+    # 助手「可读取的数据范围」（#4）：缺键 = 既有 9 个范围全开、新增的 mail 关闭，
+    # 空数组 = 全关。默认值写成排序后的 9 个键，与 data_scope.DEFAULT_SCOPES 的空库
+    # 读回值逐项相等（守卫见 tests/test_settings_defaults.py 的 _READERS 与
     # tests/test_assistant_data_scope.py）。
     SettingDefault(
         key="assistant_data_scopes",
         scope="assistant",
         default=_all_scope_keys,
-        note="9 个范围全开；关掉的范围不再进入模型上下文（数据出网边界）",
+        note="9 个既有范围全开、求职邮件默认关闭；关掉的范围不再进入模型上下文（数据出网边界）",
     ),
     SettingDefault(
         key="agent_task_events_enabled",
