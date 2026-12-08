@@ -33,6 +33,13 @@ const {
   isRuntimeMarkerValid,
 } = require("../backend-manager");
 
+const {
+  PREFERRED_PORT,
+  choosePort,
+  degradedWarningLine,
+  launchLogLine,
+} = require("../lib/backend-port");
+
 const { makeTempRoot, flush } = require("./testkit");
 
 const IS_WIN = process.platform === "win32";
@@ -309,7 +316,149 @@ test("start() spawns the backend with RF_DATA_DIR pointing at the user data dir"
   }
 });
 
-// --- 6. log rotation ------------------------------------------------------------
+// --- 7. port choice: a fixed origin is what keeps localStorage across restarts ----
+
+// 条目 21 的回归守卫：浏览器按 scheme+host+port 隔离存储，端口随机 = 每次一个空存储。
+// 这里不 bind 真实端口，只用注入的 probe/ephemeral 验"空闲用首选 / 占用则降级"。
+
+test("choosePort keeps the preferred port when it is free and allocates nothing", async () => {
+  const probed = [];
+  let ephemeralCalls = 0;
+  const choice = await choosePort(
+    async (port) => {
+      probed.push(port);
+      return true;
+    },
+    async () => {
+      ephemeralCalls += 1;
+      return 51234;
+    },
+  );
+  assert.deepStrictEqual(probed, [PREFERRED_PORT], "the probe must ask about the preferred port");
+  assert.deepStrictEqual(choice, { port: PREFERRED_PORT, degraded: false });
+  assert.strictEqual(ephemeralCalls, 0, "a free preferred port must not allocate a random one");
+});
+
+test("choosePort degrades to an ephemeral port when the preferred port is busy", async () => {
+  const choice = await choosePort(
+    async () => false,
+    async () => 52341,
+  );
+  assert.deepStrictEqual(choice, { port: 52341, degraded: true });
+});
+
+test("launch log line always names the port and whether it degraded", () => {
+  const preferred = launchLogLine("2026-12-08T00:00:00.000Z", {
+    port: PREFERRED_PORT,
+    degraded: false,
+  });
+  assert.match(preferred, /port=8756/);
+  assert.match(preferred, /\(preferred\)/);
+  assert.doesNotMatch(preferred, /degraded/);
+
+  // 随机端口的日志必须自己说明"降级了"：只写端口的话，"这次为什么没记住偏好"
+  // 就只能靠猜。
+  const degraded = launchLogLine("2026-12-08T00:00:00.000Z", { port: 52341, degraded: true });
+  assert.match(degraded, /port=52341/);
+  assert.match(degraded, /degraded/);
+  assert.match(degraded, /8756 busy/);
+  // 降级时还要有独立的一行可读告警（不塞在上面的括号里）。
+  assert.match(degradedWarningLine(), /random port/);
+  assert.match(degradedWarningLine(), /NOT be restored/);
+});
+
+// 假进程 + 注入的 portChooser：start() 不 bind 真实端口，也不启真进程。
+function startWithChoice(root, runtimeDir, portChoice) {
+  const spawnCalls = [];
+  const spawnFn = (file, args, options) => {
+    spawnCalls.push({ file, args, options });
+    return {
+      pid: 1234,
+      exitCode: null,
+      signalCode: null,
+      stdout: { on() {} },
+      stderr: { on() {} },
+      on() {},
+      kill() {},
+    };
+  };
+  const manager = new BackendManager(root, runtimeDir, {
+    spawnFn,
+    portChooser: async () => portChoice,
+  });
+  manager.isHealthy = async () => true;
+  return { manager, spawnCalls };
+}
+
+async function readLogAfterStart(manager) {
+  // 日志是追加写流：open 与 write 都是异步的，立刻读会读到空文件（closeLog 在
+  // pending 时还会 destroy 掉刚排队的内容）。等到首行落盘再收尾。
+  const deadline = Date.now() + 2000;
+  let text = "";
+  while (Date.now() < deadline) {
+    try {
+      text = fs.readFileSync(manager.logPath, "utf-8");
+    } catch {
+      text = "";
+    }
+    if (text.includes("port=")) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  manager.closeLog();
+  await flush();
+  return text;
+}
+
+test("start() uses and logs the preferred port when it is free", async () => {
+  const root = makeTempRoot("port-preferred");
+  try {
+    const runtimeDir = path.join(root, "runtime");
+    writeBundledPython(runtimeDir);
+    const { manager, spawnCalls } = startWithChoice(root, runtimeDir, {
+      port: PREFERRED_PORT,
+      degraded: false,
+    });
+
+    const url = await manager.start(() => {});
+    assert.strictEqual(
+      url,
+      `http://127.0.0.1:${PREFERRED_PORT}`,
+      "the fixed port is what pins the origin (and therefore localStorage)",
+    );
+    assert.ok(spawnCalls[0].args.includes(String(PREFERRED_PORT)), "uvicorn must get the fixed port");
+
+    const logText = await readLogAfterStart(manager);
+    assert.match(logText, /port=8756 \(preferred\)/);
+    assert.doesNotMatch(logText, /degraded/);
+    // 默认注入就是 backend-port 的 choosePort（不是测试专用路径）。
+    assert.strictEqual(new BackendManager(root, runtimeDir).portChooser, choosePort);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("start() logs the degraded fallback when the preferred port is busy", async () => {
+  const root = makeTempRoot("port-degraded");
+  try {
+    const runtimeDir = path.join(root, "runtime");
+    writeBundledPython(runtimeDir);
+    const { manager } = startWithChoice(root, runtimeDir, { port: 52341, degraded: true });
+
+    const url = await manager.start(() => {});
+    assert.strictEqual(url, "http://127.0.0.1:52341");
+
+    const logText = await readLogAfterStart(manager);
+    assert.match(logText, /port=52341 \(degraded: preferred 8756 busy\)/);
+    // 第二行是可读告警，说明"这次偏好不会保留"。
+    assert.match(logText, /random port/);
+    assert.match(logText, /NOT be restored/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
+// --- 8. log rotation ------------------------------------------------------------
 
 test("rotateLogFile keeps the backend log bounded (single .old generation)", () => {
   const root = makeTempRoot("log-rotate");

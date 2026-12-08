@@ -18,7 +18,6 @@
 // (possibly read-only) install payload.
 
 const { spawn } = require("child_process");
-const net = require("net");
 const fs = require("fs");
 const path = require("path");
 const processIdentity = require("./lib/process-identity");
@@ -26,6 +25,7 @@ const { attachBackendChild } = require("./lib/backend-startup");
 const { BACKEND_COMMAND_PATTERNS: BACKEND_COMMAND_PATTERNS_FOR_RECORDS, stopBackend } = require("./lib/backend-stop");
 const { buildBackendEnv, buildChildEnv, resolveDesktopLogDir } = require("./lib/backend-env");
 const { logHint: formatLogHint } = require("./lib/shell-paths");
+const { choosePort, degradedWarningLine, launchLogLine } = require("./lib/backend-port");
 const {
   PID_RECORD_MACOS_NAME, PID_RECORD_NAME, adoptRecordedBackend: adoptRecorded,
   backendLogFile, captureSpawnedChild, closeLogStream, logDegradedNotice,
@@ -55,17 +55,7 @@ const HEALTH_POLL_INTERVAL_MS = 300;
 // reporting the stop as unconfirmed.
 const EXIT_CONFIRM_TIMEOUT_MS = 5000;
 
-function findFreePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.unref();
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
+// 端口选择（首选端口 / 占用降级 / 日志行形状）在 lib/backend-port.js，这里只调用。
 
 // --- runtime marker versioning (audit PR-05) -----------------------------------
 
@@ -80,6 +70,8 @@ class BackendManager {
     exitConfirmTimeoutMs = EXIT_CONFIRM_TIMEOUT_MS,
     processExistsFn = processIdentity.processExists,
     killFn = null,
+    // 端口选择可注入：离线用例验不了真实端口占用，只能换掉探测/分配器。
+    portChooser = choosePort,
   } = {}) {
     this.projectRoot = projectRoot;
     this.runtimeDir = runtimeDir;
@@ -98,6 +90,7 @@ class BackendManager {
     this.processExistsFn = processExistsFn;
     // POSIX kill injectable for the same reason (null = real process.kill).
     this.killFn = killFn;
+    this.portChooser = portChooser;
     this.child = null;
     this.logStream = null;
     // 实际写出的日志路径（可能已降级到临时目录）；null = 本次运行不写日志。
@@ -320,9 +313,11 @@ class BackendManager {
     this.stopped = false;
     this.lastStop = null;
     await this.prepareRuntime(onStage);
-    const port = await findFreePort();
+    const { port, degraded } = await this.portChooser();
     // 日志初始化绝不能让 start() 抛错：安装目录只读是正常形态，不是启动失败。
-    this.openLog(`desktop launch ${new Date().toISOString()} port=${port}`);
+    // 端口与"是否降级"同一行交代：只写端口，排查"这次为什么没记住偏好"就没答案了。
+    this.openLog(launchLogLine(new Date().toISOString(), { port, degraded }));
+    if (degraded) this.writeLogLine(degradedWarningLine());
 
     if (onStage) onStage("backend-starting");
 
@@ -480,6 +475,11 @@ class BackendManager {
   // replaces the stale pid instead of carrying it forward (RR-02).
   adoptRecordedBackend() {
     adoptRecorded(this);
+  }
+
+  // banner 之外的一行正文（降级告警走这里）；日志 IO 失败由流上的 error 处理器吞掉。
+  writeLogLine(text) {
+    if (this.logStream) this.logStream.write(`\n${text}\n`);
   }
 
   closeLog() {
