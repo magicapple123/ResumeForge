@@ -43,6 +43,30 @@ try {
     $setup = Start-Process -FilePath $baseline.FullName -ArgumentList "/S /D=$installDir" -WindowStyle Hidden -PassThru
     if (-not $setup.WaitForExit(180000) -or $setup.ExitCode -ne 0) { throw 'Baseline installation failed' }
     if (-not (Test-Path -LiteralPath $exe)) { throw "Missing baseline executable: $exe" }
+    # Silent installs since v2.5.0 also launch the app once (nsis/legacy-data-rescue.nsh,
+    # `start-app`). That instance keeps the single-instance lock, so the Playwright
+    # launch below dies with "Process failed to launch!" (desktop-main.log says
+    # "single-instance lock denied"). Wait for it to settle, then take the tree down
+    # so the update driver owns the shell. /T also stops the backend it spawned.
+    $settleDeadline = [datetime]::UtcNow.AddSeconds(45)
+    $quietSeconds = 0
+    while ([datetime]::UtcNow -lt $settleDeadline) {
+        $stray = @(Get-Process -Name $ProductName -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq $exe })
+        if ($stray.Count -eq 0) {
+            $quietSeconds++
+            if ($quietSeconds -ge 4) { break }
+        } else {
+            $quietSeconds = 0
+            foreach ($proc in $stray) { & taskkill /PID $proc.Id /T /F 2>$null | Out-Null }
+        }
+        Start-Sleep -Seconds 1
+    }
+    $stillRunning = @(Get-Process -Name $ProductName -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq $exe })
+    if ($stillRunning.Count -gt 0) {
+        throw 'The baseline app kept relaunching; the update driver never got a free single-instance lock.'
+    }
     $driver = Join-Path $PSScriptRoot '../../desktop/scripts/verify-packaged-update.js'
     $driverArgs = @($driver, $exe, "$baselineVersion", "$targetVersion", $WorkRoot)
     if (!$PublicTargetTag) {
