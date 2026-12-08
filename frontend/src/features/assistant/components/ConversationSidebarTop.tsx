@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 侧栏顶部：新对话 + 放大镜 / 整行搜索（L-11）+ 收起（Q17，仅宽档内联侧栏传入）。 */
-import {
-  CloseOutlined,
-  DownOutlined,
-  MenuFoldOutlined,
-  PlusOutlined,
-  SearchOutlined,
-} from "@ant-design/icons";
+/** 侧栏顶部：新对话 + 放大镜 / 整行搜索（L-11）+ 收起（Q17，仅宽档内联侧栏传入；#31 用面板图标）。 */
+import { CloseOutlined, DownOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { Button, Dropdown, Input, Space, Tooltip } from "antd";
 import { useRef, useState } from "react";
+import SidebarPanelIcon from "../../../components/common/icons/SidebarPanelIcon";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 
@@ -121,10 +116,11 @@ export default function ConversationSidebarTop({
             />
           </Tooltip>
           {onCollapse && (
+            // 图标两态同形（#31）：状态只由 tooltip / aria-label 表达，这两样不能省。
             <Tooltip title={t("assistantUi.sidebar.collapseAria")}>
               <Button
                 className="assistant-sidebar-collapse-button"
-                icon={<MenuFoldOutlined />}
+                icon={<SidebarPanelIcon size={18} />}
                 aria-label={t("assistantUi.sidebar.collapseAria")}
                 aria-expanded
                 onClick={onCollapse}

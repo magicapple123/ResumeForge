@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 条目 30：会话列表高度变量 + 「暂无对话」空态垂直居中。
+   assistant-sidebar.css 已贴 500 行预算，沿用 collapse 分片的做法另起一片。 */
+
+/* 列表可用高度 = 视口高 − 侧栏其它部分（新对话 / 搜索 / 筛选 / 内边距，既有魔法数 300px）。
+   max-height 与空态的 min-height 必须取同一个值，否则空态会偏离列表可视区的中心；
+   抽成变量只是减少漂移，数值本身不动。 */
+.assistant-sidebar {
+  --rf-assistant-conv-list-h: calc(var(--rf-viewport-h) - 300px);
+}
+
+/* 无会话时撑满列表可视高度再居中（父级 .assistant-sidebar 在窄档不是 flex 容器，
+   所以用 min-height，不用 height: 100%）。骨架屏分支不加 is-empty，仍从顶部排。 */
+.assistant-sidebar:not(.assistant-sidebar--floating) > .assistant-conversation-list.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--rf-assistant-conv-list-h);
+}

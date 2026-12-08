@@ -123,7 +123,7 @@
  * 再嵌一层内滚会出现双滚动条，故排除。
  */
 .assistant-sidebar:not(.assistant-sidebar--floating) > .assistant-conversation-list {
-  max-height: calc(var(--rf-viewport-h) - 300px);
+  max-height: var(--rf-assistant-conv-list-h); /* #30：变量在 assistant-sidebar-empty.css */
   overflow-x: hidden;
   overflow-y: auto;
 }

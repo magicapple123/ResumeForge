@@ -162,4 +162,19 @@ describe("AssistantSidebarSlot 会话栏收起 / 展开（Q17）", () => {
     expect(screen.queryByRole("button", { name: "collapse-mock" })).toBeNull();
     expect(drawer.container.querySelector(".assistant-sidebar-expand-fab")).toBeNull();
   });
+
+  it("#31 展开按钮用面板图标（两态同形），状态只靠 aria-label 表达", () => {
+    window.localStorage.setItem(COLLAPSED_KEY, "1");
+    const { container } = renderSlot();
+
+    const fab = container.querySelector<HTMLButtonElement>(".assistant-sidebar-expand-fab");
+    expect(fab).not.toBeNull();
+    // 面板图标 = 圆角矩形 + 靠左竖线；没有方向箭头。
+    expect(fab?.querySelector("svg rect")).not.toBeNull();
+    expect(fab?.querySelector("svg path")?.getAttribute("d")).toBe("M8 6v12");
+    expect(fab?.querySelector("svg path[transform]")).toBeNull();
+    // 两态同形后 aria / tooltip 是唯一线索。
+    expect(fab).toHaveAttribute("aria-label", t("assistantUi.sidebar.expandAria"));
+    expect(fab).toHaveAttribute("aria-expanded", "false");
+  });
 });

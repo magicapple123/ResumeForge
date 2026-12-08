@@ -6,7 +6,6 @@
  * 「会话搜索」「批量删除」这类能力会在某一处悄悄缺失。本组件承担三件事——会话列表的
  * props 接线、新建/切换会话时清空岗位/简历关联（F36）、三种容器形态的摆放。
  */
-import { MenuUnfoldOutlined } from "@ant-design/icons";
 import { Drawer, Tooltip } from "antd";
 import {
   useCallback,
@@ -16,6 +15,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import SidebarPanelIcon from "../components/common/icons/SidebarPanelIcon";
 import ConversationSidebar from "../features/assistant/components/ConversationSidebar";
 import type { Props as ConversationSidebarProps } from "../features/assistant/components/ConversationSidebar.types";
 import { useContextResetOnSwitch } from "../features/assistant/hooks/useAssistantContextSelection";
@@ -210,6 +210,7 @@ export default function AssistantSidebarSlot({
           <>
             {/* 零尺寸标记：父级栅格靠 `:has()` 收成一列，不留 20px 空洞。 */}
             <div className="assistant-sidebar-slot is-collapsed" hidden aria-hidden />
+            {/* #31：图标与收起态同一个形状，状态只由 tooltip / aria-label 表达。 */}
             <Tooltip title={t("assistantUi.sidebar.expandAria")}>
               <button
                 type="button"
@@ -218,7 +219,7 @@ export default function AssistantSidebarSlot({
                 aria-expanded={false}
                 onClick={toggleCollapsed}
               >
-                <MenuUnfoldOutlined />
+                <SidebarPanelIcon size={18} />
               </button>
             </Tooltip>
           </>

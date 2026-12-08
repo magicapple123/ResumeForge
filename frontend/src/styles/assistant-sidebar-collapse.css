@@ -1,17 +1,22 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Q17：宽档内联会话侧栏收起的版面收口与左缘展开入口（assistant-sidebar.css 已贴 500 行预算）。 */
 
-/* Q17：宽档内联侧栏收起后完全隐藏，页面靠 `:has()` 收成一列（不留 20px gap）。 */
+/* Q17：宽档内联侧栏收起后完全隐藏，页面靠 `:has()` 收成一列（不留 20px gap）。
+   #31：这条选择器同时是展开按钮的定位父级——收成一列后 `.assistant-page` 的左缘
+   就是助手内容区左缘，`absolute` 才会落在内容区而不是窗口左缘。 */
 .assistant-page:has(.assistant-sidebar-slot.is-collapsed) {
   grid-template-columns: minmax(0, 1fr);
+  position: relative;
 }
 
-/* 收起后在页面左缘、垂直居中给一个浮层展开入口（不是窄轨）。 */
+/* 收起后的展开入口（#31）：助手内容区左上角，与收起态那颗按钮同一行高。
+   原来是 `position: fixed` + `left: 8px`（窗口绝对坐标），会压在主侧栏上。
+   `left: 0` = 内容区左缘；`top: 2px` 让 32px 按钮的竖向中线对齐 36px 高的
+   「新对话」按钮行（16 + 2 = 18 = 36 / 2）。 */
 .assistant-sidebar-expand-fab {
-  position: fixed;
-  left: 8px;
-  top: 50%;
-  transform: translateY(-50%);
+  position: absolute;
+  left: 0;
+  top: 2px;
   z-index: 20;
   display: inline-flex;
   align-items: center;
@@ -29,6 +34,11 @@
     color 0.15s ease,
     border-color 0.15s ease,
     background 0.15s ease;
+}
+
+/* 按钮占住内容区左上角，页头标题要让出这一格，否则 32px 按钮会压到标题首字。 */
+.assistant-page:has(.assistant-sidebar-slot.is-collapsed) .assistant-header {
+  padding-inline-start: 40px;
 }
 
 .assistant-sidebar-expand-fab:hover {
