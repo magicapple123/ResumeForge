@@ -62,7 +62,7 @@ const assistantBreadth = {
   "assistantBreadth.persona.hint":
     "A perspective only changes how the assistant reads the problem and structures its answer; tools and permissions stay the same.",
   "assistantBreadth.persona.switched": "Perspective switched to {name}",
-  "assistantBreadth.persona.error": "Could not switch the perspective. Please try again.",
+  "assistantBreadth.persona.error": "The perspective is unavailable right now. Please try again.",
   "assistantBreadth.persona.aria": "Assistant perspective",
   "assistantBreadth.persona.trigger": "Perspective · {name}",
   "assistantBreadth.persona.desc.default":

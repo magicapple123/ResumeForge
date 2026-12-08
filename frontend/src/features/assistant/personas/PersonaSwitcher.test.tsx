@@ -29,10 +29,14 @@ vi.mock("./personaApi", async () => {
   };
 });
 
-function renderSwitcher(conversationId: number | null, onChanged = vi.fn()) {
+function renderSwitcher(
+  conversationId: number | null,
+  onChanged = vi.fn(),
+  surface: "page" | "floating" = "page",
+) {
   render(
     <AntdApp>
-      <PersonaSwitcher conversationId={conversationId} onChanged={onChanged} />
+      <PersonaSwitcher conversationId={conversationId} surface={surface} onChanged={onChanged} />
     </AntdApp>,
   );
   return { onChanged };
@@ -78,7 +82,7 @@ beforeEach(() => {
 describe("PersonaSwitcher", () => {
   it("页头默认态：按钮写「视角 · 通用」，展开后八项各带一句说明、按三组分渲染", async () => {
     renderSwitcher(7);
-    await waitFor(() => expect(apiMocks.readConversationPersona).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(apiMocks.readConversationPersona).toHaveBeenCalledWith(7, "page"));
 
     const trigger = screen.getByRole("button", {
       name: triggerName(t("assistantBreadth.persona.default")),
@@ -139,7 +143,7 @@ describe("PersonaSwitcher", () => {
     // 还开着的直接证据：能点到里面的选项并保存。
     fireEvent.click(screen.getByText(t("assistantBreadth.persona.hr_scan")));
     await waitFor(() =>
-      expect(apiMocks.saveConversationPersona).toHaveBeenCalledWith(7, "hr_scan"),
+      expect(apiMocks.saveConversationPersona).toHaveBeenCalledWith(7, "hr_scan", "page"),
     );
   });
 
@@ -154,7 +158,7 @@ describe("PersonaSwitcher", () => {
     fireEvent.click(screen.getByText(t("assistantBreadth.persona.interviewer")));
 
     await waitFor(() =>
-      expect(apiMocks.saveConversationPersona).toHaveBeenCalledWith(7, "interviewer"),
+      expect(apiMocks.saveConversationPersona).toHaveBeenCalledWith(7, "interviewer", "page"),
     );
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     // 非默认视角 = 品牌色文字 + wash 底（类名是那条样式的挂载点）。
@@ -163,6 +167,25 @@ describe("PersonaSwitcher", () => {
         screen.getByRole("button", { name: triggerName(t("assistantBreadth.persona.interviewer")) })
           .className,
       ).toContain("is-customized"),
+    );
+  });
+
+  it("浮窗（surface=floating）读写都带 surface，否则后端按 page 查不到会话", async () => {
+    renderSwitcher(7, vi.fn(), "floating");
+    await waitFor(() =>
+      expect(apiMocks.readConversationPersona).toHaveBeenCalledWith(7, "floating"),
+    );
+    // 读失败不该常驻红字：这条用例的读取是成功的，页头不能出现错误提示。
+    expect(screen.queryByText(t("assistantBreadth.persona.error"))).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: triggerName(t("assistantBreadth.persona.default")) }),
+    );
+    await waitFor(() => expect(screen.getByRole("menu")).toBeTruthy());
+    fireEvent.click(screen.getByText(t("assistantBreadth.persona.headhunter")));
+
+    await waitFor(() =>
+      expect(apiMocks.saveConversationPersona).toHaveBeenCalledWith(7, "headhunter", "floating"),
     );
   });
 

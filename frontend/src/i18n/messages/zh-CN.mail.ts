@@ -395,6 +395,7 @@ const mail = {
   "mail.list.sort.unread": "未读优先",
   "mail.list.sort.sender": "按发件人",
   "mail.list.sort.category": "求职相关优先",
+  "mail.list.hideSent": "不显示已发送",
   "mail.rowMenu.reply": "回复",
   "mail.rowMenu.replyAll": "回复全部",
   "mail.rowMenu.forward": "转发",

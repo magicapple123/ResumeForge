@@ -63,7 +63,8 @@ export interface AssistantClientContext {
   selected?: AssistantClientSelection;
 }
 
-function surfaceQuery(surface: AssistantSurface): string {
+/** 会话的 surface 查询片段（单一真源）：页面与浮窗共用同一套会话接口。 */
+export function surfaceQuery(surface: AssistantSurface): string {
   return `surface=${encodeURIComponent(surface)}`;
 }
 

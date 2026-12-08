@@ -139,6 +139,35 @@ describe("MailPage folder and account switching", () => {
   });
 });
 
+describe("MailPage hide-sent filter", () => {
+  it("passes the caption toggle through to the list request", async () => {
+    renderPage();
+    await screen.findByText("Interview invitation");
+    const toggle = screen.getByRole("button", { name: t("mail.list.hideSent") });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(api.listMessages).toHaveBeenLastCalledWith(
+        expect.objectContaining({ view: "all", excludeSent: true }),
+      ),
+    );
+  });
+
+  it("clears the toggle from the empty-state filter reset", async () => {
+    api.listMessages.mockImplementation((params: { view: MailMessageList["view"] }) =>
+      Promise.resolve({ items: [], total: 0, next_cursor: null, view: params.view }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("mail.list.hideSent") }));
+    fireEvent.click(await screen.findByRole("button", { name: t("mail.empty.messages.reset") }));
+    await waitFor(() =>
+      expect(api.listMessages).toHaveBeenLastCalledWith(
+        expect.objectContaining({ excludeSent: false }),
+      ),
+    );
+  });
+});
+
 describe("MailPage responsive behaviour", () => {
   it("switches to a single column and back on phones", async () => {
     const original = window.matchMedia;

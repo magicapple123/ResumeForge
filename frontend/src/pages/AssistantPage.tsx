@@ -222,7 +222,7 @@ export default function AssistantPage({
     contextUsage,
     applyWindowTokens,
     reload: reloadContextUsage,
-  } = useAssistantContextUsage(activeId);
+  } = useAssistantContextUsage(activeId, surface);
   const { removeMessage, enterMessageSelecting } = useAssistantMessageActions({
     activeId,
     loadDetail,

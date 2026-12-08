@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { App as AntdApp } from "antd";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import MailList from "./MailList";
@@ -19,9 +19,11 @@ function renderList(overrides: Partial<Parameters<typeof MailList>[0]> = {}) {
     rowDetails: {},
     localDrafts: [],
     localDraftsError: "",
+    excludeSent: false,
     searchActive: false,
     onReload: vi.fn(),
     onResetFilters: vi.fn(),
+    onToggleExcludeSent: vi.fn(),
     onSortChange: vi.fn(),
     onOpen: vi.fn(),
     onToggleStar: vi.fn(),
@@ -62,6 +64,35 @@ describe("MailList states", () => {
     const props = renderList({ items: [], total: 0, searchActive: true });
     fireEvent.click(screen.getByRole("button", { name: t("mail.empty.messages.reset") }));
     expect(props.onResetFilters).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("MailList hide-sent toggle", () => {
+  const hideSent = () => screen.getByRole("button", { name: t("mail.list.hideSent") });
+
+  it("is offered on every view that can contain sent mail", () => {
+    for (const view of ["all", "job", "starred", "unread"] as const) {
+      renderList({ view });
+      expect(hideSent()).toHaveAttribute("aria-pressed", "false");
+      cleanup();
+    }
+  });
+
+  it("is absent on the sent and drafts views", () => {
+    for (const view of ["sent", "drafts"] as const) {
+      renderList({ view });
+      expect(
+        screen.queryByRole("button", { name: t("mail.list.hideSent") }),
+      ).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it("reports the intended state instead of flipping it locally", () => {
+    const props = renderList({ excludeSent: true });
+    expect(hideSent()).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(hideSent());
+    expect(props.onToggleExcludeSent).toHaveBeenCalledWith(false);
   });
 });
 

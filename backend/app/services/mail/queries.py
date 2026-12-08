@@ -17,7 +17,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from ...models.external_resume import ExternalResume
-from ...models.mail_account import MailAccount, MailCredential, MailFolder
+from ...models.mail_account import MAIL_FOLDER_SENT, MailAccount, MailCredential, MailFolder
 from ...models.mail_content import MailAttachment, MailMessage, MailThread
 from ...models.mail_sync import MailDraft, MailSyncRun
 from ...models.reminder import Reminder
@@ -222,11 +222,16 @@ def query_messages(
     cursor: tuple[datetime, int] | None,
     limit: int,
     sort: str = "newest",
+    exclude_sent: bool = False,
 ) -> tuple[list[tuple[MailMessage, MailFolder, MailAccount]], int]:
     """列表查询：返回本页行与过滤后的总数。
 
     sort=newest 时走游标分页（received_at + id 倒序，与旧行为逐字节一致）；
     其余排序不做游标分页（列表 UI 无"加载更多"），调用方应把 cursor 传 None。
+
+    exclude_sent：只保留对方来信（"不显示已发送"开关）。判定取 sent 视图的严格取反，
+    因此在 `_apply_view` **之后**追加，保证与 sent 视图互补（all + exclude_sent 的 total
+    = all total − sent total）。view=sent 时忽略该参数——那会把该视图清空，属防御而非分支。
     """
     if view not in _VIEWS:
         raise ValueError(f"未知的邮件视图：{view}")
@@ -243,6 +248,12 @@ def query_messages(
     if account_id is not None:
         base = base.where(MailMessage.account_id == account_id)
     base = _apply_view(base, view)
+    if exclude_sent and view != "sent":
+        # sent 视图本身只含已发送，再排除即为空集；这里显式跳过而不是断言，
+        # 因为前端切视图时可能沿用旧的开关状态（不持久化，但请求有先后）。
+        base = base.where(
+            MailMessage.is_sent.is_(False), MailFolder.role != MAIL_FOLDER_SENT
+        )
     if has_attachment is not None:
         base = base.where(MailMessage.has_attachment.is_(has_attachment))
     cleaned = keyword.strip()

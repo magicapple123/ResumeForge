@@ -87,6 +87,12 @@ def _list(client, **params) -> list[dict]:
     return response.json()["items"]
 
 
+def _page(client, **params) -> dict:
+    response = client.get("/api/mail/messages", params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 def _by_subject(items: list[dict], part: str) -> dict:
     for item in items:
         if part in item["subject"]:
@@ -276,6 +282,36 @@ def test_send_mail_with_device_attachment_and_failure_keeps_draft(client, server
         assert draft is not None
         assert draft.status == "failed" and draft.error
         assert draft.payload.get("body_text") == payload["body_text"]
+
+
+def test_exclude_sent_filter_is_complement_of_sent_view(client, servers):
+    """「不显示已发送」：默认关、与 sent 视图互补、sent 视图下被忽略。"""
+    imap, smtp = servers
+    seed_standard(imap)
+    account = _create_account(client, imap, smtp)
+    _sync(client, account["id"])
+
+    all_page = _page(client, view="all", limit=100)
+    sent_page = _page(client, view="sent", limit=100)
+    assert sent_page["total"] > 0, "夹具需要已发送邮件，否则本用例不成立"
+    assert all_page["total"] > sent_page["total"]
+
+    # ① 默认不排除：未传参的调用方行为不变。
+    assert _page(client, view="all", limit=100)["total"] == all_page["total"]
+
+    # ② exclude_sent=1 数量下降，且与 sent 视图严格互补（total ≤ all total 不靠假设）。
+    filtered = _page(client, view="all", limit=100, exclude_sent=1)
+    assert filtered["total"] < all_page["total"]
+    assert filtered["total"] == all_page["total"] - sent_page["total"]
+    assert filtered["items"], "夹具应至少剩一封对方来信"
+    for item in filtered["items"]:
+        assert item["is_sent"] is False, item["subject"]
+        assert item["folder_role"] != "sent", item["subject"]
+
+    # ③ view=sent 时忽略该参数：仍是 sent 全量，不被清空。
+    sent_ignored = _page(client, view="sent", limit=100, exclude_sent=1)
+    assert sent_ignored["total"] == sent_page["total"]
+    assert sent_ignored["items"], sent_ignored
 
 
 def test_two_accounts_unified_view_and_reply_uses_original_account(client, servers):

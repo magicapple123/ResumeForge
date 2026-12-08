@@ -29,16 +29,26 @@ export function useMailList(params: {
   accountId: number | null;
   keyword: string;
   onlyAttachment: boolean;
+  /** "Hide sent" toggle; ignored by the backend when the view is already `sent`. */
+  excludeSent: boolean;
   sort: MailSort;
   refreshKey: number;
 }): MailListState {
-  const { view, accountId, keyword, onlyAttachment, sort, refreshKey } = params;
+  const { view, accountId, keyword, onlyAttachment, excludeSent, sort, refreshKey } = params;
   const [counts, setCounts] = useState<Record<string, number>>({});
   const fetcher = useCallback(
-    () => listMessages({ view, accountId, keyword, hasAttachment: onlyAttachment, sort }),
+    () =>
+      listMessages({
+        view,
+        accountId,
+        keyword,
+        hasAttachment: onlyAttachment,
+        excludeSent,
+        sort,
+      }),
     // `refreshKey` is an external invalidation counter (sync finished / flags written).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view, accountId, keyword, onlyAttachment, sort, refreshKey],
+    [view, accountId, keyword, onlyAttachment, excludeSent, sort, refreshKey],
   );
   const api = useApi(fetcher, [fetcher]);
   const setData = api.setData;

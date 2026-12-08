@@ -66,7 +66,7 @@ const assistantBreadth = {
   "assistantBreadth.persona.group.decide": "决策与节奏",
   "assistantBreadth.persona.hint": "视角只改变助手的看问题方式与输出结构，工具与权限不变。",
   "assistantBreadth.persona.switched": "已切换视角：{name}",
-  "assistantBreadth.persona.error": "切换视角失败，请稍后重试",
+  "assistantBreadth.persona.error": "视角暂时不可用，请稍后重试",
   "assistantBreadth.persona.aria": "助手视角",
   "assistantBreadth.persona.trigger": "视角 · {name}",
   "assistantBreadth.persona.desc.default": "不预设立场，按你问的答；需要判断时会先问清目标。",

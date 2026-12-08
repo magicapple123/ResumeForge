@@ -112,9 +112,12 @@ interface Props {
   rowDetails: Record<number, MailMessageDetail>;
   localDrafts: MailDraft[];
   localDraftsError: string;
+  /** Only mail from the other side is shown ("Hide sent" toggle is on). */
+  excludeSent: boolean;
   searchActive: boolean;
   onReload: () => void;
   onResetFilters: () => void;
+  onToggleExcludeSent: (next: boolean) => void;
   onSortChange: (sort: MailSort) => void;
   onOpen: (id: number) => void;
   onToggleStar: (item: MailMessageListItem) => void;
@@ -136,9 +139,11 @@ export default function MailList({
   rowDetails,
   localDrafts,
   localDraftsError,
+  excludeSent,
   searchActive,
   onReload,
   onResetFilters,
+  onToggleExcludeSent,
   onSortChange,
   onOpen,
   onToggleStar,
@@ -150,6 +155,9 @@ export default function MailList({
   useLocale();
   const showDrafts = view === "drafts" && localDrafts.length > 0;
   const hasItems = items.length > 0 || showDrafts;
+  // sent: the toggle would empty the view (backend ignores it there anyway);
+  // drafts: the view has no sent rows at all, so the control would be noise.
+  const showHideSent = view !== "sent" && view !== "drafts";
   const sortItems: MenuProps["items"] = SORT_ORDER.map((key) => ({
     key,
     label: t(SORT_KEYS[key]),
@@ -233,6 +241,19 @@ export default function MailList({
             <DownOutlined />
           </Button>
         </Dropdown>
+        {showHideSent ? (
+          <Button
+            type="text"
+            size="small"
+            className={
+              excludeSent ? "rf-mail-hide-sent is-active" : "rf-mail-hide-sent"
+            }
+            aria-pressed={excludeSent}
+            onClick={() => onToggleExcludeSent(!excludeSent)}
+          >
+            {t("mail.list.hideSent")}
+          </Button>
+        ) : null}
       </div>
       <div className="rf-mail-list-scroll">{body}</div>
     </div>

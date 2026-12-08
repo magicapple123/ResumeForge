@@ -57,6 +57,8 @@ export interface MailMessageQuery {
   accountId: number | null;
   keyword: string;
   hasAttachment: boolean;
+  /** "Hide sent" toggle: keep only mail from the other side. Backend ignores it for `view=sent`. */
+  excludeSent?: boolean;
   sort?: MailSort;
   cursor?: string;
   limit?: number;
@@ -147,6 +149,7 @@ export function listMessages(params: MailMessageQuery): Promise<MailMessageList>
       account_id: params.accountId ?? undefined,
       keyword: params.keyword,
       has_attachment: params.hasAttachment ? true : undefined,
+      exclude_sent: params.excludeSent ? true : undefined,
       sort: params.sort && params.sort !== "newest" ? params.sort : undefined,
       cursor: params.cursor,
       limit: params.limit,

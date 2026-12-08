@@ -84,6 +84,10 @@ def list_messages(
     account_id: int | None = Query(default=None),
     keyword: str = Query(default=""),
     has_attachment: bool | None = Query(default=None),
+    exclude_sent: bool = Query(
+        default=False,
+        description="只保留对方来信（不显示已发送）；view=sent 时忽略",
+    ),
     cursor: str = Query(default=""),
     limit: int = Query(default=30, ge=1, le=100),
     sort: str = Query(
@@ -110,6 +114,7 @@ def list_messages(
             cursor=marker,
             limit=limit,
             sort=effective_sort,
+            exclude_sent=exclude_sent,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { getAssistantContextUsage } from "../../../api/assistant";
-import type { ContextUsage } from "../../../types";
+import type { AssistantSurface, ContextUsage } from "../../../types";
 import { withWindowTokens } from "../contextUsageFormat";
 import { clearConversationContext } from "../conversationContextState";
 import { getAssistantStreamState, subscribeAssistantStream } from "./assistantStreamStore";
@@ -42,6 +42,8 @@ export interface AssistantContextUsageState {
 
 export function useAssistantContextUsage(
   conversationId: number | null,
+  // 浮窗与页面是两个视角：不传 surface 会按 page 取，浮窗里就是 404（条目 2 同源）。
+  surface: AssistantSurface = "page",
 ): AssistantContextUsageState {
   useEffect(() => {
     return () => {
@@ -57,7 +59,7 @@ export function useAssistantContextUsage(
   useEffect(() => {
     if (conversationId === null) return;
     let cancelled = false;
-    getAssistantContextUsage(conversationId)
+    getAssistantContextUsage(conversationId, surface)
       .then((next) => {
         if (!cancelled) setFetched({ conversationId, value: next });
       })
@@ -67,7 +69,7 @@ export function useAssistantContextUsage(
     return () => {
       cancelled = true;
     };
-  }, [conversationId, reloadToken]);
+  }, [conversationId, reloadToken, surface]);
 
   // 流式事件只对**发出它的那条会话**有效（store 跨路由存活，可能还留着别的会话的值）。
   const streamed =

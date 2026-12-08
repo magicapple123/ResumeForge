@@ -31,6 +31,23 @@
   color: var(--rf-text-tertiary);
 }
 
+/* "Hide sent" toggle pinned to the right edge of the caption row. `flex: none` plus a
+   fixed 24px height keeps the 330px list pane from wrapping (view + count ≈ 169px,
+   toggle ≈ 88px, available ≈ 302px). */
+.rf-mail-hide-sent {
+  margin-left: auto;
+  flex: none;
+  height: 24px;
+  padding-inline: 8px;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+.rf-mail-hide-sent.is-active {
+  color: var(--rf-brand);
+  background: var(--rf-brand-tint);
+}
+
 .rf-mail-list-scroll {
   flex: 1;
   min-height: 0;

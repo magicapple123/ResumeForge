@@ -29,13 +29,11 @@ import {
   getReplyDraft,
   listDrafts,
   updateFlags,
-  updateJobView,
 } from "./api";
 import MailContextPane from "./MailContextPane";
 import MailFilterBar from "./MailFilterBar";
 import MailList from "./MailList";
 import MailOverlays from "./MailOverlays";
-import type { MailRowMenuAction } from "./MailListItem";
 import MailReader from "./MailReader";
 import MailSyncStrip from "./MailSyncStrip";
 import MailToolbar from "./MailToolbar";
@@ -48,11 +46,10 @@ import { useMailDetail } from "./useMailDetail";
 import { useMailList } from "./useMailList";
 import { useMailOAuthResult } from "./useMailOAuthResult";
 import { useMailPageActions } from "./useMailPageActions";
+import { useMailRowMenus } from "./useMailRowMenus";
 import type { MailDraft, MailJobView, MailMessageDetail, MailSort, MailView } from "./types";
 
 const CONTEXT_DRAWER_SIZE = 380;
-
-const JOB_VIEW_ACTIONS = { job_reset: "reset", job_exclude: "exclude" } as const;
 
 export default function MailPage() {
   useLocale();
@@ -74,6 +71,8 @@ export default function MailPage() {
   const [selectedId, setSelectedId] = useState<number | null>(session.selectedId);
   const [searchValue, setSearchValue] = useState("");
   const [onlyAttachment, setOnlyAttachment] = useState(false);
+  // "Hide sent": message-level filter for the list, not persisted (same as onlyAttachment).
+  const [excludeSent, setExcludeSent] = useState(false);
   const [overlay, setOverlay] = useState<MailOverlay>(null);
   const [mobileDetail, setMobileDetail] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
@@ -87,6 +86,7 @@ export default function MailPage() {
     accountId: accountId === "all" ? null : accountId,
     keyword,
     onlyAttachment,
+    excludeSent,
     sort,
     refreshKey: refreshTick,
   });
@@ -237,58 +237,25 @@ export default function MailPage() {
     [toast],
   );
 
-  const handleRowMenuAction = useCallback(
-    async (item: import("./types").MailMessageListItem, action: MailRowMenuAction) => {
-      switch (action) {
-        case "reply":
-        case "reply_all":
-        case "forward":
-          await openReplyFor(item.id, action);
-          return;
-        case "mark_read":
-        case "mark_unread": {
-          try {
-            const flags = await updateFlags(item.id, { is_read: action === "mark_read" });
-            if (action === "mark_unread") manualUnreadIds.current.add(item.id);
-            list.patchItem(item.id, { is_read: flags.is_read });
-            detail.setDetail((previous) =>
-              previous && previous.id === item.id
-                ? { ...previous, is_read: flags.is_read }
-                : previous,
-            );
-          } catch (flagError) {
-            toast.error(t("mail.error.readState", { message: (flagError as Error).message }));
-          }
-          return;
-        }
-        case "star":
-        case "unstar":
-          await actions.toggleStar(item);
-          return;
-        case "job_exclude":
-        case "job_reset": {
-          try {
-            await updateJobView(item.id, { action: JOB_VIEW_ACTIONS[action] });
-            toast.success(
-              action === "job_reset" ? t("mail.context.reset") : t("mail.context.excluded"),
-            );
-            setRefreshTick((tick) => tick + 1);
-          } catch (jobError) {
-            toast.error(t("mail.error.jobView", { message: (jobError as Error).message }));
-          }
-          return;
-        }
-        case "link_job":
-          setSelectedId(item.id);
-          actions.resetLinkError();
-          setOverlay({ kind: "linkJob" });
-          return;
-        default:
-          return;
-      }
+  const openLinkJob = useCallback(
+    (itemId: number) => {
+      setSelectedId(itemId);
+      actions.resetLinkError();
+      setOverlay({ kind: "linkJob" });
     },
-    [actions, detail, list, openReplyFor, toast],
+    [actions],
   );
+
+  const handleRowMenuAction = useMailRowMenus({
+    actions,
+    detail,
+    list,
+    manualUnreadIds,
+    openReplyFor,
+    toast,
+    onRefresh: refresh,
+    onLinkJob: openLinkJob,
+  });
 
   const deleteLocalDraft = useCallback(
     async (draft: MailDraft) => {
@@ -428,13 +395,16 @@ export default function MailPage() {
               rowDetails={rowDetails}
               localDrafts={view === "drafts" ? (draftsApi.data ?? []) : []}
               localDraftsError={view === "drafts" ? draftsApi.error : ""}
-              searchActive={Boolean(searchValue || onlyAttachment)}
+              excludeSent={excludeSent}
+              searchActive={Boolean(searchValue || onlyAttachment || excludeSent)}
               onSortChange={handleSortChange}
               onReload={() => void list.reload()}
               onResetFilters={() => {
                 setSearchValue("");
                 setOnlyAttachment(false);
+                setExcludeSent(false);
               }}
+              onToggleExcludeSent={setExcludeSent}
               onOpen={openMessage}
               onToggleStar={(item) => void actions.toggleStar(item)}
               onMenuOpen={loadRowDetail}

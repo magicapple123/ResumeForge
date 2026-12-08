@@ -52,23 +52,27 @@ export function useAssistantPersona(
 
   // 取数放在回调里（与 useApi 同一口径）：effect 体只调用回调与注册清理，不同步写状态，
   // 避免 react-hooks/set-state-in-effect 的级联渲染告警。
-  const load = useCallback((targetId: number) => {
-    const seq = ++seqRef.current;
-    setLoadingFor(targetId);
-    void readConversationPersona(targetId)
-      .then((payload) => {
-        if (seq !== seqRef.current) return;
-        setFailedFor(null);
-        setStoredFor(targetId);
-        setStoredPersonaId(isPersonaSelection(payload.persona_id) ? payload.persona_id : "");
-      })
-      .catch(() => {
-        if (seq === seqRef.current) setFailedFor(targetId);
-      })
-      .finally(() => {
-        if (seq === seqRef.current) setLoadingFor(null);
-      });
-  }, []);
+  // `surface` 必须进依赖：它参与请求（浮窗会话按 "floating" 定位），闭包里不能是旧值。
+  const load = useCallback(
+    (targetId: number) => {
+      const seq = ++seqRef.current;
+      setLoadingFor(targetId);
+      void readConversationPersona(targetId, surface)
+        .then((payload) => {
+          if (seq !== seqRef.current) return;
+          setFailedFor(null);
+          setStoredFor(targetId);
+          setStoredPersonaId(isPersonaSelection(payload.persona_id) ? payload.persona_id : "");
+        })
+        .catch(() => {
+          if (seq === seqRef.current) setFailedFor(targetId);
+        })
+        .finally(() => {
+          if (seq === seqRef.current) setLoadingFor(null);
+        });
+    },
+    [surface],
+  );
 
   useEffect(() => {
     if (conversationId === null) return;
@@ -95,7 +99,7 @@ export function useAssistantPersona(
       const seq = ++seqRef.current;
       setSaving(true);
       try {
-        const payload = await saveConversationPersona(conversationId, next);
+        const payload = await saveConversationPersona(conversationId, next, surface);
         if (seq !== seqRef.current) return;
         setFailedFor(null);
         setStoredFor(conversationId);

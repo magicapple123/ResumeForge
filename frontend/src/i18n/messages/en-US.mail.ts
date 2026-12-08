@@ -413,6 +413,7 @@ const mail = {
   "mail.list.sort.unread": "Unread first",
   "mail.list.sort.sender": "By sender",
   "mail.list.sort.category": "Job-related first",
+  "mail.list.hideSent": "Hide sent",
   "mail.rowMenu.reply": "Reply",
   "mail.rowMenu.replyAll": "Reply all",
   "mail.rowMenu.forward": "Forward",
