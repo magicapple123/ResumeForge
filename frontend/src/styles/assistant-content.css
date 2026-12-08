@@ -62,14 +62,14 @@
 .assistant-message-content--rich a.assistant-entity-ref {
   color: var(--rf-brand);
   background: transparent;
-  text-decoration: underline dotted;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  /* 中文长串上的 dotted 会变成"每个字底面一段点"，整段像虚线噪声（条目 24）。
+     可发现性靠品牌色与 hover 加深来兜，不加底色、不加 outline（键盘焦点必须可见）。 */
+  text-decoration: none;
 }
 
 .assistant-message-content--rich a.assistant-entity-ref:hover {
-  color: var(--rf-brand);
-  background: color-mix(in srgb, var(--rf-brand) 6%, transparent);
+  color: color-mix(in srgb, var(--rf-brand) 78%, black);
+  background: transparent;
   border-radius: 3px;
 }
 
