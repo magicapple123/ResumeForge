@@ -7,10 +7,13 @@ import { describe, expect, it } from "vitest";
 import {
   SELECTION_MENU_GAP,
   SELECTION_VIEWPORT_MARGIN,
+  TOU_TU_SELECTION_REGIONS,
+  availableSelectionActions,
   classifySelectionRegion,
   readActiveSelection,
   readFormControlSelection,
   readWindowSelection,
+  resolveSelectionActions,
   selectionActionsForRegion,
   selectionAnchorRect,
   selectionMenuPosition,
@@ -137,30 +140,96 @@ describe("区域分类（选中文本落在哪）", () => {
 });
 
 describe("区域 → 动作", () => {
-  it("简历经历给四个动作：改写 / STAR / 找数字 / 查重复条目", () => {
+  it("简历经历给：改写 / STAR / 找数字 / 查重复条目 / 问助手", () => {
     expect(selectionActionsForRegion("resume-experience")).toEqual([
       "rewrite",
       "star",
       "numbers",
       "check-duplicates",
+      "ask-assistant",
     ]);
   });
 
-  it("JD 给：这条要求我够吗 / 提取关键词 / 解释 / 复制", () => {
+  it("JD 给：这条要求我够吗 / 提取关键词 / 解释 / 问助手 / 复制", () => {
     expect(selectionActionsForRegion("job-description")).toEqual([
       "jd-match",
       "keywords",
       "explain",
+      "ask-assistant",
       "copy",
     ]);
   });
 
-  it("剪贴板给：识别填资料 / 复制 / 存资料库", () => {
-    expect(selectionActionsForRegion("clipboard")).toEqual(["recognize", "copy", "save-material"]);
+  it("剪贴板给：识别填资料 / 问助手 / 复制 / 存资料库", () => {
+    expect(selectionActionsForRegion("clipboard")).toEqual([
+      "recognize",
+      "ask-assistant",
+      "copy",
+      "save-material",
+    ]);
   });
 
-  it("任意文本给：解释 / 复制 / 存资料库", () => {
-    expect(selectionActionsForRegion("text")).toEqual(["explain", "copy", "save-material"]);
+  it("任意文本给：解释 / 问助手 / 复制 / 存资料库", () => {
+    expect(selectionActionsForRegion("text")).toEqual([
+      "explain",
+      "ask-assistant",
+      "copy",
+      "save-material",
+    ]);
+  });
+
+  it("四个区域都带「问助手」，且「加提醒」「翻译」默认不出现", () => {
+    for (const region of TOU_TU_SELECTION_REGIONS) {
+      const actions = selectionActionsForRegion(region);
+      expect(actions).toContain("ask-assistant");
+      expect(actions).not.toContain("reminder");
+      expect(actions).not.toContain("translate");
+    }
+  });
+});
+
+describe("resolveSelectionActions（设置里按区域覆盖）", () => {
+  it("没有 overrides 时与默认映射逐区域一致", () => {
+    for (const region of TOU_TU_SELECTION_REGIONS) {
+      expect(resolveSelectionActions(region)).toEqual(selectionActionsForRegion(region));
+    }
+    expect(resolveSelectionActions("text", {})).toEqual(selectionActionsForRegion("text"));
+  });
+
+  it("只覆盖指定区域，其它区域仍走默认", () => {
+    const overrides = { text: ["copy", "translate"] } as const;
+    expect(resolveSelectionActions("text", overrides)).toEqual(["copy", "translate"]);
+    expect(resolveSelectionActions("clipboard", overrides)).toEqual(
+      selectionActionsForRegion("clipboard"),
+    );
+  });
+
+  it("丢掉不认识的 id，并去重保序", () => {
+    expect(resolveSelectionActions("text", { text: ["copy", "made-up", "copy", "reminder"] })).toEqual(
+      ["copy", "reminder"],
+    );
+  });
+
+  it("覆盖为空数组或全是非法 id 时回落到默认表（浮条不能只剩区域标签）", () => {
+    expect(resolveSelectionActions("text", { text: [] })).toEqual(
+      selectionActionsForRegion("text"),
+    );
+    expect(resolveSelectionActions("text", { text: ["nope"] })).toEqual(
+      selectionActionsForRegion("text"),
+    );
+  });
+
+  it("每个区域的可选动作是全集的超集（默认项在前，勾选框直接用）", () => {
+    for (const region of TOU_TU_SELECTION_REGIONS) {
+      const available = availableSelectionActions(region);
+      expect(available.slice(0, selectionActionsForRegion(region).length)).toEqual(
+        selectionActionsForRegion(region),
+      );
+      // 两个新动作都要能在设置里被勾上，否则等于"只能改不能开"。
+      expect(available).toContain("reminder");
+      expect(available).toContain("translate");
+      expect(new Set(available).size).toBe(available.length);
+    }
   });
 });
 

@@ -43,7 +43,7 @@ import HelpModeBadge from "../help-mode/HelpModeBadge";
 import { toggleHelpMode } from "../help-mode/helpModeStore";
 import { triggerJobCreate } from "../shortcuts/runtimeTargets";
 import { useAppShortcuts } from "../shortcuts/useAppShortcuts";
-import TouTouAssistantCard from "../tou-tou/TouTouAssistantCard";
+import FloatingAssistantHost from "./FloatingAssistantHost";
 import TouTouClipboardCard from "../tou-tou/TouTouClipboardCard";
 import TouTouOrb from "../tou-tou/TouTouOrb";
 import { TouTouProvider } from "../tou-tou/TouTouProvider";
@@ -326,16 +326,12 @@ export default function AppShell() {
           }}
           onOpenClipboard={() => setClipboardOpen(true)}
         />
-        <TouTouAssistantCard
+        {/* 悬浮球助手宿主：外壳 + 浮窗里的助手页 + 接住划词「问助手」的请求（#12）。
+            单独一个组件是因为本文件贴着 500 行预算，而那段 JSX 有十行。 */}
+        <FloatingAssistantHost
           open={floatingAssistantOpen}
           onClose={() => setFloatingAssistantOpen(false)}
-        >
-          <Suspense fallback={<PageSkeleton rows={8} />}>
-            {/* 卡片打开时把焦点直接送进输入框（键盘用户开完就能打字）。
-                卡片本身关闭时 children 会卸载，所以这个布尔量就够用，不需要计数器。 */}
-            <AssistantPage compact surface="floating" autoFocusComposer={floatingAssistantOpen} />
-          </Suspense>
-        </TouTouAssistantCard>
+        />
         <TouTouClipboardCard open={clipboardOpen} onClose={() => setClipboardOpen(false)} />
         <Layout className={`app-shell${siderCollapsed ? " is-sider-collapsed" : ""}`}>
           {/* 宽度完全交给 CSS 变量；antd 6 的 SiderProps.width 是 number|string，

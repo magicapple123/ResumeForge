@@ -249,6 +249,9 @@ _FALSIFICATION: dict[str, Any] = {
         "enabled": False,
         "tips_enabled": False,
         "selection_enabled": False,
+        # 问助手三项与按区域动作表都换成与出厂值不同的值：反证才检查得到它们。
+        "ask_assistant": {"target": "page", "auto_send": True, "suffix": "MARKER:"},
+        "selection_actions": {"text": ["copy"]},
     },
     "navigation_visibility": {
         "hidden": sorted(NAVIGATION_OPTIONAL_KEYS - NAVIGATION_CORE_KEYS)[:1]

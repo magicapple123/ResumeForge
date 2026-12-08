@@ -229,13 +229,69 @@ class AssistantRelaxedModeSetting(BaseModel):
     enabled: bool = False
 
 
+#: 划词区域（协议值，与前端 ``TOU_TU_SELECTION_REGIONS`` 逐字一致）。
+TouTouSelectionRegion = Literal["resume-experience", "job-description", "clipboard", "text"]
+
+#: 划词浮条可显示的动作（协议值，与前端 ``TouTouSelectionActionId`` 逐字一致）。
+#: 放在 schema 层是为了让拼错的动作 id 直接 422，而不是落库后变成一个永远不显示的名字。
+TouTouSelectionActionId = Literal[
+    "rewrite",
+    "star",
+    "numbers",
+    "check-duplicates",
+    "jd-match",
+    "keywords",
+    "explain",
+    "copy",
+    "save-material",
+    "recognize",
+    "ask-assistant",
+    "reminder",
+    "translate",
+]
+
+
+class AskAssistantSetting(BaseModel):
+    """划词「问助手」三项：跳转目标、是否自动发送、拼接在选中文本后的后缀。
+
+    默认值即产品决策：打开悬浮球助手、**不**自动发送、后缀「请帮我分析这段内容：」。
+    后缀是喂给模型的 prompt 片段，不是界面文案，所以没有翻译版本。
+    """
+
+    target: Literal["floating", "page"] = "floating"
+    auto_send: bool = False
+    suffix: str = "请帮我分析这段内容："
+
+
 class AssistantOrbSetting(BaseModel):
-    """「投投」悬浮球的用户设置（入口默认开，提示标语与划词浮条默认也开）。"""
+    """「投投」悬浮球的用户设置（入口默认开，提示标语与划词浮条默认也开）。
+
+    ``ask_assistant`` 与 ``selection_actions`` 都是**可选兼容字段**：老客户端/老数据
+    不带它们时按默认回落（问助手三项走产品默认、动作表走前端代码里的 ``REGION_ACTIONS``），
+    因此本轮零数据库迁移——设置仍存在同一个 KV 键里，整对象读写。
+    """
 
     enabled: bool = True
     # 两个子开关都默认开以兼容老数据：存量裸 bool（与缺该字段的旧对象）读回时补 True。
     tips_enabled: bool = True
     selection_enabled: bool = True  # 选中文字后浮出动作条（Q9）。
+    ask_assistant: AskAssistantSetting = Field(default_factory=AskAssistantSetting)
+    #: 按区域覆盖浮条动作；``None`` = 没配过（前端回落到代码默认表）。
+    selection_actions: dict[TouTouSelectionRegion, list[TouTouSelectionActionId]] | None = None
+
+    @field_validator("selection_actions")
+    @classmethod
+    def _reject_empty_region(
+        cls,
+        value: dict[TouTouSelectionRegion, list[TouTouSelectionActionId]] | None,
+    ) -> dict[TouTouSelectionRegion, list[TouTouSelectionActionId]] | None:
+        """每个区域至少保留 1 个动作：全关掉的区域等于把那条浮条废掉。"""
+        if value is None:
+            return value
+        empty = [region for region, actions in value.items() if not actions]
+        if empty:
+            raise ValueError(f"每个区域至少要保留一个动作：{', '.join(empty)}")
+        return value
 
 
 class AutoBackupIntervalSetting(BaseModel):

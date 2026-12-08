@@ -10,6 +10,7 @@ import TouTouProfilePromptCard from "./TouTouProfilePromptCard";
 import TouTouActionPanel from "./TouTouActionPanel";
 import TouTouProposalCard from "./TouTouProposalCard";
 import TouTouSelectionMenu from "./TouTouSelectionMenu";
+import TouTouReminderModal from "./TouTouReminderModal";
 import { faceKeyFor } from "./touTouFaces";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import { useTouTouOrbDrag } from "./useTouTouOrbDrag";
@@ -351,8 +352,13 @@ export default function TouTouOrb({
       {/* #27A 划词浮条：全局唯一一份，选中文本后原地浮出。 */}
       <TouTouSelectionMenu
         enabled={features.selectionEnabled}
+        selectionActions={features.selectionActions}
         onAction={features.onSelectionAction}
       />
+      {/* #13C 加提醒：只在打开时挂载（它要 App.useApp 的消息与 Router 的导航）。 */}
+      {features.reminderText !== null ? (
+        <TouTouReminderModal text={features.reminderText} onClose={features.onReminderClose} />
+      ) : null}
       {/* #27C 动作面板：只在打开时挂载，内部状态随卸载复位。 */}
       {features.panelProps ? (
         <TouTouActionPanel key={features.panelKey ?? "tt-panel"} {...features.panelProps} />

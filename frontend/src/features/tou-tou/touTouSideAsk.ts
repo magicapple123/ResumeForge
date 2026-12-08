@@ -52,7 +52,7 @@ export function askTouTouSideQuestion(
 
 /** 划词动作里需要模型回答的那几种。本地动作（复制/存资料库/查重复）不在其中。 */
 export type TouTouSideAskAction =
-  "rewrite" | "star" | "numbers" | "jd-match" | "keywords" | "explain" | "recognize";
+  "rewrite" | "star" | "numbers" | "jd-match" | "keywords" | "explain" | "recognize" | "translate";
 
 /**
  * 动作指令（prompt，不进语言包）。
@@ -74,6 +74,8 @@ const ACTION_INSTRUCTIONS: Record<TouTouSideAskAction, string> = {
     "Explain the selected passage in plain language in a few sentences, then give one concrete next step the user can take for their application.",
   recognize:
     "The selected text is pasted content (for example from a clipboard). Identify which Profile fields it can fill (name, phone, email, city, education, experience, skills) and output them as a short field: value list. Do not save anything.",
+  translate:
+    "Translate the selected text into Chinese if it is not Chinese, otherwise into English. Keep proper nouns, numbers and formatting; return only the translation.",
 };
 
 /** 拼给模型的问题：动作指令 + 选中文本由 `selection` 字段单独携带。 */

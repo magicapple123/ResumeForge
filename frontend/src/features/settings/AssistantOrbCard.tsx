@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 设置页里的「投投」悬浮球卡片：入口、提示标语与划词浮条三个开关，即改即存。 */
+/**
+ * 设置页里的「投投」悬浮球卡片：入口与提示标语两个开关，即改即存。
+ *
+ * 划词浮条总开关（Q9）在 2026-12 迁到了「划词辅助」卡（`SelectionAssistantCard`）：
+ * 它管的是划词这条链路，与"界面上多一个球"不是同一件事。本卡保存时仍会把整份对象
+ * （含那份设置）原样提交，避免把别人管的字段打回默认。
+ */
 
 import { App, Card, Divider, Flex, Space, Switch, Typography } from "antd";
 import LoadingBlock from "../../components/common/LoadingBlock";
@@ -145,24 +151,6 @@ export default function AssistantOrbCard() {
             }
           />
           <Typography.Text type="secondary">{t("settingsUi.orb.tipsHint")}</Typography.Text>
-          <Divider style={{ margin: "12px 0 8px" }} />
-          {/* Q9：划词浮条独立开关。checked 用 `!== false`：更早的后端响应没有这个字段时按开处理。 */}
-          <Switch
-            checked={setting.selection_enabled !== false}
-            loading={saving}
-            checkedChildren={t("settingsUi.switch.on")}
-            unCheckedChildren={t("settingsUi.switch.off")}
-            aria-label={t("settingsUi.orb.selectionAria")}
-            onChange={(checked) =>
-              void save(
-                { ...setting, selection_enabled: checked },
-                checked
-                  ? t("settingsUi.orb.selectionOnToast")
-                  : t("settingsUi.orb.selectionOffToast"),
-              )
-            }
-          />
-          <Typography.Text type="secondary">{t("settingsUi.orb.selectionHint")}</Typography.Text>
         </Space>
       </LoadingBlock>
     </Card>

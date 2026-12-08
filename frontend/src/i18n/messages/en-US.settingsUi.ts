@@ -33,6 +33,33 @@ const settingsUi = {
   "settingsUi.orb.loadFailed": "Could not load the Toutou orb setting",
   "settingsUi.orb.saveFailed": "Could not save the Toutou orb setting",
 
+  // ── Selection assistant card (#13) ──────────────────────────
+  // The toolbar switch reuses `orb.selection*` above: same switch, moved to this card.
+  "settingsUi.selection.title": "Selection assistant",
+  "settingsUi.selection.intro":
+    "The action bar that appears over selected text: choose which actions it shows and where Ask assistant takes the content.",
+  "settingsUi.selection.askTitle": "Ask assistant",
+  "settingsUi.selection.askHint":
+    "Takes the selected text into a full assistant conversation (with context and tools), unlike the one-shot Explain this passage.",
+  "settingsUi.selection.targetLabel": "Open in",
+  "settingsUi.selection.targetAria": "Where Ask assistant opens",
+  "settingsUi.selection.targetFloating": "Orb panel",
+  "settingsUi.selection.targetPage": "Assistant page",
+  "settingsUi.selection.autoSendLabel": "Send right away",
+  "settingsUi.selection.autoSendHint":
+    "Off by default: the text is only filled into the composer so you can edit it before sending.",
+  "settingsUi.selection.suffixLabel": "Append after",
+  "settingsUi.selection.suffixHint":
+    "This line is added after the selected text and sent to the assistant; rephrase it freely.",
+  "settingsUi.selection.actionsTitle": "Shown actions",
+  "settingsUi.selection.actionsHint":
+    "Keep at least one action per region; Add reminder and Translate are off by default and appear as soon as you tick them.",
+  "settingsUi.selection.actionsEmpty": "Keep at least one action per region",
+  "settingsUi.selection.savedToast": "Selection assistant settings saved",
+  "settingsUi.selection.actionsSavedToast": "Toolbar actions saved",
+  "settingsUi.selection.loadFailed": "Could not load the selection assistant settings",
+  "settingsUi.selection.saveFailed": "Could not save the selection assistant settings",
+
   // ── Assistant relaxed mode card ─────────────────────────────
   "settingsUi.assistantRelaxed.title": "Job assistant · Relaxed mode",
   "settingsUi.assistantRelaxed.intro":

@@ -38,6 +38,7 @@ import InterviewVoiceSettingsCard from "../interview-voice/InterviewVoiceSetting
 import InterviewCameraSettingsCard from "../interview-voice/InterviewCameraSettingsCard";
 import SkillsCard from "./SkillsCard";
 import AssistantOrbCard from "./AssistantOrbCard";
+import SelectionAssistantCard from "./SelectionAssistantCard";
 import WebFormRelaxedModeCard from "./WebFormRelaxedModeCard";
 import LocaleSettingsCard from "./LocaleSettingsCard";
 import ResumeFontCard from "./ResumeFontCard";
@@ -193,6 +194,9 @@ export function AppearancePanel() {
       {/* 简历中心默认视图（Q2）：只改侧栏入口，其他进入方式不变。 */}
       <ResumeCenterDefaultViewCard />
       <AssistantOrbCard />
+      {/* 划词辅助（#13A）：划词浮条的总开关、问助手三项与按区域的动作勾选。
+          紧跟在球卡之后——两者都是"界面上多一个浮层"，同一组。 */}
+      <SelectionAssistantCard />
       {/* 桌面版托盘图标（WF-20）：浏览器与旧壳里这张卡自己不渲染。 */}
       {/* 开机自启（WF-08）：值与安装器写的同一条注册表项，读不到时渲染成 disabled。 */}
       <DesktopLaunchAtLoginCard />

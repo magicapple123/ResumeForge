@@ -43,6 +43,31 @@ const settingsUi = {
   "settingsUi.orb.loadFailed": "加载投投悬浮球设置失败",
   "settingsUi.orb.saveFailed": "保存投投悬浮球设置失败",
 
+  // ── 划词辅助卡（#13） ──────────────────────────────────────
+  // 划词浮条开关的四条文案沿用上面 `orb.selection*`：它是同一件事，只是搬到了这张卡上。
+  "settingsUi.selection.title": "划词辅助",
+  "settingsUi.selection.intro":
+    "选中网页文字后浮出的动作条：在这里决定显示哪些动作，以及「问助手」把内容带到哪里。",
+  "settingsUi.selection.askTitle": "问助手",
+  "settingsUi.selection.askHint":
+    "把选中的文字带进完整的助手会话（有上下文、能调工具），与一次性的「解释这段」不同。",
+  "settingsUi.selection.targetLabel": "打开位置",
+  "settingsUi.selection.targetAria": "问助手的打开位置",
+  "settingsUi.selection.targetFloating": "悬浮球",
+  "settingsUi.selection.targetPage": "助手页",
+  "settingsUi.selection.autoSendLabel": "打开后直接发送",
+  "settingsUi.selection.autoSendHint": "默认关闭：只把内容填进输入框，发送前你还能改。",
+  "settingsUi.selection.suffixLabel": "附加在后",
+  "settingsUi.selection.suffixHint": "这句会拼在选中文字后面一起发给助手，可以改成你自己的说法。",
+  "settingsUi.selection.actionsTitle": "显示的动作",
+  "settingsUi.selection.actionsHint":
+    "每个区域至少要保留一个动作；「加提醒」「翻译」默认关闭，勾上后浮条立刻多一项。",
+  "settingsUi.selection.actionsEmpty": "每个区域至少要保留一个动作",
+  "settingsUi.selection.savedToast": "已保存划词辅助设置",
+  "settingsUi.selection.actionsSavedToast": "已保存浮条动作",
+  "settingsUi.selection.loadFailed": "加载划词辅助设置失败",
+  "settingsUi.selection.saveFailed": "保存划词辅助设置失败",
+
   // ── 求职助手「放宽模式」卡 ───────────────────────────────────
   "settingsUi.assistantRelaxed.title": "求职助手 · 放宽模式",
   /** 默认态说明：现在助手看到的是脱敏资料。 */

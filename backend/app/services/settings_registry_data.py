@@ -210,8 +210,21 @@ REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（s
     SettingDefault(
         key="assistant_orb_enabled",
         scope="ui",
-        default={"enabled": True, "tips_enabled": True, "selection_enabled": True},
-        note="悬浮球三开关默认全开（与 AssistantOrbSetting() 一致）",
+        # 整份出厂值：与 `AssistantOrbSetting()` 的 model_dump 逐字段一致（守卫会逐字比对）。
+        # `ask_assistant` / `selection_actions` 是 2026-12 新加的可选字段，老库里没有它们时
+        # 读回即填这份默认值，因此不需要任何迁移。
+        default={
+            "enabled": True,
+            "tips_enabled": True,
+            "selection_enabled": True,
+            "ask_assistant": {
+                "target": "floating",
+                "auto_send": False,
+                "suffix": "请帮我分析这段内容：",
+            },
+            "selection_actions": None,
+        },
+        note="悬浮球三开关默认全开、问助手默认开悬浮球且不自动发送（与 AssistantOrbSetting() 一致）",
     ),
     SettingDefault(
         key="editor_inline_format_preview",

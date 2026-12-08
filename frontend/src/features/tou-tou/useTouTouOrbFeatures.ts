@@ -29,8 +29,16 @@ import {
 import {
   readActiveSelection,
   type DomSelectionSnapshot,
+  type SelectionActionOverrides,
   type TouTouSelectionActionId,
 } from "./touTouSelection";
+import {
+  buildAskAssistantPath,
+  formatAskAssistantPrompt,
+  loadAskAssistantSetting,
+  resolveAskAssistantTarget,
+} from "./askAssistantSetting";
+import { requestAskAssistant } from "./touTouAskAssistant";
 import type { TouTouActionPanelProps } from "./TouTouActionPanel";
 import { useTouTou } from "./touTouContext";
 import { useTouTouIntervention } from "./useTouTouIntervention";
@@ -50,6 +58,8 @@ const MODEL_SELECTION_ACTIONS: ReadonlySet<TouTouSelectionActionId> = new Set([
   "keywords",
   "explain",
   "recognize",
+  // 翻译与「解释这段」走同一条 side-ask 通道：一次性问答、结果复用同一张卡片。
+  "translate",
 ]);
 
 const SECTION_LABEL_KEYS: Record<string, MessageKey> = {
@@ -97,7 +107,12 @@ export interface TouTouOrbFeatures {
   tip: TouTouOrbSignalTip | null;
   onTipClose: () => void;
   selectionEnabled: boolean;
+  /** 设置里按区域勾选的动作（#13B）：直接交给浮条，保存后立刻生效。 */
+  selectionActions: SelectionActionOverrides | undefined;
   onSelectionAction: (action: TouTouSelectionActionId, snapshot: DomSelectionSnapshot) => void;
+  /** 「加提醒」的预填正文（选中的那段字）；null = 弹窗关闭。 */
+  reminderText: string | null;
+  onReminderClose: () => void;
   panelProps: TouTouActionPanelProps | null;
   /** 面板实例序号：同一次打开内保持，重开换 key 让面板内部状态复位。 */
   panelKey: number | null;
@@ -119,7 +134,7 @@ export function useTouTouOrbFeatures({
 }: TouTouOrbFeaturesOptions): TouTouOrbFeatures {
   useLocale();
   // 调用方没显式传时以设置上下文为准：划词浮条和入口、标语一样是用户可单独关掉的。
-  const { selectionEnabled: selectionFromContext } = useTouTou();
+  const { selectionEnabled: selectionFromContext, selectionActions } = useTouTou();
   const selectionAllowed = selectionEnabled ?? selectionFromContext;
   const navigate = useNavigate();
   const pageContext = useTouTouPageContext();
@@ -131,6 +146,8 @@ export function useTouTouOrbFeatures({
 
   const [panel, setPanel] = useState<PanelState | null>(null);
   const panelSeqRef = useRef(0);
+  // 「加提醒」（#13C）：只存"要预填哪段字"，表单值与解析结果都在弹窗自己身上。
+  const [reminderText, setReminderText] = useState<string | null>(null);
   const pageTitle = pageContext.titleKey ? t(pageContext.titleKey) : "";
 
   const openPanel = useCallback(
@@ -172,6 +189,28 @@ export function useTouTouOrbFeatures({
     [intervention, runtime],
   );
 
+  /**
+   * 「问助手」（#12）：把选中文本带进**完整助手会话**，默认落在悬浮球助手、默认不发送。
+   *
+   * 与「解释这段」的区别：那条走 `POST /assistant/side-ask`，问完即弃、不写会话；
+   * 这条是真的开（或续上）一段有上下文与工具能力的对话。两者并存，不合并。
+   */
+  const askAssistant = useCallback(
+    async (snapshot: DomSelectionSnapshot) => {
+      const setting = await loadAskAssistantSetting();
+      const prompt = formatAskAssistantPrompt(snapshot.text, setting.suffix);
+      if (!prompt) return;
+      // 设置要悬浮球、但投投被关掉了 → 降级到助手页（否则点了什么都没发生）。
+      const target = resolveAskAssistantTarget(setting, { touTouEnabled: enabled });
+      if (target === "floating") {
+        requestAskAssistant({ prompt, autoSend: setting.auto_send });
+        return;
+      }
+      void navigate(buildAskAssistantPath(prompt, setting.auto_send));
+    },
+    [enabled, navigate],
+  );
+
   /** 划词动作分发：本地动作就地出结果，模型动作打开面板直接问。 */
   const runSelectionAction = useCallback(
     (action: TouTouSelectionActionId, snapshot: DomSelectionSnapshot) => {
@@ -181,6 +220,15 @@ export function useTouTouOrbFeatures({
           selection: snapshot,
           autoAsk: buildSideAskQuestion(action as TouTouSideAskAction),
         });
+        return;
+      }
+      if (action === "ask-assistant") {
+        void askAssistant(snapshot);
+        return;
+      }
+      if (action === "reminder") {
+        // 只传正文：时间能不能解析、解析出什么，都交给弹窗（解析不出就留空并提示）。
+        setReminderText(snapshot.text);
         return;
       }
       void (async () => {
@@ -262,7 +310,7 @@ export function useTouTouOrbFeatures({
         }
       })();
     },
-    [intervention, openPanel],
+    [askAssistant, intervention, openPanel],
   );
 
   const askSideQuestion = useCallback(
@@ -348,7 +396,10 @@ export function useTouTouOrbFeatures({
     tip,
     onTipClose: intervention.onTipDismiss,
     selectionEnabled: enabled && selectionAllowed && panel === null,
+    selectionActions,
     onSelectionAction: runSelectionAction,
+    reminderText,
+    onReminderClose: () => setReminderText(null),
     panelProps,
     panelKey: panel?.id ?? null,
     proposal,

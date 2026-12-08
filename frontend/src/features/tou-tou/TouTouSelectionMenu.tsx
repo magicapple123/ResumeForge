@@ -24,10 +24,11 @@ import {
   SELECTION_MENU_GAP,
   SELECTION_VIEWPORT_MARGIN,
   readActiveSelection,
+  resolveSelectionActions,
   selectionActionLabelKey,
-  selectionActionsForRegion,
   selectionMenuPosition,
   type DomSelectionSnapshot,
+  type SelectionActionOverrides,
   type TouTouSelectionActionId,
 } from "./touTouSelection";
 import "./tou-tou-selection.css";
@@ -39,11 +40,13 @@ const COPY_FEEDBACK_MS = 1_600;
 
 interface Props {
   enabled: boolean;
+  /** 设置里按区域勾选的动作（#13B）；缺省 = 用代码默认表。 */
+  selectionActions?: SelectionActionOverrides;
   /** 非本地动作（改写 / 侧问 / 存资料库…）交给宿主执行。 */
   onAction: (action: TouTouSelectionActionId, snapshot: DomSelectionSnapshot) => void;
 }
 
-export default function TouTouSelectionMenu({ enabled, onAction }: Props) {
+export default function TouTouSelectionMenu({ enabled, selectionActions, onAction }: Props) {
   useLocale();
   const [snapshot, setSnapshot] = useState<DomSelectionSnapshot | null>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
@@ -164,7 +167,7 @@ export default function TouTouSelectionMenu({ enabled, onAction }: Props) {
   };
 
   if (!enabled || !snapshot) return null;
-  const actions = selectionActionsForRegion(snapshot.region);
+  const actions = resolveSelectionActions(snapshot.region, selectionActions);
 
   return createPortal(
     <div
