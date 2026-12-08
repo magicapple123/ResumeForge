@@ -3,12 +3,12 @@
  * 外部简历独立页（第 1 条）。
  *
  * 关键断言是**结构**而不是文案：页面标题不进 `Card title`，所以整页 `.ant-card-head`
- * 数量必须为 0（清单 §1.9 的硬约束）。返回按钮在没有历史时降级到 `/resumes`
- * （MemoryRouter 不写 window.history，等价于"直接打开"）。
+ * 数量必须为 0（清单 §1.9 的硬约束）。返回按钮去的是**简历中心那个 URL**：入口把来源写进
+ * `state.from`，没有 `from`（直接打开 / 深链）或 `from` 不合法时回落 `/resumes`。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import ExternalResumesPage from "./ExternalResumesPage";
@@ -26,13 +26,20 @@ const jobMocks = vi.hoisted(() => ({ listJobs: vi.fn(), getJob: vi.fn() }));
 vi.mock("../api/externalResumes", () => apiMocks);
 vi.mock("../api/jobs", () => jobMocks);
 
-function renderPage() {
+/** `/resumes` 的替身：把落点的 `pathname + search` 写进 DOM，供"返回后筛选是否还在"断言。 */
+function ResumeStub() {
+  const location = useLocation();
+  return <div data-testid="resumes-stub">{`${location.pathname}${location.search}`}</div>;
+}
+
+/** `from` 由入口（简历中心）写进 `state`，与真实导航一致：state 挂在 history 条目上。 */
+function renderPage(state?: { from?: unknown }) {
   return render(
-    <MemoryRouter initialEntries={["/resumes/external"]}>
+    <MemoryRouter initialEntries={[{ pathname: "/resumes/external", state }]}>
       <AntdApp>
         <Routes>
           <Route path="/resumes/external" element={<ExternalResumesPage />} />
-          <Route path="/resumes" element={<div data-testid="resumes-stub" />} />
+          <Route path="/resumes" element={<ResumeStub />} />
         </Routes>
       </AntdApp>
     </MemoryRouter>,
@@ -79,6 +86,31 @@ describe("ExternalResumesPage", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: t("resumesPage.external.back") }));
     expect(await screen.findByTestId("resumes-stub")).toBeInTheDocument();
+  });
+
+  it("从简历中心（带筛选）进来：返回落到同一串筛选上，不是浏览器后退", async () => {
+    renderPage({ from: "/resumes?keyword=%E5%90%8E%E7%AB%AF&page=2" });
+
+    fireEvent.click(await screen.findByRole("button", { name: t("resumesPage.external.back") }));
+
+    const landed = await screen.findByTestId("resumes-stub");
+    expect(landed.textContent).toBe("/resumes?keyword=%E5%90%8E%E7%AB%AF&page=2");
+  });
+
+  it("从岗位广场 / 收藏等非简历中心入口进来：返回回落 /resumes", async () => {
+    renderPage({ from: "/jobs?job_id=3" });
+
+    fireEvent.click(await screen.findByRole("button", { name: t("resumesPage.external.back") }));
+
+    expect((await screen.findByTestId("resumes-stub")).textContent).toBe("/resumes");
+  });
+
+  it("`from` 指向外部简历页自己时回落 /resumes（否则返回会原地打转）", async () => {
+    renderPage({ from: "/resumes/external?keyword=x" });
+
+    fireEvent.click(await screen.findByRole("button", { name: t("resumesPage.external.back") }));
+
+    expect((await screen.findByTestId("resumes-stub")).textContent).toBe("/resumes");
   });
 
   it("空列表只留空态那一颗上传按钮（标题行不再重复一颗）", async () => {

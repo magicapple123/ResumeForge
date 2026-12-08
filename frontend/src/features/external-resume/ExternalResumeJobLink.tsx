@@ -11,6 +11,9 @@
  * - 未关联：虚线小按钮常驻，点开弹层选择；选择即 PATCH，成功后回传最新详情并关弹层。
  * - 弹层不用 antd `Select`：自绘 `Input` + 选项列表，避开 Select 弹窗宽度 / 空态内边距 /
  *   放大镜后缀三件旧问题。打开时 `reload()` 拉首页 50 条，输入走 hook 内置 300ms 防抖。
+ *
+ * #9 之后这里是**唯一的**选岗位实现：建议页空态那颗「选择目标岗位」只发一个请求
+ * （`autoOpen`），由本组件的 Popover 来选——同一个功能只留一套 UI 与一条写入路径。
  */
 import { CloseOutlined } from "@ant-design/icons";
 import { Button, Input, Popover, Tag, Typography } from "antd";
@@ -27,7 +30,10 @@ export interface ExternalResumeJobLinkProps {
   record: ExternalResumeDetail;
   /** 写操作成功后回传最新详情；抽屉据此更新缓存并打脏列表。 */
   onRecordChange: (next: ExternalResumeDetail) => void;
-  /** #21：从行菜单「设置目标岗位」进入时自动展开弹层，只展开一次。 */
+  /**
+   * #21 / #9：目标岗位弹层是否该自动展开。按**上升沿**生效（`false → true` 展开一次），
+   * 不是"整个生命周期只开一次"，所以可以反复请求。
+   */
   autoOpen?: boolean;
   /** 自动展开完成后的一次性回调：外层据此清掉 focus 意图。 */
   onAutoOpened?: () => void;
@@ -46,14 +52,22 @@ export function ExternalResumeJobLink({
   const [open, setOpen] = useState(false);
   /** 写请求在飞行中：选择与解绑都禁用，防连点发出两个方向相反的请求。 */
   const [busy, setBusy] = useState(false);
-  const autoOpenedRef = useRef(false);
-
-  // #21：深链意图（菜单「设置目标岗位」）进来就自动展开；只展开一次，不随重渲染再弹。
+  /**
+   * 上一次的 `autoOpen`（**边沿检测**，不是"只开一次"的锁）。
+   *
+   * 改前用 `autoOpenedRef` 钉死："开过一次就再也不开"。于是第二次请求（#9：关掉弹层后
+   * 再点建议页空态的「选择目标岗位」）完全没有反应——标志位还立在 true 上。
+   * 现在只看**上升沿**：`false → true` 才展开并回调；回到 false 时把状态记下来，
+   * 下一次再变 true 又是一次新的上升沿。父级在 `onAutoOpened` 里把请求清成 false，
+   * 所以"点一次 → 开 → 关 → 再点"这条路每次都能打开。
+   */
+  const lastAutoOpen = useRef(false);
   useEffect(() => {
-    if (!autoOpen || autoOpenedRef.current) return;
-    autoOpenedRef.current = true;
-    setOpen(true);
-    onAutoOpened?.();
+    if (autoOpen && !lastAutoOpen.current) {
+      setOpen(true);
+      onAutoOpened?.();
+    }
+    lastAutoOpen.current = autoOpen;
   }, [autoOpen, onAutoOpened]);
 
   // 每次打开拉首页候选；挂在 open 状态上而不是 onOpenChange 回调里：弹层开合回调可能连触发，

@@ -212,7 +212,6 @@ const resumesPage = {
   "resumesPage.external.batchDelete.done": "已删除 {count} 份外部简历",
   "resumesPage.external.batchDelete.partial": "已删除 {done} 份，{failed} 份没有删掉",
   "resumesPage.external.batchDelete.failed": "批量删除失败，请重试",
-  "resumesPage.external.preview": "预览原件",
   "resumesPage.external.open": "查看",
   "resumesPage.external.viewText": "查看文本",
   "resumesPage.external.check": "文本检查",

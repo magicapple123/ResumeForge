@@ -61,14 +61,6 @@
   gap: 8px;
 }
 
-/* 「还没绑岗位」的内嵌选择器（#21）：输入框在上、候选列表在下，与弹层同一套节奏。 */
-.rf-ext-suggest-job {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-}
-
 /* 候选列表限高滚动；纵向滚动不连带出横向滚动条，长标题换行后不被裁。 */
 .rf-ext-job-options {
   display: flex;
@@ -87,7 +79,8 @@
    这个 column flex 容器的子项，默认 `flex-shrink: 1` 会在候选项总高超过 `max-height: 240px`
    时把每一行等比压缩，多行标题被裁掉；而 `min-height: 32px` 又把 flex 子项的自动最小高度
    （`min-height: auto`）顶掉，等于关掉了最后一道保护。禁止收缩后每行按内容自然增高，
-   超出的部分由列表自身的 `overflow-y: auto` 滚动承接。详情弹层与建议页共用这条规则。 */
+   超出的部分由列表自身的 `overflow-y: auto` 滚动承接。详情弹层的 Popover 用这条规则；
+   建议页空态不再有第二份候选列表（#9：改为打开同一个 Popover）。 */
 .rf-ext-job-option {
   display: block;
   flex: none;
@@ -120,8 +113,7 @@
 }
 
 /* 底部「去岗位广场」链接不被 flex 列拉满，与候选行同左边距。 */
-.rf-ext-job-pop > .ant-btn-link,
-.rf-ext-suggest-job > .ant-btn-link {
+.rf-ext-job-pop > .ant-btn-link {
   align-self: flex-start;
   padding-inline: 0;
   height: auto;

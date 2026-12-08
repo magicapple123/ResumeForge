@@ -44,18 +44,18 @@ export function buildMainAction(
 export function buildRowMenu(item: ExternalResumeItem, deps: ExternalRowActionDeps): RowMenuItem[] {
   return [
     buildMainAction(item, deps),
-    // 另一个查看入口也留在菜单里：想看原件的人不必先用"有没有文字"判断路径。
-    item.has_text
-      ? {
-          key: "preview",
-          label: t("resumesPage.external.preview"),
-          onClick: () => deps.onOpenOriginal(item),
-        }
-      : {
-          key: "text",
-          label: t("resumesPage.external.viewText"),
-          onClick: () => deps.onOpenText(item),
-        },
+    // 「打开原件」只有上面那一条：第二项若仍是"原件"，菜单里就有两个点下去完全一样的入口。
+    // 「查看文本」是**另一条路径**（提取文本），所以只在真有文字时给；没文字时整项不出现
+    // ——菜单项不支持"置灰 + 说明"（`tooltip` 只对平铺的 primary 生效），灰着只会更困惑。
+    ...(item.has_text
+      ? [
+          {
+            key: "text",
+            label: t("resumesPage.external.viewText"),
+            onClick: () => deps.onOpenText(item),
+          },
+        ]
+      : []),
     { key: "check", label: t("resumesPage.external.check"), onClick: () => deps.onOpenCheck(item) },
     // 收藏（T28）：与文件名旁的星标同一个动作。菜单文字能说清这一次点下去会发生什么。
     {

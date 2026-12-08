@@ -38,8 +38,6 @@ export interface ExternalResumeSuggestionsTabProps {
   record: ExternalResumeDetail;
   /** 点「去修改」：外层切到编辑页签并定位到对应块。 */
   onLocate: (fragment: string) => void;
-  /** 岗位等写操作成功后回传最新详情；抽屉据此刷新本页建议。 */
-  onRecordChange: (next: ExternalResumeDetail) => void;
   /**
    * 这一页是否正被用户看着（外层按当前页签传入）。
    *
@@ -51,6 +49,12 @@ export interface ExternalResumeSuggestionsTabProps {
    * 建议本身照常生成，不删任何已产生的内容。
    */
   editAvailable?: boolean;
+  /**
+   * 未绑岗位空态里的「选择目标岗位」：请抽屉打开动作条上那个 Popover（#9）。
+   *
+   * 不在这里自己实现选择器：同一个功能只留一套 UI 与一条写入路径。
+   */
+  onRequestLinkJob?: () => void;
 }
 
 function elapsedSeconds(startedAt?: number): number {
@@ -93,9 +97,9 @@ function ScanningCard({
 export function ExternalResumeSuggestionsTab({
   record,
   onLocate,
-  onRecordChange,
   active = true,
   editAvailable = true,
+  onRequestLinkJob = () => {},
 }: ExternalResumeSuggestionsTabProps) {
   useLocale();
   const state = useExternalSuggestionScan(record.id);
@@ -115,7 +119,7 @@ export function ExternalResumeSuggestionsTab({
 
   // 没绑岗位：不发请求，直接出选择岗位的引导块（#9）。
   if (record.job_id == null) {
-    return <ExternalSuggestionLinkJob record={record} onRecordChange={onRecordChange} />;
+    return <ExternalSuggestionLinkJob onRequestLinkJob={onRequestLinkJob} />;
   }
 
   if (state.status === "scanning") {

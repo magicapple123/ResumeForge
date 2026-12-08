@@ -6,7 +6,7 @@
  * 状态住在模块级 `externalSuggestionScanStore` 里：同一文件的用例共用那份单例，
  * 所以每条前后都要 `resetExternalSuggestionScan()`，否则上一条的 done 会让页签直接进结果态。
  */
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App as AntdApp } from "antd";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,22 +96,16 @@ function record(overrides: Partial<ExternalResumeDetail> = {}): ExternalResumeDe
 }
 
 function renderTab(overrides: Partial<ExternalResumeDetail> = {}, props: object = {}) {
-  const onRecordChange = vi.fn();
   const onLocate = vi.fn();
   const view = (
     <AntdApp>
       <MemoryRouter>
-        <ExternalResumeSuggestionsTab
-          record={record(overrides)}
-          onLocate={onLocate}
-          onRecordChange={onRecordChange}
-          {...props}
-        />
+        <ExternalResumeSuggestionsTab record={record(overrides)} onLocate={onLocate} {...props} />
       </MemoryRouter>
     </AntdApp>
   );
   const rendered = render(view);
-  return { onLocate, onRecordChange, rendered };
+  return { onLocate, rendered };
 }
 
 /** 点说明卡上的「开始生成」，并等 bridge 真的被调用。 */
@@ -147,28 +141,18 @@ describe("ExternalResumeSuggestionsTab · 未绑岗位（#9）", () => {
     ).toBeInTheDocument();
   });
 
-  it("选岗位后 PATCH job_id 并回传最新详情", async () => {
-    jobs.listJobs.mockResolvedValue({
-      items: [{ id: 23, title: "AI 产品经理", company: "阿里云" }],
-      total: 1,
-    });
-    const updated = record({ job_id: 23, job_title: "AI 产品经理" });
-    externalApi.updateExternalResume.mockResolvedValue(updated);
-    const { onRecordChange } = renderTab({ job_id: null });
+  it("点「选择目标岗位」只发请求，不再内嵌第二套选择器", async () => {
+    const onRequestLinkJob = vi.fn();
+    renderTab({ job_id: null }, { onRequestLinkJob });
 
     fireEvent.click(
       screen.getByRole("button", { name: t("resumesPage.external.suggestions.noJobAction") }),
     );
-    const option = await within(
-      await screen.findByTestId("external-suggest-job-options"),
-    ).findByRole("button");
-    expect(option).toHaveClass("rf-ext-job-option");
-    fireEvent.click(option);
 
-    await waitFor(() =>
-      expect(externalApi.updateExternalResume).toHaveBeenCalledWith(7, { job_id: 23 }),
-    );
-    await waitFor(() => expect(onRecordChange).toHaveBeenCalledWith(updated));
+    // 选择器交给动作条上的那个 Popover：这里既不该展开内嵌列表，也不该自己 PATCH。
+    expect(onRequestLinkJob).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("external-suggest-job-options")).toBeNull();
+    expect(externalApi.updateExternalResume).not.toHaveBeenCalled();
   });
 });
 
@@ -276,7 +260,6 @@ describe("ExternalResumeSuggestionsTab · 有岗位（Q3 新流程）", () => {
           <ExternalResumeSuggestionsTab
             record={record({ job_id: 23, job_title: "AI 产品经理", file_id: 71 })}
             onLocate={vi.fn()}
-            onRecordChange={vi.fn()}
           />
         </MemoryRouter>
       </AntdApp>,

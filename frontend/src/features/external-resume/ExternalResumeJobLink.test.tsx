@@ -166,7 +166,7 @@ describe("ExternalResumeJobLink · 未关联", () => {
   });
 });
 
-describe("ExternalResumeJobLink · 深链自动展开（#21）", () => {
+describe("ExternalResumeJobLink · 深链自动展开（#21 / #9）", () => {
   it("autoOpen 进来就展开弹层，并只回调一次 onAutoOpened", async () => {
     const onAutoOpened = vi.fn();
     renderLink({}, { autoOpen: true, onAutoOpened });
@@ -174,6 +174,60 @@ describe("ExternalResumeJobLink · 深链自动展开（#21）", () => {
     await waitFor(() => expect(jobs.listJobs).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId("external-job-options")).toBeInTheDocument();
     expect(onAutoOpened).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * #9 的专用判据：**关掉之后第二次请求仍要打开**。
+   *
+   * 改前 `autoOpenedRef` 是"只开一次"的锁，第二次 `autoOpen` 变 true 时标志位还立着，
+   * 于是建议页空态按钮"点了没反应"。这里按真实时序走：请求 → 打开 → 父级清请求 →
+   * 用户关掉弹层 → 再请求一次。第二次 `false → true` 必须重新展开。
+   */
+  it("关掉弹层后再请求仍能打开（边沿检测，不是一次性锁）", async () => {
+    jobs.listJobs.mockResolvedValue({
+      items: [{ id: 23, title: "Backend Engineer", company: "Acme" }],
+      total: 1,
+    });
+    api.updateExternalResume.mockResolvedValue(
+      record({ job_id: 23, job_title: "Backend Engineer" }),
+    );
+    const onAutoOpened = vi.fn();
+    const { rendered } = renderLink({}, { autoOpen: false, onAutoOpened });
+
+    const view = (autoOpen: boolean) => (
+      <AntdApp>
+        <MemoryRouter>
+          <ExternalResumeJobLink
+            record={record()}
+            onRecordChange={vi.fn()}
+            autoOpen={autoOpen}
+            onAutoOpened={onAutoOpened}
+          />
+        </MemoryRouter>
+      </AntdApp>
+    );
+
+    // 第一次请求：false → true
+    rendered.rerender(view(true));
+    expect(await screen.findByTestId("external-job-options")).toBeInTheDocument();
+    expect(onAutoOpened).toHaveBeenCalledTimes(1);
+    // 弹层"开着"看触发按钮上的 `ant-popover-open`：antd 关闭后内容仍留在 portal 里，
+    // 用"DOM 里还有没有候选"判断开合会一直是真。
+    expect(screen.getByTestId("external-job-set")).toHaveClass("ant-popover-open");
+
+    // 父级收到回调后把请求清掉；用户选一个岗位（选中即关闭，真实的关闭路径）
+    rendered.rerender(view(false));
+    fireEvent.click(within(await screen.findByTestId("external-job-options")).getByRole("button"));
+    await waitFor(() =>
+      expect(screen.getByTestId("external-job-set")).not.toHaveClass("ant-popover-open"),
+    );
+
+    // 第二次请求：又是一次新的上升沿
+    rendered.rerender(view(true));
+    await waitFor(() =>
+      expect(screen.getByTestId("external-job-set")).toHaveClass("ant-popover-open"),
+    );
+    expect(onAutoOpened).toHaveBeenCalledTimes(2);
   });
 });
 

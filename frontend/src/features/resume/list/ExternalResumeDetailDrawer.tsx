@@ -121,6 +121,25 @@ export function ExternalResumeDetailDrawer({
    */
   const [locateState, setLocateState] = useState<{ id: number; fragment: string } | null>(null);
   /**
+   * #9：建议页空态点「选择目标岗位」= 请求动作条打开**同一个** Popover。存的是一次
+   * **请求**而非持久开关：`onAutoOpened` 回传后立刻落回 false，"关掉再点"才是新的上升沿。
+   */
+  const [requestedJobFocus, setRequestedJobFocus] = useState(false);
+  const jobFocus = focusJob || requestedJobFocus;
+  const handleAutoOpened = useCallback(() => {
+    setRequestedJobFocus(false);
+    onAutoOpened?.();
+  }, [onAutoOpened]);
+  /** 弹层开在动作条上、按钮在页签内容里：先把动作条滚进视野，否则弹出来在屏幕外。 */
+  const requestJobFocus = useCallback(() => {
+    setRequestedJobFocus(true);
+    requestAnimationFrame(() =>
+      document
+        .querySelector(".rf-ext-actions")
+        ?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+    );
+  }, []);
+  /**
    * 当前是否在"看某一版历史版本"（T12）。
    *
    * 与 `detail` / `tabState` 同一套缓存口径：带上 `resumeId`，换一份简历时天然失效，
@@ -297,6 +316,7 @@ export function ExternalResumeDetailDrawer({
         setTabState(null);
         setViewState(null);
         setLocateState(null);
+        setRequestedJobFocus(false);
       }}
       // 1080 × 86vh：页面居中、右侧不再留空白列（R9-4）。
       width={1080}
@@ -344,9 +364,9 @@ export function ExternalResumeDetailDrawer({
             onRecordChange={(next) => applyRecord(next, true)}
             revisionId={viewing?.revisionId}
             originalName={viewing?.originalName || record.original_name}
-            focusJob={focusJob}
+            focusJob={jobFocus}
             focusNote={focusNote}
-            onAutoOpened={onAutoOpened}
+            onAutoOpened={handleAutoOpened}
           />
           <Tabs
             activeKey={effectiveTab}
@@ -406,9 +426,9 @@ export function ExternalResumeDetailDrawer({
                     <ExternalResumeSuggestionsTab
                       record={record}
                       onLocate={gotoEditWithFragment}
-                      onRecordChange={(next) => applyRecord(next, true)}
                       active={tab === "suggestions"}
                       editAvailable={editEnabled}
+                      onRequestLinkJob={requestJobFocus}
                     />
                   </div>
                 ),

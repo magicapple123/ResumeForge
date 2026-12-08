@@ -180,7 +180,6 @@ const resumesPage = {
   "resumesPage.external.batchDelete.done": "Deleted {count} external resumes",
   "resumesPage.external.batchDelete.partial": "Deleted {done}; {failed} could not be deleted",
   "resumesPage.external.batchDelete.failed": "Bulk delete failed, try again",
-  "resumesPage.external.preview": "Preview original",
   "resumesPage.external.open": "View",
   "resumesPage.external.viewText": "View text",
   "resumesPage.external.check": "Text check",

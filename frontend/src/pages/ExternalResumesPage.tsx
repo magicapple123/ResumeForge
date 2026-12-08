@@ -17,7 +17,7 @@
  */
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { Button, Flex } from "antd";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { ExternalResumeFilters } from "../features/external-resume/useExternalResumes";
 import { t } from "../i18n";
 import { useLocale } from "../i18n/i18nContext";
@@ -44,11 +44,26 @@ export default function ExternalResumesPage() {
     setSearchParams(params, { replace: true });
   };
   /**
-   * 返回简历中心：优先退历史（保留来时的筛选/页码），没有历史（直接刷新或深链打开）时
-   * 落到 `/resumes`。`history.state.idx` 是 data router 记录的栈深度，刷新后仍有效。
+   * 返回简历中心：**去简历中心那个 URL**，不是"浏览器后退一步"。
+   *
+   * 外部简历的入口有六条以上（岗位 `?job_id=`、收藏 `?resume=`、提醒、助手、深链、侧栏），
+   * 只有从简历中心进来时"退一步"才等于"回简历中心"——其它入口退一步会落到岗位广场或首页，
+   * 与按钮文案不符。所以由入口（`ExternalResumeEntry`）把来源写进 `state.from`，这里只认它。
+   *
+   * `from` 的校验有三条：必须是字符串、必须指向简历中心（`/resumes` 本身或 `/resumes` 下的
+   * 子路径/查询）、**不能是外部简历页自己**（否则点返回会在两个外部简历 URL 之间打转）。
+   * 不满足就回落 `/resumes`：宁可丢筛选，也不能把人送去一个莫名其妙的地方。
+   *
+   * 用默认 `push`（不传 `replace`）：外部简历留在历史里，用户按浏览器后退还能回来。
    */
-  const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
-  const goBack = () => (canGoBack ? navigate(-1) : navigate("/resumes"));
+  const location = useLocation();
+  const from = (location.state as { from?: unknown } | null)?.from;
+  const goBack = () => {
+    const target = typeof from === "string" ? from : "";
+    const isResumesUrl =
+      target === "/resumes" || target.startsWith("/resumes?") || target.startsWith("/resumes/");
+    navigate(isResumesUrl && !target.startsWith("/resumes/external") ? target : "/resumes");
+  };
 
   return (
     <Flex vertical gap={12}>
