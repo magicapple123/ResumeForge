@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 设置页「求职助手 · 数据范围」卡（#4）：9 个范围 + 3 个预设。
+ * 设置页「求职助手 · 数据范围」卡（#4）：10 个范围 + 3 个预设。
  *
  * 这是**数据出网边界**，不是界面过滤：关掉某个范围不会隐藏任何页面/按钮，只是助手
  * 读不到它（工具不下发、选中项不注入、总览里写明已关闭）。因此卡上必须同时写三件事：
@@ -9,7 +9,7 @@
  * 2. 每个开关关掉后**具体失去什么能力**（`scope.*.loss`），不是只写"关闭"；
  * 3. 保存与生效时机（下一轮对话），以及"有未保存修改"这个状态。
  *
- * 预设与 9 个键的顺序都来自后端响应（`presets` / `scope_keys`）：前端不复制一份集合，
+ * 预设与 10 个键的顺序都来自后端响应（`presets` / `scope_keys`）：前端不复制一份集合，
  * 否则后端改了范围而这里还按旧的渲染，界面就成了第二个真相。
  */
 import { Alert, App, Button, Card, Checkbox, Flex, Segmented, Space, Tag, Typography } from "antd";
@@ -36,6 +36,7 @@ const FALLBACK_SCOPE_KEYS: AssistantDataScopeKey[] = [
   "materials",
   "knowledge",
   "interview",
+  "mail",
 ];
 
 const SCOPE_LABEL_KEYS: Record<AssistantDataScopeKey, MessageKey> = {
@@ -48,6 +49,7 @@ const SCOPE_LABEL_KEYS: Record<AssistantDataScopeKey, MessageKey> = {
   materials: "assistantScope.scope.materials.label",
   knowledge: "assistantScope.scope.knowledge.label",
   interview: "assistantScope.scope.interview.label",
+  mail: "assistantScope.scope.mail.label",
 };
 
 const SCOPE_LOSS_KEYS: Record<AssistantDataScopeKey, MessageKey> = {
@@ -60,6 +62,7 @@ const SCOPE_LOSS_KEYS: Record<AssistantDataScopeKey, MessageKey> = {
   materials: "assistantScope.scope.materials.loss",
   knowledge: "assistantScope.scope.knowledge.loss",
   interview: "assistantScope.scope.interview.loss",
+  mail: "assistantScope.scope.mail.loss",
 };
 
 /** 顺序无关的集合比较：勾选顺序不同不算"改过"。 */
@@ -184,7 +187,7 @@ export default function AssistantDataScopeCard() {
       title={
         <Flex align="center" gap={8}>
           <span>{t("assistantScope.settings.title")}</span>
-          {/* I-10：卡片级恢复默认（回到 9 个范围全开）。 */}
+          {/* I-10：卡片级恢复默认（回到升级后默认：9 个既有范围全开、邮件关闭）。 */}
           <SettingsResetButton keys={SCOPE_RESET_KEYS} />
         </Flex>
       }

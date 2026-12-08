@@ -10,6 +10,7 @@ import {
   FunnelPlotOutlined,
   HomeOutlined,
   InboxOutlined,
+  MailOutlined,
   MessageOutlined,
   ProfileOutlined,
   SearchOutlined,
@@ -67,6 +68,14 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     labelKey: "navigation.item.webform",
     group: "primary",
     required: false,
+  },
+  {
+    // 求职邮件中心（2026-12）：位置固定「网申填表」之后、「求职进度」之前。
+    key: "/mail",
+    icon: createElement(MailOutlined),
+    labelKey: "navigation.item.mail",
+    group: "primary",
+    required: true,
   },
   {
     key: "/tracker",

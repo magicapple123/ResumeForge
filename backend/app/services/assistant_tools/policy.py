@@ -47,7 +47,7 @@ class ToolExecutionContext:
     # 工具描述里不写具体条数。
     max_results: int = 0
     request_id: str = ""
-    # 助手「数据范围」（9 个范围门禁）：``None`` = 不做范围过滤（受信调用方 / 测试，
+    # 助手「数据范围」（10 个范围门禁）：``None`` = 不做范围过滤（受信调用方 / 测试，
     # 与"全部开启"等价但**与缺键不同**——缺键由 ``data_scope.get_enabled_scopes``
     # 读出全部 9 个再显式传进来）。执行层与下发层共用这一份快照。
     scopes: frozenset[str] | None = None

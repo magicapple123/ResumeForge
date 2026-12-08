@@ -48,6 +48,12 @@ const ROUTE_ACTIONS: readonly RouteActions[] = [
   },
   { path: "/webform", actions: ["open-assistant", "side-ask", "go-profile", "open-clipboard"] },
   {
+    // 求职邮件中心（2026-12）：本页动作是"读完邮件接着去做的几件事"——回求职进度、
+    // 关联简历、问助手；邮件的读写按钮在页面上，不需要球代劳。
+    path: "/mail",
+    actions: ["open-assistant", "side-ask", "go-tracker", "go-resumes", "open-clipboard"],
+  },
+  {
     path: "/tracker",
     actions: ["open-assistant", "side-ask", "go-apply", "go-interview", "open-clipboard"],
   },

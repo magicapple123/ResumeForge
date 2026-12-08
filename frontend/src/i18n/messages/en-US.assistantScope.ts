@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Settings → Assistant behavior → "Data scope" card (issue #4): 9 scopes + 3 presets.
+ * Settings → Assistant behavior → "Data scope" card (issue #4): 10 scopes + 3 presets.
  *
  * Wording follows the backend `data_scope.py`: this is an **egress boundary** (what may
  * enter the model context), **not** a UI filter — turning a scope off hides nothing.
@@ -24,12 +24,13 @@ const assistantScope = {
   "assistantScope.settings.loadFailed":
     "Could not load the data scope, so everything is shown as enabled — check before saving, otherwise a scope you disabled may look enabled.",
   "assistantScope.settings.emptyWarn":
-    "All 9 scopes are off: the assistant cannot read any project data (it can still search the public web and tell you the scopes are disabled in the overview).",
+    "All 10 scopes are off: the assistant cannot read any project data (it can still search the public web and tell you the scopes are disabled in the overview).",
   "assistantScope.settings.aria": "Data scopes the assistant may read",
   "assistantScope.settings.off": "Off",
   "assistantScope.settings.on": "On",
   "assistantScope.preset.all": "Everything",
-  "assistantScope.preset.all.hint": "All 9 scopes on, exactly as before this update (default)",
+  "assistantScope.preset.all.hint":
+    "The 9 pre-existing scopes are on (default); job mail must be enabled separately under per-scope ranges",
   "assistantScope.preset.job_loop": "Job loop",
   "assistantScope.preset.job_loop.hint":
     "Jobs, applications, outreach, resumes, external resumes, profile and claims",
@@ -63,6 +64,9 @@ const assistantScope = {
   "assistantScope.scope.interview.label": "Interview records",
   "assistantScope.scope.interview.loss":
     "Off: cannot see interview reports, drill sessions, real interview notes, question banks or reviews, and cannot save a new note.",
+  "assistantScope.scope.mail.label": "Job mail",
+  "assistantScope.scope.mail.loss":
+    "Off: no searching or reading job mail, no reply summaries, no interview/assessment time extraction. Reading never changes read state.",
 };
 
 export default assistantScope;

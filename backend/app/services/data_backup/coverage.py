@@ -55,6 +55,9 @@ RUNTIME_ONLY = frozenset(
         # 恢复后报告卡会标注「录像未包含在备份中」，用户不会以为是丢了。
         # 断言见 ``tests/test_interview_camera.py::test_recordings_dir_is_explicitly_excluded``。
         "interview-recordings",
+        # 求职邮件中心的远端附件缓存：邮件服务器可重新下载的派生产物，按需缓存、
+        # 不重复打进备份（用户已确认）。设备文件与内部/外部简历附件走各自既有资产类别。
+        "mail_attachments",
         ".trash",
     }
 )

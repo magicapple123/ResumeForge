@@ -122,6 +122,26 @@
       "reason": "not_yet_migrated",
       "note": "#3 外部简历读正文（只读）：工具按 external id 返回当前版本正文（按 MAX_MATERIAL_TEXT_CHARS 截断并标注原字数）+ 版本数/岗位/备注，并对不存在与无文字层给出结构化 code/reason 与深链，和路由 GET /api/external-resumes/{id} 的 DTO 不同形且额外受数据范围开关约束；需先统一契约再迁移，本轮按静态声明登记。",
       "review_after": "2027-06-30"
+    },
+    "search_mail": {
+      "reason": "not_yet_migrated",
+      "note": "求职邮件中心只读工具：返回本地邮件索引的助手视图（id/会话/主题/发件人/分类），受独立的 mail 数据范围开关约束，并与 GET /api/mail/messages 的分页 DTO 不同形；本轮静态声明，T28 下一批统一契约后再迁移。",
+      "review_after": "2027-06-30"
+    },
+    "get_mail_message": {
+      "reason": "not_yet_migrated",
+      "note": "求职邮件中心只读工具：按 id 读正文与元数据（附件只给文件名/大小，不读内容），越权只回结构化 out_of_scope，与 GET /api/mail/messages/{id} 的 DTO 不同形且受 mail 数据范围约束；本轮静态声明。",
+      "review_after": "2027-06-30"
+    },
+    "list_mail_threads": {
+      "reason": "not_yet_migrated",
+      "note": "求职邮件中心只读工具：按范围列出会话（needs_reply 过滤），与 GET /api/mail/threads/{id} 的单会话详情语义不同，受 mail 数据范围约束；本轮静态声明。",
+      "review_after": "2027-06-30"
+    },
+    "summarize_mail_actions": {
+      "reason": "assistant_only_aggregate",
+      "note": "助手专属聚合读：把待回复邮件、面试/测评时间节点与岗位联动建议合成一条摘要，没有单一等价 HTTP 端点（界面用邮件列表 + 求职上下文表达）；受 mail 数据范围约束，本轮静态声明。",
+      "review_after": "2027-06-30"
     }
   }
 }

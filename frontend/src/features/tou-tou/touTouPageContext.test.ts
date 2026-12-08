@@ -30,9 +30,9 @@ function routePathsFromAppRoutes(): string[] {
 describe("20 条路由都有本页动作", () => {
   const paths = routePathsFromAppRoutes();
 
-  it("路由表里确实有 20 条业务路由（交接书的 18 条 + 之后新增的外部简历 /resumes/external 与 T07 公司调研 /research）", () => {
+  it("路由表里确实有 21 条业务路由（交接书的 18 条 + 外部简历 /resumes/external + T07 公司调研 /research + 求职邮件 /mail）", () => {
     // 数字只认 `appRoutes.tsx`：这里多一条、少一条都要连着改，别让它变成"顺手改大的阈值"。
-    expect(paths.length).toBe(20);
+    expect(paths.length).toBe(21);
   });
 
   it("每条路由都登记了动作（3–5 个，面板只展示前 5 个）", () => {

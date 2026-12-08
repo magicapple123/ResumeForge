@@ -135,6 +135,9 @@ from .job_preference import (
 from .job_seen import JobSeen
 from .knowledge_entry import KnowledgeEntry
 from .llm_usage import LLMUsageRecord
+from .mail_account import MailAccount, MailCredential, MailFolder
+from .mail_content import MailAttachment, MailMessage, MailThread
+from .mail_sync import MailDraft, MailSyncRun
 from .material import MATERIAL_CATEGORIES, CandidateJob, Material
 from .mcp_server import (
     MCP_NAME_MAX_LENGTH,
@@ -453,4 +456,13 @@ __all__ = [
     "ResumeExportPreset",
     "ResumeExportArtifact",
     "EXPORT_ARTIFACT_KINDS",
+    # 求职邮件中心（迁移 0040）：账户/凭据/文件夹、会话/邮件/附件、同步批次/草稿。
+    "MailAccount",
+    "MailCredential",
+    "MailFolder",
+    "MailThread",
+    "MailMessage",
+    "MailAttachment",
+    "MailSyncRun",
+    "MailDraft",
 ]

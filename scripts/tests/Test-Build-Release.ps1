@@ -246,7 +246,10 @@ try {
         # the launcher serves the built frontend from the backend, so the release
         # carries the build output even though git does not track it). This is
         # what a hand-made zip got wrong.
-        $trackedFiles = @(& git -C $ProjectRoot ls-tree -r --name-only HEAD)
+        # `core.quotepath=false`：仓库里有中文文件名的文件（例如根目录的实施材料）。
+        # 默认的 quotepath 会把它们输出成 `"\347\256..."` 这样的八进制转义串，
+        # 而 zip 里的名字是原始 UTF-8 —— 两者永远对不上，测试会在 CI 上假红。
+        $trackedFiles = @(& git -C $ProjectRoot -c core.quotepath=false ls-tree -r --name-only HEAD)
         Assert-ReleaseTest -Condition ($trackedFiles.Count -gt 0) -Message "git ls-tree returned nothing."
         $distPaths = @($relativePaths | Where-Object { $_.StartsWith("frontend/dist/") })
         Assert-ReleaseTest `

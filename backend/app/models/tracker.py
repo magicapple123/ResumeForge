@@ -18,7 +18,7 @@
 """
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.vocabulary.tracker import (
@@ -290,6 +290,10 @@ class ApplicationTrack(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     # 状态来源摘录（来自哪封通知/哪句话）。只存简短片段，不存整封邮件。
     evidence: Mapped[str] = mapped_column(Text, default="")
+    # 由哪封邮件确认写入（求职邮件中心，迁移 0040）。刻意不加外键：邮件被外部删除后
+    # 本记录必须保留，界面上标注「原邮件已删除」；加 SET NULL 会连"来源是哪封"都丢掉。
+    # 读侧按 id 查 mail_message，查不到或已墓碑即显示已删除。
+    source_mail_message_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
     # 关联的岗位与简历：删掉之后记录仍要可读，所以 SET NULL + 保留快照字段。
     job_id: Mapped[int | None] = mapped_column(

@@ -75,6 +75,11 @@ undefined/
 # 挑定稿压好尺寸放进 `docs/images/` 再单独入库。
 generated-images/
 
+# 邮件中心实施期的实机验证产物（2026-12）：E2E 截图、服务日志与 pytest 全量日志，
+# 合计约 21 MB，全部可由 `pytest` 与 `pnpm exec playwright test -c playwright.mail.config.ts`
+# 重新生成。二进制与整份日志不进仓库；要长期留档请贴 Release 资产或压成单份报告。
+邮件中心验证证据/
+
 # 需求/设计/评审等协作过程文档，不属于产品代码；如需纳入版本管理可自行移除本行。
 deliverables/
 

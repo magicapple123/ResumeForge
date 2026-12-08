@@ -121,6 +121,11 @@ _READ_ONLY_TOOLS = (
     # #3 外部简历只读（枚举 + 读当前版本正文；外部简历对助手永远只读）
     "list_external_resumes",
     "get_external_resume",
+    # 求职邮件中心：四个只读工具（搜索 / 读信 / 会话列表 / 汇总），默认范围关闭。
+    "search_mail",
+    "get_mail_message",
+    "list_mail_threads",
+    "summarize_mail_actions",
 )
 
 # 可撤销写入：新建或局部修改记录，事后能删除、改回或从撤销点恢复。
@@ -187,7 +192,7 @@ EXPECTED_PERMISSIONS: dict[str, ToolPermission] = {
     **{name: EXTERNAL_SIDE_EFFECT for name in _EXTERNAL_SIDE_EFFECT_TOOLS},
 }
 
-EXPECTED_TOOL_COUNT = 94
+EXPECTED_TOOL_COUNT = 98
 
 
 def _tool_constructions() -> list[tuple[Path, ast.Call]]:
@@ -285,12 +290,12 @@ def test_every_tool_declares_one_of_the_four_levels():
 
 
 def test_permission_distribution_is_the_expected_one():
-    """分布快照：58 只读 / 34 可撤销 / 1 不可逆 / 1 外部副作用（T17 + T29 + T31 + T12 + #15F + #16/#18A/#29A + I-23 + #3）。"""
+    """分布快照：62 只读 / 34 可撤销 / 1 不可逆 / 1 外部副作用（T17 + T29 + T31 + T12 + #15F + #16/#18A/#29A + I-23 + #3 + 邮件中心）。"""
     counts = {
         level: sum(1 for tool in _TOOLS if tool.permission is level) for level in PERMISSION_LEVELS
     }
     assert counts == {
-        READ_ONLY: 58,
+        READ_ONLY: 62,
         REVERSIBLE_WRITE: 34,
         IRREVERSIBLE_WRITE: 1,
         EXTERNAL_SIDE_EFFECT: 1,

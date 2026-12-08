@@ -10,7 +10,7 @@
 import { UpOutlined } from "@ant-design/icons";
 import { Alert, Button, Checkbox } from "antd";
 import { useMemo } from "react";
-import type { MouseEvent, RefObject } from "react";
+import type { MouseEvent, ReactNode, RefObject } from "react";
 import type {
   AssistantConversationDetail,
   AssistantMessage,
@@ -121,6 +121,8 @@ interface Props {
   onMessagesScroll?: () => void;
   /** 点击气泡里的岗位/简历引用片（F36）；缺省不可点。 */
   onOpenReference?: (kind: AssistantReferenceKind, id: number) => void;
+  /** 邮件深链的提示/权限引导卡：渲染在对话流顶部，不阻塞消息。 */
+  mailNotice?: ReactNode;
 }
 
 export default function AssistantMessageList({
@@ -162,6 +164,7 @@ export default function AssistantMessageList({
   messagesScrollRef,
   onMessagesScroll,
   onOpenReference,
+  mailNotice,
 }: Props) {
   useLocale();
   const rawHistoryMessages = detail?.messages ?? [];
@@ -251,6 +254,7 @@ export default function AssistantMessageList({
       ref={messagesScrollRef}
       onScroll={onMessagesScroll}
     >
+      {mailNotice}
       {/* T24：旧会话的技能关联已不生效；给一次可关闭的说明（按会话记 localStorage）。 */}
       {detail && (detail.legacy_skills?.length ?? 0) > 0 ? (
         <LegacySkillsNotice

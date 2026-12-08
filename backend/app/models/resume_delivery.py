@@ -26,7 +26,13 @@ from .profile import utcnow
 DELIVERY_SOURCE_APPLY = "apply"  # 投递台成功回写（task_apply → record_applied）
 DELIVERY_SOURCE_TRACK = "track"  # 手工/表单把进度记录显式关联到一份简历
 DELIVERY_SOURCE_EXPORT = "export"  # 导出时显式要求落交付快照（?record_delivery=true）
-DELIVERY_SOURCES = (DELIVERY_SOURCE_APPLY, DELIVERY_SOURCE_TRACK, DELIVERY_SOURCE_EXPORT)
+DELIVERY_SOURCE_MAIL = "mail"  # 求职邮件中心发送成功（邮件附件里带了简历）
+DELIVERY_SOURCES = (
+    DELIVERY_SOURCE_APPLY,
+    DELIVERY_SOURCE_TRACK,
+    DELIVERY_SOURCE_EXPORT,
+    DELIVERY_SOURCE_MAIL,
+)
 
 
 class ResumeDeliveryRecord(Base):
@@ -90,6 +96,13 @@ class ResumeDeliveryRecord(Base):
     # 直接炸迁移，也不挡并发竞态（见 ADR-0002）。
     idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
 
+    # 邮件通道的来源邮件（迁移 0040）。刻意不加外键：邮件被外部删除后投递记录必须
+    # 保留，界面标注「原邮件已删除」；来源会话 id 冗余成普通列，读侧按 id 查墓碑。
+    source_mail_message_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    source_mail_thread_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 邮件发送成功时记录实际使用的发件账户，回答"哪封邮件投的"。
+    mail_account_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
@@ -97,6 +110,7 @@ __all__ = [
     "DELIVERY_SOURCES",
     "DELIVERY_SOURCE_APPLY",
     "DELIVERY_SOURCE_EXPORT",
+    "DELIVERY_SOURCE_MAIL",
     "DELIVERY_SOURCE_TRACK",
     "ResumeDeliveryRecord",
 ]
