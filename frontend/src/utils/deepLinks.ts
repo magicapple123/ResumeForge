@@ -237,6 +237,13 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
     source: "pages/AssistantPage.tsx",
     note: "Submit the prefilled question once after the mail context is ready; never silently repeat.",
   },
+  {
+    route: "/assistant",
+    param: "send",
+    kind: "auto-run",
+    source: "pages/AssistantPage.tsx",
+    note: "Generic one-shot send: the selection toolbar's ask-assistant auto-send. Strip the flag before sending.",
+  },
 
   // ── 投递台 /apply ──────────────────────────────────────────────────────
   {
