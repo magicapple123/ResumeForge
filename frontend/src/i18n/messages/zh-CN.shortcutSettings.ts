@@ -8,7 +8,7 @@
 const shortcutSettings = {
   "shortcutSettings.card.title": "快捷键",
   "shortcutSettings.card.intro":
-    "点「修改」后直接按下想要的组合，按 Esc 取消。组合键必须带 Ctrl / ⌘ 或 Alt；浏览器保留的组合（如 Ctrl+W）以及已被其它动作占用的组合会被拒绝。改动保存在本机，立即生效。",
+    "点「修改」后直接按下想要的组合，按 Esc 取消。组合键必须带 Ctrl / ⌘ 或 Alt；浏览器保留的组合（如 Ctrl+W）以及已被其它动作占用的组合会被拒绝。部分快捷键按上下文复用同一个组合键，键位旁会注明生效条件。改动保存在本机，立即生效。",
 
   "shortcutSettings.action.undo": "撤回",
   "shortcutSettings.action.redo": "恢复",
@@ -27,11 +27,18 @@ const shortcutSettings = {
   "shortcutSettings.action.focusAssistant": "打开助手并聚焦输入",
   "shortcutSettings.action.commandPalette": "打开命令面板（制作台）",
   "shortcutSettings.action.showHints": "显示提示（展开本页说明）",
+  "shortcutSettings.action.openMail": "打开求职邮件",
+  "shortcutSettings.action.openJobs": "打开岗位广场",
+  "shortcutSettings.action.openTracker": "打开投递进度",
+  "shortcutSettings.action.toggleSider": "折叠/展开侧栏",
 
   "shortcutSettings.scope.form": "表单",
   "shortcutSettings.scope.page": "页面",
   "shortcutSettings.scope.global": "全局",
   "shortcutSettings.scope.jobs": "岗位广场",
+
+  "shortcutSettings.condition.selection": "选中文字时",
+  "shortcutSettings.condition.noSelection": "未选中文字且不在助手页",
 
   "shortcutSettings.reject.empty": "没听清，请再按一次组合键",
   "shortcutSettings.reject.modifierOnly": "还需要一个非修饰键（例如 Z、K）",

@@ -170,20 +170,21 @@ export default function ShortcutSettingsCard() {
       width: 200,
       render: (_, action) => {
         const hintKey = ACTION_HINT_KEYS[action.id];
-        // I-28：长说明从 Tooltip 换成 HintDetail（默认点开看，Alt+H 原地展开）。
-        // `variant="block"` 是给这一列用的：动作列约 200px，inline 会把 45 字挤成竖条。
-        // 文案一字不改，只换载体；`actionHelp` 仍是无障碍名。
-        if (hintKey) {
-          return (
+        // 条目 14：动作名是这一行的**主内容**，必须用正文色 / 正文字号。
+        // 以前把动作名塞进 `HintDetail` 的 `summary`，继承了它"补充说明"专用的
+        // 12px 浅灰，整列看起来像 disabled，甚至比「作用域」列（type="secondary"）
+        // 还浅——主次倒挂。长说明仍然只挂在 `ⓘ` 上，`HintDetail` 本身不动。
+        const label = <Typography.Text>{t(action.labelKey)}</Typography.Text>;
+        if (!hintKey) return label;
+        return (
+          <Space size={6} align="center" wrap>
+            {label}
             <HintDetail
-              variant="block"
               detail={t(hintKey)}
               label={t("shortcutSettings.actionHelp", { label: t(action.labelKey) })}
-              summary={t(action.labelKey)}
             />
-          );
-        }
-        return <Typography.Text>{t(action.labelKey)}</Typography.Text>;
+          </Space>
+        );
       },
     },
     {
@@ -199,6 +200,17 @@ export default function ShortcutSettingsCard() {
       key: "keys",
       width: 260,
       render: (_, action) => {
+        // 条目 15：同一个组合键按上下文复用（`mod+k` 的「搜索 / 投投面板」）时，
+        // 光看键位会以为重复绑定。条件文案登记在注册表 `conditionKey`，这里只负责显示。
+        const condition = action.conditionKey ? (
+          <Typography.Text
+            type="secondary"
+            className="shortcut-settings-condition"
+            style={{ fontSize: 11, lineHeight: 1.4 }}
+          >
+            {t(action.conditionKey)}
+          </Typography.Text>
+        ) : null;
         if (recordingId === action.id) {
           return (
             <Space orientation="vertical" size={2}>
@@ -208,21 +220,26 @@ export default function ShortcutSettingsCard() {
                   {error}
                 </Typography.Text>
               ) : null}
+              {condition}
             </Space>
           );
         }
         const keys = shortcutKeysOf(settings, action.id);
-        if (keys.length === 0) {
-          // 「未绑定」必须显式显示：留空会让用户以为设置丢了。
-          return <Tag className="shortcut-settings-key">{t("shortcutSettings.unbound")}</Tag>;
-        }
         return (
-          <Space size={4} wrap>
-            {keys.map((binding) => (
-              <Tag key={binding} className="shortcut-settings-key">
-                {formatShortcut(binding, { mac })}
-              </Tag>
-            ))}
+          <Space orientation="vertical" size={2}>
+            {keys.length === 0 ? (
+              // 「未绑定」必须显式显示：留空会让用户以为设置丢了。
+              <Tag className="shortcut-settings-key">{t("shortcutSettings.unbound")}</Tag>
+            ) : (
+              <Space size={4} wrap>
+                {keys.map((binding) => (
+                  <Tag key={binding} className="shortcut-settings-key">
+                    {formatShortcut(binding, { mac })}
+                  </Tag>
+                ))}
+              </Space>
+            )}
+            {condition}
           </Space>
         );
       },

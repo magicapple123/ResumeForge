@@ -144,6 +144,9 @@ export default function AppShell() {
   const siderCollapsed = shell.collapsed || sider.collapsed;
   // 窄档展开也放不下文字（宽度由 CSS 断点给成 64），所以那里不给切换按钮。
   const canToggleSider = !shell.collapsed;
+  // 条目 16：mod+b 折叠侧栏。必须注册在这里——`useSiderCollapse` 是组件局部 state，
+  // 在 `GlobalShortcuts` 里再调一次只会拿到第二份 state（只改 localStorage，侧栏不动）。
+  useShortcut("toggleSider", () => sider.toggle(), canToggleSider);
   const visiblePrimaryItems = useMemo(
     () => filterNavigationItems(PRIMARY_NAVIGATION_ITEMS, hiddenKeys, location.pathname),
     [hiddenKeys, location.pathname],

@@ -197,6 +197,18 @@ describe("findConflict", () => {
     expect(findConflict(bindings, "mod+shift+u")).toBeNull();
     expect(findConflict(bindings, "mod+shift+p")).toBe("commandPalette");
   });
+
+  it("条件复用的同组动作（mod+k）互不判冲突", () => {
+    // 搜索与投投动作面板共用 mod+k，靠 `when` 互斥；两个方向都要放行。
+    expect(findConflict(bindings, "mod+k", "search")).toBeNull();
+    expect(findConflict(bindings, "mod+k", "selectionPanel")).toBeNull();
+  });
+
+  it("同组放行只覆盖同组：别的动作占着同一组合照旧报冲突", () => {
+    // 反证：把 mod+k 挪给 undo 后，改搜索键必须仍然被拦下来。
+    const withUndoOnK = { ...defaultShortcutBindings(), undo: ["mod+k"] };
+    expect(findConflict(withUndoOnK, "mod+k", "search")).toBe("undo");
+  });
 });
 
 describe("formatShortcut", () => {

@@ -9,7 +9,7 @@
 const shortcutSettings = {
   "shortcutSettings.card.title": "Shortcuts",
   "shortcutSettings.card.intro":
-    "Choose Change, then press the combination you want; press Esc to cancel. A shortcut must include Ctrl / ⌘ or Alt. Combinations reserved by the browser (such as Ctrl+W) and ones already used by another action are rejected. Changes are stored on this device and take effect immediately.",
+    "Choose Change, then press the combination you want; press Esc to cancel. A shortcut must include Ctrl / ⌘ or Alt. Combinations reserved by the browser (such as Ctrl+W) and ones already used by another action are rejected. Some shortcuts reuse the same combination depending on context; the condition is noted next to the keys. Changes are stored on this device and take effect immediately.",
 
   "shortcutSettings.action.undo": "Undo",
   "shortcutSettings.action.redo": "Redo",
@@ -28,11 +28,18 @@ const shortcutSettings = {
   "shortcutSettings.action.nextPage": "Next page (lists)",
   "shortcutSettings.action.focusAssistant": "Open the assistant and focus the input",
   "shortcutSettings.action.commandPalette": "Open the command palette (studio)",
+  "shortcutSettings.action.openMail": "Open the job mail inbox",
+  "shortcutSettings.action.openJobs": "Open the job board",
+  "shortcutSettings.action.openTracker": "Open application progress",
+  "shortcutSettings.action.toggleSider": "Collapse or expand the sidebar",
 
   "shortcutSettings.scope.form": "Form",
   "shortcutSettings.scope.page": "Page",
   "shortcutSettings.scope.global": "Global",
   "shortcutSettings.scope.jobs": "Job board",
+
+  "shortcutSettings.condition.selection": "While text is selected",
+  "shortcutSettings.condition.noSelection": "Nothing selected and not on the assistant page",
 
   "shortcutSettings.reject.empty": "Did not catch that, press the shortcut again",
   "shortcutSettings.reject.modifierOnly": "Also needs a non-modifier key (for example Z or K)",

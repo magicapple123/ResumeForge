@@ -3,6 +3,8 @@ import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import ShortcutSettingsCard from "./ShortcutSettingsCard";
+import { t } from "../../i18n";
+import { findShortcutAction, type ShortcutAction } from "../shortcuts/registry";
 import { SHORTCUT_STORAGE_KEY } from "../shortcuts/storage";
 import { setShortcutRecording } from "../shortcuts/useShortcutKeymap";
 
@@ -30,6 +32,27 @@ function rowOf(label: string): HTMLElement {
 
 function startRecording(label: string) {
   fireEvent.click(within(rowOf(label)).getByRole("button", { name: /修\s*改/ }));
+}
+
+/**
+ * 某一行的键位文本（所有键位 Tag 拼起来）。
+ *
+ * 断言文案一律走 `t(action.labelKey)`：中文 ByText 断言在 `cjkRatchet` 里是有预算的
+ * （只许下降），新用例不该再往那张表里加中文字面量。
+ */
+function rowKeys(action: ShortcutAction | undefined): string | null {
+  if (!action) return null;
+  const row = rowOf(t(action.labelKey));
+  return [...row.querySelectorAll(".shortcut-settings-key")]
+    .map((node) => node.textContent)
+    .join("|");
+}
+
+/** 某一行的条件说明（没有条件复用时为 null）。 */
+function rowCondition(action: ShortcutAction | undefined): string | null {
+  if (!action) return null;
+  const row = rowOf(t(action.labelKey));
+  return row.querySelector(".shortcut-settings-condition")?.textContent ?? null;
 }
 
 beforeEach(() => {
@@ -77,6 +100,50 @@ describe("ShortcutSettingsCard", () => {
     expect(screen.getByLabelText("打开设置 说明")).toBeInTheDocument();
     expect(screen.getByLabelText("打开导出（简历预览中） 说明")).toBeInTheDocument();
     expect(screen.getByLabelText("上一页（列表） 说明")).toBeInTheDocument();
+  });
+
+  it("动作名是正文元素，说明只挂在独立的 ⓘ 上（条目 14）", () => {
+    renderCard();
+    const action = findShortcutAction("openSettings");
+    const labelText = t(action?.labelKey ?? "shortcutSettings.action.openSettings");
+    const label = screen.getByText(labelText);
+    // 动作名不能再是 HintDetail 的 `summary`（那套排版是 12px 浅灰，整列像 disabled）。
+    expect(label.className).toContain("ant-typography");
+    expect(label.closest("button")).toBeNull();
+    // ⓘ 仍是 HintDetail 的独立按钮，与动作名是并列节点、互不包含。
+    const trigger = screen.getByLabelText(t("shortcutSettings.actionHelp", { label: labelText }));
+    expect(trigger.tagName).toBe("BUTTON");
+    expect(trigger).not.toContainElement(label);
+    expect(label).not.toContainElement(trigger);
+  });
+
+  it("共用 Ctrl+K 的两条动作各带条件说明（条目 15）", () => {
+    renderCard();
+    const search = findShortcutAction("search");
+    const panel = findShortcutAction("selectionPanel");
+    expect(rowKeys(search)).toContain("Ctrl+K");
+    expect(rowCondition(search)).toBe(t("shortcutSettings.condition.noSelection"));
+    expect(rowKeys(panel)).toContain("Ctrl+K");
+    expect(rowCondition(panel)).toBe(t("shortcutSettings.condition.selection"));
+    // 两条的条件文案必须不同，否则用户分不清"什么时候是谁"。
+    expect(rowCondition(search)).not.toBe(rowCondition(panel));
+  });
+
+  it("没有条件复用的动作不显示条件说明", () => {
+    renderCard();
+    expect(rowCondition(findShortcutAction("undo"))).toBeNull();
+    expect(rowCondition(findShortcutAction("openSettings"))).toBeNull();
+  });
+
+  it("新增的四个导航动作出现在表里（条目 16）", () => {
+    renderCard();
+    for (const id of ["openMail", "openJobs", "openTracker", "toggleSider"]) {
+      const action = findShortcutAction(id);
+      expect(rowOf(t(action?.labelKey ?? "shortcutSettings.action.openMail"))).toBeTruthy();
+      expect(rowKeys(action)).not.toBeNull();
+    }
+    expect(rowKeys(findShortcutAction("openMail"))).toContain("Ctrl+Alt+M");
+    expect(rowKeys(findShortcutAction("toggleSider"))).toContain("Ctrl+B");
   });
 
   it("录制新组合后写入 localStorage 并刷新显示", async () => {

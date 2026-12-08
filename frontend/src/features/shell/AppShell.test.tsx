@@ -17,6 +17,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppShell from "./AppShell";
+import { useShortcutKeymap } from "../shortcuts/useShortcutKeymap";
 import { t } from "../../i18n";
 import { writeResumeCenterDefaultView } from "../../utils/resumeCenterDefaultView";
 import { getViewRefreshVersion, resetViewRefreshForTests } from "./viewRefresh";
@@ -168,6 +169,26 @@ function brandMark(): HTMLElement {
 
 function currentPath(): string {
   return screen.getByTestId("path").textContent ?? "";
+}
+
+/**
+ * 真实 keymap（条目 16）：`mod+b` 的落点在 `AppShell`，所以要在同一棵 React 树里装监听。
+ * `ShortcutProvider` 在本文件被桩成 null（预热测试不需要它），这里补一个最小的监听挂载点。
+ */
+function KeymapProbe() {
+  useShortcutKeymap();
+  return null;
+}
+
+function renderShellWithKeymap() {
+  return render(
+    <AntdApp>
+      <MemoryRouter initialEntries={["/"]}>
+        <AppShell />
+        <KeymapProbe />
+      </MemoryRouter>
+    </AntdApp>,
+  );
 }
 
 /** 首屏 800ms + 每批 200ms（18 个 chunk / 3 个一批）。 */
@@ -339,6 +360,28 @@ describe("AppShell · 品牌图标手势（P5-1 / P5-2 / P5-3）", () => {
     // 谁把 Tooltip 加回来，它会立刻变红。全局延迟 0.6s，等满 600ms 仍为空才算数。
     expect(document.querySelector(".ant-tooltip")).toBeNull();
     expect(brandMark().getAttribute("aria-label")).toBe(t("navigation.shell.scrollTop"));
+  });
+});
+
+describe("AppShell · 侧栏折叠快捷键（条目 16）", () => {
+  it("按 mod+b 折叠再展开：DOM 类名与持久化同步翻转", () => {
+    renderShellWithKeymap();
+    const shellClass = () => {
+      const node = document.querySelector<HTMLElement>(".app-shell");
+      if (!node) throw new Error("app shell not rendered");
+      return node.className;
+    };
+
+    // 断言的是 DOM，不只是 localStorage：`useSiderCollapse` 是组件局部 state，
+    // 若把这条快捷键挪到 `GlobalShortcuts`，第二份 state 只会写存储、这里的类名不动。
+    expect(shellClass()).not.toContain("is-sider-collapsed");
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(shellClass()).toContain("is-sider-collapsed");
+    expect(window.localStorage.getItem("rf_sider_collapsed")).toBe("1");
+
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(shellClass()).not.toContain("is-sider-collapsed");
+    expect(window.localStorage.getItem("rf_sider_collapsed")).toBe("0");
   });
 });
 

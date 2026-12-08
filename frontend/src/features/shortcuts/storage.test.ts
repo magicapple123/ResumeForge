@@ -86,8 +86,12 @@ describe("默认值与坏数据", () => {
         "newJob",
         "newResume",
         "nextPage",
+        // 条目 16：全局导航 + 侧栏折叠。
+        "openJobs",
+        "openMail",
         "openSettings",
         "openSkills",
+        "openTracker",
         "prevPage",
         "redo",
         "save",
@@ -96,6 +100,7 @@ describe("默认值与坏数据", () => {
         // I-18：提示模式开关（默认 Alt+H）。
         "showHints",
         "switchDataset",
+        "toggleSider",
         "toggleTheme",
         "undo",
       ].sort(),

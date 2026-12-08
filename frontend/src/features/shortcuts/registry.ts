@@ -50,7 +50,11 @@ export type ShortcutActionId =
   | "commandPalette"
   | "refreshView"
   | "goHome"
-  | "showHints";
+  | "showHints"
+  | "openMail"
+  | "openJobs"
+  | "openTracker"
+  | "toggleSider";
 
 export interface ShortcutAction {
   id: ShortcutActionId;
@@ -61,6 +65,20 @@ export interface ShortcutAction {
   scope: ShortcutScope;
   /** Only eligible while its runtime context is present. */
   when?: () => boolean;
+  /**
+   * 复用同一个组合键时的**上下文说明**（显示在设置页键位旁）。
+   *
+   * 没有 `sharedKeyGroup` 的动作不要填：单独一条键位不需要解释"什么时候生效"，
+   * 多一行字只会把表格撑高。
+   */
+  conditionKey?: MessageKey;
+  /**
+   * 互斥复用组（例如 `"mod+k"`）：同组的动作共用组合键、按 `when` 二选一，
+   * 彼此**不判冲突**（见 `matchShortcut.findConflict`）。
+   *
+   * 这只是把"哪几条动作互斥"登记成数据，业务事实仍由各自的 `when` 保证。
+   */
+  sharedKeyGroup?: string;
 }
 
 /** 作用域显示名（协议值是 `ShortcutScope`，这里的值只是语言包 key）。 */
@@ -87,6 +105,10 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     scope: "global",
     // 助手页让位（见 `isAssistantRoute` 的说明）：那里 ⌘K 归输入框。
     when: () => !hasSelectedText() && !isAssistantRoute(),
+    // 与 `selectionPanel` 共用 `mod+k`：两条的 `when` 互斥（有选中 / 没选中），
+    // 所以这一对**不是**重复绑定，`sharedKeyGroup` 让冲突检测放行同组动作。
+    sharedKeyGroup: "mod+k",
+    conditionKey: "shortcutSettings.condition.noSelection",
   },
   {
     id: "selectionPanel",
@@ -94,6 +116,8 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     defaultKeys: ["mod+k"],
     scope: "global",
     when: () => hasSelectedText(),
+    sharedKeyGroup: "mod+k",
+    conditionKey: "shortcutSettings.condition.selection",
   },
   {
     id: "assistant",
@@ -195,6 +219,36 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     id: "showHints",
     labelKey: "shortcutSettings.action.showHints",
     defaultKeys: ["alt+h"],
+    scope: "global",
+  },
+  // 条目 16：全局导航 + 侧栏折叠。前三个的落点在 `features/shell/GlobalShortcuts.tsx`；
+  // `toggleSider` 必须注册在 `AppShell`（`useSiderCollapse` 是组件局部 state，换个组件
+  // 注册只会拿到第二份 state，按下去侧栏不会动）。
+  //
+  // 追加在表尾是刻意的：这张表的顺序就是 `findBindingActionId` 的匹配顺序，
+  // 插进中间会改变已有组合键的命中优先级（`mod+b` 等与既有动作无重叠，追加最安全）。
+  {
+    id: "openMail",
+    labelKey: "shortcutSettings.action.openMail",
+    defaultKeys: ["mod+alt+m"],
+    scope: "global",
+  },
+  {
+    id: "openJobs",
+    labelKey: "shortcutSettings.action.openJobs",
+    defaultKeys: ["mod+alt+j"],
+    scope: "global",
+  },
+  {
+    id: "openTracker",
+    labelKey: "shortcutSettings.action.openTracker",
+    defaultKeys: ["mod+alt+g"],
+    scope: "global",
+  },
+  {
+    id: "toggleSider",
+    labelKey: "shortcutSettings.action.toggleSider",
+    defaultKeys: ["mod+b"],
     scope: "global",
   },
 ];

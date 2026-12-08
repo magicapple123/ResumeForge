@@ -13,7 +13,12 @@
  * - 修饰键顺序固定为 `mod` → `ctrl` → `meta` → `alt` → `shift` → 主键，保证
  *   "同一个物理组合只有一种写法"。
  */
-import { SHORTCUT_ACTIONS, isShortcutActionId, type ShortcutActionId } from "./registry";
+import {
+  SHORTCUT_ACTIONS,
+  findShortcutAction,
+  isShortcutActionId,
+  type ShortcutActionId,
+} from "./registry";
 
 export interface ShortcutOptions {
   /** 强制按 macOS 规则解析（测试用；默认读平台）。 */
@@ -253,14 +258,14 @@ export function findConflict(
 ): ShortcutActionId | null {
   const target = normalizeBinding(next);
   if (!target) return null;
+  // 条件复用：同组动作共用组合键是**有意**的（`mod+k` 的「搜索 / 投投面板」按上下文
+  // 互斥）。关系登记在 registry 的 `sharedKeyGroup` 里，同组放行、跨组照旧拦截——
+  // 以后再加一对条件复用只需在注册表填字段，不用回来改这个函数。
+  // 业务事实（两条 `when` 互斥）仍由注册表保证，这里只负责"不把它们报成冲突"。
+  const targetGroup = exceptId ? findShortcutAction(exceptId)?.sharedKeyGroup : undefined;
   for (const action of SHORTCUT_ACTIONS) {
     if (action.id === exceptId) continue;
-    // These contexts are mutually exclusive and intentionally share the default key.
-    if (
-      (action.id === "selectionPanel" && exceptId === "search") ||
-      (action.id === "search" && exceptId === "selectionPanel")
-    )
-      continue;
+    if (targetGroup && action.sharedKeyGroup === targetGroup) continue;
     const list = bindings[action.id];
     if (!Array.isArray(list)) continue;
     if (list.some((binding) => normalizeBinding(binding) === target)) return action.id;
