@@ -157,9 +157,10 @@
   padding: 16px 8px 20px;
 }
 
-/* 行宽收在 600px：760px 的面板里铺满会让长段落读起来很累。 */
+/* 行宽收到 680px：760px 的面板里铺满会让长段落读起来很累；但 92% 会在窄窗里
+   把 680 又压回 655，右缘凭空多出一条空白（条目 3）。改成 100% 上限，窄窗自然收窄。 */
 .tt-assistant-card .assistant-page--floating .assistant-message {
-  max-width: min(92%, 600px);
+  max-width: min(100%, 680px);
 }
 
 /*
