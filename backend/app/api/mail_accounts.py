@@ -161,12 +161,12 @@ def oauth_authorize_url(
     return MailOAuthStartOut(authorize_url=authorize_url, state=state.state, provider=provider)
 
 
-#: OAuth 错误码白名单。回调里的 `error` 来自外部（浏览器跳转），只有白名单里的值
-#: 才允许原样拼进跳转地址，其余一律折成 oauth_failed —— 既避免把任意字符串塞进
-#: 重定向目标，也保证前端拿到的永远是它认识的码。前半段是 RFC 6749 §4.1.2.1 的
-#: 标准错误，后半段是本模块 `MailOAuthError.code` 自己的取值。
-_OAUTH_ERROR_CODES: frozenset[str] = frozenset(
-    {
+#: 跳到前端的失败地址。**值是字面量**，不是拼接出来的：`error` 来自外部跳转，
+#: 允许的码只有下面这张表里的那些，查不到就统一走 oauth_failed。这样无论回调
+#: 传什么，302 的目标都只会是这张表里的常量之一。
+_OAUTH_ERROR_URLS: dict[str, str] = {
+    code: f"/mail?oauth_error={code}"
+    for code in (
         "access_denied",
         "invalid_request",
         "invalid_client",
@@ -184,13 +184,13 @@ _OAUTH_ERROR_CODES: frozenset[str] = frozenset(
         "oauth_not_configured",
         "state",
         "unsupported_provider",
-    }
-)
+    )
+}
+_OAUTH_DEFAULT_ERROR_URL = _OAUTH_ERROR_URLS["oauth_failed"]
 
 
-def _oauth_error_code(value: str, fallback: str = "oauth_failed") -> str:
-    text = (value or "").strip().casefold()
-    return text if text in _OAUTH_ERROR_CODES else fallback
+def _oauth_error_url(value: str) -> str:
+    return _OAUTH_ERROR_URLS.get((value or "").strip().casefold(), _OAUTH_DEFAULT_ERROR_URL)
 
 
 @router.get("/oauth/{provider}/callback")
@@ -205,18 +205,16 @@ def oauth_callback(
     if provider not in {"gmail", "outlook"}:
         raise HTTPException(status_code=400, detail="仅 Gmail 与 Outlook 支持 OAuth 绑定")
     if error:
-        return RedirectResponse(
-            url=f"/mail?oauth_error={_oauth_error_code(error)}", status_code=302
-        )
+        return RedirectResponse(url=_oauth_error_url(error), status_code=302)
     service = _oauth_service()
     try:
         account = service.finish_authorization(db, provider, code=code, state=state)
     except service.MailOAuthError as exc:
         logger.warning("邮件 OAuth 回调失败 provider=%s code=%s", provider, exc.code)
-        return RedirectResponse(
-            url=f"/mail?oauth_error={_oauth_error_code(exc.code)}", status_code=302
-        )
-    return RedirectResponse(url=f"/mail?oauth_success=1&account_id={account.id}", status_code=302)
+        return RedirectResponse(url=_oauth_error_url(exc.code), status_code=302)
+    return RedirectResponse(
+        url=f"/mail?oauth_success=1&account_id={int(account.id)}", status_code=302
+    )
 
 
 @router.get("/providers", response_model=MailProviderCatalogOut)
