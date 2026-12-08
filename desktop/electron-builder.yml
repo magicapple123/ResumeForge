@@ -137,6 +137,9 @@ files:
   - lib/port-listener.js
   - lib/backend-listener-rescue.js
   - lib/backend-startup.js
+  # 端口选择（首选 8756 / 占用时降级随机）与启动日志行——backend-manager.js 顶层
+  # require 它，漏打包 = 安装版启动即 MODULE_NOT_FOUND（条目 21，2026-12-08）。
+  - lib/backend-port.js
   # 后端进程 env 构造（RF_DATA_DIR / RF_DESKTOP_LOG_DIR）与桌面日志目录裁决——
   # backend-manager.js 顶层 require 它，漏打包即崩（行数预算的下沉，同 backend-logs.js）。
   - lib/backend-env.js

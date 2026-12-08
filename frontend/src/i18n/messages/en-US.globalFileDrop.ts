@@ -34,12 +34,14 @@ const globalFileDrop = {
 
   "globalFileDrop.fileInfo.multiple":
     "Drop one file at a time. To select several job CSVs, use Import CSV on the Jobs page",
-  "globalFileDrop.fileInfo.unsupported": "Unsupported file type “{extension}”. You can drop {formats}",
+  "globalFileDrop.fileInfo.unsupported":
+    "Unsupported file type “{extension}”. You can drop {formats}",
   "globalFileDrop.fileInfo.formats":
     "resume formats (.pdf / .docx / images) and dataset backups (.zip / .csv / .json)",
   "globalFileDrop.fileInfo.mixed":
     "This drop mixes dataset backups with resumes. Please drop one kind at a time",
-  "globalFileDrop.fileInfo.tooMany": "You can drop up to {max} files at once. Please split the batch",
+  "globalFileDrop.fileInfo.tooMany":
+    "You can drop up to {max} files at once. Please split the batch",
 
   "globalFileDrop.external.batchDone": "Uploaded {count} external resumes",
   "globalFileDrop.external.batchPartial": "Uploaded {count} external resumes; failed: {names}",
@@ -48,7 +50,7 @@ const globalFileDrop = {
     "{count} of them are images saved as external resumes without text; open them to view the original",
   "globalFileDrop.external.imageTitle": "How should this image be used?",
   "globalFileDrop.external.imageContent":
-    "“{name}” can be saved as an external resume (images have no text layer, so only the original can be previewed). To use it as a resume photo, open a resume and upload it under Layout → Photo in the workbench.",
+    "“{name}” can be saved as an external resume; images have no text layer, so only the original is viewable. For a photo, use Layout → Photo in a resume.",
   "globalFileDrop.external.imageAsResume": "Save as external resume",
   "globalFileDrop.external.imageAsPhoto": "Use as resume photo",
 
