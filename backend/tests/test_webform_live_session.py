@@ -8,6 +8,7 @@ import json
 
 import pytest
 from app.services.webform import live as live_module
+from app.services.webform import live_targets
 from app.services.webform.engine import Control
 from app.services.webform.live import LiveSession
 from app.services.webform.service import suggest_for
@@ -302,3 +303,105 @@ def test_controls_that_really_need_the_note_still_get_the_card(control):
     assert len(panels) == 1
     assert panels[0]["field_label"] == "不会自动填"
     assert panels[0]["note"]
+
+
+# --- [26] 历历球开关：全局记忆 ---------------------------------------------
+
+
+@pytest.fixture
+def orb_store():
+    """用一个字典充当"库里那一行"（``AppSetting`` 的替身），把通道接到 live_targets。
+
+    生产里这两个回调由 ``api/webform/live_routes`` 接到 ``settings_assistant_turn``；
+    单测不碰数据库也能验"切换是否写了全局、新页面是否继承"。
+    """
+    store = {"enabled": True}
+    live_targets.configure(
+        lambda: store["enabled"],
+        saver=lambda enabled: store.__setitem__("enabled", bool(enabled)),
+    )
+    live_targets.reset()
+    try:
+        yield store
+    finally:
+        live_targets.configure(None)
+        live_targets.reset()
+
+
+def test_turning_the_orb_off_on_one_page_turns_new_pages_off(orb_store):
+    """① 关一页 = 关全局：换页面、新标签拿到的缺省值必须是关。"""
+    assert live_targets.set_enabled("page-a", False) is False
+    assert orb_store["enabled"] is False  # 这一步就是"同时写全局"
+    assert live_targets.is_enabled("page-b") is False
+
+
+def test_sync_does_not_resurrect_a_closed_page_as_default_on(orb_store):
+    """② 页面消失后 sync 只清缓存，不许把它"复活"成默认开。"""
+    live_targets.set_enabled("page-a", False)
+    live_targets.sync({"page-b"})  # page-a 已被关掉且不再出现
+    assert live_targets.is_enabled("page-a") is False
+    assert live_targets.snapshot({"page-a"})["page-a"] is False
+
+
+def test_the_switch_survives_a_restart_including_new_sessions(orb_store):
+    """③ 进程重启（内存清空）后仍是关：全局值在库不在字典，新会话也不许写死 True。"""
+    live_targets.set_enabled("page-a", False)
+    live_targets.reset()
+    assert live_targets.is_enabled("page-a") is False
+    assert LiveSession(FakeLiveClient(), {"name": "张三"})._enabled is False
+
+
+def test_session_level_toggle_also_writes_the_global_default(orb_store):
+    """会话那一套账（``LiveSession._enabled``）同样要落全局，只改一套会被另一套盖回去。"""
+    session = LiveSession(FakeLiveClient(), {"name": "张三"})
+    session.set_enabled(False)
+    assert orb_store["enabled"] is False
+    assert live_targets.is_enabled("page-x") is False
+
+
+def test_turning_it_back_on_restores_new_pages(orb_store):
+    """④ 手动打开后，新页面跟着恢复成开。"""
+    live_targets.set_enabled("page-a", False)
+    live_targets.set_enabled("page-b", True)
+    assert orb_store["enabled"] is True
+    assert live_targets.is_enabled("page-c") is True
+
+
+def test_the_real_setting_row_is_the_source_of_truth(db_session):
+    """③ 的实物版：真源是 ``AppSetting`` 那一行，不是任何进程内字典。
+
+    接线形状与 ``api/webform/live_routes`` 一致（每次读/写各开一条一次性会话）。
+    收尾恢复出厂值，别把同一进程里后续用例看到的默认值改掉。
+    """
+    from app.database import SessionLocal
+    from app.services.settings_assistant_turn import (
+        get_webform_live_orb_enabled,
+        save_webform_live_orb_enabled,
+    )
+
+    def load() -> bool:
+        session = SessionLocal()
+        try:
+            return get_webform_live_orb_enabled(session)
+        finally:
+            session.close()
+
+    def save(enabled: bool) -> None:
+        session = SessionLocal()
+        try:
+            save_webform_live_orb_enabled(session, enabled)
+        finally:
+            session.close()
+
+    live_targets.configure(load, saver=save)
+    live_targets.reset()
+    try:
+        live_targets.set_enabled("page-a", False)
+        live_targets.reset()  # 「重启」：内存没了，只剩库里那行
+        assert live_targets.is_enabled("page-b") is False
+        db_session.expire_all()
+        assert get_webform_live_orb_enabled(db_session) is False
+    finally:
+        save_webform_live_orb_enabled(db_session, True)
+        live_targets.configure(None)
+        live_targets.reset()

@@ -21,11 +21,44 @@ from ...schemas.webform import (
 from ...services import diagnostics
 from ...services import webform as webform_service
 from ...services.session_scope import open_session
+from ...services.settings_assistant_turn import (
+    get_webform_live_orb_enabled,
+    save_webform_live_orb_enabled,
+)
 from ...services.settings_service import get_webform_relaxed_mode
 from ...services.ui_locale import get_ui_locale
 from ._shared import _raise
 
 router = APIRouter(prefix="/api/webform", tags=["webform"])
+
+
+# ===== #26：历历球开关的全局真源接线 =====
+#
+# ``live_targets`` 的缺省值（新页面 / 新标签 / 重启后的会话）读这里注入的全局设置，
+# 用户在页面上的切换也经这里落库。回调在**每次读/写时自己开一条一次性会话**：它们会被
+# 后台轮询线程反复调用，不能持有请求那条（请求一返回就关了）。没接线的调用方（单测、
+# 未装配的模块）仍是出厂值「开」，行为与本条之前一致。
+def _load_live_orb_default() -> bool:
+    session = open_session()
+    try:
+        return get_webform_live_orb_enabled(session)
+    finally:
+        session.close()
+
+
+def _save_live_orb_default(enabled: bool) -> None:
+    session = open_session()
+    try:
+        save_webform_live_orb_enabled(session, enabled)
+    finally:
+        session.close()
+
+
+def _wire_live_orb_setting() -> None:
+    webform_service.live_targets.configure(
+        _load_live_orb_default,
+        saver=_save_live_orb_default,
+    )
 
 
 # ===== 点哪个填哪个 =====
@@ -56,6 +89,8 @@ def set_live_enabled(payload: WebFormLiveEnabledIn):
 
 @router.get("/browser/targets")
 def browser_targets(db: Session = Depends(get_db)):
+    # 重启后第一条请求就要看到持久化的开关值：先接线，再读状态。
+    _wire_live_orb_setting()
     try:
         targets = webform_service.browser.list_page_targets(db)
     except webform_service.browser.BrowserError as exc:
@@ -64,12 +99,13 @@ def browser_targets(db: Session = Depends(get_db)):
         # （2026-10-26 实机：停止状态下 GET /browser/targets 返回 500）。
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     states = webform_service.live_targets.snapshot({str(item["id"]) for item in targets})
+    default_enabled = webform_service.live_targets.default_enabled()
     return {
         "items": [
             {
                 **item,
                 "target_id": str(item["id"]),
-                "live_enabled": states.get(str(item["id"]), True),
+                "live_enabled": states.get(str(item["id"]), default_enabled),
             }
             for item in targets
         ]
@@ -81,6 +117,10 @@ def set_browser_target_live(
     target_id: str, payload: dict[str, bool], db: Session = Depends(get_db)
 ):
     del db
+    # 先接线再切：用户重启后**第一件事**就是点球时，前端那轮 targets 轮询可能还没到，
+    # 没接线的话 ``save_default`` 会静默不落库——这次切换就成了"只关了内存、重启又开"，
+    # 正是 #26 要除掉的病根。
+    _wire_live_orb_setting()
     enabled = webform_service.live_targets.set_enabled(
         target_id, bool(payload.get("enabled", True))
     )
@@ -129,6 +169,8 @@ def _start_live_session(
             status_code=409,
             detail="受控浏览器还没启动",
         )
+    # 会话一起就要按持久化的开关值建：用户上次关掉的，重启后不该又自动出现。
+    _wire_live_orb_setting()
     # 开着 AI 但没配模型时 `build_provider` 返回 None，会话内部把开关一并降级为关——
     # **不报错**：没配模型照样能用规则填，那是这个功能本来的样子。
     use_ai = True if want_ai is None else want_ai

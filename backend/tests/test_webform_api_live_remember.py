@@ -157,3 +157,31 @@ def test_live_enabled_toggles_only_the_feature_and_keeps_the_session(client, mon
     assert calls == [False]
     assert response.json()["running"] is True
     assert response.json()["enabled"] is False
+
+
+def test_page_toggle_writes_the_global_default_without_a_prior_targets_poll(client, db_session):
+    """**接线回归守卫（#26 实机）**：重启后用户先点球、前端 targets 轮询还没到的那一瞬，
+    切换也必须落库——否则只是关了内存，重启又变回开。
+
+    起点故意是"从未接线"（``configure(None)``），只保留出厂值，模拟新进程刚起来的样子。
+    """
+    from app.services.settings_assistant_turn import (
+        get_webform_live_orb_enabled,
+        save_webform_live_orb_enabled,
+    )
+    from app.services.webform import live_targets
+
+    live_targets.configure(None)
+    live_targets.reset()
+    save_webform_live_orb_enabled(db_session, True)
+    try:
+        response = client.post("/api/webform/browser/targets/page-a/live", json={"enabled": False})
+
+        assert response.status_code == 200
+        assert response.json()["live_enabled"] is False
+        db_session.expire_all()
+        assert get_webform_live_orb_enabled(db_session) is False
+    finally:
+        save_webform_live_orb_enabled(db_session, True)
+        live_targets.configure(None)
+        live_targets.reset()
