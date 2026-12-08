@@ -22,8 +22,12 @@ interface Props {
   className?: string;
 }
 
+// 横向留白交给 antd 的 `.ant-modal-container`（v6 默认 20px 24px），这里只保留纵向
+// 节奏：过去两段各自再塞 20px，横向变成 44px、比「上传外部简历」宽出整整 20px（条目 10）。
+// 只改这三个常量就能一次覆盖 6 个邮件弹窗；不要把容器的 padding 归零再靠这里撑
+// ——那会推倒所有弹窗的纵向布局。
 const HEADER_STYLE: CSSProperties = {
-  padding: "17px 20px",
+  padding: "0 0 12px",
   borderBottom: "1px solid var(--rf-border-subtle)",
   marginBottom: 0,
 };
@@ -31,7 +35,7 @@ const HEADER_STYLE: CSSProperties = {
 const BODY_STYLE: CSSProperties = {
   maxHeight: "calc(100dvh - 220px)",
   overflowY: "auto",
-  padding: "18px 20px",
+  padding: 0,
 };
 
 const FOOTER_STYLE: CSSProperties = {
@@ -40,7 +44,7 @@ const FOOTER_STYLE: CSSProperties = {
   justifyContent: "flex-end",
   flexWrap: "wrap",
   gap: 8,
-  padding: "13px 20px",
+  padding: "12px 0 0",
   borderTop: "1px solid var(--rf-border-subtle)",
   marginTop: 0,
 };
