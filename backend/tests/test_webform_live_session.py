@@ -254,3 +254,51 @@ def test_a_select_gets_a_blocked_suggestion_not_a_value():
     assert suggestion.status == "blocked"
     assert suggestion.value == ""
     assert "点选" in suggestion.note
+
+
+# --- [27] 点选类控件不自动弹「不会自动填」卡片 ---------------------------------
+
+
+def _blocked_panel_of(control: Control) -> list[dict]:
+    """只跑 ``_publish_blocked_panel``，把推给页面的面板收下来（不启浏览器）。"""
+    session = LiveSession(object(), {"name": "张三"})
+    panels: list[dict] = []
+    session._publish = panels.append  # type: ignore[method-assign]
+    session._publish_blocked_panel(control)
+    return panels
+
+
+@pytest.mark.parametrize(
+    "control",
+    [
+        Control(index=0, type="select", label="证件类型"),
+        Control(index=0, type="date", label="入职日期"),
+        Control(index=0, type="month", label="毕业年月"),
+        Control(index=0, type="text", label="城市", has_popup=True),
+    ],
+    ids=["select", "date", "month", "has_popup"],
+)
+def test_plain_pick_controls_do_not_push_a_blocked_card(control):
+    """下拉/日期/弹层选择器：用户本来就要自己点，自动弹卡只会挡视线（[27]）。
+
+    闸只加在"自动推"这一层；``skip_reason`` / ``suggest_for`` 不动，所以手动打开
+    面板与「不会自动填」清单里这些控件仍然在。
+    """
+    assert _blocked_panel_of(control) == []
+
+
+@pytest.mark.parametrize(
+    "control",
+    [
+        Control(index=0, type="password", label="登录密码"),
+        Control(index=0, type="text", label="短信验证码"),
+        Control(index=0, type="checkbox", label="我已阅读并同意隐私政策"),
+    ],
+    ids=["password", "captcha", "consent"],
+)
+def test_controls_that_really_need_the_note_still_get_the_card(control):
+    """密码/验证码/同意项仍然要说明"为什么不能替你填"，这条不能一起拦掉。"""
+    panels = _blocked_panel_of(control)
+    assert len(panels) == 1
+    assert panels[0]["field_label"] == "不会自动填"
+    assert panels[0]["note"]

@@ -1197,7 +1197,16 @@ class LiveSession(LiveRememberMixin):
         self._publish_blocked_panel(control)
 
     def _publish_blocked_panel(self, control: Control) -> None:
-        """点选类控件的 blocked 面板：与 ``suggest_for`` 的 blocked 建议同一套措辞。"""
+        """点选类控件的 blocked 面板：与 ``suggest_for`` 的 blocked 建议同一套措辞。
+
+        纯点选类控件（下拉 / 日期 / 月份 / 任何点开弹层的选择器）**不自动弹**：用户
+        本来就要自己点，一张「不会自动填」卡片只会挡在表单旁边（[27]）。闸只加在
+        "自动推到页面"这一层——``skip_reason`` / ``suggest_for`` 不动，所以手动打开
+        面板、批量预览、「不会自动填」清单里这些控件仍然照常列出，不会凭空消失。
+        radio / checkbox 故意保留：同意条款、声明类勾选需要用户本人判断，文案有价值。
+        """
+        if control.type in ("select", "date", "month") or control.has_popup:
+            return
         reason = FormEngine.skip_reason(control) or "这个框需要你在页面上自己点选"
         self._publish(
             {
