@@ -130,6 +130,18 @@ const expandButton = () =>
 const collapseButton = () =>
   screen.getByRole("button", { name: t("resumesPage.external.group.collapse") });
 
+/**
+ * 组内子行**常驻 DOM**（条目 4）：展开与否不再是"有没有这一行"，而是行上的
+ * `is-open` / `is-closed`。所以"收起态"要按类名断言，不能再写 `queryByText(...)` 判空。
+ */
+const childRows = (container: HTMLElement) => [
+  ...container.querySelectorAll<HTMLTableRowElement>("tr.external-resume-child-row"),
+];
+const openChildRows = (container: HTMLElement) =>
+  childRows(container).filter((row) => row.classList.contains("is-open"));
+const closedChildRows = (container: HTMLElement) =>
+  childRows(container).filter((row) => row.classList.contains("is-closed"));
+
 afterEach(cleanup);
 
 describe("ExternalResumeFileTable · 组头信息完整（002 / 方案 A）", () => {
@@ -198,11 +210,13 @@ describe("ExternalResumeFileTable · 组头信息完整（002 / 方案 A）", ()
     );
 
     fireEvent.click(expandButton());
-    const noteCells = [...container.querySelectorAll(".external-resume-note-cell")];
-    expect(noteCells.map((cell) => cell.textContent)).toEqual([
-      "group-latest",
-      "group-latest",
-      "second-version",
+    // 子行常驻，备注格在收起态也在 DOM 里；这里只数**展开行**里的，才说明"展开后每行给
+    // 各自的备注"。
+    const notesIn = (row: HTMLElement) =>
+      [...row.querySelectorAll(".external-resume-note-cell")].map((cell) => cell.textContent);
+    expect(openChildRows(container).map((row) => notesIn(row))).toEqual([
+      ["group-latest"],
+      ["second-version"],
     ]);
   });
 
@@ -236,46 +250,50 @@ describe("ExternalResumeFileTable · 组头信息完整（002 / 方案 A）", ()
 });
 
 describe("ExternalResumeFileTable · 展开 / 收起（002）", () => {
-  it("点击操作列按钮：文件行出现、文案变「收起」，再点一次收起", () => {
-    renderTable();
-    expect(screen.queryByText("resume-1.pdf")).toBeNull();
+  it("点击操作列按钮：子行从收起变展开，文案变「收起」，再点一次收起", () => {
+    const { container } = renderTable();
+    // 条目 4：子行常驻，折叠只是"收着"——DOM 里一直有 3 行。
+    expect(childRows(container)).toHaveLength(3);
+    expect(closedChildRows(container)).toHaveLength(3);
 
     fireEvent.click(expandButton());
-    expect(screen.getByText("resume-1.pdf")).toBeInTheDocument();
+    expect(openChildRows(container)).toHaveLength(3);
+    expect(closedChildRows(container)).toHaveLength(0);
     expect(collapseButton().textContent).toBe(t("resumesPage.external.group.collapseLabel"));
 
     fireEvent.click(collapseButton());
-    expect(screen.queryByText("resume-1.pdf")).toBeNull();
+    expect(closedChildRows(container)).toHaveLength(3);
+    expect(openChildRows(container)).toHaveLength(0);
   });
 
   it("点按钮只切换一次（stopPropagation）：不会先展开又被行点击收回", () => {
-    renderTable();
+    const { container } = renderTable();
 
     fireEvent.click(expandButton());
 
     expect(expandButton).not.toBeNull();
-    expect(screen.getByText("resume-1.pdf")).toBeInTheDocument();
+    expect(openChildRows(container)).toHaveLength(3);
     expect(collapseButton().getAttribute("aria-expanded")).toBe("true");
   });
 
   it("普通点击组头行也展开，且不跳岗位", () => {
     const navigate = vi.fn();
-    renderTable({ navigate });
+    const { container } = renderTable({ navigate });
 
     fireEvent.click(screen.getByText("Backend Engineer"));
 
     expect(navigate).not.toHaveBeenCalled();
-    expect(screen.getByText("resume-1.pdf")).toBeInTheDocument();
+    expect(openChildRows(container)).toHaveLength(3);
   });
 
   it("Ctrl＋单击岗位名：同一窗口跳岗位详情，且**不当成展开**", () => {
     const navigate = vi.fn();
-    renderTable({ navigate });
+    const { container } = renderTable({ navigate });
 
     fireEvent.click(screen.getByText("Backend Engineer"), { ctrlKey: true });
 
     expect(navigate).toHaveBeenCalledWith("/jobs?job_id=7");
-    expect(screen.queryByText("resume-1.pdf")).toBeNull();
+    expect(closedChildRows(container)).toHaveLength(3);
   });
 });
 
@@ -287,15 +305,18 @@ describe("ExternalResumeFileTable · 子项层级（003）", () => {
     // 缩进与竖线都在这三个 `.external-resume-file.is-child` 上（不是 td:nth-child）。
     expect(container.querySelectorAll(".external-resume-file.is-child")).toHaveLength(3);
     // 组内最后一行由 buildUnitRows 给出 isLast，与 rows 的数量无关。
-    expect(container.querySelectorAll(".external-resume-child-row")).toHaveLength(3);
+    expect(container.querySelectorAll("tr.external-resume-child-row.is-open")).toHaveLength(3);
     expect(container.querySelectorAll(".external-resume-child-row.is-last")).toHaveLength(1);
   });
 
   it("组内文件行只有六格：文件列跨两列，岗位格让位（不重复岗位信息）", () => {
-    renderTable();
+    const { container } = renderTable();
     fireEvent.click(expandButton());
 
-    const childRow = screen.getByText("resume-1.pdf").closest("tr") as HTMLElement;
+    // `resume-1.pdf` 在收起态也在 DOM 里（子行常驻），所以只在**展开行**里找它。
+    const childRow = openChildRows(container).find((row) =>
+      within(row).queryByText("resume-1.pdf"),
+    ) as HTMLElement;
     const cells = [...childRow.querySelectorAll<HTMLTableCellElement>("td")];
     // 收藏 / 文件(colSpan 2) / 备注 / 上传时间 / 最近更新 / 操作 —— 岗位格 colSpan 0 不产生节点。
     expect(cells).toHaveLength(6);
@@ -318,13 +339,17 @@ describe("ExternalResumeFileTable · 子项层级（003）", () => {
     const { container } = renderTable({ batch: batchStub(true) });
 
     expect(within(groupRow()).queryAllByRole("checkbox")).toHaveLength(0);
+    // 收起行里也有勾选框（常驻 DOM）：行本身 inert + `pointer-events: none`，点不到。
+    expect(childRows(container)).toHaveLength(3);
+    expect(closedChildRows(container)).toHaveLength(3);
 
     fireEvent.click(expandButton());
     // 表头全选 + 三份文件各一个；组头没有。
     expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+    expect(openChildRows(container)).toHaveLength(3);
     expect(container.querySelectorAll(".external-resume-file.is-child")).toHaveLength(3);
 
-    const childRow = screen.getByText("resume-1.pdf").closest("tr") as HTMLElement;
+    const childRow = openChildRows(container)[0];
     const cells = [...childRow.querySelectorAll<HTMLTableCellElement>("td")];
     // 勾选 + 收藏 + 文件(colSpan 2) + 备注 + 两列时间 + 操作 = 七格，缩进类名不受影响。
     expect(cells).toHaveLength(7);
@@ -355,19 +380,26 @@ describe("ExternalResumeFileTable · 换行与名称区分（006）", () => {
 });
 
 describe("ExternalResumeFileTable · 搜索态与默认折叠", () => {
-  it("初次进入只出组头，文件行不在 DOM", () => {
-    renderTable();
+  it("初次进入全部收起：子行在 DOM 里但 inert、不可聚焦", () => {
+    const { container } = renderTable();
     expect(expandButton()).toBeInTheDocument();
-    expect(screen.queryByText("resume-1.pdf")).toBeNull();
+    // 条目 4：子行常驻，收起态靠 `is-closed` + `inert`（Tab 与无障碍树都进不去）。
+    const rows = childRows(container);
+    expect(rows).toHaveLength(3);
+    expect(rows.every((row) => row.classList.contains("is-closed"))).toBe(true);
+    expect(rows.every((row) => row.hasAttribute("inert"))).toBe(true);
   });
 
   it("搜索命中一份也保留组头，用「N 份匹配 / 共 M 份」区分总数", () => {
-    renderTable({
+    const { container } = renderTable({
       units: [groupUnit({ files: [item(1, { name: "matched.pdf" })], matched_count: 1 })],
       searchActive: true,
     });
 
-    expect(screen.getByText("matched.pdf")).toBeInTheDocument();
+    // 命中的组自动展开：这一行是 `is-open`，所以文案真的露得出来。
+    const [row] = openChildRows(container);
+    expect(row).toBeDefined();
+    expect(within(row).getByText("matched.pdf")).toBeInTheDocument();
     expect(
       screen.getByText(t("resumesPage.external.group.matched", { matched: 1, total: 3 })),
     ).toBeInTheDocument();

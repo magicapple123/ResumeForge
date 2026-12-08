@@ -39,8 +39,18 @@ export function flattenUnits(units: ExternalResumeUnit[]): ExternalResumeItem[] 
 /**
  * 表格里真正渲染的一行：组头行，或者某个条目下的一份文件。
  *
- * 折叠的组**只出组头行**——文件行不进 `dataSource`，因此不会出现"折叠着还被 Tab 聚焦"
- * 或"折叠着还能被勾选"的残局（展开状态就是可见性，没有第二套隐藏机制）。
+ * **子行常驻**（2026-12-08 条目 4）：折叠组的文件行**也进 `dataSource`**，行上带
+ * `expanded` 标记优劣由 CSS 决定（`tr.is-closed` 把单元格内容裁成 0 高、行内边距归零），
+ * 这样展开 / 收起才有真实的高度插值。旧实现是"折叠就不进 dataSource"，行是瞬间插入 /
+ * 移除的，下方内容被"啪"地推开。
+ *
+ * 常驻带来的两个代价，靠行上的三个标记各自兜住：
+ *
+ * - 折叠着仍能被 Tab 聚焦 / 勾选 → 表格在 `onRow` 里给收起行挂 `inert`
+ *   （见 `ExternalResumeFileTable.tsx`），并把 `pointer-events` 收掉（右键菜单不挂在
+ *   看不见的行上）；
+ * - 折叠着仍占行高 → `.rf-expand-cell` 的 `grid-template-rows: 0fr` + `tr.is-closed > td`
+ *   的 `padding-block: 0`。
  *
  * 文件行额外带两个**层级事实**（2026-12-04 #2 子项层级 003）：
  *
@@ -61,19 +71,31 @@ export type ExternalUnitRow =
       child: boolean;
       /** 组内最后一行（独立文件行恒为 true，但不参与渲染）。 */
       isLast: boolean;
+      /**
+       * 所属组是否展开（独立文件恒为 `true`：它自己就是一条，没有折叠态）。
+       *
+       * 只决定"该不该露出"，不决定"在不在 DOM 里"——子行永远在。
+       */
+      expanded: boolean;
     };
 
-/** 顶层条目 + 展开集合 → 表格数据源（组头行永远在，文件行看展开与否）。 */
+/**
+ * 顶层条目 + 展开集合 → 表格数据源（组头行与子行**都在**，`expanded` 只决定真假）。
+ *
+ * 子行常驻是为了真实高度动画（见 `ExternalUnitRow.expanded`）；这也意味着常驻行数 =
+ * 当页**文件数**（不再等于顶层条目数），展开与否都不改变 DOM 规模——反复展开收起不会
+ * 触发挂载 / 卸载，反而更省。
+ */
 export function buildUnitRows(
   units: ExternalResumeUnit[],
   expandedKeys: readonly string[],
 ): ExternalUnitRow[] {
-  const expanded = new Set(expandedKeys);
+  const expandedSet = new Set(expandedKeys);
   const rows: ExternalUnitRow[] = [];
   for (const unit of units) {
     if (unit.kind === "group") {
+      const expanded = expandedSet.has(unit.key);
       rows.push({ key: unit.key, kind: "group", unit });
-      if (!expanded.has(unit.key)) continue;
       unit.files.forEach((file, index) => {
         rows.push({
           key: `${unit.key}:${file.id}`,
@@ -82,13 +104,22 @@ export function buildUnitRows(
           file,
           child: true,
           isLast: index === unit.files.length - 1,
+          expanded,
         });
       });
       continue;
     }
     const file = unit.files[0];
     if (file) {
-      rows.push({ key: unit.key, kind: "file", unit, file, child: false, isLast: true });
+      rows.push({
+        key: unit.key,
+        kind: "file",
+        unit,
+        file,
+        child: false,
+        isLast: true,
+        expanded: true,
+      });
     }
   }
   return rows;

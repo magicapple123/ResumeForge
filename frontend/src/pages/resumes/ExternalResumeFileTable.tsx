@@ -16,10 +16,14 @@
  *
  * ## 展开状态：初次进入与重新进入都折叠，搜索是例外
  *
- * 折叠组的文件行根本**不进 `dataSource`**（不是"渲染了再隐藏"）：折叠着还能被 Tab 聚焦、
- * 还能被勾选，是这类列表最常见的一族 bug。搜索时命中的组自动展开、只显示命中的文件；
- * 清空关键词回到全折叠。展开状态**不落 localStorage**——手册明确要求重新进入默认折叠，
- * 与内部简历"记住展开过哪些岗位"的取舍相反。
+ * 折叠组的文件行**也在 `dataSource` 里**（2026-12-08 条目 4 起）：行常驻，展开与否只决定
+ * 行上的 `is-open` / `is-closed`，高度由 `.rf-expand-cell` 的 `grid-template-rows: 0fr → 1fr`
+ * 插值 220ms。旧做法是"折叠就不进 dataSource"，行瞬间插入 / 移除，下方内容被"啪"地推开。
+ *
+ * 常驻的代价集中在两处，都在这一层兜住：收起行挂 `inert`（Tab 与无障碍树都进不去），
+ * 并由 CSS 收掉 `pointer-events`（右键菜单不挂在看不见的行上）。搜索时命中的组自动展开、
+ * 只显示命中的文件；清空关键词回到全折叠。展开状态**不落 localStorage**——手册明确要求
+ * 重新进入默认折叠，与内部简历"记住展开过哪些岗位"的取舍相反。
  *
  * ## 排序：组的排序键 = 组头展示的那一个值
  *
@@ -40,10 +44,18 @@
  * 组件只负责呈现与事件转发：选择态、删除确认、取数、URL 都在 `ExternalResumePanel`。
  */
 import { Pagination, Table } from "antd";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { HTMLAttributes } from "react";
 import type { ExternalResumeItem, ExternalResumeUnit } from "../../api/externalResumes";
-import type { RowActionItem } from "../../components/common/RowActions";
+import type { RowActionItem, RowMenuItem } from "../../components/common/RowActions";
 import { ExternalResumeGroupToggle } from "../../features/external-resume/ExternalResumeGroupToggle";
 import ContextMenuRow from "../../features/external-resume/ExternalResumeUnitRow";
 import { buildUnitRows, groupUnitKeys } from "../../features/external-resume/externalResumeUnits";
@@ -86,6 +98,45 @@ export interface ExternalPaging {
   /** 命中文件总数：「共 N 份」用它，与 `total` 不是同一个量。 */
   fileTotal: number;
   onChange: (page: number, pageSize: number) => void;
+}
+
+/**
+ * 行渲染器要用的、**每次渲染都会变**的那几样东西。
+ *
+ * 为什么走 context 而不是 props：antd 把 `components.body.row` 当**元素类型**用——每次渲染
+ * 换一个新函数身份，React 就认为类型变了，整表每一行卸载重建。行重建会让条目 4 的高度过渡
+ * 直接失效（新 DOM 一挂上来就是终态，没有"从 0 长到 68px"可插值），也让 #36 那套 memo 白做。
+ *
+ * 所以行组件的身份必须是**模块级常量**，变化的数据从 context 进：context 更新与行渲染在
+ * 同一次提交里生效，不存在"慢一拍"（用 ref 在 render 期间回写会被 `react-hooks/refs` 判红，
+ * 挪进 effect 又会晚一拍——`selecting` 会读到上一帧的值）。
+ */
+interface ExternalRowContextValue {
+  rowsByKey: Map<string, ExternalUnitRow>;
+  selecting: boolean;
+  batchActions: RowActionItem[];
+  rowMenu: (item: ExternalResumeItem) => RowMenuItem[];
+}
+
+const ExternalRowContext = createContext<ExternalRowContextValue | null>(null);
+
+/** antd 的 `components` 常量：引用永不变化，行因此只更新、不重建。 */
+const TABLE_COMPONENTS = { body: { row: ExternalBodyRow } };
+
+/** 表格的每一行：从 context 取当次的动作与记录，再交给 `ContextMenuRow` 挂右键菜单。 */
+function ExternalBodyRow(props: HTMLAttributes<HTMLTableRowElement>) {
+  const context = useContext(ExternalRowContext);
+  const rowKey = String((props as { "data-row-key"?: string })["data-row-key"] ?? "");
+  if (!context) return <tr {...props} />;
+  return (
+    <ContextMenuRow
+      {...props}
+      record={context.rowsByKey.get(rowKey)}
+      selecting={context.selecting}
+      batchActions={context.batchActions}
+      rowMenu={context.rowMenu}
+    />
+  );
 }
 
 interface Props {
@@ -254,91 +305,108 @@ export default function ExternalResumeFileTable({
     widths: fit.widths,
   });
 
-  /** 行样式：组头是分区标题；组内子项用更浅的分隔线，最后一行之后回到常规分隔线。 */
+  /**
+   * 行样式：组头是分区标题；组内子项用更浅的分隔线，最后一行之后回到常规分隔线。
+   *
+   * 子行**常驻**（条目 4），所以还要报"开还是关"：`is-open` 让 `.rf-expand-cell` 从
+   * `0fr` 走到 `1fr`，`is-closed` 把这一行的内边距与分隔线一起收到 0（见 CSS）。
+   */
   const rowClassName = (row: ExternalUnitRow): string => {
     if (row.kind === "group") return "external-resume-group-row";
     if (!row.child) return "";
-    return row.isLast ? "external-resume-child-row is-last" : "external-resume-child-row";
+    const classes = ["external-resume-child-row", row.expanded ? "is-open" : "is-closed"];
+    if (row.isLast) classes.push("is-last");
+    return classes.join(" ");
   };
 
+  /**
+   * 行渲染器要用的数据（条目 4）：随渲染变化，所以只更新 **value**，不换行组件的身份。
+   * 详见文件里 `ExternalRowContext` 那段注释——换身份 = 整表行重建 = 过渡失效。
+   */
+  const rowContextValue = useMemo<ExternalRowContextValue>(
+    () => ({
+      rowsByKey,
+      selecting: batch.selecting,
+      batchActions: stableBatchActions,
+      rowMenu,
+    }),
+    [rowsByKey, batch.selecting, stableBatchActions, rowMenu],
+  );
+
   return (
-    <div className="external-resume-files-wrapper" ref={hostRef}>
-      {/*
+    <ExternalRowContext.Provider value={rowContextValue}>
+      <div className="external-resume-files-wrapper" ref={hostRef}>
+        {/*
         多选态的勾选列是**自绘**的（不用 antd 的 `rowSelection`）：组头没有勾选框——手册 #2
         明确"组头只做汇总与展开，文件自身承担选择"。具体结构在
         `externalResumeSelectionColumn.tsx`（Q9 拆出，守 500 行预算）。
       */}
-      <Table<ExternalUnitRow>
-        className={`external-resume-files${batch.selecting ? " is-selecting" : ""}`}
-        rowKey="key"
-        size="middle"
-        columns={batch.selecting ? [buildSelectionColumn(pageFileIds, batch), ...columns] : columns}
-        // 容器宽驱动：`fit.tableWidth` 在放得下时等于容器宽（不横滚），落到第 4 档时
-        // 才大于容器（允许横滚）。antd 拿到数值后走 `table-layout: fixed`，不缩字号、
-        // 不挤断文件名；多选态的勾选列已算在 specs 里，不再额外相加。
-        scroll={{ x: fit.tableWidth }}
-        dataSource={rows}
-        loading={loading}
-        pagination={false}
-        rowClassName={rowClassName}
-        // 组头整行可点（普通点击 = 展开 / 收起）；组合点击由岗位名自己拦下（#5），
-        // 操作列的按钮自己 `stopPropagation()`（否则点一下等于点两下、净效果为零）。
-        onRow={(row) => (row.kind === "group" ? { onClick: () => toggleUnit(row.key) } : {})}
-        // 排序状态由面板（URL）持有；这里只报告"点了哪一列、什么方向"。
-        // 第三次点击（`order` 为空）回到默认排序——服务端默认值就是 `created_at desc`。
-        //
-        // 取消排序必须**先于** `columnKey` 判断：antd 6 取消排序时把 `columnKey` 也一并
-        // 置成 `undefined`（`generateSorterInfo` 的 legacy 兼容分支），先查 `columnKey`
-        // 会让"第三次点击"直接 return ——用户看到的是一次点了没反应、也回不到默认顺序。
-        onChange={(_pagination, _filters, sorter, extra) => {
-          if (extra.action !== "sort") return;
-          const active = Array.isArray(sorter) ? sorter[0] : sorter;
-          const direction = active?.order ?? null;
-          if (!direction) {
-            onSortChange(DEFAULT_EXTERNAL_SORT_STATE);
-            return;
+        <Table<ExternalUnitRow>
+          className={`external-resume-files${batch.selecting ? " is-selecting" : ""}`}
+          rowKey="key"
+          size="middle"
+          columns={
+            batch.selecting ? [buildSelectionColumn(pageFileIds, batch), ...columns] : columns
           }
-          const columnKey = String(active?.columnKey ?? "");
-          if (!isSortColumn(columnKey)) return;
-          onSortChange({
-            field: SORT_COLUMNS[columnKey].field,
-            order: direction === "ascend" ? "asc" : "desc",
-            explicit: true,
-          });
-        }}
-        components={{
-          body: {
-            row: (props: HTMLAttributes<HTMLTableRowElement>) => {
-              const rowKey = String((props as { "data-row-key"?: string })["data-row-key"] ?? "");
-              return (
-                <ContextMenuRow
-                  {...props}
-                  record={rowsByKey.get(rowKey)}
-                  selecting={batch.selecting}
-                  batchActions={stableBatchActions}
-                  rowMenu={rowMenu}
-                />
-              );
-            },
-          },
-        }}
-      />
-      {/* 服务端分页**常驻**（与内部简历列表同口径）：几份简历时也给出「共 N 份」与每页
+          // 容器宽驱动：`fit.tableWidth` 在放得下时等于容器宽（不横滚），落到第 4 档时
+          // 才大于容器（允许横滚）。antd 拿到数值后走 `table-layout: fixed`，不缩字号、
+          // 不挤断文件名；多选态的勾选列已算在 specs 里，不再额外相加。
+          scroll={{ x: fit.tableWidth }}
+          dataSource={rows}
+          loading={loading}
+          pagination={false}
+          rowClassName={rowClassName}
+          // 组头整行可点（普通点击 = 展开 / 收起）；组合点击由岗位名自己拦下（#5），
+          // 操作列的按钮自己 `stopPropagation()`（否则点一下等于点两下、净效果为零）。
+          //
+          // 收起的子行挂 `inert`（条目 4，React 19 原生布尔属性 → 渲染成 `<tr inert>`）：
+          // 子行常驻 DOM 之后，"不在 DOM 里"这一层天然屏障没有了，`inert` 补上——整棵子树
+          // 退出无障碍树与 Tab 序，屏幕阅读器也不会念到看不见的文件名。
+          onRow={(row) => {
+            if (row.kind === "group") return { onClick: () => toggleUnit(row.key) };
+            return row.expanded ? {} : { inert: true };
+          }}
+          // 排序状态由面板（URL）持有；这里只报告"点了哪一列、什么方向"。
+          // 第三次点击（`order` 为空）回到默认排序——服务端默认值就是 `created_at desc`。
+          //
+          // 取消排序必须**先于** `columnKey` 判断：antd 6 取消排序时把 `columnKey` 也一并
+          // 置成 `undefined`（`generateSorterInfo` 的 legacy 兼容分支），先查 `columnKey`
+          // 会让"第三次点击"直接 return ——用户看到的是一次点了没反应、也回不到默认顺序。
+          onChange={(_pagination, _filters, sorter, extra) => {
+            if (extra.action !== "sort") return;
+            const active = Array.isArray(sorter) ? sorter[0] : sorter;
+            const direction = active?.order ?? null;
+            if (!direction) {
+              onSortChange(DEFAULT_EXTERNAL_SORT_STATE);
+              return;
+            }
+            const columnKey = String(active?.columnKey ?? "");
+            if (!isSortColumn(columnKey)) return;
+            onSortChange({
+              field: SORT_COLUMNS[columnKey].field,
+              order: direction === "ascend" ? "asc" : "desc",
+              explicit: true,
+            });
+          }}
+          components={TABLE_COMPONENTS}
+        />
+        {/* 服务端分页**常驻**（与内部简历列表同口径）：几份简历时也给出「共 N 份」与每页
           条数，用户才知道列表是完整的、也能自己调密度。用独立的 `Pagination` 而不是
           Table 自带分页：`dataSource` 只是**当前页**，交给 Table 再切一次会把当页切空。 */}
-      <div className="external-resume-pagination">
-        <Pagination
-          size="small"
-          current={paging.page}
-          pageSize={paging.pageSize}
-          total={paging.total}
-          showSizeChanger
-          pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
-          // 「共 N 份」是**命中文件数**；翻页按顶层条目算（见文件头注释）。
-          showTotal={() => t("resumesPage.external.total", { count: paging.fileTotal })}
-          onChange={paging.onChange}
-        />
+        <div className="external-resume-pagination">
+          <Pagination
+            size="small"
+            current={paging.page}
+            pageSize={paging.pageSize}
+            total={paging.total}
+            showSizeChanger
+            pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
+            // 「共 N 份」是**命中文件数**；翻页按顶层条目算（见文件头注释）。
+            showTotal={() => t("resumesPage.external.total", { count: paging.fileTotal })}
+            onChange={paging.onChange}
+          />
+        </div>
       </div>
-    </div>
+    </ExternalRowContext.Provider>
   );
 }

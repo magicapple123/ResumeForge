@@ -10,6 +10,7 @@ import type { TableColumnsType } from "antd";
 import type { BatchSelection } from "../../hooks/useBatchSelection";
 import { t } from "../../i18n";
 import type { ExternalUnitRow } from "../../features/external-resume/externalResumeUnits";
+import { withCollapseCell } from "./externalResumeFileColumns";
 
 export function buildSelectionColumn(
   pageFileIds: number[],
@@ -31,13 +32,18 @@ export function buildSelectionColumn(
         onChange={(event) => batch.selectPage(pageFileIds, event.target.checked)}
       />
     ),
+    // 勾选框也包一层裁剪容器（条目 4）：收起行如果只有文字塌掉、勾选框留在原地，
+    // 行高就塌不下去；`inert` + `pointer-events: none` 已经保证这一格点不到。
     render: (_, row) =>
-      row.kind === "group" ? null : (
-        <Checkbox
-          aria-label={row.file.name}
-          checked={batch.isSelected(row.file.id)}
-          onChange={() => batch.toggle(row.file.id)}
-        />
-      ),
+      row.kind === "group"
+        ? null
+        : withCollapseCell(
+            row,
+            <Checkbox
+              aria-label={row.file.name}
+              checked={batch.isSelected(row.file.id)}
+              onChange={() => batch.toggle(row.file.id)}
+            />,
+          ),
   };
 }

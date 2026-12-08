@@ -210,7 +210,9 @@
   border-block: 4px solid transparent;
   border-inline-start: 5px solid currentcolor;
   transform-origin: 2.5px 4px;
-  transition: transform 120ms ease;
+  /* 120ms → 220ms（条目 4）：三角与行高插值同一条曲线、同一个时长，收起时"箭头转回去"
+     与"行塌下去"才是一个动作，而不是两段各走各的。 */
+  transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .external-resume-group-caret.is-open::before {
@@ -240,19 +242,79 @@
   font-size: 14px;
 }
 
+/* ── 展开 / 收起：真实高度插值（2026-12-08 条目 4）─────────────────────────
+ *
+ * 子行常驻 DOM，折叠 = 内容高度 0。`grid-template-rows: 0fr → 1fr` 是唯一能对"内容自然
+ * 高度"做插值的纯 CSS 写法：`height: auto` 不可过渡，`max-height` 要写死上限（内容一长
+ * 就被截断，写太大又走得像没动）。需要 Chromium 117+ / Safari 16.4+，桌面 Electron 满足。
+ *
+ * 三层各管一件事，缺一层动画就断：
+ *
+ * 1. `.rf-expand-cell`：动画主体（0fr ⇄ 1fr），行高由它撑出来；
+ * 2. `.rf-expand-cell-inner`：`overflow: hidden` 真的裁掉内容（轨道 0 高不会让内容自己
+ *    消失）；`min-height: 0` 让内层能缩到比内容更小——否则 grid 项的 automatic minimum
+ *    size 会把轨道顶回去，`0fr` 形同虚设；
+ * 3. `tr.is-closed > td`：单元格内边距与下分隔线一起归零，否则上下各 12px 内边距 +
+ *    1px 边框会把"塌下去的行"撑成 25px 的空条。
+ *
+ * 结构见 `externalResumeFileColumns.tsx` 的 `CollapseCell`；真假由行上的
+ * `is-open` / `is-closed` 决定（`ExternalResumeFileTable.rowClassName`）。
+ */
+.rf-expand-cell {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.rf-expand-cell-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* 展开态只由**行**说了算：JS 换一个类名，动画全在 CSS 里跑。 */
+.external-resume-files .ant-table-tbody > tr.external-resume-child-row.is-open .rf-expand-cell {
+  grid-template-rows: 1fr;
+}
+
+/* 选择器要压过 antd 的 `.ant-table-wrapper .ant-table-tbody > tr > td`（0,2,1）：这里写成
+   (0,4,2)，同 152 行组头那段踩过的坑。`padding-block` 的过渡按 longhand 写——逻辑简写的
+   可过渡性在各内核上不一致，长写没有歧义。 */
+.external-resume-files .ant-table-tbody > tr.is-closed > td.ant-table-cell {
+  padding-block: 0;
+  border-bottom-width: 0;
+  transition:
+    padding-block-start 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    padding-block-end 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    border-bottom-width 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 收起行整体不可交互：右键菜单挂在 `<tr>` 上（`ExternalResumeUnitRow`），看不见的行
+   不该还能右键出菜单。`inert` 管键盘与无障碍树，这条管鼠标命中。 */
+.external-resume-files .ant-table-tbody > tr.is-closed {
+  pointer-events: none;
+}
+
 /* ── 子项层级（2026-12-04 #2 · 003）─────────────────────────────────────────
  *
  * 展开后的文件行必须一眼看出"挂在上面那个组下面"：缩进 28px（= 组头格 padding 8
  * + 三角 20，文字与组头岗位名左缘对齐）+ 1px 竖引导线。
  *
- * 缩进与竖线都挂在**文件单元格内部的包裹层**上，不用 `td:nth-child(n)`：多选态会条件
- * 挂载一列勾选，序号必错位。也不给整行加横向 `padding`——那会让右侧时间列与表头错开。
+ * 缩进挂在**文件单元格内部的包裹层**上，不用 `td:nth-child(n)`：多选态会条件挂载一列
+ * 勾选，序号必错位。也不给整行加横向 `padding`——那会让右侧时间列与表头错开。
  */
 .external-resume-files .external-resume-file.is-child {
   padding-inline-start: 28px;
 }
 
-.external-resume-files .external-resume-file.is-child::before {
+/* 竖引导线画在 `.rf-expand-cell`（裁剪容器的**外层**，条目 4）上，不再挂在
+   `.external-resume-file.is-child`：内层有 `overflow: hidden`（折叠要真的裁掉内容），
+   线画在里面的会被裁在单元格内容框内，上下各少 12px —— 相邻两行之间就断成虚线了。
+   外层没有 overflow，线可以越过行边界去接下一行的那一截。 */
+.external-resume-files .external-resume-child-row .rf-expand-cell {
+  position: relative;
+}
+
+.external-resume-files .external-resume-child-row .rf-expand-cell::before {
   content: "";
   position: absolute;
   inset-inline-start: 19px;
@@ -261,6 +323,13 @@
   bottom: calc(-1 * 12px - 1px);
   width: 1px;
   background: var(--rf-border-strong, #d9d9d9);
+  /* 收起时行高归 0，线只剩"上下各探出 13px"的一小截，会横穿相邻两行：跟着淡出。 */
+  opacity: 1;
+  transition: opacity 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.external-resume-files .external-resume-child-row.is-closed .rf-expand-cell::before {
+  opacity: 0;
 }
 
 /* 组内相邻行用更浅的分隔线（≈#f1f3f7）：一层组里的文件是同一条记录的分身，
@@ -276,6 +345,6 @@
 }
 
 /* 组内最后一行下面不画竖线尾巴：组已经结束，尾巴会指向下一组/独立文件。 */
-.external-resume-files .external-resume-child-row.is-last .external-resume-file.is-child::before {
+.external-resume-files .external-resume-child-row.is-last .rf-expand-cell::before {
   bottom: calc(-1 * 12px);
 }

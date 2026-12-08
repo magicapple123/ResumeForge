@@ -6,7 +6,7 @@
  * 桩与夹具按本文件最小需要复制一份。断言走 role / `t()`，不在测试里写中文 `*ByText`。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
@@ -93,8 +93,18 @@ describe("ExternalResumePanel · #21 菜单「设置目标岗位」深链", () =
     await waitFor(() => expect(apiMocks.getExternalResume).toHaveBeenCalledWith(1));
     await waitFor(() => expect(jobMocks.listJobs).toHaveBeenCalledTimes(1));
     // 弹层已自动展开：标题走 i18n key，候选渲染由 JobLink 单测覆盖。
+    //
+    // 断言限定在弹层自己的根节点里（`.rf-ext-job-pop`）：行菜单项「设置目标岗位」与弹层
+    // 标题是同一句话，而 antd 的菜单浮层关闭后仍留在 DOM（`ant-dropdown-hidden`）。子行
+    // 常驻之后表格不再整表重建，那一份浮层也跟着留下来——全文档找文案会撞到两个节点
+    // （条目 4 实证：`Found multiple elements`）。"弹层确实开了"仍由这条钉住。
+    const popover = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>(".rf-ext-job-pop");
+      if (!element) throw new Error("目标岗位弹层没有自动展开");
+      return element;
+    });
     expect(
-      await screen.findByText(t("resumesPage.external.jobLink.popoverTitle")),
+      within(popover).getByText(t("resumesPage.external.jobLink.popoverTitle")),
     ).toBeInTheDocument();
   });
 });

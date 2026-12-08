@@ -89,6 +89,35 @@ export const EXTERNAL_TABLE_IDEAL_WIDTH_WITH_SELECTION = idealWidthOf(
   EXTERNAL_COLUMN_SPECS_WITH_SELECTION,
 );
 
+/**
+ * 展开 / 收起的**裁剪容器**（2026-12-08 条目 4）。
+ *
+ * 子行常驻 DOM 之后，"折叠"不再是"没有这一行"，而是"这一行的内容高度为 0"。
+ * 每个数据格里包一层 `display: grid`（`grid-template-rows: 0fr ⇄ 1fr`）：外层是动画
+ * 主体，内层 `overflow: hidden` 负责真的裁掉内容。CSS 见 `externalResumeFiles.css`
+ * 的 `.rf-expand-cell` 一节——**真假由行上的 `tr.is-open` 决定**，这里只管结构。
+ *
+ * 之所以每格都包，而不是只包第一格：`<tr>` 的高度是所有单元格里最高的那一格决定的，
+ * 只裁一格时行不会塌，动画就变成"字没了、行还在"。
+ */
+export function CollapseCell({ children }: { children: ReactNode }) {
+  return (
+    <div className="rf-expand-cell">
+      <div className="rf-expand-cell-inner">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * 只在"展开组里的子项"外面套 `CollapseCell`。
+ *
+ * 组头与独立文件行没有折叠态，套上会吃默认的 `0fr`（内容直接不可见）；`render` 里
+ * 一个函数同时服务三种行，所以判据写在这里而不是散在每列。
+ */
+export function withCollapseCell(row: ExternalUnitRow, children: ReactNode): ReactNode {
+  return row.kind === "file" && row.child ? <CollapseCell>{children}</CollapseCell> : children;
+}
+
 export interface ExternalColumnArgs {
   sortState: ExternalSortState;
   expandedKeys: string[];
@@ -129,19 +158,22 @@ export function buildExternalColumns(args: ExternalColumnArgs): TableColumnsType
       className: "rf-favorite-cell",
       onHeaderCell: () => ({ className: "rf-favorite-cell" }),
       render: (_, row) =>
-        row.kind === "group" ? (
-          <GroupFavoriteBadge
-            count={row.unit.favorite_count ?? 0}
-            total={row.unit.total_count}
-            namespace="external"
-          />
-        ) : (
-          <ResumeFavoriteButton
-            favorite={Boolean(row.file.favorite)}
-            loading={pendingFavoriteIds.has(row.file.id) || undefined}
-            disabled={pendingFavoriteIds.has(row.file.id) || selecting || undefined}
-            onToggle={() => args.onToggleFavorite(row.file)}
-          />
+        withCollapseCell(
+          row,
+          row.kind === "group" ? (
+            <GroupFavoriteBadge
+              count={row.unit.favorite_count ?? 0}
+              total={row.unit.total_count}
+              namespace="external"
+            />
+          ) : (
+            <ResumeFavoriteButton
+              favorite={Boolean(row.file.favorite)}
+              loading={pendingFavoriteIds.has(row.file.id) || undefined}
+              disabled={pendingFavoriteIds.has(row.file.id) || selecting || undefined}
+              onToggle={() => args.onToggleFavorite(row.file)}
+            />
+          ),
         ),
     },
     {
@@ -157,14 +189,21 @@ export function buildExternalColumns(args: ExternalColumnArgs): TableColumnsType
       onCell: (row) =>
         row.kind === "group" || (row.kind === "file" && row.child) ? { colSpan: 2 } : {},
       render: (_, row) =>
-        row.kind === "group" ? (
-          <ExternalResumeGroupCell
-            unit={row.unit}
-            expanded={expandedKeys.includes(row.unit.key)}
-            onOpenJob={args.openJob}
-          />
-        ) : (
-          <ExternalResumeFileCell item={row.file} onOpen={args.openByContent} nested={row.child} />
+        withCollapseCell(
+          row,
+          row.kind === "group" ? (
+            <ExternalResumeGroupCell
+              unit={row.unit}
+              expanded={expandedKeys.includes(row.unit.key)}
+              onOpenJob={args.openJob}
+            />
+          ) : (
+            <ExternalResumeFileCell
+              item={row.file}
+              onOpen={args.openByContent}
+              nested={row.child}
+            />
+          ),
         ),
     },
     {
@@ -178,7 +217,10 @@ export function buildExternalColumns(args: ExternalColumnArgs): TableColumnsType
       onCell: (row) =>
         row.kind === "group" || (row.kind === "file" && row.child) ? { colSpan: 0 } : {},
       render: (_, row) =>
-        row.kind === "group" || row.child ? null : jobCell(row.file, args.openJob),
+        withCollapseCell(
+          row,
+          row.kind === "group" || row.child ? null : jobCell(row.file, args.openJob),
+        ),
     },
     {
       // 备注（Q9）：列成为唯一展示（文件格不再内联）。组头给组内最新文件的备注，
@@ -186,11 +228,13 @@ export function buildExternalColumns(args: ExternalColumnArgs): TableColumnsType
       title: t("resumesPage.external.column.note"),
       key: "note",
       width: EXTERNAL_NOTE_COL_WIDTH,
-      render: (_, row) => (
-        <ExternalResumeNoteCell
-          note={row.kind === "group" ? row.unit.files[0]?.note : row.file.note}
-        />
-      ),
+      render: (_, row) =>
+        withCollapseCell(
+          row,
+          <ExternalResumeNoteCell
+            note={row.kind === "group" ? row.unit.files[0]?.note : row.file.note}
+          />,
+        ),
     },
     {
       title: t("resumesPage.external.column.created"),
@@ -205,9 +249,12 @@ export function buildExternalColumns(args: ExternalColumnArgs): TableColumnsType
       // 组头给**组内最早上传**（002 新增的 `earliest_created_at`），不是最新的那一个：
       // 「最近更新」列已经是最新值，两列同值的话这一列就没有存在意义了。
       render: (_, row) =>
-        row.kind === "group"
-          ? formatDateTime(row.unit.earliest_created_at ?? undefined)
-          : formatDateTime(row.file.created_at),
+        withCollapseCell(
+          row,
+          row.kind === "group"
+            ? formatDateTime(row.unit.earliest_created_at ?? undefined)
+            : formatDateTime(row.file.created_at),
+        ),
     },
     {
       // 「最近更新」（T28）：与「上传时间」并列存在——改过名 / 改过正文 / 恢复过版本的
@@ -222,9 +269,12 @@ export function buildExternalColumns(args: ExternalColumnArgs): TableColumnsType
       className: "external-resume-time",
       // 组头行给"组内最近更新"的那一个时间：与排序键是同一个值。
       render: (_, row) =>
-        row.kind === "group"
-          ? formatDateTime(row.unit.latest_updated_at ?? undefined)
-          : formatDateTime(row.file.updated_at),
+        withCollapseCell(
+          row,
+          row.kind === "group"
+            ? formatDateTime(row.unit.latest_updated_at ?? undefined)
+            : formatDateTime(row.file.updated_at),
+        ),
     },
     {
       title: t("resumesPage.external.column.actions"),
@@ -233,19 +283,22 @@ export function buildExternalColumns(args: ExternalColumnArgs): TableColumnsType
       align: "right",
       // 组头只有「展开 / 收起」这一颗文字按钮（不带份数）；文件行给主操作 + 「⋯」。
       render: (_, row) =>
-        row.kind === "group" ? (
-          args.toggleButton(row.unit)
-        ) : (
-          // 「⋯」= 菜单里除已平铺的主操作之外的部分；选择模式下整列禁用，
-          // 避免"勾着这一批、又点了单条动作"的语义冲突。
-          <RowActions
-            primary={buildPrimaryActions(row.file, actionDeps)}
-            more={buildRowMenu(row.file, actionDeps).filter(
-              (entry) =>
-                entry.type === "divider" || (entry.key !== "text" && entry.key !== "preview"),
-            )}
-            disabled={selecting}
-          />
+        withCollapseCell(
+          row,
+          row.kind === "group" ? (
+            args.toggleButton(row.unit)
+          ) : (
+            // 「⋯」= 菜单里除已平铺的主操作之外的部分；选择模式下整列禁用，
+            // 避免"勾着这一批、又点了单条动作"的语义冲突。
+            <RowActions
+              primary={buildPrimaryActions(row.file, actionDeps)}
+              more={buildRowMenu(row.file, actionDeps).filter(
+                (entry) =>
+                  entry.type === "divider" || (entry.key !== "text" && entry.key !== "preview"),
+              )}
+              disabled={selecting}
+            />
+          ),
         ),
     },
   ];

@@ -352,10 +352,11 @@ describe("ExternalResumePanel · 文件行与批量选择（#3）", () => {
     await screen.findByText("external-a.txt");
     const menu = await openMoreMenu();
     fireEvent.click(within(menu).getByText(t("common.action.batchSelect")));
-    const checkboxes = await screen.findAllByRole("checkbox");
-    // 第一个是表头全选，后两个是数据行。
-    fireEvent.click(checkboxes[1]);
-    fireEvent.click(checkboxes[2]);
+    // 按 `aria-label`（= 文件名）取，不按下标：批量条上的「全选本页」也是一个 checkbox，
+    // 它和表头那颗的挂载先后取决于渲染批次，按下标取会随渲染次数漂移（条目 4 实证：
+    // 子行常驻后表格渲染次数变少，`[1]/[2]` 就从"两行文件"漂成了"表头 + 第一行"）。
+    fireEvent.click(await screen.findByRole("checkbox", { name: "external-a.txt" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "second-a.txt" }));
 
     fireEvent.click(
       await screen.findByRole("button", { name: t("common.batchBar.deleteSelected") }),
