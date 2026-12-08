@@ -108,6 +108,8 @@
   --rf-code-operator: #cf222e;
   --rf-code-punctuation: #24292f;
   --rf-code-property: #0550ae;
+  /* 条目 23：Rust `#[derive]` 等修饰属性；与 property 同色（都是"修饰性"语义）。 */
+  --rf-code-attribute: #0550ae;
   --rf-code-builtin: #953800;
   --rf-code-regex: #116329;
   --rf-code-deleted: #82071e;

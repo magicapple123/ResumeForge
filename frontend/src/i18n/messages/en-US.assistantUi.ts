@@ -142,7 +142,6 @@ const assistantUi = {
   "assistantUi.process.changed": "Changed",
   "assistantUi.sources.header": "Sources ({count})",
   "assistantUi.sources.stale": "Sources from the last search",
-  "assistantUi.codeBlock.plainText": "Code",
   "assistantUi.codeBlock.copy": "Copy",
   "assistantUi.codeBlock.copied": "Copied",
   "assistantUi.codeBlock.copyFailed": "Could not copy — select the text manually",

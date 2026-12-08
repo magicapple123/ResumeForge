@@ -131,8 +131,7 @@ const assistantUi = {
   "assistantUi.sources.header": "参考来源（{count}）",
   /** #7：搜索失败 / 断流时来源仍在，但要标明它是上一次检索留下的。 */
   "assistantUi.sources.stale": "上次检索到的来源",
-  /** #2 代码块：语言标签缺失时的占位，以及复制按钮的三态。 */
-  "assistantUi.codeBlock.plainText": "代码",
+  /** #2 代码块：复制按钮的三态。无语言围栏已按普通文本渲染（#32），不再需要占位标签。 */
   "assistantUi.codeBlock.copy": "复制",
   "assistantUi.codeBlock.copied": "已复制",
   "assistantUi.codeBlock.copyFailed": "复制失败，请手动选中",

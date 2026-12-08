@@ -2,6 +2,9 @@
 /**
  * 助手代码块（Q16）：Prism 语法高亮 + 跟随主题的代码面。
  *
+ * 高亮的 tokenize / token 渲染已抽到 `codeHighlight.ts`（条目 23）：工具「完整返回」要复用
+ * 同一套实现，但不套本组件的外壳（那会多一个复制按钮）。这里只保留代码块自己的壳。
+ *
  * 安全边界与 `MarkdownBlock` 一致：**不用** `dangerouslySetInnerHTML`。Prism 只做
  * `tokenize`（把源码切成一棵 token 树），这里递归渲染成 React `<span>`；代码里的
  * `<script>` 仍只是文本，字符串拼接也不会成为可执行内容。
@@ -10,84 +13,17 @@
  * 从 DOM 拼回去会把 `return 1` 变成 `return1`。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import Prism from "prismjs";
-import "prismjs/components/prism-python";
-import "prismjs/components/prism-rust";
-import "prismjs/components/prism-typescript";
-import "prismjs/components/prism-jsx";
-// tsx 依赖 typescript + jsx：顺序不能反，否则组件加载时 `Prism.languages.tsx` 还不存在。
-import "prismjs/components/prism-tsx";
-import "prismjs/components/prism-json";
-import "prismjs/components/prism-bash";
-import "prismjs/components/prism-sql";
-import "prismjs/components/prism-java";
-import "prismjs/components/prism-go";
-import "prismjs/components/prism-c";
-import "prismjs/components/prism-cpp";
-import "prismjs/components/prism-yaml";
-import "prismjs/components/prism-markdown";
-import "prismjs/components/prism-diff";
-import "prismjs/components/prism-powershell";
-// docker 依赖 bash（Dockerfile 的指令着色复用它）。
-import "prismjs/components/prism-docker";
-import "prismjs/components/prism-ini";
-import "prismjs/components/prism-toml";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { copyTextToClipboard } from "../../utils/clipboard";
+import { renderToken, tokenizeCode } from "./codeHighlight";
 
 type CopyState = "idle" | "copied" | "failed";
 const COPY_FEEDBACK_MS = 2000;
-/** 超长代码（流式输出里常见）不逐 token 渲染，避免打字过程中卡顿。 */
-const TOKENIZE_LINE_LIMIT = 200;
-
-/** 常见别名 → Prism 文法名。未知语言一律退回纯文本。 */
-const LANGUAGE_ALIASES: Record<string, string> = {
-  py: "python",
-  rs: "rust",
-  ts: "typescript",
-  js: "javascript",
-  sh: "bash",
-  shell: "bash",
-  zsh: "bash",
-  yml: "yaml",
-  md: "markdown",
-  "c++": "cpp",
-  "c#": "csharp",
-  ps1: "powershell",
-  html: "markup",
-  xml: "markup",
-};
-
-/** 语言归一化；`html/xml` 显示仍保留 fence 里的原标签。 */
-export function normalizeLanguage(language: string): string {
-  const key = language.trim().toLowerCase();
-  return LANGUAGE_ALIASES[key] ?? key;
-}
-
-function tokenClassName(token: Prism.Token): string {
-  const aliases = Array.isArray(token.alias) ? token.alias : token.alias ? [token.alias] : [];
-  return ["token", token.type, ...aliases].join(" ");
-}
-
-function renderToken(token: string | Prism.Token, key: number): ReactNode {
-  if (typeof token === "string") return token;
-  const content = Array.isArray(token.content)
-    ? token.content.map((child, index) => renderToken(child, index))
-    : typeof token.content === "string"
-      ? token.content
-      : renderToken(token.content, 0);
-  return (
-    <span key={key} className={tokenClassName(token)}>
-      {content}
-    </span>
-  );
-}
 
 export interface CodeBlockProps {
   code: string;
-  /** 围栏里的 info string（原样展示在语言标签上）。 */
+  /** 围栏里的 info string（原样展示在语言标签上）。无语言围栏由 `MarkdownBlock` 直接渲染成普通文本，不走这里。 */
   language: string;
 }
 
@@ -103,18 +39,7 @@ export default function CodeBlock({ code, language }: CodeBlockProps) {
     [],
   );
 
-  const grammarName = normalizeLanguage(language);
-  const tokens = useMemo(() => {
-    const grammar = Prism.languages[grammarName];
-    if (!grammar) return null;
-    if (code.split("\n").length > TOKENIZE_LINE_LIMIT) return null;
-    try {
-      return Prism.tokenize(code, grammar);
-    } catch {
-      // 文法/解析异常不能白屏：退回纯文本，语言标签与复制内容都不变。
-      return null;
-    }
-  }, [code, grammarName]);
+  const tokens = useMemo(() => tokenizeCode(code, language), [code, language]);
 
   const handleCopy = async () => {
     // 不裁空白：首行缩进是代码的一部分。
@@ -134,9 +59,7 @@ export default function CodeBlock({ code, language }: CodeBlockProps) {
   return (
     <div className="assistant-code-block">
       <div className="assistant-code-block-head">
-        <span className="assistant-code-block-lang">
-          {language || t("assistantUi.codeBlock.plainText")}
-        </span>
+        <span className="assistant-code-block-lang">{language}</span>
         <button
           type="button"
           className={`assistant-code-block-copy assistant-code-block-copy--${copyState}`}
@@ -146,7 +69,7 @@ export default function CodeBlock({ code, language }: CodeBlockProps) {
           {label}
         </button>
       </div>
-      <pre className="assistant-code-block-pre" tabIndex={0}>
+      <pre className="assistant-code-block-pre assistant-code-tokens" tabIndex={0}>
         <code className={language ? `language-${language}` : undefined}>
           {tokens ? tokens.map((token, index) => renderToken(token, index)) : code}
         </code>

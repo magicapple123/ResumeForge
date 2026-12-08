@@ -75,8 +75,18 @@ function parseMarkdownBlocks(content: string, sourceMap?: AssistantSourceNumber[
         codeLines.push(lines[nextIndex]);
         nextIndex += 1;
       }
+      const code = codeLines.join("\n");
+      // 条目 32：模型常用**无语言围栏**包纯文本（"AICapabilityHub Pro · …"这类），
+      // 那不是代码。按普通文本块渲染：保留换行与缩进、长行折行，没有语言标签、复制
+      // 按钮和横向滚动；用户仍可框选复制。真正带语言的围栏照旧走 `CodeBlock`。
       result.push(
-        <CodeBlock key={`code-${index}`} code={codeLines.join("\n")} language={fence.language} />,
+        fence.language.trim() === "" ? (
+          <div key={`plain-${index}`} className="assistant-plain-block">
+            {code}
+          </div>
+        ) : (
+          <CodeBlock key={`code-${index}`} code={code} language={fence.language} />
+        ),
       );
       // 闭围栏那一行也要跳过（`nextIndex` 此时正停在它上面）；未闭合时 `nextIndex`
       // 已到末尾，把 index 推到末尾让循环结束。减一因为 for 循环还会自增一次。

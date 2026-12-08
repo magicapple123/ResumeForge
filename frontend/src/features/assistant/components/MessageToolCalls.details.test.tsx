@@ -399,4 +399,77 @@ describe("tool card details", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(t("assistantUi.toolCalls.copiedResult"))).toBeNull();
   });
+
+  // #23：工具返回的文件内容按参数里的扩展名高亮。`args_preview` 的 path 通常只有名字
+  // （后端白名单不带值），所以这里同时验证回退到 `arguments` 的那条路径。
+  it("highlights a .rs file result when args point at a known extension", async () => {
+    const rustCode =
+      "use std::fmt;\n\n#[derive(Debug)]\npub struct Config {\n    pub name: String,\n}\n\nimpl Config {\n    pub fn new() -> Self {\n        assert!(true);\n        Self { name: String::new() }\n    }\n}";
+    renderCalls([
+      call({
+        preview: null,
+        changed: false,
+        args_preview: [{ key: "path" }],
+        arguments: { path: "src/lib.rs" },
+        result_text: rustCode,
+      }),
+    ]);
+    await expandStep();
+    fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
+    const pre = document.querySelector(".assistant-tool-call-result-pre") as HTMLElement;
+
+    expect(pre).not.toBeNull();
+    expect(pre.className).toContain("assistant-code-tokens");
+    // 不套 CodeBlock 外壳：仍然只有一个「复制」按钮（「完整返回」自己那个）。
+    expect(pre.querySelector(".assistant-code-block-copy")).toBeNull();
+    expect(pre.querySelector(".token.keyword")?.textContent).toBe("use");
+    expect(pre.querySelector(".token.attribute")).not.toBeNull();
+    expect(pre.querySelector(".token.type-definition")?.textContent).toBe("Config");
+    expect(pre.querySelector(".token.function-definition")?.textContent).toBe("new");
+    expect(pre.querySelector(".token.macro")?.textContent).toBe("assert!");
+    expect(pre.textContent).toBe(rustCode);
+    expect(pre.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("keeps command output without a known extension as plain text", async () => {
+    const output = "PASS src/components/Foo.test.tsx\nTests: 12 passed";
+    renderCalls([
+      call({
+        preview: null,
+        changed: false,
+        args_preview: [{ key: "command", value: "pnpm test" }],
+        arguments: { command: "pnpm test" },
+        result_text: output,
+      }),
+    ]);
+    await expandStep();
+    fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
+    const pre = document.querySelector(".assistant-tool-call-result-pre") as HTMLElement;
+
+    expect(pre.textContent).toBe(output);
+    expect(pre.className).not.toContain("assistant-code-tokens");
+    expect(pre.querySelector(".token")).toBeNull();
+    expect(pre.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("does not highlight a source file longer than the tokenize limit", async () => {
+    const longRust = Array.from({ length: 201 }, (_, index) => `let v${index} = ${index};`).join(
+      "\n",
+    );
+    renderCalls([
+      call({
+        preview: null,
+        changed: false,
+        args_preview: [{ key: "file_path", value: "src/huge.rs" }],
+        result_text: longRust,
+      }),
+    ]);
+    await expandStep();
+    fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
+    const pre = document.querySelector(".assistant-tool-call-result-pre") as HTMLElement;
+
+    expect(pre.textContent).toBe(longRust);
+    expect(pre.className).not.toContain("assistant-code-tokens");
+    expect(pre.querySelector(".token")).toBeNull();
+  });
 });

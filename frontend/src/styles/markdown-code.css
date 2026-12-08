@@ -20,6 +20,22 @@
   background: var(--rf-code-surface);
 }
 
+/*
+ * 条目 32：无语言围栏按普通文本块渲染。模型常拿无语言围栏包纯文本（项目名、时间段、
+ * 团队规模），它不是代码：不要等宽字体、语言标签、复制按钮或横向滚动。`pre-wrap`
+ * 保留换行与缩进，长句自动折行；`overflow-wrap: anywhere` 兜住超长英文串。
+ * 颜色走语义变量，浅色/深色主题共用一套（`--rf-text-body` 在 dark-tokens 里有覆盖）。
+ */
+.assistant-plain-block {
+  margin: 8px 0;
+  color: var(--rf-text-body);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .assistant-code-block-head {
   display: flex;
   align-items: center;
@@ -130,84 +146,104 @@
   }
 }
 
-/* Prism token 着色（Q16）：全部限定在代码块内，不污染页面其它 token/class。 */
-.assistant-code-block-pre .token.comment,
-.assistant-code-block-pre .token.prolog,
-.assistant-code-block-pre .token.doctype,
-.assistant-code-block-pre .token.cdata {
+/* Prism token 着色（Q16 / 条目 23）：全部限定在带 `.assistant-code-tokens` 的 `<pre>` 内，
+ * 不污染页面其它 token/class。围栏代码块与工具「完整返回」共用这一套颜色。 */
+.assistant-code-tokens .token.comment,
+.assistant-code-tokens .token.prolog,
+.assistant-code-tokens .token.doctype,
+.assistant-code-tokens .token.cdata {
   color: var(--rf-code-comment);
   font-style: italic;
 }
 
-.assistant-code-block-pre .token.punctuation {
+.assistant-code-tokens .token.punctuation {
   color: var(--rf-code-punctuation);
 }
 
-.assistant-code-block-pre .token.property,
-.assistant-code-block-pre .token.tag,
-.assistant-code-block-pre .token.constant,
-.assistant-code-block-pre .token.symbol,
-.assistant-code-block-pre .token.deleted {
+.assistant-code-tokens .token.property,
+.assistant-code-tokens .token.tag,
+.assistant-code-tokens .token.constant,
+.assistant-code-tokens .token.symbol,
+.assistant-code-tokens .token.deleted {
   color: var(--rf-code-property);
 }
 
-.assistant-code-block-pre .token.boolean,
-.assistant-code-block-pre .token.number {
+.assistant-code-tokens .token.boolean,
+.assistant-code-tokens .token.number {
   color: var(--rf-code-number);
 }
 
-.assistant-code-block-pre .token.selector,
-.assistant-code-block-pre .token.attr-name,
-.assistant-code-block-pre .token.string,
-.assistant-code-block-pre .token.char,
-.assistant-code-block-pre .token.builtin,
-.assistant-code-block-pre .token.inserted {
+.assistant-code-tokens .token.selector,
+.assistant-code-tokens .token.attr-name,
+.assistant-code-tokens .token.string,
+.assistant-code-tokens .token.char,
+.assistant-code-tokens .token.builtin,
+.assistant-code-tokens .token.inserted {
   color: var(--rf-code-string);
 }
 
-.assistant-code-block-pre .token.operator,
-.assistant-code-block-pre .token.entity,
-.assistant-code-block-pre .token.url,
-.assistant-code-block-pre .token.variable {
+.assistant-code-tokens .token.operator,
+.assistant-code-tokens .token.entity,
+.assistant-code-tokens .token.url,
+.assistant-code-tokens .token.variable {
   color: var(--rf-code-operator);
 }
 
-.assistant-code-block-pre .token.atrule,
-.assistant-code-block-pre .token.attr-value,
-.assistant-code-block-pre .token.keyword {
+.assistant-code-tokens .token.atrule,
+.assistant-code-tokens .token.attr-value,
+.assistant-code-tokens .token.keyword {
   color: var(--rf-code-keyword);
 }
 
-.assistant-code-block-pre .token.function,
-.assistant-code-block-pre .token.function-name {
+.assistant-code-tokens .token.function,
+.assistant-code-tokens .token.function-name {
   color: var(--rf-code-function);
 }
 
-.assistant-code-block-pre .token.class-name,
-.assistant-code-block-pre .token.maybe-class-name,
-.assistant-code-block-pre .token.namespace {
+.assistant-code-tokens .token.class-name,
+.assistant-code-tokens .token.maybe-class-name,
+.assistant-code-tokens .token.namespace {
   color: var(--rf-code-class);
 }
 
-.assistant-code-block-pre .token.regex,
-.assistant-code-block-pre .token.important {
+/*
+ * 条目 23：补四种原先没有专属配色的 token（Rust 的 `#[derive]` / `struct` 类型名 /
+ * `fn` 函数名 / `assert!`）。它们本来就带 Prism alias（attr-name / class-name /
+ * function / property），颜色会借道上面的规则；这里显式覆盖，避免以后 alias 变化时
+ * 悄悄退回默认色。放在这些规则之后，同权重时后者生效。
+ */
+.assistant-code-tokens .token.attribute {
+  color: var(--rf-code-attribute);
+}
+
+.assistant-code-tokens .token.type-definition,
+.assistant-code-tokens .token.function-definition {
+  color: var(--rf-code-function);
+}
+
+.assistant-code-tokens .token.macro {
+  color: var(--rf-code-keyword);
+}
+
+.assistant-code-tokens .token.regex,
+.assistant-code-tokens .token.important {
   color: var(--rf-code-regex);
 }
 
-.assistant-code-block-pre .token.important,
-.assistant-code-block-pre .token.bold {
+.assistant-code-tokens .token.important,
+.assistant-code-tokens .token.bold {
   font-weight: 600;
 }
 
-.assistant-code-block-pre .token.italic {
+.assistant-code-tokens .token.italic {
   font-style: italic;
 }
 
 /* diff：整行底色的深浅由主题 token 决定。 */
-.assistant-code-block-pre .token.deleted {
+.assistant-code-tokens .token.deleted {
   color: var(--rf-code-deleted);
 }
 
-.assistant-code-block-pre .token.inserted {
+.assistant-code-tokens .token.inserted {
   color: var(--rf-code-inserted);
 }

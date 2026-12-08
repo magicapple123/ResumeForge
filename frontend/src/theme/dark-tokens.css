@@ -35,6 +35,8 @@
   --rf-code-operator: #ff7b72;
   --rf-code-punctuation: #e6edf3;
   --rf-code-property: #79c0ff;
+  /* 条目 23：Rust `#[derive]` 等修饰属性；与 property 同色（深色下同档提亮）。 */
+  --rf-code-attribute: #79c0ff;
   --rf-code-builtin: #ffa657;
   --rf-code-regex: #7ee787;
   --rf-code-deleted: #ffdcd7;
