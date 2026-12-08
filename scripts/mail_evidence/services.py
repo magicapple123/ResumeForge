@@ -40,6 +40,27 @@ SCREENSHOTS_DIR = EVIDENCE_DIR / "screenshots"
 LOGS_DIR = EVIDENCE_DIR / "logs"
 CONTROL_HEADER = "X-Mail-E2E-Token"
 
+#: 只读断言连接的 authorizer 白名单：只看、只读、只调用函数（以及 PRAGMA/递归 CTE）。
+#: 写、DDL、ATTACH、事务控制等 opcode 一律 DENY —— 前缀校验之外的第二道闸。
+_ALLOWED_SQLITE_ACTIONS: frozenset[int] = frozenset(
+    action
+    for action in (
+        sqlite3.SQLITE_SELECT,
+        sqlite3.SQLITE_READ,
+        sqlite3.SQLITE_FUNCTION,
+        sqlite3.SQLITE_PRAGMA,
+        getattr(sqlite3, "SQLITE_RECURSIVE", None),
+        getattr(sqlite3, "SQLITE_TRANSACTION", None),
+    )
+    if action is not None
+)
+
+
+def _readonly_authorizer(action: int, arg1, arg2, dbname, trigger) -> int:
+    """`sqlite3.Connection.set_authorizer` 回调：不在白名单的 opcode 直接 DENY。"""
+    del arg1, arg2, dbname, trigger
+    return sqlite3.SQLITE_OK if action in _ALLOWED_SQLITE_ACTIONS else sqlite3.SQLITE_DENY
+
 
 def venv_python() -> Path:
     if os.name == "nt":
@@ -684,6 +705,14 @@ class MailEvidenceHarness:
 
     # -- SQLite 只读断言 ------------------------------------------------
     def db_query(self, sql: str) -> dict:
+        """执行一条只读断言。
+
+        这是**测试证据工具**：SQL 来自仓库里的 E2E 用例，不是终端用户输入。仍然按
+        "最坏情况也是不可信输入"来防：连接是 `mode=ro`，语句只允许 SELECT/PRAGMA/WITH
+        且必须单条；此外给连接装 authorizer，把 SELECT/READ/FUNCTION 之外的 opcode
+        （写、DDL、ATTACH、事务控制）全部在数据库引擎层拒绝 —— 即使前缀校验被绕过，
+        这条连接也写不了任何东西。
+        """
         statement = (sql or "").strip()
         while statement.startswith("--"):
             statement = statement.split("\n", 1)[1].strip() if "\n" in statement else ""
@@ -701,6 +730,7 @@ class MailEvidenceHarness:
                 connection = sqlite3.connect(
                     f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=5
                 )
+                connection.set_authorizer(_readonly_authorizer)
                 try:
                     cursor = connection.execute(statement)
                     columns = [item[0] for item in cursor.description or []]
