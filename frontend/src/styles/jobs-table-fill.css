@@ -1,0 +1,153 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 岗位广场的**行密度与铺满**（2026-12-09）。
+ *
+ * 从 `jobs.css` 搬出来：那边已 368 行，这套规则还要长（高度链 + 标签单行 + 分页贴底），
+ * 留在原地会顶破 500 行硬闸门。
+ *
+ * 目标只有一句：**10 条/页时正好铺满一屏，不出现页面右侧竖滚条**。
+ * 三件事一起做才成立——
+ * 1. 技能标签单行（换行会把行高从 41px 顶到 111px）；
+ * 2. 行内边距只定下限，余量由 `table { height: 100% }` 均分（窗口高就松，矮就紧）；
+ * 3. 高度链从 `.jobs-page` 一路传到 `table`，分页 `margin-top: auto` 贴底。
+ */
+
+
+/* ---------------------------------------------------------------------------
+   岗位广场行密度（2026-12-09）
+
+   10 条/页时整页高了一点点，右侧就长出竖滚条。两条一起收：
+
+   1. 技能标签**单行不换行**（`.job-skill-tags`）：标签一换行行高从 41px 顶到 111px，
+      这不是"紧一点点"能救的。超出部分在中间裁，`+N` 留在末尾始终可见。
+   2. 单元格纵向内边距 16 → 12：10 行共省 80px，正好把"差一点点"补上。
+
+   只作用于岗位表，详情页的标签照旧换行。
+--------------------------------------------------------------------------- */
+.job-skill-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.job-skill-tags-clip {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  flex: 0 1 auto;
+}
+
+.job-skill-tags-more {
+  flex: 0 0 auto;
+}
+
+/* 纵向内边距只定**下限**：5px 让一行最低 59px，剩下的高度由下面
+   `table { height: 100% }` 均分给 10 行 —— 窗口高就自动变松（铺满一屏），
+   窗口矮就收到 57px；再矮才轮到表格内部滚动。松紧随窗口走，不写死。 */
+.jobs-table .ant-table-tbody > tr > td {
+  padding-block: 5px;
+}
+
+/* 分页与表格之间原来是 antd 默认的 16px：10 条/页时这 8px 就是压垮骆驼的最后一根。 */
+.job-table-host .ant-table-wrapper .ant-pagination {
+  margin-block: 8px 0;
+}
+
+/* ---------------------------------------------------------------------------
+   岗位页铺满一屏（2026-12-09）
+
+   用户要的是“10 条/页刚好铺满、不出现页面竖滚条”，不是“把行压扁”。
+   行高由内容给下限，多出来的高度按 HTML 表格规则均分给数据行——表格自己撑满，
+   页面就不再滚动。任何一层断链都只是退化成“自然高度”，不会塌。
+
+   只有岗位页（`.jobs-page`）吃这套：别的页仍是普通流式布局。
+--------------------------------------------------------------------------- */
+.jobs-page {
+  display: flex;
+  flex-direction: column;
+  /* 明确的高度（不是 min-height）：只有确定高度，表格才能把余量均分给行、真正铺满。
+     参照 `.app-content`（滚动容器）的内容盒，所以 100% 就是“这一屏还剩多少”。 */
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.jobs-page .job-table-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.jobs-page .job-table-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * 这里是整条高度链最容易断的一环：`.job-table-host` 的高度是 flex 分出来的**使用值**，
+ * 它的 computed height 仍是 auto，子元素写 `height: 100%` 一律无效（退回内容高）。
+ * 所以用 grid 的 `minmax(0, 1fr)`——它会**强制**把表格压进可用高度，
+ * 而不是像 flex 那样被内容撑开（`.ant-spin-container` 曾达 903px / 容器 463px）。
+ *
+ * 两行：表格吃掉剩余高度，分页按自身高度贴在底部。
+ */
+/* `.ant-table-wrapper` 与 `.ant-spin` 都是 block 壳：高度随内容长到 903px，
+   链就是断在这两层（antd 6 没有 `.ant-spin-nested-loading`，别照旧文档写）。 */
+.jobs-page .job-table-host .ant-table-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* `.ant-spin` 同上。 */
+.jobs-page .job-table-host .ant-spin {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.jobs-page .job-table-host .ant-spin-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.jobs-page .job-table-host .ant-table {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.jobs-page .job-table-host .ant-table-container,
+.jobs-page .job-table-host .ant-table-content {
+  height: 100%;
+}
+
+/* 表头按内容高，剩下的均分给数据行——这就是“铺满”的全部。 */
+.jobs-page .job-table-host .ant-table-content > table {
+  height: 100%;
+}
+
+/* 表头也跟着收一点：它每天占 43px，10 行矮窗口时这 8px 就是最后一根稻草。 */
+.jobs-page .job-table-host .ant-table-thead > tr > th {
+  padding-block: 8px;
+}
+
+/* 分页按自身高度贴底，不再被表格内容顶到视口外。 */
+.jobs-page .job-table-host .ant-pagination {
+  margin-block: 6px 0;
+}
+
+/* 兜底：10 行 × 最小行高确实装不下时（窗口很矮），让表格自己滚，
+   页面级不再出现竖滚条。装得下的时候这条完全不起作用。 */
+.jobs-page .job-table-host .ant-table-content {
+  overflow-y: auto;
+}

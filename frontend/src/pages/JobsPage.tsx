@@ -292,7 +292,7 @@ export default function JobsPage() {
   };
 
   return (
-    <div>
+    <div className="jobs-page">
       <JobFilterBar
         keyword={keyword}
         setKeyword={setKeyword}

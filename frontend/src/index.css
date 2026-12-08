@@ -27,6 +27,8 @@
 @import "./styles/form-state.css";
 @import "./styles/recognition.css";
 @import "./styles/jobs.css";
+/* 岗位广场的行密度与"铺满一屏"：jobs.css 已到 368 行，这套规则另起一片。 */
+@import "./styles/jobs-table-fill.css";
 /* #17 从链接导入的多链接队列与视觉待审阅：jobs.css 已贴 500 行预算，另起一片。 */
 @import "./styles/jobs-import.css";
 @import "./styles/apply.css";

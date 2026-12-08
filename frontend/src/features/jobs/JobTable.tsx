@@ -196,8 +196,9 @@ export default function JobTable({
                 <Tag style={{ marginInlineEnd: 0 }}>{t(JOB_SOURCE_LABEL_KEYS.manual)}</Tag>
               )}
             </div>
-            <div style={{ marginTop: 4 }}>
-              <SkillTags tags={job.keywords} max={4} />
+            <div style={{ marginTop: 4, minWidth: 0 }}>
+              {/* nowrap：标签换行会把行高顶起来，10 条/页就撑出页面竖滚条。 */}
+              <SkillTags tags={job.keywords} max={4} nowrap />
             </div>
           </div>
         </Tooltip>
