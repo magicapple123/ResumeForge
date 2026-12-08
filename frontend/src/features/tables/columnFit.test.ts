@@ -187,3 +187,32 @@ describe("fitColumns · 边界", () => {
     expect(idealWidthOf([])).toBe(0);
   });
 });
+
+describe("fitColumns · 绝不比容器宽（横滚条回归）", () => {
+  /**
+   * 125% 系统缩放 / 非整数 DPR 下，内容盒常是 1225.6 这种小数。四舍五入成 1226 会让
+   * 表格比容器宽 0.4px——浏览器判定溢出，`.ant-table-content` 立刻长出一条横向滚动条
+   * （用户截图里那根灰条）。所以表宽必须**向下取整**，且列宽和与之严格相等。
+   */
+  it("小数容器宽：表宽向下取整，且等于列宽和", () => {
+    for (const width of [1225.6, 1091.5, 979.99, 840.4]) {
+      const fit = fitColumns(SPECS, width);
+      const total = Object.values(fit.widths).reduce((sum, value) => sum + value, 0);
+
+      expect(fit.tableWidth).toBeLessThanOrEqual(Math.floor(width));
+      // 第 1 档列宽只到 ideal、剩余靠 table-layout: fixed 放大；压缩档必须严格相等，
+      // 否则列宽和会把表撑出 1px。
+      expect(total).toBeLessThanOrEqual(fit.tableWidth);
+      if (fit.tableWidth < idealWidthOf(SPECS)) expect(total).toBe(fit.tableWidth);
+      // 最重要的一条：任何情况下都不能比容器宽半个像素。
+      expect(fit.tableWidth).toBeLessThanOrEqual(width);
+    }
+  });
+
+  it("任何宽度下都不返回大于容器宽的表宽（第 4 档除外，它就是要横滚）", () => {
+    for (let width = 300; width <= 1600; width += 7) {
+      const fit = fitColumns(SPECS, width + 0.37);
+      if (!fit.overflow) expect(fit.tableWidth).toBeLessThanOrEqual(width + 0.37);
+    }
+  });
+});

@@ -42,7 +42,28 @@ function viewportFallbackWidth(): number {
 }
 
 /**
- * 订阅某元素的宽度（内容盒，取整）。
+ * 量出内容盒宽度的**精确浮点值**（不减到整数）。
+ *
+ * `clientWidth` / `ResizeObserver.contentRect` 都会把 1100.59 报成 1101，
+ * 而表格按 1101 排就会比容器宽 0.41px——浏览器判定溢出，`.ant-table-content`
+ * 立刻长出一条横向滚动条（thumb 几乎占满整轨，看起来就是表格底下一根灰条）。
+ * 只有 `getBoundingClientRect().width` 保留小数，所以在这里自己扣掉 padding/border。
+ */
+function preciseContentWidth(node: HTMLElement): number {
+  const rect = node.getBoundingClientRect().width;
+  if (!Number.isFinite(rect) || rect <= 0) return 0;
+  const style = getComputedStyle(node);
+  const px = (value: string): number => {
+    const parsed = parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const box =
+    px(style.paddingLeft) + px(style.paddingRight) + px(style.borderLeftWidth) + px(style.borderRightWidth);
+  return Math.max(0, rect - box);
+}
+
+/**
+ * 订阅某元素的宽度（内容盒，**向下取整**）。
  *
  * @param ref 宿主元素。表格把它挂在包裹层（不是 `<table>` 本身：表格宽度由 `scroll.x`
  *   决定，量它会得到"已经按列宽算好的值"，失去"容器能给多少"这个信息）。
@@ -53,7 +74,7 @@ export function useElementWidth<T extends HTMLElement>(
   fallback?: number,
 ): number {
   const resolve = useCallback(
-    () => Math.max(0, Math.round(fallback ?? viewportFallbackWidth())),
+    () => Math.max(0, Math.floor(fallback ?? viewportFallbackWidth())),
     [fallback],
   );
   const [width, setWidth] = useState(resolve);
@@ -62,25 +83,20 @@ export function useElementWidth<T extends HTMLElement>(
   useLayoutEffect(() => {
     const node = ref.current;
     const commit = (measured: number) => {
-      setWidth(Number.isFinite(measured) && measured > 0 ? Math.round(measured) : resolve());
+      // 向下取整：宁可少 1px（右侧一条看不见的缝），也不能多 1px 出滚动条。
+      setWidth(Number.isFinite(measured) && measured > 0 ? Math.floor(measured) : resolve());
     };
     if (!node) {
       commit(0);
       return undefined;
     }
-    // 首帧优先用 clientWidth（内容盒），与 ResizeObserver 的 contentRect 同口径：
-    // 用 boundingRect 会把 padding/border 算进去，表格就会宽出几像素、出现多余的横滚条。
-    // 但 jsdom 里 clientWidth 恒为 0（测试只桩 getBoundingClientRect），那时回退到 rect。
-    const boxWidth = node.clientWidth > 0 ? node.clientWidth : node.getBoundingClientRect().width;
-    commit(boxWidth);
+    // jsdom 里 clientWidth 恒为 0，`getBoundingClientRect` 是测试桩，两者都走同一函数。
+    commit(preciseContentWidth(node));
     // jsdom 里 `ResizeObserver` 是空壳（存在但从不回调）：首帧那一次测量已经够了。
     if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      // contentRect 是内容盒宽度（已排除 padding 与边框），与 `getBoundingClientRect`
-      // 在无 padding 的包裹层上同值；有 padding 时它更接近"真正能放列的面积"。
-      commit(entry.contentRect.width);
+    const observer = new ResizeObserver(() => {
+      // 不用 `entry.contentRect.width`：它会被取整，正是横滚条的来源。
+      commit(preciseContentWidth(node));
     });
     observer.observe(node);
     return () => {

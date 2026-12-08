@@ -55,6 +55,16 @@ const EMPTY: ColumnFitResult = { visible: new Set(), widths: {}, tableWidth: 0, 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
 /**
+ * 容器宽的"安全整数"：**向下取整**，不是四舍五入。
+ *
+ * 浏览器在 125% 缩放/小数 DPR 下，内容盒常是 1225.6 这种非整数。四舍五入成 1226 会让
+ * 表格比容器宽 0.4px —— 肉眼看不见，但浏览器判定溢出，`.ant-table-content` 立刻多出
+ * 一条横向滚动条（thumb 几乎占满整条轨道，看起来就是表格底下一根灰条）。
+ * 宁可少 1px 出现一条看不见的缝，也不能多 1px 出滚动条。
+ */
+const fitWidth = (containerWidth: number): number => Math.floor(containerWidth);
+
+/**
  * 把浮点宽度落成整数，且**总数严格等于** `total`。
  *
  * 逐个四舍五入会让列宽之和偏离容器几像素：多出来那 2px 就够让 `scroll.x` 比容器宽、
@@ -63,7 +73,7 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
  */
 function distribute(total: number, raw: number[]): number[] {
   const floors = raw.map((value) => Math.floor(value));
-  let remainder = Math.round(total) - sum(floors);
+  let remainder = Math.floor(total) - sum(floors);
   if (remainder > 0) {
     const order = raw
       .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
@@ -83,7 +93,7 @@ function fitAtIdeal(columns: ColumnFitSpec[], containerWidth: number): ColumnFit
     visible: new Set(columns.map((column) => column.key)),
     widths,
     // 只要放得下就把表宽钉在容器宽：多出来 1px 都会让 antd 渲染条横滚条。
-    tableWidth: Math.round(containerWidth),
+    tableWidth: fitWidth(containerWidth),
     overflow: false,
   };
 }
@@ -97,13 +107,13 @@ function fitCompressed(columns: ColumnFitSpec[], containerWidth: number): Column
   const sumMin = sum(columns.map((column) => column.min));
   const ratio = sumIdeal === sumMin ? 0 : (sumIdeal - containerWidth) / (sumIdeal - sumMin);
   const raw = columns.map((column) => column.ideal - (column.ideal - column.min) * ratio);
-  const rounded = distribute(Math.round(containerWidth), raw);
+  const rounded = distribute(fitWidth(containerWidth), raw);
   const widths: Record<string, number> = {};
   columns.forEach((column, index) => {
     widths[column.key] = rounded[index];
   });
-  // distribute() 已把列宽和钉在 round(container)，直接用容器宽。
-  const tableWidth = Math.round(containerWidth);
+  // distribute() 已把列宽和钉在 floor(container)，直接用同一个值，两边不会差 1px。
+  const tableWidth = fitWidth(containerWidth);
   return {
     visible: new Set(columns.map((column) => column.key)),
     widths,
