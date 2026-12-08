@@ -22,6 +22,12 @@ export const appTheme: ThemeConfig = {
     colorError: palette.error,
     colorInfo: palette.link,
     colorBorderSecondary: palette.border,
+    // Dropdown（点击式下拉）的"当前选中项"底色取全局 controlItemBgActive，而 antd 对
+    // 品牌深色 #16365c 派生出的 colorPrimaryBg 是中灰 #92989c——排序下拉里的选中项就是
+    // 一块深灰底，与浅色表单反差刺眼。Menu / Select / Table 各自已有组件 token（见下），
+    // 不受这里影响；改全局是因为"三个下拉同一症状"，写单点 CSS 只会漏。
+    controlItemBgActive: palette.brandTint,
+    controlItemBgActiveHover: palette.brandTint,
     borderRadius: 8,
     controlHeight: 40,
     fontSize: 14,

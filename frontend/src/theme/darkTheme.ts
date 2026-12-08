@@ -89,6 +89,11 @@ export const darkTheme: ThemeConfig = {
     colorBgContainer: darkPalette.surface,
     colorBgElevated: darkPalette.surfaceElevated,
     colorBgSpotlight: darkPalette.surfaceElevated,
+    // 与浅色同一处修复（见 appTheme.ts 的 controlItemBgActive 注释）：Dropdown 的
+    // 选中项不吃 Menu 的组件 token，深色下会由算法算出一块与浮起面同色的灰，
+    // 看不出选中。给它选中项那一档蓝灰。
+    controlItemBgActive: darkPalette.selectedBg,
+    controlItemBgActiveHover: darkPalette.selectedBg,
     // 几何：与浅色逐项一致（只换颜色，不改排版）。
     borderRadius: 8,
     controlHeight: 40,

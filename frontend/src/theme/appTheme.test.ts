@@ -2,6 +2,7 @@
 import { theme } from "antd";
 import { describe, expect, it } from "vitest";
 import { appTheme } from "./appTheme";
+import { darkPalette, darkTheme } from "./darkTheme";
 import { palette } from "./tokens";
 
 describe("original success and warning palette", () => {
@@ -38,5 +39,28 @@ describe("Select dropdown selected option", () => {
     });
     expect(palette.brandTint).toBe("#eaf1f8");
     expect(palette.brand).toBe("#16365c");
+  });
+});
+
+describe("Dropdown selected item (条目 25)", () => {
+  // Dropdown 的选中项底色只吃全局 controlItemBgActive，不吃 Menu/Select 的组件 token。
+  // antd 对 #16365c 派生的 colorPrimaryBg 是 #92989c 中灰，所以必须显式钉成品牌 tint。
+  it("浅色：全局 controlItemBgActive 用 brandTint（底色与 Menu 选中同一档）", () => {
+    expect(appTheme.token?.controlItemBgActive).toBe(palette.brandTint);
+    expect(appTheme.token?.controlItemBgActiveHover).toBe(palette.brandTint);
+  });
+
+  it("深色：用选中项那一档蓝灰，不交给算法派生", () => {
+    expect(darkTheme.token?.controlItemBgActive).toBe(darkPalette.selectedBg);
+    expect(darkTheme.token?.controlItemBgActiveHover).toBe(darkPalette.selectedBg);
+  });
+
+  it("Menu / Table / Select 的既有选中色不被这条全局 token 改动", () => {
+    // 三处本来就有组件级 token；这条用例锁住"改全局不影响它们"。
+    expect(appTheme.components?.Menu?.itemSelectedBg).toBe(palette.brandTint);
+    expect(appTheme.components?.Table?.rowSelectedBg).toBe(palette.brandTint);
+    expect(appTheme.components?.Select?.optionSelectedBg).toBe(palette.brandTint);
+    expect(darkTheme.components?.Menu?.itemSelectedBg).toBe(darkPalette.selectedBg);
+    expect(darkTheme.components?.Select?.optionSelectedBg).toBe(darkPalette.selectedBg);
   });
 });
