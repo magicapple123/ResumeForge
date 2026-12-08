@@ -29,7 +29,7 @@
  */
 import { UploadOutlined } from "@ant-design/icons";
 import { App, Button, Card, Flex, Space, Tag, Typography } from "antd";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { restoreTrashItem } from "../../api/trash";
 import type { ExternalResumeItem } from "../../api/externalResumes";
@@ -42,6 +42,7 @@ import LoadingBlock from "../../components/common/LoadingBlock";
 import ExternalResumeDetailDrawer from "../../features/resume/list/ExternalResumeDetailDrawer";
 import ExternalResumeUploadModal from "../../features/resume/list/ExternalResumeUploadModal";
 import { useExternalBatchDelete } from "../../features/external-resume/useExternalBatchDelete";
+import { EXTERNAL_RESUME_UPLOADED_EVENT } from "../../features/external-resume/events";
 import {
   DEFAULT_PAGE_SIZE,
   useExternalResumes,
@@ -128,6 +129,16 @@ export default function ExternalResumePanel({
   const handleChanged = useCallback(() => {
     setChangeTick((tick) => tick + 1);
     void reload();
+  }, [reload]);
+  /**
+   * 全局拖放（shell 层）上传成功后广播一条事件（问题 20 第 6 点）：本面板看不见那次上传，
+   * 只能重取列表。只做 `reload()`——不动筛选、页码与排序，用户可能正在第 3 页找东西。
+   * 与 `AssistantOrbCard` → `TouTouProvider` 的 `TOU_TOU_SETTING_EVENT` 同一手法。
+   */
+  useEffect(() => {
+    const onUploaded = (): void => void reload();
+    window.addEventListener(EXTERNAL_RESUME_UPLOADED_EVENT, onUploaded);
+    return () => window.removeEventListener(EXTERNAL_RESUME_UPLOADED_EVENT, onUploaded);
   }, [reload]);
   /**
    * 深链 `?resume=<id>`（T31 续）：提醒 / 收藏页 / 求职进度都往这里跳。命中就开详情并把

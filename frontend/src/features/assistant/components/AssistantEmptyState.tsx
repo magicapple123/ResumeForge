@@ -44,7 +44,16 @@ export default function AssistantEmptyState({
     <div className="assistant-empty-state">
       <Empty
         // 投投宣传图替代 antd 灰托盘图：主界面与悬浮卡都用同一张（悬浮卡用 CSS 缩小）。
-        image={<img src={promoPlane} alt="" className="assistant-empty-state-brand" />}
+        // `draggable={false}`：装饰图不该是拖拽源（问题 19：默认 draggable=true 时按住它拖
+        // 会触发全局「松开即可导入」遮罩）。全局 CSS 已有同款兜底，这里是就地声明。
+        image={
+          <img
+            src={promoPlane}
+            alt=""
+            draggable={false}
+            className="assistant-empty-state-brand"
+          />
+        }
         description={
           <div className="assistant-empty-state-copy">
             <Typography.Text strong>{greeting.headline}</Typography.Text>

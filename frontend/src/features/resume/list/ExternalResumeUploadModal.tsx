@@ -17,8 +17,27 @@ import { useJobSearchSelect } from "../../../hooks/remoteSearchOptions";
 
 /** 与后端 MAX_EXTERNAL_RESUME_BYTES 同一个数；两处不一致时前端会放行一个后端必拒的文件。 */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-/** 与后端 EXTERNAL_ACCEPT_SUFFIXES 同一份清单（#30：图片按无正文入库）。 */
-const ACCEPT = ".pdf,.txt,.md,.markdown,.docx,.jpg,.jpeg,.png,.webp";
+/**
+ * 外部简历接受的扩展名（与后端 `EXTERNAL_ACCEPT_SUFFIXES` 同一份清单，#30：图片按无正文入库）。
+ *
+ * **导出而不是就地写死**：全局拖放（`features/shell/GlobalFileDrop`）要按同一份清单判断
+ * "这批文件是不是外部简历"。两处各写一份必然漂移——一处补了格式、另一处还是老清单，
+ * 用户就会遇到"弹窗能传、拖进去说不支持"。
+ */
+export const EXTERNAL_RESUME_EXTS = [
+  ".pdf",
+  ".txt",
+  ".md",
+  ".markdown",
+  ".docx",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+] as const;
+/** `Upload.Dragger` / `<input accept>` 的字符串形态；由数组派生，两者不可能不一致。 */
+export const EXTERNAL_RESUME_ACCEPT = EXTERNAL_RESUME_EXTS.join(",");
+const EXTERNAL_RESUME_EXT_SET: ReadonlySet<string> = new Set(EXTERNAL_RESUME_EXTS);
 
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf(".");
@@ -105,7 +124,7 @@ export function ExternalResumeUploadModal({
       setDragError(t("resumesPage.external.uploadHint"));
       return;
     }
-    if (!ACCEPT.split(",").includes(extensionOf(picked.name))) {
+    if (!EXTERNAL_RESUME_EXT_SET.has(extensionOf(picked.name))) {
       setFile(null);
       setDragError(t("resumesPage.external.uploadUnsupported"));
       return;
@@ -147,7 +166,7 @@ export function ExternalResumeUploadModal({
       <Form layout="vertical" disabled={uploading}>
         <Form.Item extra={dragError || t("resumesPage.external.uploadHint")}>
           <Upload.Dragger
-            accept={ACCEPT}
+            accept={EXTERNAL_RESUME_ACCEPT}
             multiple={false}
             showUploadList={false}
             disabled={uploading}
