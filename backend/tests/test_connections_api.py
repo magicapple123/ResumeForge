@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import pytest
 from app.api import connections as connections_api
+from app.config import apply_browser_port
 from app.database import get_db
 from app.schemas.setting import SearchConfig
 from app.services import system_sources
@@ -174,9 +175,13 @@ def test_system_items_expose_value_and_default(connections_client):
 
 
 def test_put_system_source_updates_browser_port_and_connection_key(connections_client, db_session):
-    """改端口之后，浏览器引擎算出来的端口（CDP 连接串里的那一段）跟着变。"""
+    """改端口之后，浏览器引擎算出来的端口（CDP 连接串里的那一段）跟着变。
+
+    出厂形态的端口是**按数据目录派生**的（[28]，不再固定 9333）：两个后端进程
+    （桌面版 / 浏览器版）各用各的调试端口，否则会复用同一个 Chrome 串数据。
+    """
     before = _browser_cache_key(_apply_config())
-    assert before[0] == 9333
+    assert before[0] == apply_browser_port()
 
     response = connections_client.put(
         f"/api/connections/system/{system_sources.ITEM_BROWSER_PORT}",
@@ -192,11 +197,11 @@ def test_put_system_source_updates_browser_port_and_connection_key(connections_c
     assert after[0] == 9400
     assert after[0] != before[0]
 
-    # 恢复默认 = DELETE，端口回到出厂值。
+    # 恢复默认 = DELETE，端口回到出厂值（派生值，见 [28]）。
     reset = connections_client.delete(f"/api/connections/system/{system_sources.ITEM_BROWSER_PORT}")
     assert reset.status_code == 200
     assert _system_item(reset.json(), system_sources.ITEM_BROWSER_PORT)["is_default"] is True
-    assert _browser_cache_key(_apply_config())[0] == 9333
+    assert _browser_cache_key(_apply_config())[0] == apply_browser_port()
 
 
 def test_font_and_update_sources_follow_the_setting(connections_client, monkeypatch):
@@ -307,7 +312,7 @@ def test_old_payload_without_system_sources_is_tolerated():
 
 
 def _apply_config():
-    """投递配置的出厂形态（端口用它自己的默认值，等于 config.DEFAULT_BROWSER_PORT）。"""
+    """投递配置的出厂形态（端口存的是出厂默认 9333，但运行时按数据目录派生，见 [28]）。"""
     from app.schemas.apply import ApplyConfigIn
 
     return ApplyConfigIn()

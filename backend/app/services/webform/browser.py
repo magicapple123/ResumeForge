@@ -12,12 +12,13 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from typing import Any
 
 from sqlalchemy.orm import Session
 
-from ...config import DATA_DIR, DEFAULT_WEBFORM_BROWSER_PORT
+from ...config import DATA_DIR, webform_browser_port
 from ...schemas.apply import BrowserStatusOut
 from ..apply._config import get_apply_config
 from ..browser.browser_inputs import validated_browser_url
@@ -26,6 +27,8 @@ from ..browser.cdp_client import CdpError
 from ..browser.session_cookie_keepalive import SessionCookieKeepalive
 
 WEBFORM_PROFILE_DIR_NAME = "webform-browser-profile"
+
+logger = logging.getLogger(__name__)
 
 _manager_lock = threading.Lock()
 _browser_operation_lock = threading.Lock()
@@ -49,7 +52,13 @@ def _cache_key(config: Any) -> tuple[str, str]:
 
 
 def get_browser_manager(db: Session) -> BrowserManager:
-    """返回网申浏览器单例；浏览器选择变化时只重建网申这一侧。"""
+    """返回网申浏览器单例；浏览器选择变化时只重建网申这一侧。
+
+    端口按**数据目录**派生（``config.webform_browser_port()``）而不是固定 9334：
+    桌面版与浏览器版是两个后端进程，固定端口会让后启动的一方把先启动的浏览器当成
+    自己的复用，面板里显示成另一个数据集的资料（2026-12-08 [28]）。端口现在是
+    "数据目录决定的常量"，所以 ``_cache_key`` 里不必再带端口。
+    """
     global _manager, _manager_key
     config = get_apply_config(db)
     key = _cache_key(config)
@@ -57,12 +66,17 @@ def get_browser_manager(db: Session) -> BrowserManager:
         if _manager is None or _manager_key != key:
             if _manager is not None:
                 _manager.stop()
+            port = webform_browser_port()
+            profile_root = default_profile_dir()
             _manager = BrowserManager(
-                profile_root=default_profile_dir(),
-                port=DEFAULT_WEBFORM_BROWSER_PORT,
+                profile_root=profile_root,
+                port=port,
                 browser_choice=config.browser_choice,
                 browser_path=config.browser_path.strip() or None,
             )
+            # 排障用：两个后端同时开着时，"面板里是谁的数据"第一眼要看的就是这两项。
+            # 端口与 profile 都是本机路径，不含任何个人资料。
+            logger.info("网申浏览器已就绪 port=%s profile_root=%s", port, profile_root)
             # L1 会话续期对网申同样适用（Moka / 字节用会话 Cookie 才更要它）。
             # K2 保活只属于投递台，这里不挂。
             set_hooks = getattr(_manager, "set_hooks", None)

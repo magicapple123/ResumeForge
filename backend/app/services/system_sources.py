@@ -124,7 +124,7 @@ SYSTEM_SOURCES: tuple[SystemSource, ...] = (
         storage_key="browser_port",
         label="浏览器调试端口",
         kind=KIND_PORT,
-        hint=f"投递专用浏览器的 CDP 端口（{PORT_MIN}–{PORT_MAX}）；网申填表固定用 9334，请避开",
+        hint=f"投递专用浏览器的 CDP 端口（{PORT_MIN}–{PORT_MAX}）；不填时按数据目录派生到 9000–9299，网申填表另占 9300–9899，请避开这两段",
     ),
 )
 

@@ -9,7 +9,7 @@ from typing import Any, get_args
 
 from sqlalchemy.orm import Session
 
-from ...config import DEFAULT_BROWSER_PORT
+from ...config import DEFAULT_BROWSER_PORT, apply_browser_port
 from ...schemas.apply import (
     ApplyConfigIn,
     BrowserState,
@@ -186,21 +186,28 @@ _browser_manager: BrowserManager | None = None
 _browser_manager_key: tuple[Any, ...] | None = None
 
 
-def _browser_cache_key(config: ApplyConfigIn) -> tuple[Any, ...]:
-    """浏览器单例的缓存键：端口、浏览器选择、自定义路径任一变化都要重建。
+def _browser_port(config: ApplyConfigIn) -> int:
+    """投递浏览器的实际端口。优先级（高→低）：
 
-    端口优先级是**设置页「外部连接 → 浏览器调试端口」> 网申配置里的 browser_port >
-    config.DEFAULT_BROWSER_PORT**：前者是这台机器的"端口冲突"逃生口，后者是单个数据集
-    的偏好。反过来（数据集优先）会让"端口被占用"这个最常见的场景在切换数据集后复发，
-    所以系统级覆盖放在最前面，界面文案里也如实写明它优先。
+    1. 设置页「外部连接 → 浏览器调试端口」（``system_sources.browser_port`` 的覆盖）——
+       这台机器的"端口冲突"逃生口，放最前面，否则"端口被占用"在切换数据集后会复发；
+    2. 数据集里的 ``ApplyConfig.browser_port`` **显式值**；
+    3. ``config.apply_browser_port()`` 按数据目录派生的值（9000–9299）。
+
+    出厂默认值 ``DEFAULT_BROWSER_PORT``（9333）按"没配过"处理：它每次读写配置都会被原样
+    持久化，"存着 9333"分不清"就想要 9333"和"从没配过"；而两个后端进程都落 9333 就会
+    复用同一个 Chrome、串成另一套数据集的资料（[28]）。要固定成 9333 仍可用第 1 条。
     """
     from .. import system_sources
 
-    return (
-        system_sources.browser_port(config.browser_port or DEFAULT_BROWSER_PORT),
-        config.browser_choice,
-        config.browser_path.strip(),
-    )
+    explicit = int(config.browser_port or 0)
+    configured = explicit if explicit and explicit != DEFAULT_BROWSER_PORT else 0
+    return system_sources.browser_port(configured or apply_browser_port())
+
+
+def _browser_cache_key(config: ApplyConfigIn) -> tuple[Any, ...]:
+    """浏览器单例的缓存键：端口、浏览器选择、自定义路径任一变化都要重建。"""
+    return (_browser_port(config), config.browser_choice, config.browser_path.strip())
 
 
 def _build_browser_manager(config: ApplyConfigIn, port: int) -> BrowserManager:
@@ -218,6 +225,8 @@ def _build_browser_manager(config: ApplyConfigIn, port: int) -> BrowserManager:
     set_hooks = getattr(manager, "set_hooks", None)
     if callable(set_hooks):
         set_hooks((SessionCookieKeepalive(), BossKeepalive()))
+    # 排障用：两个后端同时开着时，"面板里是谁的数据"就看这两项（[28]）。替身可能没该属性。
+    logger.info("投递浏览器已就绪 port=%s profile=%s", port, getattr(manager, "profile_dir", ""))
     return manager
 
 

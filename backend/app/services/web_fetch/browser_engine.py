@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""browser 引擎：复用投递浏览器（BrowserManager，默认端口 9333）渲染 SPA。
+"""browser 引擎：复用投递浏览器（BrowserManager，端口按数据目录派生、显式配置优先）渲染 SPA。
 
 为什么需要它：校招站/招聘平台列表页大量是前端渲染，httpx 只能拿到一个空壳
 （<div id="root"></div>）。#16A 的口径是「http 拿到正文 <800 字符且带 SPA 标记 →

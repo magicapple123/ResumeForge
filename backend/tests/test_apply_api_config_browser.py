@@ -7,6 +7,7 @@ browser_port/fake_runner fixture 与 _job helper 定义在主文件
 """
 from types import SimpleNamespace
 
+from app.config import apply_browser_port
 from app.models.apply import ApplyTask, ApplyTaskItem
 from app.models.profile import utcnow
 from app.services.apply import apply_service
@@ -97,7 +98,9 @@ def test_browser_status_reports_stopped(client, fake_runner):
 
     assert response.status_code == 200
     assert response.json()["state"] == "stopped"
-    assert response.json()["port"] == 9333
+    # 端口按数据目录派生（[28]）：桌面版与浏览器版各用各的浏览器，不再固定 9333
+    # ——否则两个后端进程会复用同一个 Chrome，面板里串成另一套数据集的资料。
+    assert response.json()["port"] == apply_browser_port()
     # 启动浏览器时要用这个地址打开招聘网站，界面上也用它做「打开招聘网站」。
     assert response.json()["entry_url"] == "https://www.zhipin.com/"
     # 界面要能显示"实际用的是哪个浏览器"，所以状态里带上人类可读的名字。
