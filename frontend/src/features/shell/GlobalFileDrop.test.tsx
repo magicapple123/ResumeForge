@@ -52,9 +52,11 @@ function pdfFile(name: string) {
 beforeEach(() => {
   apiMocks.createManualResume.mockReset().mockResolvedValue({ id: 1, title: "导入的简历" });
   apiMocks.importDataset.mockReset().mockResolvedValue({ id: "new", name: "备份" });
-  externalApi.uploadExternalResume.mockReset().mockImplementation((file: File) =>
-    Promise.resolve({ id: 1, name: file.name.replace(/\.[^.]+$/, ""), has_text: true }),
-  );
+  externalApi.uploadExternalResume
+    .mockReset()
+    .mockImplementation((file: File) =>
+      Promise.resolve({ id: 1, name: file.name.replace(/\.[^.]+$/, ""), has_text: true }),
+    );
 });
 
 afterEach(() => {
@@ -67,11 +69,11 @@ describe("GlobalFileDrop", () => {
     renderDrop();
 
     fireEvent.dragEnter(window, { dataTransfer: { types: ["Files"] } });
-    expect(screen.getByText("松开即可导入")).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.getByText("松开即可导入")).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
 
     // 用 `.zip`（数据集备份）：走的是同步弹确认框的分支，不会在用例结束后才异步上传。
     dropFile("resume.zip");
-    expect(screen.queryByText("松开即可导入")).not.toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.queryByText("松开即可导入")).not.toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 
   it("不支持的类型明确提示，而不是静默忽略", async () => {
@@ -80,7 +82,7 @@ describe("GlobalFileDrop", () => {
     // `.txt` 现在算外部简历格式（问题 20），换个真正不认识的扩展名。
     dropFile("notes.rtf");
 
-    expect(await screen.findByText(/不支持的文件类型「\.rtf」/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText(/不支持的文件类型「\.rtf」/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
     expect(apiMocks.importDataset).not.toHaveBeenCalled();
     expect(apiMocks.createManualResume).not.toHaveBeenCalled();
     expect(externalApi.uploadExternalResume).not.toHaveBeenCalled();
@@ -91,7 +93,7 @@ describe("GlobalFileDrop", () => {
 
     dropFile("校招线.zip");
 
-    expect((await screen.findAllByText("导入备份包为新数据集？")).length).toBeGreaterThan(0);  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect((await screen.findAllByText("导入备份包为新数据集？")).length).toBeGreaterThan(0); // i18n-ok: 断言真实中文提示文案（拖放链路）
     fireEvent.click(screen.getByRole("button", { name: /导\s*入/ }));
 
     await waitFor(() => expect(apiMocks.importDataset).toHaveBeenCalledTimes(1));
@@ -116,9 +118,9 @@ describe("GlobalFileDrop", () => {
     dropFile("校招线.zip");
     fireEvent.click(await screen.findByRole("button", { name: /导\s*入/ }));
 
-    expect(await screen.findByText(/1 份数据集失败/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
-    expect(screen.getByText(/实习线：子包已损坏/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
-    expect(screen.getByText(/已导入数据集「校招线」/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText(/1 份数据集失败/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.getByText(/实习线：子包已损坏/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.getByText(/已导入数据集「校招线」/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 
   it(".json 作为一份新简历导入，目录名去掉扩展名作标题", async () => {
@@ -126,7 +128,7 @@ describe("GlobalFileDrop", () => {
 
     dropFile("张三-后端.json", JSON.stringify({ name: "张三", summary: "关注后端。" }));
 
-    expect((await screen.findAllByText("从 JSON 新建一份简历？")).length).toBeGreaterThan(0);  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect((await screen.findAllByText("从 JSON 新建一份简历？")).length).toBeGreaterThan(0); // i18n-ok: 断言真实中文提示文案（拖放链路）
     fireEvent.click(screen.getByRole("button", { name: /新建简历/ }));
 
     await waitFor(() => expect(apiMocks.createManualResume).toHaveBeenCalledTimes(1));
@@ -143,7 +145,7 @@ describe("GlobalFileDrop", () => {
     dropFile("坏了.json", "{不是 JSON");
     fireEvent.click(await screen.findByRole("button", { name: /新建简历/ }));
 
-    expect(await screen.findByText(/JSON 解析失败/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText(/JSON 解析失败/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
     expect(apiMocks.createManualResume).not.toHaveBeenCalled();
   });
 });
@@ -167,7 +169,7 @@ describe("GlobalFileDrop：页面内图片不是文件拖入（问题 19）", ()
       },
     });
 
-    expect(screen.queryByText("松开即可导入")).not.toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.queryByText("松开即可导入")).not.toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 
   it("items 里是 zip → 遮罩照常出现", () => {
@@ -177,7 +179,7 @@ describe("GlobalFileDrop：页面内图片不是文件拖入（问题 19）", ()
       dataTransfer: { items: [{ kind: "file", type: "application/zip" }], types: ["Files"] },
     });
 
-    expect(screen.getByText("松开即可导入")).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.getByText("松开即可导入")).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 
   it("拿不到 items 时回退到 types 判据（老浏览器 / 测试构造）", () => {
@@ -185,7 +187,7 @@ describe("GlobalFileDrop：页面内图片不是文件拖入（问题 19）", ()
 
     fireEvent.dragEnter(window, { dataTransfer: { items: [], types: ["Files"] } });
 
-    expect(screen.getByText("松开即可导入")).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.getByText("松开即可导入")).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 
   it("items 里没有 file（拖选中文字）→ 不出现遮罩", () => {
@@ -195,7 +197,7 @@ describe("GlobalFileDrop：页面内图片不是文件拖入（问题 19）", ()
       dataTransfer: { items: [{ kind: "string", type: "text/plain" }], types: ["text/plain"] },
     });
 
-    expect(screen.queryByText("松开即可导入")).not.toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.queryByText("松开即可导入")).not.toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 
   it("从系统拖入的图片（只有 Files，没有 text/uri-list）→ 遮罩出现", () => {
@@ -205,7 +207,7 @@ describe("GlobalFileDrop：页面内图片不是文件拖入（问题 19）", ()
       dataTransfer: { items: [{ kind: "file", type: "image/png" }], types: ["Files"] },
     });
 
-    expect(screen.getByText("松开即可导入")).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.getByText("松开即可导入")).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 });
 
@@ -227,7 +229,7 @@ describe("GlobalFileDrop：外部简历格式（问题 20）", () => {
     const [file, options] = externalApi.uploadExternalResume.mock.calls[0];
     expect((file as File).name).toBe("张三.pdf");
     expect(options).toEqual({ jobId: null });
-    expect(await screen.findByText("已上传「张三」")).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText("已上传「张三」")).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
     expect(onUploaded).toHaveBeenCalledTimes(1);
     window.removeEventListener(EXTERNAL_RESUME_UPLOADED_EVENT, onUploaded);
   });
@@ -238,9 +240,9 @@ describe("GlobalFileDrop：外部简历格式（问题 20）", () => {
     dropFiles([pdfFile("a.pdf"), pdfFile("b.pdf"), pdfFile("c.pdf")]);
 
     await waitFor(() => expect(externalApi.uploadExternalResume).toHaveBeenCalledTimes(3));
-    expect(await screen.findByText("已上传 3 份外部简历")).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText("已上传 3 份外部简历")).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
     // 批量不逐份弹成功：三份各自一条会把屏幕刷满。
-    expect(screen.queryByText("已上传「a」")).not.toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.queryByText("已上传「a」")).not.toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 
   it("批量里有一份失败 → 汇总点名失败的那份，其余照常上传", async () => {
@@ -253,7 +255,7 @@ describe("GlobalFileDrop：外部简历格式（问题 20）", () => {
 
     dropFiles([pdfFile("好.pdf"), pdfFile("坏.pdf")]);
 
-    expect(await screen.findByText(/已上传 1 份外部简历，坏\.pdf 上传失败/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText(/已上传 1 份外部简历，坏\.pdf 上传失败/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
     expect(externalApi.uploadExternalResume).toHaveBeenCalledTimes(2);
   });
 
@@ -262,7 +264,7 @@ describe("GlobalFileDrop：外部简历格式（问题 20）", () => {
 
     dropFiles([new File(["x"], "备份.zip"), pdfFile("张三.pdf")]);
 
-    expect(await screen.findByText(/请按类型分批拖入/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText(/请按类型分批拖入/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
     expect(externalApi.uploadExternalResume).not.toHaveBeenCalled();
     expect(apiMocks.importDataset).not.toHaveBeenCalled();
   });
@@ -272,7 +274,7 @@ describe("GlobalFileDrop：外部简历格式（问题 20）", () => {
 
     dropFiles(Array.from({ length: 21 }, (_, index) => pdfFile(`r${index}.pdf`)));
 
-    expect(await screen.findByText(/一次最多拖入 20 个文件/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText(/一次最多拖入 20 个文件/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
     expect(externalApi.uploadExternalResume).not.toHaveBeenCalled();
   });
 
@@ -299,7 +301,7 @@ describe("GlobalFileDrop：外部简历格式（问题 20）", () => {
 
     dropFiles([new File(["png"], "证件照.png", { type: "image/png" })]);
 
-    expect((await screen.findAllByText("这张图片要怎么用？")).length).toBeGreaterThan(0);  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect((await screen.findAllByText("这张图片要怎么用？")).length).toBeGreaterThan(0); // i18n-ok: 断言真实中文提示文案（拖放链路）
     // 没有明确目标简历时「设为简历照片」置灰（见 GlobalFileDrop 的 confirmImage 注释）。
     expect(screen.getByRole("button", { name: /设为简历照片/ })).toBeDisabled();
     expect(externalApi.uploadExternalResume).not.toHaveBeenCalled();
@@ -323,8 +325,8 @@ describe("GlobalFileDrop：外部简历格式（问题 20）", () => {
     dropFiles([pdfFile("张三.pdf"), new File(["png"], "证件照.png", { type: "image/png" })]);
 
     await waitFor(() => expect(externalApi.uploadExternalResume).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("这张图片要怎么用？")).not.toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
-    expect(await screen.findByText("已上传 2 份外部简历")).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
-    expect(screen.getByText(/其中 1 张图片按无正文的外部简历入库/)).toBeInTheDocument();  // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.queryByText("这张图片要怎么用？")).not.toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(await screen.findByText("已上传 2 份外部简历")).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
+    expect(screen.getByText(/其中 1 张图片按无正文的外部简历入库/)).toBeInTheDocument(); // i18n-ok: 断言真实中文提示文案（拖放链路）
   });
 });

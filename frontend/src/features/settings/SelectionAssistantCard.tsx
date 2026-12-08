@@ -11,7 +11,18 @@
  * （后端对象不拆，见清单 #13 的决策）：只带被改的字段会把其它开关打回默认，所以一律
  * 整对象提交。
  */
-import { App, Card, Checkbox, Divider, Flex, Input, Segmented, Space, Switch, Typography } from "antd";
+import {
+  App,
+  Card,
+  Checkbox,
+  Divider,
+  Flex,
+  Input,
+  Segmented,
+  Space,
+  Switch,
+  Typography,
+} from "antd";
 import { useCallback, useEffect, useState } from "react";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import { getAssistantOrbSetting, saveAssistantOrbSetting } from "../../api/settings";
@@ -190,19 +201,19 @@ export default function SelectionAssistantCard() {
               Switch（inline-block）拉成整行宽，看起来像一条深色横带。 */}
           <Flex align="center">
             <Switch
-            checked={setting.selection_enabled !== false}
-            loading={saving}
-            checkedChildren={t("settingsUi.switch.on")}
-            unCheckedChildren={t("settingsUi.switch.off")}
-            aria-label={t("settingsUi.orb.selectionAria")}
-            onChange={(checked) =>
-              void commit(
-                { ...setting, selection_enabled: checked },
-                checked
-                  ? t("settingsUi.orb.selectionOnToast")
-                  : t("settingsUi.orb.selectionOffToast"),
-              )
-            }
+              checked={setting.selection_enabled !== false}
+              loading={saving}
+              checkedChildren={t("settingsUi.switch.on")}
+              unCheckedChildren={t("settingsUi.switch.off")}
+              aria-label={t("settingsUi.orb.selectionAria")}
+              onChange={(checked) =>
+                void commit(
+                  { ...setting, selection_enabled: checked },
+                  checked
+                    ? t("settingsUi.orb.selectionOnToast")
+                    : t("settingsUi.orb.selectionOffToast"),
+                )
+              }
             />
           </Flex>
           <Typography.Text type="secondary">{t("settingsUi.orb.selectionHint")}</Typography.Text>

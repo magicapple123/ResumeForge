@@ -233,9 +233,9 @@ describe("resolveSelectionActions（设置里按区域覆盖）", () => {
   });
 
   it("丢掉不认识的 id，并去重保序", () => {
-    expect(resolveSelectionActions("text", { text: ["copy", "made-up", "copy", "reminder"] })).toEqual(
-      ["copy", "reminder"],
-    );
+    expect(
+      resolveSelectionActions("text", { text: ["copy", "made-up", "copy", "reminder"] }),
+    ).toEqual(["copy", "reminder"]);
   });
 
   it("覆盖为空数组或全是非法 id 时回落到默认表（浮条不能只剩区域标签）", () => {

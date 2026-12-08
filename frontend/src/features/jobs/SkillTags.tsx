@@ -37,7 +37,11 @@ export default function SkillTags({ tags, max = 5, nowrap = false }: Props) {
     ? { marginInlineEnd: 0, marginBottom: 0, flex: "0 0 auto" }
     : { marginInlineEnd: 8, marginBottom: 4 };
   const items = visible.map((tag) => (
-    <Tag key={`${tag.category}-${tag.name}`} color={CATEGORY_COLORS[tag.category] ?? "default"} style={tagStyle}>
+    <Tag
+      key={`${tag.category}-${tag.name}`}
+      color={CATEGORY_COLORS[tag.category] ?? "default"}
+      style={tagStyle}
+    >
       {tag.name}
     </Tag>
   ));

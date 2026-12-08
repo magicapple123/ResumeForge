@@ -62,7 +62,7 @@ describe("ConversationSidebar 空态（#30）", () => {
 
   it("有会话时列表恢复顶部对齐，不带 is-empty", () => {
     const { container, getByRole } = renderWith([conversation()], false);
-    expect(getByRole("button", { name: "对话" })).toBeInTheDocument();  // i18n-ok: 断言真实中文无障碍名
+    expect(getByRole("button", { name: "对话" })).toBeInTheDocument(); // i18n-ok: 断言真实中文无障碍名
     expect(container.querySelector(".assistant-conversation-list.is-empty")).toBeNull();
   });
 });

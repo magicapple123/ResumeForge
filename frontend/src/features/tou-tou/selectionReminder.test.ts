@@ -25,9 +25,7 @@ describe("提醒标题", () => {
 
 describe("时间解析（认得出来才填）", () => {
   it("完整日期时间：原样采用", () => {
-    expect(parseReminderTime("2026-12-09 16:00 一面", NOW)).toEqual(
-      new Date(2026, 11, 9, 16, 0),
-    );
+    expect(parseReminderTime("2026-12-09 16:00 一面", NOW)).toEqual(new Date(2026, 11, 9, 16, 0));
     expect(parseReminderTime("2027/1/3 09:05", NOW)).toEqual(new Date(2027, 0, 3, 9, 5));
   });
 

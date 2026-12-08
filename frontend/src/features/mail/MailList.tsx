@@ -245,9 +245,7 @@ export default function MailList({
           <Button
             type="text"
             size="small"
-            className={
-              excludeSent ? "rf-mail-hide-sent is-active" : "rf-mail-hide-sent"
-            }
+            className={excludeSent ? "rf-mail-hide-sent is-active" : "rf-mail-hide-sent"}
             aria-pressed={excludeSent}
             onClick={() => onToggleExcludeSent(!excludeSent)}
           >

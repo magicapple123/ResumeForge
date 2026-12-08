@@ -120,7 +120,9 @@ describe("MarkdownBlock 的代码围栏（#2）", () => {
   });
 
   it("无语言围栏保留换行与缩进，且没有代码标签 / 复制按钮（#32）", () => {
-    const container = renderBlock("```\nAICapabilityHub Pro · AI 能力执行与计量平台\n  组长（3 人团队）\n2026-10 - 2026-11\n```");
+    const container = renderBlock(
+      "```\nAICapabilityHub Pro · AI 能力执行与计量平台\n  组长（3 人团队）\n2026-10 - 2026-11\n```",
+    );
     const block = container.querySelector(".assistant-plain-block");
     expect(block?.textContent).toBe(
       "AICapabilityHub Pro · AI 能力执行与计量平台\n  组长（3 人团队）\n2026-10 - 2026-11",

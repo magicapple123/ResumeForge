@@ -7,7 +7,10 @@ import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SelectionAssistantCard from "./SelectionAssistantCard";
-import { peekAskAssistantSetting, resetAskAssistantSettingCache } from "../tou-tou/askAssistantSetting";
+import {
+  peekAskAssistantSetting,
+  resetAskAssistantSettingCache,
+} from "../tou-tou/askAssistantSetting";
 import { t } from "../../i18n";
 import { selectionActionLabelKey, selectionActionsForRegion } from "../tou-tou/touTouSelection";
 
@@ -58,8 +61,8 @@ describe("SelectionAssistantCard", () => {
     const toggle = await screen.findByRole("switch", { name: "开启投投划词浮条" });
     await waitFor(() => expect(toggle).not.toBeChecked());
     // 问助手三项也在同一张卡上。
-    expect(screen.getByLabelText("附加在后")).toHaveValue("请帮我分析这段内容：");  // i18n-ok: 断言真实中文界面文案
-    expect(screen.getByText("问助手", { selector: "strong" })).toBeInTheDocument();  // i18n-ok: 断言真实中文界面文案
+    expect(screen.getByLabelText("附加在后")).toHaveValue("请帮我分析这段内容："); // i18n-ok: 断言真实中文界面文案
+    expect(screen.getByText("问助手", { selector: "strong" })).toBeInTheDocument(); // i18n-ok: 断言真实中文界面文案
   });
 
   it("关掉划词浮条时整对象提交，不丢问助手与动作表", async () => {
@@ -114,7 +117,7 @@ describe("SelectionAssistantCard", () => {
       await waitFor(() => expect(box).not.toBeChecked());
     }
 
-    expect(await within(row).findByText("每个区域至少要保留一个动作")).toBeInTheDocument();  // i18n-ok: 断言真实中文界面文案
+    expect(await within(row).findByText("每个区域至少要保留一个动作")).toBeInTheDocument(); // i18n-ok: 断言真实中文界面文案
     // 关键：没有发出"该区域空数组"的保存请求。
     const savedEmpty = apiMocks.saveAssistantOrbSetting.mock.calls.some((call) => {
       const actions = call[0]?.selection_actions;

@@ -58,7 +58,10 @@ function preciseContentWidth(node: HTMLElement): number {
     return Number.isFinite(parsed) ? parsed : 0;
   };
   const box =
-    px(style.paddingLeft) + px(style.paddingRight) + px(style.borderLeftWidth) + px(style.borderRightWidth);
+    px(style.paddingLeft) +
+    px(style.paddingRight) +
+    px(style.borderLeftWidth) +
+    px(style.borderRightWidth);
   return Math.max(0, rect - box);
 }
 

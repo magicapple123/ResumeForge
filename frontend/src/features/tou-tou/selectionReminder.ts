@@ -37,10 +37,10 @@ const MONTH_DAY = [
   // 12-09 16:00 / 12/09 16:00（年份用当前年，见 `parseReminderTime`）
   /(?<!\d)(\d{1,2})[-/](\d{1,2})\s+(\d{1,2}):(\d{2})/u,
   // 12月9日 16:00（**必须带时刻**：只写"12月9日"时给个默认 9 点就是瞎猜）
-  /(\d{1,2})月(\d{1,2})日\s*(\d{1,2}):(\d{2})/u,  // i18n-ok: 自然语言时间解析的中文词元（数据，不是界面文案）
+  /(\d{1,2})月(\d{1,2})日\s*(\d{1,2}):(\d{2})/u, // i18n-ok: 自然语言时间解析的中文词元（数据，不是界面文案）
 ];
 
-const CLOCK_ONLY = [/(?<!\d)(\d{1,2}):(\d{2})(?!\d)/u, /(\d{1,2})点(?:(\d{1,2})分?)?/u];  // i18n-ok: 同上：点/分 是时间表达的词元
+const CLOCK_ONLY = [/(?<!\d)(\d{1,2}):(\d{2})(?!\d)/u, /(\d{1,2})点(?:(\d{1,2})分?)?/u]; // i18n-ok: 同上：点/分 是时间表达的词元
 
 function toParts(match: RegExpMatchArray, hasYear: boolean): Parts | null {
   const numbers = match.slice(1).map((value) => (value === undefined ? Number.NaN : Number(value)));

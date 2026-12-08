@@ -23,13 +23,7 @@ import "./mailContextPaneStyles.css";
 import "./mailReaderPane.css";
 import { useLocale } from "../../i18n/i18nContext";
 import { mqMax } from "../../theme/breakpoints";
-import {
-  deleteDraft,
-  getMessage,
-  getReplyDraft,
-  listDrafts,
-  updateFlags,
-} from "./api";
+import { deleteDraft, getMessage, getReplyDraft, listDrafts, updateFlags } from "./api";
 import MailContextPane from "./MailContextPane";
 import MailFilterBar from "./MailFilterBar";
 import MailList from "./MailList";

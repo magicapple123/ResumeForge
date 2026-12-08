@@ -89,7 +89,10 @@ describe("目标分派", () => {
   it("老数据缺字段 / 非法值一律回落到出厂值", () => {
     expect(normalizeAskAssistantSetting(null)).toEqual(ASK_ASSISTANT_DEFAULT);
     // 构造一份后端返回了非法取值的老数据（类型上不可能，运行时来自 JSON）。
-    const bogus = { target: "elsewhere", auto_send: true } as unknown as Partial<AskAssistantSetting>;
+    const bogus = {
+      target: "elsewhere",
+      auto_send: true,
+    } as unknown as Partial<AskAssistantSetting>;
     expect(normalizeAskAssistantSetting(bogus).target).toBe("floating");
   });
 });

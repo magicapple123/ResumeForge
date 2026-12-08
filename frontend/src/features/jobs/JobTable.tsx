@@ -325,7 +325,11 @@ export default function JobTable({
   // 多出来的宽度交给公式处理：岗位先吃（封顶 40%）、其余按比例摊、
   // 「操作」列宽度锁死。规则与理由见 `features/tables/stretchColumns.ts`。
   const widths = stretchWidths(
-    { widths: fit.widths, visible: visibleColumns.map((column) => columnFitSpec(String(column.key))), tableWidth: fit.tableWidth },
+    {
+      widths: fit.widths,
+      visible: visibleColumns.map((column) => columnFitSpec(String(column.key))),
+      tableWidth: fit.tableWidth,
+    },
     { elasticKey: "title", pinnedKeys: ["actions", "favorite"] },
   );
   const columns = visibleColumns.map((column) => {

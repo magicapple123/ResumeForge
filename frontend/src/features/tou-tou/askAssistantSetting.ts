@@ -35,7 +35,7 @@ export type AskAssistantTarget = AskAssistantSetting["target"];
 export const ASK_ASSISTANT_DEFAULT: AskAssistantSetting = {
   target: "floating",
   auto_send: false,
-  suffix: "请帮我分析这段内容：",  // i18n-ok: 默认 prompt 片段（与后端 AskAssistantSetting.suffix 同源），用户可改，不是界面文案
+  suffix: "请帮我分析这段内容：", // i18n-ok: 默认 prompt 片段（与后端 AskAssistantSetting.suffix 同源），用户可改，不是界面文案
 };
 
 /** 把后端（可能是老数据 / 半截对象）的三项规整成一份可用设置。 */

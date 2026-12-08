@@ -47,12 +47,7 @@ export default function AssistantEmptyState({
         // `draggable={false}`：装饰图不该是拖拽源（问题 19：默认 draggable=true 时按住它拖
         // 会触发全局「松开即可导入」遮罩）。全局 CSS 已有同款兜底，这里是就地声明。
         image={
-          <img
-            src={promoPlane}
-            alt=""
-            draggable={false}
-            className="assistant-empty-state-brand"
-          />
+          <img src={promoPlane} alt="" draggable={false} className="assistant-empty-state-brand" />
         }
         description={
           <div className="assistant-empty-state-copy">

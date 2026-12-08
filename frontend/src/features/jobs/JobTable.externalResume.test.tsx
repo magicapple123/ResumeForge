@@ -51,7 +51,7 @@ describe("JobTable 右键添加外部简历（#6）", () => {
     fireEvent.contextMenu(firstRow());
     fireEvent.click(await screen.findByText(t("resumesPage.external.addFromJob")));
 
-    expect(await screen.findByTestId("external-resume-preset-job")).toHaveTextContent("护士");  // i18n-ok: 夹具里的中文岗位名，断言同一份数据
+    expect(await screen.findByTestId("external-resume-preset-job")).toHaveTextContent("护士"); // i18n-ok: 夹具里的中文岗位名，断言同一份数据
     // 岗位选择器不渲染：只在弹窗内断言（分页的「每页条数」下拉也是 combobox）。
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByRole("combobox")).toBeNull();
@@ -99,7 +99,7 @@ describe("JobTable 右键添加外部简历（#6）", () => {
       jobId: 1,
     });
     expect(
-      await screen.findByText(t("resumesPage.external.addedToJob", { name: "cv", job: "护士" })),  // i18n-ok: 夹具里的中文岗位名，断言同一份数据
+      await screen.findByText(t("resumesPage.external.addedToJob", { name: "cv", job: "护士" })), // i18n-ok: 夹具里的中文岗位名，断言同一份数据
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: t("resumesPage.external.openList") }));

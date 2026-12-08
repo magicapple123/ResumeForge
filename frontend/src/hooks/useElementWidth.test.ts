@@ -118,7 +118,10 @@ describe("useElementWidth · 量得到宽度", () => {
     // 真实浏览器里回调与"盒子已变"是同时发生的，所以更新的是节点的 rect，不是 entry。
     ref.current!.getBoundingClientRect = () => rectOf(1034.4);
     act(() => {
-      observer.callback([{ contentRect: { width: 1034 } } as ResizeObserverEntry], observer as unknown as ResizeObserver);
+      observer.callback(
+        [{ contentRect: { width: 1034 } } as ResizeObserverEntry],
+        observer as unknown as ResizeObserver,
+      );
     });
     expect(result.current).toBe(1034);
   });
@@ -131,7 +134,10 @@ describe("useElementWidth · 量得到宽度", () => {
 
     ref.current!.getBoundingClientRect = () => rectOf(0);
     act(() => {
-      observer.callback([{ contentRect: { width: 0 } } as ResizeObserverEntry], observer as unknown as ResizeObserver);
+      observer.callback(
+        [{ contentRect: { width: 0 } } as ResizeObserverEntry],
+        observer as unknown as ResizeObserver,
+      );
     });
     expect(result.current).toBe(1170);
   });
