@@ -38,7 +38,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from ..browser.cdp_client import CdpClient
-from . import live_assistant
+from . import live_assistant, live_targets
 from ._base import WebFormConflict
 from .data.profile_snapshot import normalize_scope
 from .engine import (
@@ -239,7 +239,10 @@ class LiveSession(LiveRememberMixin):
         # 否则上一页的对话会接到新页面上、旧 seq 会吞掉新页的第一次提问。
         self._ask_history = live_assistant.new_history()
         self._last_ask_sequence: int | None = None
-        self._enabled = True
+        # #26：历历球开关是**全局**记忆，不是会话级默认。初始化读全局（进程重启后仍是
+        # 用户上次关掉的值），否则新会话又会被写死的 True 盖回来——那正是"换页就重置"
+        # 的另一半病根（另一套账在 ``live_targets``）。
+        self._enabled = live_targets.default_enabled()
         self._last_control_sequence: int | None = None
         # 最后一次聚焦的**原始控件描述**。换取数范围时要按同一个框重算建议（焦点没变，
         # 变的是资料），而这期间页面可能已经失焦/收起面板——只有这份留底还认得那个框。
@@ -461,12 +464,16 @@ class LiveSession(LiveRememberMixin):
             self._client = client
 
     def set_enabled(self, enabled: bool) -> None:
-        """切换当前标签页是否响应焦点；保留悬浮球，避免关闭后无法重新打开。"""
+        """切换当前标签页是否响应焦点；保留悬浮球，避免关闭后无法重新打开。
+
+        #26：同时把全局默认值落库——用户在任何一页的切换都作用于所有网站与新页面。
+        """
         next_enabled = bool(enabled)
         self.state["enabled"] = next_enabled
         if self._enabled == next_enabled:
             return
         self._enabled = next_enabled
+        live_targets.save_default(next_enabled)
         try:
             self._client.evaluate(_clear_state_script())
             self._client.evaluate(set_live_enabled_script(next_enabled))
@@ -1112,7 +1119,7 @@ class LiveSession(LiveRememberMixin):
                 # 放宽候选是 blocked 集合里的控件：兜底失败也回到 blocked 文案，
                 # 不让它挂在"AI 正在识别…"上。
                 if relaxed or FormEngine.relaxed_kind(control) is not None:
-                    self._publish_blocked_panel(control)
+                    self._publish_blocked_panel(control, relaxed=relaxed)
                 else:
                     self._publish_unmatched("AI 没能识别这个框")
             return
@@ -1194,9 +1201,10 @@ class LiveSession(LiveRememberMixin):
             return
 
         # 模型没认出（或全部候选被守卫拦下）：保持 blocked 原文案。
-        self._publish_blocked_panel(control)
+        # 这里是放宽路径本身，所以闸要放行（见 _publish_blocked_panel 的说明）。
+        self._publish_blocked_panel(control, relaxed=True)
 
-    def _publish_blocked_panel(self, control: Control) -> None:
+    def _publish_blocked_panel(self, control: Control, *, relaxed: bool = False) -> None:
         """点选类控件的 blocked 面板：与 ``suggest_for`` 的 blocked 建议同一套措辞。
 
         纯点选类控件（下拉 / 日期 / 月份 / 任何点开弹层的选择器）**不自动弹**：用户
@@ -1204,8 +1212,11 @@ class LiveSession(LiveRememberMixin):
         "自动推到页面"这一层——``skip_reason`` / ``suggest_for`` 不动，所以手动打开
         面板、批量预览、「不会自动填」清单里这些控件仍然照常列出，不会凭空消失。
         radio / checkbox 故意保留：同意条款、声明类勾选需要用户本人判断，文案有价值。
+
+        **放宽模式（relaxed）不过闸**：那一套流程本来就会代点弹层，面板上的
+        「这是点开弹层的控件」是给用户的下一步指令，不是打扰。
         """
-        if control.type in ("select", "date", "month") or control.has_popup:
+        if not relaxed and (control.type in ("select", "date", "month") or control.has_popup):
             return
         reason = FormEngine.skip_reason(control) or "这个框需要你在页面上自己点选"
         self._publish(
