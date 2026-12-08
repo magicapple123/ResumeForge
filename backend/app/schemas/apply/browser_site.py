@@ -29,6 +29,36 @@ class BrowserStatusOut(BaseModel):
     owned: bool = False
 
 
+class BrowserDockBounds(BaseModel):
+    """主窗口（简历通）的 DIP 矩形 + 所在显示器工作区（清单 #22 贴靠用）。
+
+    ``work_*`` 是「主窗口所在那块屏」的工作区：多显示器时不能拿主屏的值来判断越界，
+    否则副屏上的主窗口会被误判成"右侧放得下"而把浏览器推到屏幕外。桌面壳的
+    ``desktopShell.getWindowBounds()`` 会一并给出；网页版没有这块信息，走默认兜底。
+    """
+
+    x: int
+    y: int
+    width: int = Field(ge=1)
+    height: int = Field(ge=1)
+    work_x: int = 0
+    work_y: int = 0
+    work_width: int = Field(default=1920, ge=1)
+    work_height: int = Field(default=1040, ge=1)
+
+
+class BrowserStartIn(BaseModel):
+    """``POST /browser/start`` 的可选 body：带上主窗口 bounds 才会贴靠。"""
+
+    bounds: BrowserDockBounds | None = None
+
+
+class BrowserDockIn(BaseModel):
+    """``POST /browser/dock`` 的 body：把已运行的浏览器贴回这份 bounds 旁边。"""
+
+    bounds: BrowserDockBounds
+
+
 # ===== 招聘网站（站点适配器）=====
 
 

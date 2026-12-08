@@ -85,6 +85,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "ocr-engine", section: "connections", titleKey: "ocrEngine.title" },
   { id: "connections", section: "connections", titleKey: "connections.tab" },
   { id: "system-sources", section: "connections", titleKey: "connections.group.system" },
+  // #22 浏览器窗口贴靠：与上面的「系统来源」同组（那张卡里的就是同一只浏览器的端口）。
+  { id: "browser-dock", section: "connections", titleKey: "settingsUi.browserDock.title" },
   // 外观与语言
   { id: "locale", section: "appearance", titleKey: "settings.locale.title" },
   { id: "font", section: "appearance", titleKey: "fonts.card.title" },

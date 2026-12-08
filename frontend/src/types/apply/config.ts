@@ -144,3 +144,21 @@ export interface BrowserStatus {
    */
   owned: boolean;
 }
+
+/**
+ * 简历通主窗口的 DIP 矩形 + 所在显示器工作区（清单 #22 贴靠用）。
+ *
+ * `work_*` 必须是**主窗口所在那块屏**的工作区：多显示器时用主屏的值判断越界，会把
+ * 副屏上的窗口误判成"右侧放得下"，浏览器于是被推到屏幕外。桌面壳的
+ * `desktopShell.getWindowBounds()` 一并给出；网页版拿不到，整份 bounds 不传。
+ */
+export interface BrowserWindowBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  work_x: number;
+  work_y: number;
+  work_width: number;
+  work_height: number;
+}

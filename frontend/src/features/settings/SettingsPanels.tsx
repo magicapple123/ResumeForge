@@ -63,6 +63,7 @@ import ReminderPopupCard from "./ReminderPopupCard";
 import DesktopLaunchAtLoginCard from "./DesktopLaunchAtLoginCard";
 import ConnectionsCard from "./ConnectionsCard";
 import SystemSourcesCard from "./SystemSourcesCard";
+import BrowserDockCard from "./BrowserDockCard";
 import NetworkProxyCard from "./NetworkProxyCard";
 import OcrEngineCard from "./OcrEngineCard";
 
@@ -177,6 +178,10 @@ export function ConnectionsPanel() {
       <ConnectionsCard />
       {/* C 组：更新源 / 字体源 / RAG 资产源 / 浏览器端口，可编辑、可恢复默认。 */}
       <SystemSourcesCard />
+      {/* 浏览器窗口贴靠（#22）：紧跟在「系统来源」之后——同一张卡里管着的就是这只
+          专用浏览器的端口，贴靠说的是它开在哪。放在外观组会变成"一个外部进程怎么摆"
+          混在语言 / 字体 / 导航里，用户找它时想的也是"浏览器"。 */}
+      <BrowserDockCard />
       {/* MCP 服务器（#28）已迁入工作台 `/skills?tab=mcp`（#12）：这里不再放第二份，
           否则同一批服务器会有两个管理入口；旧深链在此以替换导航跳过去。 */}
     </>

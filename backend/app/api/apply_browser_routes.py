@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..schemas.apply import BrowserStatusOut
+from ..schemas.apply import BrowserDockIn, BrowserStartIn, BrowserStatusOut
 from ..services.apply import apply_service, login_keepalive
 from .apply_login_keepalive import router as apply_login_keepalive_router
 
@@ -46,18 +46,42 @@ def browser_status(db: Session = Depends(get_db)):
 
 
 @router.post("/browser/start", response_model=BrowserStatusOut)
-def browser_start(open_entry: bool = True, db: Session = Depends(get_db)):
+def browser_start(
+    open_entry: bool = True,
+    payload: BrowserStartIn | None = None,
+    db: Session = Depends(get_db),
+):
     """启动专用浏览器。
 
     ``open_entry=false`` 时**不打开任何站点页面**（停在空白页）。投递台保持默认——它要那个
     页面来让用户登录；把浏览器当渲染引擎借用的调用方则传 ``false``，否则用户会莫名其妙
     跳出一个他这次没打算访问的招聘网站。
+
+    ``payload.bounds``（可选）是简历通主窗口的矩形（#22）：给了且设置里开着贴靠，新窗口
+    贴到它右侧；不给就仍是固定的 ``120,120``——网页版拿不到主窗口坐标，行为与旧版一致。
+    """
+    _reject_during_background_keepalive()
+    bounds = payload.bounds if payload is not None else None
+    try:
+        return apply_service.start_browser(db, open_entry=open_entry, bounds=bounds)
+    except apply_service.ApplyServiceError as exc:
+        _raise(exc)
+
+
+@router.post("/browser/dock", status_code=204)
+def browser_dock(payload: BrowserDockIn, db: Session = Depends(get_db)):
+    """把**已经在运行**的浏览器窗口贴回主窗口旁边（#22 的「重新贴靠」）。
+
+    移动窗口用系统脚本（Windows PowerShell / macOS osascript），失败一律 409 带中文
+    提示——macOS 未授权辅助功能时必须告诉用户去「系统设置 → 隐私与安全性 → 辅助功能」，
+    不能静默成功。
     """
     _reject_during_background_keepalive()
     try:
-        return apply_service.start_browser(db, open_entry=open_entry)
+        apply_service.dock_browser(db, payload.bounds)
     except apply_service.ApplyServiceError as exc:
         _raise(exc)
+    return None
 
 
 @router.post("/browser/open", response_model=BrowserStatusOut)

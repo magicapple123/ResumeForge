@@ -479,7 +479,7 @@ desktopShellIpc = registerDesktopShellIpc({
   ipcMain,
   app,
   getWindow: () => mainWindow,
-  shell,
+  shell, screen,
   getDataDir: effectiveDataDir,
   getLogDir: startupLogDir,
   runUpdateCheck: () => runManualUpdateCheck(mainWindow, logLine, updateDeps),

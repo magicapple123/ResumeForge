@@ -19,6 +19,9 @@ const { createLaunchAtLogin } = require("./launch-at-login");
 const CHANNELS = {
   menuAction: "desktop:menu-action",
   getWindowState: "desktop:get-window-state",
+  // #22 浏览器贴靠：主窗口矩形 + 主窗口所在显示器的工作区（DIP）。只读、无参数。
+  // 渲染层在「打开浏览器 / 重新贴靠」前取一次，随请求交给后端拼 Chrome 窗口参数。
+  getWindowBounds: "desktop:get-window-bounds",
   setTheme: "desktop:set-theme",
   windowState: "desktop:window-state",
   // P2-2 B：设置页「检查更新」在桌面形态下走这条通道（preload.js 的 window.rfDesktop）。
@@ -88,6 +91,44 @@ function isMainWindowSender(event, getWindow) {
 }
 
 /**
+ * #22：主窗口矩形 + **它所在那块显示器**的工作区（DIP）。
+ *
+ * 用 `getBounds()`（含标题栏）而不是 `getContentBounds()`：浏览器窗口要和用户看到的
+ * 整个窗口对齐。显示器信息拿不到时回落到 1920×1040 的工作区——它只影响"右侧放不下时
+ * 翻不翻到左侧"，兜底值不会把浏览器放到屏幕外。
+ *
+ * @param {object|null} win Electron BrowserWindow
+ * @param {object|null} displayScreen Electron `screen`（离线用例可以不传）
+ * @returns {null | {x: number, y: number, width: number, height: number,
+ *   work_x: number, work_y: number, work_width: number, work_height: number}}
+ */
+function readWindowBounds(win, displayScreen) {
+  if (!win) return null;
+  try {
+    if (typeof win.isDestroyed === "function" && win.isDestroyed()) return null;
+    const rect = typeof win.getBounds === "function" ? win.getBounds() : null;
+    if (!rect) return null;
+    const display =
+      displayScreen && typeof displayScreen.getDisplayMatching === "function"
+        ? displayScreen.getDisplayMatching(rect)
+        : null;
+    const work = (display && display.workArea) || {};
+    return {
+      x: Math.round(rect.x),
+      y: Math.round(rect.y),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      work_x: Math.round(work.x || 0),
+      work_y: Math.round(work.y || 0),
+      work_width: Math.round(work.width || 1920),
+      work_height: Math.round(work.height || 1040),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * @param {object} deps
  * @param {object} deps.ipcMain Electron ipcMain
  * @param {object} deps.app Electron app
@@ -116,6 +157,7 @@ function registerDesktopShellIpc(deps) {
     getShellLocale = () => "en",
     onShellLocaleChanged,
     getShellTheme,
+    screen = null,
     logLine = () => {},
   } = deps;
 
@@ -170,6 +212,12 @@ function registerDesktopShellIpc(deps) {
           editableFocus,
         }
       : { maximized: false, fullscreen: false, alwaysOnTop: false, editableFocus: false },
+  );
+
+  // #22：贴靠要的"主窗口矩形 + 所在显示器工作区"。只读、无参数；非主窗口发来的请求
+  // 一律给 null（拿不到就不贴靠，后端回落到固定 120,120）。
+  ipcMain.handle(CHANNELS.getWindowBounds, (event) =>
+    trusted(event) ? readWindowBounds(getWindow(), screen) : null,
   );
 
   ipcMain.on(CHANNELS.editableFocus, (event, value) => {
@@ -259,5 +307,6 @@ module.exports = {
   CHANNELS,
   isMainWindowSender,
   normalizeOverlayPayload,
+  readWindowBounds,
   registerDesktopShellIpc,
 };

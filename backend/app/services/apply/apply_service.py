@@ -77,6 +77,7 @@ from ._site_browser import (
     stop_browser,
     test_collect_filters,
 )
+from ._site_browser_dock import dock_browser
 from ._tasks import (
     create_apply_task,
     create_backfill_task,
@@ -122,6 +123,7 @@ __all__ = [
     "delete_match",
     "delete_record",
     "delete_record_batch",
+    "dock_browser",
     "external_names",
     "fail_orphaned_tasks",
     "get_apply_config",

@@ -201,6 +201,23 @@ const settingsUi = {
   "settingsUi.launchAtLogin.hint":
     "Read from Windows itself, so it matches what the installer set.",
 
+  // Browser window docking (#22).
+  "settingsUi.browserDock.title": "Browser window docking",
+  "settingsUi.browserDock.intro":
+    "When you open the dedicated browser for the Apply desk or Web form filling, it docks to the right of the ResumeForge window so both fit side by side.",
+  "settingsUi.browserDock.enableAria": "Dock the opened browser to the ResumeForge window",
+  "settingsUi.browserDock.widthLabel": "Dock width (480-1600 px)",
+  "settingsUi.browserDock.widthRange":
+    "Width must be between {min} and {max} px; the previous value is kept.",
+  "settingsUi.browserDock.align": "Align now",
+  "settingsUi.browserDock.hint":
+    "After moving the main window, click Align now; docking never follows the main window automatically.",
+  "settingsUi.browserDock.aligned": "Browser window aligned",
+  "settingsUi.browserDock.alignFailed": "Could not align: {reason}",
+  "settingsUi.browserDock.saved": "Dock setting saved",
+  "settingsUi.browserDock.saveFailed": "Could not save the dock setting",
+  "settingsUi.browserDock.loadFailed": "Could not load the dock setting",
+
   // ── Assistant skills summary card (read only) ───────────────
   "settingsUi.skills.title": "Assistant skills",
   "settingsUi.skills.introLead": "A skill is a ",

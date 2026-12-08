@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from ...config import DEFAULT_BROWSER_PORT, apply_browser_port
 from ...schemas.apply import (
     ApplyConfigIn,
+    BrowserDockBounds,
     BrowserState,
     BrowserStatusOut,
     CollectFilterGroupOut,
@@ -34,6 +35,7 @@ from ..browser.browser_manager import (
 from ..browser.cdp_client import CdpError
 from ..browser.cookie_migration import migrate_and_record
 from ..browser.session_cookie_keepalive import SessionCookieKeepalive
+from ..settings_assistant_turn import get_browser_dock_setting
 from ..sites.base import SOURCE_SESSION, SiteAdapter
 from ..sites.registry import get_registry
 from ..ui_locale import get_ui_locale
@@ -283,7 +285,9 @@ def browser_status(db: Session) -> BrowserStatusOut:
     return _browser_status_out(manager.status(), db)
 
 
-def start_browser(db: Session, *, open_entry: bool = True) -> BrowserStatusOut:
+def start_browser(
+    db: Session, *, open_entry: bool = True, bounds: BrowserDockBounds | None = None
+) -> BrowserStatusOut:
     """启动投递专用浏览器并返回状态；启动失败转 ApplyConflict。
 
     ``open_entry`` 决定这次启动**要不要打开当前站点的入口页**，两种调用方的需要正好相反：
@@ -293,15 +297,18 @@ def start_browser(db: Session, *, open_entry: bool = True) -> BrowserStatusOut:
       站点入口页没有好处，反而会让"我只想采某个公司的官网"的用户，一点按钮就跳出一个
       他这次根本用不到的招聘网站——他并没有要求访问那个站点。
 
-    **已经开着的时候这个参数不生效**（``manager.start`` 对运行中的实例直接返回状态，不会导航）：
-    这时浏览器里本来就有用户自己的标签页，不该被这次调用动到。
+    ``bounds`` 是简历通主窗口的矩形（#22）：给了且设置里开着贴靠，新窗口就贴到它旁边；
+    没给就仍是固定的 ``120,120``。**已经开着的时候这两个参数都不生效**（``manager.start``
+    对运行中的实例直接返回状态，不会导航）：这时浏览器里本来就有用户自己的标签页。
     """
     with _browser_operation_lock:
         manager = get_browser_manager(db)
         try:
             # 不带入口时传 None，窗口停在 about:blank。
             url = (default_entry_url(db) or None) if open_entry else None
-            status = manager.start(url=url)
+            status = manager.start(
+                url=url, bounds=bounds, dock=get_browser_dock_setting(db).model_dump()
+            )
         except BrowserError as exc:
             raise ApplyConflict(str(exc)) from exc
         return _browser_status_out(status, db)

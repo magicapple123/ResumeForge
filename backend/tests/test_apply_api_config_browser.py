@@ -5,6 +5,7 @@
 browser_port/fake_runner fixture 与 _job helper 定义在主文件
 （test_apply_queue_and_api.py），经本模块命名空间解析；显式 re-export。
 """
+
 from types import SimpleNamespace
 
 from app.config import apply_browser_port
@@ -226,7 +227,7 @@ class _RecordingBrowser:
     def __init__(self) -> None:
         self.started_with = "没有调用过 start"
 
-    def start(self, url=None):
+    def start(self, url=None, **kwargs):  # noqa: ARG002 - #22 的 bounds/dock 与本用例无关
         self.started_with = url
         return self.status()
 
@@ -244,9 +245,7 @@ class _RecordingBrowser:
 
 def _fake_browser(monkeypatch) -> _RecordingBrowser:
     manager = _RecordingBrowser()
-    monkeypatch.setattr(
-        "app.services.apply._site_browser.get_browser_manager", lambda _db: manager
-    )
+    monkeypatch.setattr("app.services.apply._site_browser.get_browser_manager", lambda _db: manager)
     return manager
 
 

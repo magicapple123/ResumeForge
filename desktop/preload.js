@@ -34,6 +34,9 @@ contextBridge.exposeInMainWorld("desktopShell", {
   platform: process.platform,
   menuAction: (action) => ipcRenderer.invoke("desktop:menu-action", { action }),
   getWindowState: () => ipcRenderer.invoke("desktop:get-window-state"),
+  // #22 浏览器贴靠：主窗口矩形 + 所在显示器工作区（DIP）。浏览器形态没有这条桥，
+  // 调用方据此不传 bounds，后端回落到固定 120,120。
+  getWindowBounds: () => ipcRenderer.invoke("desktop:get-window-bounds"),
   onWindowState: (callback) =>
     ipcRenderer.on("desktop:window-state", (_event, state) => callback(state)),
   setTheme: (theme) => ipcRenderer.send("desktop:set-theme", theme),

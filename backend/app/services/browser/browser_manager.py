@@ -303,24 +303,25 @@ class BrowserManager:
 
     # ===== 启动 / 停止 =====
 
-    def start(self, url: str | None = None, *, background: bool = False) -> BrowserStatus:
+    def start(
+        self, url: str | None = None, *, background: bool = False,
+        bounds: dict[str, Any] | None = None, dock: dict[str, Any] | None = None,
+    ) -> BrowserStatus:
         """拉起专用浏览器。
 
-        ``url`` 是启动后要打开的页面，**由调用方决定**——这个浏览器现在有两个用途，
-        它们要的入口不一样：投递要站点入口页（用户要在那上面扫码登录），
-        官网采集什么站点页面都不要（它只要一个能渲染 JS 的浏览器，采集自己会导航）。
-        传 ``None`` 就停在 ``about:blank``；``background=True`` 时窗口移出屏幕并最小化（后台保活用）。
+        ``url`` 是启动后要打开的页面，**由调用方决定**：投递要站点入口页（用户在那上面扫码登录），
+        官网采集什么站点页面都不要（只要一个能渲染 JS 的浏览器，采集自己会导航）；传 ``None`` 停在
+        ``about:blank``。``background=True`` 时窗口移出屏幕并最小化（后台保活用）；``bounds`` /
+        ``dock`` 是 #22 的贴靠输入（主窗口矩形 + 开关与宽度），二者都有才贴靠。
 
-        对**已经在运行的实例**是 no-op（只返回状态，不做任何导航）：这时窗口里有用户
-        自己开的标签页，不该被重新启动的调用动到——所以「换个入口再启一次」不会生效，
-        要导航请用 ``open_url``。
+        对**已经在运行的实例**是 no-op（只返回状态、不导航）：窗口里有用户自己开的标签页，不该被
+        重新启动的调用动到——「换个入口再启一次」不会生效，要导航请用 ``open_url``。
         """
         target_url = validated_browser_url(url)
         # 已经是"有浏览器"（端口在答，或本进程刚拉起还在启动）就不再拉第二个。
         if self.is_active():
             # 已经在跑（含上次运行遗留的窗口）也要挂上挂钩：否则续期/保活要等到下一次
-            # "启动浏览器"才生效，而用户重启应用后往往不会再点一次。还在启动中则等下面
-            # 真正起来之后再挂。
+            # "启动浏览器"才生效，而用户重启应用后往往不会再点一次；启动中则等真正起来再挂。
             if self.is_running():
                 notify_running(self._hooks, self)
             return self.status()
@@ -343,7 +344,7 @@ class BrowserManager:
             "--no-first-run",
             "--no-default-browser-check",
             "--new-window",
-            *window_position_args(background),
+            *window_position_args(background, bounds=bounds, dock=dock),
             "about:blank",
         ]
         try:
@@ -365,8 +366,7 @@ class BrowserManager:
         notify_running(self._hooks, self)
         if target_url != "about:blank":
             try:
-                # A URL is CDP data, never a browser executable/option argument.
-                # Reuse the initial tab so the user still lands on the intended page.
+                # A URL is CDP data, never an executable/option argument; reuse the initial tab.
                 self.open_url(target_url)
             except Exception as exc:  # noqa: BLE001 - keep an already-started browser usable
                 logger.warning("浏览器入口导航失败 error_type=%s", type(exc).__name__)

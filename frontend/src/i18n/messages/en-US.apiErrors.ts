@@ -58,6 +58,9 @@ const apiErrors = {
   "apiErrors.guidance.serverReason": "Internal server error",
   "apiErrors.guidance.retryWithRef":
     "Try again; if it keeps happening, export a diagnostics bundle from Settings → Update & help → Help & diagnostics and include the ref",
+  // #22: re-docking moves another app's window, which only the desktop shell can locate.
+  "apiErrors.browserDock.desktopOnly":
+    "\"Re-dock\" is only available in the desktop app; drag the browser window manually.",
 } as const;
 
 export default apiErrors;

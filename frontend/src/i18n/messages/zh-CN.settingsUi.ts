@@ -230,6 +230,25 @@ const settingsUi = {
     "当前安装包无法代为管理开机自启，请到「任务管理器 → 启动」里调整。",
   "settingsUi.launchAtLogin.hint": "值取自 Windows 本身，与安装器写入的是同一条。",
 
+  // ── 浏览器窗口贴靠（#22） ────────────────────────────────────
+  "settingsUi.browserDock.title": "浏览器窗口贴靠",
+  "settingsUi.browserDock.intro":
+    "打开投递台 / 网申填表用的专用浏览器时，把它贴在简历通窗口右侧，两边并排使用。",
+  /** 开关的文案也就是无障碍名：两者说的是同一件事。 */
+  "settingsUi.browserDock.enableAria": "打开的浏览器贴靠简历通窗口",
+  "settingsUi.browserDock.widthLabel": "贴靠宽度（480–1600 px）",
+  /** 越界时不夹取、不保存，退回原值并说明范围。 */
+  "settingsUi.browserDock.widthRange": "宽度需在 {min}–{max} px 之间，已保留原来的值。",
+  "settingsUi.browserDock.align": "立即对齐",
+  /** 顶掉"贴靠会自己跟着主窗口走"的误解：后端不做自动跟随。 */
+  "settingsUi.browserDock.hint": "移动主窗口后点「立即对齐」；贴靠不会自动跟随主窗口。",
+  "settingsUi.browserDock.aligned": "已对齐浏览器窗口",
+  /** 后端 409 的 detail 原样接在这句后面（关闭贴靠 / 浏览器未运行 / 系统不允许移动窗口）。 */
+  "settingsUi.browserDock.alignFailed": "对齐失败：{reason}",
+  "settingsUi.browserDock.saved": "已保存贴靠设置",
+  "settingsUi.browserDock.saveFailed": "保存贴靠设置失败",
+  "settingsUi.browserDock.loadFailed": "加载贴靠设置失败",
+
   // ── 助手技能卡（只读摘要） ────────────────────────────────────
   "settingsUi.skills.title": "助手技能",
   /** 说明段的第一段：技能 = 提示词；第二段在 introPrompt 与 introMiddle 之间。 */

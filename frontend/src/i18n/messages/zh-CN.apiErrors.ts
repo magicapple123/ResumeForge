@@ -51,6 +51,8 @@ const apiErrors = {
   "apiErrors.guidance.serverReason": "服务器内部错误",
   "apiErrors.guidance.retryWithRef":
     "重试；若反复出现，请在 设置 → 更新与帮助 → 帮助与诊断 点「导出诊断包」并附上编号反馈",
+  // #22：重新贴靠要移动另一个应用的窗口，只有桌面壳拿得到主窗口坐标。
+  "apiErrors.browserDock.desktopOnly": "「重新贴靠」只在桌面版可用，请手动拖动浏览器窗口。",
 } as const;
 
 export default apiErrors;

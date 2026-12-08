@@ -59,6 +59,7 @@ const CARD_IDS: Record<string, string> = {
   OcrEngineCard: "ocr-engine",
   ConnectionsCard: "connections",
   SystemSourcesCard: "system-sources",
+  BrowserDockCard: "browser-dock",
   LocaleSettingsCard: "locale",
   ResumeFontCard: "font",
   NavigationSettingsCard: "navigation",

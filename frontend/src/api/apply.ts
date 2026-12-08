@@ -21,8 +21,10 @@ import type {
   SiteHealthList,
   SiteList,
 } from "../types";
+import { t } from "../i18n";
 import { ApiError, buildQuery, extractError, request } from "./client";
 import { datasetScopeHeaders } from "./datasetScope";
+import { readMainWindowBounds } from "./windowBounds";
 
 // ===== 配置 =====
 
@@ -84,10 +86,31 @@ export function getBrowserStatus(): Promise<BrowserStatus> {
  *
  * `openEntry` 决定这次启动要不要打开站点入口页：投递台要（默认，用户得在那个页面上登录）；
  * 只是把浏览器当渲染引擎借用的调用方传 `false`，由调用方自己导航到要渲染的页面。
+ *
+ * 桌面形态下自动带上主窗口 bounds（#22）：后端据此把新窗口贴到简历通右侧（设置里关掉
+ * 贴靠时忽略）。浏览器形态拿不到 bounds，请求体为空，窗口落在固定 `120,120`。
  */
-export function startBrowser(openEntry = true): Promise<BrowserStatus> {
+export async function startBrowser(openEntry = true): Promise<BrowserStatus> {
+  const bounds = await readMainWindowBounds();
   return request(`/apply/browser/start${buildQuery({ open_entry: openEntry })}`, {
     method: "POST",
+    body: bounds ? JSON.stringify({ bounds }) : undefined,
+  });
+}
+
+/**
+ * 「重新贴靠」：把**已经在运行**的浏览器窗口贴回简历通旁边（#22）。
+ *
+ * 移动浏览器窗口要跨进程控制系统窗口（Windows PowerShell / macOS osascript，后端实现），
+ * 所以这个动作只在桌面版有意义；失败时后端返回 409，`detail` 就是可直接展示的中文
+ * （macOS 未授权辅助功能时是「系统设置 → 隐私与安全性 → 辅助功能」的指引）。
+ */
+export async function dockBrowser(): Promise<void> {
+  const bounds = await readMainWindowBounds();
+  if (!bounds) throw new ApiError(t("apiErrors.browserDock.desktopOnly"));
+  return request("/apply/browser/dock", {
+    method: "POST",
+    body: JSON.stringify({ bounds }),
   });
 }
 

@@ -149,6 +149,7 @@ import assistantHooks from "./en-US.assistantHooks";
 import assistantBreadth from "./en-US.assistantBreadth";
 import assistantMemory from "./en-US.assistantMemory";
 import assistantLimits from "./en-US.assistantLimits";
+import assistantTurn from "./en-US.assistantTurn";
 /** Assistant "data scope" card (issue #4): 9 scopes + 3 presets. */
 import assistantScope from "./en-US.assistantScope";
 import contactSeparator from "./en-US.contactSeparator";
@@ -352,6 +353,7 @@ const enUS = {
   ...assistantBreadth,
   ...assistantMemory,
   ...assistantLimits,
+  ...assistantTurn,
   ...assistantScope,
   ...contactSeparator,
   ...skillColumns,
