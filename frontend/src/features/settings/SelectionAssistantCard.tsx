@@ -185,8 +185,11 @@ export default function SelectionAssistantCard() {
       </Typography.Paragraph>
       <LoadingBlock spinning={loading}>
         <Flex vertical gap={4}>
-          {/* ① 划词浮条总开关：checked 用 `!== false`，更早的后端响应没有这个字段时按开处理。 */}
-          <Switch
+          {/* ① 划词浮条总开关：checked 用 `!== false`，更早的后端响应没有这个字段时按开处理。
+              必须包一层横向 Flex：`Flex vertical` 的默认 `align-items: stretch` 会把
+              Switch（inline-block）拉成整行宽，看起来像一条深色横带。 */}
+          <Flex align="center">
+            <Switch
             checked={setting.selection_enabled !== false}
             loading={saving}
             checkedChildren={t("settingsUi.switch.on")}
@@ -200,7 +203,8 @@ export default function SelectionAssistantCard() {
                   : t("settingsUi.orb.selectionOffToast"),
               )
             }
-          />
+            />
+          </Flex>
           <Typography.Text type="secondary">{t("settingsUi.orb.selectionHint")}</Typography.Text>
 
           <Divider style={{ margin: "12px 0 8px" }} />
@@ -267,9 +271,10 @@ export default function SelectionAssistantCard() {
             {t("settingsUi.selection.actionsHint")}
           </Typography.Text>
           {TOU_TU_SELECTION_REGIONS.map((region) => (
-            <Flex key={region} vertical gap={2}>
-              <Typography.Text>{t(REGION_LABEL_KEYS[region])}</Typography.Text>
+            <Flex key={region} vertical gap={4} style={{ paddingBottom: 6 }}>
+              <Typography.Text strong>{t(REGION_LABEL_KEYS[region])}</Typography.Text>
               <Checkbox.Group
+                style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px" }}
                 value={actions[region]}
                 disabled={saving || undefined}
                 aria-label={t(REGION_LABEL_KEYS[region])}

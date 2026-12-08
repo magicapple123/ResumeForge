@@ -310,11 +310,11 @@
    `.external-resume-file.is-child`：内层有 `overflow: hidden`（折叠要真的裁掉内容），
    线画在里面的会被裁在单元格内容框内，上下各少 12px —— 相邻两行之间就断成虚线了。
    外层没有 overflow，线可以越过行边界去接下一行的那一截。 */
-.external-resume-files .external-resume-child-row .rf-expand-cell {
+.external-resume-files .external-resume-child-row > td:first-child .rf-expand-cell {
   position: relative;
 }
 
-.external-resume-files .external-resume-child-row .rf-expand-cell::before {
+.external-resume-files .external-resume-child-row > td:first-child .rf-expand-cell::before {
   content: "";
   position: absolute;
   inset-inline-start: 19px;
@@ -328,7 +328,7 @@
   transition: opacity 220ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.external-resume-files .external-resume-child-row.is-closed .rf-expand-cell::before {
+.external-resume-files .external-resume-child-row.is-closed > td:first-child .rf-expand-cell::before {
   opacity: 0;
 }
 

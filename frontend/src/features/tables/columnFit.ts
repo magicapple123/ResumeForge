@@ -82,7 +82,8 @@ function fitAtIdeal(columns: ColumnFitSpec[], containerWidth: number): ColumnFit
   return {
     visible: new Set(columns.map((column) => column.key)),
     widths,
-    tableWidth: Math.max(Math.round(containerWidth), sum(columns.map((column) => column.ideal))),
+    // 只要放得下就把表宽钉在容器宽：多出来 1px 都会让 antd 渲染条横滚条。
+    tableWidth: Math.round(containerWidth),
     overflow: false,
   };
 }
@@ -101,7 +102,8 @@ function fitCompressed(columns: ColumnFitSpec[], containerWidth: number): Column
   columns.forEach((column, index) => {
     widths[column.key] = rounded[index];
   });
-  const tableWidth = Math.max(Math.round(containerWidth), sum(rounded));
+  // distribute() 已把列宽和钉在 round(container)，直接用容器宽。
+  const tableWidth = Math.round(containerWidth);
   return {
     visible: new Set(columns.map((column) => column.key)),
     widths,

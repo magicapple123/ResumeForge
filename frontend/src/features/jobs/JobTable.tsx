@@ -26,6 +26,8 @@ import { t } from "../../i18n";
 import { jobTypeLabelKey } from "../../i18n/enum/jobs";
 import { useLocale } from "../../i18n/i18nContext";
 import { fitColumns } from "../tables/columnFit";
+import type { ColumnFitSpec } from "../tables/columnFit";
+import { stretchWidths } from "../tables/stretchColumns";
 import { useElementWidth } from "../../hooks/useElementWidth";
 import {
   JOB_COL_WIDTH,
@@ -136,7 +138,8 @@ export default function JobTable({
   const externalResumeUpload = useJobExternalResumeUpload();
   const allColumns: TableColumnsType<JobList> = [
     {
-      title: t("jobTable.column.favorite"),
+      // 表头不折行：48px 时「收藏」会被挤成两行，整个表头跟着变高（standalone 单字换行看着像竖排）。
+      title: <span style={{ whiteSpace: "nowrap" }}>{t("jobTable.column.favorite")}</span>,
       key: "favorite",
       width: JOB_COL_WIDTH.favorite,
       align: "center",
@@ -208,6 +211,8 @@ export default function JobTable({
       sorter: true,
       sortOrder: sortOrderFor("company", sortState),
       showSorterTooltip: { title: t("jobTable.sort.company") },
+      // 折行会让行高在 44~76px 之间跳（相邻行看着不齐），统一单行 + 省略号。
+      ellipsis: { showTitle: true },
       render: (value) => value || "-",
     },
     {
@@ -215,6 +220,7 @@ export default function JobTable({
       dataIndex: "location",
       key: "location",
       width: JOB_COL_WIDTH.location,
+      ellipsis: { showTitle: true },
       render: (value) => value || "-",
     },
     {
@@ -294,6 +300,8 @@ export default function JobTable({
       key: "actions",
       // 178 = 「详情 / 生成简历」两颗按钮 + 一个「⋯」（压缩后的定值，见 `JOB_COL_WIDTH`）。
       width: JOB_COL_WIDTH.actions,
+      // 与简历中心的「操作」列一致右对齐：两页都是"这一行能做什么"，靠右才贴手。
+      align: "right",
       render: (_, job) => (
         // 三点与右键菜单共用同一份次级操作（见 secondaryActions）；`disabled` 一处同时
         // 作用于主按钮和三点——批量任务运行中、以及勾选（选择模式）下都不该对单行动手，
@@ -312,12 +320,17 @@ export default function JobTable({
    * 只改 `scroll.x` 不改 `width` 的话，`table-layout: fixed` 会把表撑回九列 ideal 之和
    * （1170），容器照样横滚——压宽等于没做。
    */
-  const columns = allColumns
-    .filter((column) => fit.visible.has(String(column.key)))
-    .map((column) => {
-      const width = fit.widths[String(column.key)];
-      return width === undefined ? column : { ...column, width };
-    });
+  const visibleColumns = allColumns.filter((column) => fit.visible.has(String(column.key)));
+  // 多出来的宽度交给公式处理：岗位先吃（封顶 40%）、其余按比例摊、
+  // 「操作」列宽度锁死。规则与理由见 `features/tables/stretchColumns.ts`。
+  const widths = stretchWidths(
+    { widths: fit.widths, visible: visibleColumns.map((column) => columnFitSpec(String(column.key))), tableWidth: fit.tableWidth },
+    { elasticKey: "title", pinnedKeys: ["actions", "favorite"] },
+  );
+  const columns = visibleColumns.map((column) => {
+    const width = widths[String(column.key)];
+    return width === undefined ? column : { ...column, width };
+  });
 
   /** 主操作直接平铺在行上；其余操作（含删除）进行内「更多」下拉与整行右键菜单。 */
   const primaryActions = (job: JobList): RowActionItem[] => [
@@ -470,4 +483,10 @@ export default function JobTable({
       {externalResumeUpload.modal}
     </>
   );
+}
+
+/** 把列 key 映回它的 spec（只需 key 与顺序，宽度从 fit.widths 取）。 */
+function columnFitSpec(key: string): ColumnFitSpec {
+  const spec = JOB_COLUMN_SPECS.find((item) => item.key === key);
+  return spec ?? { key, ideal: 0, min: 0, priority: 0 };
 }

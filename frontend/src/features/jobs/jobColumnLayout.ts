@@ -15,14 +15,16 @@ import type { ColumnFitSpec } from "../tables/columnFit";
 
 /** 九列的理想宽度（条目 6 的定值，合计 1170）。 */
 export const JOB_COL_WIDTH = {
-  favorite: 48,
-  title: 326,
-  company: 116,
-  location: 74,
-  jobType: 70,
-  status: 82,
-  note: 148,
-  postedAt: 128,
+  // 收藏列 48px 时表头「收藏」会被挤成两行（6字题换行 = 整个表头变高）。
+  favorite: 56,
+  title: 330,
+  // 公司名两行折成三行看着很散（"上海星律律师事务所×何者科技"这类长名），给到能放一行。
+  company: 176,
+  location: 96,
+  jobType: 76,
+  status: 90,
+  note: 128,
+  postedAt: 124,
   actions: 178,
 } as const;
 

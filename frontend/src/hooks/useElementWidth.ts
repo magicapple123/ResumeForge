@@ -68,7 +68,11 @@ export function useElementWidth<T extends HTMLElement>(
       commit(0);
       return undefined;
     }
-    commit(node.getBoundingClientRect().width);
+    // 首帧优先用 clientWidth（内容盒），与 ResizeObserver 的 contentRect 同口径：
+    // 用 boundingRect 会把 padding/border 算进去，表格就会宽出几像素、出现多余的横滚条。
+    // 但 jsdom 里 clientWidth 恒为 0（测试只桩 getBoundingClientRect），那时回退到 rect。
+    const boxWidth = node.clientWidth > 0 ? node.clientWidth : node.getBoundingClientRect().width;
+    commit(boxWidth);
     // jsdom 里 `ResizeObserver` 是空壳（存在但从不回调）：首帧那一次测量已经够了。
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver((entries) => {
