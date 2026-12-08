@@ -345,6 +345,51 @@
   background: transparent;
 }
 
+/*
+ * 分区空态（条目 29）：**横向单行** `[24px 线稿水印] 文案 …… [添加一条] [查看填写规则]`。
+ *
+ * 此前是 antd `Empty` 的纵向三层（48px 插图 + 两行文案 + 一行按钮），每块空态
+ * 160–200px，四个空分区叠起来就是一大片空白。56px 是合理下限：24px 水印 + 上下
+ * 各 8px 内边距 = 40px，再留一档呼吸；压到 40px 以下水印会被裁（实测），而完全去掉
+ * 水印会让"这里确实是空的"信号一起消失。
+ *
+ * 窄视口靠 `flex-wrap`：文案吃掉剩余宽度，按钮**整组**换到第二行（`margin-left:auto`
+ * 仍右对齐），不挤在半行里、也不横向溢出。
+ */
+.profile-entry-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 8px 16px;
+}
+
+.profile-entry-empty-watermark {
+  display: inline-flex;
+  flex: none;
+}
+
+/* 文案只占一行；窄视口换行而不是把按钮挤出去（min-width:0 让 flex 子项可以收缩）。 */
+.profile-entry-empty-text {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* 按钮右对齐：居中的按钮会和左对齐的文案形成两个视觉重心。 */
+.profile-entry-empty-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
 .profile-list-items {
   display: flex;
   flex-direction: column;

@@ -57,9 +57,8 @@ const profileLibrary = {
   "profileLibrary.section.fieldSettings": "Field settings",
   "profileLibrary.section.fieldSettingsAria": "Field settings: {name}",
   "profileLibrary.section.customBadge": "Custom",
-  "profileLibrary.section.emptyTitle": "This Section has no content yet",
-  "profileLibrary.section.emptyHint":
-    "Entered content will be used in generation and export as usual",
+  "profileLibrary.section.emptyOneLine":
+    "This Section has no content yet; anything you add is still used in generation and export",
   "profileLibrary.section.startFill": "Start entering data",
   "profileLibrary.section.guideLink": "Not sure where it belongs? Read Entry guidelines",
   "profileLibrary.entry.remove": "Delete this Entry",

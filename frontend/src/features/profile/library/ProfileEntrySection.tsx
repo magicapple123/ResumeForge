@@ -17,7 +17,7 @@ import {
   PlusOutlined,
 } from "@ant-design/icons";
 import { useMemo } from "react";
-import EmptyState from "../../../components/common/EmptyState";
+import { EmptyWatermark } from "../../../components/common/EmptyState";
 import { RowContextMenu } from "../../../components/common/RowActions";
 import type { RowMenuItem } from "../../../components/common/rowActionMenu";
 import { useProfileItemListDrag } from "../fields/useProfileItemListDrag";
@@ -100,30 +100,26 @@ export default function ProfileEntrySection(props: Props) {
   const watched = Form.useWatch(["sections", section.key], form) as ProfileEntryDraft[] | undefined;
   const entries = watched ?? [];
 
+  /**
+   * 分区空态是**横向单行**（条目 29）：`[24px 水印] 一句文案 …… [添加一条] [查看填写规则]`。
+   *
+   * 此前用 `EmptyState inline`（48px 插图 + 两行文案 + 一行按钮的纵向三层），每块空态
+   * 160–200px，四个空分区叠起来就是一大片空白。水印不能整个去掉——"这里确实是空的"的
+   * 信号会一起消失，所以缩到 24px 保留。
+   *
+   * 不用 `description` + `actionLabel`：文案合并成一个 i18n 键（英文语序不同，前端拼接
+   * 拼不出通顺句子），按钮组留在同一行且右对齐（居中会和左对齐文案形成两个视觉重心）。
+   */
   const emptyState = (multi: boolean) => (
-    <EmptyState
-      inline
-      description={
-        <span>
-          <strong>{t("profileLibrary.section.emptyTitle")}</strong>
-          <br />
-          <span>{t("profileLibrary.section.emptyHint")}</span>
-        </span>
-      }
-      actionLabel={
-        multi ? t("profileLibrary.section.addEntry") : t("profileLibrary.section.startFill")
-      }
-      onAction={() => {
-        if (!editing) {
-          onRequestEdit();
-          return;
-        }
-        if (multi) onAddEntry(section.key);
-      }}
-    >
-      <div className="profile-section-empty-actions">
+    <div className="profile-entry-empty">
+      <span className="profile-entry-empty-watermark">
+        <EmptyWatermark size={24} />
+      </span>
+      <p className="profile-entry-empty-text">{t("profileLibrary.section.emptyOneLine")}</p>
+      <div className="profile-entry-empty-actions">
         <Button
           type="primary"
+          size="small"
           onClick={() => (multi && editing ? onAddEntry(section.key) : onRequestEdit())}
         >
           {multi ? t("profileLibrary.section.addEntry") : t("profileLibrary.section.startFill")}
@@ -132,7 +128,7 @@ export default function ProfileEntrySection(props: Props) {
           {t("profileLibrary.section.guideLink")}
         </Button>
       </div>
-    </EmptyState>
+    </div>
   );
 
   if (section.form === "singleton") {

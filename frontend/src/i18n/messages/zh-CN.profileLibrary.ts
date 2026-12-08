@@ -74,8 +74,7 @@ const profileLibrary = {
   "profileLibrary.section.fieldSettingsAria": "字段设置：{name}",
   /** 自建板块在资料页标题旁的标记，避免与 13 个系统板块混淆。 */
   "profileLibrary.section.customBadge": "自建",
-  "profileLibrary.section.emptyTitle": "这个分区还没有内容",
-  "profileLibrary.section.emptyHint": "填写后照常参与生成与导出",
+  "profileLibrary.section.emptyOneLine": "这个分区还没有内容，填写后照常参与生成与导出",
   "profileLibrary.section.startFill": "开始填写",
   "profileLibrary.section.guideLink": "不知道怎么分？查看填写规则",
 
