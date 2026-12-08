@@ -23,7 +23,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from .window_args import dock_geometry
+from .window_args import Rect, dock_geometry
 
 #: macOS 首次「重新贴靠」会撞上辅助功能授权；这段文案是给用户的唯一解释入口。
 MAC_ACCESSIBILITY_HINT = (
@@ -141,7 +141,7 @@ def _run(
     )
 
 
-def _redock_windows(rect: Mapping[str, int], *, profile_dir: str, browser_path: str) -> None:
+def _redock_windows(rect: Rect, *, profile_dir: str, browser_path: str) -> None:
     # 拿不到 exe（上一次运行遗留的窗口）就留空：脚本只按 profile 目录过滤进程。
     exe = Path(browser_path).name if browser_path else ""
     env = dict(os.environ)
@@ -171,7 +171,7 @@ def _redock_windows(rect: Mapping[str, int], *, profile_dir: str, browser_path: 
     raise DockError(FAILED_MESSAGE)
 
 
-def _redock_macos(rect: Mapping[str, int], *, browser_path: str) -> None:
+def _redock_macos(rect: Rect, *, browser_path: str) -> None:
     command = _mac_script(
         _app_name(browser_path), rect["x"], rect["y"], rect["width"], rect["height"]
     )

@@ -307,7 +307,7 @@ def start_browser(
             # 不带入口时传 None，窗口停在 about:blank。
             url = (default_entry_url(db) or None) if open_entry else None
             status = manager.start(
-                url=url, bounds=bounds, dock=get_browser_dock_setting(db).model_dump()
+                url=url, bounds=dict(bounds) if bounds else None, dock=get_browser_dock_setting(db).model_dump()
             )
         except BrowserError as exc:
             raise ApplyConflict(str(exc)) from exc
