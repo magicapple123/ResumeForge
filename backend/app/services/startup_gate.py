@@ -27,7 +27,7 @@ from pathlib import Path
 from sqlalchemy.engine import Engine
 
 from .. import database
-from . import schema_epoch
+from . import dev_data_guard, schema_epoch
 from .data_backup.legacy_archive import (
     ARCHIVE_DIRNAME,
     archive_pre_2_0_library,
@@ -66,7 +66,11 @@ def enforce(bind: Engine, *, stamp: str | None = None) -> schema_epoch.EpochDeci
 
     返回最终应交给迁移执行器的判定（FRESH 或 UPGRADE）。REFUSE_* 抛
     StartupGateError；归档或校验失败也抛 StartupGateError，且此时**没有移动任何文件**。
+
+    第一行先过开发版防呆（dev_data_guard）：开发形态连桌面数据目录时，库还没被
+    读第二眼就要拒绝——它要防的正是"迁移把库升到已安装版本读不懂"。
     """
+    dev_data_guard.enforce()
     database_file = schema_epoch.current_database_file()
     if database_file is None:
         # 内存库等非文件形态（只出现在测试）：没有可归档/可重开的文件路径。

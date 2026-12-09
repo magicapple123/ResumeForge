@@ -250,6 +250,12 @@ $env:PYTHONUTF8 = "1"
 - **epoch 闸门不可绕过**：缺 `app_schema_epoch` 且库里有业务表 = pre-2.0 库，走整包归档后建空库；`epoch > 2` 拒绝启动。相关守卫：`test_epoch_gate_matrix.py`、`test_baseline_schema.py`、`test_legacy_archive_flow.py`、`test_backup_reject_legacy.py`。
 - **单基线一旦随版本发布就不得改写**：`0001_baseline_v2` 只代表"这一刻的结构"，任何变化都写新迁移接在它后面。
 - 不得用 `create_all` 掩盖迁移问题；迁移前保留可恢复备份。
+- **开发/测试的后端不得把 `RF_DATA_DIR` 指向桌面版数据目录**（Windows `%APPDATA%\ResumeForge\data`，
+  macOS `~/Library/Application Support/ResumeForge/data`）。开发版跑迁移会把正式资料库升到新的
+  revision，已安装的旧版随后被 epoch 闸门拒绝（用户看到 `Backend exited early (code=3)`），
+  而旧版只能靠备份回退。`dev_data_guard` 已在启动闸门第一行强制：非桌面形态（没有
+  `RF_DESKTOP_SHELL=1`、也不在 `resources/payload` 下）连到该目录直接拒绝启动。
+  要在真实数据上验证迁移，先 `resume_forge.db` 复制到独立目录再指过去。
 
 ### 前端
 
