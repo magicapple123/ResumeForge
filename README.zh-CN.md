@@ -487,3 +487,7 @@ Windows 安装版打开 **设置 → 更新与帮助 → 检查更新** 即可�
 若本项目对你有帮助，欢迎 Star 支持持续维护。
 
 [![Star History Chart](https://api.star-history.com/svg?repos=magicapple123/ResumeForge&type=Date)](https://star-history.com/#magicapple123/ResumeForge&Date)
+
+## 致谢
+
+感谢 [Linux.do](https://linux.do) 社区。
