@@ -487,3 +487,7 @@ Licensed under the [Apache License 2.0](LICENSE), © 2026 magicapple123.
 If this project has been useful, a Star supports continued maintenance.
 
 [![Star History Chart](https://api.star-history.com/svg?repos=magicapple123/ResumeForge&type=Date)](https://star-history.com/#magicapple123/ResumeForge&Date)
+
+## Acknowledgements
+
+Thanks to the [Linux.do](https://linux.do) community.
