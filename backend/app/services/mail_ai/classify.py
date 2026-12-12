@@ -347,6 +347,30 @@ def _precheck(db: Session, environ: Any, llm: Any) -> str:
     return ""
 
 
+async def classify_messages_async(
+    db: Session,
+    message_ids: list[int],
+    *,
+    llm: Any = None,
+    environ: Any = None,
+) -> tuple[list[dict], int, str]:
+    """:func:`classify_messages` 的协程版：返回 (items, skipped, error)。
+
+    任务化执行体（``ai_task_handlers_mail``）需要这个版本才能把模型调用交给
+    ``ctx.drive``——只有挂在本任务事件循环上的协程才能被跨线程取消打断；
+    同步包装里的 ``asyncio.run`` 会另起一个循环，取消打不到里面。
+    """
+    requested = list(message_ids or [])
+    error = _precheck(db, environ, llm)
+    if error:
+        return [], len(requested), error
+    candidates, skipped = _load_candidates(db, requested)
+    if not candidates:
+        return [], skipped, ""
+    items, error = await _classify_async(db, candidates, llm=llm, environ=environ)
+    return items, skipped, error
+
+
 def classify_messages(
     db: Session,
     message_ids: list[int],
@@ -358,16 +382,10 @@ def classify_messages(
 
     开关/密钥的前置检查先于候选筛选：关闭或未配置时即使传了 id 也只回错误原因，
     绝不调用模型（用户关掉开关就是不想让邮件出网）。
+
+    同步壳子只是把 :func:`classify_messages_async` 跑起来，HTTP 行为不变。
     """
-    requested = list(message_ids or [])
-    error = _precheck(db, environ, llm)
-    if error:
-        return [], len(requested), error
-    candidates, skipped = _load_candidates(db, requested)
-    if not candidates:
-        return [], skipped, ""
-    items, error = run_coroutine_sync(_classify_async(db, candidates, llm=llm, environ=environ))
-    return items, skipped, error
+    return run_coroutine_sync(classify_messages_async(db, message_ids, llm=llm, environ=environ))
 
 
 def classify_uncertain(
@@ -395,6 +413,7 @@ __all__ = [
     "build_classify_messages",
     "classify_enabled",
     "classify_messages",
+    "classify_messages_async",
     "classify_uncertain",
     "is_uncertain_candidate",
     "save_classify_enabled",

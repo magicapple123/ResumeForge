@@ -14,7 +14,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models.mail_content import MailThread
 from ..schemas.mail_ai import (
     MailAiClassifyIn,
     MailAiClassifyItemOut,
@@ -25,7 +24,7 @@ from ..schemas.mail_ai import (
     MailAiPreferencesUpdate,
     MailAiStatusOut,
 )
-from .mail_common import current_dataset_key, get_message
+from .mail_common import get_message
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +39,12 @@ def _drafts_module():
 
 def _classify_module():
     from ..services.mail_ai import classify as module
+
+    return module
+
+
+def _apply_module():
+    from ..services.mail_ai import apply as module
 
     return module
 
@@ -122,53 +127,12 @@ def classify(payload: MailAiClassifyIn, db: Session = Depends(get_db)):
     except Exception as exc:  # noqa: BLE001
         logger.warning("AI 分类失败：%s", type(exc).__name__)
         return MailAiClassifyOut(items=[], skipped=len(messages), error="AI 识别暂时不可用")
-    applied = [_apply_classification(db, item) for item in items]
+    # 落库逻辑下沉到 services/mail_ai/apply.py：后台任务（kind=mail_ai_classify）写的是
+    # 同一份识别视图，留在这里就只能复制一份。
+    applied = _apply_module().apply_classifications(db, items)
     return MailAiClassifyOut(
         items=[MailAiClassifyItemOut(**item) for item in applied],
         skipped=skipped,
         ai_used=bool(applied),
         error=str(error or ""),
     )
-
-
-def _apply_classification(db: Session, item: dict) -> dict:
-    """把 AI 建议写进识别视图（不是求职数据）；手动纠正过的话一律不覆盖。"""
-    if not item.get("message_id"):
-        return dict(item)
-    message = get_message(db, int(item["message_id"]))
-    message.recognition = {
-        "category": item.get("category", "other"),
-        "source": "ai",
-        "reasons": item.get("reasons") or [],
-        "evidence": item.get("evidence", ""),
-        "suggested_status": item.get("suggested_status", ""),
-    }
-    if message.thread_id is not None:
-        thread = db.get(MailThread, message.thread_id)
-        if (
-            thread is not None
-            and thread.dataset_key == current_dataset_key()
-            and thread.job_view == "auto"
-            and thread.link_source != "manual"
-            and thread.job_related_source != "manual"
-        ):
-            category = str(item.get("category") or "other")
-            thread.category = category
-            if category != "other":
-                thread.job_related = True
-                thread.job_related_source = "ai"
-            classification = dict(thread.classification or {})
-            classification.update(
-                {
-                    "category": category,
-                    "source": "ai",
-                    "reasons": item.get("reasons") or [],
-                    "evidence": item.get("evidence", ""),
-                    "suggested_status": item.get("suggested_status", ""),
-                }
-            )
-            thread.classification = classification
-            if item.get("suggested_status") and not thread.suggested_status:
-                thread.suggested_status = str(item["suggested_status"])
-    db.commit()
-    return dict(item)
