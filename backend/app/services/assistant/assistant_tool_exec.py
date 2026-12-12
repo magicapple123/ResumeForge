@@ -297,6 +297,9 @@ def record_run_trace_step(
     ctx: tool_policy.ToolExecutionContext,
     started_at: Any,
     provider: Any,
+    *,
+    batch: int | None = None,
+    batch_index: int | None = None,
 ) -> None:
     """把一次已完成的工具调用记成轨迹步（只读派生；不复制参数/结果正文）。"""
     usage = getattr(provider, "last_usage", None)
@@ -306,6 +309,8 @@ def record_run_trace_step(
         finished_at=utcnow(),
         authorization=_trace_authorization(record, ctx),
         usage=ModelUsage.from_llm_usage(usage) if usage is not None else None,
+        batch=batch,
+        batch_index=batch_index,
     )
 
 

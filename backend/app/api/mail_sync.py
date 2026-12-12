@@ -14,8 +14,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..models.mail_account import MAIL_ACCOUNT_REAUTH_REQUIRED
 from ..models.mail_sync import MailSyncRun
 from ..schemas.mail import (
+    MailPausedAccountOut,
     MailSyncRunOut,
     MailSyncStartIn,
     MailSyncStartOut,
@@ -89,6 +91,17 @@ def sync_status(db: Session = Depends(get_db)):
         (account.last_sync_at for account in accounts if account.last_sync_at is not None),
         default=None,
     )
+    # 授权失效的账户被调度器有意跳过（反复登录会触发平台风控），这里只把暂停态如实
+    # 回显给前端，由界面给出重新授权入口；同步执行链路不变。
+    paused_accounts = [
+        MailPausedAccountOut(
+            id=int(account.id),
+            email_address=account.email_address,
+            reason=account.status_reason or "",
+        )
+        for account in accounts
+        if account.status == MAIL_ACCOUNT_REAUTH_REQUIRED
+    ]
     return MailSyncStatusOut(
         running=bool(running),
         run_ids=[run.id for run in running],
@@ -96,6 +109,8 @@ def sync_status(db: Session = Depends(get_db)):
         interval_minutes=int(settings.get("sync_interval_minutes", 5)),
         auto_sync_enabled=bool(settings.get("auto_sync_enabled", True)),
         last_sync_at=last_sync_at,
+        auto_sync_paused=bool(paused_accounts),
+        paused_accounts=paused_accounts,
     )
 
 

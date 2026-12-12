@@ -31,6 +31,7 @@ from __future__ import annotations
 from ..actions.domains.job_preferences import job_preference_actions
 from ..actions.tool_adapter import as_tool
 from ._tools_specs_data_apply_queue import APPLY_QUEUE_TOOLS
+from ._tools_specs_data_assistant_files import ASSISTANT_FILE_TOOLS
 from ._tools_specs_data_candidate_jobs import CANDIDATE_JOB_TOOLS
 from ._tools_specs_data_claims import CLAIM_TOOLS
 from ._tools_specs_data_formats import FORMAT_TEMPLATE_TOOLS
@@ -59,4 +60,6 @@ DATA_TOOLS: tuple[Tool, ...] = (
     *APPLY_QUEUE_TOOLS,
     # #29A 知识库混合检索（search_knowledge，只读）；追加在末尾，不重排既有分组。
     *KNOWLEDGE_SEARCH_TOOLS,
+    # Q-30 助手产出可下载文件（导出简历 / 写文本文件）；追加在末尾，不重排既有分组。
+    *ASSISTANT_FILE_TOOLS,
 )

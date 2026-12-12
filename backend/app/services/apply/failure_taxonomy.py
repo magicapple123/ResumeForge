@@ -196,6 +196,40 @@ def _reason_from_detail(category: str, detail: str) -> str:
     return REASON_BY_CATEGORY.get(category, REASON_UNKNOWN)
 
 
+# ===== 可重试判定（Q-41：助手工具错误复用，不依赖投递上下文）=====
+
+# 可重试的子码：瞬时 / 环境类故障，退避后值得再试；其余（权限、参数、找不到、站点
+# 不支持、未确认等）重试只会重复失败，或对外部副作用造成重复提交。
+RETRYABLE_FAILURE_REASONS = frozenset(
+    {
+        REASON_NETWORK_TIMEOUT,
+        REASON_RENDER_TIMEOUT,
+        REASON_PAGE_NOT_NAVIGATED,
+    }
+)
+
+
+def reason_is_retryable(reason: str) -> bool:
+    """该子码是否属于可重试的瞬时故障（纯函数，不读投递上下文）。"""
+    return reason in RETRYABLE_FAILURE_REASONS
+
+
+def reason_for_tool_error(text: str) -> str:
+    """不依赖投递上下文的纯文本 → 子码映射（助手工具错误复用）。
+
+    与投递侧 ``_reason_from_detail`` 共用同一套关键词，但不要求先有分类：助手工具
+    错误只有一条 normalized 文案，这里直接从文案收敛到子码；命中不了就回落
+    ``unknown``（不可重试），不因为一句模糊报错把可重试性放宽。
+    """
+    if _contains(text, "没有切换到目标地址", "没有跳转", "未跳转"):
+        return REASON_PAGE_NOT_NAVIGATED
+    if _contains(text, "网络", "network", "连接失败"):
+        return REASON_NETWORK_TIMEOUT
+    if _contains(text, "加载超时", "超时", "timeout"):
+        return REASON_RENDER_TIMEOUT
+    return REASON_UNKNOWN
+
+
 def classify_failure(
     category: str,
     detail: str,
@@ -235,6 +269,7 @@ __all__ = [
     "FAILURE_TARGET_UNKNOWN",
     "FailureCodes",
     "REASON_BY_CATEGORY",
+    "RETRYABLE_FAILURE_REASONS",
     "REASON_CAPTCHA_REQUIRED",
     "REASON_GREETING_MISSING",
     "REASON_LOGIN_REQUIRED",
@@ -255,4 +290,6 @@ __all__ = [
     "TARGET_SEARCH_RESULTS",
     "TARGET_SEND_BUTTON",
     "classify_failure",
+    "reason_for_tool_error",
+    "reason_is_retryable",
 ]

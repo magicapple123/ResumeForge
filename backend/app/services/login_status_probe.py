@@ -31,7 +31,10 @@ _ERROR_MARKERS = (
     "verify you are human",
     "安全验证",
 )
-_PROBE_SCRIPT = """
+#: 通用页面探针：站点无关，只取判定所需的文本 / 地址 / 密码框可见性。
+#: BOSS 保活等复用方与 :mod:`app.services.login_status` 共用同一份脚本，
+#: 不再各自写一遍探测逻辑（Q-23）。
+PROBE_SCRIPT = """
 (() => ({
   ready: document.readyState !== 'loading',
   href: location.href,
@@ -112,9 +115,17 @@ def page_failure(state: dict[str, Any]) -> str:
 
 
 def read_probe_state(
-    client: Any, url: str, *, has_evidence: Callable[[dict[str, Any]], bool]
+    client: Any,
+    url: str,
+    *,
+    has_evidence: Callable[[dict[str, Any]], bool],
+    config: ReadyWait | None = None,
 ) -> dict[str, Any] | str:
-    """Wait for stable login evidence, including content that renders after document load."""
+    """Wait for stable login evidence, including content that renders after document load.
+
+    ``config`` 可选覆盖等待预算（如保活按自己的超时调用）；缺省走模块内
+    :data:`_PROBE_WAIT`。
+    """
     previous_url = ""
 
     def is_ready(state: dict[str, Any]) -> bool:
@@ -132,10 +143,10 @@ def read_probe_state(
 
     try:
         state = wait_for_page_state(
-            lambda: client.evaluate(_PROBE_SCRIPT, timeout=_READ_TIMEOUT),
+            lambda: client.evaluate(PROBE_SCRIPT, timeout=_READ_TIMEOUT),
             is_ready=is_ready,
             on_timeout=_ProbeTimeout,
-            config=_PROBE_WAIT,
+            config=config or _PROBE_WAIT,
         )
     except _ProbeTimeout as error:
         state = error.state
@@ -145,3 +156,13 @@ def read_probe_state(
     if not _same_site(href, url):
         return "探测页跳转到其他站点，无法判断原站点的登录状态"
     return page_failure(state) or state
+
+
+__all__ = [
+    "PROBE_SCRIPT",
+    "BrowserProbeBusy",
+    "browser_operation",
+    "open_apply_target",
+    "page_failure",
+    "read_probe_state",
+]

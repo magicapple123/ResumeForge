@@ -23,7 +23,6 @@ from ..assistant_limits import (
     get_stream_budget_override,
     get_tool_result_max_chars,
 )
-from ..assistant_run_trace import utcnow
 from ..assistant_tools import policy as tool_policy
 from ..assistant_tools import tool_definitions
 from ..assistant_tools.data_scope import get_enabled_scopes
@@ -43,6 +42,7 @@ from .assistant_persistence import (
     format_sse,
     update_message_context,
 )
+from .assistant_plan_check import extract_plan_block, summarize_self_check
 from .assistant_search_budget import (
     budget_from_metadata,
     effective_search_limit,
@@ -58,12 +58,10 @@ from .assistant_stream_run_state import MAX_REASONING_CONTEXT_CHARS as MAX_REASO
 from .assistant_stream_run_state import StreamRun, _truncate_reasoning
 from .assistant_system_prompt import build_system_prompt_parts
 from .assistant_tool_budget import enforce_turn_tool_budget
+from .assistant_tool_dispatch import round_tool_events
 from .assistant_tool_exec import (
     begin_run_trace,
     close_run_trace,
-    is_web_search,
-    record_run_trace_step,
-    run_tool_call,
     run_trace_payload,
 )
 from .memory_injection import injected_memories
@@ -289,6 +287,7 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
         conversation_source = conversation_after_compaction(messages, bare_user_text=user_bare_text)
         calls: list[dict[str, Any]] = []
         round_reasoning: list[str] = []
+        round_text: list[str] = []
         # aclosing 纪律（审计 PR-07-4）：取消/超时/异常路径也显式关闭 provider 流
         # ——provider 的 finally 才能写 last_usage、response 才能及时关闭。
         model_stream = run.provider.stream_chat_events(messages, tools)
@@ -298,6 +297,7 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
                 run.budget.check()
                 if delta.text:
                     run.parts.append(delta.text)
+                    round_text.append(delta.text)
                     yield format_sse({"type": "delta", "text": delta.text})
                 if delta.reasoning:
                     # 思考单独下发、存档，不混入正文；工具续轮是否回传由协议适配决定。
@@ -323,6 +323,12 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
                 dict(run.assistant_context),
                 factory=run.factory,
             )
+        # Q-40：首轮正文里的结构化计划块落进 context（计划在同一条消息流里展示，
+        # 用户可回复修订；这里只做识别与留存，不弹确认窗）。
+        if rounds_run == 1:
+            plan_block = extract_plan_block("".join(round_text))
+            if plan_block:
+                run.assistant_context["plan"] = plan_block
         if not calls:
             break
 
@@ -332,82 +338,25 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
                 getattr(run.provider, "config", None), calls, "".join(round_reasoning)
             )
         )
-        for call in calls:
-            if is_web_search(call) and search_budget.blocks_search():
-                # 额度用完：这次搜索**不执行**，也不再塞一条"次数已用完"的假工具结果
-                # （那会让模型以为搜索失败、换个词再来一轮）。本轮正常收尾，随后补一段
-                # 阶段性总结并在 done 前发 budget_paused，由前端给「继续」入口。
-                search_budget.paused = True
-                break
-            if is_web_search(call):
-                search_budget.record_search(call)
-            # RF-14 §2.1.b 检查点 2：每个工具调用发起前（运行中的工具不强制中断）。
-            run.budget.check()
-            step_started = utcnow()
-            record = await run_tool_call(
-                call,
-                run.numberer,
-                run.factory,
-                ctx,
-                conversation_id=run.conversation_id,
-                message_id=run.assistant_message_id,
-            )
-            record_run_trace_step(run.trace, record, ctx, step_started, run.provider)
-            run.tool_records.append(record)
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call.get("id") or "",
-                    "content": truncate_tool_result(record["result_text"], tool_result_limit),
-                }
-            )
-            yield format_sse(
-                {
-                    "type": "tool",
-                    "name": record["name"],
-                    "arguments": record["arguments"],
-                    # #13C：参数的安全投影（白名单键带值）。前端工具卡展开后
-                    # 只渲染这份，不直接展示 arguments 里的全部字段。
-                    "args_preview": record.get("args_preview") or [],
-                    # #13D：简历文档写操作的 diff / 撤销入口；没有就是 null。
-                    "preview": record.get("preview"),
-                    "summary": record["summary"],
-                    "link": record["link"],
-                    "ok": record["ok"],
-                    "error": record["error"],
-                    # 透传"是否真的改了数据"：前端折叠标题要用它写「改动了 N 项」。
-                    # 让后端说了算，前端就不必再按工具名猜哪些是写操作（猜一份必然漂移）。
-                    "changed": record["changed"],
-                }
-            )
-            if record.get("proposal"):
-                # RF-01：写入提案单独成事件，前端渲染确认卡片；批准/拒绝走 REST。
-                yield format_sse({"type": "write_proposal", "proposal": record["proposal"]})
-            new_sources = [
-                item
-                for item in record.get("sources") or []
-                if str(item.get("url", "")) not in seen_source_urls
-            ]
-            if new_sources:
-                for item in new_sources:
-                    seen_source_urls.add(str(item.get("url", "")))
-                collected_sources.extend(new_sources)
-                run.metadata["sources"] = collected_sources
-                # 来源属于用户那条消息：它说明"这次回答参考了哪些公开来源"。
-                await run_sync(
-                    update_message_context, run.user_message_id, run.metadata, factory=run.factory
-                )
-                yield format_sse(
-                    {
-                        "type": "sources",
-                        "sources": collected_sources,
-                        "source_map": run.numberer.mapping(),
-                        "error": "",
-                    }
-                )
+        # 只读并发（上限 4），写工具与 apply_start 串行；轨迹/消息回填按模型原顺序。
+        async for payload in round_tool_events(
+            run,
+            calls,
+            ctx,
+            messages=messages,
+            search_budget=search_budget,
+            seen_source_urls=seen_source_urls,
+            collected_sources=collected_sources,
+            tool_result_limit=tool_result_limit,
+            truncate_tool_result=truncate_tool_result,
+        ):
+            yield format_sse(payload)
         # 工具记录属于**助手这条消息**：它描述的是助手做了什么，历史回看时挂在
         # 助手回复下最自然（来源则属于用户那条消息，见上面的来源分支）。
         run.assistant_context["tool_calls"] = run.tool_records
+        # Q-40：自检汇总（步数 + 空结果工具）。对照原始请求的结论由模型写出，这里只落
+        # 可核对的结构化事实；空结果必须重试或明说"没查到"，不许静默继续。
+        run.assistant_context["self_check"] = summarize_self_check(run.tool_records)
         run.assistant_context["run_trace"] = run_trace_payload(run.trace)
         await run_sync(
             update_message_context,

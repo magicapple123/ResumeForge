@@ -30,9 +30,7 @@ def _mismatch_scope_token(lease: dataset_scope.DatasetLease | None) -> str | Non
 
 
 def _is_transition(path: str) -> bool:
-    return path.startswith("/api/settings/datasets/") and (
-        path.endswith("/activate") or path.endswith("/sample/load")
-    )
+    return path.startswith("/api/settings/datasets/") and path.endswith("/activate")
 
 
 def _is_memory_proposal_read(path: str, method: str) -> bool:

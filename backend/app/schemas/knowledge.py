@@ -247,12 +247,14 @@ class KnowledgeSearchHit(BaseModel):
 
 
 class KnowledgeSearchOut(BaseModel):
-    """检索结果 + 诊断（哪一路命中多少、是否回退关键词）。"""
+    """检索结果 + 诊断（哪一路命中多少、是否回退关键词、隐藏了多少低相关）。"""
 
     items: list[KnowledgeSearchHit] = Field(default_factory=list)
     keyword_count: int = 0
     vector_count: int = 0
     fallback_reason: str = ""
+    #: 被阈值过滤隐藏的低相关条数（#27B）；前端必须如实告知，不得静默丢弃。
+    hidden_count: int = 0
 
 
 class KnowledgeRelatedOut(BaseModel):

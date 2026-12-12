@@ -71,6 +71,7 @@ _RESULT_CODES = {
     boss_keepalive.RESULT_LOGIN_REQUIRED,
     boss_keepalive.RESULT_CAPTCHA,
     boss_keepalive.RESULT_ERROR,
+    boss_keepalive.RESULT_UNKNOWN,
 }
 
 BUSY_MESSAGE = "正在后台保活，请稍候"

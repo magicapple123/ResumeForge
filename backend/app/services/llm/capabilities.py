@@ -28,6 +28,14 @@ from dataclasses import dataclass
 from ...schemas.setting import LLMConfig
 from .thinking import host_of, thinking_support
 
+#: 能力表版本（Q-12）。**表里的 vision 声明一改就要 +1**。
+#:
+#: 报告里存的是"当时这次分析是怎么判的"，而能力表会随上游模型更新（例如新的
+#: gpt-6.2-astra 被补进 vision 规则）。用户回头看到"当时不支持"的记录时，需要区分
+#: 两种情况：现在仍然不支持，还是当时判错了 / 之后的版本才认出来。所以把版本号
+#: 一起落进报告，读取侧才敢说"这个结论可能过期了"——而不是直接改写历史错误。
+CAPABILITIES_VERSION = 1
+
 
 @dataclass(frozen=True)
 class ProviderCapabilities:
@@ -62,7 +70,9 @@ class _CapabilityRule:
 _TABLE: tuple[_CapabilityRule, ...] = (
     # GPT-6 代（6.2 Astra / Sol / Luna）官方模型表写的是文本 + 图像输入；此前正则只到
     # gpt-5，导致预设的 gpt-6.2-astra 被判成"不能看图"，截图又被绕去 OCR。
-    _CapabilityRule("api.openai.com", re.compile(r"gpt-4o|gpt-4\.1|gpt-5|gpt-6|o3|o4"), vision=True),
+    _CapabilityRule(
+        "api.openai.com", re.compile(r"gpt-4o|gpt-4\.1|gpt-5|gpt-6|o3|o4"), vision=True
+    ),
     # OpenRouter 是聚合网关：具体型号千差万别，但走这条端点的用户本来就是挑过模型的。
     _CapabilityRule("openrouter.ai", None, vision=True),
     _CapabilityRule("dashscope.aliyuncs.com", re.compile(r"qwen.*vl|qvq"), vision=True),
@@ -154,4 +164,4 @@ def resolve_capabilities(config: LLMConfig) -> ProviderCapabilities:
     )
 
 
-__all__ = ["ProviderCapabilities", "resolve_capabilities"]
+__all__ = ["CAPABILITIES_VERSION", "ProviderCapabilities", "resolve_capabilities"]

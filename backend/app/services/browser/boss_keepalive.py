@@ -12,10 +12,13 @@ K1（接受 7 天）。唯一有把握的是让站点自己刷新令牌：**定�
 
 - 只在**投递浏览器已经在运行**时动作；没运行就跳过（绝不为保活单独拉起窗口）。
 - 每 6 小时检查一次；距上次实际访问 ≥ 24 小时才真访问（失败也一样，不重试轰炸）。
-- ``Target.createTarget(url=..., background=True)`` → 等页面就绪（复用
-  :func:`page_ready.wait_for_page_state`）→ ``Target.closeTarget``。**只加载首页，不点任何东西**。
-- 判定：出现登录框 → ``login_required``；出现验证码 → ``captcha``，**不自动破解**，退避
-  3 天。失败只记结果，不阻塞投递、也不升级成"登录失效"（避免误报）。
+- ``Target.createTarget(url=..., background=True)`` → 用共享探针等页面就绪
+  （``login_status_probe.read_probe_state``）→ ``Target.closeTarget``。
+  **只加载首页，不点任何东西**。
+- 判定：复用 :mod:`app.services.login_status` 的探针与判定（Q-23，同一处实现）：
+  ``ok`` 只能来自账号标记；公开页没有标记时落 ``unknown``，**绝不记成功**；
+  验证码 / 登录弹窗由站点专属的可见性探针二次确认。失败只记结果，不阻塞投递、
+  也不升级成"登录失效"（避免误报）。
 - 设置 ``apply.boss_keepalive`` 默认开；关闭后**零 CDP 调用**。首次真正访问时写一条
   一次性说明（会真实访问 zhipin.com，用户有权事先知道）。
 
@@ -39,7 +42,9 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ...models.setting import AppSetting
-from .page_ready import ReadyWait, wait_for_page_state
+from ..login_status import judge_probe_state
+from ..login_status_probe import read_probe_state
+from .page_ready import ReadyWait
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +61,8 @@ RESULT_OK = "ok"
 RESULT_LOGIN_REQUIRED = "login_required"
 RESULT_CAPTCHA = "captcha"
 RESULT_ERROR = "error"
+#: 判不出（页面无账号标记、探针证据不足）。**单列、不报成功**；既不是失败也不是成功。
+RESULT_UNKNOWN = "unknown"
 
 KEY_BOSS_KEEPALIVE = "apply.boss_keepalive"
 KEY_LAST_AT = "apply.boss_keepalive.last_at"
@@ -148,7 +155,13 @@ def write_enabled(db: Session, enabled: bool) -> BossKeepaliveState:
 
 def write_result(db: Session, result: str, *, now: datetime | None = None) -> BossKeepaliveState:
     """记一次访问结果。失败也记：节流按"上次访问"算，不是按"上次成功"算。"""
-    if result not in {RESULT_OK, RESULT_LOGIN_REQUIRED, RESULT_CAPTCHA, RESULT_ERROR}:
+    if result not in {
+        RESULT_OK,
+        RESULT_LOGIN_REQUIRED,
+        RESULT_CAPTCHA,
+        RESULT_ERROR,
+        RESULT_UNKNOWN,
+    }:
         raise ValueError(f"未知的保活结果：{result!r}")
     stamp = (now or datetime.now()).isoformat(timespec="seconds")
     _write(db, KEY_LAST_AT, stamp)
@@ -171,27 +184,29 @@ def mark_notice_delivered(db: Session) -> bool:
 
 
 # ===== CDP：后台标签访问一次首页 =====
+#
+# Q-23：探针与判定都复用 :mod:`app.services.login_status`（同一处实现），
+# 保活不再自写一份等价逻辑。这里只保留 BOSS 站点专属的拦截可见性二次确认。
 
 
-def probe_script() -> str:
-    """首页状态探针：``url`` / ``ready`` / 是否出现登录框或验证码。
+def _blocker_script() -> str:
+    """BOSS 站点专属的拦截可见性探针（第二次 evaluate）。
 
-    **判可见性，不判存在性**：BOSS 把登录弹窗的整套模板写在页面标记里、默认隐藏
-    （详见 ``sites/boss_page._blocker_js``）。只看 ``querySelector`` 会把正常首页判成
-    「需要登录」，保活就会天天报 ``login_required``——比不做还糟。
+    站点选择器知识不进通用 :data:`PROBE_SCRIPT`。**判可见性，不判存在性**：
+    BOSS 把登录弹窗的整套模板写在页面标记里、默认隐藏（详见
+    ``sites/boss_page._blocker_js``）。只看 ``querySelector`` 存在与否会把正常首页
+    判成「需要登录」，保活就会天天报 ``login_required``——比不做还糟。
     """
     from ..sites.boss_page import SELECTOR_CAPTCHA, SELECTOR_LOGIN
 
     return "".join(
         [
-            "(() => { /* rf:boss-keepalive */\n",
+            "(() => { /* rf:boss-keepalive-blocker */\n",
             f"  const CAPTCHA = {json.dumps(SELECTOR_CAPTCHA)};\n",
             f"  const LOGIN = {json.dumps(SELECTOR_LOGIN)};\n",
             "  const shown = (sel) => [...document.querySelectorAll(sel)]\n",
             "    .some((node) => !!(node && node.getClientRects().length));\n",
             "  return JSON.stringify({\n",
-            "    url: location.href,\n",
-            "    ready: document.readyState,\n",
             "    captcha: shown(CAPTCHA),\n",
             "    login_required: shown(LOGIN),\n",
             "  });\n",
@@ -200,52 +215,51 @@ def probe_script() -> str:
     )
 
 
-def classify(state: dict[str, Any]) -> str:
-    """页面状态 → 结果值。验证码优先（它比登录框更能解释"为什么没登录"）。"""
-    if not state:
-        return RESULT_ERROR
-    if state.get("captcha"):
-        return RESULT_CAPTCHA
-    if state.get("login_required"):
-        return RESULT_LOGIN_REQUIRED
-    return RESULT_OK
-
-
-class _KeepaliveTimeout(RuntimeError):
-    """等首页就绪超时（内部异常，最终收敛成 ``error``）。"""
-
-
-def _parse_state(value: Any) -> dict[str, Any]:
+def _parse_blocker(value: Any) -> dict[str, bool]:
+    """第二次 evaluate 的结果 → ``{captcha, login_required}``；解析失败按未命中处理。"""
+    parsed: Any = value
     if isinstance(value, str):
         try:
             parsed = json.loads(value)
         except ValueError:
-            return {}
-        return parsed if isinstance(parsed, dict) else {}
-    return value if isinstance(value, dict) else {}
+            return {"captcha": False, "login_required": False}
+    if not isinstance(parsed, dict):
+        return {"captcha": False, "login_required": False}
+    return {
+        "captcha": bool(parsed.get("captcha")),
+        "login_required": bool(parsed.get("login_required")),
+    }
 
 
-def _wait_ready(page: Any, *, timeout_seconds: float) -> dict[str, Any]:
-    """等首页可用；出现登录框 / 验证码立刻返回（不必等满预算）。"""
+def classify(state: dict[str, Any], *, blocker: dict[str, bool] | None = None) -> str:
+    """页面状态 → 保活结果码。
 
-    def _is_ready(state: dict[str, Any]) -> bool:
-        return bool(
-            state.get("ready") == "complete" or state.get("captcha") or state.get("login_required")
-        )
+    登录态判定的唯一来源是 :func:`login_status.judge_probe_state`（fail-closed）：
+    ``ok`` 只能来自账号标记；公开页没有标记时落 :data:`RESULT_UNKNOWN`，**绝不记成功**。
+    ``blocker`` 是 BOSS 站点的可见性二次确认（验证码 / 登录弹窗）。
 
-    return wait_for_page_state(
-        lambda: _parse_state(page.evaluate(probe_script())),
-        is_ready=_is_ready,
-        on_timeout=lambda _state: _KeepaliveTimeout(),
-        config=ReadyWait(timeout=timeout_seconds),
-    )
+    映射：验证码可见 → ``captcha``；登录弹窗可见或共享判定 ``logged-out`` →
+    ``login_required``；共享判定 ``ok`` → ``ok``；其余（无账号标记、判不出）→
+    ``unknown``；探针没拿到页面状态 → ``error``。
+    """
+    if not state:
+        return RESULT_ERROR
+    flags = blocker or {}
+    if flags.get("captcha"):
+        return RESULT_CAPTCHA
+    status, _detail = judge_probe_state(state)
+    if flags.get("login_required") or status == "logged-out":
+        return RESULT_LOGIN_REQUIRED
+    if status == "ok":
+        return RESULT_OK
+    return RESULT_UNKNOWN
 
 
 def visit_once(manager: Any, *, timeout_seconds: float = READY_TIMEOUT_SECONDS) -> str:
     """在已运行的投递浏览器里开一个**后台**标签访问 BOSS 首页，读完就关。
 
-    返回 ``ok`` / ``login_required`` / ``captcha`` / ``error``。**不抛异常**：保活失败
-    只是记一个结果，不能影响投递任务，也不能让调用线程死掉。
+    返回 ``ok`` / ``login_required`` / ``captcha`` / ``unknown`` / ``error``。
+    **不抛异常**：保活失败只是记一个结果，不能影响投递任务，也不能让调用线程死掉。
     """
     target_id = ""
     client: Any | None = None
@@ -260,11 +274,20 @@ def visit_once(manager: Any, *, timeout_seconds: float = READY_TIMEOUT_SECONDS) 
             return RESULT_ERROR
         page = manager.client_for_target(target_id)
         try:
-            state = _wait_ready(page, timeout_seconds=timeout_seconds)
+            state = read_probe_state(
+                page,
+                boss_entry_url(),
+                has_evidence=lambda probe_state: judge_probe_state(probe_state)[0] != "unknown",
+                config=ReadyWait(timeout=timeout_seconds),
+            )
+            if isinstance(state, str):
+                # 页面没就绪 / 跳站 / 错误页：访问失败，记 error，不冒充登录态。
+                return RESULT_ERROR
+            blocker = _parse_blocker(page.evaluate(_blocker_script()))
         finally:
             with contextlib.suppress(Exception):
                 page.close()
-        return classify(state)
+        return classify(state, blocker=blocker)
     except Exception as exc:  # noqa: BLE001 - 访问失败只记结果
         logger.debug("BOSS 保活访问失败 error=%s", type(exc).__name__)
         return RESULT_ERROR
@@ -424,12 +447,12 @@ __all__ = [
     "RESULT_ERROR",
     "RESULT_LOGIN_REQUIRED",
     "RESULT_OK",
+    "RESULT_UNKNOWN",
     "BossKeepalive",
     "BossKeepaliveState",
     "boss_entry_url",
     "classify",
     "mark_notice_delivered",
-    "probe_script",
     "read_notice",
     "read_state",
     "visit_once",

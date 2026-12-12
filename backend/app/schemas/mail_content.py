@@ -290,7 +290,10 @@ class MailReplyDraftOut(BaseModel):
     to: list[str] = Field(default_factory=list)
     cc: list[str] = Field(default_factory=list)
     subject: str = ""
+    # Q-15：回复草稿的正文只含用户要写的话（这里恒为空），原文引用单独返回；
+    # 前端把它只读展示在「引用原文」折叠区，并在发送那一刻拼回 `body_text` 一次。
     body_text: str = ""
+    quoted_text: str = ""
     # 当前账户是唯一收件人且没有抄送时为 False（界面不显示「回复全部」）。
     can_reply_all: bool = False
     can_reply: bool = True

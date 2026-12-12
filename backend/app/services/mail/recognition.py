@@ -192,17 +192,28 @@ def _ai_judge(db: Session, thread: MailThread, bundle: dict, ai_classifier) -> d
     }
 
 
-def recognize_thread(db: Session, thread: MailThread, *, ai_classifier=None) -> dict:
+def recognize_thread(
+    db: Session,
+    thread: MailThread,
+    *,
+    ai_classifier=None,
+    ignore_manual: bool = False,
+) -> dict:
     """识别一个会话，返回可解释结果（**不写库**；写库走 apply_recognition）。
 
     顺序：显式强关系 → 规则 → 已知公司域名（需已有求职信号，防域名污染）→
     仅"规则不确定"时才请求注入的 AI 回调。类别始终按规则/ AI 得出，
     强关系只影响 job_related 与可解释来源，绝不把"OAuth application"这类
     服务商通知直接放进求职视图。
+
+    ``ignore_manual=True`` 时跳过"手动优先"短路（用于「交回自动判断」reset）：
+    不改变 ``linked_job_id`` / ``linked_track_id`` / ``link_source`` 等关联字段，
+    只是不让手动结论把规则/AI 的新判断挡在门外。默认 ``False``，其它调用点
+    行为不变。
     """
     messages = _messages(db, thread)
     rule = _rule_result(thread, messages)
-    if _is_manual(thread):
+    if not ignore_manual and _is_manual(thread):
         return _manual_result(thread, rule)
     strong = explicit_relation(db, thread)
     if strong is None:

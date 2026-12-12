@@ -90,8 +90,10 @@ SCOPE_LABELS: dict[str, str] = {
 
 #: 预设：键名稳定（前后端与文案共用），值为范围集合。
 PRESETS: dict[str, tuple[str, ...]] = {
-    # 默认：与升级前逐项一致（除新增的 mail 外全部可见；mail 必须由用户显式开启）。
-    "all": tuple(key for key in SCOPE_KEYS if key != "mail"),
+    # 「全部」就是字面意义上的全部（Q-17）：按钮写着「全部」，却把求职邮件排除在外，
+    # 用户点完会以为助手能读邮件、实际读到的是"未授权"。默认值（DEFAULT_SCOPES）仍不含
+    # mail —— 那是"缺键时"的升级口径，与用户主动点「全部」是两件事。
+    "all": tuple(SCOPE_KEYS),
     # 求职闭环：投递一条龙需要的六个范围；不含面试记录、资料箱与知识库。
     "job_loop": (
         "jobs",
@@ -158,6 +160,10 @@ TOOL_SCOPE: dict[str, str | None] = {
     "queue_update_priority": "applications",
     "apply_start": "applications",
     "search_knowledge": "knowledge",
+    # Q-30 助手产出可下载文件：导出读简历归 resumes；写文本文件/出 PDF 落资料箱归 materials。
+    "export_resume": "resumes",
+    "write_text_file": "materials",
+    "write_document_pdf": "materials",
     # —— relaxed（另由 requires_relaxed 管理，故不重复纳入范围门禁）——
     "list_web_form_fills": None,
     "get_web_form_fill": None,

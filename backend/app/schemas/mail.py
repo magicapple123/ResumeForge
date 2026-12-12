@@ -231,6 +231,14 @@ class MailSyncRunOut(BaseModel):
     error: str = ""
 
 
+class MailPausedAccountOut(BaseModel):
+    """授权失效被调度器跳过的账户；只回显标识与原因，不含任何凭据。"""
+
+    id: int
+    email_address: str
+    reason: str = ""
+
+
 class MailSyncStatusOut(BaseModel):
     running: bool
     run_ids: list[int] = Field(default_factory=list)
@@ -238,6 +246,9 @@ class MailSyncStatusOut(BaseModel):
     interval_minutes: int = DEFAULT_SYNC_INTERVAL_MINUTES
     auto_sync_enabled: bool = True
     last_sync_at: datetime | None = None
+    # 存在 reauth_required 账户时自动同步实际处于暂停态；前端据此给出重新授权入口。
+    auto_sync_paused: bool = False
+    paused_accounts: list[MailPausedAccountOut] = Field(default_factory=list)
 
 
 class MailDraftPreferencesIn(BaseModel):

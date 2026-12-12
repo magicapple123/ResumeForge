@@ -56,6 +56,7 @@ from ..services.job.job_match_batch import (
 from ..services.job.job_match_context import match_source_texts, profile_is_empty
 from ..services.job.job_match_external import analyze_text_level
 from ..services.job.job_match_sources import match_source_snapshot, source_matches
+from ..services.job.job_prescreen import read_hr_active_days
 from ..services.job.job_queries import jobs_by_ids
 from ..services.llm import create_provider
 from ..services.llm.base import LLMError
@@ -94,6 +95,7 @@ class _BatchPrep:
 
     inputs: list[Any]
     config: Any
+    hr_active_days: int
 
 
 def _prepare_match_batch(
@@ -115,7 +117,11 @@ def _prepare_match_batch(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
-        return _BatchPrep(inputs=inputs, config=get_llm_config(db))
+        return _BatchPrep(
+            inputs=inputs,
+            config=get_llm_config(db),
+            hr_active_days=read_hr_active_days(db),
+        )
     finally:
         # 模型调用期间不占用请求数据库连接。
         db.close()
@@ -201,7 +207,7 @@ async def create_match_batch(
         force=payload.force,
         resume_id=payload.resume_id,
     )
-    run = await run_batch_match(prep.inputs, prep.config)
+    run = await run_batch_match(prep.inputs, prep.config, hr_active_days=prep.hr_active_days)
     comparison = (
         await run_batch_comparison(prep.inputs, run, prep.config)
         if payload.mode == "compare"

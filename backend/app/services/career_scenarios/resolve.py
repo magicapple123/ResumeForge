@@ -5,7 +5,7 @@
 
 1. **只读**：解析不写任何业务数据（不产生场景、不碰简历、不修改目录）；在途任务只读
    创建时冻结的快照，不重新查当前场景。
-2. **显式引用**：保存场景按 id + `expected_revision` 引用，内置场景按 key + 
+2. **显式引用**：保存场景按 id + `expected_revision` 引用，内置场景按 key +
    `catalog_version` 引用；存在、未归档、版本匹配才解析，否则抛
    :class:`CareerContextError`（400 参数 / 404 不存在 / 409 状态或版本冲突）。
    跨数据集引用在各自库里天然是"不存在"，不自动落到别的场景。
@@ -74,6 +74,8 @@ _DEFAULT_VALUES = {
     "cooperation_form": "unset",
     "content_language": "unset",
 }
+
+
 class CareerContextError(Exception):
     """解析引用失败：API/生成入口据此返回可解释错误（不创建成功任务）。"""
 
@@ -120,9 +122,7 @@ def context_sha256(snapshot: dict[str, Any]) -> str:
         for key, value in snapshot.items()
         if key not in {"captured_at", "context_sha256"}
     }
-    canonical = json.dumps(
-        semantic, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    )
+    canonical = json.dumps(semantic, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -161,9 +161,7 @@ def _resolve_preset(request: CareerContextRequest) -> GenerationContextSnapshot:
             config, include_employment_status=request.include_employment_status
         ),
         "approved_guidance": merge_guidance(guidance),
-        "disclosure": {
-            "include_employment_status": bool(request.include_employment_status)
-        },
+        "disclosure": {"include_employment_status": bool(request.include_employment_status)},
         "resolver_version": RESOLVER_VERSION,
         "prompt_fragment_version": PROMPT_FRAGMENT_VERSION,
     }
@@ -211,16 +209,16 @@ def _resolve_saved(db: Session, request: CareerContextRequest) -> GenerationCont
             config, include_employment_status=request.include_employment_status
         ),
         "approved_guidance": merge_guidance(derived_guidance(config)),
-        "disclosure": {
-            "include_employment_status": bool(request.include_employment_status)
-        },
+        "disclosure": {"include_employment_status": bool(request.include_employment_status)},
         "resolver_version": RESOLVER_VERSION,
         "prompt_fragment_version": PROMPT_FRAGMENT_VERSION,
     }
     return _freeze(payload)
 
 
-def _validated_config(raw: dict[str, Any], *, scenario_id: int | None = None) -> CareerScenarioConfig:
+def _validated_config(
+    raw: dict[str, Any], *, scenario_id: int | None = None
+) -> CareerScenarioConfig:
     """配置在写入前已校验；读取侧再校验一次，防止旧数据/手工改库静默降级。"""
     try:
         return CareerScenarioConfig.model_validate(raw)

@@ -40,7 +40,14 @@ KEYWORD_RANK_LIMIT = 30
 VECTOR_RANK_LIMIT = 30
 #: snippet 的最大字符数。
 SNIPPET_CHARS = 160
+#: 相对阈值（#27B）：命中分低于 top1 的该比例即视为低相关；先过滤再截断。
+MIN_RELATIVE_TOP = 0.45
+#: 绝对阈值（#27B）：融合分低于该值且没有关键词命中即视为低相关。
+MIN_ABSOLUTE_SCORE = 0.02
 
+# 注意：RRF（fuse_rrf）只融合两路名次，数值天生偏小且**不具备相关度可比性**，
+# 任何界面都不得把它当作「相关度百分比」展示（问题清单 Q-27 根因 1）；这里的
+# score 仅供后端排序与阈值过滤使用，前端只能展示名次语义，不能展示分值高低。
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 
 
@@ -214,6 +221,8 @@ def hybrid_search(
     query_vector: Sequence[float] | None = None,
     chunk_vectors: Mapping[str, Sequence[float]] | None = None,
     embedder: Callable[[str], Sequence[float]] | None = None,
+    min_relative_top: float = MIN_RELATIVE_TOP,
+    min_absolute_score: float = MIN_ABSOLUTE_SCORE,
 ) -> tuple[list[KnowledgeHit], dict]:
     """关键词 + 向量的混合检索（#29A 的唯一入口）。
 
@@ -250,6 +259,8 @@ def hybrid_search(
         )
     keyword_hits = _rank(keyword_hits)[:KEYWORD_RANK_LIMIT]
     diagnostics["keyword_count"] = len(keyword_hits)
+    #: 关键词路命中的条目 id（绝对阈值据此区分「纯向量弱命中」）。
+    keyword_entry_ids = {int(h.canonical_item_hash) for h in keyword_hits}
 
     vector_scores: dict[int, float] = {}
     if query_vector is not None:
@@ -320,6 +331,25 @@ def hybrid_search(
             )
         )
     hits.sort(key=lambda hit: (-hit.score, -int(hit.used_vector), hit.entry_id))
+    # #27B：先按阈值过滤，再 [:limit]——顺序不能反，否则前 N 条里全是低分噪声。
+    # 隐藏条件（满足其一即隐藏）：
+    # 1. 相对阈值：低于 top1 的 min_relative_top 比例；
+    # 2. 绝对阈值：融合分低于 min_absolute_score 且该条没有关键词命中。
+    hidden_count = 0
+    if hits:
+        top1_score = hits[0].score
+        retained: list[KnowledgeHit] = []
+        for hit in hits:
+            below_relative = top1_score > 0 and hit.score < top1_score * min_relative_top
+            below_absolute = (
+                hit.score < min_absolute_score and hit.entry_id not in keyword_entry_ids
+            )
+            if below_relative or below_absolute:
+                hidden_count += 1
+                continue
+            retained.append(hit)
+        hits = retained
+    diagnostics["hidden_count"] = hidden_count
     return hits[: max(1, limit)], diagnostics
 
 
@@ -327,6 +357,8 @@ __all__ = [
     "KEYWORD_RANK_LIMIT",
     "MAX_CANDIDATES",
     "MAX_CHUNK_CHARS",
+    "MIN_ABSOLUTE_SCORE",
+    "MIN_RELATIVE_TOP",
     "SNIPPET_CHARS",
     "VECTOR_RANK_LIMIT",
     "KnowledgeChunk",

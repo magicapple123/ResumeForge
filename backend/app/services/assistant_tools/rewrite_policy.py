@@ -71,6 +71,12 @@ RESUME_WRITE_SCOPES: dict[str, str] = {
     "update_resume_layout": "layout",
     "update_resume": "metadata",
     "task_create": "section_batch",
+    # Q-30：导出**不改简历内容**，只把渲染结果落成一份文件副本；登记在这里是因为
+    # 守卫按"写权限 + 名字带 resume"点名，必须有一处人工确认过它的粒度。它写的是
+    # 文件、不是简历正文，所以既不是 document 也不是 field。
+    "export_resume": "artifact",
+    # Q-30 二期：受控文档出 PDF 同样只产出一份文件副本，不碰任何业务表。
+    "write_document_pdf": "artifact",
 }
 
 #: 拒绝原因的分类（机器可读），文案见 :data:`REASON_LABELS`。

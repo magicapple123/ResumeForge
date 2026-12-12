@@ -229,12 +229,12 @@ def save_asr_settings(db: Session, incoming: AsrSettings) -> AsrSettingsOut:
 def migrate_legacy_asr_once(db: Session) -> None:
     """把**当前数据集**的旧配置导入全局，只做一次（幂等）。
 
-    触发点：`GET /settings/asr`、`GET /settings/asr/profiles` 以及所有写入口——
-"没迁移就新建"会让旧配置永远进不来。规则见 ``asr_profiles.import_legacy_profile``：
-旧配置有地址或模型就生成「默认配置」并设为生效（缺 Key 时卡片显示未配置，与升级前
-实际可用状态一致）；没有旧配置则只写"已迁移"标记。
+        触发点：`GET /settings/asr`、`GET /settings/asr/profiles` 以及所有写入口——
+    "没迁移就新建"会让旧配置永远进不来。规则见 ``asr_profiles.import_legacy_profile``：
+    旧配置有地址或模型就生成「默认配置」并设为生效（缺 Key 时卡片显示未配置，与升级前
+    实际可用状态一致）；没有旧配置则只写"已迁移"标记。
 
-    写失败不删旧行、不抛错：这里是读取路径，不能把设置页打 500，下次读取时重试。
+        写失败不删旧行、不抛错：这里是读取路径，不能把设置页打 500，下次读取时重试。
     """
     if profiles_defined():
         return

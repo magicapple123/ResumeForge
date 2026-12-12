@@ -59,9 +59,7 @@ def resolve_llm_config_api_key(db: Session, config: _ConfigT) -> _ConfigT:
         record = db.get(LLMConfigRecord, int(record_id_text))
         if record is None:
             raise ValueError("API Key 配置记录已不存在，请刷新设置后再试")
-        if base_url_binding_identity(config.base_url) != base_url_binding_identity(
-            record.base_url
-        ):
+        if base_url_binding_identity(config.base_url) != base_url_binding_identity(record.base_url):
             raise ValueError("Base URL 与配置记录不一致，请刷新记录后再试")
         resolved_key = decrypt_key(record.api_key)
     elif api_key.startswith(PROFILE_API_KEY_PREFIX):
@@ -219,7 +217,7 @@ def get_llm_config(db: Session) -> LLMConfig:
 
 
 def same_origin_stored_key(base_url: str, stored_base_url: str, stored_key: str) -> str:
-    """"可以写回库里的旧密钥"：**同一 origin** 才给，否则给空串（安全底线）。
+    """ "可以写回库里的旧密钥"：**同一 origin** 才给，否则给空串（安全底线）。
 
     判据复用 :func:`base_url_binding_identity`：同一主机上的 path 变化不影响，换主机
     一律不给。会话密钥（R15）走"写回原记录的 Key"这条路径时，必须先过这一关——否则

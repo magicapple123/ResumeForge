@@ -45,6 +45,8 @@ MAX_RESULT_TEXT_CHARS = 20_000
 STEP_FIELDS: tuple[str, ...] = (
     "run_id",
     "step",
+    "batch",
+    "batch_index",
     "tool",
     "started_at",
     "finished_at",
@@ -148,6 +150,11 @@ class RunStep:
     finish_reason: str = ""
     revision: int | None = None
     summary: str = ""
+    # 并发批次号：只读并发批为 0，写工具串行批为 1；批内序号是该分区内的顺序。
+    # 轨迹步的 ``step`` 仍按模型给出的 ``tool_calls`` 原顺序编号，批次字段只用于
+    # 还原"哪几步是并发跑的"，不改变先后次序。
+    batch: int | None = None
+    batch_index: int | None = None
 
     @property
     def duration_ms(self) -> int | None:
@@ -160,6 +167,8 @@ class RunStep:
         view: dict[str, Any] = {
             "run_id": self.run_id,
             "step": self.step,
+            "batch": self.batch,
+            "batch_index": self.batch_index,
             "tool": self.tool,
             "started_at": _iso(self.started_at),
             "finished_at": _iso(self.finished_at),
@@ -267,6 +276,8 @@ def step_from_tool_call(
     cancelled: bool = False,
     summary: str | None = None,
     revision: int | None = None,
+    batch: int | None = None,
+    batch_index: int | None = None,
 ) -> RunStep:
     """把 run_tool_call() 的 in-memory record **只读派生**成轨迹步。
 
@@ -282,6 +293,8 @@ def step_from_tool_call(
     return RunStep(
         run_id=run_id,
         step=step,
+        batch=batch,
+        batch_index=batch_index,
         tool=_clip(record.get("name") or "", MAX_TOOL_NAME_CHARS),
         started_at=started_at,
         finished_at=finished,
@@ -351,6 +364,8 @@ class RunTraceRecorder:
         summary: str | None = None,
         revision: int | None = None,
         cancelled: bool = False,
+        batch: int | None = None,
+        batch_index: int | None = None,
     ) -> dict[str, Any]:
         run = self._require_open()
         source: Mapping[str, Any] = record if record is not None else {"name": tool or ""}
@@ -367,6 +382,8 @@ class RunTraceRecorder:
             summary=summary,
             revision=revision,
             cancelled=cancelled,
+            batch=batch,
+            batch_index=batch_index,
         )
         self._next_step += 1
         steps = list(run.steps)

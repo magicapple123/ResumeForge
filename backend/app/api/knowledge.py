@@ -213,6 +213,7 @@ async def search_knowledge(
         keyword_count=int(diagnostics.get("keyword_count", 0)),
         vector_count=int(diagnostics.get("vector_count", 0)),
         fallback_reason=str(diagnostics.get("fallback_reason", "")),
+        hidden_count=int(diagnostics.get("hidden_count", 0)),
     )
 
 

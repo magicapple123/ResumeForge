@@ -15,7 +15,8 @@ from pydantic import BaseModel, Field
 #: 同一份取值；schema 用 Literal 是为了越界直接 422，而不是落到业务层再报 500）。
 KeepaliveDays = Literal[30, 90, 365]
 #: 空串 = 还没执行过；其余与 ``boss_keepalive`` 的结果码逐字一致。
-KeepaliveResult = Literal["", "ok", "login_required", "captcha", "error"]
+#: ``unknown`` = 判不出（无账号标记 / 证据不足），单列、不报成功。
+KeepaliveResult = Literal["", "ok", "login_required", "captcha", "error", "unknown"]
 KeepaliveTrigger = Literal["auto", "manual"]
 
 

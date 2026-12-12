@@ -196,7 +196,12 @@ def read_reply_draft(message_id: int, db: Session = Depends(get_db)):
     quoted_lines = "\n".join(f"> {line}" for line in quoted.splitlines()[:80])
     stamp = message.received_at.strftime("%Y-%m-%d %H:%M")
     sender = message.from_name or message.from_address
-    body = f"{sender}，您好：\n\n\n\n在 {stamp}，{sender} 写道：\n{quoted_lines}"
+    # Q-15：正文只返回用户要写的内容（空），引用单独放 ``quoted_text``。
+    # 旧实现在这里拼「称呼 + 三个空行 + 引用头 + > 原文」，两个后果：「自己转给自己」时
+    # 变成自称自呼，且前端又从正文里解析一遍引用（同一份内容出现两次）。
+    # 引用不能丢——``in_reply_to_message_id`` 只做线程关联，发送时不会由服务端注入原文，
+    # 所以由前端在发送那一刻把 ``quoted_text`` 拼回 ``body_text`` 一次（存草稿时分开存）。
+    quoted_text = f"在 {stamp}，{sender} 写道：\n{quoted_lines}" if quoted_lines else ""
     return MailReplyDraftOut(
         account_id=account.id,
         in_reply_to_message_id=message.id,
@@ -204,7 +209,8 @@ def read_reply_draft(message_id: int, db: Session = Depends(get_db)):
         to=to,
         cc=cc,
         subject=subject,
-        body_text=body,
+        body_text="",
+        quoted_text=quoted_text,
         can_reply_all=can_reply_all,
         can_reply=can_reply,
         reply_all_reason=reason,

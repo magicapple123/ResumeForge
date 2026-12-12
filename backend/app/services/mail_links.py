@@ -130,9 +130,11 @@ def set_job_view(
             thread.linked_track_id = payload.track_id
         if payload.action == "reset":
             # 交回自动判断：立即按当前规则重算一次，而不是保留手动那一刻的旧结论。
+            # ignore_manual=True 跳过手动优先短路；关联字段（linked_* / link_source）
+            # 不在此处清空，保留用户既有关联。
             from .mail.recognition import recognize_thread
 
-            result = recognize_thread(db, thread)
+            result = recognize_thread(db, thread, ignore_manual=True)
             thread.job_related = bool(result.get("job_related"))
             thread.job_related_source = str(result.get("source") or "none")
             thread.category = str(result.get("category") or "other")

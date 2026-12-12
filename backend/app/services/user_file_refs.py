@@ -26,6 +26,7 @@ USER_FILE_SOURCE_TYPES = (
     "chat_attachment",
     "external_resume",
     "apply_greeting_image",
+    "assistant_doc",
 )
 
 
