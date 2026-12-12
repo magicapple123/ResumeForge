@@ -119,13 +119,37 @@ desktop/runtime-staging/
 # 于是变成一堆"未跟踪但看着像源码"的目录，很容易被 `git add -A` 带进仓库。
 /data-*/
 
-# ===== 实施期材料（不进仓库，也不上 GitHub）=====
-# 这几份是项目内部的过程文档（任务书 / 实施报告 / Agent 提示词 / 问题清单 /
-# 界面原型），含个人信息与内部讨论，**属于私有材料**：
-# 一旦入库，公开仓库的 clone、zip、release 包、PR diff 都会带上它。
-# 需要复查时本地留档在 `runtime/archive-mail-docs/`（runtime/ 已被忽略）。
-/简历通问题清单.md
-/邮件中心Agent提示词.md
-/邮件中心实施任务书.md
-/邮件中心最终实施报告.md
-/邮件中心界面预览.html
+# ===== 根目录白名单（只允许产品级文档）=====
+# 教训（2026-12-12）：此前这里是**逐个文件名**的忽略清单，于是换个名字就漏。
+# 当时根目录躺着 5 份实施期材料——交接任务书 / 问题清单 / Agent 提示词 /
+# 两份 `.miora` 思维导图——其中 4 份一直出现在 `git status` 里：
+# 任何人一次 `git add -A`，内部讨论与个人信息就进了公开仓库的 commit、
+# clone、zip、release 和 PR diff，事后清理要改写历史。
+# 现在改成**白名单制度**：根目录的 .md / .html / 思维导图默认一律不进版本库，
+# 只放行下面列出的产品文档。要新增根目录文档，必须在这里显式加一行 `!/...`，
+# review 时能看见——这正是我们想要的摩擦。
+/*.md
+!/README.md
+!/README.zh-CN.md
+!/CHANGELOG.md
+!/SECURITY.md
+!/SECURITY.zh-CN.md
+!/CONTRIBUTING.md
+!/CONTRIBUTING.zh-CN.md
+!/CODE_OF_CONDUCT.md
+!/CODE_OF_CONDUCT.zh-CN.md
+!/THIRD_PARTY_NOTICES.md
+!/AGENTS.md
+!/CLAUDE.md
+
+# 根目录不放页面：界面原型、导出的 HTML 报告属于过程产出，放 docs/ 或本地留档。
+/*.html
+
+# 思维导图导出件（.miora / .xmind / .mindnode）：属个人整理材料，
+# 二进制与 XML 混排不便评审；需要长期保存请放 `docs/` 下的子目录并单独决定。
+/*.miora
+/*.xmind
+/*.mindnode
+
+# 过程文档的本地留档位置：`runtime/` 已被忽略，复查时去
+# `runtime/archive-root-docs/`（按日期分子目录）。
