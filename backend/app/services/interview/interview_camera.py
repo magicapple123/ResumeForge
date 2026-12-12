@@ -260,6 +260,25 @@ def has_real_report(report: dict[str, Any] | None) -> bool:
     return bool(report.get("dimensions") or report.get("summary") or report.get("score"))
 
 
+def capability_now_supported(report: dict[str, Any], *, vision_now: bool) -> dict[str, Any]:
+    """读取侧：报告里记着"当时端点不支持图像"，而现在这个端点已经声明支持 → 补一句说明（Q-12）。
+
+    三条边界：
+    - **只加标记，不改原 ``error``**：那条 error 是"当时这次分析为什么没跑"的事实记录，
+      改写它等于篡改历史，用户也就无法判断"重新上传还有没有用"；
+    - 只对**明确记过** ``vision_declared is False`` 的报告补标记。老报告没有这个字段
+      （``None``）时不做推断——不知道当时怎么判的，就不要替它下结论；
+    - ``vision_now`` 由调用方按**当前**端点能力算，本函数是纯函数，便于直接测。
+    """
+    camera = report.get("camera")
+    if not isinstance(camera, dict) or camera.get("vision_declared") is not False:
+        return report
+    if not vision_now or camera.get("capability_now_supported") is True:
+        return report
+    # 复制而不是原地改：``session.report`` 是 ORM 里的同一个 dict，原地改会污染持久态。
+    return {**report, "camera": {**camera, "capability_now_supported": True}}
+
+
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -382,6 +401,7 @@ __all__ = [
     "aggregate_frames",
     "analyze_frames",
     "apply_total_weight",
+    "capability_now_supported",
     "cleanup_expired",
     "delete_recording",
     "has_real_report",

@@ -30,33 +30,15 @@ from ..schemas.interview import (
     QuestionBankOut,
 )
 from ..services.interview import interview_questions as interview_questions_service
+from ..services.interview.question_bank_prepare import (
+    MAX_JOB_CONTEXT_FOR_INTERVIEW,  # noqa: F401  (re-export：其它模块从这里取同一口径)
+)
+from ..services.interview.question_bank_prepare import prepare_question_bank
 from ..services.llm.base import LLMError
 from ..services.profile.profile_relevance import build_job_prompt_text
 from ..services.resume import document_io
 from ..services.resume.document_view import document_text
 from ._disconnect import client_gone, run_until_disconnect
-
-MAX_JOB_CONTEXT_FOR_INTERVIEW = 6_000
-MAX_RESUME_CONTEXT_FOR_QUESTION_BANK = 50_000
-
-
-@dataclass(frozen=True)
-class _QuestionBankPrep:
-    """题库生成要用的全部输入（材料已截断、岗位/简历标题已取成字符串）。
-
-    响应字段也一并带上：``job`` / ``resume_record`` 在准备单元结束时就连同会话一起
-    失效了（``db.close()``），再回事件循环按属性读它们会把已 detached 的实例当活对象用。
-    """
-
-    provider: Any
-    job_id: int | None
-    job_title: str
-    company: str
-    resume_title: str
-    job_text: str
-    resume_json: str
-    claims_json: str
-    notes: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -98,47 +80,26 @@ def register_question_routes(
     """
 
     def _prepare_question_bank(db: Session, payload: InterviewQuestionGenerateRequest):
-        """（工作单元）读齐题库生成的材料，截断超长上下文，并在模型调用前放掉连接。"""
+        """（工作单元）读齐题库材料并放掉连接；材料规则见 ``question_bank_prepare``。
+
+        这里只剩两件事：先确认模型已配置（未配置是 400，不能等材料读完才报），再把
+        请求字段原样交给服务层——**口径只实现一次**，任务 handler 用的是同一个函数。
+        """
         provider, _model = _require_provider(db)
-        job = db.get(Job, payload.job_id) if payload.job_id else None
-
-        resume_record = None
-        resume_json = payload.resume_text
-        if payload.resume_id is not None:
-            resume_record = _resume_record_or_none(db, payload.resume_id)
-            if resume_record is None:
-                raise HTTPException(status_code=404, detail="简历记录不存在或已被删除")
-            resume_json = document_text(document_io.document_for_record(db, resume_record)[0])
-
-        job_text = payload.job_text or (
-            build_job_prompt_text(job, MAX_JOB_CONTEXT_FOR_INTERVIEW)
-            if job is not None
-            else _job_text(db, resume_record.job_id if resume_record is not None else None)
+        prep = prepare_question_bank(
+            db,
+            job_id=payload.job_id,
+            resume_id=payload.resume_id,
+            job_text=payload.job_text,
+            resume_text=payload.resume_text,
+            resume_title=payload.resume_title,
+            requirements=payload.requirements,
+            per_type=payload.per_type,
+            difficulty=payload.difficulty,
+            include_profile=payload.include_profile,
+            existing_questions=payload.existing_questions,
         )
-        notes: list[str] = []
-        if len(job_text) > MAX_JOB_CONTEXT_FOR_INTERVIEW:
-            job_text = job_text[:MAX_JOB_CONTEXT_FOR_INTERVIEW]
-            notes.append(f"岗位材料较长，本次仅使用前 {MAX_JOB_CONTEXT_FOR_INTERVIEW} 字")
-        if len(resume_json) > MAX_RESUME_CONTEXT_FOR_QUESTION_BANK:
-            resume_json = resume_json[:MAX_RESUME_CONTEXT_FOR_QUESTION_BANK]
-            notes.append(f"简历材料较长，本次仅使用前 {MAX_RESUME_CONTEXT_FOR_QUESTION_BANK} 字")
-        claims_json = _claims_json(db)
-        prep = _QuestionBankPrep(
-            provider=provider,
-            # 用户自带岗位正文时，"这场对话属于哪个岗位"就不该再指回记录。
-            job_id=job.id if job is not None and not payload.job_text else None,
-            job_title="临时岗位" if payload.job_text else (job.title if job is not None else ""),
-            company=job.company if job is not None and not payload.job_text else "",
-            resume_title=(
-                resume_record.title if resume_record is not None else payload.resume_title
-            ),
-            job_text=job_text,
-            resume_json=resume_json,
-            claims_json=claims_json,
-            notes=tuple(notes),
-        )
-        db.close()  # 模型调用期间不占连接池
-        return prep
+        return provider, prep
 
     def _prepare_analysis(db: Session, payload: InterviewAnalysisRequest) -> _AnalysisPrep:
         """（工作单元）拼答题思路分析的上下文（含岗位 JD、简历正文、事实台账）。"""
@@ -233,16 +194,21 @@ def register_question_routes(
         db: Session = Depends(get_db),
     ):
         """生成个性化题库（三类：基础/项目深挖/反问 HR），**即时计算、不落库**。"""
-        prep = await run_sync(_prepare_question_bank, db, payload)
+        provider, prep = await run_sync(_prepare_question_bank, db, payload)
         try:
             # 客户端断开就真的停：题库是一次十几秒的生成，人走了没人收这份结果。
             result = await run_until_disconnect(
                 request,
                 interview_questions_service.generate_question_bank(
-                    prep.provider,
+                    provider,
                     job_text=prep.job_text,
                     resume_json=prep.resume_json,
                     claims_json=prep.claims_json,
+                    requirements=prep.requirements,
+                    per_type=prep.per_type,
+                    difficulty=prep.difficulty,
+                    existing_questions=prep.existing_questions,
+                    include_profile=prep.include_profile,
                 ),
                 what="面试题库生成",
             )

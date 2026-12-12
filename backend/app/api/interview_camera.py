@@ -45,7 +45,7 @@ from ..services.interview.interview_camera import (
     save_recording,
     validate_frames,
 )
-from ..services.llm.capabilities import resolve_capabilities
+from ..services.llm.capabilities import CAPABILITIES_VERSION, resolve_capabilities
 from .interview_shared import _require_provider, _session_or_404
 
 
@@ -190,6 +190,12 @@ def register_camera_routes(router: APIRouter) -> None:
             }
         else:
             camera = await analyze_frames(prep.provider, prep.frames, model=prep.model)
+
+        # Q-12：把"当时是怎么判的"记进报告。能力表会随上游模型更新（表一改
+        # `CAPABILITIES_VERSION` 就 +1），读取侧据此才能说清"当时不支持"是不是已经过期，
+        # 而不是把当时的结论当成永久事实。
+        camera["vision_declared"] = prep.vision
+        camera["capabilities_version"] = CAPABILITIES_VERSION
 
         base_score = await run_sync(
             _persist_camera_report,

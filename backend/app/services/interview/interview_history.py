@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,7 @@ from ...models.interview_review_record import InterviewReviewRecord
 from ...models.job import Job
 from ...models.question_bank_record import QuestionBankRecord
 from ...models.resume import ResumeRecord
+from ...schemas.interview import MAX_QUESTION_BANK_PER_TYPE, QUESTION_BANK_TYPES
 from ...schemas.interview_history import (
     InterviewReviewRecordCreate,
     InterviewReviewRecordUpdate,
@@ -106,18 +108,49 @@ def delete_question_bank(db: Session, record_id: int) -> bool:
     return True
 
 
+def _merge_groups(
+    existing: list[dict[str, Any]], incoming: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """合并已有题目与新生成的题目：按归一化题目去重，后到的版本覆盖先到的。
+
+    覆盖顺序很重要：写回参考答案 / 批改时，入参里的题带着补丁字段，必须赢过库里旧版本；
+    追加生成时，已有题保留、新题按同题去重后补进来。每类再按
+    ``MAX_QUESTION_BANK_PER_TYPE`` 截断。
+    """
+    by_type: dict[str, dict[str, dict[str, Any]]] = {}
+    for group in [*existing, *incoming]:
+        gtype = str(group.get("type") or "")
+        if gtype not in QUESTION_BANK_TYPES:
+            continue
+        bucket = by_type.setdefault(gtype, {})
+        for item in group.get("questions") or []:
+            key = str(item.get("question") or "").strip()
+            if key:
+                bucket[key] = item
+    return [
+        {
+            "type": gtype,
+            "questions": list(by_type.get(gtype, {}).values())[:MAX_QUESTION_BANK_PER_TYPE],
+        }
+        for gtype in QUESTION_BANK_TYPES
+    ]
+
+
 def update_question_bank(
     db: Session, record_id: int, payload: QuestionBankRecordUpdate
 ) -> QuestionBankRecord | None:
     """局部更新题库历史（历史记录富还原：把新生成的参考答案写回同一条记录）。
 
     只更新请求里提供的字段，其余保持原值；记录不存在或在回收站里返回 ``None``。
+    带 ``groups`` 的写回与追加生成都走同一套去重合并：同题不重复入库。
     """
     record = trash.get_live(db, QuestionBankRecord, record_id)
     if record is None:
         return None
     if payload.groups is not None:
-        record.groups = [group.model_dump() for group in payload.groups]
+        existing = record.groups if isinstance(record.groups, list) else []
+        incoming = [group.model_dump() for group in payload.groups]
+        record.groups = _merge_groups(existing, incoming)
     if payload.job_title is not None:
         record.job_title = payload.job_title
     if payload.company is not None:

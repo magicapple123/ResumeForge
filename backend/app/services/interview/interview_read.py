@@ -25,7 +25,10 @@ from ...schemas.interview import (
     InterviewMessageOut,
     InterviewStatus,
 )
+from ..llm.capabilities import resolve_capabilities
+from ..settings_service import get_llm_config
 from .interview import answered_rounds
+from .interview_camera import capability_now_supported
 
 #: 读不到会话时的对外文案：路由与助手动作都用它（两处各写一句就会漂移）。
 SESSION_NOT_FOUND_DETAIL = "面试不存在或已被删除"
@@ -103,11 +106,37 @@ def session_detail_or_none(db: Session, session_id: int) -> InterviewDetail | No
 
     不存在是"取不到"而不是服务层错误：HTTP 侧要 404、助手侧要同一句 404 文案，
     判空与抛错的位置由两个边界各自决定（文案见 ``SESSION_NOT_FOUND_DETAIL``）。
+
+    读取时顺带做一次能力复核（Q-12）：报告里若记着"当时端点不支持图像"，而**现在**这个
+    端点已声明支持，就给那份报告补一个 ``capability_now_supported`` 标记。只加标记，
+    不改原 ``error``——那是当时的事实，改写它会让用户以为这份报告是刚跑出来的。
     """
     session = db.get(InterviewSession, session_id)
     if session is None:
         return None
-    return session_detail(session)
+    return _with_capability_hint(db, session_detail(session))
+
+
+def _vision_declared_unsupported(report: dict) -> bool:
+    """报告里是否明确记着"当时不支持图像"（老报告没有这个字段 → 不推断）。"""
+    camera = report.get("camera")
+    return isinstance(camera, dict) and camera.get("vision_declared") is False
+
+
+def _with_capability_hint(db: Session, detail: InterviewDetail) -> InterviewDetail:
+    """按当前端点能力给旧报告补 ``capability_now_supported``（只有需要时才读设置）。"""
+    if not _vision_declared_unsupported(detail.report or {}):
+        return detail
+    try:
+        config = get_llm_config(db)
+    except Exception:  # noqa: BLE001 - 读设置失败不该让"看报告"变成 500
+        return detail
+    reconciled = capability_now_supported(
+        detail.report, vision_now=bool(resolve_capabilities(config).vision)
+    )
+    if reconciled is detail.report:
+        return detail
+    return detail.model_copy(update={"report": reconciled})
 
 
 __all__ = [

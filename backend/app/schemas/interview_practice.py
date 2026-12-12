@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """个性化题库 / 答题思路分析 / 反向优化简历 Schema（从 ``schemas/interview.py`` 迁出）。"""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .resume import ResumeSuggestion
@@ -20,6 +22,10 @@ MAX_QUESTION_BANK_PER_TYPE = 8
 MAX_ANALYSIS_QUESTION_CHARS = 2000
 MAX_ANALYSIS_CONTEXT_CHARS = 20_000
 MAX_OPTIMIZE_ITEMS = 20
+# 一次生成时随请求带上来的已有题目的条数上限（追加生成时避免重复出题）。
+MAX_EXISTING_QUESTIONS = 200
+# 单条已有题目的正文截断长度：与单题项的 ``question`` 字段一致。
+MAX_EXISTING_QUESTION_CHARS = 2_000
 
 
 class ResumeMaterialInput(BaseModel):
@@ -82,11 +88,27 @@ class InterviewQuestionGenerateRequest(BaseModel):
     job_text: str = Field(default="", max_length=20_000)
     resume_text: str = Field(default="", max_length=50_000)
     resume_title: str = Field(default="", max_length=255)
+    # 用户补充的出题要求（如"多问项目难点与量化结果"），进提示词的补充段落。
+    requirements: str = Field(default="", max_length=2_000)
+    # 每类题量档位：few=3、normal=5、many=8；上限受 ``MAX_QUESTION_BANK_PER_TYPE`` 约束。
+    per_type: Literal["few", "normal", "many"] = "normal"
+    # 期望难度：空串表示不指定。
+    difficulty: Literal["简单", "中等", "困难", ""] = ""
+    # 是否把候选人个人资料（简历 + 事实台账）作为出题依据；False 时提示词不带台账 JSON。
+    include_profile: bool = True
+    # 已有题目：追加生成时传下去，模型据此避免重复出题。
+    existing_questions: list[str] = Field(default_factory=list, max_length=MAX_EXISTING_QUESTIONS)
 
-    @field_validator("job_text", "resume_text", "resume_title")
+    @field_validator("job_text", "resume_text", "resume_title", "requirements")
     @classmethod
     def strip_material_text(cls, value: str) -> str:
         return value.strip()
+
+    @field_validator("existing_questions")
+    @classmethod
+    def clean_existing_questions(cls, value: list[str]) -> list[str]:
+        cleaned = [str(item).strip()[:MAX_EXISTING_QUESTION_CHARS] for item in value]
+        return [item for item in cleaned if item]
 
     @model_validator(mode="after")
     def require_a_target(self) -> "InterviewQuestionGenerateRequest":

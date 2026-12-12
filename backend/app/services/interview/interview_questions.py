@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from ...schemas.interview import (
+    MAX_QUESTION_BANK_PER_TYPE,
     QUESTION_BANK_TYPES,
     InterviewAnalysisOut,
     InterviewAnswerReviewOut,
@@ -53,6 +54,22 @@ _GROUP_KEY_ALIASES = {
     "反问题": "反问HR题",
     "hr题": "反问HR题",
 }
+
+# 每类题量档位 → 目标题数；many 直接顶到 ``MAX_QUESTION_BANK_PER_TYPE`` 上限，
+# 其余档位也都再过一遍 min()，避免模型产出超出硬约束。
+_PER_TYPE_COUNT: dict[str, int] = {
+    "few": 3,
+    "normal": 5,
+    "many": MAX_QUESTION_BANK_PER_TYPE,
+}
+
+
+# 题量档位的合法取值（handler 用它做归一化：三档枚举，不是裸整数）。
+PER_TYPE_KEYS = frozenset(_PER_TYPE_COUNT)
+
+
+def _target_count(per_type: str) -> int:
+    return min(_PER_TYPE_COUNT.get(per_type, 5), MAX_QUESTION_BANK_PER_TYPE)
 
 
 def _load_prompt(name: str) -> str:
@@ -116,8 +133,12 @@ def _parse_item(value: Any) -> InterviewQuestionItem | None:
     )
 
 
-def parse_question_bank(data: dict[str, Any]) -> list[QuestionBankGroup]:
-    """把模型输出收敛成三类分组，顺序固定为 ``QUESTION_BANK_TYPES``。"""
+def parse_question_bank(data: dict[str, Any], per_type: str = "normal") -> list[QuestionBankGroup]:
+    """把模型输出收敛成三类分组，顺序固定为 ``QUESTION_BANK_TYPES``。
+
+    每类截取到当前档位的目标题数（``few=3 / normal=5 / many=8``），上限受
+    ``MAX_QUESTION_BANK_PER_TYPE`` 约束。
+    """
     grouped: dict[str, list[InterviewQuestionItem]] = {}
     for key, value in data.items():
         group_type = _GROUP_KEY_ALIASES.get(str(key).strip())
@@ -126,8 +147,9 @@ def parse_question_bank(data: dict[str, Any]) -> list[QuestionBankGroup]:
         items = [item for item in (_parse_item(one) for one in value) if item is not None]
         grouped.setdefault(group_type, []).extend(items)
 
+    target = _target_count(per_type)
     return [
-        QuestionBankGroup(type=group_type, questions=grouped.get(group_type, [])[:8])
+        QuestionBankGroup(type=group_type, questions=grouped.get(group_type, [])[:target])
         for group_type in QUESTION_BANK_TYPES
     ]
 
@@ -138,16 +160,31 @@ async def generate_question_bank(
     job_text: str,
     resume_json: str,
     claims_json: str,
+    requirements: str = "",
+    per_type: str = "normal",
+    difficulty: str = "",
+    existing_questions: list[str] | None = None,
+    include_profile: bool = True,
 ) -> dict[str, Any]:
     """生成三类题库（基础题/项目深挖题/反问 HR 题）。"""
+    # 不参考个人资料时，事实台账 JSON 不进提示词；简历段落由调用方决定是否带。
+    ledger = claims_json if include_profile else ""
+    existing = [str(item).strip() for item in (existing_questions or []) if str(item).strip()]
     prompt = (
         _load_prompt("interview_questions.md")
         .replace("{{ job_text }}", (job_text or "（未关联岗位，请按通用场景提问）").strip())
         .replace("{{ resume_json }}", (resume_json or "（未提供简历）").strip())
-        .replace("{{ claims_json }}", (claims_json or "（未维护事实台账）").strip())
+        .replace("{{ claims_json }}", (ledger or "（未维护事实台账）").strip())
+        .replace("{{ requirements }}", (requirements or "（无补充要求）").strip())
+        .replace("{{ difficulty }}", (difficulty or "（未指定难度）").strip())
+        .replace("{{ per_type }}", str(_target_count(per_type)))
+        .replace(
+            "{{ existing }}",
+            json.dumps(existing, ensure_ascii=False, indent=2) if existing else "（无已有题目）",
+        )
     )
     data = await _chat_json(provider, prompt, "面试题库")
-    groups = parse_question_bank(data)
+    groups = parse_question_bank(data, per_type=per_type)
     if not any(group.questions for group in groups):
         raise LLMError("模型未生成有效的面试题，请重试")
     notes: list[str] = []
