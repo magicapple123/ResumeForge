@@ -13,6 +13,7 @@
 在 ``test_webform_extra_profile_remember.py``，记忆目标在
 ``test_webform_extra_profile_memory_target.py``。
 """
+
 from __future__ import annotations
 
 from app.models.profile import UserProfile
@@ -107,7 +108,7 @@ def test_sensitive_extras_are_flagged():
         "weight",
         "eyesight",
         "medical_history",
-        ):
+    ):
         assert by_key[key].sensitive, f"{key} 含他人信息或健康隐私，应标 sensitive"
 
 
@@ -138,7 +139,7 @@ def test_save_is_a_full_overwrite(db_session):
 
 
 def test_empty_values_are_not_stored(db_session):
-    """"没有这一项"与"这一项是空的"在这里是同一件事——空值不落库。"""
+    """ "没有这一项"与"这一项是空的"在这里是同一件事——空值不落库。"""
     extra_profile.save_entries(db_session, {"student_id": "", "height": "   "})
 
     assert extra_profile.list_entries(db_session) == {}
@@ -146,9 +147,7 @@ def test_empty_values_are_not_stored(db_session):
 
 def test_unknown_keys_are_dropped_without_failing_the_save(db_session):
     """目录外的键直接丢弃，**不让整次保存失败**——前端多传一个键不该白填一屏。"""
-    extra_profile.save_entries(
-        db_session, {"student_id": "2022012345", "not_a_real_key": "x"}
-    )
+    extra_profile.save_entries(db_session, {"student_id": "2022012345", "not_a_real_key": "x"})
 
     assert extra_profile.list_entries(db_session) == {"student_id": "2022012345"}
 

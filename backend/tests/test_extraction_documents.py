@@ -136,7 +136,7 @@ def test_document_is_rejected_before_it_reaches_the_model(client, monkeypatch):
         calls.append(1)
         raise AssertionError("损坏的文档不应触发模型调用")
 
-    monkeypatch.setattr("app.api.profile.create_provider", _create_provider)
+    monkeypatch.setattr("app.services.profile.profile_text_parse.create_provider", _create_provider)
     client.put(
         "/api/settings/llm",
         json={"base_url": "https://api.example.com/v1", "api_key": "k", "model": "m"},

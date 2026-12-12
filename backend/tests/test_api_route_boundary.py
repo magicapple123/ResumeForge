@@ -34,7 +34,6 @@ from typing import Any
 
 import pytest
 from app.api import external_resumes as external_api
-from app.api import research as research_api
 from app.api import transcribe as transcribe_api
 
 # 模型直接从 models 取：`app.api.external_resumes` 只用它做类型标注，拆出改字路由后那处
@@ -43,6 +42,7 @@ from app.models.external_resume import ExternalResume
 from app.schemas.asr import AsrProfileTestRequest, AsrSettingsTestResult
 from app.schemas.external_resume import ExternalResumeDetail
 from app.schemas.research import ResearchCompanyRequest
+from app.services.job import company_research_run as research_api
 from fastapi import UploadFile
 from starlette.datastructures import Headers
 
@@ -204,7 +204,11 @@ def test_research_company_three_phases(monkeypatch: pytest.MonkeyPatch, db_sessi
     release = threading.Event()
     threads: dict[str, int] = {}
     closed: list[int] = []
-    real_load = research_api.load_research_runtime
+    # 准备段已上移到路由（Q-10 收尾）：这里按路由的真实两步重放——
+    # 先在线程池里解配置快照，再进 service 跑两条网络路与收尾。
+    from app.runtime.blocking import run_sync
+    from app.services.job.company_research import load_research_runtime as real_load
+
     real_record = research_api.record_research_usage
 
     def barrier_load(db: Any, *, api_key: str | None = None):  # noqa: ANN202
@@ -238,17 +242,20 @@ def test_research_company_three_phases(monkeypatch: pytest.MonkeyPatch, db_sessi
         threads["usage"] = _tid()
         real_record(db, brief)
 
-    monkeypatch.setattr(research_api, "load_research_runtime", barrier_load)
     monkeypatch.setattr(research_api, "run_company_research_with", fake_research)
     monkeypatch.setattr(research_api, "record_research_usage", spy_record)
     _spy_close(db_session, closed)
 
     async def scenario() -> dict[str, Any]:
-        task = asyncio.create_task(
-            research_api.research_company(  # type: ignore[arg-type]
-                ResearchCompanyRequest(company="腾讯", role="后端开发"), db_session
+        async def _run() -> dict[str, Any]:
+            # 与路由同序：先准备快照（worker），再跑调研。
+            runtime = await run_sync(barrier_load, db_session)
+            return await research_api.run_company_research(
+                ResearchCompanyRequest(company="腾讯", role="后端开发"),
+                runtime,  # type: ignore[arg-type]
             )
-        )
+
+        task = asyncio.create_task(_run())
         assert await asyncio.to_thread(entered.wait, 3.0), "公司调研准备阶段没有开始"
         release.set()
         return await asyncio.wait_for(task, 5.0)

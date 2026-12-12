@@ -29,7 +29,19 @@ ALLOWLIST_PATH = BACKEND / "tests" / "fixtures" / "actions_legacy_allowlist.json
 # 也能变绿。#15F 的三个投递队列工具：队列的读/改已有既有路由（GET /api/apply/queue、
 # PATCH /api/apply/queue/reorder），而"助手视图"与"提案确认后才执行"的投递入口没有
 # 等价 HTTP 语义，硬编一条路由只会让同一份能力长出第二套契约。
-TOOL_ONLY_ACTIONS = frozenset({"queue_list", "queue_update_priority", "apply_start"})
+TOOL_ONLY_ACTIONS = frozenset(
+    {
+        "queue_list",
+        "queue_update_priority",
+        "apply_start",
+        # Q-30：助手导出/写文件只在助手提案链路里落资料箱，没有等价 HTTP 路由。
+        "export_resume",
+        "write_text_file",
+        # Q-30 二期：write_document_pdf 同属这一批，只给助手用（Markdown 排成 PDF 落资料箱），
+        # 没有 HTTP 路由——资料箱的删除/下载走既有接口，不需要第二套"生成 PDF"契约。
+        "write_document_pdf",
+    }
+)
 _ALLOWED_REASONS = {
     "no_http_route",
     "multipart_or_file_response",

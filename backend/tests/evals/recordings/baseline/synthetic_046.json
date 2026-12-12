@@ -1,0 +1,9 @@
+{
+  "case_id": "synthetic_046",
+  "output_text": "韩雪 · 视觉设计师 · 杭州 · user046@example.com\n简介：视觉设计师方向应届毕业生，在校期间完成校园文化节主视觉设计等项目实践。\n教育经历：\n- 星辰理工大学 · 视觉设计师相关专业 · 本科（2021-09 - 2025-06）（GPA 3.4/4.0）\n工作与实习经历：\n- 拾光视觉 · 视觉设计实习生（2024-07 - 2024-12）：参与品牌物料的设计初稿绘制，协助整理素材库。\n项目经历：\n- 校园文化节主视觉设计 · 核心成员（2023-09 - 2024-05）：Photoshop, Illustrator；参与校园文化节主视觉与物料延展设计的课程实践。；完成海报初稿与物料延展规范整理。\n技能：Photoshop（熟练）、Illustrator（熟练）、Figma（掌握）\n经历要点：\n- 校园文化节主视觉设计：参与校园文化节主视觉设计建设，完成海报相关任务\n- Photoshop：熟悉Photoshop，能完成常规任务\n- 校级奖学金：曾获校级二等奖学金。",
+  "meta": {
+    "prompt_version": "baseline-1",
+    "model": "offline-deterministic-renderer",
+    "generated_at": "2026-12-12T04:17:29"
+  }
+}

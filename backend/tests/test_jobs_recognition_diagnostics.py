@@ -70,7 +70,7 @@ def _ocr_with_a_dead_key(monkeypatch) -> None:
 
     monkeypatch.setattr("app.services.ocr.scan.recognize_document", _unauthorized)
     monkeypatch.setattr(
-        "app.api.jobs.load_ocr_context",
+        "app.services.job.job_text_parse_service.load_ocr_context",
         lambda _db: OcrContext(engine="auto", api_key="ocr-key"),
     )
 
@@ -140,7 +140,9 @@ def test_ocr_route_never_calls_the_model_when_ocr_reads_nothing(client, monkeypa
     """文本模型 + OCR 全部失败 → provider 调用次数为 0（T9-a 的核心判据）。"""
     _configure_text_only_model(client)
     provider = CountingProvider()
-    monkeypatch.setattr("app.api.jobs.create_provider", lambda _config: provider)
+    monkeypatch.setattr(
+        "app.services.job.job_text_parse_service.create_provider", lambda _config: provider
+    )
     _ocr_with_a_dead_key(monkeypatch)
 
     result = client.post(JOB_PARSE, json={"text": "", "images": [_image()]})
@@ -170,7 +172,9 @@ def test_multi_route_short_circuits_and_still_returns_one_draft(client, monkeypa
     """多份入口同样短路，且 items 非空契约不变（前端要解构 items[0]）。"""
     _configure_text_only_model(client)
     provider = CountingProvider()
-    monkeypatch.setattr("app.api.jobs.create_provider", lambda _config: provider)
+    monkeypatch.setattr(
+        "app.services.job.job_text_parse_service.create_provider", lambda _config: provider
+    )
     _ocr_with_a_dead_key(monkeypatch)
 
     result = client.post(JOB_PARSE_MULTI, json={"text": "", "images": [_image()]})
@@ -194,9 +198,11 @@ def test_single_route_rejects_material_that_yields_no_text_and_no_images(client,
 
     _configure_text_only_model(client)
     provider = CountingProvider()
-    monkeypatch.setattr("app.api.jobs.create_provider", lambda _config: provider)
     monkeypatch.setattr(
-        "app.api.jobs.extract_documents_text",
+        "app.services.job.job_text_parse_service.create_provider", lambda _config: provider
+    )
+    monkeypatch.setattr(
+        "app.services.job.job_text_parse_service.extract_documents_text",
         lambda *_args, **_kwargs: ExtractedDocuments(text="", warnings=[], size_bytes=0),
     )
 

@@ -78,8 +78,10 @@ def fake_research(monkeypatch):
         return payload
 
     state = {"markdown": "## 结论\n公司主营短视频。"}
+    # Q-10 收尾：配置快照的准备段上移到路由（Session 不进 event loop），
+    # 所以 patch 路由模块里的同名符号。
     monkeypatch.setattr("app.api.research.load_research_runtime", lambda *_a, **_k: _runtime())
-    monkeypatch.setattr("app.api.research.run_company_research_with", fake_run)
+    monkeypatch.setattr("app.services.job.company_research_run.run_company_research_with", fake_run)
     return state
 
 
@@ -207,7 +209,7 @@ def test_history_failure_does_not_break_the_research_response(client, monkeypatc
     def boom(*_args, **_kwargs):
         raise RuntimeError("历史的库写挂了")
 
-    monkeypatch.setattr("app.api.research.record_run", boom)
+    monkeypatch.setattr("app.services.job.company_research_run.record_run", boom)
     response = client.post("/api/research/company", json={"company": "字节跳动"})
     assert response.status_code == 200
     assert response.json()["knowledge_entry"]["id"] > 0

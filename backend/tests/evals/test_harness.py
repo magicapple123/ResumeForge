@@ -3,11 +3,13 @@
 
 全部用 tmp_path 注入录制目录，不写仓库内任何路径（并行安全）。
 """
+
 from __future__ import annotations
 
 import json
 
 import report
+import score
 from runner import (
     Recording,
     evaluate_all,
@@ -88,7 +90,9 @@ def test_summarize_counts_matrix_and_pass_rate(tmp_path):
     assert summary["pass_rate"] == 0.5
     assert summary["findings_by_rule"] == {"fact_addition": 1}
     assert summary["matrix"] == {"synthetic_002": {"fact_addition": 1}}
-    assert summary["scoring"] == "rules-only"
+    assert summary["scoring"] == "deterministic-3d"
+    assert summary["score"]["evaluated"] == 2
+    assert set(summary["score"]["dimensions"]) == set(score.DIMENSIONS)
 
 
 def test_format_report_mentions_matrix_and_scoring_note(tmp_path):
@@ -98,7 +102,7 @@ def test_format_report_mentions_matrix_and_scoring_note(tmp_path):
     assert "RF-15" in text
     assert "fact_addition: 1" in text
     assert "synthetic_002" in text
-    assert "模型辅助评分属后续项" in text
+    assert "离线计算" in text
 
 
 def test_compare_with_baseline_detects_regression_and_improvement():

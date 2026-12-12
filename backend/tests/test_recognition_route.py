@@ -172,7 +172,12 @@ def test_prepare_extraction_images_still_has_a_live_caller():
     # 作为 run_in_threadpool 的位置参数被传进去（不是只 import）。
     assert "prepare_extraction_images," in source
 
-    from app.api import jobs, profile
+    from app.services.job import job_text_parse_service
+    from app.services.profile import profile_text_parse
 
-    assert jobs.ocr_to_text is route.ocr_to_text
-    assert profile.ocr_to_text is route.ocr_to_text
+    # Q-10 #20 把 JD / 个人资料的文本解析下沉到服务层，``ocr_to_text`` 的活调用方跟着搬到了
+    # ``job_text_parse_service``（:50 import，:183/:320 调用）与 ``profile_text_parse``
+    # （:56 import，:171 调用）；``app.api.jobs`` / ``app.api.profile`` 不再直接持有它。
+    # 守卫意图不变：这个函数必须还有真实调用方，不能退回"实现了但没人用"的死代码。
+    assert job_text_parse_service.ocr_to_text is route.ocr_to_text
+    assert profile_text_parse.ocr_to_text is route.ocr_to_text

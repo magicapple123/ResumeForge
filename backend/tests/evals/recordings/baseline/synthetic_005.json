@@ -1,0 +1,9 @@
+{
+  "case_id": "synthetic_005",
+  "output_text": "Emma Liu · 后端开发工程师 · 杭州 · emma.liu05@example.com\n简介：Fresh graduate targeting 后端开发工程师 roles, with project practice in 校园二手交易平台.\n教育经历：\n- Starlight University · Related Major · 本科（2021-09 - 2025-06）（GPA 3.4/4.0）\n工作与实习经历：\n- Northwind Software · 后端开发实习生（2024-07 - 2024-12）：Assisted with daily tasks of the team and completed assigned deliverables.\n项目经历：\n- 校园二手交易平台 · Core member（2023-09 - 2024-05）：Python, FastAPI, MySQL, Redis；面向校园场景的二手交易服务，含商品发布、订单与站内消息模块。；完成订单服务与消息通知的接口设计与联调。\n技能：Python（熟练）、MySQL（掌握）、Docker（了解）\n经历要点：\n- 校园二手交易平台：Participated in 校园二手交易平台 and delivered assigned tasks.：Backend Engineer\n- Python：Familiar with Python for routine tasks.",
+  "meta": {
+    "prompt_version": "baseline-1",
+    "model": "offline-deterministic-renderer",
+    "generated_at": "2026-12-12T04:17:29"
+  }
+}

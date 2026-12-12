@@ -7,14 +7,26 @@
 
 ```python
 from tests.mail_support import (
-    LocalImapServer, LocalSmtpServer, DEFAULT_ACCOUNTS, JOBSEEKER, CAREER,
-    SMTP_ACCOUNTS, register_imap_accounts, register_smtp_accounts,
-    seed_standard, seed_second_account, seed_bulk, Attachment, build_email,
+    LocalImapServer,
+    LocalSmtpServer,
+    DEFAULT_ACCOUNTS,
+    JOBSEEKER,
+    CAREER,
+    SMTP_ACCOUNTS,
+    register_imap_accounts,
+    register_smtp_accounts,
+    seed_standard,
+    seed_second_account,
+    seed_bulk,
+    Attachment,
+    build_email,
 )
 
 with LocalImapServer() as imap, LocalSmtpServer(accounts=SMTP_ACCOUNTS) as smtp:
-    register_imap_accounts(imap)          # JOBSEEKER + CAREER
-    seeded = seed_standard(imap, JOBSEEKER)   # 90 天内/外、多人 To/Cc、HTML/XSS、附件、坏 MIME、已发送回复、草稿、归档
+    register_imap_accounts(imap)  # JOBSEEKER + CAREER
+    seeded = seed_standard(
+        imap, JOBSEEKER
+    )  # 90 天内/外、多人 To/Cc、HTML/XSS、附件、坏 MIME、已发送回复、草稿、归档
     # 账户连接参数：
     #   imap_host=imap.host, imap_port=imap.port, ssl=False（本服务是明文 TCP）
     #   smtp_host=smtp.host, smtp_port=smtp.port, ssl=False / starttls=False
@@ -45,15 +57,15 @@ BODY.PEEK 不会置 \Seen；BODY[] 会（自测覆盖）。默认文件夹：INB
 
 ```python
 imap.append(JOBSEEKER.address, "INBOX", raw_bytes, flags=("\\Seen",), internal_date=dt)
-imap.delete_message(JOBSEEKER.address, "INBOX", uid)          # 外部删除
+imap.delete_message(JOBSEEKER.address, "INBOX", uid)  # 外部删除
 imap.set_flags(JOBSEEKER.address, "INBOX", uid, add=("\\Seen",), remove=("\\Flagged",))
-imap.bump_uidvalidity(JOBSEEKER.address, "INBOX")             # UIDVALIDITY 变化（默认清空该夹）
-imap.messages(JOBSEEKER.address, "INBOX")                     # 断言远端状态
+imap.bump_uidvalidity(JOBSEEKER.address, "INBOX")  # UIDVALIDITY 变化（默认清空该夹）
+imap.messages(JOBSEEKER.address, "INBOX")  # 断言远端状态
 imap.raw_message(JOBSEEKER.address, "INBOX", uid)
-imap.inject_disconnect("FETCH")    # 处理完该命令后主动断连（不完整批次/断网）
-imap.reject_connections = True     # 之后的新连接直接被拒
-imap.disconnect_all()              # 断掉当前所有连接
-imap.command_log                   # 断言"读取未改已读"等协议行为
+imap.inject_disconnect("FETCH")  # 处理完该命令后主动断连（不完整批次/断网）
+imap.reject_connections = True  # 之后的新连接直接被拒
+imap.disconnect_all()  # 断掉当前所有连接
+imap.command_log  # 断言"读取未改已读"等协议行为
 ```
 
 ## SMTP 能力
@@ -62,13 +74,13 @@ EHLO/HELO、AUTH PLAIN/LOGIN（校验账户；错误凭据 535）、MAIL FROM、
 DATA（点转义还原、完整原文捕获）、RSET/NOOP/VRFY/QUIT。不提供 STARTTLS。
 
 ```python
-smtp.wait_for_message()                  # CapturedMessage
+smtp.wait_for_message()  # CapturedMessage
 captured.envelope_from / rcpt_tos / auth_user / raw
 captured.subject / message_id / in_reply_to / references
-captured.attachments()                   # [(filename, content_type, decoded_bytes)]
+captured.attachments()  # [(filename, content_type, decoded_bytes)]
 captured.body_text() / body_html()
-smtp.reject_recipients.add("blocked@acme.example.test")   # 指定 rcpt 失败
-smtp.reject_next_data()                  # 下一次 DATA 返回 451（发送失败保留草稿）
+smtp.reject_recipients.add("blocked@acme.example.test")  # 指定 rcpt 失败
+smtp.reject_next_data()  # 下一次 DATA 返回 451（发送失败保留草稿）
 ```
 
 ## 夹具场景（fixtures.py）

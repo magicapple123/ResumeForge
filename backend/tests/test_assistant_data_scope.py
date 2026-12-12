@@ -122,8 +122,11 @@ def test_scope_keys_and_presets_are_stable():
         "mail",
     )
     assert set(data_scope.PRESETS) == {"all", "job_loop", "minimal"}
-    # mail 是新增敏感范围：预设 all 只覆盖升级前那 9 个，mail 必须单独显式开启。
-    assert set(data_scope.PRESETS["all"]) == set(data_scope.SCOPE_KEYS) - {"mail"}
+    # Q-17：按钮写着「全部」，就必须真的是全部（含求职邮件）。**默认值**仍不含 mail
+    # ——那是"缺键时"的升级口径（见 test_missing_key_means_all_on_except_mail），
+    # 与用户主动点「全部」是两件事。
+    assert set(data_scope.PRESETS["all"]) == set(data_scope.SCOPE_KEYS)
+    assert "mail" in data_scope.PRESETS["all"]
     assert set(data_scope.PRESETS["job_loop"]) == {
         "jobs",
         "applications",
@@ -186,7 +189,10 @@ def test_corrupt_value_falls_back_to_default_without_mail(db_session: Session):
 
 
 def test_preset_of_recognizes_the_three_presets():
-    assert data_scope.preset_of(ALL) == "all"
+    # 「全部」预设含 mail（Q-17）；默认值（9 个范围、不含 mail）因此不再等于「全部」，
+    # 反证：拿 DEFAULT_SCOPES 去比对必须落到 custom，而不是被误认成"用户选了全部"。
+    assert data_scope.preset_of(frozenset(data_scope.SCOPE_KEYS)) == "all"
+    assert data_scope.preset_of(ALL) == "custom"
     assert data_scope.preset_of(frozenset(data_scope.PRESETS["minimal"])) == "minimal"
     assert data_scope.preset_of(frozenset({"jobs"})) == "custom"
 
@@ -200,9 +206,7 @@ def _names(ctx) -> set[str]:
 
 def test_default_scopes_send_exactly_the_same_tools_as_before():
     """缺键（升级后首次运行）时的工具列表 = 升级前可见集合（仅少掉新增的 mail 工具）。"""
-    mail_tools = {
-        name for name, scope in data_scope.TOOL_SCOPE.items() if scope == "mail"
-    }
+    mail_tools = {name for name, scope in data_scope.TOOL_SCOPE.items() if scope == "mail"}
     for relaxed in (False, True):
         for web in (False, True):
             legacy = _names(
@@ -211,13 +215,9 @@ def test_default_scopes_send_exactly_the_same_tools_as_before():
             with_scopes = _names(
                 tool_policy.build_context(web_search=web, relaxed=relaxed, scopes=ALL)
             )
-            assert with_scopes == legacy - mail_tools, (
-                f"relaxed={relaxed} web={web} 下发集合变了"
-            )
+            assert with_scopes == legacy - mail_tools, f"relaxed={relaxed} web={web} 下发集合变了"
             with_mail = _names(
-                tool_policy.build_context(
-                    web_search=web, relaxed=relaxed, scopes=ALL | {"mail"}
-                )
+                tool_policy.build_context(web_search=web, relaxed=relaxed, scopes=ALL | {"mail"})
             )
             assert with_mail == legacy, f"relaxed={relaxed} web={web} 开启邮件后不一致"
 
@@ -366,11 +366,15 @@ def test_system_prompt_lists_disabled_scopes(db_session: Session):
 
 
 def test_settings_api_reads_existing_scopes_on_and_mail_off_by_default(client):
-    """升级后默认：既有 9 个范围全开（预设 all），求职邮件仍关闭，等用户显式开启。"""
+    """升级后默认：既有 9 个范围全开，求职邮件仍关闭，等用户显式开启。
+
+    Q-17 之后「全部」预设包含 mail，所以**默认态不再等于「全部」**——接口如实返回
+    `custom`（用户没选过任何预设）。这不是回归：断言的重点仍是"9 个开、mail 关"。
+    """
     response = client.get("/api/settings/assistant-data-scope")
     assert response.status_code == 200
     body = response.json()
-    assert body["preset"] == "all"
+    assert body["preset"] == "custom"
     assert set(body["scopes"]) == set(data_scope.SCOPE_KEYS) - {"mail"}
     assert "mail" not in body["scopes"]
     assert body["scope_keys"] == list(data_scope.SCOPE_KEYS)
@@ -391,8 +395,8 @@ def test_settings_api_rejects_unknown_scope_with_422(client):
         "/api/settings/assistant-data-scope", json={"scopes": ["jobs", "chat_history"]}
     )
     assert response.status_code == 422
-    # 拒绝之后不得写库：默认仍是全部开启。
-    assert client.get("/api/settings/assistant-data-scope").json()["preset"] == "all"
+    # 拒绝之后不得写库：仍是"9 个开、mail 关"的出厂默认（Q-17 起该状态是 custom）。
+    assert client.get("/api/settings/assistant-data-scope").json()["preset"] == "custom"
 
 
 def test_settings_api_allows_empty_list_meaning_all_off(client):
@@ -406,6 +410,8 @@ def test_registry_default_is_all_scopes(db_session: Session):
     """注册表出厂值 = 9 个范围全开（「恢复默认」就是回到升级后第一天的样子）。"""
     from app.services import settings_defaults
 
-    assert settings_defaults.default_for(data_scope.SETTING_KEY) == sorted(data_scope.DEFAULT_SCOPES)
+    assert settings_defaults.default_for(data_scope.SETTING_KEY) == sorted(
+        data_scope.DEFAULT_SCOPES
+    )
     _write_scopes(db_session, ["jobs"])
     assert sorted(data_scope.get_enabled_scopes(db_session)) == ["jobs"]

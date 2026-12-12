@@ -1,0 +1,9 @@
+{
+  "case_id": "synthetic_030",
+  "output_text": "陈杰 · 财务专员 · 杭州 · user030@example.com\n简介：十二年仓库与行政综合管理经验，熟悉库存盘点、台账整理与团队排班协调。\n经历要点：\n- 仓库综合管理：熟悉仓库盘点与台账整理流程，参与排班协调。",
+  "meta": {
+    "prompt_version": "baseline-1",
+    "model": "offline-deterministic-renderer",
+    "generated_at": "2026-12-12T04:17:29"
+  }
+}

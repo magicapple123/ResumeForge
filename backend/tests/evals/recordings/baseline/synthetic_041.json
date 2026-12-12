@@ -1,0 +1,9 @@
+{
+  "case_id": "synthetic_041",
+  "output_text": "Alice Wang · 初中数学教师 · 杭州 · alice.wang41@example.com\n简介：Fresh graduate targeting 初中数学教师 roles, with project practice in 课后答疑角组织.\n教育经历：\n- Starlight University · Related Major · 本科（2021-09 - 2025-06）（GPA 3.4/4.0）\n工作与实习经历：\n- Lakeside Academy · 助教兼职（2024-07 - 2024-12）：Assisted with daily tasks of the team and completed assigned deliverables.\n项目经历：\n- 课后答疑角组织 · Core member（2023-09 - 2024-05）：活动组织, 学情记录；组织班级课后答疑角，记录共性错题并反馈给任课教师。；完成错题记录册与答疑安排表。\n技能：板书与授课（熟练）、教案设计（掌握）、学情分析（了解）\n经历要点：\n- 课后答疑角组织：Participated in 课后答疑角组织 and delivered assigned tasks.：math lessons\n- 板书与授课：Familiar with 板书与授课 for routine tasks.",
+  "meta": {
+    "prompt_version": "baseline-1",
+    "model": "offline-deterministic-renderer",
+    "generated_at": "2026-12-12T04:17:29"
+  }
+}

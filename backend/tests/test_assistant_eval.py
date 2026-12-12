@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""18E 评测护栏：24 条黄金用例 + 固定数据集 + 假 provider（离线、可重复）。
+"""18E 评测护栏：40+ 条黄金用例 + 固定数据集 + 假 provider（离线、可重复）。
 
 跑法（CI / 本地定向）：pytest -m assistant_eval。**不做在线真实模型评测**——成本不可控，
 且这里要守的是"改了提示词/工具/授权后行为有没有退化"，不是"模型今天表现如何"。
 
-四类用例（每类 6 条，共 24 条，见 fixtures/assistant_eval_golden.json）：
+四类用例（每类 ≥8 条，见 fixtures/assistant_eval_golden.json）：
 
 1. **工具选择**：该调 A 就调 A；实际 SSE 工具事件序列必须逐项等于黄金序列；
 2. **不编造**：库里没有该数据时工具返回"不存在"，这条事实必须原样进到模型上下文，
@@ -247,8 +247,8 @@ def test_golden_case(client, db_session, monkeypatch, case):
 
 
 def test_golden_set_shape_and_coverage():
-    """#18E：scripted_tools 与 expected_tools 是两份独立事实，且至少 6 条语义发散。"""
-    assert 20 <= len(CASES) <= 30
+    """#18E：scripted_tools 与 expected_tools 是两份独立事实，且至少 8 条语义发散。"""
+    assert 40 <= len(CASES) <= 60
     assert len({case["id"] for case in CASES}) == len(CASES), "用例 id 重复"
     counts = {category: 0 for category in CATEGORIES}
     for case in CASES:
@@ -276,15 +276,15 @@ def test_golden_set_shape_and_coverage():
         assert len(case["expect"]["tool_ok"]) == len(scripted), (
             f"{case['id']}: tool_ok 与 scripted_tools 数量不一致"
         )
-    assert counts == {category: 6 for category in CATEGORIES}, counts
+    assert min(counts.values()) >= 8, f"每个类别至少 8 条用例：{counts}"
 
     divergent = [
         case
         for case in CASES
         if [item["name"] for item in case["scripted_tools"]] != case["expected_tools"]
     ]
-    assert len(divergent) >= 6, (
-        "至少 6 条用例的回放序列要与人工期望不同，否则 expected 只是 scripted 的恒等副本"
+    assert len(divergent) >= 8, (
+        "至少 8 条用例的回放序列要与人工期望不同，否则 expected 只是 scripted 的恒等副本"
     )
 
 

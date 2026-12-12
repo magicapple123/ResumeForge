@@ -14,6 +14,7 @@
                "generated_at": "2026-10-10T12:00:00"}
     }
 """
+
 from __future__ import annotations
 
 import json
@@ -21,12 +22,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import checks
+import score
 from sample_schema import SyntheticSample
 
 EVALS_DIR = Path(__file__).resolve().parent
 FIXTURES_DIR = EVALS_DIR.parent / "fixtures" / "synthetic"
 RECORDINGS_DIR = EVALS_DIR / "recordings"
 KNOWN_BAD_DIR = RECORDINGS_DIR / "_known_bad"
+#: 离线基线录制目录（确定性渲染器产出的合格输出子集，见 baseline.py）。
+BASELINE_DIR = RECORDINGS_DIR / "baseline"
 
 
 @dataclass
@@ -81,11 +85,12 @@ def load_recording(case_id: str, recordings_dir: Path | None = None) -> Recordin
 
 
 def evaluate_sample(sample: SyntheticSample, recording: Recording) -> dict:
-    """对一份录制输出跑全部规则，返回单个样本的评测结果。"""
+    """对一份录制输出跑全部规则与三维度评分，返回单个样本的评测结果。"""
     return {
         "sample_id": sample.id,
         "skipped": False,
         "findings": checks.run_all_checks(sample, recording.output_text),
+        "score": score.score_sample(sample, recording.output_text),
         "meta": {
             "prompt_version": recording.prompt_version,
             "model": recording.model,
@@ -106,3 +111,8 @@ def evaluate_all(
             continue
         results.append(evaluate_sample(sample, recording))
     return results
+
+
+def evaluate_baseline(fixtures_dir: Path | None = None) -> list[dict]:
+    """评测离线基线录制（``recordings/baseline/``）：供基线对比与评分正例回放。"""
+    return evaluate_all(recordings_dir=BASELINE_DIR, fixtures_dir=fixtures_dir)

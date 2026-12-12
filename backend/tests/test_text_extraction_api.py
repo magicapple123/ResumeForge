@@ -51,7 +51,7 @@ def _configure_model(client) -> None:
         (
             "/api/jobs/parse-text",
             JOB_TEXT,
-            "app.api.jobs.create_provider",
+            "app.services.job.job_text_parse_service.create_provider",
             {
                 "title": "后端开发工程师",
                 "company": "示例科技",
@@ -66,7 +66,7 @@ def _configure_model(client) -> None:
         (
             "/api/profile/parse-text",
             PROFILE_TEXT,
-            "app.api.profile.create_provider",
+            "app.services.profile.profile_text_parse.create_provider",
             {
                 "name": "李四",
                 "projects": [
@@ -102,8 +102,16 @@ def test_parse_text_uses_configured_ai(
 @pytest.mark.parametrize(
     ("path", "text", "factory_path"),
     [
-        ("/api/jobs/parse-text", JOB_TEXT, "app.api.jobs.create_provider"),
-        ("/api/profile/parse-text", PROFILE_TEXT, "app.api.profile.create_provider"),
+        (
+            "/api/jobs/parse-text",
+            JOB_TEXT,
+            "app.services.job.job_text_parse_service.create_provider",
+        ),
+        (
+            "/api/profile/parse-text",
+            PROFILE_TEXT,
+            "app.services.profile.profile_text_parse.create_provider",
+        ),
     ],
 )
 def test_parse_text_falls_back_when_ai_fails(client, monkeypatch, path, text, factory_path):
@@ -124,8 +132,16 @@ def test_parse_text_falls_back_when_ai_fails(client, monkeypatch, path, text, fa
 @pytest.mark.parametrize(
     ("path", "text", "factory_path"),
     [
-        ("/api/jobs/parse-text", JOB_TEXT, "app.api.jobs.create_provider"),
-        ("/api/profile/parse-text", PROFILE_TEXT, "app.api.profile.create_provider"),
+        (
+            "/api/jobs/parse-text",
+            JOB_TEXT,
+            "app.services.job.job_text_parse_service.create_provider",
+        ),
+        (
+            "/api/profile/parse-text",
+            PROFILE_TEXT,
+            "app.services.profile.profile_text_parse.create_provider",
+        ),
     ],
 )
 def test_parse_text_uses_local_parser_without_model(client, monkeypatch, path, text, factory_path):

@@ -131,9 +131,15 @@ def _stub_research(monkeypatch):
     async def _fake_run(runtime, *, company, role="", jd="", deep=False, parts=("cards", "brief")):
         return _result(company=company)
 
+    # Q-10 收尾：配置快照的准备段从 service 上移到了路由（Session 不进 event loop），
+    # 所以这里 patch 的是路由模块的同名符号。
     monkeypatch.setattr("app.api.research.load_research_runtime", lambda db, api_key=None: object())
-    monkeypatch.setattr("app.api.research.run_company_research_with", _fake_run)
-    monkeypatch.setattr("app.api.research.record_research_usage", lambda db, brief: None)
+    monkeypatch.setattr(
+        "app.services.job.company_research_run.run_company_research_with", _fake_run
+    )
+    monkeypatch.setattr(
+        "app.services.job.company_research_run.record_research_usage", lambda db, brief: None
+    )
 
 
 def test_api_persists_and_reads_back_latest(client, _stub_research):
@@ -292,7 +298,7 @@ def test_assistant_research_tool_reports_missing_key_instead_of_raising(db_sessi
 
 def test_api_returns_reason_code_for_actionable_failures(client, db_session, monkeypatch):
     """401 要能被前端识别成「去设置配置 Key」，而不是只给一句原因。"""
-    import app.api.research as research_api
+    import app.services.job.company_research_run as research_api
     from app.services.job.company_research_brief import failed_brief
 
     async def _fake_run(runtime, *, company, role="", jd="", deep=False, parts=("cards", "brief")):
@@ -301,7 +307,8 @@ def test_api_returns_reason_code_for_actionable_failures(client, db_session, mon
         return result
 
     monkeypatch.setattr(research_api, "run_company_research_with", _fake_run)
-    monkeypatch.setattr(research_api, "load_research_runtime", lambda db, api_key=None: object())
+    # 同 _stub_research：准备段现在在路由里，patch 路由模块。
+    monkeypatch.setattr("app.api.research.load_research_runtime", lambda db, api_key=None: object())
     monkeypatch.setattr(research_api, "record_research_usage", lambda db, brief: None)
 
     response = client.post("/api/research/company", json={"company": "字节跳动"})

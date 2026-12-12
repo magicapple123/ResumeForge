@@ -21,8 +21,10 @@ from app.services.browser.boss_keepalive import (
     RESULT_ERROR,
     RESULT_LOGIN_REQUIRED,
     RESULT_OK,
+    RESULT_UNKNOWN,
     BossKeepalive,
     BossKeepaliveState,
+    _blocker_script,
     boss_entry_url,
     classify,
     mark_notice_delivered,
@@ -44,25 +46,55 @@ from sqlalchemy.orm import Session
 # / `test_reminder_occurrence.py`（后者只在验本机墙钟语义的局部用例里保留钉死时钟）。
 NOW = datetime.now().replace(microsecond=0)
 
-READY_STATE: dict[str, Any] = {
-    "url": "https://www.zhipin.com/",
-    "ready": "complete",
-    "captcha": False,
-    "login_required": False,
+#: 共享探针（``login_status_probe.PROBE_SCRIPT``）读到的页面状态。
+#: 已登录：正文带账号标记（``退出登录``），判定 ``ok``。
+SIGNED_IN_PROBE: dict[str, Any] = {
+    "href": "https://www.zhipin.com/",
+    "ready": True,
+    "responseStatus": 200,
+    "text": "我的投递\n退出登录",
+    "hasPassword": False,
 }
+#: 掉登录首页：正文没有账号标记（真实掉登录的 BOSS 首页只有页头入口），判定 ``unknown``。
+LOGGED_OUT_PROBE: dict[str, Any] = {
+    "href": "https://www.zhipin.com/",
+    "ready": True,
+    "responseStatus": 200,
+    "text": "岗位列表 " * 40,
+    "hasPassword": False,
+}
+#: 未就绪：探针拿不到地址 / 就绪标记，访问失败记 ``error``。
+NOT_READY_PROBE: dict[str, Any] = {"href": "", "ready": False, "text": "Loading"}
+
+BLOCKER_CLEAN: dict[str, bool] = {"captcha": False, "login_required": False}
+BLOCKER_LOGIN: dict[str, bool] = {"captcha": False, "login_required": True}
+BLOCKER_CAPTCHA: dict[str, bool] = {"captcha": True, "login_required": True}
 
 
 class FakePage:
-    def __init__(self, owner: FakeBrowser, target_id: str, state: Any) -> None:
+    """替身页面：第一次 evaluate 跑共享探针，第二次跑站点拦截可见性脚本。"""
+
+    def __init__(
+        self,
+        owner: FakeBrowser,
+        target_id: str,
+        probe_state: Any,
+        blocker_state: dict[str, bool],
+    ) -> None:
         self.owner = owner
         self.target_id = target_id
-        self.state = state
+        self.probe_state = probe_state
+        self.blocker_state = blocker_state
 
     def evaluate(self, expression: str, *, timeout: float | None = None) -> Any:  # noqa: ARG002
         self.owner.log.append("evaluate")
-        if isinstance(self.state, BaseException):
-            raise self.state
-        return json.dumps(self.state)
+        if isinstance(self.probe_state, BaseException):
+            raise self.probe_state
+        # 拦截脚本里有 ``captcha`` 字段；共享探针脚本里没有。
+        # 共享探针按 returnByValue 直接拿回对象；拦截脚本返回 JSON 字符串（与生产一致）。
+        if "captcha" in expression:
+            return json.dumps(self.blocker_state)
+        return self.probe_state
 
     def close(self) -> None:
         self.owner.log.append("page.close")
@@ -94,11 +126,13 @@ class FakeBrowser:
         self,
         *,
         running: bool = True,
-        state: Any = None,
+        probe_state: Any = None,
+        blocker_state: dict[str, bool] | None = None,
         create_error: BaseException | None = None,
     ) -> None:
         self.running = running
-        self.state = READY_STATE if state is None else state
+        self.probe_state = SIGNED_IN_PROBE if probe_state is None else probe_state
+        self.blocker_state = blocker_state or BLOCKER_CLEAN
         self.create_error = create_error
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.log: list[str] = []
@@ -112,7 +146,7 @@ class FakeBrowser:
 
     def client_for_target(self, target_id: str) -> FakePage:
         self.log.append(f"page:{target_id}")
-        return FakePage(self, target_id, self.state)
+        return FakePage(self, target_id, self.probe_state, self.blocker_state)
 
     def methods(self) -> list[str]:
         return [method for method, _params in self.calls]
@@ -211,17 +245,31 @@ def test_visit_only_loads_the_homepage():
     assert browser.calls[0][1]["url"] == "https://www.zhipin.com/"
 
 
+def test_logged_out_session_is_recorded_unknown_not_success():
+    """掉登录首页（无账号标记）→ ``unknown``，绝不 fail-open 成 ``ok``。"""
+    browser = FakeBrowser(probe_state=LOGGED_OUT_PROBE)
+
+    result = visit_once(browser, timeout_seconds=0.2)
+
+    assert result == RESULT_UNKNOWN
+    assert result != RESULT_OK
+
+
+def test_signed_in_session_is_recorded_ok():
+    browser = FakeBrowser(probe_state=SIGNED_IN_PROBE)
+
+    assert visit_once(browser, timeout_seconds=0.2) == RESULT_OK
+
+
 def test_login_form_visible_means_login_required():
-    state = {**READY_STATE, "login_required": True}
-    browser = FakeBrowser(state=state)
+    browser = FakeBrowser(probe_state=SIGNED_IN_PROBE, blocker_state=BLOCKER_LOGIN)
 
     assert visit_once(browser, timeout_seconds=0.2) == RESULT_LOGIN_REQUIRED
 
 
 def test_captcha_wins_over_login_form():
-    state = {**READY_STATE, "login_required": True, "captcha": True}
     keepalive = _keepalive()
-    browser = FakeBrowser(state=state)
+    browser = FakeBrowser(probe_state=SIGNED_IN_PROBE, blocker_state=BLOCKER_CAPTCHA)
 
     result = keepalive.check_once(browser)
 
@@ -230,7 +278,7 @@ def test_captcha_wins_over_login_form():
 
 
 def test_tab_is_closed_even_when_the_probe_fails():
-    browser = FakeBrowser(state=RuntimeError("cdp boom"))
+    browser = FakeBrowser(probe_state=RuntimeError("cdp boom"))
 
     result = visit_once(browser, timeout_seconds=0.2)
 
@@ -240,7 +288,7 @@ def test_tab_is_closed_even_when_the_probe_fails():
 
 
 def test_unready_page_times_out_into_error():
-    browser = FakeBrowser(state={"url": "https://www.zhipin.com/", "ready": "loading"})
+    browser = FakeBrowser(probe_state=NOT_READY_PROBE)
 
     result = visit_once(browser, timeout_seconds=0.05)
 
@@ -263,9 +311,31 @@ def test_create_target_failure_is_recorded_as_error():
 
 def test_classify_precedence():
     assert classify({}) == RESULT_ERROR
-    assert classify({"ready": "complete"}) == RESULT_OK
-    assert classify({"login_required": True}) == RESULT_LOGIN_REQUIRED
-    assert classify({"captcha": True, "login_required": True}) == RESULT_CAPTCHA
+    assert classify(SIGNED_IN_PROBE) == RESULT_OK
+    # 公开页无账号标记 → unknown，不是成功、也不是失败。
+    assert classify(LOGGED_OUT_PROBE) == RESULT_UNKNOWN
+    # 登录弹窗可见 → login_required（可见性二次确认优先于文本判定）。
+    assert classify(LOGGED_OUT_PROBE, blocker=BLOCKER_LOGIN) == RESULT_LOGIN_REQUIRED
+    # 验证码优先于登录弹窗。
+    assert classify(SIGNED_IN_PROBE, blocker=BLOCKER_CAPTCHA) == RESULT_CAPTCHA
+
+
+def test_blocker_script_keeps_visibility_check():
+    """Q-23 守卫：拦截判定必须判可见性（``getClientRects().length``），不能退回
+    ``querySelector`` 存在性判断——BOSS 登录弹窗模板默认隐藏，存在即命中会误报登录。
+    """
+    script = _blocker_script()
+    assert "getClientRects().length" in script
+    # 可见节点判据：先取 getClientRects，再判断长度 > 0；不允许只查元素存在。
+    assert "querySelectorAll" in script
+    assert "!!node" not in script
+
+
+def test_unknown_is_not_recorded_as_success():
+    """fail-open 守卫：unknown 结果码写库白名单存在，但分类器绝不把判不出映射成 ok。"""
+    result = classify(LOGGED_OUT_PROBE)
+    assert result == RESULT_UNKNOWN
+    assert result not in {RESULT_OK, RESULT_ERROR}
 
 
 def test_is_due_boundaries():

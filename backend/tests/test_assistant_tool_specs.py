@@ -81,6 +81,12 @@ EXPECTED_DATA_TOOL_ORDER = (
     "apply_start",
     # #29A 知识库混合检索（追加在 DATA 域末尾，不重排既有分组）。
     "search_knowledge",
+    # Q-30 助手产出可下载文件（导出简历 / 写文本文件，追加在 DATA 域末尾）。
+    "export_resume",
+    "write_text_file",
+    # Q-30 二期：第三个产出工具（Markdown 排成 PDF），同样追加在 DATA 域末尾——
+    # 位置取自实测的 DATA_TOOLS 顺序（紧跟 write_text_file，分片按注册书写顺序拼接）。
+    "write_document_pdf",
 )
 
 # 全量注册表顺序（CORE → DATA → RELAXED → REPORT → SEARCH → DOCUMENT → QUALITY → DIAGNOSIS）。

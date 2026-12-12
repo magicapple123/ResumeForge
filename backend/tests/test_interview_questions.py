@@ -5,13 +5,14 @@
 1. 题库三类（基础/项目深挖/反问 HR）分组正确、即时生成不落库；
 2. 未配置模型时接口返回清晰中文错误（不伪造结果）；
 3. 反向优化只产出 ``ResumeSuggestion`` 建议列表，**不直接改写简历正文**。
+
+HTTP 接口层用例（未配置模型 / 422 / 外部简历 / 内部记录优先等契约）见
+``test_interview_questions_endpoints.py``。
 """
 
 import json
 
 import pytest
-from app.models.job import Job
-from app.models.resume import ResumeRecord
 from app.schemas.resume import ResumeContent
 from app.services.interview.interview_questions import (
     analyze_question,
@@ -19,7 +20,6 @@ from app.services.interview.interview_questions import (
     generate_question_bank,
     optimize_resume,
     parse_analysis,
-    parse_answer_review,
     parse_question_answer,
     parse_question_bank,
 )
@@ -91,6 +91,25 @@ def _resume_content() -> ResumeContent:
     )
 
 
+def _bank_json_with(count: int) -> str:
+    """每类造 ``count`` 道题，便于校验题量档位的截断边界。"""
+
+    def items(prefix: str) -> list[dict[str, str]]:
+        return [
+            {"question": f"{prefix}第{i}题", "purpose": "考察", "answer_hint": "提示"}
+            for i in range(count)
+        ]
+
+    return json.dumps(
+        {
+            "基础题": items("基础"),
+            "项目深挖题": items("深挖"),
+            "反问HR题": items("反问"),
+        },
+        ensure_ascii=False,
+    )
+
+
 # ===== 题库三类分组（纯解析） =====
 
 
@@ -118,6 +137,70 @@ async def test_generate_question_bank_returns_three_groups():
     )
     assert [group.type for group in result["groups"]] == ["基础题", "项目深挖题", "反问HR题"]
     assert any(group.questions for group in result["groups"])
+
+
+async def test_generate_question_bank_per_type_counts_few_normal_many():
+    """三档题量：few=3、normal=5、many=8，many 顶到 ``MAX_QUESTION_BANK_PER_TYPE`` 上限。"""
+    for per_type, expected in (("few", 3), ("normal", 5), ("many", 8)):
+        provider = _FakeProvider(_bank_json_with(10))
+        result = await generate_question_bank(
+            provider,
+            job_text="后端开发 JD",
+            resume_json="{}",
+            claims_json="",
+            per_type=per_type,
+        )
+        assert [len(group.questions) for group in result["groups"]] == [
+            expected,
+            expected,
+            expected,
+        ]
+
+
+async def test_generate_question_bank_prompt_carries_requirements_difficulty_existing():
+    """补充要求、难度、已有题目都要真的进提示词；normal 档目标题数为 5。"""
+    provider = _FakeProvider(_BANK_JSON)
+    await generate_question_bank(
+        provider,
+        job_text="后端开发 JD",
+        resume_json="{}",
+        claims_json="台账",
+        requirements="多问量化结果与项目取舍",
+        difficulty="困难",
+        existing_questions=["已有题 A", "已有题 B"],
+    )
+    prompt = provider.messages[-1][-1]["content"]
+    assert "多问量化结果与项目取舍" in prompt
+    assert "困难" in prompt
+    assert "已有题 A" in prompt
+    assert "已有题 B" in prompt
+    assert "每类 5 题" in prompt
+
+
+async def test_generate_question_bank_drops_ledger_when_profile_disabled():
+    """``include_profile=False`` 时台账 JSON 片段不进提示词；True 时照常带入。"""
+    ledger = '{"interview_details": "脱敏台账条目XYZ"}'
+    provider = _FakeProvider(_BANK_JSON)
+    await generate_question_bank(
+        provider,
+        job_text="后端开发 JD",
+        resume_json="{}",
+        claims_json=ledger,
+        include_profile=False,
+    )
+    prompt = provider.messages[-1][-1]["content"]
+    assert "脱敏台账条目XYZ" not in prompt
+
+    provider2 = _FakeProvider(_BANK_JSON)
+    await generate_question_bank(
+        provider2,
+        job_text="后端开发 JD",
+        resume_json="{}",
+        claims_json=ledger,
+        include_profile=True,
+    )
+    prompt2 = provider2.messages[-1][-1]["content"]
+    assert "脱敏台账条目XYZ" in prompt2
 
 
 async def test_generate_question_bank_raises_when_empty():
@@ -198,299 +281,3 @@ async def test_optimize_resume_returns_suggestions_without_mutating_body():
     assert suggestions[0].suggestion
     # 关键：输入简历正文原样未动。
     assert resume.model_dump(mode="json") == before
-
-
-# ===== 接口层 =====
-
-
-def _make_job_and_resume(db_session) -> tuple[Job, ResumeRecord]:
-    job = Job(title="后端开发工程师", company="示例公司", description="负责高并发服务")
-    db_session.add(job)
-    db_session.commit()
-    db_session.refresh(job)
-    resume = ResumeRecord(
-        title="测试简历",
-        job_id=job.id,
-        job_title=job.title,
-        company=job.company,
-        content=_resume_content().model_dump(mode="json"),
-    )
-    db_session.add(resume)
-    db_session.commit()
-    db_session.refresh(resume)
-    return job, resume
-
-
-def _configure_provider(monkeypatch, reply: str) -> None:
-    from app.api import interview as interview_api
-
-    monkeypatch.setattr(
-        interview_api, "_require_provider", lambda _db: (_FakeProvider(reply), "test-model")
-    )
-
-
-def _capture_provider(monkeypatch, reply: str) -> _FakeProvider:
-    """同一个 monkeypatch，但把 provider 实例交回来，供断言提示词内容。"""
-    from app.api import interview as interview_api
-
-    provider = _FakeProvider(reply)
-    monkeypatch.setattr(interview_api, "_require_provider", lambda _db: (provider, "test-model"))
-    return provider
-
-
-def test_question_bank_endpoint_requires_model(client):
-    response = client.post("/api/interview/questions", json={"resume_id": 1})
-    assert response.status_code == 400
-    assert "配置大模型" in response.json()["detail"]
-
-
-def test_question_bank_endpoint_requires_a_target(client):
-    response = client.post("/api/interview/questions", json={})
-    assert response.status_code == 422
-
-
-def test_question_bank_endpoint_returns_three_groups(client, db_session, monkeypatch):
-    _make_job_and_resume(db_session)
-    _configure_provider(monkeypatch, _BANK_JSON)
-
-    response = client.post("/api/interview/questions", json={"job_id": 1, "resume_id": 1})
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert [group["type"] for group in body["groups"]] == ["基础题", "项目深挖题", "反问HR题"]
-    assert body["job_title"] == "后端开发工程师"
-    assert body["llm_used"] is True
-
-
-def test_analyze_endpoint_returns_answer_ideas(client, monkeypatch):
-    _configure_provider(monkeypatch, _ANALYSIS_JSON)
-    response = client.post(
-        "/api/interview/analyze", json={"question": "这个指标怎么算的", "context": "二面追问"}
-    )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert "STAR" in body["framework"]
-    assert body["key_points"]
-
-
-def test_question_answer_endpoint_requires_model(client):
-    response = client.post("/api/interview/questions/answer", json={"question": "讲讲项目难点"})
-    assert response.status_code == 400
-    assert "配置大模型" in response.json()["detail"]
-
-
-def test_question_answer_endpoint_requires_question(client):
-    response = client.post("/api/interview/questions/answer", json={})
-    assert response.status_code == 422
-
-
-def test_question_answer_endpoint_returns_answer(client, monkeypatch):
-    _configure_provider(monkeypatch, _ANSWER_JSON)
-    response = client.post("/api/interview/questions/answer", json={"question": "讲讲项目难点"})
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert "撮合引擎" in body["answer"]
-    assert body["key_points"]
-    assert body["sample_phrasing"]
-
-
-def test_optimize_endpoint_does_not_mutate_resume(client, db_session, monkeypatch):
-    _job, resume = _make_job_and_resume(db_session)
-    original = dict(resume.content)
-    suggestions_json = json.dumps(
-        {
-            "suggestions": [
-                {
-                    "priority": "medium",
-                    "section": "项目经历",
-                    "issue": "被追问指标",
-                    "suggestion": "补充指标口径",
-                    "evidence": ["吞吐"],
-                }
-            ]
-        },
-        ensure_ascii=False,
-    )
-    _configure_provider(monkeypatch, suggestions_json)
-
-    response = client.post(
-        "/api/interview/optimize-resume",
-        json={"resume_id": resume.id, "weaknesses": ["指标说不清"], "follow_ups": ["怎么算的"]},
-    )
-    assert response.status_code == 200, response.text
-    assert len(response.json()["suggestions"]) == 1
-
-    # 反向优化只出建议，简历正文必须原样。
-    db_session.refresh(resume)
-    assert resume.content == original
-
-
-# ===== 外部简历 / 导入文件（Q3）：没有内部 id 时走 resume_text =====
-
-_EXTERNAL_SUGGESTIONS_JSON = json.dumps(
-    {
-        "suggestions": [
-            {
-                "priority": "high",
-                "section": "项目经历",
-                "issue": "外部简历也没写清指标口径",
-                "suggestion": "补一条可验证的数字",
-                "evidence": ["外部简历正文"],
-            }
-        ]
-    },
-    ensure_ascii=False,
-)
-_EXTERNAL_RESUME_TEXT = "外部简历：负责订单系统，QPS 从 800 提升到 3000"
-
-
-async def test_optimize_resume_service_uses_resume_text_without_record():
-    """没有内部记录时，``resume_text`` 必须真的进提示词（不是空串占位）。"""
-    provider = _FakeProvider(_EXTERNAL_SUGGESTIONS_JSON)
-    suggestions = await optimize_resume(
-        provider,
-        resume_text=_EXTERNAL_RESUME_TEXT,
-        job_text="",
-        weaknesses=["指标说不清"],
-        follow_ups=[],
-    )
-    assert len(suggestions) == 1
-    prompt = provider.messages[-1][-1]["content"]
-    assert _EXTERNAL_RESUME_TEXT in prompt
-
-
-def test_optimize_endpoint_accepts_external_resume_text(client, monkeypatch):
-    _configure_provider(monkeypatch, _EXTERNAL_SUGGESTIONS_JSON)
-
-    response = client.post(
-        "/api/interview/optimize-resume",
-        json={
-            "resume_text": _EXTERNAL_RESUME_TEXT,
-            "resume_title": "external-a.pdf",
-            "weaknesses": ["指标说不清"],
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert len(body["suggestions"]) == 1
-    # 契约变更（Q3）：没有内部 id 就如实返回 null。
-    assert body["resume_id"] is None
-
-
-def test_optimize_endpoint_requires_a_resume(client):
-    """既没有 resume_id 也没有 resume_text：422，而不是拿空简历去问模型。"""
-    response = client.post(
-        "/api/interview/optimize-resume", json={"weaknesses": ["指标说不清"]}
-    )
-    assert response.status_code == 422
-
-
-def test_analyze_endpoint_accepts_external_resume_text(client, monkeypatch):
-    provider = _capture_provider(monkeypatch, _ANALYSIS_JSON)
-
-    response = client.post(
-        "/api/interview/analyze",
-        json={
-            "question": "这个指标怎么算的",
-            "resume_text": _EXTERNAL_RESUME_TEXT,
-            "resume_title": "external-a.pdf",
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    assert "STAR" in response.json()["framework"]
-    # 与题库同一写法：「## 候选人简历」+ 正文，提示词不用分两套。
-    prompt = provider.messages[-1][-1]["content"]
-    assert "## 候选人简历" in prompt
-    assert _EXTERNAL_RESUME_TEXT in prompt
-
-
-def test_analyze_endpoint_prefers_resume_id_over_text(client, db_session, monkeypatch):
-    """内部记录优先：同时给了 id 与文本时，以记录里的正文为准（客户端副本不可信）。"""
-    _job, resume = _make_job_and_resume(db_session)
-    provider = _capture_provider(monkeypatch, _ANALYSIS_JSON)
-
-    response = client.post(
-        "/api/interview/analyze",
-        json={
-            "question": "这个指标怎么算的",
-            "resume_id": resume.id,
-            "resume_text": "这段文本不该被采用",
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    prompt = provider.messages[-1][-1]["content"]
-    assert "交易系统" in prompt
-    assert "这段文本不该被采用" not in prompt
-
-
-# ===== 自答批改（打分 + 解析 + 修改建议 + 改写示范）=====
-
-_REVIEW_JSON = json.dumps(
-    {
-        "score": 78,
-        "summary": "结论先给了，但证据只有结论没有数字",
-        "strengths": ["开头先给结论"],
-        "gaps": ["没有量化结果"],
-        "suggestions": ["补一个耗时或订单量"],
-        "revised_answer": "我在上一家公司负责订单系统，把下单耗时从 800ms 降到 200ms。",
-    },
-    ensure_ascii=False,
-)
-
-
-def test_parse_answer_review_normalizes_messy_output():
-    """分数写成字符串 / 越界、列表里混空串，都要收敛成可渲染的形状。"""
-    review = parse_answer_review(
-        {
-            "score": "88.6",
-            "summary": "还行",
-            "strengths": ["有结论", "", None],
-            "gaps": "只有一条也接受",  # 字符串而不是数组
-            "suggestions": ["补数字"],
-            "revised_answer": "示范",
-        },
-        "讲讲项目难点",
-    )
-    assert review.score == 89
-    assert review.strengths == ["有结论"]
-    assert review.gaps == ["只有一条也接受"]
-    assert review.question == "讲讲项目难点"
-
-    # 分数越界钳到 0–100；完全没内容时才报错。
-    assert parse_answer_review({"score": 150, "gaps": ["x"]}, "q").score == 100
-    assert parse_answer_review({"score": -5, "gaps": ["x"]}, "q").score == 0
-    with pytest.raises(LLMError):
-        parse_answer_review({}, "q")
-
-
-def test_answer_review_endpoint_returns_structured_review(client, monkeypatch):
-    _configure_provider(monkeypatch, _REVIEW_JSON)
-    response = client.post(
-        "/api/interview/questions/review",
-        json={"question": "讲讲项目难点", "my_answer": "我做过一个交易系统。"},
-    )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["score"] == 78
-    assert body["summary"]
-    assert body["gaps"] == ["没有量化结果"]
-    assert "800ms" in body["revised_answer"]
-
-
-def test_answer_review_endpoint_requires_model(client):
-    response = client.post(
-        "/api/interview/questions/review",
-        json={"question": "讲讲项目难点", "my_answer": "我做过一个交易系统。"},
-    )
-    assert response.status_code == 400
-    assert "配置大模型" in response.json()["detail"]
-
-
-def test_answer_review_endpoint_rejects_blank_answer(client):
-    response = client.post(
-        "/api/interview/questions/review",
-        json={"question": "讲讲项目难点", "my_answer": "   "},
-    )
-    assert response.status_code == 422

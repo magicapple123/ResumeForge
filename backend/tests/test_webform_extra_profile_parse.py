@@ -31,8 +31,8 @@ from app.services.webform.extra_profile_text import (
 
 ROUTE = "/api/webform/extra-profile/parse-text"
 # 路由模块里 `get_llm_config` 是直接 import 的，patch 目标就是它自己。
-CONFIG_PATH = "app.api.webform.extra_profile_routes.get_llm_config"
-PROVIDER_PATH = "app.api.webform.extra_profile_routes.create_provider"
+CONFIG_PATH = "app.services.webform.extra_profile_parse.get_llm_config"
+PROVIDER_PATH = "app.services.webform.extra_profile_parse.create_provider"
 
 UNCONFIGURED = LLMConfig()
 CONFIGURED = LLMConfig(base_url="https://model.example/v1", api_key="k", model="test-model")

@@ -5,9 +5,12 @@
 ``compare_with_baseline`` 是提示词/规则变更前后对比的核心：当前批次的
 逐规则发现数**多于**基线即记为回归（regression），少于记为改善（improved）。
 """
+
 from __future__ import annotations
 
 from collections import Counter
+
+import score
 
 
 def summarize(results: list[dict]) -> dict:
@@ -37,8 +40,9 @@ def summarize(results: list[dict]) -> dict:
         "pass_rate": round(clean / len(evaluated), 4) if evaluated else None,
         "findings_by_rule": dict(sorted(findings_by_rule.items())),
         "matrix": dict(sorted(matrix.items())),
-        # 规则门禁全部为确定性判据；模型辅助评分属后续项，不进本汇总。
-        "scoring": "rules-only",
+        # 三维度确定性评分（JD 覆盖度 / 版式可交付性 / 事实一致），离线可回放。
+        "scoring": "deterministic-3d",
+        "score": score.summarize_scores(results),
     }
 
 
@@ -64,8 +68,17 @@ def format_report(summary: dict, title: str = "RF-15 离线评测报告") -> str
         for sample_id, by_rule in summary["matrix"].items():
             cells = ", ".join(f"{rule}×{count}" for rule, count in sorted(by_rule.items()))
             lines.append(f"  - {sample_id}: {cells}")
+    score_summary = summary.get("score") or {}
+    if score_summary.get("evaluated"):
+        lines.append("")
+        lines.append(
+            f"三维度评分：通过 {score_summary['passed']}/{score_summary['evaluated']}"
+            f"（通过率 {score_summary['pass_rate']:.1%}，阈值 {score.EVAL_PASS_THRESHOLD}）"
+        )
+        for dim, value in score_summary.get("dimensions", {}).items():
+            lines.append(f"  - {dim}: {value:.2f}")
     lines.append("")
-    lines.append("说明：模型辅助评分属后续项；当前汇总只含确定性规则门禁结果。")
+    lines.append("说明：评分由确定性规则与关键词比对离线计算，不调用模型。")
     return "\n".join(lines)
 
 

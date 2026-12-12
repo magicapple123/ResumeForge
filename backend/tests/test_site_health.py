@@ -9,6 +9,7 @@
 记录层、detail missing 台账与浏览器错误归因在 test_site_health_detail.py。``_summary``
 留在本文件。）
 """
+
 from __future__ import annotations
 
 import pytest
@@ -62,7 +63,7 @@ def test_selector_failure_marks_the_site_degraded():
 
 
 def test_success_with_mostly_empty_detail_marks_the_site_degraded():
-    """"能采到列表、却读不出详情"是本功能最该捕获的漂移——任务显示成功，JD 却全是空的。"""
+    """ "能采到列表、却读不出详情"是本功能最该捕获的漂移——任务显示成功，JD 却全是空的。"""
     health = evaluate_site_health(
         [
             _summary(status="completed", succeeded=8, detail_missing=8),
@@ -186,7 +187,9 @@ def test_a_user_stopped_run_does_not_count_toward_detail_drift():
 
 def test_a_single_run_never_alarms_even_when_it_looks_bad():
     """样本不足（只有 1 次记录）时宁可不报，也不要制造噪声。"""
-    health = evaluate_site_health([_summary(status="failed", failure_category=FAILURE_SELECTOR_INVALID)])
+    health = evaluate_site_health(
+        [_summary(status="failed", failure_category=FAILURE_SELECTOR_INVALID)]
+    )
 
     assert health.status == STATUS_OK
     assert health.reasons == []

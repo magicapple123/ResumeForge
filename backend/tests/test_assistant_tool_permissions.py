@@ -13,7 +13,7 @@ b. ``writes`` 兼容语义：``writes`` 与 permission 一致（``READ_ONLY`` �
    ``tool_writes()`` 与 ``policy.tools_for_turn()`` 的过滤结果仍是只读工具集合
    （T17 要求保留既有调用方语义，见 ``_types.Tool.writes`` 的派生实现）。
 c. 写工具仍有 ``preview``（RF-01 契约：未确认写入时执行层只跑预览）；只读工具不挂。
-d. 91 个工具逐项定级符合 ``EXPECTED_PERMISSIONS``（逐项 parametrize，失败点名工具；
+d. 101 个工具逐项定级符合 ``EXPECTED_PERMISSIONS``（逐项 parametrize，失败点名工具；
    T29 新增的 4 个只读质检工具、期二 T12 的 3 个求职偏好工具、#15F 的 3 个投递队列
    工具也在清单里）。
 
@@ -44,7 +44,7 @@ IRREVERSIBLE_WRITE = ToolPermission.IRREVERSIBLE_WRITE
 EXTERNAL_SIDE_EFFECT = ToolPermission.EXTERNAL_SIDE_EFFECT
 PERMISSION_LEVELS = (READ_ONLY, REVERSIBLE_WRITE, IRREVERSIBLE_WRITE, EXTERNAL_SIDE_EFFECT)
 
-# ===== 91 个工具的逐项定级（T17/T29/T31/T12/#15F/#16/#18A/#29A 的验收清单，改级别必须同批改这里）=====
+# ===== 101 个工具的逐项定级（T17/T29/T31/T12/#15F/#16/#18A/#29A 的验收清单，改级别必须同批改这里）=====
 
 # 只读：只读查询/检索/读取，不写任何数据。
 _READ_ONLY_TOOLS = (
@@ -171,6 +171,12 @@ _REVERSIBLE_WRITE_TOOLS = (
     "task_cancel",
     # #16：链接导入是写（会批量建岗）但可撤销——逐条删掉/跳过即可，不覆盖用户数据。
     "import_jobs_from_url",
+    # Q-30：导出简历 / 写文本文件到资料箱（本地副本，可在资料箱删除）。
+    "export_resume",
+    "write_text_file",
+    # Q-30 二期：write_document_pdf 产出的是资料箱里的新 PDF 文件，与上面两个同档——
+    # 文件本身可在资料箱删除，不覆盖任何用户数据。
+    "write_document_pdf",
 )
 
 # 不可逆写入：整份覆盖、清空类，事后收不回来。目前只有 update_skill：
@@ -192,7 +198,7 @@ EXPECTED_PERMISSIONS: dict[str, ToolPermission] = {
     **{name: EXTERNAL_SIDE_EFFECT for name in _EXTERNAL_SIDE_EFFECT_TOOLS},
 }
 
-EXPECTED_TOOL_COUNT = 98
+EXPECTED_TOOL_COUNT = 101
 
 
 def _tool_constructions() -> list[tuple[Path, ast.Call]]:
@@ -249,7 +255,7 @@ def test_permission_enum_has_exactly_the_four_levels():
 
 
 def test_expected_list_covers_every_registered_tool_exactly_once():
-    """清单与注册表双向一致：新增/改名/漏登记都会在这里红（91 个工具逐个定级）。"""
+    """清单与注册表双向一致：新增/改名/漏登记都会在这里红（101 个工具逐个定级）。"""
     registered = [tool.name for tool in _TOOLS]
     assert len(registered) == EXPECTED_TOOL_COUNT, (
         f"注册表里有 {len(registered)} 个工具，T17/T29 定级清单按 {EXPECTED_TOOL_COUNT} 个编写；"
@@ -266,7 +272,7 @@ def test_expected_list_covers_every_registered_tool_exactly_once():
 
 @pytest.mark.parametrize("name", sorted(EXPECTED_PERMISSIONS))
 def test_expected_permission_per_tool(name: str):
-    """d. 逐项断言 91 个工具的定级（失败信息点名工具，不靠汇总差异猜）。"""
+    """d. 逐项断言 101 个工具的定级（失败信息点名工具，不靠汇总差异猜）。"""
     tool = _registry_by_name().get(name)
     assert tool is not None, f"注册表里没有工具 {name}（清单过期或工具被删）"
     expected = EXPECTED_PERMISSIONS[name]
@@ -277,7 +283,7 @@ def test_expected_permission_per_tool(name: str):
 
 
 def test_every_tool_declares_one_of_the_four_levels():
-    """a. 运行时核验：91 个工具的 permission 都是四类之一且不是缺省 None。"""
+    """a. 运行时核验：101 个工具的 permission 都是四类之一且不是缺省 None。"""
     problems: list[str] = []
     for tool in _TOOLS:
         if tool.permission is None:
@@ -290,13 +296,13 @@ def test_every_tool_declares_one_of_the_four_levels():
 
 
 def test_permission_distribution_is_the_expected_one():
-    """分布快照：62 只读 / 34 可撤销 / 1 不可逆 / 1 外部副作用（T17 + T29 + T31 + T12 + #15F + #16/#18A/#29A + I-23 + #3 + 邮件中心）。"""
+    """分布快照：62 只读 / 37 可撤销 / 1 不可逆 / 1 外部副作用（T17 + T29 + T31 + T12 + #15F + #16/#18A/#29A + I-23 + #3 + 邮件中心 + Q-30）。"""
     counts = {
         level: sum(1 for tool in _TOOLS if tool.permission is level) for level in PERMISSION_LEVELS
     }
     assert counts == {
         READ_ONLY: 62,
-        REVERSIBLE_WRITE: 34,
+        REVERSIBLE_WRITE: 37,
         IRREVERSIBLE_WRITE: 1,
         EXTERNAL_SIDE_EFFECT: 1,
     }

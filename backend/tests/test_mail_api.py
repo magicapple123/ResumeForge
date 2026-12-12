@@ -11,8 +11,13 @@ from __future__ import annotations
 import time
 
 import pytest
+from app.api.mail_common import current_dataset_key
 from app.database import SessionLocal
-from app.models.mail_account import MailAccount
+from app.models.mail_account import (
+    MAIL_ACCOUNT_ACTIVE,
+    MAIL_ACCOUNT_REAUTH_REQUIRED,
+    MailAccount,
+)
 from app.models.mail_content import MailMessage, MailThread
 from app.models.mail_sync import MailDraft
 from app.models.reminder import Reminder
@@ -198,6 +203,24 @@ def test_reply_all_only_when_other_recipients_exist(client, servers):
     assert detail["to"] and detail["can_reply_all"] is True
 
 
+def test_reply_draft_keeps_quote_out_of_the_body(client, servers):
+    """Q-15：正文只留用户要写的话，引用单独放 ``quoted_text``（不预填称呼、不重复）。"""
+    imap, smtp = servers
+    seed_standard(imap)
+    account = _create_account(client, imap, smtp)
+    _sync(client, account["id"])
+    item = _by_subject(_list(client, view="all", limit=100), "面试邀请")
+
+    draft = client.get(f"/api/mail/messages/{item['id']}/reply-draft").json()
+    assert draft["body_text"] == "", "编辑区不得预填称呼与引用"
+    quoted = draft["quoted_text"]
+    assert "写道：" in quoted
+    assert "\n> " in quoted, "引用要能以 > 行展示"
+    assert "您好：" not in draft["body_text"] + quoted.split("\n")[0], (
+        "不再预填称呼（自称自呼的根源）"
+    )
+
+
 def test_recognition_confirm_writes_only_after_opt_in(client, servers):
     imap, smtp = servers
     seed_standard(imap)
@@ -328,3 +351,52 @@ def test_two_accounts_unified_view_and_reply_uses_original_account(client, serve
     career_item = _by_subject(_list(client, view="all", limit=100), "数据分析师")
     draft = client.get(f"/api/mail/messages/{career_item['id']}/reply-draft").json()
     assert draft["account_id"] == second["id"], "回复默认使用原接收账户"
+
+
+def test_sync_status_reports_paused_reauth_account(client, db_session):
+    """授权失效账户被调度器跳过：状态接口如实回显暂停态与账户，不含凭据。"""
+    paused = MailAccount(
+        dataset_key=current_dataset_key(),
+        provider="imap",
+        email_address="paused@example.test",
+        status=MAIL_ACCOUNT_REAUTH_REQUIRED,
+        status_reason="邮箱授权已失效，请重新授权该邮箱",
+    )
+    active = MailAccount(
+        dataset_key=current_dataset_key(),
+        provider="imap",
+        email_address="active@example.test",
+        status=MAIL_ACCOUNT_ACTIVE,
+    )
+    db_session.add_all([paused, active])
+    db_session.commit()
+
+    response = client.get("/api/mail/sync/status")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["auto_sync_paused"] is True
+    assert payload["paused_accounts"] == [
+        {
+            "id": paused.id,
+            "email_address": "paused@example.test",
+            "reason": "邮箱授权已失效，请重新授权该邮箱",
+        }
+    ]
+
+
+def test_sync_status_not_paused_when_all_active(client, db_session):
+    """全部账户正常时暂停态为空，不受其它账户影响。"""
+    account = MailAccount(
+        dataset_key=current_dataset_key(),
+        provider="imap",
+        email_address="active@example.test",
+        status=MAIL_ACCOUNT_ACTIVE,
+    )
+    db_session.add(account)
+    db_session.commit()
+
+    response = client.get("/api/mail/sync/status")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["auto_sync_paused"] is False
+    assert payload["paused_accounts"] == []

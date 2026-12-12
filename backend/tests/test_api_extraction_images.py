@@ -88,11 +88,19 @@ def _response_for(path: str) -> str:
 
 
 def _factory_path(path: str) -> str:
-    return "app.api.jobs.create_provider" if path == JOB_PATH else "app.api.profile.create_provider"
+    return (
+        "app.services.job.job_text_parse_service.create_provider"
+        if path == JOB_PATH
+        else "app.services.profile.profile_text_parse.create_provider"
+    )
 
 
 def _module_of(path: str) -> str:
-    return "app.api.jobs" if path == JOB_PATH else "app.api.profile"
+    return (
+        "app.services.job.job_text_parse_service"
+        if path == JOB_PATH
+        else "app.services.profile.profile_text_parse"
+    )
 
 
 def _enable_ocr(monkeypatch, path: str, text: str | None = None) -> None:
@@ -315,9 +323,7 @@ def test_vision_model_never_touches_ocr(client, monkeypatch, path):
     provider = RecordingProvider(_response_for(path))
     monkeypatch.setattr(_factory_path(path), lambda _config: provider)
     # OCR 明明可用（Key 有值），但这一单不该用它。
-    monkeypatch.setattr(
-        f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("auto")
-    )
+    monkeypatch.setattr(f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("auto"))
 
     def boom(*_args, **_kwargs):
         raise AssertionError("视觉模型能看图时不应调用 OCR")
@@ -354,9 +360,7 @@ def test_deepseek_flash_uses_native_vision_not_ocr(client, monkeypatch, path):
     provider = RecordingProvider(_response_for(path))
     monkeypatch.setattr(_factory_path(path), lambda _config: provider)
     # OCR 明明可用（Key 有值），但这一单不该用它。
-    monkeypatch.setattr(
-        f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("auto")
-    )
+    monkeypatch.setattr(f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("auto"))
 
     def boom(*_args, **_kwargs):
         raise AssertionError("deepseek-flash 能看图时不应调用 OCR")
@@ -406,9 +410,7 @@ def test_explicit_ocr_engine_wins_over_vision_model(client, monkeypatch, path):
     provider = RecordingProvider(_response_for(path))
     monkeypatch.setattr(_factory_path(path), lambda _config: provider)
     _enable_ocr(monkeypatch, path)
-    monkeypatch.setattr(
-        f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("ocr")
-    )
+    monkeypatch.setattr(f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("ocr"))
 
     result = client.post(path, json={"text": "", "images": [_image()]})
 
@@ -438,9 +440,7 @@ def test_explicit_vision_engine_with_text_model_reports_precisely(client, monkey
 
     monkeypatch.setattr(_factory_path(path), lambda _config: NeverCalled("{}"))
     # Key 有值但档位是 vision：uses_ocr() 为 False，所以 ocr_usable 为假。
-    monkeypatch.setattr(
-        f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("vision")
-    )
+    monkeypatch.setattr(f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("vision"))
 
     def boom(*_args, **_kwargs):
         raise AssertionError("档位是「只用视觉」时不得偷偷调 OCR")
@@ -462,9 +462,7 @@ def test_text_only_request_does_not_touch_ocr_or_rewrite_source(client, monkeypa
     _configure_model(client)
     provider = RecordingProvider(_response_for(path))
     monkeypatch.setattr(_factory_path(path), lambda _config: provider)
-    monkeypatch.setattr(
-        f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("auto")
-    )
+    monkeypatch.setattr(f"{_module_of(path)}.load_ocr_context", lambda _db: _ocr_ctx("auto"))
 
     def boom(*_args, **_kwargs):
         raise AssertionError("没有图片时不应调用 OCR")
@@ -478,7 +476,6 @@ def test_text_only_request_does_not_touch_ocr_or_rewrite_source(client, monkeypa
     content = provider.messages[1]["content"]
     assert isinstance(content, str)
     assert "门店店长 示例超市" in content
-
 
 
 def test_worst_case_image_payload_fits_the_default_body_limit():

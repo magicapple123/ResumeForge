@@ -353,8 +353,11 @@ def test_drill_contract_error_log_is_redacted_end_to_end(client, monkeypatch) ->
 
 
 def test_profile_parse_error_log_is_redacted_end_to_end(client, monkeypatch) -> None:
-    """冒烟（profile.py「个人资料 AI 识别」调用点）：敏感异常脱敏，API 照常回退本地解析。"""
-    import app.api.profile as profile_api
+    """冒烟（资料解析服务「个人资料 AI 识别」调用点）：敏感异常脱敏，API 照常回退本地解析。
+
+    Q-10 · #19 把这段识别实现从 `api/profile.py` 下沉到服务层，补丁落点随之搬家。
+    """
+    import app.services.profile.profile_text_parse as profile_api
 
     async def exploding_extract(*_args, **_kwargs):
         raise _chained_sensitive_error()
@@ -363,7 +366,7 @@ def test_profile_parse_error_log_is_redacted_end_to_end(client, monkeypatch) -> 
     monkeypatch.setattr(profile_api, "create_provider", lambda _config: object())
     monkeypatch.setattr(profile_api, "extract_profile_text", exploding_extract)
 
-    with _production_style_capture("app.api.profile") as capture:
+    with _production_style_capture("app.services.profile.profile_text_parse") as capture:
         response = client.post(
             "/api/profile/parse-text",
             json={"text": "Name: Li Ming\nWork Position: Backend Engineer"},

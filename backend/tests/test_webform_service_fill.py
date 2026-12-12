@@ -5,6 +5,7 @@
 与 related_entries 的置顶/兜底/截断规则收在这里。
 复用主文件的 FakeCdpClient / _snapshot。
 """
+
 import pytest
 from app.services.webform._base import WebFormBadRequest, WebFormConflict
 from app.services.webform.engine import Control
@@ -85,7 +86,10 @@ def test_a_value_reverted_after_the_fill_is_downgraded():
     client = ScriptedCdpClient(
         [
             {"needle": "rf:set-value", "reply": '{"ok": true, "value": "张示例"}'},
-            {"needle": "rf:read-back", "reply": '{"ok": true, "value": "张示例", "checked": false}'},
+            {
+                "needle": "rf:read-back",
+                "reply": '{"ok": true, "value": "张示例", "checked": false}',
+            },
             {"needle": "rf:read-back", "reply": '{"ok": true, "value": "", "checked": false}'},
         ]
     )
@@ -184,7 +188,7 @@ def test_related_entries_fall_back_to_the_label_when_there_are_no_synonyms():
 
 
 def test_related_entries_say_nothing_when_the_control_says_nothing():
-    """"验证码"这种框和清单里任何一条都不沾边——返回空，界面那边就整块不显示。"""
+    """ "验证码"这种框和清单里任何一条都不沾边——返回空，界面那边就整块不显示。"""
     control = Control(index=0, type="text", label="验证码", nearby_text="短信验证码")
 
     assert related_entries(control, RELATED_CATALOG) == []
@@ -193,7 +197,10 @@ def test_related_entries_say_nothing_when_the_control_says_nothing():
 def test_related_entries_skip_entries_with_no_value():
     """没有值的条目本来就不该出现在清单里（列一条点不动的行没意义），这里同样跳过。"""
     control = Control(index=0, type="text", placeholder="请输入学校名称", nearby_text="教育经历 1")
-    catalog = [*RELATED_CATALOG, {"group": "教育经历 1", "label": "学校", "value": "", "key": "school"}]
+    catalog = [
+        *RELATED_CATALOG,
+        {"group": "教育经历 1", "label": "学校", "value": "", "key": "school"},
+    ]
 
     picked = related_entries(control, catalog)
 

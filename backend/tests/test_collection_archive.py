@@ -347,7 +347,7 @@ def test_old_collection_without_sha256_still_imports(client, tmp_path):
 
 
 def test_malformed_sha256_is_still_rejected(client, tmp_path):
-    """"没有摘要"放行，但"摘要写错了"必须拒收——两者不是同一件事。"""
+    """ "没有摘要"放行，但"摘要写错了"必须拒收——两者不是同一件事。"""
     _two_datasets(client)
     archive = export_all_datasets(database.engine, tmp_path / "staging")
     with zipfile.ZipFile(archive) as outer:
@@ -418,7 +418,7 @@ def _repack_manifest(source: Path, target: Path, mutate) -> Path:
 
 
 def test_old_collection_without_sha256_still_checks_the_size(client, tmp_path):
-    """"没有摘要"只免掉**内容**核对，字节数照样要核。
+    """ "没有摘要"只免掉**内容**核对，字节数照样要核。
 
     放宽 sha256 的那次改动很容易顺手把大小核对一起放过（"反正没摘要，就都不管了"），
     而大小是唯一还能挡住"文件被截断/换错了一份"的东西：截断的子包解出来会是一份坏 zip，

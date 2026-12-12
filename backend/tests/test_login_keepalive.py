@@ -219,6 +219,7 @@ def _patch_visit(monkeypatch, result: str) -> list[Any]:
         ("login_required", "login_required"),
         ("captcha", "captcha"),
         ("error", "error"),
+        ("unknown", "unknown"),
     ],
 )
 def test_keepalive_now_records_every_result(db_session, monkeypatch, result, expected):

@@ -66,7 +66,7 @@ def test_workspace_and_dto_defaults_publish_the_same_new_limits(client):
 
 
 def test_recognized_8000_character_description_can_be_imported(client, monkeypatch):
-    from app.api import profile
+    from app.services.profile import profile_text_parse as profile
 
     monkeypatch.setattr(profile, "llm_is_configured", lambda config: False)
     text = "字" * 8000

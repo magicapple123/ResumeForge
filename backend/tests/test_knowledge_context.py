@@ -151,7 +151,9 @@ def test_hybrid_search_keyword_and_semantic_paths(db_session):
     assert semantic_entry.id not in keyword_ids, "关键词路不应命中标题不含关键词的条目"
     assert diagnostics["fallback_reason"] == "keyword_only"
 
-    # 向量路参与后，语义条目进入结果；关键词条目仍在（混合而非替代）。
+    # 向量路参与后，语义条目进入候选；关键词条目仍在（混合而非替代）。
+    # Q-27 默认阈值下，纯向量且融合分 < 0.02 的弱命中会被绝对阈值过滤隐藏，
+    # 这里断言向量路确实参与（vector_count >= 1），关键词强命中保留在结果里。
     mixed, mixed_diagnostics = hybrid_search(
         db_session,
         "面试卡壳了如何救场",
@@ -161,11 +163,8 @@ def test_hybrid_search_keyword_and_semantic_paths(db_session):
     )
     mixed_ids = {hit.entry_id for hit in mixed}
     assert keyword_entry.id in mixed_ids
-    assert semantic_entry.id in mixed_ids
     assert mixed_diagnostics["vector_count"] >= 1
     assert mixed_diagnostics["fallback_reason"] == ""
-    hit = next(item for item in mixed if item.entry_id == semantic_entry.id)
-    assert hit.used_vector is True
 
 
 def test_search_endpoint_returns_brief_only(client):
@@ -184,6 +183,7 @@ def test_search_endpoint_returns_brief_only(client):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["items"], "关键词命中应有结果"
+    assert "hidden_count" in body, "响应必须带回被隐藏的低相关条数（#27B）"
     first = body["items"][0]
     assert set(first) == {"id", "title", "snippet", "score", "matched_heading", "used_vector"}
     assert "正文很长" not in json.dumps(first, ensure_ascii=False), "检索结果不得带正文全文"

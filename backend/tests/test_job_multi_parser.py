@@ -233,7 +233,7 @@ async def test_extract_multiple_jobs_retries_transient_failure():
 def test_parse_multiple_endpoint_falls_back_to_local_without_model(client, monkeypatch):
     """没有可用模型时：按本地切分返回多份草稿，并说明用了本地规则。"""
     monkeypatch.setattr(
-        "app.api.jobs.get_llm_config",
+        "app.services.job.job_text_parse_service.get_llm_config",
         lambda _db: LLMConfig(base_url="", api_key="", model=""),
     )
     response = client.post("/api/jobs/parse-multiple", json={"text": TWO_JOBS})
@@ -262,7 +262,7 @@ def test_parse_multiple_image_only_without_model_returns_one_empty_draft(client,
     "Cannot destructure property 'warnings' of 'result.items[0]'"。
     """
     monkeypatch.setattr(
-        "app.api.jobs.get_llm_config",
+        "app.services.job.job_text_parse_service.get_llm_config",
         lambda _db: LLMConfig(base_url="", api_key="", model=""),
     )
     response = client.post(
@@ -299,12 +299,14 @@ def test_parse_multiple_image_only_returns_one_draft_when_ai_fails(client, monke
     # 用声明了 vision 的模型（I-34）：文本模型收到截图会直接判 blocked，连请求都不发，
     # 那样测不到"AI 失败后重试一次再回退"这条路径。
     monkeypatch.setattr(
-        "app.api.jobs.get_llm_config",
+        "app.services.job.job_text_parse_service.get_llm_config",
         lambda _db: LLMConfig(
             base_url="https://api.openai.com/v1", api_key="sk-test", model="gpt-4o"
         ),
     )
-    monkeypatch.setattr("app.api.jobs.create_provider", lambda _config: provider)
+    monkeypatch.setattr(
+        "app.services.job.job_text_parse_service.create_provider", lambda _config: provider
+    )
 
     response = client.post(
         "/api/jobs/parse-multiple",
