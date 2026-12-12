@@ -26,6 +26,9 @@ const interview = {
   "interview.toast.savedToMaterials": "Saved to the Interview retrospective category",
   "interview.toast.saveFailed": "Could not save to the material library",
   "interview.toast.questionsImported": "Questions added to Focus areas — review them and start",
+  "interview.task.turn.label": "Generating the interviewer reply",
+  "interview.task.revise.label": "Regenerating this round",
+  "interview.task.analysis.label": "Analysing the answer approach",
   "interview.confirm.endTitle": "End this interview?",
   "interview.confirm.endBody":
     "A score report is generated from the answers so far, and no further answers can be added.",

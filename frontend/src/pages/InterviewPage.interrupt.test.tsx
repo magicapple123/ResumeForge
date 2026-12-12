@@ -35,6 +35,14 @@ vi.mock("../api/interview", async (importOriginal) => ({
   ...apiMocks,
 }));
 vi.mock("../api/stream", () => streamMocks);
+
+// Q-10 #12：一轮问答现在是**服务端任务**，"停止本轮"= 取消任务（服务端真的停）。
+// 替身记录发起的任务，并在 cancel 时把 canceled 终态推回调用方（等价于轮询层的结果）。
+const aiTaskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  cancelAiTaskEntry: vi.fn(),
+}));
+vi.mock("../utils/aiTaskEntry", () => aiTaskMocks);
 vi.mock("../features/questionbank/QuestionBankPanel", () => ({
   default: () => <div>题库面板</div>,
 }));
@@ -109,14 +117,21 @@ function makeDetail(overrides: Partial<InterviewDetail> = {}): InterviewDetail {
   };
 }
 
-/** 一个"永远不结束"的流：只有 abort 才会拒绝，模拟模型正在生成下一题。 */
-function pendingStreamUntilAbort() {
-  return (_url: string, _body: unknown, _onEvent: unknown, signal?: AbortSignal): Promise<void> =>
-    new Promise((_resolve, reject) => {
-      signal?.addEventListener("abort", () => {
-        reject(new DOMException("The operation was aborted.", "AbortError"));
-      });
-    });
+type FinishHandler = (task: { status: string; error?: string }) => void;
+
+/** 还没结束的任务：key → 终态回调（cancel 时用它推回 canceled）。 */
+const pendingTasks = new Map<string, FinishHandler>();
+
+/** 本轮任务替身：默认永不结束（等价于模型正在生成下一题）。 */
+function pendingTask() {
+  aiTaskMocks.startAiTask.mockImplementation(
+    async (input: { kind: string; onFinished?: FinishHandler }) => {
+      const id = 710 + aiTaskMocks.startAiTask.mock.calls.length;
+      const key = `${input.kind}#${id}`;
+      if (input.onFinished) pendingTasks.set(key, input.onFinished);
+      return { id, key };
+    },
+  );
 }
 
 function renderPage() {
@@ -148,6 +163,14 @@ beforeEach(() => {
   apiMocks.createInterview.mockReset();
   apiMocks.getInterview.mockReset();
   streamMocks.consumeSSE.mockReset();
+  pendingTasks.clear();
+  aiTaskMocks.startAiTask.mockReset();
+  // 取消 = 通知服务端停 + 轮询拿到 canceled：替身把终态直接推回调用方。
+  aiTaskMocks.cancelAiTaskEntry
+    .mockReset()
+    .mockImplementation(async (key: string) => {
+      pendingTasks.get(key)?.({ status: "cancelled" });
+    });
 });
 
 afterEach(() => {
@@ -158,7 +181,7 @@ afterEach(() => {
 describe("InterviewPage：停止本轮", () => {
   it("生成中可点「停止本轮」：点完立刻回到可提问状态，并给出「重新回答」", async () => {
     apiMocks.createInterview.mockResolvedValue(makeDetail());
-    streamMocks.consumeSSE.mockImplementation(pendingStreamUntilAbort());
+    pendingTask();
     const textarea = await enterRoom();
 
     fireEvent.change(textarea, { target: { value: ANSWER } });
@@ -188,9 +211,9 @@ describe("InterviewPage：停止本轮", () => {
     expect(screen.getByText(ANSWER)).toBeInTheDocument();
   });
 
-  it("请求带 AbortSignal：abort 之后 fetch 会真的断开（服务端据此停止烧 token）", async () => {
+  it("停止调用的是服务端任务取消（不是只改前端状态）", async () => {
     apiMocks.createInterview.mockResolvedValue(makeDetail());
-    streamMocks.consumeSSE.mockImplementation(pendingStreamUntilAbort());
+    pendingTask();
     const textarea = await enterRoom();
 
     fireEvent.change(textarea, { target: { value: ANSWER } });
@@ -199,14 +222,18 @@ describe("InterviewPage：停止本轮", () => {
       await screen.findByRole("button", { name: new RegExp(t("interview.action.stopRound")) }),
     );
 
-    const signal = streamMocks.consumeSSE.mock.calls[0]?.[3] as AbortSignal | undefined;
-    expect(signal).toBeInstanceOf(AbortSignal);
-    expect(signal?.aborted).toBe(true);
+    // 取消打到 `POST /ai-tasks/{id}/cancel`：handler 会真的停下（不是只改界面）。
+    await waitFor(() =>
+      expect(aiTaskMocks.cancelAiTaskEntry).toHaveBeenCalledWith(
+        expect.stringContaining("interview_turn#"),
+      ),
+    );
+    expect(await screen.findByText(t("interview.interrupted.hint"))).toBeInTheDocument();
   });
 
   it("「重新回答」走原来的提问链路：同一端点、同一段内容再提交一次", async () => {
     apiMocks.createInterview.mockResolvedValue(makeDetail());
-    streamMocks.consumeSSE.mockImplementation(pendingStreamUntilAbort());
+    pendingTask();
     const textarea = await enterRoom();
 
     fireEvent.change(textarea, { target: { value: ANSWER } });
@@ -218,10 +245,12 @@ describe("InterviewPage：停止本轮", () => {
       await screen.findByRole("button", { name: new RegExp(t("interview.action.retryRound")) }),
     );
 
-    await waitFor(() => expect(streamMocks.consumeSSE).toHaveBeenCalledTimes(2));
-    const [url, body] = streamMocks.consumeSSE.mock.calls[1] as [string, { content: string }];
-    expect(url).toBe("/api/interview/7/answers/stream");
-    expect(body.content).toBe(ANSWER);
+    // 重答走同一条任务链路、同一段内容：不新开端点，也不会写出第二条用户消息。
+    await waitFor(() => expect(aiTaskMocks.startAiTask).toHaveBeenCalledTimes(2));
+    const [retry] = aiTaskMocks.startAiTask.mock.calls[1] as [
+      { payload: { session_id: number; content: string } },
+    ];
+    expect(retry.payload).toEqual({ session_id: 7, content: ANSWER });
   });
 });
 
@@ -252,7 +281,7 @@ describe("InterviewPage：历史里没答完的那一轮", () => {
         ],
       }),
     );
-    streamMocks.consumeSSE.mockImplementation(pendingStreamUntilAbort());
+    pendingTask();
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /固定开始/ }));
@@ -265,9 +294,11 @@ describe("InterviewPage：历史里没答完的那一轮", () => {
       screen.getByRole("button", { name: new RegExp(t("interview.action.retryRound")) }),
     );
 
-    await waitFor(() => expect(streamMocks.consumeSSE).toHaveBeenCalledTimes(1));
-    const [, body] = streamMocks.consumeSSE.mock.calls[0] as [string, { content: string }];
-    expect(body.content).toBe(ANSWER);
+    await waitFor(() => expect(aiTaskMocks.startAiTask).toHaveBeenCalledTimes(1));
+    const [retry] = aiTaskMocks.startAiTask.mock.calls[0] as [
+      { payload: { session_id: number; content: string } },
+    ];
+    expect(retry.payload).toEqual({ session_id: 7, content: ANSWER });
   });
 
   it("正常走完的一轮不显示「没答完」标记", async () => {

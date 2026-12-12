@@ -50,6 +50,7 @@ const drillSession = {
   "drillSession.contractNextFollowup": "下一问方向：{kind}",
   "drillSession.answerPlaceholder":
     "照实说你做过什么。没做到的就说没做到——这里不会替你编，编了也是面试时要还的。",
+  "drill.task.answer.label": "正在判定这一答",
   "drillSession.submit": "提交回答",
   "drillSession.stopConfirmTitle": "结束这一场并出复盘？",
   "drillSession.stopConfirmBody": "已经答过的判定都会保留。",

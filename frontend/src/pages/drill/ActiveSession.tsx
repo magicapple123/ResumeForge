@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 进行中的会话：当前这一问、契约、逐轮记录。 */
 import { Alert, App, Button, Card, Input, Listy, Popconfirm, Space, Tag, Typography } from "antd";
-import { useState } from "react";
-import { answerDrill, finishDrill } from "../../api/drill";
+import { useEffect, useState } from "react";
+import { finishDrill } from "../../api/drill";
 import AbortButton from "../../components/common/AbortButton";
 import { ListyItem } from "../../components/common/ListyItem";
 import { LISTY_ITEM_PADDING_SMALL } from "../../components/common/listyPadding";
 import { errorText, useAbortableRequest } from "../../hooks/useAbortableRequest";
 import { t } from "../../i18n";
+import { cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
+import {
+  DRILL_ANSWER_TASK_KIND,
+  clearDrillAnswerResult,
+  getDrillAnswerResult,
+  subscribeDrillAnswerResult,
+} from "../../features/interview/interviewTaskStore";
 import { useLocale } from "../../i18n/i18nContext";
 import type { DrillSession, EvidenceStatus } from "../../types";
 import { EVIDENCE_LABEL_KEYS, FOLLOWUP_LABEL_KEYS } from "./drillLabels";
@@ -35,9 +42,12 @@ export function ActiveSession({
   const { message } = App.useApp();
   const [answer, setAnswer] = useState("");
   // 判定与「提前结束出复盘」各是一条长调用，都能单独停。
-  const answerRequest = useAbortableRequest();
+  // Q-10 #15：判定（判定 + 下一题 / 复盘，一次两轮模型调用）是**服务端任务**，
+  // 切页也继续跑；"提前结束出复盘"仍是可 abort 的短请求。
   const finishRequest = useAbortableRequest();
-  const busy = answerRequest.loading || finishRequest.loading;
+  const [judging, setJudging] = useState(false);
+  const [answerTaskKey, setAnswerTaskKey] = useState<string | null>(null);
+  const busy = judging || finishRequest.loading;
   const [lastVerdict, setLastVerdict] = useState<{
     status: EvidenceStatus;
     missing: string[];
@@ -53,25 +63,51 @@ export function ActiveSession({
       message.warning(t("drillSession.answerRequired"));
       return;
     }
-    const outcome = await answerRequest.run((signal) =>
-      answerDrill(session.id, answer.trim(), signal),
-    );
-    if (outcome.status === "error") {
-      message.error(errorText(outcome.error, t("drillSession.submitFailed")));
-      return;
+    setJudging(true);
+    try {
+      // 起的是**服务端任务**：判定 → 追问 / 下一题 / 复盘整段都在服务端跑完。
+      const started = await startAiTask({
+        kind: DRILL_ANSWER_TASK_KIND,
+        payload: { session_id: session.id, answer: answer.trim() },
+        label: t("drill.task.answer.label"),
+        // 成功不必在这里处理（结果由 `interviewTaskStore` 交回）。
+        onFinished: (task) => {
+          setAnswerTaskKey(null);
+          if (task.status === "completed") return;
+          setJudging(false);
+          // 停止/取消：输入框里的答案**保留**（用户还能接着提交），上一次的判定也不动。
+          if (task.status === "failed") {
+            message.error(task.error || t("drillSession.submitFailed"));
+          }
+        },
+      });
+      setAnswerTaskKey(started.key);
+    } catch (error) {
+      setJudging(false);
+      message.error(errorText(error, t("drillSession.submitFailed")));
     }
-    // 停止/取消：输入框里的答案**保留**（用户还能接着提交），上一次的判定也不动。
-    if (outcome.status === "aborted") return;
-    setAnswer("");
-    setLastVerdict({
-      status: outcome.data.status,
-      missing: outcome.data.missing,
-      contradictions: outcome.data.contradictions,
-      feedback: outcome.data.feedback,
-    });
-    onUpdate(outcome.data.session);
-    if (outcome.data.finished) message.success(t("drillSession.finishedScan"));
   };
+
+  // 判定任务的结果回到这里（成功路径）：与上一版直接调接口时的收尾逐字一致。
+  useEffect(
+    () =>
+      subscribeDrillAnswerResult(() => {
+        const result = getDrillAnswerResult();
+        if (!result || result.session.id !== session.id) return;
+        clearDrillAnswerResult(result.taskId);
+        setJudging(false);
+        setAnswer("");
+        setLastVerdict({
+          status: result.status,
+          missing: result.missing,
+          contradictions: result.contradictions,
+          feedback: result.feedback,
+        });
+        onUpdate(result.session);
+        if (result.finished) message.success(t("drillSession.finishedScan"));
+      }),
+    [message, onUpdate, session.id],
+  );
 
   const stop = async () => {
     const outcome = await finishRequest.run((signal) => finishDrill(session.id, signal));
@@ -201,7 +237,15 @@ export function ActiveSession({
               <Button type="primary" loading={busy} onClick={() => void submit()}>
                 {t("drillSession.submit")}
               </Button>
-              {answerRequest.loading && <AbortButton onClick={() => answerRequest.cancel()} />}
+              {judging && (
+                <AbortButton
+                  onClick={() => {
+                    if (answerTaskKey) {
+                      void cancelAiTaskEntry(answerTaskKey).catch(() => undefined);
+                    }
+                  }}
+                />
+              )}
               <Popconfirm
                 title={t("drillSession.stopConfirmTitle")}
                 description={t("drillSession.stopConfirmBody")}

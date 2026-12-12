@@ -51,6 +51,7 @@ const drillSession = {
   "drillSession.contractNextFollowup": "Next follow-up direction: {kind}",
   "drillSession.answerPlaceholder":
     "Describe what you actually did. If you did not do it, say so - nothing here invents on your behalf, and anything invented has to be paid back at the interview.",
+  "drill.task.answer.label": "Evaluating this answer",
   "drillSession.submit": "Submit answer",
   "drillSession.stopConfirmTitle": "End this session and get the review?",
   "drillSession.stopConfirmBody": "Verdicts already answered are kept.",

@@ -169,6 +169,8 @@ const interviewVoice = {
   "interviewCamera.report.insufficient": "画面不足，无法评估",
   "interviewCamera.report.frames": "分析了 {analyzed} 帧，其中 {visible} 帧能看清面部",
   "interviewCamera.report.error": "镜头分析暂不可用：{reason}",
+  "interviewCamera.report.capabilityNowSupported":
+    "当前模型现已声明支持图像分析：重新上传镜头帧即可补上镜头评分（上面那条是当时的记录）。",
   "interviewCamera.report.playback": "本场录像",
   "interviewCamera.report.delete": "删除录像",
   "interviewCamera.report.deleteConfirm":

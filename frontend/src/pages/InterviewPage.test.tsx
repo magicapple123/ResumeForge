@@ -43,6 +43,14 @@ vi.mock("../api/interview", async (importOriginal) => ({
   ...apiMocks,
 }));
 vi.mock("../api/stream", () => streamMocks);
+
+// Q-10 #12：一轮问答现在是**服务端任务**。替身只做两件事：记录发起的任务，以及在需要时
+// 把"结果 / 终态"推回调用方（等价于轮询层拿到 succeeded / canceled）。
+const aiTaskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  cancelAiTaskEntry: vi.fn(),
+}));
+vi.mock("../utils/aiTaskEntry", () => aiTaskMocks);
 vi.mock("../features/questionbank/QuestionBankPanel", () => ({
   default: () => <div>题库面板</div>,
 }));
@@ -242,9 +250,9 @@ describe("InterviewPage：创建失败与提交回答的错误链路", () => {
     expect(screen.getByText("自动开始（桩）")).toBeInTheDocument();
   });
 
-  it("提交回答：流式请求带 /api 前缀；后端 404 detail 原样展示，回答放回输入框", async () => {
+  it("提交回答：发起的是服务端任务；后端 detail 原样展示，回答放回输入框", async () => {
     apiMocks.createInterview.mockResolvedValue(makeDetail());
-    streamMocks.consumeSSE.mockRejectedValue(new ApiError("面试不存在或已被删除", 404));
+    aiTaskMocks.startAiTask.mockRejectedValue(new ApiError("面试不存在或已被删除", 404));
     renderPage();
 
     fireEvent.click(await screen.findByText("固定开始（桩）"));
@@ -254,10 +262,15 @@ describe("InterviewPage：创建失败与提交回答的错误链路", () => {
     fireEvent.change(textarea, { target: { value: "不知道" } });
     fireEvent.click(screen.getByText("提交回答"));
 
-    await waitFor(() => expect(streamMocks.consumeSSE).toHaveBeenCalledTimes(1));
-    const [url] = streamMocks.consumeSSE.mock.calls[0] as [string];
-    // 曾经漏 /api 前缀 → POST 打到前端源 → 「请求失败（HTTP 404）」。
-    expect(url).toBe("/api/interview/7/answers/stream");
+    // 一轮问答提交的是**任务**（kind 与 payload 与后端 handler 一致），不是一条长连接。
+    await waitFor(() =>
+      expect(aiTaskMocks.startAiTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: "interview_turn",
+          payload: { session_id: 7, content: "不知道" },
+        }),
+      ),
+    );
     // 用户看到的是后端 detail，不是干巴巴的状态码。
     expect(await screen.findByText("面试不存在或已被删除")).toBeInTheDocument();
     // 回答已放回输入框，用户可以直接重试（页面 catch 的既有约定）。
@@ -268,8 +281,11 @@ describe("InterviewPage：创建失败与提交回答的错误链路", () => {
 describe("InterviewPage：先出现用户内容，再出现「正在思考」", () => {
   it("请求未回包时，用户刚发的那句话在思考气泡**之前**", async () => {
     apiMocks.createInterview.mockResolvedValue(makeDetail());
-    // 永不 resolve：模拟"模型还在生成下一题"的那段时间。
-    streamMocks.consumeSSE.mockReturnValue(new Promise(() => {}));
+    // 永不结束的任务：模拟"模型还在生成下一题"的那段时间。
+    aiTaskMocks.startAiTask.mockImplementation(async (input: { kind: string }) => ({
+      id: 702,
+      key: `${input.kind}#702`,
+    }));
     renderPage();
 
     // 用 role 定位桩按钮：新用例不新增中文 `*ByText` 断言行（i18n 棘轮只盯这一种）。

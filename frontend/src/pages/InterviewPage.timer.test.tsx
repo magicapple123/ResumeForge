@@ -34,6 +34,14 @@ vi.mock("../api/interview", async (importOriginal) => ({
   ...apiMocks,
 }));
 vi.mock("../api/stream", () => streamMocks);
+
+// Q-10 #12：一轮问答现在是**服务端任务**。替身只做两件事：记录发起的任务，以及在需要时
+// 把"结果 / 终态"推回调用方（等价于轮询层拿到 succeeded / canceled）。
+const aiTaskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  cancelAiTaskEntry: vi.fn(),
+}));
+vi.mock("../utils/aiTaskEntry", () => aiTaskMocks);
 vi.mock("../features/questionbank/QuestionBankPanel", () => ({ default: () => <div>bank</div> }));
 vi.mock("../features/interview/InterviewExperiencePanel", () => ({
   default: () => <div>exp</div>,
@@ -282,7 +290,11 @@ describe("InterviewPage 计时器与「准备好了」闸门", () => {
     // 固定 6 轮、已答 5 轮 → 这一次就是最后一答。流式请求故意不返回，好让界面停在
     // "等待"状态上被断言。需求 4 起轮数用尽**只收盘**，报告要在决策卡上点才生成，
     // 所以这里绝不能再按轮数预测出「本场面试结束，正在生成报告」——那句话此刻不成立。
-    streamMocks.consumeSSE.mockImplementation(() => new Promise(() => undefined as never));
+    // 任务替身：只登记、永不结束（等价于模型仍在生成）。
+    aiTaskMocks.startAiTask.mockImplementation(async (input: { kind: string }) => ({
+      id: 701,
+      key: `${input.kind}#701`,
+    }));
     apiMocks.createInterview.mockResolvedValue(makeDetail({ answered_rounds: 5 }));
 
     renderPage();

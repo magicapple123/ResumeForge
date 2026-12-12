@@ -18,9 +18,9 @@
  *   `resume_id: null` + `resume_title`（`InterviewReviewRecord` 本来就有这个字段）。
  */
 import { App, Space } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import EmptyState from "../../components/common/EmptyState";
-import { analyzeInterviewQuestion, listReviews, saveReview } from "../../api/interview";
+import { listReviews, saveReview } from "../../api/interview";
 import ReviewAnalysisCard from "./ReviewAnalysisCard";
 import ReviewHistoryCard from "./ReviewHistoryCard";
 import ReviewRecordHeader from "./ReviewRecordHeader";
@@ -34,7 +34,14 @@ import {
   OPTIMIZE_ITEM_LIMIT,
   splitOptimizeLines,
 } from "./normalizeReview";
-import { errorText, useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { errorText } from "../../hooks/useAbortableRequest";
+import { cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
+import {
+  INTERVIEW_ANALYSIS_TASK_KIND,
+  clearInterviewAnalysisResult,
+  getInterviewAnalysisResult,
+  subscribeInterviewAnalysisResult,
+} from "./interviewTaskStore";
 import { useApi } from "../../hooks/useApi";
 import { useJobSearchSelect } from "../../hooks/remoteSearchOptions";
 import {
@@ -90,8 +97,10 @@ export default function InterviewReviewPanel({
   const [resumeChoice, setResumeChoice] = useState<ResumeChoice | null>(null);
   const [resumeMaterial, setResumeMaterial] = useState<InterviewMaterialExtract | null>(null);
   // 分析思路与反向优化都是一次「点一下等十几秒」的生成：各自可停，互不影响。
-  const analyzeRequest = useAbortableRequest();
-  const analyzing = analyzeRequest.loading;
+  // Q-10 #27：分析是**服务端任务**（切页也继续跑，结果经 sink 回填），所以本地只留
+  // 忙碌态与任务键，没有请求对象。
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisTaskKey, setAnalysisTaskKey] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<InterviewAnalysis | null>(null);
   const [optimizeResult, setOptimizeResult] = useState<InterviewOptimizeResult | null>(null);
   // F01：记录态独立作用域。打开/关闭历史**不得**修改工作区的 analysis / optimizeResult /
@@ -260,28 +269,34 @@ export default function InterviewReviewPanel({
       message.error(t("interviewReview.error.needQuestion"));
       return;
     }
-    const outcome = await analyzeRequest.run((signal) =>
-      analyzeInterviewQuestion(
-        {
+    setAnalyzing(true);
+    try {
+      // 起的是**服务端任务**：离开这页也继续跑，结果由 `interviewTaskStore` 回填分析区。
+      const started = await startAiTask({
+        kind: INTERVIEW_ANALYSIS_TASK_KIND,
+        payload: {
           question: (record?.questions?.[0] ?? question).trim(),
-          job_id: jobId ?? null,
-          resume_id: internalResumeId,
+          ...(jobId !== null && jobId !== undefined ? { job_id: jobId } : {}),
+          ...(internalResumeId !== null ? { resume_id: internalResumeId } : {}),
           ...materialPayload,
         },
-        signal,
-      ),
-    );
-    if (outcome.status === "ok") {
-      setAnalysis(outcome.data);
-      setOptimizeResult(null);
-      // 分析出思路后自动保存为历史（无需用户手点保存）。
-      await persistReview(outcome.data, []);
-      return;
+        label: t("interview.task.analysis.label"),
+        // 成功不必在这里处理（结果由 sink 交回）；这里只收"没有结果"的收尾。
+        onFinished: (task) => {
+          setAnalysisTaskKey(null);
+          if (task.status === "completed") return;
+          setAnalyzing(false);
+          // 用户自己按了停止——不弹错误、不动上一次的分析结果。
+          if (task.status === "failed") {
+            message.error(task.error || t("interviewReview.error.analyzeFailed"));
+          }
+        },
+      });
+      setAnalysisTaskKey(started.key);
+    } catch (error) {
+      setAnalyzing(false);
+      message.error(errorText(error, t("interviewReview.error.analyzeFailed")));
     }
-    if (outcome.status === "error") {
-      message.error(errorText(outcome.error, t("interviewReview.error.analyzeFailed")));
-    }
-    // aborted：用户自己按了停止——不弹错误、不动上一次的分析结果。
   };
 
   const persistReview = async (
@@ -313,6 +328,28 @@ export default function InterviewReviewPanel({
       setSaving(false);
     }
   };
+
+  // persistReview 每次渲染都是新函数，而订阅只该登记一次：经 ref 取最新实现。
+  // 同步写在 effect 里（渲染期读写 ref 会被 react-hooks/refs 判错）。
+  const persistReviewRef = useRef(persistReview);
+  useEffect(() => {
+    persistReviewRef.current = persistReview;
+  });
+
+  // 分析任务的结果回到这里：写进分析区并自动保存为历史（与上一版同一套收尾）。
+  useEffect(
+    () =>
+      subscribeInterviewAnalysisResult(() => {
+        const result = getInterviewAnalysisResult();
+        if (!result) return;
+        clearInterviewAnalysisResult(result.taskId);
+        setAnalyzing(false);
+        setAnalysis(result.analysis);
+        setOptimizeResult(null);
+        void persistReviewRef.current(result.analysis, []);
+      }),
+    [],
+  );
 
   const saveReviewRecord = async () => {
     if (!analysis || saving) return;
@@ -368,7 +405,9 @@ export default function InterviewReviewPanel({
           resumeField={resumeField}
           analyzing={analyzing}
           onAnalyze={() => void analyze()}
-          onAbort={() => analyzeRequest.cancel()}
+          onAbort={() => {
+            if (analysisTaskKey) void cancelAiTaskEntry(analysisTaskKey).catch(() => undefined);
+          }}
         />
       )}
 

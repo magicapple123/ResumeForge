@@ -8,11 +8,13 @@
  * 3. **不出现任何分数**——这个功能的全部意义就是用证据状态代替伪精确的总分。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DrillSession, DrillSessionBrief } from "../types";
 import DrillPage from "./DrillPage";
+import { applyDrillAnswerResult } from "../features/interview/interviewTaskStore";
+import { ABORT_BUTTON_TESTID } from "../components/common/AbortButton";
 
 const apiMocks = vi.hoisted(() => ({
   listDrillSessions: vi.fn(),
@@ -28,6 +30,14 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../api/drill", () => apiMocks);
+
+// Q-10 #15：一轮深挖是**服务端任务**（判定 + 下一题/复盘整段在服务端跑完）。
+// 替身负责记录发起的任务，并把结果派发回 store（等价于轮询层拿到 succeeded）。
+const aiTaskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  cancelAiTaskEntry: vi.fn(),
+}));
+vi.mock("../utils/aiTaskEntry", () => aiTaskMocks);
 vi.mock("../api/claims", () => ({ listClaims: apiMocks.listClaims }));
 vi.mock("../api/jobs", () => ({ listJobs: apiMocks.listJobs }));
 
@@ -48,6 +58,20 @@ const CONTRACT = {
   next_followup_kind: "",
   created_at: "2026-09-18T00:00:00",
 };
+
+/** 任务替身：提交后把这一轮的结果派发回来。 */
+function answerReturns(result: Record<string, unknown>) {
+  aiTaskMocks.startAiTask.mockImplementation(
+    async (input: { kind: string; onFinished?: (task: { status: string }) => void }) => {
+      const id = 810;
+      queueMicrotask(() => {
+        applyDrillAnswerResult(id, result);
+        input.onFinished?.({ status: "completed" });
+      });
+      return { id, key: `${input.kind}#${id}` };
+    },
+  );
+}
 
 function makeSession(overrides: Partial<DrillSession> = {}): DrillSession {
   return {
@@ -102,6 +126,8 @@ function renderPage() {
 
 beforeEach(() => {
   for (const mock of Object.values(apiMocks)) mock.mockReset();
+  aiTaskMocks.startAiTask.mockReset();
+  aiTaskMocks.cancelAiTaskEntry.mockReset().mockResolvedValue(undefined);
   apiMocks.listDrillSessions.mockResolvedValue([]);
   apiMocks.listRehearsal.mockResolvedValue([]);
   apiMocks.listClaims.mockResolvedValue({
@@ -145,7 +171,7 @@ describe("DrillPage", () => {
   it("submits an answer and shows the next question", async () => {
     apiMocks.getDrillSession.mockResolvedValue(makeSession());
     apiMocks.listDrillSessions.mockResolvedValue([BRIEF]);
-    apiMocks.answerDrill.mockResolvedValue({
+    answerReturns({
       status: "partial",
       evidence_found: ["说明了分工"],
       missing: ["没有说明本人负责的范围"],
@@ -179,20 +205,44 @@ describe("DrillPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /提交回答/ }));
 
     expect(await screen.findByText("这块具体是谁写的？")).toBeInTheDocument();
-    expect(apiMocks.answerDrill).toHaveBeenCalledWith(
-      1,
-      "因为关键词召回不够。",
-      // T04-d：判定可被「停止」掐断，第三个参数是 AbortSignal。
-      expect.anything(),
+    // 发起的是服务端任务：kind 与 payload 与后端 handler 的契约一致。
+    expect(aiTaskMocks.startAiTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "drill_answer",
+        payload: { session_id: 1, answer: "因为关键词召回不够。" },
+      }),
     );
     // 上一轮的记录要能回看。
     expect(screen.getByText(/逐轮记录/)).toBeInTheDocument();
   });
 
+  it("stopping the judgement cancels the server task", async () => {
+    apiMocks.getDrillSession.mockResolvedValue(makeSession());
+    apiMocks.listDrillSessions.mockResolvedValue([BRIEF]);
+    // 任务只登记、不结束（等价于模型还在判定）。
+    aiTaskMocks.startAiTask.mockImplementation(async (input: { kind: string }) => ({
+      id: 811,
+      key: `${input.kind}#811`,
+    }));
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /继续/ }));
+    // 用占位符定位作答区（不新增中文 ByText 断言行：i18n 棘轮只盯这一种）。
+    const textarea = await screen.findByPlaceholderText(/照实说你做过什么/);
+    fireEvent.change(textarea, { target: { value: "答了一版。" } });
+    fireEvent.click(screen.getByRole("button", { name: /提交回答/ }));
+
+    fireEvent.click(await screen.findByTestId(ABORT_BUTTON_TESTID));
+    // 取消打到 `POST /ai-tasks/{id}/cancel`：服务端真的停，不是只把界面改回可点。
+    await waitFor(() =>
+      expect(aiTaskMocks.cancelAiTaskEntry).toHaveBeenCalledWith("drill_answer#811"),
+    );
+  });
+
   it("keeps the verdict quiet in deferred mode", async () => {
     apiMocks.getDrillSession.mockResolvedValue(makeSession());
     apiMocks.listDrillSessions.mockResolvedValue([BRIEF]);
-    apiMocks.answerDrill.mockResolvedValue({
+    answerReturns({
       status: "partial",
       evidence_found: [],
       missing: ["没有说明本人负责的范围"],
@@ -223,7 +273,7 @@ describe("DrillPage", () => {
   it("shows the feedback in training mode", async () => {
     apiMocks.getDrillSession.mockResolvedValue(makeSession({ feedback_policy: "immediate" }));
     apiMocks.listDrillSessions.mockResolvedValue([BRIEF]);
-    apiMocks.answerDrill.mockResolvedValue({
+    answerReturns({
       status: "partial",
       evidence_found: [],
       missing: ["没有说明本人负责的范围"],

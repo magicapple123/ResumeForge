@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 复盘面板：分析后自动保存、历史记录富还原（反向优化简历可点并写回）、旧版纯文本兼容。 */
 import { App as AntApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import InterviewReviewPanel from "./InterviewReviewPanel";
+import { applyInterviewAnalysisResult } from "./interviewTaskStore";
 
 const apiMocks = vi.hoisted(() => ({
   analyzeInterviewQuestion: vi.fn(),
@@ -16,6 +17,14 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../api/interview", () => apiMocks);
+
+// Q-10 #27：分析是服务端任务，结果由 sink 派发回来。
+const aiTaskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  cancelAiTaskEntry: vi.fn(),
+}));
+
+vi.mock("../../utils/aiTaskEntry", () => aiTaskMocks);
 
 // 岗位 / 简历下拉已改为组件内部远程搜索（P0-1）：候选来自这两个 API 的 mock。
 const jobsMocks = vi.hoisted(() => ({
@@ -77,7 +86,13 @@ function renderPanel(props: Partial<React.ComponentProps<typeof InterviewReviewP
 }
 
 beforeEach(() => {
-  apiMocks.analyzeInterviewQuestion.mockReset().mockResolvedValue(ANALYSIS);
+  aiTaskMocks.startAiTask
+    .mockReset()
+    .mockImplementation(async (input: { kind: string }) => ({
+      id: 51,
+      key: `${input.kind}#51`,
+    }));
+  aiTaskMocks.cancelAiTaskEntry.mockReset().mockResolvedValue(undefined);
   apiMocks.optimizeResumeFromInterview.mockReset().mockResolvedValue(OPTIMIZE);
   apiMocks.listReviews.mockReset().mockResolvedValue([]);
   apiMocks.saveReview.mockReset().mockResolvedValue(undefined);
@@ -110,6 +125,8 @@ describe("InterviewReviewPanel 自动保存与历史富还原", () => {
     fireEvent.click(
       screen.getByRole("button", { name: new RegExp(t("interviewReview.action.analyze")) }),
     );
+    await waitFor(() => expect(aiTaskMocks.startAiTask).toHaveBeenCalledTimes(1));
+    act(() => applyInterviewAnalysisResult(52, { analysis: ANALYSIS }));
 
     await waitFor(() => expect(apiMocks.saveReview).toHaveBeenCalled());
     expect(apiMocks.saveReview).toHaveBeenCalledWith(
@@ -414,6 +431,8 @@ describe("InterviewReviewPanel 记录态隔离与写回（F01–F03）", () => {
     fireEvent.click(
       screen.getByRole("button", { name: new RegExp(t("interviewReview.action.analyze")) }),
     );
+    await waitFor(() => expect(aiTaskMocks.startAiTask).toHaveBeenCalledTimes(1));
+    act(() => applyInterviewAnalysisResult(53, { analysis: ANALYSIS }));
 
     await waitFor(() => expect(apiMocks.saveReview).toHaveBeenCalledTimes(1));
     // 自动保存已入库 → 按钮收起；页面上没有第二颗可点的保存入口。
@@ -435,6 +454,9 @@ describe("InterviewReviewPanel 记录态隔离与写回（F01–F03）", () => {
     fireEvent.click(
       screen.getByRole("button", { name: new RegExp(t("interviewReview.action.analyze")) }),
     );
+    await waitFor(() => expect(aiTaskMocks.startAiTask).toHaveBeenCalledTimes(1));
+    act(() => applyInterviewAnalysisResult(54, { analysis: ANALYSIS }));
+
     await waitFor(() => expect(apiMocks.saveReview).toHaveBeenCalledTimes(1));
 
     // 工作态的简历下拉（记录态才有「关联简历」卡，这里的占位符是同一份文案）。

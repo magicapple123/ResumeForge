@@ -17,6 +17,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import type { InterviewBrief, InterviewDetail } from "../types";
 import InterviewPage from "./InterviewPage";
+import { applyInterviewTurnResult } from "../features/interview/interviewTaskStore";
+
 
 const apiMocks = vi.hoisted(() => ({
   listInterviews: vi.fn(),
@@ -35,6 +37,14 @@ vi.mock("../api/interview", async (importOriginal) => ({
   ...apiMocks,
 }));
 vi.mock("../api/stream", () => streamMocks);
+
+// Q-10 #12：一轮问答现在是**服务端任务**。替身只做两件事：记录发起的任务，以及在需要时
+// 把"结果 / 终态"推回调用方（等价于轮询层拿到 succeeded / canceled）。
+const aiTaskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  cancelAiTaskEntry: vi.fn(),
+}));
+vi.mock("../utils/aiTaskEntry", () => aiTaskMocks);
 vi.mock("../features/questionbank/QuestionBankPanel", () => ({
   default: () => <div>题库面板</div>,
 }));
@@ -131,11 +141,16 @@ function makeBrief(): InterviewBrief {
   } as InterviewBrief;
 }
 
-/** 流式替身：直接把 ``done`` 事件喂给消费方，等价于服务端回包。 */
-function streamReturns(result: Record<string, unknown>) {
-  streamMocks.consumeSSE.mockImplementation(
-    async (_url: string, _body: unknown, onEvent: (event: unknown) => void) => {
-      onEvent({ type: "done", result });
+/** 任务替身：提交后把这一轮的结果派发回来（等价于服务端跑完 + 轮询拿到 succeeded）。 */
+function taskReturns(result: Record<string, unknown>) {
+  aiTaskMocks.startAiTask.mockImplementation(
+    async (input: { kind: string; onFinished?: (task: { status: string }) => void }) => {
+      const id = 700;
+      queueMicrotask(() => {
+        applyInterviewTurnResult(id, result);
+        input.onFinished?.({ status: "completed" });
+      });
+      return { id, key: `${input.kind}#${id}` };
     },
   );
 }
@@ -182,7 +197,7 @@ afterEach(() => {
 describe("需求 4：收尾与出报告分开", () => {
   it("自动收尾只收盘：显示决策卡、不出报告、不出现「正在生成报告」", async () => {
     apiMocks.createInterview.mockResolvedValue(makeDetail());
-    streamReturns({
+    taskReturns({
       session: makeDetail({ status: "finished", answered_rounds: 3 }),
       feedback: "",
       finished: true,
@@ -205,7 +220,7 @@ describe("需求 4：收尾与出报告分开", () => {
 
   it("点「结束并生成报告」：调 /finish，报告回来后切到报告卡 + 追问区", async () => {
     apiMocks.createInterview.mockResolvedValue(makeDetail());
-    streamReturns({
+    taskReturns({
       session: makeDetail({ status: "finished", answered_rounds: 3 }),
       feedback: "",
       finished: true,

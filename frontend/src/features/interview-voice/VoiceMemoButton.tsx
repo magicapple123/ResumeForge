@@ -16,12 +16,13 @@
  */
 import { AudioOutlined, StopOutlined } from "@ant-design/icons";
 import { App, Button, Input, Modal, Tooltip, Typography } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parseProfileText } from "../../api/profile";
 import { useLocale } from "../../i18n/i18nContext";
 import { t } from "../../i18n";
 import type { DocumentFieldCatalog, ResumeDocument } from "../../types/resumeDocument";
 import { buildFallbackCatalog } from "../resume/document/fieldCatalog";
+import { consumePendingTranscribeText } from "../interview/interviewTaskStore";
 import { getTranscribeStatus, type TranscribeStatus } from "./asrApi";
 import { formatVoiceSeconds } from "./voiceFormat";
 import { useVoiceMemoCapture } from "./voiceMemoCapture";
@@ -111,6 +112,17 @@ export function VoiceMemoButton({
       setParsing(false);
     }
   };
+
+  // Q-10 #28：转写是服务端任务。录音时长按"结束"后切页 / 打字太久切走，回来时任务可能
+  // 已经跑完——结果留在 store 里，这里挂载时接上，走同一条「解析 → 校对弹窗」链路。
+  const extractRef = useRef(extract);
+  useEffect(() => {
+    extractRef.current = extract;
+  });
+  useEffect(() => {
+    const pending = consumePendingTranscribeText();
+    if (pending) void extractRef.current(pending);
+  }, []);
 
   const voice = useVoiceMemoCapture({ maxSeconds, onTranscribed: (text) => void extract(text) });
   const recording = voice.status === "recording";

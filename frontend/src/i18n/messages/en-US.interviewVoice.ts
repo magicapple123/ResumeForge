@@ -166,6 +166,8 @@ const interviewVoice = {
   "interviewCamera.report.insufficient": "Not enough usable footage to assess",
   "interviewCamera.report.frames": "{analyzed} frames analyzed, {visible} with a clear face",
   "interviewCamera.report.error": "Camera analysis unavailable: {reason}",
+  "interviewCamera.report.capabilityNowSupported":
+    "This model now declares image support: re-upload the frames to get a camera score (the note above is what was recorded at the time).",
   "interviewCamera.report.playback": "Session recording",
   "interviewCamera.report.delete": "Delete recording",
   "interviewCamera.report.deleteConfirm":
