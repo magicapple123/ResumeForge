@@ -43,6 +43,24 @@ $ErrorActionPreference = "Stop"
 # `Cannot resolve entry module index.html`.
 $frontend = Join-Path (Split-Path -Parent $PSScriptRoot) "frontend"
 
+# Q-01 source guard: the demo bundle must never be written into frontend\dist.
+# Once dist holds a demo bundle, start.cmd's auto mode serves this read-only
+# replay site as if it were production, and the old version guard cannot tell
+# the two flavors apart (same version number). Intercept before building: exit
+# non-zero with a plain-language message. Relative paths resolve against the
+# repo root (not the process CWD, which can lag behind PowerShell's location).
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$outFull = if ([IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $repoRoot $OutDir }
+$resolvedOutDir = [IO.Path]::GetFullPath($outFull)
+$resolvedDist = [IO.Path]::GetFullPath((Join-Path $frontend "dist"))
+if ([string]::Equals($resolvedOutDir, $resolvedDist, [StringComparison]::OrdinalIgnoreCase)) {
+    throw @(
+        "Refusing to build the demo bundle into frontend\dist ($resolvedOutDir).",
+        "The local start.cmd serves this directory as the production static site; a demo bundle here would leave the app read-only with no visible demo marker.",
+        "Point -OutDir at a temporary directory instead (the default is under $env:TEMP\rf-demo-dist) and rebuild."
+    ) -join "`n"
+}
+
 if (-not (Test-Path $Snapshot)) {
     throw "Missing API snapshot $Snapshot. Run runtime/demo/tools/record_api.js first."
 }

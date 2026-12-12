@@ -814,6 +814,23 @@ while ($true) {
         -Condition ((Compare-FrontendBuildVersion -SourceVersion "2.4.1" -DistState $invalidState) -match "有效") `
         -Message "标记损坏时必须给出'不是有效的版本标记'的原因。"
 
+    # Q-01 flavor 守卫：版本相同但口味是演示版，必须判为过期并重建；老产物缺 flavor 按生产版兼容。
+    Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value '{ "version": "2.4.1", "flavor": "demo" }'
+    $demoState = Get-DistVersionState -FrontendDirectory $versionFrontend
+    Assert-LauncherTest `
+        -Condition ($demoState.IsUsable -and $demoState.Version -eq "2.4.1" -and $demoState.Flavor -eq "demo") `
+        -Message "version.json 必须读出 flavor=demo（演示产物标记）。"
+    $demoStaleReason = Compare-FrontendBuildVersion -SourceVersion "2.4.1" -DistState $demoState
+    Assert-LauncherTest `
+        -Condition ($null -ne $demoStaleReason -and $demoStaleReason -match "演示版" -and $demoStaleReason -match "demo") `
+        -Message "版本相同但 flavor=demo 时必须判为过期（演示产物不能当生产版继续启动）。"
+
+    Set-Content -LiteralPath $versionMarkerPath -Encoding utf8 -Value '{ "version": "2.4.1" }'
+    $legacyState = Get-DistVersionState -FrontendDirectory $versionFrontend
+    Assert-LauncherTest `
+        -Condition ($legacyState.Flavor -eq "production" -and $null -eq (Compare-FrontendBuildVersion -SourceVersion "2.4.1" -DistState $legacyState)) `
+        -Message "老产物缺 flavor 字段时必须按生产版处理（兼容），判为新鲜。"
+
     # 匹配：不重建。runner 被调用就说明守卫失效（每次启动都白跑一遍构建）。
     $script:buildCalls = 0
     $countingRunner = { param($Directory) $script:buildCalls++ }
@@ -904,6 +921,21 @@ while ($true) {
     Assert-LauncherTest `
         -Condition ($launcherStaticIndex -ge 0 -and $launcherStaticIndex -lt $launcherStartIndex) `
         -Message "Start-ResumeForge.ps1 必须在 Start-ResumeForge 之前调用 Sync-StaticFrontendBuild。"
+
+    # Q-01 断源：Build-Demo.ps1 的 -OutDir 解析到 frontend\dist 时必须非零退出并给人话提示，
+    # 守卫在快照/构建检查之前抛出，不能走到 vite build。
+    $buildDemoScript = Join-Path $ProjectRoot "scripts\Build-Demo.ps1"
+    $demoDistTarget = Join-Path $ProjectRoot "frontend\dist"
+    $demoGuardError = $null
+    try {
+        & $buildDemoScript -OutDir $demoDistTarget
+    }
+    catch {
+        $demoGuardError = $_.Exception.Message
+    }
+    Assert-LauncherTest `
+        -Condition ($null -ne $demoGuardError -and $demoGuardError -match "frontend\\dist") `
+        -Message "Build-Demo.ps1 把 -OutDir 解析到 frontend\dist 时必须非零退出并明确提示拒绝原因。"
 
     # 停止链面对"没有 node 进程"必须安静成功：升级用户（旧版有 vite、新版没有）
     # 两个方向都不能让 stop.cmd 变红。记录缺失时它应当直接返回。

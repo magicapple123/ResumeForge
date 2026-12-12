@@ -44,10 +44,11 @@ function Get-DistVersionState {
     param([Parameter(Mandatory = $true)][string]$FrontendDirectory)
 
     # 返回三态而不是单个版本号：缺失、损坏、可用要能分别给出人话，测试也要能
-    # 逐条断言。只有"可用且等于源码版本"才算新鲜。
+    # 逐条断言。只有"可用且等于源码版本、且口味为生产版"才算新鲜。
     $markerPath = Join-Path $FrontendDirectory "dist\version.json"
     $state = [pscustomobject]@{
         Version  = $null
+        Flavor   = "production"
         IsUsable = $false
         Reason   = "missing"
     }
@@ -69,6 +70,14 @@ function Get-DistVersionState {
     if ($null -eq $versionProperty -or [string]::IsNullOrWhiteSpace([string]$versionProperty.Value)) {
         $state.Reason = "invalid"
         return $state
+    }
+    $flavorProperty = $marker.PSObject.Properties['flavor']
+    # 老产物没有 flavor 字段：按生产版处理（兼容）；显式写了非 production 才判为演示产物。
+    $state.Flavor = if ($null -ne $flavorProperty -and -not [string]::IsNullOrWhiteSpace([string]$flavorProperty.Value)) {
+        ([string]$flavorProperty.Value).Trim()
+    }
+    else {
+        "production"
     }
     $state.Version = ([string]$versionProperty.Value).Trim()
     $state.IsUsable = $true
@@ -93,6 +102,9 @@ function Compare-FrontendBuildVersion {
     }
     if ([string]::IsNullOrWhiteSpace($SourceVersion)) {
         return "读不到源码版本，无法判断静态产物是否过期"
+    }
+    if ($DistState.Flavor -ne "production") {
+        return "静态产物是在线体验演示版（flavor=$($DistState.Flavor)），需要重建为生产版"
     }
     if ([string]$DistState.Version -ne $SourceVersion) {
         return "静态产物是 $($DistState.Version)，源码是 $SourceVersion"
@@ -199,9 +211,9 @@ function Sync-StaticFrontendBuild {
     }
 
     $rebuiltState = Get-DistVersionState -FrontendDirectory $FrontendDirectory
-    if (-not $rebuiltState.IsUsable -or [string]$rebuiltState.Version -ne $frontendVersion) {
-        $actual = if ($rebuiltState.IsUsable) { [string]$rebuiltState.Version } else { "不可用（$($rebuiltState.Reason)）" }
-        throw ("构建命令结束了，但 dist\version.json 是 $actual，期望 $frontendVersion。`n" +
+    if (-not $rebuiltState.IsUsable -or [string]$rebuiltState.Version -ne $frontendVersion -or $rebuiltState.Flavor -ne "production") {
+        $actual = if ($rebuiltState.IsUsable) { "v$($rebuiltState.Version) / flavor=$($rebuiltState.Flavor)" } else { "不可用（$($rebuiltState.Reason)）" }
+        throw ("构建命令结束了，但 dist\version.json 是 $actual，期望 $frontendVersion / flavor=production。`n" +
             "这说明构建没有真正写出新的版本标记（可能被中断，或 frontend\vite.config.ts 的 version.json 插件失效）。`n" +
             "怎么办：在 frontend 目录执行 pnpm run build 看完整输出；仍不对就把输出发到 GitHub Issues。")
     }
