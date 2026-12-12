@@ -8,24 +8,18 @@
  * 旧版历史记录若为纯文本（groups 是字符串），仅做兼容展示并提示"仅可查看"，不崩。
  */
 import {
+  CopyOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
-  SaveOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
 import { Alert, App, Breadcrumb, Button, Card, Flex, Space, Tag, Typography } from "antd";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import EmptyState from "../../components/common/EmptyState";
-import { useState } from "react";
-import {
-  deleteQuestionBank,
-  generateQuestionBank,
-  listQuestionBanks,
-  saveQuestionBank,
-} from "../../api/interview";
+import { deleteQuestionBank, listQuestionBanks } from "../../api/interview";
 import { useQuestionBankAnswers } from "../interview/useQuestionBankAnswers";
 import AbortButton from "../../components/common/AbortButton";
-import { errorText, useAbortableRequest } from "../../hooks/useAbortableRequest";
+import { useQuestionBankGeneration } from "./useQuestionBankGeneration";
 import { useApi } from "../../hooks/useApi";
 import { useBatchSelection } from "../../hooks/useBatchSelection";
 import type { QuestionBankOut, QuestionBankRecord } from "../../types";
@@ -35,6 +29,7 @@ import { formatServerTime } from "../../utils/serverTime";
 import QuestionGroupCards from "./QuestionGroupCards";
 import BankHistoryCard from "./BankHistoryCard";
 import QuestionBankMaterialBar from "./QuestionBankMaterialBar";
+import QuestionBankGenerateForm from "./QuestionBankGenerateForm";
 import { useQuestionBankHistoryView } from "./useQuestionBankHistoryView";
 import {
   useQuestionBankMaterials,
@@ -66,16 +61,27 @@ export default function QuestionBankPanel({
     onOpenRecord,
     onCloseRecord,
   );
-  const [generatedContext, setGeneratedContext] = useState<QuestionBankInterviewContext>({});
-  // 生成题库是一次「点一下等十几秒」的请求：用统一的中止能力，面板上就有「停止」。
-  const generateRequest = useAbortableRequest();
-  const loading = generateRequest.loading;
-  const [data, setData] = useState<QuestionBankOut | null>(null);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  // 本次生成自动保存出来的记录 id：没有打开历史记录时，"我的作答"也要能落到这条记录上。
-  const [savedRecordId, setSavedRecordId] = useState<number | null>(null);
   const banks = useApi(listQuestionBanks, []);
+  // 生成的状态机（任务、回填、停止、参数草稿）整体在 hook 里：面板只剩渲染与历史记录。
+  const {
+    data,
+    error,
+    saving,
+    loading,
+    generatedContext,
+    savedRecordId,
+    requirements,
+    setRequirements,
+    perType,
+    setPerType,
+    difficulty,
+    setDifficulty,
+    includeProfile,
+    setIncludeProfile,
+    startGeneration,
+    stopGeneration,
+    saveCopy,
+  } = useQuestionBankGeneration({ materials, record, banks, message, modal });
 
   // 历史富还原：用历史记录的 groups 充当展示数据；否则用刚生成的结果。
   const viewData: QuestionBankOut | null = record
@@ -93,70 +99,6 @@ export default function QuestionBankPanel({
 
   // 旧版纯文本记录（groups 为字符串）兼容：只展示提示，不崩。
   const legacyText = record && typeof record.groups === "string" ? record.groups : null;
-
-  // 换一条历史记录（或退出历史视图）时，写回目标必须换掉：旧记录的 id 不能再用来 PATCH。
-  // 参考答案 / 自答 / 批改的种回与作废由 `useQuestionBankAnswers` 按 groups 引用变化处理。
-  const [prevRecordSync, setPrevRecordSync] = useState<QuestionBankRecord | null | undefined>(
-    record,
-  );
-  if (prevRecordSync !== record) {
-    setPrevRecordSync(record);
-    setSavedRecordId(null);
-  }
-
-  const generate = async () => {
-    if (generateRequest.loading) return;
-    if (!record && !materials.hasTarget) {
-      setError(t("questionBankPanel.validate.needJobOrResume"));
-      setData(null);
-      return;
-    }
-    setError("");
-    const context = materials.context;
-    const outcome = await generateRequest.run((signal) =>
-      generateQuestionBank(materials.payload, signal),
-    );
-    if (outcome.status === "ok") {
-      setData(outcome.data);
-      setGeneratedContext(context);
-      // 生成完成自动保存为历史（无需用户手点保存）。
-      await autoSaveBank(outcome.data);
-    } else if (outcome.status === "error") {
-      setError(errorText(outcome.error, t("questionBankPanel.error.generate")));
-      setData(null);
-    }
-    // aborted：用户自己按了停止——不清空上一次结果、不弹错误提示（界面已回到可再点）。
-  };
-
-  const autoSaveBank = async (result: QuestionBankOut) => {
-    setSaving(true);
-    try {
-      const resumeTitle =
-        result.resume_title ?? materials.resumeSelect.labelFor(materials.resumeValue) ?? "";
-      const created = await saveQuestionBank({
-        job_id: result.job_id ?? null,
-        job_title: result.job_title,
-        company: result.company,
-        resume_id: result.resume_id ?? null,
-        resume_title: resumeTitle,
-        groups: result.groups,
-        model: "",
-      });
-      // 记下刚创建的那条记录：没有打开历史记录时，"我的作答"也要有地方落。
-      setSavedRecordId(created.id);
-      await banks.reload();
-    } catch (err) {
-      // 自动保存失败不阻断生成结果展示，仅轻提示。
-      message.warning(err instanceof Error ? err.message : t("questionBankPanel.error.autoSave"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveBank = async () => {
-    if (!data || saving) return;
-    await autoSaveBank(data);
-  };
 
   const startSession = () => {
     if (!data || !onStartSession) return;
@@ -253,17 +195,28 @@ export default function QuestionBankPanel({
       {!record && (
         <Card size="small" title={t("questionBankPanel.page.title")}>
           <QuestionBankMaterialBar materials={materials} disabled={loading} />
-          <Space wrap>
+          <QuestionBankGenerateForm
+            disabled={loading}
+            requirements={requirements}
+            onRequirementsChange={setRequirements}
+            perType={perType}
+            onPerTypeChange={setPerType}
+            difficulty={difficulty}
+            onDifficultyChange={setDifficulty}
+            includeProfile={includeProfile}
+            onIncludeProfileChange={setIncludeProfile}
+          />
+          <Space wrap style={{ marginTop: 12 }}>
             <Button
               type="primary"
               icon={<ThunderboltOutlined />}
               loading={loading}
-              onClick={() => void generate()}
+              onClick={() => void startGeneration("fresh")}
             >
               {t("questionBankPanel.action.generate")}
             </Button>
             {/* 生成中：「停止」与主按钮并列出现，点了立刻回到可再点（不弹错误）。 */}
-            {loading && <AbortButton onClick={() => generateRequest.cancel()} />}
+            {loading && <AbortButton onClick={() => void stopGeneration()} />}
             {data && (
               <>
                 <Button
@@ -273,8 +226,15 @@ export default function QuestionBankPanel({
                 >
                   {t("questionBankPanel.action.startSession")}
                 </Button>
-                <Button icon={<SaveOutlined />} loading={saving} onClick={() => void saveBank()}>
-                  {t("questionBankPanel.action.save")}
+                <Button icon={<CopyOutlined />} loading={saving} onClick={() => void saveCopy()}>
+                  {t("questionBankPanel.action.saveCopy")}
+                </Button>
+                <Button
+                  icon={<ReloadOutlined />}
+                  disabled={total === 0 || undefined}
+                  onClick={() => void startGeneration("continue")}
+                >
+                  {t("questionBankPanel.action.continueGenerate")}
                 </Button>
               </>
             )}
@@ -331,11 +291,6 @@ export default function QuestionBankPanel({
                   {group.type} {group.questions.length}
                 </Tag>
               ) : null,
-            )}
-            {!record && (
-              <Button size="small" icon={<ReloadOutlined />} onClick={() => void generate()}>
-                {t("questionBankPanel.action.regenerate")}
-              </Button>
             )}
           </Space>
           <QuestionGroupCards

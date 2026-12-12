@@ -31,6 +31,8 @@ const aiPolish = {
   "aiPolish.action.continue": "Rewrite again with instruction",
   "aiPolish.action.restart": "Start over from original",
   "aiPolish.action.replace": "Replace selection",
+  /** Label shown in the header task bar: the task runs on the server, switching pages is fine. */
+  "aiPolish.task.label": "Polish selected text",
 
   "aiPolish.followUp.tooLong":
     "The text to rewrite is over {limit} characters. Shorten it manually first",
@@ -47,6 +49,7 @@ const aiPolish = {
     "This Field has a character limit and cannot hold the rewrite. Shorten the result before replacing.",
   "aiPolish.error.targetGone":
     "The original input is gone (the page may have changed). Select the text again.",
+  "aiPolish.error.cancelFailed": "Could not stop the task. Try again later",
 } as const;
 
 export default aiPolish;

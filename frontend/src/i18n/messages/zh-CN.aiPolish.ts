@@ -38,6 +38,8 @@ const aiPolish = {
   "aiPolish.action.continue": "继续改写",
   "aiPolish.action.restart": "重新改写",
   "aiPolish.action.replace": "替换选中",
+  /** 页头任务条上的说明：这条任务在服务端跑，切页也不中断。 */
+  "aiPolish.task.label": "润色选中的文字",
 
   "aiPolish.followUp.tooLong": "待改写内容超过 {limit} 字，请先手动精简",
   "aiPolish.tooLong.title": "选中的文字超过 {limit} 字",
@@ -51,6 +53,8 @@ const aiPolish = {
   "aiPolish.error.failed": "润色失败，请稍后重试",
   "aiPolish.error.maxLength": "这个字段有字数上限，放不下这段改写。请缩短结果后再替换。",
   "aiPolish.error.targetGone": "原来的输入框已经不在了（页面可能已切换），请重新选中文字。",
+  /** 停止请求本身失败（后端 404 / 网络）：如实说，别让按钮悄无声息。 */
+  "aiPolish.error.cancelFailed": "停止失败，请稍后再试",
 } as const;
 
 export default aiPolish;

@@ -4,7 +4,7 @@
  *
  * 三条产品红线（都体现在文案与按钮语义里）：
  * 1. **不承诺"一定续期"**：BOSS 的令牌由服务端决定，自动保活是尽力而为；遇到
- *    `login_required` / `captcha` 时引导用户手动重新登录，不假装成功。
+ *    `login_required` / `captcha` / `unknown` 时引导用户手动重新登录，不假装成功。
  * 2. **只有「打开 BOSS 登录」会显示窗口**：自动保活与「立即保存/立即保活」都由后端
  *    后台拉起（屏外 + 最小化），不抢焦点；打开后完成即关（用户自己开的不会被关）。
  * 3. **不展示任何 Cookie / token 值**：只显示"约剩几天"，且区分实时读取与历史记录。
@@ -39,6 +39,7 @@ const RESULT_KEY = {
   login_required: "applyUi.loginStatus.keepalive.result.login_required",
   captcha: "applyUi.loginStatus.keepalive.result.captcha",
   error: "applyUi.loginStatus.keepalive.result.error",
+  unknown: "applyUi.loginStatus.keepalive.result.unknown",
 } as const;
 
 const RESULT_COLOR: Record<KeepaliveResult, string> = {
@@ -47,6 +48,8 @@ const RESULT_COLOR: Record<KeepaliveResult, string> = {
   login_required: "warning",
   captcha: "gold",
   error: "error",
+  // 判不出：灰色，与成功（绿）/失效（橙）/验证码（金）/失败（红）视觉上区分开。
+  unknown: "default",
 };
 
 /** 后端错误统一已是中文可展示文案（`ApiError.message`）；其它异常给一句兜底。 */
@@ -125,6 +128,8 @@ export default function LoginKeepaliveCard() {
         message.warning(t("applyUi.loginStatus.keepalive.runLoginRequired"));
       } else if (result === "captcha") {
         message.warning(t("applyUi.loginStatus.keepalive.runCaptcha"));
+      } else if (result === "unknown") {
+        message.warning(t("applyUi.loginStatus.keepalive.runUnknown"));
       } else {
         message.error(t("applyUi.loginStatus.keepalive.runError"));
       }

@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InterviewAnswerReview } from "../../types";
 import QuestionBankPanel from "./QuestionBankPanel";
+import { installQuestionBankTaskMock } from "../../test/questionBankPanelHarness";
 
 const apiMocks = vi.hoisted(() => ({
   generateQuestionBank: vi.fn(),
@@ -29,6 +30,15 @@ const resumesMocks = vi.hoisted(() => ({
 
 vi.mock("../../api/jobs", () => jobsMocks);
 vi.mock("../../api/resumes", () => resumesMocks);
+// Q-10：生成改成了**服务端任务**，面板不再等 Promise。既有用例的断言不变——替身把老接口
+// 的内容接到任务地基上（见 `installQuestionBankTaskMock`）。
+const taskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  attachAiTaskUi: vi.fn(() => () => undefined),
+  cancelAiTaskEntry: vi.fn(),
+}));
+vi.mock("../../utils/aiTaskEntry", () => taskMocks);
+
 
 const RESULT = {
   job_id: 1,
@@ -98,6 +108,7 @@ beforeEach(() => {
   });
   resumesMocks.listResumes.mockReset().mockResolvedValue({ items: [], total: 0 });
   resumesMocks.getResume.mockReset().mockResolvedValue(null);
+  installQuestionBankTaskMock(taskMocks, apiMocks);
 });
 
 afterEach(() => {

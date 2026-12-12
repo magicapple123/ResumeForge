@@ -196,6 +196,24 @@ describe("Q10 登录保持卡片", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("无法判断：unknown 独立展示，不报成功也不记失败", async () => {
+    apiMocks.runLoginKeepalive.mockResolvedValue(
+      state({
+        boss: { ...state().boss, last_result: "unknown" },
+        history: [{ ...historyItem(3), result: "unknown" }],
+      }),
+    );
+    renderCard();
+    await screen.findByText(t("applyUi.loginStatus.keepalive.title"));
+
+    fireEvent.click(screen.getByRole("button", { name: "立即保活" }));
+
+    expect(await screen.findByText(t("applyUi.loginStatus.keepalive.runUnknown"))).toBeTruthy();
+    expect(
+      screen.getAllByText(t("applyUi.loginStatus.keepalive.result.unknown")).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("打开 BOSS 登录：这是唯一会显示窗口的动作", async () => {
     renderCard();
     await screen.findByText(t("applyUi.loginStatus.keepalive.title"));

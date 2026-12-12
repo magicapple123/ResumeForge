@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 个性化题库面板：无选择校验、三类分组渲染、开始模拟面试回传题目。 */
-import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import QuestionBankPanel from "./QuestionBankPanel";
+import {
+  cleanupQuestionBankPanel,
+  pickJob,
+  renderPanel,
+  installQuestionBankTaskMock,
+  resetQuestionBankMocks,
+  RESULT,
+} from "../../test/questionBankPanelHarness";
 
 const apiMocks = vi.hoisted(() => ({
   generateQuestionBank: vi.fn(),
@@ -30,64 +36,20 @@ const resumesMocks = vi.hoisted(() => ({
 
 vi.mock("../../api/jobs", () => jobsMocks);
 vi.mock("../../api/resumes", () => resumesMocks);
+// Q-10：生成改成了**服务端任务**，面板不再等 Promise。既有用例的断言不变——替身把老接口
+// 的内容接到任务地基上（见 `installQuestionBankTaskMock`）。
+const taskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  attachAiTaskUi: vi.fn(() => () => undefined),
+  cancelAiTaskEntry: vi.fn(),
+}));
+vi.mock("../../utils/aiTaskEntry", () => taskMocks);
 
-const RESULT = {
-  job_id: 1,
-  job_title: "后端开发工程师",
-  company: "示例公司",
-  resume_id: null,
-  llm_used: true,
-  notes: [],
-  groups: [
-    {
-      type: "基础题",
-      questions: [{ question: "请自我介绍", purpose: "考察表达", answer_hint: "按 STAR 展开" }],
-    },
-    {
-      type: "项目深挖题",
-      questions: [{ question: "交易系统难点", purpose: "考察取舍", answer_hint: "说清个人边界" }],
-    },
-    {
-      type: "反问HR题",
-      questions: [{ question: "团队如何协作", purpose: "了解团队", answer_hint: "问成长路径" }],
-    },
-  ],
-};
 
-async function pickJob(optionText: string) {
-  const placeholder = screen.getByText("关联岗位（选填，输入关键词搜索）");
-  const selector = placeholder.closest(".ant-select-content");
-  fireEvent.mouseDown(selector!);
-  fireEvent.click(await screen.findByText(optionText));
-}
+beforeEach(() => resetQuestionBankMocks(apiMocks, jobsMocks, resumesMocks));
+  installQuestionBankTaskMock(taskMocks, apiMocks);
 
-function renderPanel(props: React.ComponentProps<typeof QuestionBankPanel>) {
-  return render(
-    <AntdApp>
-      <QuestionBankPanel {...props} />
-    </AntdApp>,
-  );
-}
-
-beforeEach(() => {
-  apiMocks.generateQuestionBank.mockReset();
-  apiMocks.generateQuestionAnswer.mockReset();
-  apiMocks.listQuestionBanks.mockReset().mockResolvedValue([]);
-  apiMocks.saveQuestionBank.mockReset();
-  apiMocks.deleteQuestionBank.mockReset().mockResolvedValue(undefined);
-  jobsMocks.listJobs.mockReset().mockResolvedValue({
-    items: [{ id: 1, title: "后端开发工程师", company: "" }],
-    total: 1,
-  });
-  jobsMocks.getJob.mockReset().mockResolvedValue({ id: 1, title: "后端开发工程师", company: "" });
-  resumesMocks.listResumes.mockReset().mockResolvedValue({ items: [], total: 0 });
-  resumesMocks.getResume.mockReset().mockResolvedValue(null);
-});
-
-afterEach(() => {
-  cleanup();
-  document.body.innerHTML = "";
-});
+afterEach(cleanupQuestionBankPanel);
 
 describe("QuestionBankPanel", () => {
   it("未选择岗位或简历时给出提示且不请求", async () => {
@@ -114,7 +76,14 @@ describe("QuestionBankPanel", () => {
     expect(screen.getByText("反问HR题")).toBeInTheDocument();
     expect(screen.getByText(/请自我介绍/)).toBeInTheDocument();
     expect(apiMocks.generateQuestionBank).toHaveBeenCalledWith(
-      { job_id: 1, resume_id: null },
+      expect.objectContaining({
+        job_id: 1,
+        resume_id: null,
+        per_type: "normal",
+        difficulty: "",
+        include_profile: true,
+        existing_questions: [],
+      }),
       // T04-d：生成可被「停止」掐断，第二个参数是 AbortSignal。
       expect.anything(),
     );
@@ -202,7 +171,7 @@ describe("QuestionBankPanel", () => {
     expect(apiMocks.generateQuestionAnswer).toHaveBeenCalledTimes(1);
   });
 
-  it("生成后「保存题库」把分组与快照落成历史", async () => {
+  it("点「另存为副本」把分组与快照落成历史", async () => {
     apiMocks.generateQuestionBank.mockResolvedValue(RESULT);
     apiMocks.saveQuestionBank.mockResolvedValue({
       id: 1,
@@ -222,7 +191,7 @@ describe("QuestionBankPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /生成题库/ }));
     await screen.findByText("共 3 题");
 
-    fireEvent.click(screen.getByRole("button", { name: /保存题库/ }));
+    fireEvent.click(screen.getByRole("button", { name: /另存为副本/ }));
 
     await waitFor(() =>
       expect(apiMocks.saveQuestionBank).toHaveBeenCalledWith({
@@ -374,7 +343,7 @@ describe("QuestionBankPanel", () => {
     );
     fireEvent.click(
       screen.getByRole("button", {
-        name: new RegExp(t("questionBankPanel.action.regenerate")),
+        name: new RegExp(t("questionBankPanel.action.continueGenerate")),
       }),
     );
 
@@ -389,7 +358,7 @@ describe("QuestionBankPanel", () => {
     expect(screen.queryByTestId("abort-request")).toBeNull();
     expect(
       screen.getByRole("button", {
-        name: new RegExp(t("questionBankPanel.action.regenerate")),
+        name: new RegExp(t("questionBankPanel.action.continueGenerate")),
       }),
     ).toBeEnabled();
     expect(screen.queryByText(t("questionBankPanel.error.generate"))).toBeNull();

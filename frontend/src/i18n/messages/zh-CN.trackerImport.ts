@@ -38,6 +38,10 @@ const trackerImport = {
   "trackerImport.mergeAction.created": "新增记录",
   "trackerImport.mergeAction.updated": "更新进度",
   "trackerImport.mergeAction.unchanged": "已是最新，未改动",
+  /** 页头任务条上的说明：这条任务在服务端跑，切页也不中断。 */
+  "trackerImport.task.label": "识别求职进度通知",
+  /** 任务化的识别只回原始记录，合并判决留给保存那一步。 */
+  "trackerImport.pending.tag": "待确认",
+  "trackerImport.pending.reason": "保存时按公司与岗位合并：新增还是更新，以保存结果为准。",
 } as const;
-
 export default trackerImport;

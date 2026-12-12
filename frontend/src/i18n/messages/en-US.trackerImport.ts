@@ -42,6 +42,10 @@ const trackerImport = {
   "trackerImport.mergeAction.created": "New record",
   "trackerImport.mergeAction.updated": "Progress updated",
   "trackerImport.mergeAction.unchanged": "Already up to date",
+  /** Label shown in the header task bar: the task runs on the server, switching pages is fine. */
+  "trackerImport.task.label": "Recognize application updates",
+  /** The task returns raw records only; the merge verdict comes from the save step. */
+  "trackerImport.pending.tag": "Pending",
+  "trackerImport.pending.reason": "Saving merges by company and role; the save result tells you whether it was added or updated.",
 } as const;
-
 export default trackerImport;

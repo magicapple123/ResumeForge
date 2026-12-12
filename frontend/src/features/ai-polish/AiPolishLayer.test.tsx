@@ -9,7 +9,7 @@ import { resetContextMenuForTests } from "../context-menu/contextMenuStore";
 import { setActiveWritingResume } from "../resume/writing/activeResume";
 import AiPolishLayer from "./AiPolishLayer";
 import { getLLMConfig } from "../../api/settings";
-import { polishSelection } from "../../api/writing";
+import { applyAiPolishResult } from "./aiPolishStore";
 
 const writingApiMocks = vi.hoisted(() => ({
   rewriteStar: vi.fn(),
@@ -18,12 +18,18 @@ const writingApiMocks = vi.hoisted(() => ({
   translateResumeText: vi.fn(),
 }));
 
+const taskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  attachAiTaskUi: vi.fn(() => () => {}),
+  cancelAiTaskEntry: vi.fn(async () => undefined),
+}));
+
 vi.mock("../../api/settings", () => ({ getLLMConfig: vi.fn() }));
-vi.mock("../../api/writing", () => ({ polishSelection: vi.fn() }));
+// Q-10：改写是**服务端任务**，结果由轮询层经 `applyAiPolishResult` 交回卡片。
+vi.mock("../../utils/aiTaskEntry", () => taskMocks);
 vi.mock("../../api/resumeWriting", () => writingApiMocks);
 
 const getLLMConfigMock = vi.mocked(getLLMConfig);
-const polishSelectionMock = vi.mocked(polishSelection);
 
 const ORIGINAL = "负责后端接口开发";
 const REWRITTEN = "主导后端接口开发，接口可用性提升到 99.9%";
@@ -105,8 +111,20 @@ function stubExecCommand(impl: (command: string, showUI?: boolean, value?: strin
 
 beforeEach(() => {
   getLLMConfigMock.mockResolvedValue(configuredModel());
-  polishSelectionMock.mockResolvedValue({ result: REWRITTEN });
+  taskMocks.startAiTask.mockReset();
+  taskMocks.startAiTask.mockResolvedValue({ id: 1, key: "ai_polish#1" });
+  taskMocks.attachAiTaskUi.mockClear();
+  taskMocks.cancelAiTaskEntry.mockClear();
 });
+
+/** 让"服务端任务"跑完：把结果派发给润色的 sink（等价于轮询层做的事）。 */
+async function finishPolishTask(result: string) {
+  // 等登记键挂上：卡片在 `startAiTask` 返回之后才登记输入，结果必须在那之后派发。
+  await waitFor(() => expect(taskMocks.attachAiTaskUi).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    applyAiPolishResult(1, { result });
+  });
+}
 
 afterEach(() => {
   act(() => {
@@ -146,12 +164,17 @@ describe("AiPolishLayer 右键菜单", () => {
     expect(card).toHaveTextContent("只发送选中的这段文字，不发送整份简历");
 
     fireEvent.click(screen.getByRole("button", { name: "开始改写" }));
+    await finishPolishTask(REWRITTEN);
 
     expect(await screen.findByLabelText("改写结果")).toHaveValue(REWRITTEN);
-    // 只把选中的这一段发出去，且没写要求时 instruction 为空。
-    expect(polishSelectionMock).toHaveBeenCalledTimes(1);
-    expect(polishSelectionMock.mock.calls[0][0]).toBe(ORIGINAL);
-    expect(polishSelectionMock.mock.calls[0][1]).toBe("");
+    // 只把选中的这一段发出去（任务化的 payload），且没写要求时 instruction 为空。
+    expect(taskMocks.startAiTask).toHaveBeenCalledTimes(1);
+    expect(taskMocks.startAiTask.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        kind: "ai_polish",
+        payload: { text: ORIGINAL, instruction: "" },
+      }),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "替换选中" }));
 
@@ -208,7 +231,7 @@ describe("AiPolishLayer 右键菜单", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "AI 润色" })).toBeNull());
     expect(field.value).toBe(ORIGINAL);
-    expect(polishSelectionMock).not.toHaveBeenCalled();
+    expect(taskMocks.startAiTask).not.toHaveBeenCalled();
   });
 
   it("非可编辑的普通文字：菜单有复制/全选，但没有 AI 润色，剪切与粘贴不可用", async () => {

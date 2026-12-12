@@ -49,6 +49,11 @@ const claimDraftModal = {
   "claimDraftModal.toast.saved": "已加入事实台账 {count} 条，状态都是「待确认」",
   "claimDraftModal.error.generateFailed": "生成草稿失败",
   "claimDraftModal.error.saveFailed": "保存失败",
+  "claimDraftModal.task.label": "从资料生成台账草稿",
+  "claimDraftModal.replace.title": "后台已生成新的草稿",
+  "claimDraftModal.replace.body":
+    "这次生成有 {count} 条候选，替换当前列表吗？你刚才改动过的内容会丢失。",
+  "claimDraftModal.replace.confirm": "替换为新草稿",
 } as const;
 
 export default claimDraftModal;

@@ -9,6 +9,7 @@
  */
 import { BulbOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Button, Card, Space, Spin, Typography } from "antd";
+import { useState } from "react";
 import AbortButton from "../../components/common/AbortButton";
 import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
@@ -76,6 +77,8 @@ export default function QuestionGroupCards({
 }: Props) {
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后这一块不重渲染。
   useLocale();
+  // 答题提示默认收起：每题独立的「看提示」展开，避免一整屏思路铺满。
+  const [hintOpen, setHintOpen] = useState<Record<string, boolean>>({});
   return (
     <div className="question-bank-groups">
       {QUESTION_BANK_TYPES.map((type) => {
@@ -105,7 +108,7 @@ export default function QuestionGroupCards({
                         {t("questionBankPanel.group.purpose", { purpose: item.purpose })}
                       </Typography.Paragraph>
                     )}
-                    {item.answer_hint && (
+                    {item.answer_hint && hintOpen[key] && (
                       <Typography.Paragraph className="question-bank-hint">
                         <Typography.Text type="success">
                           {t("questionBankPanel.group.hintLabel")}
@@ -115,6 +118,19 @@ export default function QuestionGroupCards({
                     )}
 
                     <Space size={4} wrap className="question-bank-item-actions">
+                      {item.answer_hint && (
+                        <Button
+                          size="small"
+                          type="link"
+                          onClick={() =>
+                            setHintOpen((current) => ({ ...current, [key]: !current[key] }))
+                          }
+                        >
+                          {hintOpen[key]
+                            ? t("questionBankPanel.action.hideHint")
+                            : t("questionBankPanel.action.showHint")}
+                        </Button>
+                      )}
                       <Button
                         size="small"
                         type="link"

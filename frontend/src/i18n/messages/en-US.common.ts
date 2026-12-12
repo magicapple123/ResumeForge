@@ -9,6 +9,7 @@ const common = {
   "common.action.refresh": "Reload",
   "common.action.discard": "Discard changes",
   "common.action.keep-editing": "Keep editing",
+  "common.action.keepCurrent": "Keep current",
   "common.action.batchSelect": "Select multiple",
   /** Abort button of every "click once, wait for the result" panel (`AbortButton`). */
   "common.action.stop": "Stop",

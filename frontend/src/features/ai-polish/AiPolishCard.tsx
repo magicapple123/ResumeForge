@@ -7,13 +7,24 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import { Link } from "react-router-dom";
-import { Alert, Button, Input, Space, Typography } from "antd";
-import { ApiError } from "../../api/client";
+import { Input, Typography } from "antd";
 import { getLLMConfig } from "../../api/settings";
-import { polishSelection } from "../../api/writing";
+import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
+import AiPolishActions from "./AiPolishActions";
+import AiPolishAlerts from "./AiPolishAlerts";
 import { replaceSelection } from "./replaceSelection";
 import type { SelectionTarget } from "./selectionTarget";
+import {
+  AI_POLISH_TASK_KIND,
+  beginAiPolishRequest,
+  clearAiPolishDraft,
+  clearAiPolishResult,
+  getAiPolishResult,
+  readAiPolishDraft,
+  subscribeAiPolishResult,
+  writeAiPolishDraft,
+} from "./aiPolishStore";
+import type { AiPolishMode, AiPolishRequest, AiPolishTaskResult } from "./aiPolishStore";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 
@@ -65,7 +76,21 @@ export default function AiPolishCard({
   const [followUp, setFollowUp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [modelMissing, setModelMissing] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
+  /** 在跑的服务端任务登记键：页头任务条与"停止"都用它。 */
+  const [taskKey, setTaskKey] = useState<string | null>(null);
+  /**
+   * 这次在飞的是什么输入（源文本 + 是"原文"还是"上一版结果"）。
+   *
+   * 结果只带 `{result}`，没有"属于哪条选区"的字段。别的卡片（同一页的另一处选区）
+   * 发起的改写不该被填进这一条，所以按**发起时同步记下的输入**认领——不能按任务 id：
+   * `startAiTask` 要 await，等它返回才登记 id 时，一次极快的结果可能已经派发过了。
+   */
+  const pendingSourceRef = useRef<AiPolishRequest | null>(null);
+  /** 取消时（换选区 / 点停止）要在事件回调里读最新的登记键，读 state 会拿到闭包旧值。 */
+  const taskKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    taskKeyRef.current = taskKey;
+  }, [taskKey]);
   /**
    * 拖动产生的卡片位置，连同"产生它时的锚点"一起存。
    *
@@ -92,13 +117,13 @@ export default function AiPolishCard({
    */
   const followUpTooLong = rewritten.length > MAX_SELECTION_CHARS;
 
-  // 卡片关掉（或页面切走）时中止在飞的请求：结果已经没人看了。
-  useEffect(
-    () => () => {
-      abortRef.current?.abort();
-    },
-    [],
-  );
+  // 卡片在跑任务时声明"界面正开着"：完成提醒不再弹居中弹窗（结果已经画在眼前）。
+  // **刻意不在卸载时取消任务**：Q-10 要的就是"切页继续"——任务活在服务端，关掉卡片
+  // 也照样跑完，回来时结果从 `aiPolishStore` 取。
+  useEffect(() => {
+    if (!taskKey) return undefined;
+    return attachAiTaskUi(taskKey);
+  }, [taskKey]);
 
   /**
    * 上一次看到的选区。判断"换了一段文字"不能只看对象引用（父组件可能为同一段选区
@@ -130,8 +155,14 @@ export default function AiPolishCard({
     ) {
       return;
     }
-    abortRef.current?.abort();
-    abortRef.current = null;
+    // 在跑的那条属于上一段文字：服务端也停掉（只改前端状态的话 token 还在烧）。
+    const runningKey = taskKeyRef.current;
+    if (runningKey) {
+      taskKeyRef.current = null;
+      void cancelAiTaskEntry(runningKey).catch(() => undefined);
+    }
+    pendingSourceRef.current = null;
+    setTaskKey(null);
     setPhase("compose");
     setRewritten("");
     setInstruction("");
@@ -141,87 +172,145 @@ export default function AiPolishCard({
     setPending(null);
   }, [target]);
 
-  const start = useCallback(async () => {
-    if (busy || tooLong) return;
-    setError(null);
-    setModelMissing(false);
-    setPending("compose");
-    // 控制器放在最前面建：这样"换选区 / 关卡片"能把配置查询也一起中止，catch 里也
-    // 能用它判断"这次失败是不是我们自己中止的"（中止不该给新选区弹一个错）。
-    const controller = new AbortController();
-    abortRef.current = controller;
-    try {
-      // 先确认模型配置：没配就没有可发的请求，直接告诉用户去哪儿配。
-      const config = await getLLMConfig();
-      if (controller.signal.aborted) return;
-      if (!config.base_url || !config.model) {
-        setModelMissing(true);
-        return;
-      }
-      const data = await polishSelection(target.text, instruction.trim(), controller.signal);
-      if (controller.signal.aborted) return;
-      setRewritten(data.result);
-      setPhase("result");
-    } catch (err) {
-      // 自己发起的中止（换选区 / 关卡片）不是失败：静默返回，不弹错。
-      if (controller.signal.aborted) return;
-      if (err instanceof ApiError && err.code === "cancelled") return;
-      setError(err instanceof Error && err.message ? err.message : t("aiPolish.error.failed"));
-      // 失败留在原状态：选区、要求、上一版结果都还在，用户可以直接重试。
-    } finally {
-      // 只有"发出它的那条请求"才有资格收尾：换选区后可能已经有一条新请求接管了
-      // `abortRef`，旧请求的 finally 若照旧清空，会把新请求的 spinner 一起清掉。
-      if (abortRef.current === controller) {
-        abortRef.current = null;
+  /**
+   * 发起一次改写（`compose` = 从原文重来，`followUp` = 以上一版结果为输入）。
+   *
+   * 起的是**服务端任务**：离开这页也继续跑，回来时结果经 `aiPolishStore` 回填。两条
+   * 路径共用同一个在飞槽位——同一时刻只允许一条（两颗按钮一起转圈等于让人以为点了两次）。
+   *
+   * 「继续改写」的输入必须**是当前结果框里的文字**：用户看过一版之后，下一句往往只是
+   * "再精简一点"；从原文重来会把上一版白丢。
+   */
+  const rewrite = useCallback(
+    async (mode: AiPolishMode) => {
+      if (busy) return;
+      if (mode === "compose" ? tooLong : followUpTooLong || !rewritten.trim()) return;
+      const source = mode === "compose" ? target.text : rewritten;
+      const asked = (mode === "compose" ? instruction : followUp).trim();
+      setError(null);
+      setModelMissing(false);
+      setPending(mode);
+      // 在第一次 await 之前就同步记下这次要改的是什么：结果随时可能回来。
+      pendingSourceRef.current = { text: source, instruction: asked, mode };
+      try {
+        // 原始改写先确认模型配置：没配就没有可发的请求，直接告诉用户去哪儿配。
+        // 继续改写不重复预检：能走到结果态，说明上一次请求已经成功过。
+        if (mode === "compose") {
+          const config = await getLLMConfig();
+          if (!config.base_url || !config.model) {
+            setModelMissing(true);
+            setPending(null);
+            return;
+          }
+        }
+        const started = await startAiTask({
+          kind: AI_POLISH_TASK_KIND,
+          payload: { text: source, instruction: asked },
+          label: t("aiPolish.task.label"),
+          // 失败 / 取消没有结果要交回，这里只收按钮的忙碌态。
+          onFinished: (task) => {
+            if (task.status === "completed") return;
+            pendingSourceRef.current = null;
+            setPending(null);
+            taskKeyRef.current = null;
+            setTaskKey(null);
+          },
+        });
+        // 先登记输入再挂登记键：结果落地的顺序总在这一次提交之后。
+        beginAiPolishRequest(
+          started.id,
+          pendingSourceRef.current ?? { text: source, instruction: asked, mode },
+        );
+        taskKeyRef.current = started.key;
+        setTaskKey(started.key);
+      } catch (err) {
+        pendingSourceRef.current = null;
+        setError(err instanceof Error && err.message ? err.message : t("aiPolish.error.failed"));
         setPending(null);
       }
+    },
+    [busy, followUp, followUpTooLong, instruction, rewritten, target.text, tooLong],
+  );
+
+  /** 结果回到卡片：填进结果框并停在结果态（用户可以继续改或替换）。 */
+  const applyTaskResult = useCallback((result: AiPolishTaskResult) => {
+    setRewritten(result.result);
+    setPhase("result");
+    // 这条要求已经兑现，清空——否则下次很容易把同一句再发一遍。
+    if (result.mode === "followUp") setFollowUp("");
+    setPending(null);
+    pendingSourceRef.current = null;
+    taskKeyRef.current = null;
+    setTaskKey(null);
+    clearAiPolishResult(result.taskId);
+  }, []);
+
+  // 订阅任务结果：任务在服务端跑，卡片关掉也能跑完；重开时这里把结果接回来。
+  useEffect(
+    () =>
+      subscribeAiPolishResult(() => {
+        const result = getAiPolishResult();
+        const pending = pendingSourceRef.current;
+        if (!result || !pending) return;
+        // 只认领"这次在飞的那一份输入"：别处（另一条选区）的结果不该填进来。
+        if (result.mode !== pending.mode || result.text !== pending.text) return;
+        applyTaskResult(result);
+      }),
+    [applyTaskResult],
+  );
+
+  // 输入草稿：切页回来重新选中**同一段文字**时，要求与上一版结果都还在。
+  //
+  // 恢复是"与外部存储同步"，只在挂载/换选区时补一次，不是从 props/state 派生的值；
+  // 规则在这里会误报成级联渲染。落盘那条 effect 靠"两字段全空就不写"避开首帧空值
+  // 覆盖草稿的坑（先恢复、后落盘，同一次提交里落盘看到的是空值 → 直接跳过）。
+  /* eslint-disable react-hooks/set-state-in-effect -- 与 sessionStorage 同步（仅在选区文字一致时补一次） */
+  useEffect(() => {
+    const saved = readAiPolishDraft();
+    if (!saved || saved.text !== target.text) return;
+    setInstruction((current) => current || saved.instruction);
+    if (saved.result) {
+      setRewritten(saved.result);
+      setPhase("result");
     }
-  }, [busy, instruction, target.text, tooLong]);
+  }, [target.text]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (!target.text) return;
+    // 两个字段全空时不写：避免把"刚清空的卡片"当成草稿存下来。
+    if (!instruction && !rewritten) return;
+    writeAiPolishDraft({ text: target.text, instruction, result: rewritten });
+  }, [target.text, instruction, rewritten]);
 
   /**
-   * 继续改写：**以上一次的结果作为输入**再跑一遍，可以反复迭代。
+   * 停止：让**服务端**停下执行体，不只是收起转圈。
    *
-   * 用户看过一版结果之后，下一句往往只是"再精简一点"；从原文重来会把上一版白丢。
-   * 所以这里把 `rewritten`（含用户在结果框里手改过的内容）当作新的源文本，成功后
-   * 原地替换结果并留在结果态——直到用户替换或取消。失败则结果与要求都留着，直接
-   * 再点一次即可重试。
-   *
-   * 不重复 `start()` 里那段模型配置预检：能走到结果态，说明上一次请求已经成功，
-   * 配置必然存在；真有变化（比如在另一个标签页把模型删了）由接口报错，错误也落在
-   * 同一个位置。与 `start()` 共用 `abortRef` / `pending`：同一时刻只允许一条在飞。
+   * 结果不再回来（后端取消后不写 `result_ref`），所以卡片当场回到"可以再点"——
+   * 用户想接着改就再点一次即可。
    */
-  const continueRewrite = useCallback(async () => {
-    if (busy || followUpTooLong || !rewritten.trim()) return;
-    setError(null);
-    setPending("followUp");
-    const controller = new AbortController();
-    abortRef.current = controller;
+  const stop = useCallback(async () => {
+    const runningKey = taskKeyRef.current;
+    if (!runningKey) return;
     try {
-      const data = await polishSelection(rewritten, followUp.trim(), controller.signal);
-      if (controller.signal.aborted) return;
-      setRewritten(data.result);
-      // 停在结果态：用户要的是"再改一版"，不是回去重新填要求。
-      setPhase("result");
-      // 这条要求已经兑现，清空——否则下次很容易把同一句再发一遍。
-      setFollowUp("");
+      await cancelAiTaskEntry(runningKey);
     } catch (err) {
-      // 用户关掉卡片或换选区时是取消，不是失败：静默返回，不弹错。
-      if (controller.signal.aborted) return;
-      if (err instanceof ApiError && err.code === "cancelled") return;
-      setError(err instanceof Error && err.message ? err.message : t("aiPolish.error.failed"));
-      // 失败不动 rewritten / followUp：上一版结果与刚写的要求都还在，可以重试。
+      setError(
+        err instanceof Error && err.message ? err.message : t("aiPolish.error.cancelFailed"),
+      );
     } finally {
-      // 与 `start()` 同理：只有发出它的那条请求才收尾，免得清掉新请求的在飞状态。
-      if (abortRef.current === controller) {
-        abortRef.current = null;
-        setPending(null);
-      }
+      pendingSourceRef.current = null;
+      taskKeyRef.current = null;
+      setTaskKey(null);
+      setPending(null);
     }
-  }, [busy, followUp, followUpTooLong, rewritten]);
+  }, []);
 
   const apply = useCallback(() => {
     const outcome = replaceSelection(target, rewritten);
     if (outcome.ok) {
+      // 已经写进正文：草稿留着只会在下次选中这段文字时"凭空"回填一版旧结果。
+      clearAiPolishDraft();
       onReplaced();
       return;
     }
@@ -369,85 +458,25 @@ export default function AiPolishCard({
         </>
       )}
 
-      {tooLong && (
-        <Alert
-          type="warning"
-          showIcon
-          title={t("aiPolish.tooLong.title", { limit: MAX_SELECTION_CHARS })}
-          description={t("aiPolish.tooLong.body")}
-        />
-      )}
+      <AiPolishAlerts
+        tooLong={tooLong}
+        modelMissing={modelMissing}
+        error={error}
+        limit={MAX_SELECTION_CHARS}
+      />
 
-      {modelMissing && (
-        <Alert
-          type="warning"
-          showIcon
-          title={t("aiPolish.modelMissing.title")}
-          description={
-            <span>
-              {t("aiPolish.modelMissing.body")}
-              <Link to="/settings">{t("aiPolish.modelMissing.action")}</Link>
-            </span>
-          }
-        />
-      )}
-
-      {error && (
-        <Alert type="error" showIcon title={t("aiPolish.error.title")} description={error} />
-      )}
-
-      <div className="rf-ai-polish-actions">
-        {/* 两个分支各带一个 key：不然 React 会按"同位置同类型"复用按钮实例，结果态的
-            「继续改写」会继承上一步「开始改写」的 loading 退场动画——刚出结果时它先闪
-            一下转圈图标，期间可访问名还会变成"loading继续改写"。 */}
-        {phase === "result" ? (
-          <Space key="result" size={8} wrap>
-            {/* 顺序按"改动幅度"排：继续改写（在同一版上接着改）→ 重新改写（从原文重来）
-                → 替换选中（定稿）→ 取消。定稿仍是唯一的主按钮。 */}
-            <Button
-              size="small"
-              onClick={() => void continueRewrite()}
-              loading={pending === "followUp"}
-              // 只在"别人在飞"时禁用：自己转圈时若也置灰，按钮会整块变灰白，看不出在跑。
-              disabled={followUpTooLong || !rewritten.trim() || (busy && pending !== "followUp")}
-            >
-              {t("aiPolish.action.continue")}
-            </Button>
-            {/* 与「替换选中」同样受 `busy` 约束：原来只有守卫、按钮看着能点却点了没反应。
-                与「继续改写」保持同一套写法——自己转圈时不置灰（否则整颗按钮变灰白，
-                看不出在跑），别人在飞时才禁用。 */}
-            <Button
-              size="small"
-              onClick={() => void start()}
-              loading={pending === "compose"}
-              disabled={busy && pending !== "compose"}
-            >
-              {t("aiPolish.action.restart")}
-            </Button>
-            <Button size="small" type="primary" onClick={apply} disabled={busy}>
-              {t("aiPolish.action.replace")}
-            </Button>
-            <Button size="small" type="text" onClick={onClose}>
-              {t("common.action.cancel")}
-            </Button>
-          </Space>
-        ) : (
-          <Space key="compose" size={8} wrap>
-            <Button
-              size="small"
-              type="primary"
-              onClick={() => void start()}
-              loading={pending === "compose"}
-              disabled={tooLong}
-            >
-              {t("aiPolish.action.start")}
-            </Button>
-            <Button size="small" type="text" onClick={onClose}>
-              {t("common.action.cancel")}
-            </Button>
-          </Space>
-        )}
-      </div>
+      <AiPolishActions
+        phase={phase}
+        pending={pending}
+        busy={busy}
+        tooLong={tooLong}
+        followUpTooLong={followUpTooLong}
+        canContinue={Boolean(rewritten.trim())}
+        onRewrite={(mode) => void rewrite(mode)}
+        onApply={apply}
+        onStop={() => void stop()}
+        onClose={onClose}
+      />
     </div>
   );
 }

@@ -95,8 +95,17 @@ export default function TrackerPage() {
   const closeReminders = useCallback(() => {
     setReminderOpen(false);
     setReminderEditId(null);
+    // 三个键都清：`reminder` 是单条详情、`reminders` 是"进页开面板"（Q-24）。不清
+    // `reminders` 的话，关掉面板后刷新/返回又会自动弹出来。
     clearDeepLink("reminder");
+    clearDeepLink("reminders");
   }, [clearDeepLink]);
+
+  // 深链 `?reminders=1`（首页「近期提醒 → 查看全部」）：进页直接打开全部提醒面板。
+  // 只在参数在时开一次——面板由 closeReminders 清参数，所以不会反复触发。
+  useEffect(() => {
+    if (links.panel) setReminderOpen(true);
+  }, [links.panel]);
 
   // 岗位详情深链带来的过滤（RF-11）：只看这个岗位的进度。非法值在解析处就被忽略。
   const jobId = links.jobId;

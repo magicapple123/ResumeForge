@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 求职进度页的三个深链参数：`?job_id=` / `?reminder=` / `?track=`（整改 #13 / #18）。
+ * 求职进度页的四个深链参数：`?job_id=` / `?reminder=` / `?track=` / `?reminders=`（整改 #13 / #18 / Q-24）。
  *
  * ## 为什么必须只有一份实现
  *
- * 这三个参数来自不同地方：岗位详情页发 `job_id`、提醒通知发 `reminder`、投递记录的
- * 「查看进度」发 `track`。此前页面只读了 `job_id` 与 `status/keyword`，另外两个参数
- * 一路落空——后端早就在发精确链，前端不读就等于没做。
+ * 这四个参数来自不同地方：岗位详情页发 `job_id`、提醒通知发 `reminder`、投递记录的
+ * 「查看进度」发 `track`、首页「近期提醒 → 查看全部」发 `reminders`。此前页面只读了
+ * `job_id` 与 `status/keyword`，另外几个参数一路落空——后端早就在发精确链，前端不读
+ * 就等于没做。
  *
- * 一旦三处各写一份 `searchParams.get(...)`，清理时就会互相覆盖：关闭提醒抽屉时把
+ * 一旦各处各写一份 `searchParams.get(...)`，清理时就会互相覆盖：关闭提醒抽屉时把
  * `track` 一起删掉（用户刚点进来就被踢回全量列表），或者反过来。所以解析与清理都收在
- * 这里：**一次解析成三个整数**，清理时**只删自己那个键**，其余原样保留。
+ * 这里：**一次解析成三个整数 + 一个开关**，清理时**只删自己那个键**，其余原样保留。
  *
  * ## 解析口径
  *
  * 正整数才认；缺省 / 非数字 / `0` / 负数一律当作"没有这个深链"。非法值不报错也不清参数
  * —— 它可能只是别人的链接拼错了，静默忽略比报错更不打扰（页面本身照常可用）。
+ * `reminders` 是**开关**而不是 id（`1` 为真，其余为假）：它不许走 `parseDeepLinkId`。
  */
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -28,16 +30,19 @@ export interface TrackerDeepLinks {
   reminderId: number | null;
   /** `?track=N`：滚动定位并临时高亮这条进度（投递记录「查看进度」）。 */
   trackId: number | null;
+  /** `?reminders=1`：进页直接打开「全部提醒」面板（首页「查看全部」）。 */
+  panel: boolean;
 }
 
 /** 可以被单独清除的深链键。 */
-export type TrackerDeepLinkKey = "job_id" | "reminder" | "track";
+export type TrackerDeepLinkKey = "job_id" | "reminder" | "track" | "reminders";
 
 /** URL 参数里出现的键名（与后端的 deep_link 逐字对应，不许改名）。 */
 export const TRACKER_DEEP_LINK_KEYS: readonly TrackerDeepLinkKey[] = [
   "job_id",
   "reminder",
   "track",
+  "reminders",
 ];
 
 /** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
@@ -50,12 +55,13 @@ export function parseDeepLinkId(raw: string | null): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-/** 从 URLSearchParams 一次解出三个 id（唯一实现）。 */
+/** 从 URLSearchParams 一次解出三个 id 与面板开关（唯一实现）。 */
 export function parseTrackerDeepLinks(params: URLSearchParams): TrackerDeepLinks {
   return {
     jobId: parseDeepLinkId(params.get("job_id")),
     reminderId: parseDeepLinkId(params.get("reminder")),
     trackId: parseDeepLinkId(params.get("track")),
+    panel: params.get("reminders") === "1",
   };
 }
 
@@ -76,6 +82,7 @@ export function useTrackerDeepLink(): TrackerDeepLinkState {
   const jobRaw = searchParams.get("job_id");
   const reminderRaw = searchParams.get("reminder");
   const trackRaw = searchParams.get("track");
+  const remindersRaw = searchParams.get("reminders");
 
   // 依赖原始字符串而不是 searchParams 对象：后者每次渲染都是新实例，
   // useMemo 会退化成每次重算（下游 effect 的依赖也就不再稳定）。
@@ -84,8 +91,9 @@ export function useTrackerDeepLink(): TrackerDeepLinkState {
       jobId: parseDeepLinkId(jobRaw),
       reminderId: parseDeepLinkId(reminderRaw),
       trackId: parseDeepLinkId(trackRaw),
+      panel: remindersRaw === "1",
     }),
-    [jobRaw, reminderRaw, trackRaw],
+    [jobRaw, reminderRaw, trackRaw, remindersRaw],
   );
 
   const clear = useCallback(

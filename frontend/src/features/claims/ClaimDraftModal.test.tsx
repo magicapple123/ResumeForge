@@ -9,16 +9,24 @@
  * 断言文案一律走 `t()`：测试里的中文也属于以后要迁移的存量文案，不写第二份字面量。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { emptyClaim } from "../../types";
 import type { ClaimPayload } from "../../types";
 import { makeEntry, makeWorkspace } from "../../test/profileWorkspaceFixture";
 import ClaimDraftModal from "./ClaimDraftModal";
+import { applyClaimDraftResult, clearClaimDraftInput, readClaimDraftInput } from "./claimDraftStore";
 
 const apiMocks = vi.hoisted(() => ({
-  draftClaims: vi.fn(),
   createClaim: vi.fn(),
 }));
 
@@ -27,6 +35,18 @@ vi.mock("../../api/claims", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/claims")>()),
   ...apiMocks,
 }));
+
+/**
+ * Q-10：生成已改成**服务端任务**，组件不再等 Promise；结果由轮询层经
+ * `applyClaimDraftResult` 交回。这里只钉"发起了什么任务"与"结果回来后界面怎么变"，
+ * 轮询本身归 `backgroundTasks` 的测试。
+ */
+const taskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  attachAiTaskUi: vi.fn(() => () => {}),
+}));
+
+vi.mock("../../utils/aiTaskEntry", () => taskMocks);
 
 const profileMocks = vi.hoisted(() => ({
   getWorkspace: vi.fn(),
@@ -90,11 +110,22 @@ function pasteAndGenerate(text = "负责门店排班与库存盘点") {
   fireEvent.click(generateButton());
 }
 
+/** 让"服务端任务"跑完：把结果派发给台账草稿的 sink（等价于轮询层做的事）。 */
+async function finishDraftTask(drafts: ClaimPayload[], notes: string[] = []) {
+  await waitFor(() => expect(taskMocks.startAiTask).toHaveBeenCalled());
+  await act(async () => {
+    applyClaimDraftResult(1, { drafts, notes });
+  });
+}
+
 beforeEach(() => {
-  apiMocks.draftClaims.mockReset();
   apiMocks.createClaim.mockReset();
+  taskMocks.startAiTask.mockReset();
+  taskMocks.startAiTask.mockResolvedValue({ id: 1, key: "claims_draft#1" });
+  taskMocks.attachAiTaskUi.mockClear();
   profileMocks.getWorkspace.mockReset();
   profileMocks.getWorkspace.mockResolvedValue(workspaceWithEntries());
+  clearClaimDraftInput();
 });
 
 /** 打开「从资料选择」下拉并点某条资料。 */
@@ -136,15 +167,15 @@ describe("ClaimDraftModal 的排版与阶段", () => {
     fireEvent.click(generateButton());
 
     expect(await screen.findByText(t("claimDraftModal.toast.pasteFirst"))).toBeInTheDocument();
-    expect(apiMocks.draftClaims).not.toHaveBeenCalled();
+    expect(taskMocks.startAiTask).not.toHaveBeenCalled();
     expect(screen.queryByText(t("claimDraftModal.empty.nothingExtracted"))).not.toBeInTheDocument();
   });
 
   it("生成出 0 条时显示空态，文案说明「没提取到可入库的事实」", async () => {
-    apiMocks.draftClaims.mockResolvedValue({ drafts: [], notes: [] });
     renderModal();
 
     pasteAndGenerate();
+    await finishDraftTask([]);
 
     expect(
       await screen.findByText(t("claimDraftModal.empty.nothingExtracted")),
@@ -152,10 +183,10 @@ describe("ClaimDraftModal 的排版与阶段", () => {
   });
 
   it("有草稿后 footer 变成「取消 + 保存勾选的 N 条」，N 随勾选实时更新", async () => {
-    apiMocks.draftClaims.mockResolvedValue({ drafts: [draft("A"), draft("B")], notes: [] });
     renderModal();
 
     pasteAndGenerate();
+    await finishDraftTask([draft("A"), draft("B")]);
 
     expect(
       await footer().findByRole("button", {
@@ -178,9 +209,9 @@ describe("ClaimDraftModal 的排版与阶段", () => {
 
 describe("ClaimDraftModal 的重新生成", () => {
   it("点「重新生成」先给覆盖确认，取消后不再发请求、草稿保留", async () => {
-    apiMocks.draftClaims.mockResolvedValue({ drafts: [draft("A")], notes: [] });
     renderModal();
     pasteAndGenerate();
+    await finishDraftTask([draft("A")]);
     await footer().findByRole("button", {
       name: labelPattern(t("claimDraftModal.action.saveSelected", { count: 1 })),
     });
@@ -198,17 +229,17 @@ describe("ClaimDraftModal 的重新生成", () => {
     fireEvent.click(cancelButton);
 
     await waitFor(() => expect(popover.className).toMatch(/leave|hidden/));
-    expect(apiMocks.draftClaims).toHaveBeenCalledTimes(1);
+    expect(taskMocks.startAiTask).toHaveBeenCalledTimes(1);
     expect(screen.getByDisplayValue("A")).toBeInTheDocument();
   });
 });
 
 describe("ClaimDraftModal 的保存", () => {
   it("只提交勾选的行", async () => {
-    apiMocks.draftClaims.mockResolvedValue({ drafts: [draft("A"), draft("B")], notes: [] });
     apiMocks.createClaim.mockResolvedValue({ id: 1 });
     renderModal();
     pasteAndGenerate();
+    await finishDraftTask([draft("A"), draft("B")]);
     await footer().findByRole("button", {
       name: labelPattern(t("claimDraftModal.action.saveSelected", { count: 2 })),
     });
@@ -225,9 +256,9 @@ describe("ClaimDraftModal 的保存", () => {
   });
 
   it("取消会清掉「生成过」的标记，不会把下次打开说成失败", async () => {
-    apiMocks.draftClaims.mockResolvedValue({ drafts: [], notes: [] });
     renderModal();
     pasteAndGenerate();
+    await finishDraftTask([]);
     await screen.findByText(t("claimDraftModal.empty.nothingExtracted"));
 
     fireEvent.click(
@@ -240,6 +271,107 @@ describe("ClaimDraftModal 的保存", () => {
       ).not.toBeInTheDocument(),
     );
     expect(generateButton()).toBeInTheDocument();
+  });
+});
+
+describe("ClaimDraftModal 的任务化（Q-10）", () => {
+  it("生成走服务端任务：kind / payload / label 对得上", async () => {
+    renderModal();
+
+    pasteAndGenerate("负责门店排班与库存盘点");
+
+    await waitFor(() => expect(taskMocks.startAiTask).toHaveBeenCalledTimes(1));
+    expect(taskMocks.startAiTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "claims_draft",
+        payload: expect.objectContaining({ raw_text: "负责门店排班与库存盘点" }),
+        label: t("claimDraftModal.task.label"),
+      }),
+    );
+    // 有人在看时不该再弹居中通知。
+    await waitFor(() => expect(taskMocks.attachAiTaskUi).toHaveBeenCalledWith("claims_draft#1"));
+  });
+
+  it("已有草稿时，后台结果先在列表上方的内联确认条里问再替换", async () => {
+    renderModal();
+    pasteAndGenerate();
+    await finishDraftTask([draft("A")]);
+    await footer().findByRole("button", {
+      name: labelPattern(t("claimDraftModal.action.saveSelected", { count: 1 })),
+    });
+
+    await act(async () => {
+      applyClaimDraftResult(2, { drafts: [draft("B")], notes: [] });
+    });
+
+    // 确认条就在列表上方（弹层内联，不再叠一层居中弹窗）。
+    const bar = await waitFor(() => {
+      const node = document.querySelector(".claim-draft-incoming");
+      if (!(node instanceof HTMLElement)) throw new Error("inline confirm bar not found");
+      return node;
+    });
+    expect(bar).toHaveTextContent(t("claimDraftModal.replace.title"));
+    expect(bar).toHaveTextContent(t("claimDraftModal.replace.body", { count: 1 }));
+    // 还没选之前，列表里正在核对的那条一个字都没被换掉。
+    expect(screen.getByDisplayValue("A")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("B")).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(bar).getByRole("button", {
+        name: labelPattern(t("claimDraftModal.replace.confirm")),
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByDisplayValue("B")).toBeInTheDocument());
+    // 选完就收：确认条不该留在列表上方继续问同一个问题。
+    await waitFor(() =>
+      expect(document.querySelector(".claim-draft-incoming")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("内联确认条选「保留当前」：当前草稿原样不动，提示收起", async () => {
+    renderModal();
+    pasteAndGenerate();
+    await finishDraftTask([draft("A")]);
+    await footer().findByRole("button", {
+      name: labelPattern(t("claimDraftModal.action.saveSelected", { count: 1 })),
+    });
+
+    await act(async () => {
+      applyClaimDraftResult(2, { drafts: [draft("B")], notes: [] });
+    });
+
+    const bar = await waitFor(() => {
+      const node = document.querySelector(".claim-draft-incoming");
+      if (!(node instanceof HTMLElement)) throw new Error("inline confirm bar not found");
+      return node;
+    });
+    fireEvent.click(
+      within(bar).getByRole("button", {
+        name: labelPattern(t("common.action.keepCurrent")),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector(".claim-draft-incoming")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByDisplayValue("A")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("B")).not.toBeInTheDocument();
+  });
+
+  it("切页回来能恢复未提交的原文（输入草稿）", async () => {
+    const first = render(
+      <AntdApp>
+        <ClaimDraftModal open onClose={() => {}} onSaved={() => {}} />
+      </AntdApp>,
+    );
+    fireEvent.change(rawTextArea(), { target: { value: "尚未提交的原文" } });
+    await waitFor(() => expect(readClaimDraftInput()?.rawText).toBe("尚未提交的原文"));
+    first.unmount();
+
+    renderModal();
+
+    expect(rawTextArea().value).toBe("尚未提交的原文");
   });
 });
 

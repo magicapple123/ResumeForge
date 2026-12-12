@@ -119,6 +119,8 @@ const applyQueue = {
   "applyQueue.toast.greetingGenerated": "Generated a greeting for this Job",
   "applyQueue.toast.greetingDefault": "Filled in the default greeting (no model configured)",
   "applyQueue.toast.greetingFailed": "Could not generate the greeting",
+  /** Label shown in the header task bar: the task runs on the server, switching pages is fine. */
+  "applyQueue.task.greetingLabel": "Preview greeting for {title}",
   "applyQueue.toast.updated": "Queue item updated",
   "applyQueue.toast.updateFailed": "Could not update the queue item",
 

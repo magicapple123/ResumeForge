@@ -9,8 +9,11 @@
  * 这两个域放同一个文件，是因为它们共用同一份 jobApiMocks（listJobs/getJob）：
  * 深链要看岗位名，导入面板的提醒下拉也拉岗位。
  */
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TRACKER_PARSE_TASK_KIND } from "../features/tracker/trackerParseStore";
+import { t } from "../i18n";
+import { dispatchAiTaskResult } from "../utils/aiTaskResultSink";
 import { cleanupTrackerPage, renderPage, resetTrackerApiMocks } from "../test/trackerPageHarness";
 
 const apiMocks = vi.hoisted(() => ({
@@ -35,11 +38,98 @@ const jobApiMocks = vi.hoisted(() => ({ listJobs: vi.fn(), getJob: vi.fn() }));
 
 vi.mock("../api/jobs", () => jobApiMocks);
 
+/**
+ * 导入弹窗的识别已改成**服务端任务**（Q-10）：组件只负责 `startAiTask`，结果由轮询层经
+ * `dispatchAiTaskResult("tracker_parse", ...)` 交回 `trackerParseStore`。这里只钉"发起了
+ * 什么任务"与"结果回来后界面怎么变"，轮询本身归 `backgroundTasks` 的测试。
+ *
+ * 展开真实模块再覆盖：生产代码新增一个导出时，显式列举的 mock 会让调用方直接崩。
+ */
+const taskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  attachAiTaskUi: vi.fn(() => () => {}),
+  cancelAiTaskEntry: vi.fn(),
+}));
+
+vi.mock("../utils/aiTaskEntry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../utils/aiTaskEntry")>()),
+  ...taskMocks,
+}));
+
+/** 弹窗打开时会先问"配了模型没有"；默认按已配置，免得每次识别都走降级分支。 */
+const settingsMocks = vi.hoisted(() => ({ getLLMConfig: vi.fn() }));
+
+vi.mock("../api/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/settings")>()),
+  getLLMConfig: settingsMocks.getLLMConfig,
+}));
+
 beforeEach(() => {
   resetTrackerApiMocks(apiMocks, jobApiMocks);
+  settingsMocks.getLLMConfig
+    .mockReset()
+    .mockResolvedValue({ base_url: "https://example.com", model: "m" });
+  // 任务是秒回一个把手：识别结果不在 Promise 里，稍后由 `finishParseTask` 派发。
+  taskMocks.startAiTask
+    .mockReset()
+    .mockResolvedValue({ id: 1, key: TRACKER_PARSE_TASK_KIND + "#1" });
+  taskMocks.attachAiTaskUi.mockClear();
+  taskMocks.cancelAiTaskEntry.mockReset();
 });
 
 afterEach(cleanupTrackerPage);
+
+/**
+ * 让"服务端任务"跑完：把结果派发给 `tracker_parse` 的 sink（等价于轮询层做的事）。
+ *
+ * 结果形状就是后端 `result_ref`：`items`（`TrackMergePreview`：record / action / reason /
+ * current_status）、`notes`、`parse_engine`。任务化与同步端点共用 `preview_merges`，
+ * 所以"会新增 / 会更新"的判决照样随预览一起到。
+ */
+async function finishParseTask(
+  items: Record<string, unknown>[],
+  notes: string[] = [],
+  parseEngine: "ai" | "local" = "ai",
+) {
+  await waitFor(() => expect(taskMocks.startAiTask).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(taskMocks.attachAiTaskUi).toHaveBeenCalledWith(TRACKER_PARSE_TASK_KIND + "#1"),
+  );
+  await act(async () => {
+    dispatchAiTaskResult(TRACKER_PARSE_TASK_KIND, 1, {
+      items,
+      notes,
+      parse_engine: parseEngine,
+    });
+  });
+}
+
+/** 一条识别出的进度记录（与后端 `TrackRecordIn.model_dump()` 同形）。 */
+function record(overrides: Record<string, unknown> = {}) {
+  return {
+    company: "示例科技",
+    title: "后端开发实习生",
+    status: "interview",
+    stage_note: "",
+    applied_at: "",
+    status_date: "",
+    next_action: "",
+    next_action_date: "",
+    note: "",
+    evidence: "",
+    ...overrides,
+  };
+}
+
+/** 一条合并预览（与后端 `TrackMergePreview.model_dump()` 同形）。 */
+function preview(
+  action: "created" | "updated" | "unchanged",
+  reason: string,
+  currentStatus: string,
+  overrides: Record<string, unknown> = {},
+) {
+  return { record: record(overrides), action, reason, current_status: currentStatus };
+}
 
 describe("TrackImportModal", () => {
   async function openImport() {
@@ -53,72 +143,34 @@ describe("TrackImportModal", () => {
   }
 
   it("shows what will happen and why before writing anything", async () => {
-    apiMocks.parseTracks.mockResolvedValue({
-      items: [
-        {
-          record: {
-            company: "示例科技",
-            title: "后端开发实习生",
-            status: "interview",
-            stage_note: "",
-            applied_at: "",
-            status_date: "",
-            next_action: "",
-            next_action_date: "",
-            note: "",
-            evidence: "已进入面试环节",
-          },
-          action: "updated",
-          reason: "「已投递」推进为「面试」",
-          current_status: "applied",
-        },
-      ],
-      parse_engine: "ai",
-      notes: ["邮件里没有写投递日期"],
-    });
-
     await openImport();
+    await finishParseTask(
+      [preview("updated", "「已投递」推进为「面试」", "applied", { evidence: "已进入面试环节" })],
+      ["邮件里没有写投递日期"],
+    );
 
-    expect(await screen.findByText("更新进度")).toBeInTheDocument();
+    // 识别是任务而不是同步请求：正文与图片 data URL 都在 payload 里。
+    expect(taskMocks.startAiTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: TRACKER_PARSE_TASK_KIND,
+        payload: {
+          source_text: "【示例科技有限公司】您投递的「后端开发实习生」岗位已进入面试环节。",
+          image_data_urls: [],
+        },
+      }),
+    );
+    expect(await screen.findByText(t("trackerImport.mergeAction.updated"))).toBeInTheDocument();
     // 原因比结论重要：用户据此判断这条该不该勾。
     expect(screen.getByText("「已投递」推进为「面试」")).toBeInTheDocument();
     expect(screen.getByText("依据：已进入面试环节")).toBeInTheDocument();
     expect(screen.getByText(/邮件里没有写投递日期/)).toBeInTheDocument();
+    // 有判决就不该退化成"待确认"——那只是服务端没给 action 时的兜底。
+    expect(screen.queryByText(t("trackerImport.pending.tag"))).not.toBeInTheDocument();
     // 预览阶段绝不能写数据。
     expect(apiMocks.applyTracks).not.toHaveBeenCalled();
   });
 
   it("submits only the checked records", async () => {
-    const record = {
-      company: "示例科技",
-      title: "后端开发实习生",
-      status: "interview" as const,
-      stage_note: "",
-      applied_at: "",
-      status_date: "",
-      next_action: "",
-      next_action_date: "",
-      note: "",
-      evidence: "",
-    };
-    apiMocks.parseTracks.mockResolvedValue({
-      items: [
-        {
-          record,
-          action: "created",
-          reason: "新增「示例科技 · 后端开发实习生」",
-          current_status: "",
-        },
-        {
-          record: { ...record, title: "算法实习生" },
-          action: "unchanged",
-          reason: "状态本来就是「面试」，没有新变化",
-          current_status: "interview",
-        },
-      ],
-      parse_engine: "ai",
-      notes: [],
-    });
     apiMocks.applyTracks.mockResolvedValue({
       items: [],
       created: 1,
@@ -127,8 +179,14 @@ describe("TrackImportModal", () => {
     });
 
     await openImport();
-    await screen.findByText("新增记录");
+    await finishParseTask([
+      preview("created", "新增「示例科技 · 后端开发实习生」", ""),
+      preview("unchanged", "状态本来就是「面试」，没有新变化", "interview", {
+        title: "算法实习生",
+      }),
+    ]);
 
+    await screen.findByText(t("trackerImport.mergeAction.created"));
     const checkboxes = screen.getAllByRole("checkbox");
     fireEvent.click(checkboxes[1]); // 取消第二条
     fireEvent.click(screen.getByRole("button", { name: /确认写入勾选的 1 条/ }));
@@ -140,31 +198,31 @@ describe("TrackImportModal", () => {
   });
 
   it("reports created and updated separately instead of a flat success", async () => {
-    const record = {
-      company: "示例科技",
-      title: "后端开发实习生",
-      status: "interview" as const,
-      stage_note: "",
-      applied_at: "",
-      status_date: "",
-      next_action: "",
-      next_action_date: "",
-      note: "",
-      evidence: "",
-    };
-    apiMocks.parseTracks.mockResolvedValue({
-      items: [{ record, action: "created", reason: "新增", current_status: "" }],
-      parse_engine: "ai",
-      notes: [],
-    });
     apiMocks.applyTracks.mockResolvedValue({ items: [], created: 1, updated: 2, unchanged: 0 });
 
     await openImport();
-    await screen.findByText("新增记录");
+    await finishParseTask([preview("created", "新增", "")]);
+    await screen.findByText(t("trackerImport.mergeAction.created"));
     fireEvent.click(screen.getByRole("button", { name: /确认写入/ }));
 
     // 全都说成"已保存"会让用户以为每条进度都更新了。
     expect(await screen.findByText(/新增 1 条，更新 2 条/)).toBeInTheDocument();
+  });
+
+  it("local 引擎（服务端回退关键词匹配）不预勾选：必须逐条确认，不能一键全写", async () => {
+    await openImport();
+    await finishParseTask([preview("created", "新增", "")], [], "local");
+
+    await screen.findByText(t("trackerImport.mergeAction.created"));
+    // 一行都没勾：点主按钮只会提示"请至少勾选一条"，不会把关键词匹配的结果一键写进去。
+    fireEvent.click(screen.getByRole("button", { name: /确认写入勾选的 0 条/ }));
+    expect(await screen.findByText(/请至少勾选一条/)).toBeInTheDocument();
+    expect(apiMocks.applyTracks).not.toHaveBeenCalled();
+
+    // 逐条勾上才写得出去。
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /确认写入勾选的 1 条/ }));
+    await waitFor(() => expect(apiMocks.applyTracks).toHaveBeenCalledTimes(1));
   });
 });
 

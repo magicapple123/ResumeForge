@@ -5,10 +5,22 @@
  * 草稿一律带「待确认」状态入库，所以这里的核对环节不是走过场：用户至少要看一眼
  * 原始事实有没有被曲解。候选表述允许就地改，因为那是最常需要调整的一栏。
  */
-import { App, Button, Checkbox, Input, Modal, Popconfirm, Select, Space, Typography } from "antd";
-import { useRef, useState } from "react";
+import {App, Button, Input, Modal, Popconfirm, Select, Space, Typography, } from "antd";
+import { useCallback, useEffect, useRef, useState } from "react";
 import EmptyState from "../../components/common/EmptyState";
-import { createClaim, draftClaims } from "../../api/claims";
+import InlineConfirmBar from "../../components/common/InlineConfirmBar";
+import ClaimDraftRows, { type DraftRow } from "./ClaimDraftRows";
+import { createClaim } from "../../api/claims";
+import { startAiTask, attachAiTaskUi } from "../../utils/aiTaskEntry";
+import {
+  CLAIM_DRAFT_TASK_KIND,
+  clearClaimDraftInput,
+  clearClaimDraftResult,
+  getClaimDraftResult,
+  readClaimDraftInput,
+  subscribeClaimDraftResult,
+  writeClaimDraftInput,
+} from "./claimDraftStore";
 import { useApi } from "../../hooks/useApi";
 import {
   buildClaimEntryGroups,
@@ -28,12 +40,6 @@ import { CLAIM_CATEGORIES } from "../../types";
  * 一行草稿。可提交的内容单独放在 `payload` 里，而不是把 UI 状态（勾选、行号）混进
  * payload 再"提交时抠掉"——那样早晚会漏抠一个字段。
  */
-interface DraftRow {
-  key: number;
-  checked: boolean;
-  payload: ClaimPayload;
-}
-
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -54,6 +60,26 @@ export default function ClaimDraftModal({ open, onClose, onSaved }: Props) {
   // 打开弹窗还没点生成时什么都不该显示。
   const [generated, setGenerated] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** 正在跑的任务登记键：用于"有人在看就不弹居中通知"以及取消。 */
+  const [taskKey, setTaskKey] = useState<string | null>(null);
+  /** 行状态的最新值：结果回调在 effect 里，读 state 会拿到闭包里的旧值。 */
+  const rowsRef = useRef<DraftRow[]>([]);
+  /**
+   * 后台结果回来、而列表里已经有草稿时的**待定结果**。
+   *
+   * 以前这里开 `modal.confirm`：弹窗里再压一层居中弹窗（叠层守卫 P3 不允许）。现在改成
+   * 列表上方的内联确认条——用户正在核对的那批草稿就在眼前，确认条紧挨着它，替换与否
+   * 一目了然，也不必先关掉一层才能看见自己被换掉了什么。
+   */
+  const [pendingResult, setPendingResult] = useState<{
+    rows: DraftRow[];
+    notes: string[];
+  } | null>(null);
+  // 在 effect 里同步（渲染期写 ref 会被 `react-hooks/refs` 判错）：结果派发总发生在
+  // 一次提交之后，读到的就是最新一轮的行。
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
 
   // P3：从资料库选一条，把原文 / 主体 / 分类预填进来（纯前端，不改后端协议）。
   const workspace = useApi(() => getWorkspace(), [open], {
@@ -71,12 +97,94 @@ export default function ClaimDraftModal({ open, onClose, onSaved }: Props) {
   const reset = () => {
     setRows([]);
     setNotes([]);
+    setPendingResult(null);
     // 必须一起清掉：否则关掉再开会立刻说「没提取到事实」，把一次正常启动说成失败。
     setGenerated(false);
     setEntryId(undefined);
     setPendingEntryId(undefined);
+    setTaskKey(null);
     lastApplied.current = null;
+    // 已经保存成功，输入草稿没有留着的必要（下次打开应该是干净的）。
+    clearClaimDraftInput();
   };
+
+  /**
+   * 把一批草稿落到列表上。直接回填与用户在内联确认条上选「替换」走的是同一条路，
+   * 免得两条路各写一遍「0 条要提示」这类细节后渐渐长出差异。
+   */
+  const fillRows = useCallback(
+    (nextRows: DraftRow[], nextNotes: string[]) => {
+      setRows(nextRows);
+      setNotes(nextNotes);
+      setGenerated(true);
+      if (nextRows.length === 0) message.info(t("claimDraftModal.toast.noDrafts"));
+    },
+    [message],
+  );
+
+  /**
+   * 把任务结果落到界面。**已有草稿时先问再替换**：用户可能正在核对上一批，
+   * 后台结果直接把列表换掉等于悄悄丢掉他改过的内容。
+   */
+  const applyTaskResult = useCallback(() => {
+    const result = getClaimDraftResult();
+    if (!result) return;
+    const incoming: DraftRow[] = result.drafts.map((payload, index) => ({
+      key: index,
+      checked: true,
+      payload,
+    }));
+    if (rowsRef.current.length === 0) {
+      fillRows(incoming, result.notes);
+    } else {
+      // 只登记待定，不动列表：用户选「保留当前」时，他改过的内容一个字都不该被碰。
+      setPendingResult({ rows: incoming, notes: result.notes });
+    }
+    setBusy(false);
+    clearClaimDraftResult(result.taskId);
+  }, [fillRows]);
+
+  /** 内联确认条：选「替换为新草稿」。 */
+  const acceptPendingResult = () => {
+    const pending = pendingResult;
+    setPendingResult(null);
+    if (pending) fillRows(pending.rows, pending.notes);
+  };
+
+  /** 内联确认条：选「保留当前」，当前草稿原样不动。 */
+  const keepCurrentDrafts = () => setPendingResult(null);
+
+  // 订阅任务结果：任务在服务端跑，界面关掉也能跑完；重开时这里把结果接回来。
+  useEffect(() => subscribeClaimDraftResult(applyTaskResult), [applyTaskResult]);
+
+  // 任务在跑时声明"界面正开着"：完成提醒不再弹居中弹窗（结果已经画在眼前）。
+  useEffect(() => {
+    if (!taskKey) return undefined;
+    return attachAiTaskUi(taskKey);
+  }, [taskKey]);
+
+  // 输入草稿：切页回来能接上刚才粘贴的原文与分类。
+  //
+  // 恢复是"与外部存储同步"，只在打开那一刻补一次空字段，不是从 props/state 派生的值；
+  // 规则在这里会误报成级联渲染。落盘那条 effect 靠"三字段全空就不写"避开首帧空值
+  // 覆盖草稿的坑（先恢复、后落盘，同一次提交里落盘看到的是空值 → 直接跳过）。
+  /* eslint-disable react-hooks/set-state-in-effect -- 打开时与 sessionStorage 同步（只补空字段） */
+  useEffect(() => {
+    if (!open) return;
+    const saved = readClaimDraftInput();
+    if (!saved) return;
+    setRawText((current) => current || saved.rawText);
+    setSubject((current) => current || saved.subject);
+    setCategory((current) => current || (saved.category as ClaimDraftPayload["category"]));
+  }, [open]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (!open) return;
+    // 三个字段都空时不写：避免把"刚清空的表单"当成草稿存下来。
+    if (!rawText && !subject) return;
+    writeClaimDraftInput({ rawText, subject, category });
+  }, [open, rawText, subject, category]);
 
   /** 把选中的资料写进表单（原文按板块字段拼好，主体 / 分类预填，用户仍可改）。 */
   const applyEntry = (pickedId: string) => {
@@ -130,16 +238,21 @@ export default function ClaimDraftModal({ open, onClose, onSaved }: Props) {
     }
     setBusy(true);
     try {
-      const result = await draftClaims({ category, subject, raw_text: rawText });
-      setRows(result.drafts.map((payload, index) => ({ key: index, checked: true, payload })));
-      setNotes(result.notes);
-      setGenerated(true);
-      if (result.drafts.length === 0) message.info(t("claimDraftModal.toast.noDrafts"));
+      // 起的是**服务端任务**：离开这页也继续跑，回来时结果经 `claimDraftStore` 回填。
+      const started = await startAiTask({
+        kind: CLAIM_DRAFT_TASK_KIND,
+        payload: { category, subject, raw_text: rawText },
+        label: t("claimDraftModal.task.label"),
+        // 失败 / 取消没有结果要交回，这里只收按钮的忙碌态。
+        onFinished: (task) => {
+          if (task.status !== "completed") setBusy(false);
+        },
+      });
+      setTaskKey(started.key);
     } catch (error) {
       message.error(
         error instanceof Error ? error.message : t("claimDraftModal.error.generateFailed"),
       );
-    } finally {
       setBusy(false);
     }
   };
@@ -328,37 +441,22 @@ export default function ClaimDraftModal({ open, onClose, onSaved }: Props) {
           <EmptyState inline description={t("claimDraftModal.empty.nothingExtracted")} />
         )}
 
+        {/* P3：结果回来时列表里已有草稿 —— 在列表正上方就地选，不另开一层居中弹窗。
+            「保留当前」只关掉这条提示，下面的草稿一个字都不动。 */}
+        {pendingResult && (
+          <InlineConfirmBar
+            className="claim-draft-incoming"
+            title={t("claimDraftModal.replace.title")}
+            description={t("claimDraftModal.replace.body", { count: pendingResult.rows.length })}
+            confirmLabel={t("claimDraftModal.replace.confirm")}
+            keepLabel={t("common.action.keepCurrent")}
+            onConfirm={acceptPendingResult}
+            onKeep={keepCurrentDrafts}
+          />
+        )}
+
         {rows.length > 0 && (
-          <div className="claim-draft-list">
-            {rows.map((row) => (
-              <div key={row.key} className="claim-draft-row">
-                <Checkbox
-                  checked={row.checked}
-                  onChange={(event) => toggle(row.key, event.target.checked)}
-                />
-                <div className="claim-draft-fields">
-                  <Input
-                    value={row.payload.title}
-                    onChange={(event) => update(row.key, { title: event.target.value })}
-                    placeholder={t("claimDraftModal.placeholder.title")}
-                    maxLength={200}
-                  />
-                  <Input.TextArea
-                    rows={2}
-                    value={row.payload.source_fact}
-                    onChange={(event) => update(row.key, { source_fact: event.target.value })}
-                    placeholder={t("claimDraftModal.placeholder.sourceFact")}
-                  />
-                  <Input.TextArea
-                    rows={2}
-                    value={row.payload.candidate_wording}
-                    onChange={(event) => update(row.key, { candidate_wording: event.target.value })}
-                    placeholder={t("claimDraftModal.placeholder.candidateWording")}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+          <ClaimDraftRows rows={rows} onToggle={toggle} onChange={update} />
         )}
       </Space>
     </Modal>

@@ -11,7 +11,12 @@ import { resetContextMenuForTests } from "../context-menu/contextMenuStore";
 import AiPolishLayer from "./AiPolishLayer";
 
 vi.mock("../../api/settings", () => ({ getLLMConfig: vi.fn() }));
-vi.mock("../../api/writing", () => ({ polishSelection: vi.fn() }));
+const taskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  attachAiTaskUi: vi.fn(() => () => {}),
+  cancelAiTaskEntry: vi.fn(async () => undefined),
+}));
+vi.mock("../../utils/aiTaskEntry", () => taskMocks);
 vi.mock("../../api/resumeWriting", () => ({
   rewriteStar: vi.fn(),
   generatePhrases: vi.fn(),

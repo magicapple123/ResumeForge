@@ -242,3 +242,35 @@ describe("深链参数之间互不覆盖", () => {
     });
   });
 });
+
+/**
+ * Q-24：首页「近期提醒 → 查看全部」用 `?reminders=1` 进页，直接打开全部提醒面板；
+ * 关掉面板要把参数清掉，否则刷新/返回又会自动弹。
+ */
+describe("?reminders=1 打开全部提醒面板（Q-24）", () => {
+  it("进页即打开面板，且不是单条详情抽屉", async () => {
+    renderPage(["/tracker?reminders=1"], <LocationProbe />);
+
+    await waitFor(() => expect(panelOpen()).toBe(true));
+    // 面板 ≠ 抽屉：这条参数不展开任何单条详情。
+    expect(drawerTitle()).toBeNull();
+    expect(currentUrl()).toBe("/tracker?reminders=1");
+  });
+
+  it("关掉面板后 URL 里的 reminders 消失，刷新不再自动弹", async () => {
+    renderPage(["/tracker?reminders=1"], <LocationProbe />);
+    await waitFor(() => expect(panelOpen()).toBe(true));
+
+    const closeButton = document.querySelector<HTMLElement>(".ant-modal-close");
+    expect(closeButton).not.toBeNull();
+    fireEvent.click(closeButton as HTMLElement);
+
+    await waitFor(() => expect(currentUrl()).toBe("/tracker"));
+  });
+
+  it("?reminders=0 / 缺省 都不打开面板（开关而不是 id）", async () => {
+    renderPage(["/tracker?reminders=0"], <LocationProbe />);
+    await waitFor(() => expect(apiMocks.listTrackStats).toHaveBeenCalled());
+    expect(panelOpen()).toBe(false);
+  });
+});

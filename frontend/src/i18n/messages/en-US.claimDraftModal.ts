@@ -53,6 +53,11 @@ const claimDraftModal = {
   "claimDraftModal.toast.saved": "Added {count} entries to the fact ledger as Pending",
   "claimDraftModal.error.generateFailed": "Could not generate drafts",
   "claimDraftModal.error.saveFailed": "Could not save",
+  "claimDraftModal.task.label": "Draft ledger entries from material",
+  "claimDraftModal.replace.title": "New drafts finished in the background",
+  "claimDraftModal.replace.body":
+    "This run produced {count} candidates. Replace the current list? Your edits will be lost.",
+  "claimDraftModal.replace.confirm": "Replace with new drafts",
 } as const;
 
 export default claimDraftModal;

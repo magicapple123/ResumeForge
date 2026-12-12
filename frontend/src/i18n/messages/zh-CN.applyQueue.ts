@@ -125,6 +125,8 @@ const applyQueue = {
   "applyQueue.toast.greetingGenerated": "已按岗位生成招呼语",
   "applyQueue.toast.greetingDefault": "已填入默认招呼语（未配置模型）",
   "applyQueue.toast.greetingFailed": "生成招呼语失败",
+  /** 页头任务条上的说明：这条任务在服务端跑，切页也不中断。 */
+  "applyQueue.task.greetingLabel": "生成招呼语预览：{title}",
   "applyQueue.toast.updated": "队列条目已更新",
   "applyQueue.toast.updateFailed": "更新失败",
 
