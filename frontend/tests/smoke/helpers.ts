@@ -12,8 +12,8 @@ import {
  * - `dismissGuide`：首启动引导在全新浏览器上下文里必然弹出，统一等它出现再关掉
  *   （与既有 smoke.spec.ts 的内联实现同款，收敛到一处）。
  * - `scopedDataset`：每个用例经 API 自建一份专属空数据集并激活，teardown 删掉。
- *   激活态是后端全局状态，sample/load 那种"只建不删"的模式会让示例数据跨用例
- *   累积；专属数据集让新用例可以精确断言（列表为空/恰好一条）。
+ *   激活态是后端全局状态；专属数据集让新用例可以精确断言（列表为空/恰好一条），
+ *   不会把数据跨用例累积。
  * - `api`：一个用例生命周期的 APIRequestContext，免每个用例自己 new/dispose。
  *
  * 注意：一份数据集就是一整份数据库（岗位、资料、简历、**设置**全在里面），所以
@@ -95,8 +95,9 @@ interface SmokeFixtures {
 /* eslint-disable react-hooks/rules-of-hooks -- Playwright fixture 的 use 不是 React Hook */
 export const test = base.extend<SmokeFixtures>({
   // Playwright 要求 fixture 第一个参数必须是解构模式（哪怕是空的），空模式会触发
-  // no-empty-pattern——两边的约束都是硬的，只能在这里豁免。
-  api: async ({}, use) => { // eslint-disable-line no-empty-pattern
+  // no-empty-pattern——两边的约束都是硬的，只能在这里豁免（必须放在参数行之前）。
+  // eslint-disable-next-line no-empty-pattern -- Playwright fixture 协议要求空解构
+  api: async ({}, use) => {
     const api = await playwrightRequest.newContext();
     await use(api);
     await api.dispose();
