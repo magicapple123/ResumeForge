@@ -122,6 +122,20 @@ if [ -n "$STAGED_P" ] || [ -n "$STAGED_TS" ]; then
   fi
 fi
 
+# 3b) 根目录卫生（无条件跑，约 2 秒）
+# 2026-12-12：根目录曾同时躺着 5 份实施期材料（任务书 / 问题清单 / Agent 提示词 /
+# 两份 .miora），4 份未被 .gitignore 忽略，一次 `git add -A` 就会进公开仓库。
+# 这一段**不挂在"改了代码"的条件下**：放进来一份 .md 往往和代码无关，
+# 而这恰恰是最容易被忽略的一次提交。守的是"根层不许有未跟踪且未忽略的条目"。
+PYH=""
+if [ -x "backend/.venv/Scripts/python.exe" ]; then PYH="backend/.venv/Scripts/python.exe"; fi
+if [ -z "$PYH" ]; then PYH=$(command -v python || true); fi
+if [ -n "$PYH" ]; then
+  echo "[pre-commit] repo root hygiene (no stray docs in repo root)..."
+  HYGIENE_OUT=$(cd backend && "$ROOT/$PYH" -m pytest tests/test_repo_root_hygiene.py -q -x --no-header -p no:cacheprovider 2>&1) || FAIL=1
+  printf '%s\n' "$HYGIENE_OUT" | tail -3
+fi
+
 # 4) Frontend i18n guards（cjkRatchet / 订阅 / key 契约 / product-copy 指纹）
 # 2026-10-27：此前这里只守后端，前端四条 i18n 守卫一条都不跑。实测一次
 # `cjkRatchet` 明确的红测试被提交成功——"pre-commit OK" 因此不可信。
