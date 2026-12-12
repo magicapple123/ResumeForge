@@ -172,6 +172,12 @@ export interface MailSyncRun {
   error: string;
 }
 
+export interface MailPausedAccount {
+  id: number;
+  email_address: string;
+  reason: string;
+}
+
 export interface MailSyncStatus {
   running: boolean;
   run_ids: number[];
@@ -179,4 +185,6 @@ export interface MailSyncStatus {
   interval_minutes: number;
   auto_sync_enabled: boolean;
   last_sync_at: string | null;
+  auto_sync_paused: boolean;
+  paused_accounts: MailPausedAccount[];
 }

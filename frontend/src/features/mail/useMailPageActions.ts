@@ -168,6 +168,8 @@ export function useMailPageActions({
         bcc: toStrings(payload.bcc),
         subject: String(payload.subject ?? ""),
         body: String(payload.body_text ?? ""),
+        // Q-15：草稿里引用与正文分开存，重新打开时读回来（否则再发一次就丢原文）。
+        quotedText: String(payload.quoted_text ?? ""),
         inReplyToMessageId: draft.in_reply_to_message_id,
         threadId: draft.thread_id,
         replyDraft: null,
@@ -202,7 +204,7 @@ export function useMailPageActions({
             ? t("mail.context.included")
             : action === "exclude"
               ? t("mail.context.excluded")
-              : t("mail.context.reset"),
+              : t("mail.context.resetToast"),
         );
         await detail.reload();
         onRefresh();

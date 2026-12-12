@@ -248,7 +248,10 @@ export interface MailReplyDraft {
   to: string[];
   cc: string[];
   subject: string;
+  /** Q-15：只有用户要写的话；引用不在这里（含 `>` 行的老接口除外）。 */
   body_text: string;
+  /** Q-15：只读的原文引用块（含 "在 … 写道：" 头），发送时拼回正文一次。 */
+  quoted_text?: string;
   can_reply_all: boolean;
   can_reply: boolean;
   reply_all_reason: string;

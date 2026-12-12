@@ -11,6 +11,33 @@
   border-right: 1px solid var(--rf-border-subtle);
 }
 
+/* ===== Batch bar (Q-10 多选 → AI 识别) =====
+   只在有选中项时出现，压在列表标题之上：用户点了勾选框，下一步动作就在眼前。
+   两行时（count 与按钮换行）不至于把列表挤没——`wrap` 由 antd Space 负责。 */
+.rf-mail-batch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--rf-border-subtle);
+  background: var(--rf-brand-tint);
+}
+
+.rf-mail-batch-count {
+  color: var(--rf-text-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 行首的勾选框：与发送者/主题列对齐，不挤占头像宽度。 */
+.rf-mail-row-check {
+  margin-top: 15px;
+  margin-left: 4px;
+  flex: none;
+}
+
 .rf-mail-list-caption {
   display: flex;
   align-items: center;
@@ -54,6 +81,17 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: 0 8px 10px;
+}
+
+/* 空态：块容器改成 flex，子项 `margin: auto` 吸收剩余空间做竖直居中。内容比容器高时
+   （窄窗口 / 带「重置筛选」按钮）auto margin 退化为 0，顶部不会被裁——这是它与
+   `justify-content: center` 的分界；`overflow-y: auto` 保留，长内容仍可滚。 */
+.rf-mail-list-scroll.is-empty {
+  display: flex;
+}
+
+.rf-mail-list-scroll.is-empty > .ant-empty {
+  margin: auto;
 }
 
 .rf-mail-list {

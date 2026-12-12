@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
 import { makeDetail } from "../../test/mailFixtures";
-import { buildReplyBody, formatQuotedBody } from "./replyCompose";
+import { appendQuotedText, buildReplyBody, formatQuotedBody } from "./replyCompose";
 
 describe("formatQuotedBody", () => {
   it("prefixes paragraphs and collapses repeated blank lines", () => {
@@ -29,5 +29,25 @@ describe("buildReplyBody", () => {
     expect(body).toContain("> Next steps below.");
     expect(body).not.toContain("\n\n\n");
     expect((body.match(/^>$/gm) ?? []).length).toBe(1);
+  });
+});
+
+describe("appendQuotedText（Q-15）", () => {
+  const quote = "在 2026-12-07 11:42，hr@example.com 写道：\n> 下周一上午十点";
+
+  it("把引用拼在用户正文之后，只出现一次", () => {
+    const body = appendQuotedText("收到，准时参加。", quote);
+    expect(body).toBe(`收到，准时参加。\n\n${quote}`);
+    expect(body.split("写道：").length - 1).toBe(1);
+  });
+
+  it("用户什么都没写时正文就是引用（引用照样发得出去）", () => {
+    expect(appendQuotedText("", quote)).toBe(quote);
+    expect(appendQuotedText("  \n", quote)).toBe(quote);
+  });
+
+  it("没有引用时正文原样返回", () => {
+    expect(appendQuotedText("only mine", "")).toBe("only mine");
+    expect(appendQuotedText("only mine", undefined)).toBe("only mine");
   });
 });

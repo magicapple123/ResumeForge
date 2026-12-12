@@ -75,7 +75,7 @@ export function useMailRowMenus({
           try {
             await updateJobView(item.id, { action: JOB_VIEW_ACTIONS[action] });
             toast.success(
-              action === "job_reset" ? t("mail.context.reset") : t("mail.context.excluded"),
+              action === "job_reset" ? t("mail.context.resetToast") : t("mail.context.excluded"),
             );
             onRefresh();
           } catch (jobError) {

@@ -33,6 +33,16 @@
   scrollbar-width: none;
 }
 
+/* 空态：容器已是 flex column，只给子项 `margin: auto` 吸收剩余空间做竖直居中；同时把
+   原来上下不对称的 10px padding 补成对称的 20px。 */
+.rf-mail-context-scroll.is-empty {
+  padding-block: 20px;
+}
+
+.rf-mail-context-scroll.is-empty > .ant-empty {
+  margin: auto;
+}
+
 .rf-mail-context-scroll::-webkit-scrollbar {
   display: none;
 }

@@ -2,7 +2,6 @@
 /** Compose form fields (prototype `.form-row`): 110px label column, 40px controls. */
 import { DeleteOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { Button, Collapse, Input, Select, Tag } from "antd";
-import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { useLocale } from "../../i18n/i18nContext";
 import { t } from "../../i18n";
@@ -24,6 +23,8 @@ interface Props {
   onSubjectChange: (value: string) => void;
   body: string;
   onBodyChange: (value: string) => void;
+  /** Q-15：只读原文引用；回复时才有，展示在编辑区下方的折叠卡里。 */
+  quotedText?: string;
   attachments: MailComposeAttachment[];
   onAddAttachment: () => void;
   onRemoveAttachment: (key: string) => void;
@@ -46,16 +47,16 @@ export default function MailComposeFields({
   onSubjectChange,
   body,
   onBodyChange,
+  quotedText,
   attachments,
   onAddAttachment,
   onRemoveAttachment,
   aiBar,
 }: Props) {
   useLocale();
-  const quotedLines = useMemo(
-    () => body.split("\n").filter((line) => line.startsWith(">")),
-    [body],
-  );
+  // Q-15：引用来自接口的 `quoted_text`（只读），不再从正文里解析 `>` 行——
+  // 那是同一份内容出现两次的根源（正文一份、折叠区一份），也逼着用户先删掉引文再写回复。
+  const quotedBlock = (quotedText ?? "").trim();
   const accountOptions = accounts
     .filter((account) => account.status !== "disabled")
     .map((account) => ({
@@ -129,7 +130,7 @@ export default function MailComposeFields({
             placeholder={t("mail.compose.bodyPlaceholder")}
             onChange={(event) => onBodyChange(event.target.value)}
           />
-          {quotedLines.length > 0 ? (
+          {quotedBlock ? (
             <Collapse
               ghost
               size="small"
@@ -138,7 +139,7 @@ export default function MailComposeFields({
                 {
                   key: "quote",
                   label: t("mail.compose.quotedOriginal"),
-                  children: <pre className="rf-mail-compose-quote">{quotedLines.join("\n")}</pre>,
+                  children: <pre className="rf-mail-compose-quote">{quotedBlock}</pre>,
                 },
               ]}
             />

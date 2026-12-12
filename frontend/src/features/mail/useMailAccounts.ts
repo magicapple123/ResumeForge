@@ -21,6 +21,8 @@ import {
 import type { MailAccount, MailAiStatus, MailSettings, MailSyncStatus } from "./types";
 
 const SYNC_POLL_MS = 3000;
+/** Idle status refresh: a low-frequency tick so a reauth-paused state does not linger on screen. */
+const IDLE_POLL_MS = 60_000;
 /** Direct run polling after a manual sync: fast syncs finish before the next status poll. */
 const SYNC_RUN_POLL_MS = 400;
 const SYNC_RUN_MAX_ATTEMPTS = 150;
@@ -56,7 +58,7 @@ export function useMailAccounts(): MailAccountsState {
   const accountsApi = useApi(() => listAccounts(), []);
   const settingsApi = useApi(() => getMailSettings(), []);
   const aiApi = useApi(() => getAiStatus(), []);
-  const syncApi = useApi(() => getSyncStatus(), []);
+  const syncApi = useApi(() => getSyncStatus(), [], { refetchOnFocus: {} });
   const [syncFinishedTick, setSyncFinishedTick] = useState(0);
   const wasRunning = useRef(false);
   const runningRunIds = useRef<number[]>([]);
@@ -85,8 +87,9 @@ export function useMailAccounts(): MailAccountsState {
       setSyncFinishedTick((tick) => tick + 1);
       void reloadAccounts();
       void reloadSettings();
+      void reloadSync();
     },
-    [reloadAccounts, reloadSettings],
+    [reloadAccounts, reloadSettings, reloadSync],
   );
 
   // Background runs (scheduled / startup / another tab) are only observable through
@@ -108,6 +111,18 @@ export function useMailAccounts(): MailAccountsState {
     }, SYNC_POLL_MS);
     return () => window.clearInterval(timer);
   }, [running, syncApi.data?.run_ids, reloadSync, notifyFinished]);
+
+  // Idle refresh: with no active run, poll the status at a low cadence so a reauth-paused
+  // account surfaces without a manual refresh. Re-entry after switching tabs is covered
+  // by the refetchOnFocus option above; this interval is the only idle timer and is
+  // cleared on unmount.
+  useEffect(() => {
+    if (running) return undefined;
+    const idleTimer = window.setInterval(() => {
+      void reloadSync();
+    }, IDLE_POLL_MS);
+    return () => window.clearInterval(idleTimer);
+  }, [running, reloadSync]);
 
   const startSyncNow = useCallback(async () => {
     try {

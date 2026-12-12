@@ -20,6 +20,12 @@ export interface MailListState {
   /** Refresh the per-view totals shown on the folder pills. */
   reloadCounts: (accountId: number | null) => Promise<void>;
   patchItem: (id: number, patch: Partial<MailMessageListItem>) => void;
+  /**
+   * 本地增减「未读」计数（Q-16）：标记未读 +1、打开未读邮件自动标已读 -1。
+   * 不发请求；clamp 到 ≥0。还不知道真实值（`viewCounts.unread` 不是数字）时不动——
+   * 猜一个数字比不动更糟。切账号时 `reloadCounts` 会用服务器值覆盖它，这是预期的。
+   */
+  bumpUnread: (delta: 1 | -1) => void;
   /** Per-view totals learned so far (folder tab counts). */
   viewCounts: Record<string, number>;
 }
@@ -81,6 +87,19 @@ export function useMailList(params: {
     [setData],
   );
 
+  /**
+   * Q-16：本地增减「未读」计数。只在已经知道真实值时才动（`typeof === "number"`），
+   * 否则宁可不显示也不猜一个数字；`Math.max(0, …)` 保证不会出现负数。
+   */
+  const bumpUnread = useCallback((delta: 1 | -1) => {
+    setCounts((prev) => {
+      const current = prev.unread;
+      if (typeof current !== "number") return prev;
+      const next = Math.max(0, current + delta);
+      return next === current ? prev : { ...prev, unread: next };
+    });
+  }, []);
+
   const reloadCounts = useCallback(async (targetAccountId: number | null) => {
     const results = await Promise.all(
       (["all", "job", "starred", "unread", "sent", "drafts"] as MailView[]).map(async (item) => {
@@ -114,8 +133,9 @@ export function useMailList(params: {
       reload: api.reload,
       reloadCounts,
       patchItem,
+      bumpUnread,
       viewCounts: counts,
     }),
-    [items, total, api.loading, api.error, api.reload, reloadCounts, patchItem, counts],
+    [items, total, api.loading, api.error, api.reload, reloadCounts, patchItem, bumpUnread, counts],
   );
 }

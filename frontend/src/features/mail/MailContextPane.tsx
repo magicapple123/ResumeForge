@@ -67,7 +67,7 @@ export default function MailContextPane({
             <span>{t("mail.context.title")}</span>
           </div>
         )}
-        <div className="rf-mail-context-scroll">
+        <div className="rf-mail-context-scroll is-empty">
           <EmptyState inline description={t("mail.empty.context")} />
         </div>
       </aside>
@@ -109,16 +109,20 @@ export default function MailContextPane({
             <strong className="rf-mail-context-empty-title">{t("mail.context.noJob")}</strong>
             <p className="rf-mail-context-note">{t("mail.context.plain")}</p>
             <p className="rf-mail-context-note">{t("mail.context.plainHint")}</p>
-            <p className="rf-mail-context-note">{t("mail.context.markJobHint")}</p>
+            {detail.job_related ? null : (
+              <p className="rf-mail-context-note">{t("mail.context.markJobHint")}</p>
+            )}
             <div className="rf-mail-context-empty-actions">
               <Button type="primary" block onClick={onLinkJob}>
                 {t("mail.context.linkJob")}
               </Button>
-              <Tooltip title={t("mail.context.markJobHint")}>
-                <Button block onClick={() => onJobView("include")}>
-                  {t("mail.context.markJob")}
-                </Button>
-              </Tooltip>
+              {detail.job_related ? null : (
+                <Tooltip title={t("mail.context.markJobHint")}>
+                  <Button block onClick={() => onJobView("include")}>
+                    {t("mail.context.markJob")}
+                  </Button>
+                </Tooltip>
+              )}
             </div>
           </section>
         ) : (

@@ -91,4 +91,16 @@ describe("MailReader surface contract", () => {
     renderReader({ detail: undefined });
     expect(screen.getByText(t("mail.empty.reader.title"))).toBeInTheDocument();
   });
+
+  it("adds the empty centering class to the pane only when no mail is selected", () => {
+    renderReader({ detail: undefined });
+    const pane = screen.getByLabelText(t("mail.a11y.reader"));
+    expect(pane).toHaveClass("is-empty");
+  });
+
+  it("keeps the normal layout when a mail is selected", () => {
+    renderReader();
+    const pane = screen.getByLabelText(t("mail.a11y.reader"));
+    expect(pane).not.toHaveClass("is-empty");
+  });
 });

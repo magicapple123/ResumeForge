@@ -69,8 +69,13 @@ export default function MailReader({
   replyPending,
 }: Props) {
   useLocale();
+  // 无错误、非加载、且未选中邮件才是空态；`is-empty` 加在 pane 根节点（不是空态本身）。
+  const isEmpty = !error && !loading && !detail;
   return (
-    <section className="rf-mail-reader-pane" aria-label={t("mail.a11y.reader")}>
+    <section
+      className={isEmpty ? "rf-mail-reader-pane is-empty" : "rf-mail-reader-pane"}
+      aria-label={t("mail.a11y.reader")}
+    >
       <div className="rf-mail-reader-inner">
         <Button className="rf-mail-mobile-back" icon={<ArrowLeftOutlined />} onClick={onBack}>
           {t("mail.reader.back")}

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { App as AntdApp } from "antd";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { MailMessageList } from "./types";
 import MailPage from "./MailPage";
+import { applyMailAiClassifyResult } from "./mailAiClassifyStore";
 import {
   makeAccount,
   makeAiStatus,
@@ -57,6 +58,17 @@ const api = vi.hoisted(() => ({
 vi.mock("./api", () => api);
 vi.mock("../../api/jobs", () => ({ listJobs: vi.fn().mockResolvedValue({ items: [], total: 0 }) }));
 
+/**
+ * Q-10：批量识别起的是**服务端任务**（组件不再等 Promise）。这里只钉"发起了什么任务"
+ * 与"结果回来之后页面做什么"，轮询归 `backgroundTasks` 的测试。
+ */
+const taskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  attachAiTaskUi: vi.fn(() => () => {}),
+}));
+
+vi.mock("../../utils/aiTaskEntry", () => taskMocks);
+
 function resetApi() {
   for (const mock of Object.values(api)) mock.mockReset();
   api.listAccounts.mockResolvedValue({ items: [makeAccount()], total: 1 });
@@ -83,6 +95,9 @@ function renderPage() {
 
 beforeEach(() => {
   resetApi();
+  taskMocks.startAiTask.mockReset();
+  taskMocks.startAiTask.mockResolvedValue({ id: 3, key: "mail_ai_classify#3" });
+  taskMocks.attachAiTaskUi.mockClear();
 });
 afterEach(() => {
   window.sessionStorage.clear();
@@ -213,6 +228,67 @@ describe("MailPage responsive behaviour", () => {
 });
 
 describe("MailPage unread handling", () => {
+  /** 「未读」页签上的数字（`.rf-mail-tab-count`），没有就返回 null。 */
+  function unreadTabCount(): string | null {
+    const tab = screen.getByRole("tab", {
+      name: (name: string) => name.includes(t("mail.folder.unread")),
+    });
+    const badge = tab.querySelector(".rf-mail-tab-count");
+    return badge ? badge.textContent : null;
+  }
+
+  it("标记未读时本地 +1，不再重拉列表（Q-16）", async () => {
+    api.listMessages.mockImplementation((params: { view: string; limit?: number }) => {
+      if (params.limit === 1) {
+        return Promise.resolve({
+          items: [],
+          total: params.view === "unread" ? 3 : 0,
+          next_cursor: null,
+          view: params.view,
+        });
+      }
+      return Promise.resolve({
+        ...makeList([makeMessage({ id: 11, is_read: true })]),
+        view: params.view,
+      });
+    });
+    api.getMessage.mockResolvedValue(makeDetail({ id: 11, is_read: true }));
+
+    renderPage();
+    await screen.findByText("Interview invitation");
+    await waitFor(() => expect(unreadTabCount()).toBe("3"));
+
+    const callsBefore = api.listMessages.mock.calls.length;
+    const markUnread = screen.getByText(t("mail.reader.markUnread")).closest("button");
+    if (!markUnread) throw new Error("mark unread button missing");
+    fireEvent.click(markUnread);
+
+    await waitFor(() => expect(unreadTabCount()).toBe("4"));
+    // 反证旧实现：原来自带 `if (view === "unread") refresh()`，非未读视图下什么都不刷。
+    // 现在只动本地计数——列表请求数不变。
+    expect(api.listMessages.mock.calls.length).toBe(callsBefore);
+  });
+
+  it("打开未读邮件自动标已读时计数 -1（Q-16）", async () => {
+    api.listMessages.mockImplementation((params: { view: string; limit?: number }) => {
+      if (params.limit === 1) {
+        return Promise.resolve({
+          items: [],
+          total: params.view === "unread" ? 3 : 0,
+          next_cursor: null,
+          view: params.view,
+        });
+      }
+      return Promise.resolve({ ...makeList(), view: params.view });
+    });
+    api.getMessage.mockResolvedValue(makeDetail({ id: 11, is_read: false }));
+
+    renderPage();
+    await screen.findByText("Interview invitation");
+    await waitFor(() => expect(api.updateFlags).toHaveBeenCalledWith(11, { is_read: true }));
+    await waitFor(() => expect(unreadTabCount()).toBe("2"));
+  });
+
   it("does not auto-mark a message read again after a manual mark-unread", async () => {
     let readWrites = 0;
     api.updateFlags.mockImplementation((id: number, flags: { is_read?: boolean }) => {
@@ -315,5 +391,75 @@ describe("MailPage sync exceptions", () => {
     api.listMessages.mockResolvedValue({ ...makeList([]), total: 0 });
     renderPage();
     expect(await screen.findByText(t("mail.empty.accounts.title"))).toBeInTheDocument();
+  });
+});
+
+describe("MailPage 批量 AI 识别（Q-10）", () => {
+  function twoInboxMessages() {
+    api.listMessages.mockImplementation((params: { view: string; limit?: number }) => {
+      const items =
+        params.limit === 1
+          ? []
+          : [makeMessage({ id: 11 }), makeMessage({ id: 12, subject: "Second mail" })];
+      return Promise.resolve({
+        items,
+        total: items.length,
+        next_cursor: null,
+        view: params.view,
+      });
+    });
+  }
+
+  function rowCheckbox(subject: string) {
+    return screen.getByRole("checkbox", { name: t("mail.batch.selectAria", { subject }) });
+  }
+
+  it("多选后把选中的每个 id 都带进识别任务，并挂上任务条", async () => {
+    twoInboxMessages();
+    renderPage();
+    await screen.findByText("Interview invitation");
+
+    fireEvent.click(rowCheckbox("Interview invitation"));
+    fireEvent.click(rowCheckbox("Second mail"));
+
+    expect(await screen.findByText(t("mail.batch.selected", { count: 2 }))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("mail.batch.aiClassify") }));
+
+    await waitFor(() => expect(taskMocks.startAiTask).toHaveBeenCalledTimes(1));
+    expect(taskMocks.startAiTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "mail_ai_classify",
+        payload: { message_ids: [11, 12] },
+        label: t("mail.ai.classify.label", { count: 2 }),
+      }),
+    );
+    // 取消入口在页头任务条上：页面必须把"有人在看"这件事声明出去。
+    await waitFor(() => expect(taskMocks.attachAiTaskUi).toHaveBeenCalledWith("mail_ai_classify#3"));
+  });
+
+  it("结果回来时刷新列表、清空选择并说明识别了几封", async () => {
+    twoInboxMessages();
+    renderPage();
+    await screen.findByText("Interview invitation");
+    fireEvent.click(rowCheckbox("Interview invitation"));
+    fireEvent.click(screen.getByRole("button", { name: t("mail.batch.aiClassify") }));
+    await waitFor(() => expect(taskMocks.startAiTask).toHaveBeenCalledTimes(1));
+
+    const callsBefore = api.listMessages.mock.calls.length;
+    await act(async () => {
+      applyMailAiClassifyResult(3, {
+        items: [{ message_id: 11, category: "interview" }],
+        skipped: 0,
+        ai_used: true,
+        error: "",
+      });
+    });
+
+    // 分类已经写进识别视图（后端），页面能做的就是把列表刷成最新。
+    await waitFor(() => expect(api.listMessages.mock.calls.length).toBeGreaterThan(callsBefore));
+    expect(await screen.findByText(t("mail.ai.classify.done", { count: 1 }))).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText(t("mail.batch.selected", { count: 1 }))).not.toBeInTheDocument(),
+    );
   });
 });

@@ -13,6 +13,7 @@ import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import MailListItem from "./MailListItem";
 import type { MailRowMenuAction } from "./MailListItem";
+import MailBatchBar from "./MailBatchBar";
 import { MAIL_VIEW_KEYS, formatMailDateTime } from "./mailLabels";
 import type {
   MailDraft,
@@ -40,6 +41,17 @@ const SORT_KEYS: Record<MailSort, MessageKey> = {
 };
 
 const SORT_ORDER: MailSort[] = ["newest", "oldest", "unread", "sender", "category_priority"];
+
+/** 多选状态与批量动作的把手（由页面持有，列表只渲染）。 */
+export interface MailSelection {
+  selectedIds: number[];
+  /** 识别任务在跑：批量栏按钮转圈，避免重复起任务。 */
+  aiBusy: boolean;
+  onToggle: (id: number, selected: boolean) => void;
+  onSelectAll: () => void;
+  onClear: () => void;
+  onAiClassify: () => void;
+}
 
 function LocalDraftRow({
   draft,
@@ -115,6 +127,11 @@ interface Props {
   /** Only mail from the other side is shown ("Hide sent" toggle is on). */
   excludeSent: boolean;
   searchActive: boolean;
+  /**
+   * Q-10：多选与批量 AI 识别。传了才出现勾选框与批量栏；不传 = 原来的只读列表
+   * （这样别处复用列表时不必凭空提供一组空回调）。
+   */
+  selection?: MailSelection;
   onReload: () => void;
   onResetFilters: () => void;
   onToggleExcludeSent: (next: boolean) => void;
@@ -141,6 +158,7 @@ export default function MailList({
   localDraftsError,
   excludeSent,
   searchActive,
+  selection,
   onReload,
   onResetFilters,
   onToggleExcludeSent,
@@ -155,6 +173,9 @@ export default function MailList({
   useLocale();
   const showDrafts = view === "drafts" && localDrafts.length > 0;
   const hasItems = items.length > 0 || showDrafts;
+  // 只有「无错误、非首屏加载、且真的没有条目」才是空态分支：`is-empty` 由 JS 显式加，
+  // 便于测试断言，也避免居中样式泄漏到加载/错误态。
+  const isEmpty = !error && !loading && !hasItems;
   // sent: the toggle would empty the view (backend ignores it there anyway);
   // drafts: the view has no sent rows at all, so the control would be noise.
   const showHideSent = view !== "sent" && view !== "drafts";
@@ -206,6 +227,8 @@ export default function MailList({
               active={item.id === selectedId}
               starPending={starPendingId === item.id}
               rowDetail={rowDetails[item.id]}
+              selected={selection ? selection.selectedIds.includes(item.id) : undefined}
+              onToggleSelect={selection ? selection.onToggle : undefined}
               onOpen={onOpen}
               onToggleStar={onToggleStar}
               onMenuOpen={onMenuOpen}
@@ -219,6 +242,16 @@ export default function MailList({
 
   return (
     <div className="rf-mail-list-pane">
+      {selection && selection.selectedIds.length > 0 ? (
+        <MailBatchBar
+          count={selection.selectedIds.length}
+          canSelectAll={items.some((item) => !selection.selectedIds.includes(item.id))}
+          busy={selection.aiBusy}
+          onSelectAll={selection.onSelectAll}
+          onClear={selection.onClear}
+          onAiClassify={selection.onAiClassify}
+        />
+      ) : null}
       <div className="rf-mail-list-caption">
         <strong>{t(MAIL_VIEW_KEYS[view])}</strong>
         <span>{t("mail.folder.count", { count: total })}</span>
@@ -253,7 +286,7 @@ export default function MailList({
           </Button>
         ) : null}
       </div>
-      <div className="rf-mail-list-scroll">{body}</div>
+      <div className={isEmpty ? "rf-mail-list-scroll is-empty" : "rf-mail-list-scroll"}>{body}</div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** One mail row: avatar/unread dot, sender, subject, snippet, chips and a context menu. */
 import { LoadingOutlined, PaperClipOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
-import { Dropdown, Tooltip } from "antd";
+import { Dropdown, Tooltip, Checkbox } from "antd";
 import type { MenuProps } from "antd";
 import { useState } from "react";
 import { useLocale } from "../../i18n/i18nContext";
@@ -37,6 +37,9 @@ interface Props {
   active: boolean;
   starPending: boolean;
   rowDetail: MailMessageDetail | undefined;
+  /** Q-10：批量识别需要多选；不传就是只读列表（默认行为不变）。 */
+  selected?: boolean;
+  onToggleSelect?: (id: number, selected: boolean) => void;
   onOpen: (id: number) => void;
   onToggleStar: (item: MailMessageListItem) => void;
   onMenuOpen: (id: number) => void;
@@ -52,6 +55,8 @@ export default function MailListItem({
   active,
   starPending,
   rowDetail,
+  selected = false,
+  onToggleSelect,
   onOpen,
   onToggleStar,
   onMenuOpen,
@@ -122,6 +127,14 @@ export default function MailListItem({
             onMenuOpen(item.id);
           }}
         >
+          {onToggleSelect ? (
+            <Checkbox
+              className="rf-mail-row-check"
+              checked={selected}
+              aria-label={t("mail.batch.selectAria", { subject })}
+              onChange={(event) => onToggleSelect(item.id, event.target.checked)}
+            />
+          ) : null}
           <button
             type="button"
             className="rf-mail-row-open"

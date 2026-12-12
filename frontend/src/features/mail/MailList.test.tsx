@@ -65,6 +65,26 @@ describe("MailList states", () => {
     fireEvent.click(screen.getByRole("button", { name: t("mail.empty.messages.reset") }));
     expect(props.onResetFilters).toHaveBeenCalledTimes(1);
   });
+
+  it("adds the empty centering class to the scroll container only when there are no items", () => {
+    renderList({ view: "unread", items: [], total: 0 });
+    const scroll = screen
+      .getByText(t("mail.empty.messages.unread"))
+      .closest(".rf-mail-list-scroll");
+    expect(scroll).toHaveClass("is-empty");
+  });
+
+  it("keeps the normal layout when the list has items", () => {
+    renderList();
+    const scroll = screen.getByText("Interview invitation").closest(".rf-mail-list-scroll");
+    expect(scroll).not.toHaveClass("is-empty");
+  });
+
+  it("does not treat the first-page loading state as empty", () => {
+    renderList({ items: [], total: 0, loading: true });
+    const scroll = screen.getByRole("status").closest(".rf-mail-list-scroll");
+    expect(scroll).not.toHaveClass("is-empty");
+  });
 });
 
 describe("MailList hide-sent toggle", () => {

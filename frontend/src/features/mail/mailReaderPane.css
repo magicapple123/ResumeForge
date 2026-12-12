@@ -9,6 +9,16 @@
   background: var(--rf-surface);
 }
 
+/* 空态：pane 改 flex，内层 `.rf-mail-reader-inner` 用 `margin: auto` 居中（内容比容器高时
+   auto margin 退化为 0，顶部不被裁）。居中只作用于空态分支，选中邮件后内容仍从顶部排。 */
+.rf-mail-reader-pane.is-empty {
+  display: flex;
+}
+
+.rf-mail-reader-pane.is-empty > .rf-mail-reader-inner {
+  margin: auto;
+}
+
 .rf-mail-reader-inner {
   max-width: 850px;
   margin: 0 auto;

@@ -14,6 +14,8 @@ interface Props {
   generating: boolean;
   onGenerate: () => void;
   error: string;
+  /** Q-10：起草任务还在服务端跑（弹窗关掉又打开时的提示；取消在页头任务条上）。 */
+  runningHint?: string;
   hasPreview: boolean;
   onOpenPreview: () => void;
 }
@@ -43,6 +45,7 @@ export default function MailAiRequirementsPanel({
   generating,
   onGenerate,
   error,
+  runningHint = "",
   hasPreview,
   onOpenPreview,
 }: Props) {
@@ -147,6 +150,7 @@ export default function MailAiRequirementsPanel({
         ]}
       />
       {error ? <Alert type="error" showIcon title={error} /> : null}
+      {runningHint ? <Alert type="info" showIcon title={runningHint} /> : null}
     </section>
   );
 }

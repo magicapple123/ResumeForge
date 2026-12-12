@@ -100,6 +100,7 @@ export default function MailComposeModal({
       generating={compose.generating}
       onGenerate={compose.generate}
       error={compose.aiError}
+      runningHint={compose.taskRunning ? t("mail.compose.aiTaskRunning") : ""}
       hasPreview={compose.outboundPreview !== null}
       onOpenPreview={() => compose.setPane("outbound")}
     />
@@ -132,6 +133,7 @@ export default function MailComposeModal({
             onSubjectChange={compose.setSubject}
             body={compose.body}
             onBodyChange={compose.setBody}
+            quotedText={compose.quotedText}
             attachments={compose.attachments}
             onAddAttachment={() => compose.setPane("attachments")}
             onRemoveAttachment={compose.removeAttachment}

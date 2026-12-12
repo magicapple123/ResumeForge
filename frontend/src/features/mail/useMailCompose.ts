@@ -8,8 +8,12 @@ import { useCallback, useState } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../hooks/useToast";
 import { t } from "../../i18n";
-import { generateAiDraft, getAiPreferences, saveDraft, sendMail, updateDraft } from "./api";
+import { getAiPreferences, saveDraft, sendMail, updateDraft } from "./api";
+import { MAX_ATTACHMENT_BYTES, attachmentKey, splitAddresses } from "./composeHelpers";
+import { clearMailAiDraftInput, emptyRequirements, readMailAiDraftInput } from "./mailAiDraftStore";
+import { useMailAiDraft } from "./useMailAiDraft";
 import type { MailComposeSeed } from "./mailOverlay";
+import { appendQuotedText } from "./replyCompose";
 import type {
   MailAccount,
   MailAiPreferences,
@@ -23,24 +27,6 @@ import type {
 } from "./types";
 
 export type MailComposePane = "edit" | "attachments" | "sendConfirm" | "outbound";
-
-const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
-
-function splitAddresses(value: string): string[] {
-  const seen: string[] = [];
-  for (const part of value.split(/[,;\n]/)) {
-    const address = part.trim().toLowerCase();
-    if (address && !seen.includes(address)) seen.push(address);
-  }
-  return seen;
-}
-
-function attachmentKey(pick: MailAttachmentPick): string {
-  if (pick.source === "internal_resume")
-    return `internal:${pick.resume_id ?? 0}:${pick.export_format ?? "pdf"}`;
-  if (pick.source === "external_resume") return `external:${pick.external_resume_id ?? 0}`;
-  return `device:${pick.user_file_id ?? pick.filename ?? ""}`;
-}
 
 interface Params {
   seed: MailComposeSeed;
@@ -68,6 +54,8 @@ export interface MailComposeState {
   setSubject: (value: string) => void;
   body: string;
   setBody: (value: string) => void;
+  /** Q-15：只读原文引用（回复时才有）；界面折叠展示，发送时才拼回正文。 */
+  quotedText: string;
   attachments: MailComposeAttachment[];
   addPicks: (picks: MailAttachmentPick[]) => number;
   addUploaded: (upload: MailDeviceUpload) => void;
@@ -77,6 +65,8 @@ export interface MailComposeState {
   saveDefaults: boolean;
   setSaveDefaults: (value: boolean) => void;
   generating: boolean;
+  /** Q-10：本入口的 AI 起草任务仍在服务端跑（弹窗是关掉又打开的）。 */
+  taskRunning: boolean;
   generate: () => void;
   outboundPreview: Record<string, unknown> | null;
   contextUsed: string[];
@@ -101,27 +91,28 @@ export function useMailCompose({
 }: Params): MailComposeState {
   const toast = useToast();
   const prefsApi = useApi(() => getAiPreferences(), []);
+  // 切页回来要接上"还没发出去的那封"：收件人 / 主题 / 写信要求读 sessionStorage。
+  // 只在首帧读一次（useState 惰性初值 = 渲染期恢复，不触发额外的 effect 同步）。
+  const [restored] = useState(() => readMailAiDraftInput());
   const [pane, setPane] = useState<MailComposePane>("edit");
   const activeAccounts = accounts.filter((account) => account.status !== "disabled");
   const [accountId, setAccountIdState] = useState<number | null>(
     seed.accountId ?? activeAccounts[0]?.id ?? null,
   );
-  const [toInput, setToInput] = useState(seed.to.join(", "));
+  // 种子（回复 / 转发 / 编辑草稿）永远优先：草稿只补空字段，不改用户从列表带来的内容。
+  const [toInput, setToInput] = useState(seed.to.join(", ") || restored?.to || "");
   const [ccInput, setCcInput] = useState(seed.cc.join(", "));
   const [bccInput, setBccInput] = useState(seed.bcc.join(", "));
   const [showCc, setShowCc] = useState(seed.cc.length > 0 || seed.bcc.length > 0);
-  const [subject, setSubject] = useState(seed.subject);
+  const [subject, setSubject] = useState(seed.subject || restored?.subject || "");
   const [body, setBody] = useState(seed.body);
+  const quotedText = seed.quotedText ?? "";
   const [attachments, setAttachments] = useState<MailComposeAttachment[]>([]);
   const [draftId, setDraftId] = useState<number | null>(seed.draftId);
-  const [requirements, setRequirements] = useState<MailAiRequirementsIn>({
-    instruction: "",
-    tone: "",
-    length: "",
-    language: "",
-  });
+  const [requirements, setRequirements] = useState<MailAiRequirementsIn>(
+    restored?.requirements ?? emptyRequirements(),
+  );
   const [saveDefaults, setSaveDefaults] = useState(false);
-  const [generating, setGenerating] = useState(false);
   const [sending, setSending] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [error, setError] = useState("");
@@ -134,12 +125,17 @@ export function useMailCompose({
   // then never overwrite what the user typed.
   if (!prefsLoaded && prefsApi.data) {
     const prefs: MailAiPreferences = prefsApi.data;
-    setRequirements({
-      instruction: prefs.instruction,
-      tone: prefs.tone,
-      length: prefs.length,
-      language: prefs.language,
-    });
+    // 恢复出来的"写信要求"优先于保存的默认偏好：那是用户上一次正在用的要求。
+    setRequirements((current) =>
+      current.instruction || current.tone || current.length || current.language
+        ? current
+        : {
+            instruction: prefs.instruction,
+            tone: prefs.tone,
+            length: prefs.length,
+            language: prefs.language,
+          },
+    );
     setPrefsLoaded(true);
   }
 
@@ -201,9 +197,12 @@ export function useMailCompose({
       bcc: splitAddresses(bccInput),
       subject,
       body_text: body,
+      // Q-15：草稿里两者分开存——编辑区永远只有用户写的话，引用读回来还在，
+      // 也不会因为"存一次草稿"就在正文里多出一份引用。
+      quoted_text: quotedText,
       attachments: attachments.map((item) => item.pick),
     }),
-    [toInput, ccInput, bccInput, subject, body, attachments],
+    [toInput, ccInput, bccInput, subject, body, quotedText, attachments],
   );
 
   const persistDraft = useCallback(async (): Promise<boolean> => {
@@ -262,53 +261,23 @@ export function useMailCompose({
     onClose();
   }, [sending, toInput, subject, body, attachments.length, persistDraft, toast, onClose]);
 
-  const generate = useCallback(async () => {
-    if (!aiStatus?.configured) return;
-    if (!subject.trim() && !body.trim() && seed.inReplyToMessageId === null) {
-      setAiError(t("mail.compose.aiNeedContext"));
-      return;
-    }
-    setAiError("");
-    setGenerating(true);
-    try {
-      const result = await generateAiDraft({
-        mode: seed.kind as MailDraftKind,
-        message_id: seed.inReplyToMessageId,
-        thread_id: seed.threadId,
-        account_id: accountId,
-        to: splitAddresses(toInput),
-        subject,
-        body_text: body,
-        requirements,
-        save_defaults: saveDefaults,
-      });
-      if (result.degraded) {
-        setAiError(t("mail.compose.aiFailed", { reason: result.error }));
-        return;
-      }
-      if (result.subject) setSubject(result.subject);
-      if (result.body_text) setBody(result.body_text);
-      setOutboundPreview(result.outbound_preview);
-      setContextUsed(result.context_used);
-      toast.success(t("mail.compose.aiDone"));
-    } catch (draftError) {
-      setAiError(t("mail.compose.aiFailed", { reason: (draftError as Error).message }));
-    } finally {
-      setGenerating(false);
-    }
-  }, [
+  // AI 起草（发起任务 / 结果回填 / 切页草稿）整体在 `useMailAiDraft` 里：
+  // 那是"任务生命周期"，与这里的字段、附件、发送不是同一个变化原因。
+  const ai = useMailAiDraft({
+    seed,
+    accountId,
     aiStatus,
+    toInput,
     subject,
     body,
-    seed.kind,
-    seed.inReplyToMessageId,
-    seed.threadId,
-    accountId,
-    toInput,
     requirements,
     saveDefaults,
-    toast,
-  ]);
+    onSubject: setSubject,
+    onBody: setBody,
+    onOutboundPreview: setOutboundPreview,
+    onContextUsed: setContextUsed,
+    onError: setAiError,
+  });
 
   const requestSend = useCallback(() => {
     setError("");
@@ -341,13 +310,16 @@ export function useMailCompose({
         cc: splitAddresses(ccInput),
         bcc: splitAddresses(bccInput),
         subject,
-        body_text: body,
+        // Q-15：引用在这里拼一次（只有这一处），收件人看到的正文与用户写的一致。
+        body_text: appendQuotedText(body, quotedText),
         attachments: attachments.map((item) => item.pick),
         job_id: null,
         draft_id: draftId,
       });
       toast.success(t("mail.compose.sent"));
       if (result.warning) toast.warning(t("mail.compose.sentWarning", { message: result.warning }));
+      // 发出去了：这封的输入草稿没有留着的必要（下次打开应该是干净的）。
+      clearMailAiDraftInput();
       onSent(result.thread_id);
       onClose();
     } catch (sendError) {
@@ -368,6 +340,7 @@ export function useMailCompose({
     bccInput,
     subject,
     body,
+    quotedText,
     attachments,
     draftId,
     toast,
@@ -392,6 +365,7 @@ export function useMailCompose({
     setSubject,
     body,
     setBody,
+    quotedText,
     attachments,
     addPicks,
     addUploaded,
@@ -400,8 +374,9 @@ export function useMailCompose({
     setRequirements,
     saveDefaults,
     setSaveDefaults,
-    generating,
-    generate,
+    generating: ai.generating,
+    taskRunning: ai.taskRunning,
+    generate: ai.generate,
     outboundPreview,
     contextUsed,
     aiError,

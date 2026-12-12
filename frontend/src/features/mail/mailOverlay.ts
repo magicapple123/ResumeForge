@@ -17,6 +17,8 @@ export interface MailComposeSeed {
   bcc: string[];
   subject: string;
   body: string;
+  /** Q-15：只读原文引用；不在编辑区里，发送那一刻拼回 `body_text` 一次。 */
+  quotedText?: string;
   inReplyToMessageId: number | null;
   threadId: number | null;
   replyDraft: MailReplyDraft | null;
