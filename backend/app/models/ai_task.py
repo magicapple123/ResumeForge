@@ -49,6 +49,42 @@ AI_TASK_KIND_EXTERNAL_RESUME_REWRITE = "external_resume_rewrite"
 #: 外部简历的质量检测（风险扫描）：纯文本转伪文档后复用内部风险规则，``claims=[]``。
 AI_TASK_KIND_EXTERNAL_RESUME_RISK = "external_resume_risk"
 AI_TASK_KIND_WEBFORM_FILL = "webform_fill"
+#: 事实台账草稿（#24）：从一段资料草拟台账条目，只返回候选草稿、不落库。
+AI_TASK_KIND_CLAIMS_DRAFT = "claims_draft"
+#: 邮件 AI 写信（#21）：起草可编辑邮件草稿，不自动发送。
+AI_TASK_KIND_MAIL_AI_DRAFT = "mail_ai_draft"
+#: 邮件 AI 分类（#22）：对候选邮件给出分类建议并写进识别视图。
+AI_TASK_KIND_MAIL_AI_CLASSIFY = "mail_ai_classify"
+#: JD 粘贴解析（#20）：单条 / 多条招聘描述解析为岗位草稿。
+AI_TASK_KIND_JD_PARSE = "jd_parse"
+#: 求职信预览（#26）：按岗位生成招呼语预览，不创建投递任务。
+AI_TASK_KIND_GREETING_PREVIEW = "greeting_preview"
+#: 求职进度解析（#25）：从粘贴文本 / URL 解析投递进度条目。
+AI_TASK_KIND_TRACKER_PARSE = "tracker_parse"
+#: 题库生成（#17）：按岗位 + 简历 + 台账生成面试题库。
+AI_TASK_KIND_QUESTION_BANK = "question_bank"
+#: AI 润色（#16）：润色一段选中文字，结果落 result_ref 供切页回来回填。
+AI_TASK_KIND_AI_POLISH = "ai_polish"
+#: 外部简历识别（#18）：OCR + 模型结构化，长耗时且原先"停止等待"并不能真停。
+AI_TASK_KIND_EXTERNAL_OCR = "external_ocr"
+#: 个人资料文本解析（#19）：粘贴简历/经历文本 → 结构化字段草稿。
+AI_TASK_KIND_PROFILE_PARSE = "profile_parse"
+#: 网申资料解析（#19）：网申表单页的"贴一段资料自动填"。
+AI_TASK_KIND_WEBFORM_PARSE = "webform_parse"
+#: 公司调研（#23）：多源检索 + 卡片归纳，结果落 company_research_run。
+AI_TASK_KIND_RESEARCH_RUN = "research_run"
+#: 面试题目分析（#27）：复盘页对单题的作答质量分析。
+AI_TASK_KIND_INTERVIEW_QUESTION_ANALYSIS = "interview_question_analysis"
+#: 语音转写（#28）：面试录音 → 文本，最长耗时的一类。
+AI_TASK_KIND_TRANSCRIBE = "transcribe"
+#: 面试对话轮次（#12）：原先由客户端持有 SSE，切页即丢；改为服务端 run。
+AI_TASK_KIND_INTERVIEW_TURN = "interview_turn"
+#: 面试复盘「修改回答」（#13）：SSE 改造为任务行，回来取结果。
+AI_TASK_KIND_INTERVIEW_REVISE = "interview_revise"
+#: 面试深挖追问（#15）：纯 POST 无取消，改为任务化。
+AI_TASK_KIND_DRILL_ANSWER = "drill_answer"
+#: 岗位 URL 批量抓取（#14）：客户端模块级队列 → 服务端任务，停止才真能停。
+AI_TASK_KIND_JOB_URL_IMPORT = "job_url_import"
 #: RAG 语义检索索引的**后台预热**（不是用户可见的生成/分析任务）：生成请求内编码
 #: 超预算时登记它，把缺失向量交给现成 ai_task 执行器补齐；无用户可见产物。
 AI_TASK_KIND_RAG_WARMUP = "rag_index_warmup"
@@ -66,6 +102,24 @@ AI_TASK_KINDS: tuple[str, ...] = (
     AI_TASK_KIND_EXTERNAL_RESUME_REWRITE,
     AI_TASK_KIND_EXTERNAL_RESUME_RISK,
     AI_TASK_KIND_WEBFORM_FILL,
+    AI_TASK_KIND_CLAIMS_DRAFT,
+    AI_TASK_KIND_MAIL_AI_DRAFT,
+    AI_TASK_KIND_MAIL_AI_CLASSIFY,
+    AI_TASK_KIND_JD_PARSE,
+    AI_TASK_KIND_GREETING_PREVIEW,
+    AI_TASK_KIND_TRACKER_PARSE,
+    AI_TASK_KIND_QUESTION_BANK,
+    AI_TASK_KIND_AI_POLISH,
+    AI_TASK_KIND_EXTERNAL_OCR,
+    AI_TASK_KIND_PROFILE_PARSE,
+    AI_TASK_KIND_WEBFORM_PARSE,
+    AI_TASK_KIND_RESEARCH_RUN,
+    AI_TASK_KIND_INTERVIEW_QUESTION_ANALYSIS,
+    AI_TASK_KIND_TRANSCRIBE,
+    AI_TASK_KIND_INTERVIEW_TURN,
+    AI_TASK_KIND_INTERVIEW_REVISE,
+    AI_TASK_KIND_DRILL_ANSWER,
+    AI_TASK_KIND_JOB_URL_IMPORT,
     AI_TASK_KIND_RAG_WARMUP,
     AI_TASK_KIND_ASSISTANT_MEMORY,
 )
@@ -143,15 +197,23 @@ class AiTask(Base):
 
 __all__ = [
     "AI_TASK_ACTIVE_STATUSES",
+    "AI_TASK_KIND_AI_POLISH",
     "AI_TASK_KIND_ASSISTANT_MEMORY",
+    "AI_TASK_KIND_CLAIMS_DRAFT",
     "AI_TASK_KIND_EXTERNAL_RESUME_REWRITE",
     "AI_TASK_KIND_EXTERNAL_RESUME_RISK",
+    "AI_TASK_KIND_GREETING_PREVIEW",
+    "AI_TASK_KIND_JD_PARSE",
     "AI_TASK_KIND_JOB_ANALYSIS",
     "AI_TASK_KIND_JOB_MATCH",
+    "AI_TASK_KIND_MAIL_AI_CLASSIFY",
+    "AI_TASK_KIND_MAIL_AI_DRAFT",
+    "AI_TASK_KIND_QUESTION_BANK",
     "AI_TASK_KIND_RAG_WARMUP",
     "AI_TASK_KIND_RESUME_GENERATE",
     "AI_TASK_KIND_RESUME_REWRITE",
     "AI_TASK_KIND_RESUME_RISK",
+    "AI_TASK_KIND_TRACKER_PARSE",
     "AI_TASK_KIND_WEBFORM_FILL",
     "AI_TASK_KINDS",
     "AI_TASK_STATUSES",

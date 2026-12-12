@@ -293,4 +293,44 @@ from . import ai_task_handlers_external_quality as _external_quality  # noqa: E4
 
 _ = _external_quality  # 同上。
 
+# Q-10：润色 / 台账草稿 / 邮件写信 / 进度解析 / 求职信预览 / 题库生成 等自跑型入口，
+# 单独一个兄弟模块；同样"导入即注册"。
+from . import ai_task_handlers_q10  # noqa: E402,F401
+
+_ = ai_task_handlers_q10  # 同上。
+
+# Q-10 剩余批次按**领域**各占一个兄弟模块：邮件（分类）/ 面试（轮次·复盘·深挖·题目分析·
+# 转写）/ 解析（OCR·资料·网申·JD·调研·URL 批量导入）。
+# 拆成三个文件而不是塞进 q10，是为了让三个方向的改造互不触碰同一文件——同一文件被
+# 多个改动并行编辑时，冲突几乎必然丢掉其中一方的注册行（那正是"功能静默不生效"的来源）。
+from . import ai_task_handlers_mail as _mail  # noqa: E402,F401
+
+_ = _mail  # 同上。
+
+from . import ai_task_handlers_interview as _interview  # noqa: E402,F401
+
+_ = _interview  # 同上。
+
+from . import ai_task_handlers_parse as _parse  # noqa: E402,F401
+
+_ = _parse  # 同上。
+
+# #15 面试深挖 / #28 语音转写：各自一行注册、体量不大但语义独立（深挖是"多轮追问"，
+# 转写是"外部 ASR + 音频经 payload 传输"），单独成文件，同样"导入即注册"。
+# 注意：这几个文件**必须**在这里被导入，否则文件写了却不会注册——运行时表现成
+# "未知任务类型"，而静态检查与单文件测试都不会报错（本条就是踩过这个坑之后加的）。
+from . import ai_task_handlers_drill as _drill  # noqa: E402,F401
+
+_ = _drill  # 同上。
+
+from . import ai_task_handlers_transcribe as _transcribe  # noqa: E402,F401
+
+_ = _transcribe  # 同上。
+
+# #14 岗位 URL 批量抓取：原先队列活在前端模块级状态里，「停止」只能停客户端，
+# 已发出的请求不会中断。任务化后逐条之间检查取消信号。
+from . import ai_task_handlers_url_import as _url_import  # noqa: E402,F401
+
+_ = _url_import  # 同上。
+
 __all__ = ["handle_job_match", "handle_rag_warmup", "handle_resume_generate"]
