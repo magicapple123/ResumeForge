@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 // 路由表唯一来源是 appRoutes.tsx（App.tsx 只是 <Routes>{APP_ROOT_ROUTE}</Routes> 的壳），
 // 读它的源码即可——再维护一份页面清单只会多一处会过期的真相。
 import appRoutesSource from "../../appRoutes.tsx?raw";
 import { t } from "../../i18n";
+import roadmapSource from "./CareerRoadmap.tsx?raw";
 import UserGuideModal from "./UserGuideModal";
 import { QUICK_START_PATHS } from "./quickStartPaths";
+import { ROADMAP_STAGES, pathnameOf } from "./roadmapStages";
 import { GUIDE_STEPS } from "./userGuideSteps";
-
-const apiMocks = vi.hoisted(() => ({
-  loadSampleDataset: vi.fn(),
-}));
-
-vi.mock("../../api/settings", () => apiMocks);
 
 afterEach(() => {
   cleanup();
@@ -22,26 +19,26 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-beforeEach(() => {
-  apiMocks.loadSampleDataset.mockReset();
-  apiMocks.loadSampleDataset.mockResolvedValue({
-    id: "0123456789abcdef",
-    name: "体验示例",
-    sample: true,
-  });
-});
-
-/** 弹窗用了上下文版 message（useApp），渲染必须包在 AntdApp 里。 */
+/** 弹窗用了上下文版 message（useApp），渲染必须包在 AntdApp 里；路线图读 location 高亮，再包一层 Router。 */
 function renderGuide(props: Partial<Parameters<typeof UserGuideModal>[0]> = {}) {
   return render(
     <AntdApp>
-      <UserGuideModal open onClose={vi.fn()} onNavigate={vi.fn()} {...props} />
+      <MemoryRouter>
+        <UserGuideModal open onClose={vi.fn()} onNavigate={vi.fn()} {...props} />
+      </MemoryRouter>
     </AntdApp>,
   );
 }
 
+/** 从路线图首屏进入完整步骤视图（默认打开是路线图；首启动是快速开始）。 */
+function enterStepsView() {
+  const fullGuide = screen.queryByRole("button", { name: /查看完整指南/ });
+  if (fullGuide) fireEvent.click(fullGuide);
+}
+
 /** 按标题走到某一步：写死点几次“下一步”的话，插入一步就会连带改一堆断言。 */
 function goToStep(title: string) {
+  enterStepsView();
   const index = GUIDE_STEPS.findIndex((step) => t(step.titleKey) === title);
   if (index < 0) throw new Error(`使用指南里没有「${title}」这一步`);
   for (let step = 0; step < index; step += 1) {
@@ -57,6 +54,7 @@ describe("UserGuideModal", () => {
     renderGuide({ onClose, onNavigate });
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+    enterStepsView();
     expect(screen.getByText("选择预设或自定义模型")).toBeInTheDocument();
     expect(screen.getByText(/纯手动配置/)).toBeInTheDocument();
 
@@ -191,54 +189,10 @@ describe("UserGuideModal", () => {
     await waitFor(() => expect(document.activeElement).toHaveClass("user-guide-modal-content"));
     expect(document.activeElement).not.toBe(closeButton);
   });
-
-  it("loads the sample dataset and hands over to the reload hook", async () => {
-    const onClose = vi.fn();
-    const onSampleLoaded = vi.fn();
-    renderGuide({ onClose, onSampleLoaded });
-
-    fireEvent.click(screen.getByRole("button", { name: /载入示例数据体验/ }));
-
-    await waitFor(() => expect(apiMocks.loadSampleDataset).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    // 收尾交给注入的钩子（生产环境是整页刷新，让全部视图落到示例数据集上）。
-    expect(onSampleLoaded).toHaveBeenCalledTimes(1);
-  });
-
-  it("新建示例数据集时提示「已就绪」，复用已有数据集时提示「已回到」", async () => {
-    // 默认 mock：不带 reused（旧后端/首次创建）→ 维持原有文案。
-    const first = renderGuide({ onClose: vi.fn(), onSampleLoaded: vi.fn() });
-    fireEvent.click(screen.getByRole("button", { name: /载入示例数据体验/ }));
-    expect(await screen.findByText("示例数据已就绪，正在进入首页")).toBeInTheDocument();
-    first.unmount();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-
-    // reused=true：后端复用了已存在的「体验示例」数据集，不能再说"已创建/已就绪"。
-    apiMocks.loadSampleDataset.mockResolvedValue({
-      id: "0123456789abcdef",
-      name: "体验示例",
-      sample: true,
-      reused: true,
-    });
-    renderGuide({ onClose: vi.fn(), onSampleLoaded: vi.fn() });
-    fireEvent.click(screen.getByRole("button", { name: /载入示例数据体验/ }));
-    expect(await screen.findByText("已回到体验示例数据")).toBeInTheDocument();
-  });
-
-  it("stays open with an error message when loading the sample fails", async () => {
-    const onClose = vi.fn();
-    apiMocks.loadSampleDataset.mockRejectedValue(new Error("载入失败"));
-    renderGuide({ onClose, onSampleLoaded: vi.fn() });
-
-    fireEvent.click(screen.getByRole("button", { name: /载入示例数据体验/ }));
-
-    await waitFor(() => expect(screen.getByText("载入失败")).toBeTruthy());
-    expect(onClose).not.toHaveBeenCalled();
-  });
 });
 
 describe("快速开始首屏（initialQuickStart）", () => {
-  it("首屏是三张路径卡，标题与说明齐全", () => {
+  it("首屏是两张路径卡，标题与说明齐全", () => {
     renderGuide({ initialQuickStart: true });
 
     expect(screen.getByText("从这里开始")).toBeInTheDocument();
@@ -250,10 +204,11 @@ describe("快速开始首屏（initialQuickStart）", () => {
     expect(screen.queryByText("选择预设或自定义模型")).toBeNull();
   });
 
-  it("不传 initialQuickStart 时行为与从前一致：直接进 8 步视图", () => {
+  it("不传 initialQuickStart 时默认进路线图，七站均可聚焦", () => {
     renderGuide();
-    expect(screen.getByText("选择预设或自定义模型")).toBeInTheDocument();
-    expect(screen.queryByText("从这里开始")).toBeNull();
+    expect(screen.getByText("求职链路路线图")).toBeInTheDocument();
+    expect(screen.queryByText("选择预设或自定义模型")).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(7);
   });
 
   it("点「我有一份现成简历」关闭弹窗并跳到我的资料", () => {
@@ -266,45 +221,29 @@ describe("快速开始首屏（initialQuickStart）", () => {
     expect(onNavigate).toHaveBeenCalledWith("/profile");
   });
 
-  it("点「查看完整指南（8 步）」切到步骤视图，从第 1 步开始", () => {
+  it("点「查看完整指南（9 步）」切到步骤视图，从第 1 步开始", () => {
     renderGuide({ initialQuickStart: true });
 
     fireEvent.click(screen.getByRole("button", { name: /查看完整指南（9 步）/ }));
     expect(screen.getByText("选择预设或自定义模型")).toBeInTheDocument();
     // 完整视图的底部按钮原样保留。
-    expect(screen.getByRole("button", { name: /载入示例数据体验/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /下一步/ })).toBeInTheDocument();
-  });
-
-  it("体验示例失败时保持打开并给出错误提示", async () => {
-    const onClose = vi.fn();
-    apiMocks.loadSampleDataset.mockRejectedValue(new Error("载入失败"));
-    renderGuide({ initialQuickStart: true, onClose, onSampleLoaded: vi.fn() });
-
-    fireEvent.click(screen.getByRole("button", { name: /先体验示例数据/ }));
-
-    await waitFor(() => expect(screen.getByText("载入失败")).toBeTruthy());
-    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
 describe("QUICK_START_PATHS 文案口径", () => {
-  it("三条路径，短标题 + 一句话说明，与 GUIDE_STEPS 同一口径", () => {
-    expect(QUICK_START_PATHS).toHaveLength(3);
+  it("两条路径，短标题 + 一句话说明，与 GUIDE_STEPS 同一口径", () => {
+    expect(QUICK_START_PATHS).toHaveLength(2);
     for (const item of QUICK_START_PATHS) {
       expect(t(item.leadKey).length).toBeGreaterThan(0);
       expect(t(item.leadKey).length).toBeLessThanOrEqual(8);
       expect(t(item.textKey).length).toBeGreaterThan(0);
       expect(t(item.textKey).length).toBeLessThanOrEqual(160);
     }
-    // 除示例数据走既有载入流程（path 为空）外，其余路径必须指向真实路由。
+    // 每条路径都必须指向真实路由。
     const routes = [...appRoutesSource.matchAll(/<Route\s+path="([^"]+)"/g)].map((m) => m[1]);
     for (const item of QUICK_START_PATHS) {
-      if (item.key === "sample") {
-        expect(item.path).toBe("");
-      } else {
-        expect(routes).toContain(item.path);
-      }
+      expect(routes).toContain(item.path);
     }
   });
 });
@@ -356,5 +295,53 @@ describe("GUIDE_STEPS", () => {
       const leads = step.points.map((point) => t(point.leadKey));
       expect(new Set(leads).size).toBe(leads.length);
     }
+  });
+});
+
+describe("求职链路路线图（CareerRoadmap）", () => {
+  function routeTable(): string[] {
+    return [...appRoutesSource.matchAll(/<Route\s+path="([^"]+)"/g)].map((match) => match[1]);
+  }
+
+  it("七站站名与小步骤齐全，落点路由都真实存在", () => {
+    renderGuide();
+    const routes = routeTable();
+    for (const stage of ROADMAP_STAGES) {
+      expect(screen.getByText(t(stage.labelKey))).toBeInTheDocument();
+      const stepsText = stage.steps.map((step) => t(step.labelKey)).join(" · ");
+      expect(screen.getByText(stepsText)).toBeInTheDocument();
+      for (const step of stage.steps) {
+        expect(routes).toContain(pathnameOf(step.path));
+      }
+    }
+  });
+
+  it("点击站点关闭弹窗并跳到该站主落点", () => {
+    const onClose = vi.fn();
+    const onNavigate = vi.fn();
+    renderGuide({ onClose, onNavigate });
+
+    fireEvent.click(screen.getByRole("link", { name: /前往 建档/ }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onNavigate).toHaveBeenCalledWith("/profile");
+  });
+
+  it("Enter 与 Space 都能聚焦跳转", () => {
+    const onClose = vi.fn();
+    const onNavigate = vi.fn();
+    renderGuide({ onClose, onNavigate });
+
+    const followUp = screen.getByRole("link", { name: /前往 投递/ });
+    fireEvent.keyDown(followUp, { key: "Enter" });
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onNavigate).toHaveBeenCalledWith("/apply");
+
+    const review = screen.getByRole("link", { name: /前往 复盘/ });
+    fireEvent.keyDown(review, { key: " " });
+    expect(onNavigate).toHaveBeenLastCalledWith("/analytics");
+  });
+
+  it("SVG 内零十六进制色值（颜色只走语义 token）", () => {
+    expect(roadmapSource).not.toMatch(/#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/);
   });
 });

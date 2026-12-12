@@ -245,6 +245,7 @@ const applyUi = {
   "applyUi.loginStatus.keepalive.result.login_required": "Sign-in required",
   "applyUi.loginStatus.keepalive.result.captcha": "CAPTCHA hit (backing off 3 days)",
   "applyUi.loginStatus.keepalive.result.error": "Failed",
+  "applyUi.loginStatus.keepalive.result.unknown": "Unknown",
   "applyUi.loginStatus.keepalive.trigger.auto": "Auto",
   "applyUi.loginStatus.keepalive.trigger.manual": "Manual",
   "applyUi.loginStatus.keepalive.history": "Keep-alive history",
@@ -262,6 +263,7 @@ const applyUi = {
   "applyUi.loginStatus.keepalive.runLoginRequired": "Sign-in expired, please sign in again",
   "applyUi.loginStatus.keepalive.runCaptcha": "CAPTCHA hit, backing off 3 days",
   "applyUi.loginStatus.keepalive.runError": "Keep-alive failed, please retry",
+  "applyUi.loginStatus.keepalive.runUnknown": "Sign-in state unclear, retry manually",
   "applyUi.loginStatus.keepalive.opened": "Browser opened, please sign in to BOSS",
   "applyUi.loginStatus.keepalive.note":
     "Runs only while the app is open: it loads the BOSS homepage in a background browser at the due time, clicks nothing, then closes. No CAPTCHA bypass.",

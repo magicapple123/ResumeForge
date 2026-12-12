@@ -1,0 +1,99 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Q-40「本轮计划 / 自检」。
+ *
+ * 单独成片：assistant-content.css 已超行数预算，计划块与过程块是两个自洽的展示单元
+ * （与 assistant-process.css 拆出去的理由一致）。
+ *
+ * 视觉约定：
+ * - 计划是**一条**折叠行（图标 + 标题 + 步数 + 箭头），不是又一张带边框的卡；
+ * - 自检行是 secondary 小字，常显不折叠——它是"这轮到底核实了什么"的一句话；
+ * - 空结果用告示色，不报错：空结果本身不算失败，模型可以说明"没查到"。
+ */
+
+.assistant-plan {
+  margin: 2px 0 6px;
+}
+
+.assistant-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rf-text-body);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-plan-head:hover {
+  background: var(--rf-fill-tertiary);
+}
+
+.assistant-plan-head:focus-visible {
+  outline: 2px solid var(--rf-focus-ring);
+  outline-offset: -2px;
+}
+
+.assistant-plan-icon {
+  flex: none;
+  color: var(--rf-text-tertiary);
+  font-size: 14px;
+}
+
+.assistant-plan-title {
+  font-weight: 500;
+}
+
+.assistant-plan-meta {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.assistant-plan-chevron {
+  margin-left: auto;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+
+.assistant-plan-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.assistant-plan-steps {
+  margin: 2px 0 4px 0;
+  padding: 0 0 0 30px;
+  color: var(--rf-text-body);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.assistant-plan-step {
+  list-style: decimal;
+}
+
+.assistant-plan-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 6px 0 27px;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.assistant-plan-empty {
+  color: var(--rf-warning-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-plan-chevron {
+    transition: none;
+  }
+}

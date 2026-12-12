@@ -111,7 +111,9 @@ export function RemindersCard({
             ]}
             onChange={(value) => changeReminderView(value as "list" | "calendar")}
           />
-          <Link to="/tracker">{t("homePage.action.viewAll")}</Link>
+          {/* Q-24：带上 `?reminders=1`，落到求职进度页时直接打开全部提醒面板；
+              裸 /tracker 只会停在投递进度列表，用户以为跳错了页。 */}
+          <Link to="/tracker?reminders=1">{t("homePage.action.viewAll")}</Link>
         </Space>
       }
       loading={remindersLoading}

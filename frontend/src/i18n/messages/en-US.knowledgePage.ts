@@ -60,7 +60,7 @@ const knowledgePage = {
     "Vector search unavailable; fell back to keyword matching: {reason}",
   "knowledgePage.semantic.vectorTag": "Vector",
   "knowledgePage.semantic.keywordTag": "Keyword",
-  "knowledgePage.semantic.score": "Relevance {score}",
+  "knowledgePage.semantic.hidden": "Hidden {count} low-relevance results",
 
   // Cards (#29C/#29D/#29E)
   "knowledgePage.card.reason": "Why keep this: {reason}",

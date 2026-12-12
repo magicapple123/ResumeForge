@@ -13,7 +13,9 @@
   padding: var(--rf-space-3);
   /* 垫高让开球体：面板从球上方展开，不盖住球自己。 */
   padding-bottom: 84px;
-  background: var(--rf-scrim);
+  /* Q-33：遮罩只压淡一层（≈8% 视觉浓度），面板本身靠阴影与描边立起来。
+     原来直接铺满 --rf-scrim（约 45% 浓度）会把整页压暗、像全屏弹窗那样吞掉点击暗示。 */
+  background: color-mix(in srgb, var(--rf-scrim) 45%, transparent);
 }
 
 .tt-panel {
@@ -26,7 +28,8 @@
   border: 1px solid var(--rf-border);
   border-radius: var(--rf-radius-panel);
   background: var(--rf-surface-elevated);
-  box-shadow: 0 18px 44px rgb(15 23 42 / 24%);
+  /* Q-33：遮罩变淡后，面板与页面的分离全靠这层阴影——加深到 32% 才在明暗两主题都站得住。 */
+  box-shadow: 0 18px 44px rgb(15 23 42 / 32%);
   overflow: hidden;
 }
 

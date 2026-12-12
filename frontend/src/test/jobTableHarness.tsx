@@ -51,6 +51,8 @@ export interface RenderJobTableOptions {
   sortState?: JobSortState;
   onSortChange?: (state: JobSortState) => void;
   selectionMode?: boolean;
+  /** 多选态勾选列宽；Q-03 的回归用例需要它和生产代码同源（JOB_SELECTION_COL_WIDTH）。 */
+  rowSelectionColumnWidth?: number;
   bulkActions?: RowActionItem[];
   onAddToTrack?: (job: JobList) => void;
   onEditNote?: (job: JobList) => void;
@@ -69,7 +71,7 @@ export function renderJobTable(jobs: JobList[], options: RenderJobTableOptions =
           jobs={page}
           loading={false}
           selectionMode={options.selectionMode ?? false}
-          rowSelection={{} as never}
+          rowSelection={{ columnWidth: options.rowSelectionColumnWidth } as never}
           batchAction={null}
           favoriteJobId={null}
           page={1}

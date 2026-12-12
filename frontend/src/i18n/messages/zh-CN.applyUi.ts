@@ -229,6 +229,7 @@ const applyUi = {
   "applyUi.loginStatus.keepalive.result.login_required": "需要重新登录",
   "applyUi.loginStatus.keepalive.result.captcha": "遇到验证码（已退避 3 天）",
   "applyUi.loginStatus.keepalive.result.error": "失败",
+  "applyUi.loginStatus.keepalive.result.unknown": "无法判断",
   "applyUi.loginStatus.keepalive.trigger.auto": "自动",
   "applyUi.loginStatus.keepalive.trigger.manual": "手动",
   "applyUi.loginStatus.keepalive.history": "保活记录",
@@ -246,6 +247,7 @@ const applyUi = {
   "applyUi.loginStatus.keepalive.runLoginRequired": "登录已失效，请重新登录",
   "applyUi.loginStatus.keepalive.runCaptcha": "遇到验证码，已退避 3 天",
   "applyUi.loginStatus.keepalive.runError": "保活失败，请稍后重试",
+  "applyUi.loginStatus.keepalive.runUnknown": "无法判断登录状态，可手动重试",
   "applyUi.loginStatus.keepalive.opened": "已打开浏览器，请登录 BOSS",
   "applyUi.loginStatus.keepalive.note":
     "保活只在应用运行时生效：到点后台拉起浏览器加载 BOSS 首页，不点任何东西、完成即关；不破解验证码。Cookie 只留在本机专用浏览器里，这里只读过期时间。",

@@ -1,0 +1,97 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 岗位广场的**行高与密度**（2026-12-09 引入，2026-12-10 定稿：行高固定）。
+ *
+ * 从 `jobs.css` 搬出来：那边已 368 行，这套规则留在原地会顶破 500 行硬闸门。
+ *
+ * ## 行高只有一个来源
+ *
+ * 就是下面 `.job-table-host` 里的 `--rf-job-row-height`（64px）。满页、末页、筛选后
+ * 只剩 2 条、窗口拉高拉矮——**都是同一个值**，不随窗口缩放，也不被余量均分。
+ * 想调松紧只改这一个数，别的都不用动。
+ *
+ * ## 代价（明确记录，别当 bug 修）
+ *
+ * 10 条时表格总高 ≈ 10 × 64 + 表头 43 + 分页 48 ≈ 731px。
+ * 窗口比它矮 → 整页滚动（与简历中心一致）；比它高 → 表格下方留白，分页仍紧跟
+ * 最后一行（自然流式）。这是"固定行高"的必然结果，不是缺陷。
+ *
+ * ## 两个已踩过的坑，别再踩
+ *
+ * 1. `table { height: 100% }`：HTML 表格里 `height` 是最小高度，余量**均分给已有行**，
+ *    末页只剩 2 条时两行被拉成 200px+。
+ * 2. 按窗口算行高（`(可用高度 − 表头 − 分页) / 每页条数`）：满页能铺满，但行高随窗口
+ *    变化，"每条一样高"就没了——用户最终否掉了这一版。
+ */
+
+/* ---------------------------------------------------------------------------
+   技能标签单行（2026-12-09）：标签一换行会把行高从 64px 顶到 111px，不是"紧一点点"
+   能救的。超出部分在中间裁，`+N` 留在末尾始终可见。只作用于岗位表，详情页照旧换行。
+--------------------------------------------------------------------------- */
+.job-skill-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.job-skill-tags-clip {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  flex: 0 1 auto;
+}
+
+.job-skill-tags-more {
+  flex: 0 0 auto;
+}
+
+/* 单条行高：全站唯一来源，改这里就等于改密度。 */
+.job-table-host {
+  --rf-job-row-height: 84px;
+}
+
+/* 单元格：纵向内边距给内容下限，行高由变量统一给。
+   表格单元格的 `height` 是**最小高度**语义，所以标题折行或标签撑高时行会跟着长，
+   不会被裁；正常情况下 64px 就是每一行的高度。 */
+.jobs-table .ant-table-tbody > tr > td {
+  padding-block: 5px;
+  height: var(--rf-job-row-height, 64px);
+}
+
+/* 表头跟着收一点，与数据行的密度成比例。 */
+.jobs-table .ant-table-thead > tr > th {
+  padding-block: 8px;
+}
+
+/* 岗位名过长：**单行 + 省略号**，不换行、也不把来源标签挤到下一行（2026-12-11）。
+   为什么不用 antd 的列级 `ellipsis`：那一格是「名字 + 来源标签」一行、「技能标签」
+   一行，列级 ellipsis 会把整格压成一行，技能标签直接消失。
+   所以只截名字这个链接：`flex: 0 1 auto` 让它可以被压缩，`min-width: 0` 是压缩的
+   前提（默认 `min-width: auto` 不会缩到内容以下），标签侧给 `flex: 0 0 auto`。 */
+.jobs-table .job-title-link {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  /* antd 按钮是 inline-flex + 居中：不改成从头排，溢出会被**两侧同时裁掉**，
+     看起来像从中间开始（截断位落不到"…"上）。 */
+  justify-content: flex-start;
+}
+
+/* 省略号必须挂在里层 `<span>` 上：按钮自身的盒子是 flex 容器，`text-overflow`
+   对 flex 容器里的行内内容不生效，只有给文本块自己 `overflow: hidden` 才会出"…"。 */
+.jobs-table .job-title-link > span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+/* 分页与表格之间的间距：antd 默认 16px，这里收到 8px（分页跟着表格走，不再贴窗口底）。 */
+.job-table-host .ant-table-wrapper .ant-pagination {
+  margin-block: 8px 0;
+}

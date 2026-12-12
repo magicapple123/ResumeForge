@@ -374,7 +374,6 @@ export {
   deleteDataset,
   importDataset,
   listDatasets,
-  loadSampleDataset,
   renameDataset,
 } from "./datasets";
 

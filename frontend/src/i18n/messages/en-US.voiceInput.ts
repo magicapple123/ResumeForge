@@ -15,6 +15,7 @@
 const voiceInput = {
   "voiceInput.aria.start": "Start voice input",
   "voiceInput.aria.stop": "Stop recording",
+  "voice.transcribe.task.label": "Transcribing this recording",
   "voiceInput.status.transcribing": "Transcribing",
   "voiceInput.status.starting": "Opening the microphone…",
   "voiceInput.tooltip.start": "Click to start dictation (up to {seconds} seconds per clip)",

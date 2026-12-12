@@ -1,0 +1,46 @@
+/* Q-27 语义检索结果：卡片化列表，摘要固定 2 行；选择器挂在自定义类下不外溢。 */
+
+/* 面板根容器：flex 列 + min-width:0，避免被父级 flex/grid 挤成内容宽度、长摘要撑破卡片。 */
+.rf-semantic-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rf-semantic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rf-semantic-card {
+  background: var(--rf-surface);
+  border: 1px solid var(--rf-border);
+  border-radius: 12px;
+  padding: 13px 14px 10px;
+}
+
+.rf-semantic-card-title {
+  padding: 0;
+  height: auto;
+  text-align: start;
+  white-space: normal;
+}
+
+.rf-semantic-snippet {
+  margin: 4px 0 0;
+}
+
+.rf-semantic-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.rf-semantic-hidden {
+  display: block;
+  margin-top: 10px;
+  font-size: 12px;
+}

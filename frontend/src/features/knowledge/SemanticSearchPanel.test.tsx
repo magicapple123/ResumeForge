@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 语义检索面板（#29A）：命中、回退提示、空态/错误重试、点击打开。 */
+/** 语义检索面板（#29A / Q-27）：命中、回退提示、空态/错误重试、点击打开；隐藏条数提示。 */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +34,7 @@ const RESULT: KnowledgeSearchOut = {
   keyword_count: 1,
   vector_count: 1,
   fallback_reason: "",
+  hidden_count: 0,
 };
 
 beforeEach(() => {
@@ -46,18 +47,26 @@ afterEach(() => {
 });
 
 describe("SemanticSearchPanel", () => {
-  it("渲染命中：标题、摘要、向量标记与相关度；点击回传 id", async () => {
+  it("渲染命中：标题、摘要、向量标记；不展示分值与命中段标题；点击回传 id", async () => {
     const onOpen = vi.fn();
     renderPanel(onOpen);
     expect(await screen.findByText(HIT.title)).toBeInTheDocument();
     expect(screen.getByText(HIT.snippet)).toBeInTheDocument();
     expect(screen.getByText(t("knowledgePage.semantic.vectorTag"))).toBeInTheDocument();
-    expect(
-      screen.getByText(t("knowledgePage.semantic.score", { score: "0.82" })),
-    ).toBeInTheDocument();
+    // Q-27：RRF 不是相关度，界面不展示分值；matched_heading 恒为首块标题，不再渲染。
+    expect(screen.queryByText(/0\.82/)).not.toBeInTheDocument();
+    expect(screen.queryByText(HIT.matched_heading)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: new RegExp(HIT.title) }));
     expect(onOpen).toHaveBeenCalledWith(7);
     expect(searchKnowledge).toHaveBeenCalledWith({ q: "限流", company: undefined, limit: 20 });
+  });
+
+  it("存在被隐藏的低相关结果时，底部如实告知隐藏条数", async () => {
+    searchKnowledge.mockResolvedValue({ ...RESULT, hidden_count: 3 });
+    renderPanel();
+    expect(
+      await screen.findByText(t("knowledgePage.semantic.hidden", { count: 3 })),
+    ).toBeInTheDocument();
   });
 
   it("向量路不可用：如实显示回退关键词的提示", async () => {
@@ -73,10 +82,13 @@ describe("SemanticSearchPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("没有命中时显示空态", async () => {
-    searchKnowledge.mockResolvedValue({ ...RESULT, items: [] });
+  it("没有命中时显示空态；无隐藏条数提示", async () => {
+    searchKnowledge.mockResolvedValue({ ...RESULT, items: [], hidden_count: 0 });
     renderPanel();
     expect(await screen.findByText(t("knowledgePage.semantic.empty"))).toBeInTheDocument();
+    expect(
+      screen.queryByText(t("knowledgePage.semantic.hidden", { count: 0 })),
+    ).not.toBeInTheDocument();
   });
 
   it("检索失败显示错误并可重试（第二次成功）", async () => {

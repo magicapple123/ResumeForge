@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   THEME_STORAGE_KEY,
+  applyHostThemeMode,
   applyTheme,
   getThemeMode,
   hydrateThemeFromServer,
@@ -163,5 +164,14 @@ describe("主题服务端持久化（R18）", () => {
     setThemeMode("system");
 
     expect(apiMocks.saveGlobalTheme).toHaveBeenCalledWith("system");
+  });
+
+  it("宿主页面推来的主题只落地本地，不写服务端（演示 iframe）", () => {
+    applyHostThemeMode("dark");
+
+    expect(getThemeMode()).toBe("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    // 演示实例的"服务端"是快照：把宿主的明暗写回去会让下一次打开沿用这次的值。
+    expect(apiMocks.saveGlobalTheme).not.toHaveBeenCalled();
   });
 });

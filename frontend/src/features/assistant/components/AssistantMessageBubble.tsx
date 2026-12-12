@@ -23,6 +23,7 @@ import MessageActionsMore from "./MessageActionsMore";
 import MessageCollapse from "./MessageCollapse";
 import MessageEditBox from "./MessageEditBox";
 import MessageProcess from "./MessageProcess";
+import MessagePlanCheck from "./MessagePlanCheck";
 import MessageReferences from "./MessageReferences";
 import MessageSkills from "./MessageSkills";
 import MemoryReferenceNote from "./MemoryReferenceNote";
@@ -184,6 +185,10 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
       ) : null}
       {/* #26 执行过程置顶：思考与工具调用合成一条时间线（整块可收、每步可展开），
               放在回答之前——先看它做了什么，再看结论。 */}
+      {/* Q-40 计划先于过程：先看"打算怎么做"，再看"做了什么"。 */}
+      {item.role === "assistant" ? (
+        <MessagePlanCheck plan={item.context.plan} check={item.context.self_check} />
+      ) : null}
       {item.role === "assistant" ? (
         <MessageProcess
           calls={item.context.tool_calls ?? []}

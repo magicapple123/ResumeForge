@@ -421,6 +421,12 @@ const assistantUi = {
   "assistantUi.contextUsageToolsDetail": "Definitions {schema} · Results {result}",
   "assistantUi.contextUsageEstimateNote":
     "Estimates assume 1 token per Chinese character, which typically overshoots Chinese text by 20–30%; check your provider's usage for exact billing",
+  "assistantUi.plan.title": "Plan for this turn",
+  "assistantUi.plan.steps": "{count} steps",
+  "assistantUi.plan.expandAria": "Expand this turn's plan",
+  "assistantUi.plan.collapseAria": "Collapse this turn's plan",
+  "assistantUi.plan.check": "Ran {count} tools this turn",
+  "assistantUi.plan.emptyResults": "{count} returned no results: {names}",
 } as const;
 
 export default assistantUi;

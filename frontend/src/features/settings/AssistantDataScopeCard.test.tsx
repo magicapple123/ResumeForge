@@ -28,8 +28,8 @@ const ALL_KEYS: AssistantDataScopeKey[] = [
   "mail",
 ];
 
-/** 预设 all 只覆盖升级前那 9 个范围；mail 需要用户单独开启。 */
-const PREFS_ALL: AssistantDataScopeKey[] = ALL_KEYS.filter((key) => key !== "mail");
+/** Q-17：预设「全部」就是 10 个范围全选（含求职邮件）；默认值另算（9 个、mail 关）。 */
+const PREFS_ALL: AssistantDataScopeKey[] = [...ALL_KEYS];
 
 const PRESETS = [
   { key: "all", scopes: PREFS_ALL },

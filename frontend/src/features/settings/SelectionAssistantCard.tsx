@@ -36,7 +36,7 @@ import {
 import {
   REGION_LABEL_KEYS,
   TOU_TU_SELECTION_REGIONS,
-  availableSelectionActions,
+  groupedSelectionActions,
   resolveSelectionActions,
   selectionActionLabelKey,
   type TouTouSelectionRegion,
@@ -281,27 +281,45 @@ export default function SelectionAssistantCard() {
           <Typography.Text type="secondary">
             {t("settingsUi.selection.actionsHint")}
           </Typography.Text>
-          {TOU_TU_SELECTION_REGIONS.map((region) => (
-            <Flex key={region} vertical gap={4} style={{ paddingBottom: 6 }}>
-              <Typography.Text strong>{t(REGION_LABEL_KEYS[region])}</Typography.Text>
-              <Checkbox.Group
-                style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px" }}
-                value={actions[region]}
-                disabled={saving || undefined}
-                aria-label={t(REGION_LABEL_KEYS[region])}
-                options={availableSelectionActions(region).map((action) => ({
-                  label: t(selectionActionLabelKey(action)),
-                  value: action,
-                }))}
-                onChange={(next) => onRegionChange(region, next.map(String))}
-              />
-              {emptyRegion === region ? (
-                <Typography.Text type="danger">
-                  {t("settingsUi.selection.actionsEmpty")}
-                </Typography.Text>
-              ) : null}
-            </Flex>
-          ))}
+          {TOU_TU_SELECTION_REGIONS.map((region) => {
+            // Q-18：四列网格 + 默认/可选两段。四个区域上下叠着，同一个动作落在同一列，
+            // 「默认就有的」和「可以再开的」之间用一条分隔线断开。
+            const { defaults, optional } = groupedSelectionActions(region);
+            return (
+              <Flex key={region} vertical gap={4} style={{ paddingBottom: 6 }}>
+                <Typography.Text strong>{t(REGION_LABEL_KEYS[region])}</Typography.Text>
+                <Checkbox.Group
+                  className="selection-actions-grid"
+                  value={actions[region]}
+                  disabled={saving || undefined}
+                  aria-label={t(REGION_LABEL_KEYS[region])}
+                  onChange={(next) => onRegionChange(region, next.map(String))}
+                >
+                  {defaults.map((action) => (
+                    <Checkbox key={action} value={action}>
+                      {t(selectionActionLabelKey(action))}
+                    </Checkbox>
+                  ))}
+                  {optional.length > 0 ? (
+                    <Divider
+                      className="selection-actions-grid-divider"
+                      style={{ gridColumn: "1 / -1", margin: "2px 0" }}
+                    />
+                  ) : null}
+                  {optional.map((action) => (
+                    <Checkbox key={action} value={action}>
+                      {t(selectionActionLabelKey(action))}
+                    </Checkbox>
+                  ))}
+                </Checkbox.Group>
+                {emptyRegion === region ? (
+                  <Typography.Text type="danger">
+                    {t("settingsUi.selection.actionsEmpty")}
+                  </Typography.Text>
+                ) : null}
+              </Flex>
+            );
+          })}
         </Flex>
       </LoadingBlock>
     </Card>

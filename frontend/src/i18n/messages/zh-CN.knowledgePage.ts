@@ -66,7 +66,7 @@ const knowledgePage = {
   "knowledgePage.semantic.fallback": "向量检索不可用，已回退关键词匹配：{reason}",
   "knowledgePage.semantic.vectorTag": "向量",
   "knowledgePage.semantic.keywordTag": "关键词",
-  "knowledgePage.semantic.score": "相关度 {score}",
+  "knowledgePage.semantic.hidden": "已隐藏 {count} 条低相关结果",
 
   // ── 卡片（#29C/#29D/#29E）────────────────────────────────
   "knowledgePage.card.reason": "为什么记这条：{reason}",

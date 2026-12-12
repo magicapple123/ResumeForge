@@ -2,7 +2,18 @@
 /** 资料箱条目编辑：标题、分类、正文、链接、附件与备注。 */
 
 import { DeleteOutlined, PaperClipOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Form, Image, Input, Select, Space, Typography, Upload } from "antd";
+import {
+  Alert,
+  App,
+  AutoComplete,
+  Button,
+  Form,
+  Image,
+  Input,
+  Space,
+  Typography,
+  Upload,
+} from "antd";
 import { useEffect, useId, useRef, useState } from "react";
 import { handleEditorSaveKey } from "../../utils/formKeyboard";
 import type { Material, MaterialFile, MaterialPayload } from "../../types";
@@ -229,19 +240,17 @@ export default function MaterialFormModal({
           />
         </Form.Item>
         <Form.Item label={t("materialForm.label.category")} htmlFor={fieldId + "-category"}>
-          <Select
+          {/* Q-13：分类是「建议 + 可自由输入」，不是从固定枚举里挑一个——所以不再用
+              tags 模式的 Select（取值是数组，还带着「已选标签」的外观），改 AutoComplete：
+              输入框本身就是值，下拉只是候选。不加 mode，也不回退 maxCount={1}。 */}
+          <AutoComplete
             id={fieldId + "-category"}
-            // tags 模式的取值是数组，这里始终只放一项，对外仍当单个字符串用。
-            value={category ? [category] : []}
-            showSearch
-            options={options.map((item) => ({ value: item, label: materialCategoryLabel(item) }))}
+            value={category}
+            maxLength={64}
             // 允许输入新分类：资料类型很个人化，固定的那几个只能算起点。
-            // 不加 maxCount={1}：antd 在已选数达到 maxCount 时会把下拉里所有
-            // 未选中项置灰禁用，导致编辑时改选不了其他分类；onChange 只取
-            // 最后一位，多选的一瞬间也会收敛回单个分类。
-            mode="tags"
-            // i18n-ok: 分类兜底值是提交后端的协议值
-            onChange={(values: string[]) => setCategory(values[values.length - 1] ?? "其他")}
+            options={options.map((item) => ({ value: item, label: materialCategoryLabel(item) }))}
+            // 清空也原样留着——兜底（"其他"）在提交时做，输入过程中替用户填值更难改。
+            onChange={(next: string) => setCategory(next)}
             placeholder={t("materialForm.placeholder.category")}
           />
         </Form.Item>

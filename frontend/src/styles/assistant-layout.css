@@ -246,6 +246,7 @@
 }
 
 .assistant-empty-state {
+  box-sizing: border-box;
   display: grid;
   min-height: 100%;
   padding: 32px 20px;
@@ -253,12 +254,22 @@
   text-align: center;
 }
 
-/* 投投宣传图替代 antd 灰托盘图：柔和投影融入页面，不加大边框。 */
-.assistant-empty-state .assistant-empty-state-brand {
+/* 投投宣传图替代 antd 灰托盘图：柔和投影融入页面，不加大边框。选择器补到三个类，
+   才能压过 antd `:where(...).ant-empty .ant-empty-image img` 的 `height:100%`
+   （`:where()` 特异性清零后，那条仍带 2 类 1 元素）。 */
+.assistant-empty-state .ant-empty-image .assistant-empty-state-brand {
   width: auto;
   height: 128px;
   object-fit: contain;
   filter: drop-shadow(0 10px 18px rgb(21 94 239 / 0.14));
+}
+
+/* 插画槽位跟随素材高度：antd 给 `.ant-empty-image` 钉死 `emptyImgHeight`（实测 125px），
+   悬浮卡素材只有 72px，槽位多出的部分摊在图与标题之间成了空白。只在本空态前缀下收紧，
+   不动全局 `.ant-empty`。 */
+.assistant-empty-state .ant-empty-image {
+  height: auto;
+  margin-bottom: 8px;
 }
 
 .assistant-empty-state .ant-empty {

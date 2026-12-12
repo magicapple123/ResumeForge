@@ -147,6 +147,14 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
     source: "features/tracker/useTrackerDeepLink.ts",
     note: "Scroll to and briefly highlight this progress record.",
   },
+  {
+    // Q-24：首页「近期提醒 → 查看全部」不再落到裸 /tracker，进页直接打开全部提醒面板。
+    route: "/tracker",
+    param: "reminders",
+    kind: "open-view",
+    source: "features/tracker/useTrackerDeepLink.ts",
+    note: "Open the all-reminders panel on entry; strip the flag when the panel closes.",
+  },
 
   // ── 设置 /settings ─────────────────────────────────────────────────────
   {
@@ -276,6 +284,13 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
     kind: "prefill",
     source: "pages/interview/useSetupFormState.ts",
     note: "Prefill the external resume material.",
+  },
+  {
+    route: "/interview",
+    param: "tab",
+    kind: "open-view",
+    source: "pages/interview/InterviewSetupTabs.tsx",
+    note: "Switch to the requested interview tab (session / bank / experiences / review).",
   },
 
   // ── 收藏 /favorites ────────────────────────────────────────────────────

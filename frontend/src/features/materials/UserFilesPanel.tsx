@@ -36,6 +36,7 @@ const SOURCE_LABEL_KEYS: Record<string, MessageKey> = {
   chat_attachment: "materials.files.source.chatAttachment",
   external_resume: "materials.files.source.externalResume",
   apply_greeting_image: "materials.files.source.greetingImage",
+  assistant_doc: "materials.files.source.assistantDoc",
 };
 
 const PAGE_SIZE = 20;
@@ -300,6 +301,9 @@ export default function UserFilesPanel() {
         <Table
           rowKey="id"
           size="small"
+          /* Q-14：`size="small"` 会把单元格横向内边距压到 8px（比全站其它表紧一档）。
+             只补横向、保留 small 的纵向密度，规则见 modules-workspace.css。 */
+          className="user-files-table"
           columns={columns}
           dataSource={rows}
           pagination={pagination}

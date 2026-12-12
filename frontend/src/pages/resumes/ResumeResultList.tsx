@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 简历中心的**结果列表**：有分组数据时用「按岗位折叠」的表格（CR-33），否则退回
+ * 简历中心的**结果列表**：`folded` 为真时用「按岗位折叠」的表格（CR-33），否则退回
  * 原来的宽档表格 / 窄档卡片。
  *
  * 折叠视图刻意不分宽窄卡片：它只有 5 列（岗位/简历、最近更新、投递、操作），窄档由
@@ -22,6 +22,13 @@ import ResumeTable from "./ResumeTable";
 type BaseProps = ComponentProps<typeof ResumeTable>;
 
 type Props = BaseProps & {
+  /**
+   * 是否走折叠视图。**必填**：判据的唯一真源是 `useResumesPageView.folded`（整个已加载
+   * 窗口里是否出现同岗位多版本），页面下发，这里不再根据"当前页的组"二次推导——
+   * 那正是 Q-06 的成因：多版本组都在第 1 页时，第 2 页会误判成平铺表，列、总数、页数
+   * 全部跟着变一套。
+   */
+  folded: boolean;
   /** 折叠后的组（当前页）。传了就走折叠视图。 */
   groups?: ResumeGroup[];
   /** 折叠后的组总数（分页 total）。 */
@@ -36,6 +43,7 @@ type Props = BaseProps & {
 };
 
 export default function ResumeResultList({
+  folded,
   groups,
   totalGroups,
   resumeCount = 0,
@@ -47,10 +55,9 @@ export default function ResumeResultList({
 }: Props) {
   const narrow = useMediaQuery(mqMax("narrow"));
 
-  // 只有真的出现「同一岗位多版本」时才折叠。没有可折叠的重复时，平铺表格信息更全
-  // （来源/模型/备注/美化拓展等列），也避免把单版本工作区换成一张更瘦的表。
-  const hasStackedGroup = (groups ?? []).some((group) => group.versionCount > 1);
-  if (groups && setExpandedKeys && hasStackedGroup) {
+  // 折叠与否只看页面下发的 `folded`（唯一真源在 `useResumesPageView`）。另两个守卫
+  // 仍保留：没有组数据、或调用方没接展开态时不渲染折叠表（它需要两者才能工作）。
+  if (folded && groups && setExpandedKeys) {
     return (
       <ResumeGroupedTable
         {...rest}

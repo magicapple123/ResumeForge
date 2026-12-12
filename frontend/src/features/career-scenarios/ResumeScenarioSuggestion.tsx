@@ -25,6 +25,9 @@ export default function ResumeScenarioSuggestion() {
   useLocale();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  // Q-11：浮层改受控。原来点里面的动作后浮层还杵在那儿（hover/focus 触发下要等鼠标移开
+  // 才收），点过的东西仍盖着列表。受控后两个动作都先收浮层，再执行动作。
+  const [hintOpen, setHintOpen] = useState(false);
   useEffect(() => {
     registerResumeCenterAiGenerateHandler(() => setOpen(true));
     return () => registerResumeCenterAiGenerateHandler(null);
@@ -34,6 +37,8 @@ export default function ResumeScenarioSuggestion() {
       <Popover
         // 三种触发都留着：鼠标、键盘（focus）与触屏（click）各自都能打开。
         trigger={["hover", "focus", "click"]}
+        open={hintOpen}
+        onOpenChange={setHintOpen}
         mouseEnterDelay={0.1}
         mouseLeaveDelay={0.2}
         placement="bottomRight"
@@ -45,10 +50,23 @@ export default function ResumeScenarioSuggestion() {
             </div>
             <div style={{ marginBottom: 10 }}>{t("careerScenarios.center.suggestionBody")}</div>
             <Space size={8} wrap>
-              <Button size="small" onClick={triggerResumeCenterAiGenerate}>
+              <Button
+                size="small"
+                onClick={() => {
+                  setHintOpen(false);
+                  triggerResumeCenterAiGenerate();
+                }}
+              >
                 {t("careerScenarios.center.suggestionGenerate")}
               </Button>
-              <Button size="small" type="link" onClick={() => navigate("/jobs")}>
+              <Button
+                size="small"
+                type="link"
+                onClick={() => {
+                  setHintOpen(false);
+                  navigate("/jobs");
+                }}
+              >
                 {t("careerScenarios.center.suggestionJobs")}
               </Button>
             </Space>

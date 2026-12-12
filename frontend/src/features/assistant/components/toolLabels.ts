@@ -122,6 +122,10 @@ const TOOL_LABELS: Record<string, MessageKey> = {
   get_mail_message: "toolLabel.get_mail_message",
   list_mail_threads: "toolLabel.list_mail_threads",
   summarize_mail_actions: "toolLabel.summarize_mail_actions",
+  // Q-30 助手产出的可下载文件：用户在这里确认"助手到底给我存了什么"。
+  export_resume: "toolLabel.export_resume",
+  write_text_file: "toolLabel.write_text_file",
+  write_document_pdf: "toolLabel.write_document_pdf",
 };
 
 /** 工具名的本地化说法（步骤视图等处复用）；没登记的工具返回原名。 */

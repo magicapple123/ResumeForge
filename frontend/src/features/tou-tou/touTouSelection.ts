@@ -130,6 +130,35 @@ export function availableSelectionActions(
   return [...REGION_ACTIONS[region], ...REGION_EXTRAS[region]];
 }
 
+const ACTION_ORDER_INDEX = new Map<TouTouSelectionActionId, number>(
+  TOU_TU_SELECTION_ACTION_IDS.map((id, index) => [id, index]),
+);
+
+function byGlobalActionOrder(
+  left: TouTouSelectionActionId,
+  right: TouTouSelectionActionId,
+): number {
+  return (ACTION_ORDER_INDEX.get(left) ?? 0) - (ACTION_ORDER_INDEX.get(right) ?? 0);
+}
+
+/**
+ * 设置页勾选框的分组 + 排序（Q-18）：`defaults`（默认显示）/ `optional`（默认不显示）。
+ *
+ * 两段内部都按**全站同一份动作顺序**（`TOU_TU_SELECTION_ACTION_IDS`）排，而不是各区域
+ * 自己的浮条顺序——四个区域上下叠在同一张卡里，同一个动作落在同一列，用户扫一眼就能
+ * 看出"这段文字会显示哪些、可以再开哪些"。**浮条本身的顺序不变**（仍用
+ * `REGION_ACTIONS` 的人工排序）：那是按使用频率排的，与这里的对照表不是同一个用途。
+ */
+export function groupedSelectionActions(region: TouTouSelectionRegion): {
+  defaults: TouTouSelectionActionId[];
+  optional: TouTouSelectionActionId[];
+} {
+  return {
+    defaults: [...REGION_ACTIONS[region]].sort(byGlobalActionOrder),
+    optional: [...REGION_EXTRAS[region]].sort(byGlobalActionOrder),
+  };
+}
+
 /** 设置里按区域覆盖的动作表（`selection_actions` 的落库形状；`string[]` 以便直接吃后端 JSON）。 */
 export type SelectionActionOverrides = Partial<Record<TouTouSelectionRegion, readonly string[]>>;
 

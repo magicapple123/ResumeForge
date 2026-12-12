@@ -6,7 +6,12 @@
  * 把一个字符串塞进本应用的路由。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEMO_ROUTES, installDemoBridge, parseDemoMessage } from "./demoBridge";
+import {
+  DEMO_ROUTES,
+  installDemoBridge,
+  parseDemoMessage,
+  parseDemoThemeMessage,
+} from "./demoBridge";
 import { MENU_ITEMS } from "../App";
 
 const ORIGIN = "https://magicapple123.github.io";
@@ -173,5 +178,109 @@ describe("installDemoBridge", () => {
       }),
     );
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("parseDemoThemeMessage", () => {
+  it("官网来源 + light/dark → 通过", () => {
+    expect(parseDemoThemeMessage({ type: "rf-demo:theme", mode: "dark" }, ORIGIN)).toEqual({
+      type: "rf-demo:theme",
+      mode: "dark",
+    });
+  });
+
+  it("system 与其他来源一律拒绝", () => {
+    expect(parseDemoThemeMessage({ type: "rf-demo:theme", mode: "system" }, ORIGIN)).toBeNull();
+    expect(
+      parseDemoThemeMessage({ type: "rf-demo:theme", mode: "dark" }, "https://evil.example"),
+    ).toBeNull();
+  });
+});
+
+describe("官网明暗同步（rf-demo:theme）", () => {
+  let uninstall: (() => void) | undefined;
+  let parentDescriptor: PropertyDescriptor | undefined;
+  let posted: unknown[] = [];
+
+  function pretendEmbedded() {
+    parentDescriptor = Object.getOwnPropertyDescriptor(window, "parent");
+    posted = [];
+    Object.defineProperty(window, "parent", {
+      configurable: true,
+      value: {
+        postMessage: (data: unknown) => {
+          posted.push(data);
+        },
+      },
+    });
+  }
+
+  afterEach(() => {
+    uninstall?.();
+    uninstall = undefined;
+    window.localStorage.clear();
+    document.documentElement.removeAttribute("data-theme");
+    if (parentDescriptor) {
+      Object.defineProperty(window, "parent", parentDescriptor);
+      parentDescriptor = undefined;
+    } else {
+      delete (window as unknown as Record<string, unknown>).parent;
+    }
+  });
+
+  it("挂上监听后主动向宿主报到（宿主的 load 常常早于 React 挂载）", () => {
+    pretendEmbedded();
+    uninstall = installDemoBridge(vi.fn());
+
+    expect(posted).toEqual([{ type: "rf-demo:hello" }]);
+  });
+
+  it("收到官网的深色指令时立刻落地，不重载页面", () => {
+    pretendEmbedded();
+    uninstall = installDemoBridge(vi.fn());
+
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { type: "rf-demo:theme", mode: "dark" },
+        origin: ORIGIN,
+      }),
+    );
+
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("切回浅色时同样实时生效", () => {
+    pretendEmbedded();
+    uninstall = installDemoBridge(vi.fn());
+    const send = (mode: string) =>
+      window.dispatchEvent(
+        new MessageEvent("message", { data: { type: "rf-demo:theme", mode }, origin: ORIGIN }),
+      );
+
+    send("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    send("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("来源不合法或档位不合法时忽略", () => {
+    pretendEmbedded();
+    uninstall = installDemoBridge(vi.fn());
+    document.documentElement.dataset.theme = "light";
+
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { type: "rf-demo:theme", mode: "dark" },
+        origin: "https://evil.example",
+      }),
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { type: "rf-demo:theme", mode: "system" },
+        origin: ORIGIN,
+      }),
+    );
+
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
 });

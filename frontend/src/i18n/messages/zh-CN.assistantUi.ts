@@ -411,6 +411,12 @@ const assistantUi = {
   /** 估算口径的实话（#5 D）：常数不改，但用户有权知道偏差有多大、账单看谁。 */
   "assistantUi.contextUsageEstimateNote":
     "估算按 1 个汉字 ≈ 1 token 计，中文内容通常偏高 20–30%；精确账单看服务商用量",
+  "assistantUi.plan.title": "本轮计划",
+  "assistantUi.plan.steps": "{count} 步",
+  "assistantUi.plan.expandAria": "展开本轮计划",
+  "assistantUi.plan.collapseAria": "收起本轮计划",
+  "assistantUi.plan.check": "本轮执行 {count} 个工具",
+  "assistantUi.plan.emptyResults": "其中 {count} 个返回空结果：{names}",
 } as const;
 
 export default assistantUi;

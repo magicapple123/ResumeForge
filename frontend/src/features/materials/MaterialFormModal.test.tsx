@@ -191,3 +191,56 @@ describe("MaterialFormModal attachments", () => {
     await waitFor(() => expect(screen.queryByText("removable.txt")).toBeNull());
   });
 });
+
+/**
+ * Q-13：分类从 tags 模式的 `Select` 换成 `AutoComplete`——
+ * 它是「输入建议」而不是「从枚举里挑」，所以字段本体必须是输入框，
+ * 且 64 字上限由输入框自己挡住。
+ */
+describe("MaterialFormModal category input (Q-13)", () => {
+  function categoryInput(): HTMLInputElement {
+    const input = document.querySelector('input[id$="-category"]');
+    if (!(input instanceof HTMLInputElement)) throw new Error("category input not found");
+    return input;
+  }
+
+  function submit(): void {
+    fireEvent.click(screen.getByRole("button", { name: t("materialForm.action.save") }));
+  }
+
+  it("renders a text input with the 64-char cap instead of a tags select", () => {
+    renderModal();
+    const input = categoryInput();
+
+    // AutoComplete 内部就是 input（role=combobox）；tags 模式的 Select 会渲染成
+    // 带「已选标签」的 .ant-select-selection-item，这里必须没有。
+    expect(input.getAttribute("maxlength")).toBe("64");
+    expect(document.querySelector(".ant-select-selection-item")).toBeNull();
+  });
+
+  it("keeps a brand-new category the user typed", () => {
+    const { onSubmit } = renderModal();
+    fireEvent.change(screen.getByLabelText(t("materialForm.label.title")), {
+      target: { value: "简历素材" },
+    });
+    fireEvent.change(categoryInput(), { target: { value: "作品集" } });
+    submit();
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "简历素材", category: "作品集" }),
+    );
+  });
+
+  it("falls back to the protocol default category when the field is cleared", () => {
+    const { onSubmit } = renderModal();
+    fireEvent.change(screen.getByLabelText(t("materialForm.label.title")), {
+      target: { value: "空分类" },
+    });
+    fireEvent.change(categoryInput(), { target: { value: "临时" } });
+    fireEvent.change(categoryInput(), { target: { value: "" } });
+    submit();
+
+    // i18n-ok: 分类兜底值是提交后端的协议值
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ category: "其他" }));
+  });
+});

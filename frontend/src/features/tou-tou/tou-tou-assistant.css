@@ -218,8 +218,9 @@
   margin-bottom: 16px;
 }
 
-/* 悬浮卡空间有限：宣传图比主界面（128px）小一号。 */
-.tt-assistant-card .assistant-page--floating .assistant-empty-state-brand {
+/* 悬浮卡空间有限：宣传图比主界面（128px）小一号。选择器补到 `.ant-empty-image` 一层，
+   压过基类里同特异性的品牌图规则（否则浮窗会被主界面的 128px 盖掉）。 */
+.tt-assistant-card .assistant-page--floating .ant-empty-image .assistant-empty-state-brand {
   height: 72px;
 }
 

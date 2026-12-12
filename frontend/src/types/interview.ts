@@ -110,6 +110,17 @@ export interface InterviewCameraAnalysis {
   combined_score?: number | null;
   reason?: string;
   error?: string;
+  /**
+   * Q-12：这次分析**当时**是怎么判的。`vision_declared === false` 表示当时端点未声明图像
+   * 能力，所以只有"不可用 + 原因"，没有分数。老数据没有这两个字段。
+   */
+  vision_declared?: boolean;
+  capabilities_version?: number;
+  /**
+   * Q-12：读取时后端按**当前**端点能力复核过——当时判"不可用"，但现在这个模型已经声明
+   * 支持图像。`error` 仍是当时的那句，不会被改写。
+   */
+  capability_now_supported?: boolean;
 }
 
 export interface InterviewRecordingMeta {
@@ -241,12 +252,25 @@ export interface QuestionBankOut {
   notes: string[];
 }
 
+export type QuestionBankPerType = "few" | "normal" | "many";
+export type QuestionBankDifficulty = "简单" | "中等" | "困难" | ""; // i18n-ok: 协议值（与后端枚举逐字一致）
+
 export interface QuestionBankPayload {
   job_id?: number | null;
   resume_id?: number | null;
   job_text?: string;
   resume_text?: string;
   resume_title?: string;
+  /** 补充出题要求（≤2000 字）。 */
+  requirements?: string;
+  /** 每类题量档位：few=3、normal=5、many=8。 */
+  per_type?: QuestionBankPerType;
+  /** 期望难度；空串表示不限。 */
+  difficulty?: QuestionBankDifficulty;
+  /** 是否把候选人个人资料（简历 + 台账）作为出题依据。 */
+  include_profile?: boolean;
+  /** 已有题目：追加生成时传下去，模型据此避免重复出题。 */
+  existing_questions?: string[];
 }
 
 export interface InterviewAnalysisPayload {

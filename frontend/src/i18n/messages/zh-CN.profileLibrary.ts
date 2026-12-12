@@ -303,6 +303,9 @@ const profileLibrary = {
   "profileLibrary.recognize.noInput": "请先粘贴个人资料，或添加截图、上传文档",
   "profileLibrary.recognize.failed": "识别个人资料失败",
   "profileLibrary.recognize.applied": "已识别并填入资料，请核对后保存",
+  "profileLibrary.recognition.taskLabel": "识别个人资料",
+  "profileLibrary.recognition.replace.title": "用新结果替换当前校对清单？",
+  "profileLibrary.recognition.replace.body": "清单里已经有上一次识别的字段，替换会丢掉你对它们的修改。",
 
   "profileLibrary.error.unknown": "操作没有成功，请重试",
   "profileLibrary.error.conflict": "内容已在其他窗口修改，请刷新后比较",

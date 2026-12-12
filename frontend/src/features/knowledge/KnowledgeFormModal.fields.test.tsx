@@ -89,7 +89,10 @@ describe("KnowledgeFormModal #29 fields", () => {
     const rows = form?.querySelectorAll(".rf-form-grid-row");
     expect(rows).toHaveLength(2);
     for (const row of rows ?? []) {
-      expect(row.querySelectorAll(".rf-form-grid-col")).toHaveLength(2);
+      const rowEl = row as HTMLElement;
+      expect(rowEl.querySelectorAll(".rf-form-grid-col")).toHaveLength(2);
+      // Q-26：Row gutter 的负 margin 必须归零，否则在纵向滚动容器里左右各探出 6px 长出横滚条。
+      expect(["0", "0px"]).toContain(rowEl.style.marginInline);
     }
   });
 

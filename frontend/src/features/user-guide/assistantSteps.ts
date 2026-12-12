@@ -69,6 +69,11 @@ export const ASSISTANT_STEPS: GuideStep[] = [
         leadKey: "userGuideFlow.assistant.step1.point15.lead",
         textKey: "userGuideFlow.assistant.step1.point15.text",
       },
+      {
+        // 跨全站通则：停止与"切页不打断"不只是助手的事，紧挨着上一条讲生成控制。
+        leadKey: "userGuideFlow.assistant.step1.point16.lead",
+        textKey: "userGuideFlow.assistant.step1.point16.text",
+      },
     ],
     path: "/assistant",
     actionLabelKey: "userGuideFlow.assistant.step1.actionLabel",

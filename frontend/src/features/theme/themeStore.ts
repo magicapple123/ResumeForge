@@ -123,6 +123,17 @@ export function setThemeMode(mode: ThemeMode): void {
 }
 
 /**
+ * 宿主页面（官网 `demo.html` 的 iframe）指定的主题。
+ *
+ * 与 `setThemeMode` 的差别只有一条：**不写服务端**。演示实例的"服务端"是被拦截的
+ * 快照，把宿主的明暗写回去既没有意义，也会让下一次打开沿用这次的值。本地
+ * `localStorage` 照写——切到别的步骤再回来时不会闪回旧主题。
+ */
+export function applyHostThemeMode(mode: ThemeMode): void {
+  applyLocalMode(mode);
+}
+
+/**
  * 启动时从服务端取主题（跨数据集、换浏览器不丢）。
  *
  * 服务端有值就以它为准（写回 localStorage 并 apply）；返回 null 或请求失败时

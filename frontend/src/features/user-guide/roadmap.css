@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 求职链路路线图（Q-35）：两段式竖轨；颜色全部走语义 token，不在 SVG / CSS 里写死色值。 */
+
+.roadmap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.roadmap-segment {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.roadmap-stage {
+  cursor: pointer;
+  outline: none;
+}
+
+.roadmap-stage:focus-visible .roadmap-circle {
+  stroke: var(--rf-focus-ring);
+  stroke-width: 2;
+}
+
+.roadmap-link {
+  stroke: var(--rf-border);
+  stroke-width: 1;
+}
+
+.roadmap-circle {
+  fill: var(--rf-fill-secondary);
+  stroke: var(--rf-border-strong);
+  stroke-width: 1;
+}
+
+.roadmap-stage.is-active .roadmap-circle {
+  fill: var(--rf-info-bg);
+  stroke: var(--rf-info);
+}
+
+.roadmap-stage--closing .roadmap-circle {
+  fill: var(--rf-warning-bg);
+  stroke: var(--rf-warning-border);
+}
+
+.roadmap-stage-index {
+  fill: var(--rf-text-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.roadmap-title {
+  fill: var(--rf-text-body);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.roadmap-stage.is-active .roadmap-title {
+  fill: var(--rf-info-strong);
+}
+
+.roadmap-stage--closing .roadmap-title,
+.roadmap-stage--closing .roadmap-stage-index {
+  fill: var(--rf-warning-text);
+}
+
+.roadmap-steps {
+  fill: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.roadmap-loopback-line {
+  stroke: var(--rf-warning-border);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.roadmap-loopback-text {
+  fill: var(--rf-warning-text);
+  font-size: 12px;
+}
+
+.roadmap-throughout {
+  margin: 0;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* 收尾站的琥珀色语义类：与 warning token 同源，不另立色值。 */
+.c-amber {
+  color: var(--rf-warning-text);
+}
+
+/* 窄屏（<720px）：竖轨本就纵向排布，这里只防横向溢出、收小字号。 */
+@media (max-width: 719px) {
+  .roadmap-segment {
+    min-width: 0;
+  }
+
+  .roadmap-steps,
+  .roadmap-loopback-text {
+    font-size: 11px;
+  }
+}

@@ -249,7 +249,10 @@ export default function KnowledgeFormModal({
             placeholder={t("knowledgeForm.placeholder.category")}
           />
         </Form.Item>
-        <Row gutter={12} className="rf-form-grid-row">
+        {/* Q-26：antd Row 的 gutter 会给行加 `margin-inline: -6px`，在 FormModal 的纵向滚动
+            容器里左右各探出 6px，长出横向滚动条；负边距归零（Col 的 6px 内边距保留），
+            不在 FormModal body 上写 overflow-x:hidden。第二行同因同修。 */}
+        <Row gutter={12} className="rf-form-grid-row" style={{ marginInline: 0 }}>
           <Col flex="1" className="rf-form-grid-col">
             <Form.Item label={t("knowledgeForm.label.company")} htmlFor={`${fieldId}-company`}>
               <Input
@@ -289,7 +292,7 @@ export default function KnowledgeFormModal({
             tokenSeparators={[",", "，"]}
           />
         </Form.Item>
-        <Row gutter={12} className="rf-form-grid-row">
+        <Row gutter={12} className="rf-form-grid-row" style={{ marginInline: 0 }}>
           <Col flex="2" className="rf-form-grid-col">
             <Form.Item label={t("knowledgeForm.label.question")} htmlFor={`${fieldId}-question`}>
               <Input

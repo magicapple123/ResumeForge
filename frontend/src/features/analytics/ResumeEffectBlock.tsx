@@ -87,9 +87,11 @@ export default function ResumeEffectBlock({ data }: { data: AnalyticsDashboard }
               count: barValueOf(resumeInput(item), metric),
             }))}
           />
-          <Flex wrap gap={12} style={{ marginTop: 12 }}>
+          {/* Q-21：图例改两列网格（行优先），顺序与柱图自上而下一致——
+              原来 `Flex wrap` 的自由换行会随名字长短漂移，读的时候对不上柱子。 */}
+          <div className="analytics-resume-effect-legend">
             {ranked.map((item) => (
-              <Flex key={`internal-${item.resume_id}`} align="center" gap={6}>
+              <Flex key={`internal-${item.resume_id}`} align="center" gap={6} wrap>
                 <Typography.Text strong>{nameOf(item)}</Typography.Text>
                 <Typography.Text type="secondary">
                   {t("analyticsPage.resumeEffect.hint", {
@@ -100,14 +102,15 @@ export default function ResumeEffectBlock({ data }: { data: AnalyticsDashboard }
                 {item.small_sample ? <Tag>{t("analyticsPage.cohort.smallSample")}</Tag> : null}
               </Flex>
             ))}
-          </Flex>
+          </div>
         </>
       )}
       <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
         {t("analyticsPage.resumeEffect.bias")}
       </Typography.Paragraph>
-      {/* ===== 外部简历：独立口径（T32），不与上面那块混算 ===== */}
-      <div style={{ marginTop: 16 }}>
+      {/* ===== 外部简历：独立口径（T32），不与上面那块混算 =====
+          Q-21：只加一条分隔线把它们分成两段——**不合并**成一张榜单（id 空间会撞号）。 */}
+      <div className="analytics-resume-effect-split">
         <Flex align="center" gap={8} wrap>
           <Typography.Text strong>{t("analyticsPage.resumeEffect.externalTitle")}</Typography.Text>
           <Tag color="blue">{t("analyticsPage.resumeEffect.kindExternal")}</Tag>
@@ -116,7 +119,9 @@ export default function ResumeEffectBlock({ data }: { data: AnalyticsDashboard }
           {t("analyticsPage.resumeEffect.externalDescription")}
         </Typography.Paragraph>
         {externalRanked.length === 0 ? (
-          <EmptyState description={t("analyticsPage.resumeEffect.externalEmpty")} />
+          // Q-21：外部只是本卡里的一小块，用 `inline` 空态（不套 192px 的 `.rf-state` 外壳），
+          // 否则整个卡片会被这块空态撑出一道空白。
+          <EmptyState inline description={t("analyticsPage.resumeEffect.externalEmpty")} />
         ) : (
           <Flex vertical gap={6}>
             {externalRanked.map((item) => (

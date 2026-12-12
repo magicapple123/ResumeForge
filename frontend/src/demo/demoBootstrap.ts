@@ -10,12 +10,28 @@
  * 用户看到的是"连接失败"而不是演示数据。
  */
 import { installDemoFetch, loadDemoData } from "./demoFetch";
+import { applyTheme, getThemeMode, THEME_STORAGE_KEY } from "../features/theme/themeStore";
 
 /** Pages 部署在子路径下，`base: "./"` 让相对路径跟着产物根走。 */
 const SNAPSHOT_URL = new URL("demo-data/api-snapshot.json", document.baseURI).href;
 const AI_REPLIES_URL = new URL("demo-data/ai-replies.json", document.baseURI).href;
 
 export async function bootstrapDemoMode(): Promise<void> {
+  // 首帧主题：**没有保存值就跟随系统**。
+  //
+  // 应用的默认档是"浅色"（桌面端有自己的设置页，浅色是最保守的起点）；但演示站
+  // 是一段嵌在官网里的截图，用户点开时看到的应该是自己系统的明暗。所以这里只在
+  // "从没选过"时把档位钉成 system——手动切过就尊重那次选择。宿主页面随后会用
+  // postMessage 把官网当前的明暗推过来（见 demoBridge）。
+  try {
+    if (window.localStorage.getItem(THEME_STORAGE_KEY) === null) {
+      window.localStorage.setItem(THEME_STORAGE_KEY, "system");
+    }
+  } catch {
+    // 无痕模式写不进去：applyTheme 仍然会按系统解析一次，本次会话可见。
+  }
+  applyTheme(getThemeMode());
+
   try {
     await loadDemoData({ snapshotUrl: SNAPSHOT_URL, aiRepliesUrl: AI_REPLIES_URL });
     installDemoFetch();

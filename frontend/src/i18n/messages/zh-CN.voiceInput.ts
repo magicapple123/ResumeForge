@@ -11,6 +11,7 @@
 const voiceInput = {
   "voiceInput.aria.start": "开始语音输入",
   "voiceInput.aria.stop": "结束录音",
+  "voice.transcribe.task.label": "正在转写这段录音",
   "voiceInput.status.transcribing": "识别中",
   /** #8：申请麦克风是异步的，这一态负责把"点一下没反应"变成"明确在打开"。 */
   "voiceInput.status.starting": "正在打开麦克风…",

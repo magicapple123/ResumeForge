@@ -19,6 +19,8 @@
  * 独立打开（不在 iframe 里）时本模块不做任何事：`window.parent === window`。
  */
 
+import { applyHostThemeMode } from "../features/theme/themeStore";
+
 /**
  * 允许发指令的父页面源。
  *
@@ -88,6 +90,12 @@ export interface DemoNavigateMessage {
   path: string;
 }
 
+/** 宿主页面的明暗：演示实例跟着官网走，不重新加载 iframe。 */
+export interface DemoThemeMessage {
+  type: "rf-demo:theme";
+  mode: "light" | "dark";
+}
+
 /** 校验并解析一条外来消息；不合法返回 null。 */
 export function parseDemoMessage(data: unknown, origin: string): DemoNavigateMessage | null {
   if (!allowedParents().includes(origin)) return null;
@@ -101,6 +109,31 @@ export function parseDemoMessage(data: unknown, origin: string): DemoNavigateMes
 }
 
 /**
+ * 主题消息：只认 `light` / `dark`。
+ *
+ * 为什么不收 `system`：宿主页面自己已经把"跟随系统"解析成了具体的明暗（它就是
+ * 照着当前 `data-theme` 发的）。演示实例按系统再解析一次，只会在两边不一致时
+ * 让画面和宿主打架。
+ */
+export function parseDemoThemeMessage(data: unknown, origin: string): DemoThemeMessage | null {
+  if (!allowedParents().includes(origin)) return null;
+  if (!data || typeof data !== "object") return null;
+  const candidate = data as Record<string, unknown>;
+  if (candidate.type !== "rf-demo:theme") return null;
+  if (candidate.mode !== "light" && candidate.mode !== "dark") return null;
+  return { type: "rf-demo:theme", mode: candidate.mode };
+}
+
+/** 父页面的源：`document.referrer` 是唯一能拿到的父页地址，缺失时不限定目标源。 */
+function parentOrigin(): string {
+  try {
+    return document.referrer ? new URL(document.referrer).origin : "*";
+  } catch {
+    return "*";
+  }
+}
+
+/**
  * 挂上监听。返回卸载函数。
  *
  * `navigate` 由调用方注入（`main.tsx` 里用 `BrowserRouter` 的实例），
@@ -111,11 +144,25 @@ export function installDemoBridge(navigate: (path: string) => void): () => void 
   if (typeof window === "undefined" || window.parent === window) return () => {};
 
   const handler = (event: MessageEvent) => {
+    const theme = parseDemoThemeMessage(event.data, event.origin);
+    if (theme) {
+      applyHostThemeMode(theme.mode);
+      return;
+    }
     const message = parseDemoMessage(event.data, event.origin);
     if (!message) return;
     navigate(message.path);
   };
 
   window.addEventListener("message", handler);
+
+  // 报个到：宿主的 `load` 事件常常早于 React 挂载（快照要先取），那一次推送会丢。
+  // 由实例主动要一次，宿主收到就回发当前主题。
+  try {
+    window.parent.postMessage({ type: "rf-demo:hello" }, parentOrigin());
+  } catch {
+    /* 跨源发送失败不影响页面本身 */
+  }
+
   return () => window.removeEventListener("message", handler);
 }

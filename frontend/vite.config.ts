@@ -5,9 +5,11 @@ import react from "@vitejs/plugin-react";
 import { codeInspectorPlugin } from "code-inspector-plugin";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
-// RF-09 方案 A：构建结束时在产物目录写 version.json（{"version": "..."}），
+// RF-09 方案 A：构建结束时在产物目录写 version.json（{"version": "...", "flavor": "..."}），
 // 供后端同源挂载静态资产时与 app_version 做配对校验（不一致记 ERROR 不阻断启动）。
-function distVersionMarker(version: string): Plugin {
+// `flavor` 区分生产产物与在线体验产物：版本号相同但口味不同时，启动器守卫必须判为过期并重建。
+// 老产物没有 `flavor` 字段，读取侧按生产版处理（兼容）。
+function distVersionMarker(version: string, flavor: "production" | "demo"): Plugin {
   let outDir = "dist";
   return {
     name: "write-dist-version-json",
@@ -18,7 +20,7 @@ function distVersionMarker(version: string): Plugin {
     closeBundle() {
       const markerPath = path.resolve(process.cwd(), outDir, "version.json");
       mkdirSync(path.dirname(markerPath), { recursive: true });
-      writeFileSync(markerPath, `${JSON.stringify({ version })}\n`, "utf-8");
+      writeFileSync(markerPath, `${JSON.stringify({ version, flavor })}\n`, "utf-8");
     },
   };
 }
@@ -59,7 +61,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       codeInspectorPlugin({ bundler: "vite", editor: "code" }),
-      distVersionMarker(pkgVersion),
+      distVersionMarker(pkgVersion, demoMode ? "demo" : "production"),
     ],
     build: {
       rollupOptions: {

@@ -17,7 +17,28 @@ export type AiTaskKind =
   // Q3：外部简历（只读快照）的两支。输入是纯文本，落点标识是 `external_resume_id`。
   | "external_resume_rewrite"
   | "external_resume_risk"
-  | "webform_fill";
+  | "webform_fill"
+  // Q10：AI 生成入口任务化（结果随 `result_ref` 回来，不写业务表）。
+  | "claims_draft"
+  | "mail_ai_draft"
+  | "mail_ai_classify"
+  | "jd_parse"
+  | "greeting_preview"
+  | "tracker_parse"
+  | "question_bank"
+  | "ai_polish"
+  // Q10 面试域：一轮问答与「改文字重问」的结果落会话消息表，分析只随 `result_ref` 回来。
+  | "interview_turn"
+  | "interview_revise"
+  | "interview_question_analysis"
+  | "drill_answer"
+  | "transcribe"
+  // Q10 解析域：扫描件识别 / 资料解析 / 网申资料解析 / 公司调研 / 岗位 URL 批量抓取。
+  | "external_ocr"
+  | "profile_parse"
+  | "webform_parse"
+  | "research_run"
+  | "job_url_import";
 
 /**
  * 任务状态。

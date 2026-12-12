@@ -100,6 +100,10 @@ const toolCalls = {
   "toolLabel.get_mail_message": "Read job mail",
   "toolLabel.list_mail_threads": "List mail threads",
   "toolLabel.summarize_mail_actions": "Summarize mail actions",
+  // Q-30: downloadable files produced by the assistant (export a resume / write text to a file).
+  "toolLabel.export_resume": "Export resume to file",
+  "toolLabel.write_text_file": "Create text file",
+  "toolLabel.write_document_pdf": "Create PDF file",
   "toolCalls.pendingHeading": "Pending changes ({count})",
   "toolCalls.header": "What the assistant did ({count})",
   "toolCalls.changed": "· changed {count}",

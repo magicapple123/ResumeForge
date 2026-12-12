@@ -100,6 +100,10 @@ const toolCalls = {
   "toolLabel.get_mail_message": "读取求职邮件",
   "toolLabel.list_mail_threads": "列出邮件会话",
   "toolLabel.summarize_mail_actions": "汇总待处理邮件",
+  // Q-30：助手产出的可下载文件（导出简历 / 写一段文本成文件）。
+  "toolLabel.export_resume": "导出简历成文件",
+  "toolLabel.write_text_file": "生成文本文件",
+  "toolLabel.write_document_pdf": "生成 PDF 文件",
   "toolCalls.pendingHeading": "待确认改动（{count}）",
   "toolCalls.header": "助手做了什么（{count}）",
   "toolCalls.changed": "· 改动了 {count} 项",

@@ -37,6 +37,10 @@ const featuresMisc = {
   "featuresMisc.webformParse.emptyWarning":
     "没有识别到可填入的栏目，请检查粘贴的内容或换一种写法。",
   "featuresMisc.webformParse.failed": "识别网申资料失败",
+  "featuresMisc.webformParse.taskLabel": "识别网申资料",
+  "featuresMisc.webformParse.replace.title": "用新结果替换当前校对清单？",
+  "featuresMisc.webformParse.replace.body":
+    "清单里已经有上一次识别的字段，替换会丢掉你对它们的修改。",
 
   /** 设置页技能列表读取失败的兜底。 */
   "featuresMisc.settingsSkills.loadFailed": "加载技能失败",

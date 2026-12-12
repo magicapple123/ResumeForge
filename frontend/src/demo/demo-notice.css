@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * 演示常驻小条（`demo/DemoBanner.tsx`）。
+ *
+ * 只被演示模块引用：普通构建不打包这份 CSS。布局照桌面标题栏的先例：
+ * `.ant-app` 作为纵向 flex 容器，小条占固定高度，`.app-shell` 吃掉剩余高度；
+ * 固定定位的侧栏同步让出小条那一截，避免盖住小条左侧。
+ */
+:root {
+  --rf-demo-banner-h: 34px;
+}
+
+html:has(.rf-demo-banner) #root > .ant-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 0;
+}
+
+html:has(.rf-demo-banner) .app-shell {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+html:has(.rf-demo-banner) .app-main {
+  height: 100%;
+}
+
+html:has(.rf-demo-banner) .app-sider {
+  top: var(--rf-demo-banner-h);
+  height: calc(100vh - var(--rf-demo-banner-h)) !important;
+}
+
+.rf-demo-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--rf-demo-banner-h);
+  padding: 4px 16px;
+  box-sizing: border-box;
+  background: var(--rf-warning-bg);
+  color: var(--rf-warning-text);
+  border-bottom: 1px solid var(--rf-warning-border);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rf-demo-banner-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .rf-demo-banner {
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+}

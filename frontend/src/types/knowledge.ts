@@ -107,12 +107,14 @@ export interface KnowledgeSearchHit {
   used_vector: boolean;
 }
 
-/** #29A 检索结果 + 诊断（哪一路命中多少、是否回退关键词）。 */
+/** #29A 检索结果 + 诊断（哪一路命中多少、是否回退关键词、隐藏了多少低相关）。 */
 export interface KnowledgeSearchOut {
   items: KnowledgeSearchHit[];
   keyword_count: number;
   vector_count: number;
   fallback_reason: string;
+  /** #27B：被阈值过滤隐藏的低相关条数；前端必须如实告知，不得静默丢弃。 */
+  hidden_count: number;
 }
 
 /** #29F 复习提醒候选：长期没更新的条目（每周最多提示一次由前端去重）。 */

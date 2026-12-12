@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 事实台账接口：条目增删改查、事实基线，以及从一段资料草拟条目。 */
-import type {
-  Claim,
-  ClaimDigest,
-  ClaimDraft,
-  ClaimDraftPayload,
-  ClaimList,
-  ClaimPageList,
-  ClaimPayload,
-} from "../types";
+/** 事实台账接口：条目增删改查与事实基线（草稿生成已改走服务端任务，见文件末尾）。 */
+import type { Claim, ClaimDigest, ClaimList, ClaimPageList, ClaimPayload } from "../types";
 import { buildQuery, request } from "./client";
 
 export function listClaims(
@@ -64,7 +56,5 @@ export function getClaimBaseline(): Promise<ClaimDigest> {
   return request("/claims/baseline");
 }
 
-/** 按一段资料草拟条目；只返回草稿，不落库。 */
-export function draftClaims(payload: ClaimDraftPayload): Promise<ClaimDraft> {
-  return request("/claims/draft", { method: "POST", body: JSON.stringify(payload) });
-}
+// 台账草稿已改走服务端任务（Q-10 #24）：`POST /claims/draft` 仍在后端保留（旧客户端与
+// 命令行脚本可用），但界面不再直接调它——同步请求在切页时会丢结果，也没法取消。

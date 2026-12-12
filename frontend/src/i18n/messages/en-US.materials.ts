@@ -95,6 +95,7 @@ const materials = {
   "materials.files.source.chatAttachment": "Assistant attachment",
   "materials.files.source.externalResume": "External resume",
   "materials.files.source.greetingImage": "Greeting image",
+  "materials.files.source.assistantDoc": "Assistant-generated file",
   "materials.files.source.unknown": "Unknown source",
   "materials.files.refsCount": "Referenced by {count}",
   "materials.files.pdfPreviewTitle": "PDF preview",

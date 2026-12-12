@@ -40,4 +40,20 @@ describe("助手空态的中轴对齐", () => {
     );
     expect(block).toContain("justify-items: center");
   });
+
+  it("空态根节点声明 border-box，避免 min-height 之外再加 padding 撑出竖滚条", () => {
+    const source = css();
+    const block = source.slice(
+      source.indexOf(".assistant-empty-state {"),
+      source.indexOf(".assistant-empty-state {") + 200,
+    );
+    expect(block).toContain("box-sizing: border-box");
+  });
+
+  it("插画槽位跟随素材高度，不再钉死 antd 的 emptyImgHeight", () => {
+    const source = css();
+    const idx = source.indexOf(".assistant-empty-state .ant-empty-image {");
+    const block = source.slice(idx, idx + 200);
+    expect(block).toContain("height: auto");
+  });
 });

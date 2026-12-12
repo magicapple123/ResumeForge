@@ -33,7 +33,8 @@ export default function StatusDurationBlock({ data }: { data: AnalyticsDashboard
       ) : (
         <Row gutter={[16, 16]}>
           {rows.map((item) => (
-            <Col xs={24} sm={12} xl={8} key={item.status}>
+            /* Q-20：4 个状态在宽屏排成 3+1 很难看；xl 收成 6 就是一行四格。 */
+            <Col xs={24} sm={12} xl={6} key={item.status}>
               <StatCard
                 title={item.label}
                 value={durationValue(item)}

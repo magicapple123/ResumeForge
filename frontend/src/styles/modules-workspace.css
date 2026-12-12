@@ -422,6 +422,16 @@
   white-space: normal;
 }
 
+/* Q-14：资料箱文件表仍用 `size="small"`（纵向密度是要的），但 antd 的 small 会把
+   横向内边距压到 8px，比全站其它表紧一档。只补横向 16px，纵向继续吃 small 的 8px。
+   作用域限在带 `.user-files-table` 的这张表上，不会连带同页其它表格。
+   选择器要压过 antd 的 `.ant-table-wrapper .ant-table .ant-table-tbody > tr > td`
+   （3 类），否则实机仍是 8px——这里写成 4 类，比它高一级，不靠加载顺序。 */
+.user-files-table.ant-table-wrapper .ant-table .ant-table-thead > tr > th,
+.user-files-table.ant-table-wrapper .ant-table .ant-table-tbody > tr > td {
+  padding-inline: 16px;
+}
+
 /* 「我的文件」文档预览：提取出的文字按等宽排版，长行折行而不是横向滚整页。 */
 .user-file-text-preview {
   display: flex;

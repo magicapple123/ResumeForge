@@ -102,6 +102,14 @@ export function CameraReportSection({
         />
       ) : null}
 
+      {/* Q-12：当时判"不支持"、现在这个模型已经支持了——补一句"可以重跑"，
+          原 error 一字不改（那是当时的事实，不是当前的判断）。 */}
+      {camera?.capability_now_supported ? (
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+          {t("interviewCamera.report.capabilityNowSupported")}
+        </Typography.Paragraph>
+      ) : null}
+
       {camera && insufficient ? (
         <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
           {t("interviewCamera.report.insufficient")}

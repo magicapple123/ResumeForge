@@ -340,3 +340,28 @@
 .analytics-section {
   scroll-margin-top: 56px;
 }
+
+/* Q-21：「简历版本效果」柱图下方的图例。
+   原来是一个 `Flex wrap` 的自由换行堆——名字长短不同，换行位置随内容漂移，读起来
+   和左边柱子的顺序对不上。改成固定两列网格：行优先排列，第 1、2 行正好对应柱图
+   自上而下的第 1、2、3、4 条，右列再窄也不会挤成一条竖排。 */
+.analytics-resume-effect-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+
+/* 窄屏两列会把「名字 + 样本量 + 小样本徽标」压成三行，改回单列。 */
+@media (max-width: 767px) {
+  .analytics-resume-effect-legend {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Q-21：内部与外部两块之间加一条分隔线，两个口径各自成段、不合并。 */
+.analytics-resume-effect-split {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rf-border);
+}

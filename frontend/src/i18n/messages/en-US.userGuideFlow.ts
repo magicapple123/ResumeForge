@@ -203,6 +203,9 @@ const userGuideFlow = {
   "userGuideFlow.assistant.step1.point15.lead": "Multi-step tasks",
   "userGuideFlow.assistant.step1.point15.text":
     "When it batch-rewrites a resume or reviews a job, it first lists the steps and estimated model calls; before writing it stops at “Waiting for you”, shows each before/after pair, and writes only once after you confirm. Panel reviews stay under “Finished” on the assistant page so you can reopen the report anytime.",
+  "userGuideFlow.assistant.step1.point16.lead": "Other runs stop too",
+  "userGuideFlow.assistant.step1.point16.text":
+    "Every AI run shows “Stop” too: it really halts the server, no more model calls; leave the page and “Background tasks” runs on, results waiting when you return.",
   "userGuideFlow.assistant.step1.actionLabel": "Open the Job assistant",
   // ── Step 2 · Material library, knowledge base and Workbench (assistantSteps.ts) ──
   "userGuideFlow.assistant.step2.title": "Material library, knowledge base and Workbench",
@@ -333,23 +336,49 @@ const userGuideFlow = {
   "userGuideFlow.quickStart.fromScratch.lead": "Start from scratch",
   "userGuideFlow.quickStart.fromScratch.text":
     "Enter your experience by hand — no model needed anywhere",
-  "userGuideFlow.quickStart.sample.lead": "Try the sample data first",
-  "userGuideFlow.quickStart.sample.text":
-    "Load a complete sample, kept separate from your real Profile",
   // ── Dialog copy and toasts (UserGuideModal.tsx) ──
   "userGuideFlow.modal.title": "Welcome to ResumeForge",
   "userGuideFlow.modal.quickStart.heading": "Start here",
   "userGuideFlow.modal.quickStart.description":
-    "All three roads lead to your first deliverable Resume — take whichever feels natural.",
+    "Both roads lead to your first deliverable Resume — take whichever feels natural.",
   "userGuideFlow.modal.action.viewFullGuide": "View the full guide (9 steps)",
-  "userGuideFlow.modal.action.loadSample": "Load sample data to explore",
   "userGuideFlow.modal.action.later": "Later",
   "userGuideFlow.modal.action.prev": "Back",
   "userGuideFlow.modal.action.next": "Next",
   "userGuideFlow.modal.action.start": "Start using it",
-  "userGuideFlow.modal.toast.sampleReady": "Sample data is ready — opening the home page",
-  "userGuideFlow.modal.toast.sampleReused": "Back on the sample data",
-  "userGuideFlow.modal.toast.sampleFailed": "Could not load the sample data",
+  // ── Job-hunt roadmap (CareerRoadmap.tsx / roadmapStages.ts) ──
+  "userGuideFlow.roadmap.heading": "Job-hunt roadmap",
+  "userGuideFlow.roadmap.ariaGoTo": "Go to {name}",
+  "userGuideFlow.roadmap.closing": "Back to stop 1 — sharper next round",
+  "userGuideFlow.roadmap.throughout": "TouTou and the assistant are with you throughout",
+  "userGuideFlow.roadmap.stage1.title": "Profile",
+  "userGuideFlow.roadmap.stage1.step1": "Fill profile",
+  "userGuideFlow.roadmap.stage1.step2": "Fact ledger",
+  "userGuideFlow.roadmap.stage1.step3": "Skill tags",
+  "userGuideFlow.roadmap.stage2.title": "Find jobs",
+  "userGuideFlow.roadmap.stage2.step1": "Job board",
+  "userGuideFlow.roadmap.stage2.step2": "Favorites compare",
+  "userGuideFlow.roadmap.stage2.step3": "Company research",
+  "userGuideFlow.roadmap.stage3.title": "Build resumes",
+  "userGuideFlow.roadmap.stage3.step1": "Internal resume",
+  "userGuideFlow.roadmap.stage3.step2": "External resume",
+  "userGuideFlow.roadmap.stage3.step3": "Materials box",
+  "userGuideFlow.roadmap.stage4.title": "Apply",
+  "userGuideFlow.roadmap.stage4.step1": "Apply desk",
+  "userGuideFlow.roadmap.stage4.step2": "Web-form filling",
+  "userGuideFlow.roadmap.stage4.step3": "Progress tracking",
+  "userGuideFlow.roadmap.stage5.title": "Follow up",
+  "userGuideFlow.roadmap.stage5.step1": "Job emails",
+  "userGuideFlow.roadmap.stage5.step2": "Reminder schedule",
+  "userGuideFlow.roadmap.stage5.step3": "Pending replies",
+  "userGuideFlow.roadmap.stage6.title": "Interview",
+  "userGuideFlow.roadmap.stage6.step1": "Question bank",
+  "userGuideFlow.roadmap.stage6.step2": "Mock interview",
+  "userGuideFlow.roadmap.stage6.step3": "Review notes",
+  "userGuideFlow.roadmap.stage7.title": "Review",
+  "userGuideFlow.roadmap.stage7.step1": "Analytics board",
+  "userGuideFlow.roadmap.stage7.step2": "Assistant review",
+  "userGuideFlow.roadmap.stage7.step3": "Knowledge base",
 } as const;
 
 export default userGuideFlow;

@@ -12,7 +12,12 @@ import {
   resetAskAssistantSettingCache,
 } from "../tou-tou/askAssistantSetting";
 import { t } from "../../i18n";
-import { selectionActionLabelKey, selectionActionsForRegion } from "../tou-tou/touTouSelection";
+import {
+  TOU_TU_SELECTION_REGIONS,
+  groupedSelectionActions,
+  selectionActionLabelKey,
+  selectionActionsForRegion,
+} from "../tou-tou/touTouSelection";
 
 const apiMocks = vi.hoisted(() => ({
   getAssistantOrbSetting: vi.fn(),
@@ -137,5 +142,57 @@ describe("SelectionAssistantCard", () => {
       const last = calls.length ? calls[calls.length - 1][0] : undefined;
       expect(last?.selection_actions?.text).toContain("translate");
     });
+  });
+});
+
+/**
+ * Q-18：按区域的动作表改「四列网格 + 默认/可选两段」。
+ *
+ * 看的是三件事：容器是网格（不是 flex-wrap 的自由堆）、两段之间有一条分隔线、
+ * 每个区域里勾选框的顺序 = 全局动作顺序（同一动作落在同一列）。
+ */
+describe("SelectionAssistantCard 动作表的分段与网格（Q-18）", () => {
+  /** 一条勾选框组的实际排布：`divider` 表示分隔线，其余是勾选框文案。 */
+  function layoutOf(grid: Element): string[] {
+    return Array.from(grid.children).map((child) => {
+      if (child.classList.contains("selection-actions-grid-divider")) return "divider";
+      return (child.textContent ?? "").trim();
+    });
+  }
+
+  it("四个区域都是网格容器，且默认项在前、分隔线在中间、可选项在后", async () => {
+    renderCard();
+    const grids = await waitFor(() => {
+      const found = Array.from(document.querySelectorAll(".selection-actions-grid"));
+      expect(found.length).toBe(TOU_TU_SELECTION_REGIONS.length);
+      return found;
+    });
+
+    TOU_TU_SELECTION_REGIONS.forEach((region, index) => {
+      const { defaults, optional } = groupedSelectionActions(region);
+      const expected = [
+        ...defaults.map((action) => t(selectionActionLabelKey(action))),
+        "divider",
+        ...optional.map((action) => t(selectionActionLabelKey(action))),
+      ];
+      expect(layoutOf(grids[index])).toEqual(expected);
+    });
+  });
+
+  it("同一动作在四个区域里的相对顺序一致（全局顺序，不是各区域自己的顺序）", async () => {
+    renderCard();
+    await waitFor(() =>
+      expect(document.querySelectorAll(".selection-actions-grid").length).toBe(4),
+    );
+
+    // 「问助手」与「复制」在每个区域都有：全局顺序里 copy(7) 在 ask-assistant(10) 之前，
+    // 与浮条顺序（问助手在复制之前）**不同**——设置页这里是可对照的表，不是浮条。
+    const askAssistant = t(selectionActionLabelKey("ask-assistant"));
+    const copy = t(selectionActionLabelKey("copy"));
+    const jobGrid = document.querySelectorAll(".selection-actions-grid")[1];
+    const layout = layoutOf(jobGrid);
+    expect(layout.indexOf(copy)).toBeGreaterThan(-1);
+    expect(layout.indexOf(askAssistant)).toBeGreaterThan(-1);
+    expect(layout.indexOf(copy)).toBeLessThan(layout.indexOf(askAssistant));
   });
 });

@@ -164,6 +164,8 @@ export function makeSyncStatus(overrides: Partial<MailSyncStatus> = {}): MailSyn
     interval_minutes: 5,
     auto_sync_enabled: true,
     last_sync_at: "2026-12-07T02:00:00",
+    auto_sync_paused: false,
+    paused_accounts: [],
     ...overrides,
   };
 }

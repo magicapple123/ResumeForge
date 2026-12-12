@@ -341,7 +341,13 @@ function genericAiTaskAdapter(kind: BackgroundTaskKind): BackgroundTaskAdapter {
   return {
     kind,
     async fetch(id) {
-      return updateFromAiTask(await getAiTask(id));
+      const update = updateFromAiTask(await getAiTask(id));
+      // 与 `aiTaskAdapter` 同一条结果回传路径：未登记专属适配器的 kind 完成后，
+      // 结果仍交回登记台，由领域 store（按 kind 认领）消费；刷新恢复也走这里。
+      if (update.status === "completed") {
+        dispatchAiTaskResult(kind, id, update.resultData ?? null);
+      }
+      return update;
     },
     async cancel(id) {
       return updateFromAiTask(await cancelAiTask(id));

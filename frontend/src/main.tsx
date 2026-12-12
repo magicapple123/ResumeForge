@@ -22,6 +22,7 @@ import "./index.css";
  * `App` 挂载时立刻发出，拦截层必须在那一刻之前就位，否则会打到不存在的后端上。
  */
 async function start() {
+  let DemoBanner: React.ComponentType | null = null;
   if (import.meta.env.VITE_DEMO_MODE === "1") {
     const { bootstrapDemoMode } = await import("./demo/demoBootstrap");
     try {
@@ -30,6 +31,8 @@ async function start() {
       // `bootstrapDemoMode` 内部已经装了拦截层并打印了原因；这里继续挂载，
       // 让页面走各自的空态/错误态，用户看到的是"演示数据未就绪"而不是白屏。
     }
+    // 演示常驻小条：与拦截层同一棵动态子树，普通构建随 `demo/*` 一起被摇掉。
+    DemoBanner = (await import("./demo/DemoBanner")).default;
   }
 
   // **必须是 data router**：资料页的未保存离开守卫用 `useBlocker`，声明式
@@ -57,6 +60,7 @@ async function start() {
               需要一个能在任何模块里调用的出口，而 useApp() 只能在组件里用。 */}
           <NotifyHostBridge />
           <AppErrorBoundary>
+            {DemoBanner ? <DemoBanner /> : null}
             <RouterProvider router={router} />
           </AppErrorBoundary>
         </ThemeProvider>

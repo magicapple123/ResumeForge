@@ -260,6 +260,16 @@ export interface AssistantMessage {
     source_map?: AssistantSourceNumber[];
     tool_calls?: AssistantToolCall[];
     /**
+     * Q-40：首轮正文里识别出的计划步骤（一行一步）。缺失 = 这一轮没出计划（简单问答
+     * 本来就不该出）。展示在「处理过程」上方，可折叠；不参与任何自动执行。
+     */
+    plan?: string;
+    /**
+     * Q-40：本轮工具执行的可核对事实（执行了几个、哪几个返回空结果），由后端按
+     * `tool_calls` 汇出。它**不是**结论——结论由模型在正文里自己写。
+     */
+    self_check?: { tools: number; empty_results: string[] };
+    /**
      * 这条**用户消息**发送时勾选了哪些技能（T24，消息级）。只记 id 与名字，提示词正文在
      * `skill_prompt` 里（仅供模型，不进正文）。没勾技能时后端不落这个字段。
      */

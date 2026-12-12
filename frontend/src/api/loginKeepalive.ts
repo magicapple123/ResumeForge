@@ -9,7 +9,7 @@ import { request } from "./client";
 
 export type KeepaliveDays = 30 | 90 | 365;
 /** 空串 = 还没执行过；其余与后端结果码逐字一致。 */
-export type KeepaliveResult = "" | "ok" | "login_required" | "captcha" | "error";
+export type KeepaliveResult = "" | "ok" | "login_required" | "captcha" | "error" | "unknown";
 export type KeepaliveTrigger = "auto" | "manual";
 
 export interface CookieKeepaliveState {
@@ -85,7 +85,7 @@ export function saveLoginCookies(): Promise<CookieSaveResult> {
   return request("/apply/login-keepalive/save-cookies", { method: "POST", budget: "upload" });
 }
 
-/** 立即保活一次：结果可能是 ok / login_required / captcha / error。 */
+/** 立即保活一次：结果可能是 ok / login_required / captcha / error / unknown。 */
 export function runLoginKeepalive(): Promise<LoginKeepaliveState> {
   return request("/apply/login-keepalive/run", { method: "POST", budget: "upload" });
 }

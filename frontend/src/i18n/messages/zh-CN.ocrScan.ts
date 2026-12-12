@@ -18,6 +18,7 @@ const ocrScan = {
   "ocrScan.chars": "共 {count} 字",
   "ocrScan.copy": "复制全文",
   "ocrScan.copied": "已复制",
+  "ocrScan.copyFailed": "复制失败，请手动选择文本",
   "ocrScan.close": "关闭",
   "ocrScan.failed": "识别失败：{reason}",
   "ocrScan.noFile": "先选一份文件",

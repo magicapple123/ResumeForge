@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 数据集的增删改查（列表 / 新建 / 载入示例 / 导入包 / 激活 / 改名 / 删除）。
+ * 数据集的增删改查（列表 / 新建 / 导入包 / 激活 / 改名 / 删除）。
  *
  * 从 `api/settings.ts` 拆出：那个文件加完行内格式预览的端点后到了 **508 行**，
  * 贴着 500 行硬预算。这里只搬走"一次性数据操作"这一组，**路径、方法、超时预算一字未改**，
@@ -20,18 +20,6 @@ export function listDatasets(): Promise<DatasetInfo[]> {
 /** 新建一份空数据集（自定义名称，≤64 字），返回描述；创建后可激活。 */
 export function createDataset(name: string): Promise<DatasetInfo> {
   return request("/settings/datasets", { method: "POST", body: JSON.stringify({ name }) });
-}
-
-/**
- * 一键载入体验示例：新建「体验示例」数据集、写入纯虚构数据并切换过去。
- * 主数据不受影响；写完由调用方刷新页面让全部视图落到新数据集上。
- *
- * 后端在已存在「体验示例」数据集时会**复用**而不是再建一份，并返回
- * `reused: true`（旧后端没有这个字段，可选以容忍）——调用方据此把提示
- * 从"已创建/已就绪"改成分流的措辞，避免重复点击时谎报又建了一份。
- */
-export function loadSampleDataset(): Promise<DatasetInfo & { reused?: boolean }> {
-  return request("/settings/datasets/sample/load", { method: "POST" });
 }
 
 /** 把备份包导入为一份**新数据集**；不触碰当前正在使用的数据。 */

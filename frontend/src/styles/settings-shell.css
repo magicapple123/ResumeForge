@@ -193,3 +193,25 @@
     display: block;
   }
 }
+
+/* Q-18：「划词辅助」卡的按区域动作表。
+   四列固定网格：四个区域上下排着，同一动作落在同一列，才能横向对照「这段文字会
+   显示什么」。行内原来用 flex-wrap，跨区域的列位置随文案长短乱跳。 */
+.selection-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 16px;
+  align-items: center;
+}
+
+/* 默认项与可选（默认不显示）项之间的分隔线自身占满一行。 */
+.selection-actions-grid .selection-actions-grid-divider {
+  grid-column: 1 / -1;
+}
+
+/* 容器变窄时两列：四列会把「勾选框 + 四个字」挤成换行。 */
+@container (max-width: 900px) {
+  .selection-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

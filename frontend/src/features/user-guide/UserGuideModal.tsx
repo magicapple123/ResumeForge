@@ -4,18 +4,17 @@ import {
   ArrowRightOutlined,
   CheckOutlined,
   FormOutlined,
-  PlayCircleOutlined,
   RightOutlined,
 } from "@ant-design/icons";
-import { App as AntdApp, Button, Divider, Modal, Space, Steps, Typography } from "antd";
+import { Button, Divider, Modal, Space, Steps, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 // 走 import 让 Vite 按 `base` 重写前缀，别写死 "/resumeforge-icon.png"
 // （在线体验产物部署在 Pages 子路径下，绝对路径会 404）。理由同 App.tsx 侧栏图标。
 import brandIcon from "../../assets/resumeforge-icon.png";
-import { loadSampleDataset } from "../../api/settings";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import CareerRoadmap from "./CareerRoadmap";
 import { QUICK_START_PATHS } from "./quickStartPaths";
 import type { QuickStartPath } from "./quickStartPaths";
 import { GUIDE_STEPS } from "./userGuideSteps";
@@ -38,8 +37,6 @@ interface UserGuideModalProps {
   open: boolean;
   onClose: () => void;
   onNavigate: (path: string) => void;
-  /** 载入示例成功后的收尾（默认整页刷新）；测试里注入替身避免 jsdom 导航。 */
-  onSampleLoaded?: () => void;
   /** 首次自动弹出时先给「快速开始」三路径首屏；侧栏重开不传，行为与从前一致。 */
   initialQuickStart?: boolean;
 }
@@ -48,22 +45,19 @@ export default function UserGuideModal({
   open,
   onClose,
   onNavigate,
-  onSampleLoaded = () => window.location.reload(),
   initialQuickStart = false,
 }: UserGuideModalProps) {
   // 正文与按钮文案都来自语言包：订阅语言变化，切换语言后弹窗立即重渲染。
   useLocale();
-  const { message } = AntdApp.useApp();
   const [current, setCurrent] = useState(0);
   // 弹窗内容容器：打开时把初始焦点收进来（而非 antd 默认放进右上角关闭按钮），
   // 否则弹窗一出现关闭按钮就顶着全局 :focus-visible 的焦点环，看着像误触。
   // tabIndex=-1 让它可编程聚焦但不进 Tab 序；键盘 Tab 的焦点环不受影响。
   const contentRef = useRef<HTMLDivElement | null>(null);
-  // 「快速开始」→ 完整 8 步：用户手动切走后就留在步骤视图，本次打开不再弹回。
-  const [view, setView] = useState<"quick-start" | "steps">(
-    initialQuickStart ? "quick-start" : "steps",
+  // 「快速开始」→ 路线图 → 完整 9 步：用户手动切走后就留在当前视图，本次打开不再弹回。
+  const [view, setView] = useState<"quick-start" | "roadmap" | "steps">(
+    initialQuickStart ? "quick-start" : "roadmap",
   );
-  const [loadingSample, setLoadingSample] = useState(false);
   const step = GUIDE_STEPS[current];
   const StepIcon = step.icon;
   const isLast = current === GUIDE_STEPS.length - 1;
@@ -75,7 +69,7 @@ export default function UserGuideModal({
     setPrevOpen(open);
     if (open) {
       setCurrent(0);
-      setView(initialQuickStart ? "quick-start" : "steps");
+      setView(initialQuickStart ? "quick-start" : "roadmap");
     }
   }
 
@@ -110,39 +104,8 @@ export default function UserGuideModal({
   };
 
   const goToQuickStartPath = (item: QuickStartPath) => {
-    if (item.key === "sample") {
-      void loadSample();
-      return;
-    }
     onClose();
     onNavigate(item.path);
-  };
-
-  /**
-   * 一键体验：写入「体验示例」独立数据集并切换过去（主数据不受影响），然后整页
-   * 刷新——首启动时各页面已经按空数据集取过数，SPA 内导航不会触发重取，整页刷新
-   * 是让"所有视图都落到示例数据上"最可靠的方式。
-   */
-  const loadSample = async () => {
-    if (loadingSample) return;
-    setLoadingSample(true);
-    try {
-      const result = await loadSampleDataset();
-      // 后端在已有「体验示例」数据集时会复用而不是再建一份（reused=true）——
-      // 这时说"已创建/已就绪"是在撒谎，用户会以为又多了一份数据。
-      message.success(
-        result.reused
-          ? t("userGuideFlow.modal.toast.sampleReused")
-          : t("userGuideFlow.modal.toast.sampleReady"),
-      );
-      onClose();
-      onSampleLoaded();
-    } catch (err) {
-      message.error(
-        err instanceof Error ? err.message : t("userGuideFlow.modal.toast.sampleFailed"),
-      );
-      setLoadingSample(false);
-    }
   };
 
   const showQuickStart = view === "quick-start";
@@ -170,7 +133,7 @@ export default function UserGuideModal({
       }}
       onCancel={onClose}
       footer={
-        showQuickStart ? (
+        showQuickStart || view === "roadmap" ? (
           <div className="user-guide-footer">
             <Button onClick={onClose}>{t("userGuideFlow.modal.action.later")}</Button>
             <Button type="link" onClick={() => setView("steps")}>
@@ -179,13 +142,6 @@ export default function UserGuideModal({
           </div>
         ) : (
           <div className="user-guide-footer">
-            <Button
-              icon={<PlayCircleOutlined />}
-              loading={loadingSample}
-              onClick={() => void loadSample()}
-            >
-              {t("userGuideFlow.modal.action.loadSample")}
-            </Button>
             <Button onClick={onClose}>{t("userGuideFlow.modal.action.later")}</Button>
             <Space wrap>
               <Button
@@ -219,7 +175,7 @@ export default function UserGuideModal({
       {/* 内容容器接收初始焦点（见 contentRef 说明），两种视图都包在同一容器里。 */}
       <div ref={contentRef} className="user-guide-modal-content" tabIndex={-1}>
         {showQuickStart ? (
-          /* 首启动首屏：三条都通向"第一份可交付简历"，选一条顺的走；
+          /* 首启动首屏：两条都通向"第一份可交付简历"，选一条顺的走；
            完整 8 步保留在「查看完整指南」后面，一步不少。 */
           <section className="user-guide-quickstart" aria-live="polite">
             <Typography.Title level={4}>
@@ -236,7 +192,6 @@ export default function UserGuideModal({
                     key={item.key}
                     type="button"
                     className="user-guide-quickstart-path"
-                    disabled={item.key === "sample" && loadingSample}
                     onClick={() => goToQuickStartPath(item)}
                   >
                     <span className="user-guide-quickstart-icon" aria-hidden="true">
@@ -252,6 +207,9 @@ export default function UserGuideModal({
               })}
             </div>
           </section>
+        ) : view === "roadmap" ? (
+          /* 求职链路路线图：七站两段式竖轨，点站 / Enter / Space 直达对应页面并关弹窗。 */
+          <CareerRoadmap onNavigate={onNavigate} onClose={onClose} />
         ) : (
           /* 步骤竖排在左侧当导航，内容在右侧。
           横排一行的做法在模块变多之后标题会互相挤压（截图反馈"小标题有点拥挤"）：

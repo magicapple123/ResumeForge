@@ -19,6 +19,7 @@ const ocrScan = {
   "ocrScan.chars": "{count} characters",
   "ocrScan.copy": "Copy all",
   "ocrScan.copied": "Copied",
+  "ocrScan.copyFailed": "Copy failed — select the text manually",
   "ocrScan.close": "Close",
   "ocrScan.failed": "Recognition failed: {reason}",
   "ocrScan.noFile": "Choose a file first",

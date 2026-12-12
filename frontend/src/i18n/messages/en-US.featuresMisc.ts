@@ -36,6 +36,10 @@ const featuresMisc = {
   "featuresMisc.webformParse.emptyWarning":
     "No fillable fields were recognized. Check the pasted content or try a different wording.",
   "featuresMisc.webformParse.failed": "Could not recognize the web form details",
+  "featuresMisc.webformParse.taskLabel": "Recognize web form details",
+  "featuresMisc.webformParse.replace.title": "Replace the current review list with the new result?",
+  "featuresMisc.webformParse.replace.body":
+    "The list already holds fields from the previous run; replacing it discards your edits.",
 
   "featuresMisc.settingsSkills.loadFailed": "Could not load skills",
   /** The live demo did not record this endpoint. */

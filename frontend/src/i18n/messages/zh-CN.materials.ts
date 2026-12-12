@@ -100,6 +100,7 @@ const materials = {
   "materials.files.source.chatAttachment": "助手附件",
   "materials.files.source.externalResume": "外部简历",
   "materials.files.source.greetingImage": "投递问候图",
+  "materials.files.source.assistantDoc": "助手生成文件",
   "materials.files.source.unknown": "未知来源",
   "materials.files.refsCount": "被 {count} 条引用",
   "materials.files.pdfPreviewTitle": "PDF 预览",
