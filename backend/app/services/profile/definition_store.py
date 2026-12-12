@@ -370,7 +370,6 @@ def section_deletion_impact(db: Session, key: str) -> dict[str, Any]:
     )
 
 
-
 def ensure_section_order(db: Session) -> list[str]:
     """规范全局顺序（契约 §4：见 workspace_bootstrap.repair_section_order）。"""
     return workspace_bootstrap.repair_section_order(db)

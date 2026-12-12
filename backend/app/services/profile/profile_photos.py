@@ -4,6 +4,7 @@
 ``UserProfile.photo`` 始终是"当前使用的那一张"的镜像：简历生成、预览和导出全部读
 它，所以切换/删除照片时同步维护该字段，老链路一行都不用改。
 """
+
 from __future__ import annotations
 
 import logging
@@ -150,5 +151,3 @@ __all__ = [
     "rename_photo",
     "set_primary_photo",
 ]
-
-

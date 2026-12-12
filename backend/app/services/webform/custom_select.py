@@ -61,16 +61,16 @@ def _parse_snapshot(payload: Any) -> tuple[list[SelectOption], list[str]]:
             payload = json.loads(payload)
         except ValueError:
             return [], []
-    if not isinstance(payload, dict) or not payload.get('ok'):
+    if not isinstance(payload, dict) or not payload.get("ok"):
         return [], []
     options: list[SelectOption] = []
     selectors: list[str] = []
     seen_texts: set[str] = set()
-    for item in payload.get('options', []):
+    for item in payload.get("options", []):
         if not isinstance(item, dict):
             continue
-        text = str(item.get('text') or '').strip()
-        if not text or item.get('disabled') is True:
+        text = str(item.get("text") or "").strip()
+        if not text or item.get("disabled") is True:
             continue
         if text in seen_texts:
             # 同名条目去重（真机取证：rc-virtual-list 底部溢出行、组件重复渲染）。
@@ -78,8 +78,8 @@ def _parse_snapshot(payload: Any) -> tuple[list[SelectOption], list[str]]:
             # 卡死在 ambiguous 上。
             continue
         seen_texts.add(text)
-        options.append(SelectOption(str(item.get('value') or text), text))
-        selectors.append(str(item.get('selector') or ''))
+        options.append(SelectOption(str(item.get("value") or text), text))
+        selectors.append(str(item.get("selector") or ""))
     return options, selectors
 
 
@@ -171,13 +171,13 @@ def _open_and_read_options(
     preexisting: list[dict[str, float]] = []
     with contextlib.suppress(Exception):
         # 记录失败只是少一层排除，继续走
-        preexisting = parse_preexisting(
-            client.evaluate(mark_preexisting_script(), timeout=timeout)
-        )
+        preexisting = parse_preexisting(client.evaluate(mark_preexisting_script(), timeout=timeout))
     if not click_selector(client, selector, timeout=timeout):
         return [], [], "", preexisting
     marker = f"rf-{uuid4().hex}"
-    deadline = time.monotonic() + min(_WAIT_SECONDS, max(timeout, 0.0) if timeout is not None else _WAIT_SECONDS)
+    deadline = time.monotonic() + min(
+        _WAIT_SECONDS, max(timeout, 0.0) if timeout is not None else _WAIT_SECONDS
+    )
     options: list[SelectOption] = []
     selectors: list[str] = []
     while True:
@@ -306,14 +306,18 @@ def select_combobox_options(
             try:
                 option_index = options.index(resolution.option)
             except ValueError:
-                return SelectResolution("no_option", reason="下拉选项在读取后发生变化，请重新读取表单")
+                return SelectResolution(
+                    "no_option", reason="下拉选项在读取后发生变化，请重新读取表单"
+                )
             if option_index >= len(selectors) or not selectors[option_index]:
                 return SelectResolution("no_option", reason="无法定位匹配的下拉选项")
             matched.append((resolution.option, selectors[option_index]))
         if matched:
             for _option, option_selector in matched:
                 if not click_selector(client, option_selector, timeout=timeout):
-                    return SelectResolution("no_option", reason="匹配选项已消失或不可见，请重新读取表单")
+                    return SelectResolution(
+                        "no_option", reason="匹配选项已消失或不可见，请重新读取表单"
+                    )
             _confirm_if_any(client, selector, preexisting, timeout=timeout)
             text = "、".join(option.display() for option, _ in matched)
             return SelectResolution("matched", option=SelectOption(value=text, text=text))
@@ -338,12 +342,9 @@ def select_combobox_options(
                     done = failure is None
                     options, selectors = filtered, filtered_selectors
             if not done:
-                resolution = (
-                    _locate_by_scrolling(
-                        client, selector, marker, value, timeout=timeout, preexisting=preexisting
-                    )
-                    or SelectResolution("no_option")
-                )
+                resolution = _locate_by_scrolling(
+                    client, selector, marker, value, timeout=timeout, preexisting=preexisting
+                ) or SelectResolution("no_option")
                 done = resolution.status == "matched"
             if not done:
                 return SelectResolution(
@@ -362,7 +363,11 @@ def select_combobox_options(
 
 
 def _confirm_if_any(
-    client: CdpClient, selector: str, preexisting: Sequence[dict[str, float]], *, timeout: float | None
+    client: CdpClient,
+    selector: str,
+    preexisting: Sequence[dict[str, float]],
+    *,
+    timeout: float | None,
 ) -> None:
     with contextlib.suppress(Exception):
         # 确定按钮点不到就交给回读验证说话
@@ -375,7 +380,9 @@ def split_multi_values(value: str) -> list[str]:
     只在弹层代选的写入路径上用：单值原样走既有单选路径，行为不变。
     """
     return [
-        part for part in (segment.strip() for segment in _MULTI_VALUE_SEPARATOR.split(value or "")) if part
+        part
+        for part in (segment.strip() for segment in _MULTI_VALUE_SEPARATOR.split(value or ""))
+        if part
     ]
 
 

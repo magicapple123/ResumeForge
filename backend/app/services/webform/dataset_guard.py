@@ -3,7 +3,7 @@
 
 「体验示例」是纯虚构数据：它存在的意义是让新用户每个页面都有内容可看，而不是当真实
 资料填进公司的网申系统。示例数据的来源标记是 sidecar 里的 ``source == "sample"``
-（见 ``services/sample_dataset.py`` 与 ``services/datasets_admin.py`` 的 ``_SOURCE_CODES``）。
+（见 ``services/datasets_admin.py`` 的 ``_SOURCE_CODES``）。
 
 判据抽成纯函数，API 层（``api/webform/live_routes.py`` 的 start、
 ``api/webform/fill_routes.py`` 的 preview）只负责把结论翻成 409，单测直接打这里。

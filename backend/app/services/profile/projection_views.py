@@ -204,9 +204,7 @@ def _editor_section(key: str, section: ConsumedSection) -> EditorSectionOut:
         # 同一口径——不新增 ResumeContent 字段，也不会有第二份映射表。
         carrier_attr=rule.carrier_attr,
         carrier_list=rule.carrier_list,
-        fields=[
-            _editor_field(spec, _resume_attr(section, rule, spec)) for spec in section.fields
-        ],
+        fields=[_editor_field(spec, _resume_attr(section, rule, spec)) for spec in section.fields],
     )
 
 

@@ -267,9 +267,7 @@ async def run_company_research(
         ValueError: 公司名为空或输入超长。
     """
     runtime = await run_sync(load_research_runtime, db, api_key=api_key)
-    result = await run_company_research_with(
-        runtime, company=company, role=role, jd=jd, deep=deep
-    )
+    result = await run_company_research_with(runtime, company=company, role=role, jd=jd, deep=deep)
     await run_sync(record_research_usage, db, result["brief"])
     return result
 

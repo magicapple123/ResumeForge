@@ -9,6 +9,7 @@ defined_fields / catalog 复用；旧的 profile_to_form_data 与 pick_* 已退�
 defined_fields 的遍历器按这些表把"新字段 key"翻译成"网申基础 key"，再交给
 repeated_fields.field_key_for_block 展开成 education_1_school 这类带序号动态键。
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping

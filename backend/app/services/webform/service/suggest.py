@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """字段识别与实时建议（实时面板用）。"""
+
 from __future__ import annotations
 
 import re
@@ -212,9 +213,7 @@ def suggest_for(
     return Suggestion(
         "matched",
         field=mapping.field,
-        field_label=field_label_for_key(
-            mapping.field, FIELD_LABELS.get(base_field, base_field)
-        ),
+        field_label=field_label_for_key(mapping.field, FIELD_LABELS.get(base_field, base_field)),
         value=mapping.write_value(),
         note=note,
     )

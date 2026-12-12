@@ -54,9 +54,7 @@ def project_language_item_entries(
     """
     items: list[tuple[str, ResumeLanguageItem]] = []
     for entry in languages.entries:
-        values = {
-            key: _text(entry, key)[:_FIELD_LIMITS[key]] for key in LANGUAGE_FIELD_IDS
-        }
+        values = {key: _text(entry, key)[: _FIELD_LIMITS[key]] for key in LANGUAGE_FIELD_IDS}
         if not any(values.values()):
             continue  # 完全空的条目不产生纸面占位
         items.append((entry.entry_id, ResumeLanguageItem(**values)))

@@ -5,6 +5,7 @@
 选项读取、虚拟列表滚动、输入过滤、确认按钮），逐字符协议契约由 canary 测试
 钉死，Python 编排留在 ``custom_select.py``。
 """
+
 from __future__ import annotations
 
 import json
@@ -63,7 +64,7 @@ _ROOTS_JS = (
     "ids.map((id)=>document.getElementById(id)).filter((el)=>el&&visible(el)).forEach(push);"
     "[...document.querySelectorAll('[role=\"listbox\"]')].filter(visible).forEach(push);"
     "const cr=control.getBoundingClientRect();"
-    "for(const el of document.querySelectorAll('[class*=\"dropdown\"],[class*=\"popover\"],[class*=\"popup\"]')){"
+    'for(const el of document.querySelectorAll(\'[class*="dropdown"],[class*="popover"],[class*="popup"]\')){'
     "if(!visible(el)||el.contains(control))continue;"
     + _PRE_SKIP_JS
     + "const r=el.getBoundingClientRect();"
@@ -79,7 +80,7 @@ _ROOTS_JS = (
     # 以及 tree__node / tree-node——UD 的城市多选是树形弹层
     # （真机取证 2026-10-06 字节页：行元素是 ud__tree__node，无 role="option"）。
     "for(const root of roots){"
-    "for(const el of [...root.querySelectorAll('[role=\"option\"],option,[class*=\"option\"],[class*=\"list__item\"],[class*=\"menu-item\"],[class*=\"dropdown__item\"],[class*=\"cascader-node\"],[class*=\"select-option\"],[class*=\"option-item\"],[class*=\"tree__node\"],[class*=\"tree-node\"]')].filter(visible)){"
+    'for(const el of [...root.querySelectorAll(\'[role="option"],option,[class*="option"],[class*="list__item"],[class*="menu-item"],[class*="dropdown__item"],[class*="cascader-node"],[class*="select-option"],[class*="option-item"],[class*="tree__node"],[class*="tree-node"]\')].filter(visible)){'
     "raw.push(el);}}"
     "const kept=raw.filter((el)=>!raw.some((o)=>o!==el&&o.contains(el)));"
     "return kept;};"
@@ -98,7 +99,7 @@ def mark_preexisting_script() -> str:
         "const visible=(el)=>{const r=el.getBoundingClientRect();const s=getComputedStyle(el);return !!(r.width&&r.height)&&s.display!=='none'&&s.visibility!=='hidden';};"
         "const rectOf=(el)=>{const r=el.getBoundingClientRect();"
         "return {l:r.left+window.scrollX,t:r.top+window.scrollY,w:r.width,h:r.height};};"
-        "return JSON.stringify([...document.querySelectorAll('[class*=\"dropdown\"],[class*=\"popover\"],[class*=\"popup\"]')]"
+        'return JSON.stringify([...document.querySelectorAll(\'[class*="dropdown"],[class*="popover"],[class*="popup"]\')]'
         ".filter(visible).map(rectOf));})()"
     )
 
@@ -134,7 +135,7 @@ def option_snapshot_script(
         # 树形多选行（ud__tree__node 一类）：点击行中心只是展开/无效果，勾选目标是
         # 行内的 checkbox/radio（真机取证 2026-10-06 字节页城市树：点行不勾、点
         # checkbox 即选且无确定按钮）。有 input 时 token 打在 input 上。
-        "const clickTarget=el.querySelector('input[type=\"checkbox\"]:not(:disabled),input[type=\"radio\"]:not(:disabled)')||el;"
+        'const clickTarget=el.querySelector(\'input[type="checkbox"]:not(:disabled),input[type="radio"]:not(:disabled)\')||el;'
         "clickTarget.setAttribute('data-rf-option-token',token);"
         "const text=(el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim();"
         "return {value:String(el.value||el.getAttribute('data-value')||text),text,disabled:el.disabled===true||el.getAttribute('aria-disabled')==='true',selector:'[data-rf-option-token=\"'+token+'\"]'};})"
@@ -153,12 +154,9 @@ def scroll_options_script(selector: str, preexisting: Sequence[dict[str, float]]
     return (
         "(() => { /* rf:combobox-scroll */"
         f"const control=document.querySelector({json.dumps(selector)});"
-        "if(!control){return '0';}"
-        + _pre_js(preexisting)
-        + _ROOTS_JS
-        + "const holders=[];"
+        "if(!control){return '0';}" + _pre_js(preexisting) + _ROOTS_JS + "const holders=[];"
         "for(const root of findRoots(control)){"
-        "for(const el of [...root.querySelectorAll('.rc-virtual-list-holder,[class*=\"virtual-list\"] [class*=\"holder\"]')]){"
+        'for(const el of [...root.querySelectorAll(\'.rc-virtual-list-holder,[class*="virtual-list"] [class*="holder"]\')]){'
         "if(el.scrollHeight>el.clientHeight+2){holders.push(el);}}}"
         "if(!holders.length){"
         "for(const root of findRoots(control)){"

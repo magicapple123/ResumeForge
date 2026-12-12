@@ -10,6 +10,7 @@
 浏览器快照、规则匹配、AI 兜底和资料展开都依赖这份规则，避免各自用不同的
 "第一条"判断。
 """
+
 from __future__ import annotations
 
 import re
@@ -65,14 +66,9 @@ BLOCK_FAMILY_ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 _ALIASES_TO_FAMILY = {
-    alias: family
-    for family, aliases in BLOCK_FAMILY_ALIASES.items()
-    for alias in aliases
+    alias: family for family, aliases in BLOCK_FAMILY_ALIASES.items() for alias in aliases
 }
-_ALIASES = "|".join(
-    re.escape(alias)
-    for alias in sorted(_ALIASES_TO_FAMILY, key=len, reverse=True)
-)
+_ALIASES = "|".join(re.escape(alias) for alias in sorted(_ALIASES_TO_FAMILY, key=len, reverse=True))
 _INDEX = r"[0-9０-９一二三四五六七八九十百千万]+"
 _SEPARATOR = r"(?:[-‐‑‒–—―－_＿:：]|第)"
 _LABEL_WITH_INDEX = re.compile(
@@ -100,9 +96,7 @@ _CN_DIGITS = {
     "九": 9,
 }
 _CN_UNITS = {"十": 10, "百": 100, "千": 1000, "万": 10000}
-_ORDINAL_SUFFIX = re.compile(
-    r"\s*[（(]\s*第[0-9０-９一二三四五六七八九十百千万]+\s*条\s*[）)]\s*$"
-)
+_ORDINAL_SUFFIX = re.compile(r"\s*[（(]\s*第[0-9０-９一二三四五六七八九十百千万]+\s*条\s*[）)]\s*$")
 
 
 def parse_index(raw: str) -> int | None:
@@ -349,7 +343,11 @@ def family_from_control_text(control_text: str) -> str | None:
         ("campus", ("校园经历", "社团经历", "校园职务", "实践名称")),
         ("academic", ("论文名称", "学术成果", "科研成果")),
     )
-    matches = [family for family, markers_for_family in markers if any(marker in text for marker in markers_for_family)]
+    matches = [
+        family
+        for family, markers_for_family in markers
+        if any(marker in text for marker in markers_for_family)
+    ]
     return matches[0] if len(set(matches)) == 1 else None
 
 

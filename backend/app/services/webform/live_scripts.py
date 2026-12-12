@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """「点哪个填哪个」的页面注入脚本构造（状态轮询 / 面板 / 回执 / 清理），纯字符串、零状态。"""
+
 from __future__ import annotations
 
 import json
@@ -86,9 +87,7 @@ _ACK_ASSISTANT_ASK_SCRIPT = (
 # 面板顶部那个分段开关只置一个请求全局 `__rfScopeRequest`，由 Python 侧消费并立刻换代
 # ——范围参数必须进**快照构造**，不能让面板自己按另一份数据渲染（"清单按全部、预填按
 # 当前组"正是要避免的形态）。回执清掉请求，避免 350ms 轮询里重复触发。
-_ACK_SCOPE_SCRIPT = (
-    "(() => { /* rf:scope-ack */ window.__rfScopeRequest = null; return '1'; })()"
-)
+_ACK_SCOPE_SCRIPT = "(() => { /* rf:scope-ack */ window.__rfScopeRequest = null; return '1'; })()"
 
 
 def _scope_script(scope: str, sections: list[dict[str, str]]) -> str:
@@ -98,9 +97,7 @@ def _scope_script(scope: str, sections: list[dict[str, str]]) -> str:
     优先调用页面实现的 ``__rfSetScope``；页面还没装监听时退回写全局，下一轮面板
     重新渲染仍能读到同一份数据（不会出现"开关显示了、数据没换"的错位）。
     """
-    payload = json.dumps(
-        {"scope": scope, "filtered_sections": list(sections)}, ensure_ascii=False
-    )
+    payload = json.dumps({"scope": scope, "filtered_sections": list(sections)}, ensure_ascii=False)
     return (
         "(() => { /* rf:live-scope */"
         f" const payload = {payload};"
@@ -123,4 +120,3 @@ def _filtered_script(payload: dict[str, Any]) -> str:
         f" window.__rfFilteredSections = {sections};"
         " return '1'; })()"
     )
-

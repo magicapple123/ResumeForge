@@ -41,6 +41,7 @@ from .job_match_batch import (
     run_batch_match,
     sort_batch_items,
 )
+from .job_prescreen import read_hr_active_days
 
 logger = logging.getLogger(__name__)
 _TASK_KEY = "job_match_background_task"
@@ -250,7 +251,7 @@ class JobMatchBackgroundRunner:
             prepared = self._prepare(task_id)
             if prepared is None:
                 return
-            inputs, config, mode = prepared
+            inputs, config, mode, hr_active_days = prepared
             try:
                 run = asyncio.run(
                     _await_with_cancel(
@@ -260,6 +261,7 @@ class JobMatchBackgroundRunner:
                             on_item_start=lambda item: self._mark_current(task_id, item),
                             on_item_complete=on_item_complete,
                             should_cancel=stop.is_set,
+                            hr_active_days=hr_active_days,
                         ),
                         stop,
                     )
@@ -327,7 +329,7 @@ class JobMatchBackgroundRunner:
             message="后台分析已取消，已保留取消前完成的结果",
         )
 
-    def _prepare(self, task_id: str) -> tuple[list[BatchMatchInput], Any, str] | None:
+    def _prepare(self, task_id: str) -> tuple[list[BatchMatchInput], Any, str, int] | None:
         db = self._session_factory()
         try:
             task = get_job_match_background_task(db, task_id)
@@ -347,6 +349,7 @@ class JobMatchBackgroundRunner:
                 resume_id=task.resume_id,
             )
             config = get_llm_config(db)
+            hr_active_days = read_hr_active_days(db)
             _write_task(
                 db,
                 task.model_copy(
@@ -357,7 +360,7 @@ class JobMatchBackgroundRunner:
                     }
                 ),
             )
-            return inputs, config, task.mode
+            return inputs, config, task.mode, hr_active_days
         finally:
             db.close()
 

@@ -40,6 +40,7 @@
 "加了新 key 忘了同步改读取"会表现为**存进去了读不出来**（用户看到自己刚记的东西不见了），
 而且没有任何报错。收在一处就不会漏。
 """
+
 from __future__ import annotations
 
 import re
@@ -64,9 +65,7 @@ from .fields import FIELD_LABELS, FORM_FIELDS, SOURCE_EXTRA
 EXTRA_FIELD_KEYS: frozenset[str] = frozenset(
     field.key for field in FORM_FIELDS if field.source == SOURCE_EXTRA
 )
-EXTRA_FIELDS_BY_KEY = {
-    field.key: field for field in FORM_FIELDS if field.source == SOURCE_EXTRA
-}
+EXTRA_FIELDS_BY_KEY = {field.key: field for field in FORM_FIELDS if field.source == SOURCE_EXTRA}
 
 # 单个值最长多少字符。与资料里其它长文本字段同量级；超长多半是误粘贴。
 MAX_VALUE_CHARS = 2000
@@ -78,6 +77,7 @@ MAX_CUSTOM_LABEL_CHARS = 40
 def _normalized_reuse(_value: str | None = None) -> str:
     """网申资料统一按通用资料复用，兼容历史记录但不再暴露旧档位。"""
     return REUSE_GENERAL
+
 
 # 旧版「网申专用资料」曾经直接存在 ``UserProfile``。这些列保留用于旧库兼容，新的网申资料
 # 界面把它们当作独立网申字段读取和保存；``salary`` 是填表目录键，对应旧列
@@ -220,9 +220,7 @@ def list_entries(db: Session, *, reusable_only: bool = False) -> dict[str, str]:
         for key, column in LEGACY_EXTRA_FIELD_COLUMNS.items():
             if key in stored_keys:
                 continue
-            value = _normalize_value(
-                key, str(getattr(profile, column, "") or "").strip()
-            )
+            value = _normalize_value(key, str(getattr(profile, column, "") or "").strip())
             if key == "phone_country_code" and value == "+86":
                 # 这是旧模型的默认值，不等于用户在网申资料里主动填写过。
                 continue
@@ -253,9 +251,7 @@ def list_details(db: Session) -> dict[str, dict[str, str]]:
         for key, column in LEGACY_EXTRA_FIELD_COLUMNS.items():
             if key in result:
                 continue
-            value = _normalize_value(
-                key, str(getattr(profile, column, "") or "").strip()
-            )
+            value = _normalize_value(key, str(getattr(profile, column, "") or "").strip())
             if key == "phone_country_code" and value == "+86":
                 continue
             if value:
@@ -350,11 +346,7 @@ def remember(
     if not cleaned_value:
         return False
 
-    row = (
-        db.query(WebFormProfileEntry)
-        .filter(WebFormProfileEntry.field_key == key)
-        .one_or_none()
-    )
+    row = db.query(WebFormProfileEntry).filter(WebFormProfileEntry.field_key == key).one_or_none()
     if row is None:
         db.add(
             WebFormProfileEntry(

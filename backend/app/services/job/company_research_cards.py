@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -30,6 +31,7 @@ from ...schemas.setting import SearchConfig
 from ..assistant.assistant_web_search import AssistantSearchError
 from ..search.aggregate import aggregate_search
 from ..search.canonical import canonical_url
+from ..web_fetch.html_utils import html_to_text
 
 logger = logging.getLogger(__name__)
 
@@ -77,9 +79,40 @@ class CardSection:
     failures: list[str] = field(default_factory=list)
 
 
-def _clean(value: Any, limit: int) -> str:
-    """压空白 + 截断；None / 非字符串统一成空串（对外契约是纯 str）。"""
-    return " ".join(str(value or "").split())[:limit]
+# 行内 Markdown 记号：加粗 ``**``、标题 ``##``、行首引用 ``>``。snippet 是纯文本渲染，
+# 这些记号原样留下来只会变成噪音（Q-34）。标题 ``#`` 后必须跟空白：避免误伤 ``C#`` 这类写法。
+_MARKDOWN_BOLD_RE = re.compile(r"\*\*")
+_MARKDOWN_HEADING_RE = re.compile(r"(?<![^\s])#{1,6}\s+")
+_MARKDOWN_QUOTE_RE = re.compile(r"^\s*>\s?", re.MULTILINE)
+# html_to_text 走 HTMLParser，理论上标签已被剥掉；这里再兜底一次残留的尖括号片段，
+# 保证清洗结果里不会留下半截标签（截在标签中间的 ``</td>...`` 就是旧口径的成因）。
+_RESIDUAL_TAG_RE = re.compile(r"<[^>]+>")
+# 表格片段：8 列表压成一行没有信息价值，直接置空（Q-34）。
+_TABLE_TAG_RE = re.compile(r"<\s*(?:table|tr)(?:\s|>)")
+
+
+def _strip_markdown(text: str) -> str:
+    text = _MARKDOWN_BOLD_RE.sub("", text)
+    text = _MARKDOWN_HEADING_RE.sub("", text)
+    text = _MARKDOWN_QUOTE_RE.sub("", text)
+    return text
+
+
+def _clean(value: Any, limit: int, *, drop_tables: bool = False) -> str:
+    """清洗检索片段：剥标签 → 清 Markdown 记号 → 压空白 → 截断。
+
+    顺序刻意固定为「先剥标签、最后截断」：先截断再剥标签只会留下半截标签片段。
+    ``drop_tables=True`` 时原始片段里出现 ``<table`` / ``<tr`` 直接置空——表格压成一行
+    没有可读性，比留一句乱码强。None / 非字符串统一成空串（对外契约是纯 str）。
+    """
+    raw = str(value or "")
+    if drop_tables and _TABLE_TAG_RE.search(raw.lower()):
+        return ""
+    text = html_to_text(raw)
+    text = _strip_markdown(text)
+    text = _RESIDUAL_TAG_RE.sub(" ", text)
+    text = " ".join(text.split())
+    return text[:limit]
 
 
 def _host_label(url: str) -> str:
@@ -157,7 +190,11 @@ def _to_card(item: dict[str, str], kind: str) -> dict[str, Any]:
         "kind": kind,
         "title": _clean(item.get("title"), _CARD_TITLE_CHARS),
         "url": url,
-        "snippet": _clean(item.get("snippet") or item.get("summary"), _CARD_SNIPPET_CHARS),
+        "snippet": _clean(
+            item.get("snippet") or item.get("summary"),
+            _CARD_SNIPPET_CHARS,
+            drop_tables=True,
+        ),
         "site_name": _clean(item.get("site_name"), 120) or _host_label(url),
         # ``site_icon`` 已由 ``search.deepseek`` 按 http/https 绝对 URL 过滤过；
         # 空串就在前端不渲染 img（绝不拼一个猜测的 favicon 地址去请求第三方）。

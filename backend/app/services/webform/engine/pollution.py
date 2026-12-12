@@ -13,6 +13,7 @@ mokahr 类页面把**整张表的标签**串进每个控件的 ``nearby_text``�
 阈值以下的多是区块文本（"起止时间* 实习经历-1 删除经历 公司* 职位*" 那样两三个控件
 共享的**局部**标签）——那是合法证据，洗掉就没法区分第几条经历了。
 """
+
 from __future__ import annotations
 
 from dataclasses import replace

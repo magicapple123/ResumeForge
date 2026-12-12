@@ -141,7 +141,10 @@ def _select_reference_excerpt(content: str, section: str, focus: JobFocus) -> st
     used_chars = 0
     for index, chunk, _ in matching:
         separator_size = 2 if selected_indexes else 0
-        if selected_indexes and used_chars + separator_size + len(chunk) > _REFERENCE_EXCERPT_MAX_CHARS:
+        if (
+            selected_indexes
+            and used_chars + separator_size + len(chunk) > _REFERENCE_EXCERPT_MAX_CHARS
+        ):
             continue
         selected_indexes.add(index)
         used_chars += separator_size + len(chunk)

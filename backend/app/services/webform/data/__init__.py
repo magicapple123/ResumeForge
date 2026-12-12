@@ -5,6 +5,7 @@ F5 起，三份输出都从**同一份快照**派生（profile_snapshot：当前
 网申专用来源 + R-75 重叠值），并由 defined_fields 的同一次遍历产生；这里只保留稳定的
 导入出口，不再导出旧的 UserProfile 映射函数（profile_to_form_data / pick_* 已退役）。
 """
+
 from .catalog import (
     build_catalog as build_catalog,
 )

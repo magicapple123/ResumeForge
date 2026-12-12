@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """FormEngine：表单快照 / 读取 / 匹配 / 应用 / 校验的编排。"""
+
 from __future__ import annotations
 
 import json
@@ -329,7 +330,10 @@ class FormEngine:
                 date_assigned.add((control.date_group, base_field))
                 raw_value = str(data[raw_field]).strip()
                 for companion in controls:
-                    if companion.date_group != control.date_group or companion.index == control.index:
+                    if (
+                        companion.date_group != control.date_group
+                        or companion.index == control.index
+                    ):
                         continue
                     # ``used`` 里既有"已被别的字段认领"，也有"skip_reason 判了永不自动填"
                     # ——后者正是"只填不点"：同一个年月组里，文本「年」填上了、下拉「月」
@@ -682,12 +686,22 @@ class FormEngine:
             # ``block_hint_satisfied`` 里与 recognize_field 共用。
             if not block_hint_satisfied(control, field_name, key, synonyms):
                 continue
-            if block_hint and control.block_family and not compatible_block(
-                field_name, control.block_family, control.block_index, target_index=target_index
+            if (
+                block_hint
+                and control.block_family
+                and not compatible_block(
+                    field_name, control.block_family, control.block_index, target_index=target_index
+                )
             ):
                 continue
-            expected_date_order = 1 if field_name.endswith("_start") else 2 if field_name.endswith("_end") else None
-            if expected_date_order and control.date_order and control.date_order != expected_date_order:
+            expected_date_order = (
+                1 if field_name.endswith("_start") else 2 if field_name.endswith("_end") else None
+            )
+            if (
+                expected_date_order
+                and control.date_order
+                and control.date_order != expected_date_order
+            ):
                 continue
             bonus = 5 if preferred_types and control.type in preferred_types else 0
             # 「点开是弹层」的控件在同分竞争里靠后站：弹层路径要点击、等选项、再选，
@@ -790,9 +804,7 @@ class FormEngine:
             return True
         if cls._group_key(best) and cls._group_key(best) == cls._group_key(runner):
             return competes
-        return competes or (
-            best_key[0] == runner_key[0] and (best_key[1] - runner_key[1]) < 2
-        )
+        return competes or (best_key[0] == runner_key[0] and (best_key[1] - runner_key[1]) < 2)
 
     @classmethod
     def _best_control(
@@ -816,9 +828,7 @@ class FormEngine:
     def unmapped_required(controls: list[Control], mappings: list[FieldMapping]) -> list[Control]:
         """已映射之外、仍然必填的控件（调用方据此如实报"这些还需要你填"）。"""
         mapped = {mapping.control.index for mapping in mappings}
-        return [
-            control for control in controls if control.required and control.index not in mapped
-        ]
+        return [control for control in controls if control.required and control.index not in mapped]
 
     def apply(
         self,
@@ -869,7 +879,9 @@ class FormEngine:
                 guard = self._retry_guard(client, mapping, timeout=timeout)
                 if guard == "done":
                     # 上一次多半只是回读抖动或落定延迟：值其实已经对了，不需要再写。
-                    return replace(outcome, status="filled", detail="", reason="", attempts=attempt - 1)
+                    return replace(
+                        outcome, status="filled", detail="", reason="", attempts=attempt - 1
+                    )
                 if guard == "occupied":
                     # 页面上已有**别的**值（用户填的、页面自己回填的）：不覆盖，如实上报。
                     return replace(outcome, attempts=attempt - 1)
@@ -959,9 +971,7 @@ class FormEngine:
                 str(error) or type(error).__name__,
                 reason=classify_write_error(error),
             )
-        return self._verify(
-            client, applied_mapping, timeout=timeout, recheck_delay=recheck_delay
-        )
+        return self._verify(client, applied_mapping, timeout=timeout, recheck_delay=recheck_delay)
 
     @classmethod
     def _retry_guard(
@@ -1056,9 +1066,7 @@ class FormEngine:
     ) -> Any:
         """回读一次，返回解析后的 payload（解析不出来返回 ``None``）。"""
         payload = client.evaluate(
-            _read_back_script(
-                mapping.control.selector, rich=mapping.control.type == "richtext"
-            ),
+            _read_back_script(mapping.control.selector, rich=mapping.control.type == "richtext"),
             timeout=timeout,
         )
         if isinstance(payload, str):
@@ -1091,13 +1099,19 @@ class FormEngine:
         """把一次回读结果判成 filled / unverified（附原因码）。"""
         if not isinstance(payload, dict) or not payload.get("ok"):
             return ApplyOutcome(
-                mapping.control.index, mapping.field, "unverified", "回读不到控件",
+                mapping.control.index,
+                mapping.field,
+                "unverified",
+                "回读不到控件",
                 reason=REASON_NO_CONTROL,
             )
         if mapping.control.type in ("radio", "checkbox"):
             if not payload.get("checked"):
                 return ApplyOutcome(
-                    mapping.control.index, mapping.field, "unverified", "点击后仍未勾选",
+                    mapping.control.index,
+                    mapping.field,
+                    "unverified",
+                    "点击后仍未勾选",
                     reason=REASON_NOT_CHECKED,
                 )
             return ApplyOutcome(mapping.control.index, mapping.field, "filled")
@@ -1112,7 +1126,9 @@ class FormEngine:
         # 枚举值"拼法）——回读脚本把容器文本放进 display，这里做包含比对：
         # 期望值（或其变体）出现在显示区即算生效。
         display = str(payload.get("display", "")).strip()
-        if display and any(expected and expected in display for expected in cls._accepted_values(mapping)):
+        if display and any(
+            expected and expected in display for expected in cls._accepted_values(mapping)
+        ):
             return ApplyOutcome(mapping.control.index, mapping.field, "filled")
         return ApplyOutcome(
             mapping.control.index,

@@ -13,6 +13,7 @@
 公开判定（evidence_key / competing_fields / excluded_by_hints 等）仍在
 ``evidence.py``；本模块只服务它们，不反向依赖，避免环。
 """
+
 from __future__ import annotations
 
 from functools import lru_cache
@@ -110,8 +111,7 @@ def _placeholder_leaders(placeholder: str) -> tuple[str, ...]:
     上占位符高度重复，只算一次）。
     """
     scores = {
-        name: _longest_synonym(placeholder, synonyms)
-        for name, synonyms in FIELD_SYNONYMS.items()
+        name: _longest_synonym(placeholder, synonyms) for name, synonyms in FIELD_SYNONYMS.items()
     }
     top = max(scores.values(), default=0)
     if top <= 0:

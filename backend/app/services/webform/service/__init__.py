@@ -14,6 +14,7 @@
 模块路径的兼容门面：``__all__`` 与契约私有符号（``_adopt_ai_match`` / ``_fill_lock``，
 后者与 ``apply_fill`` 是**同一把**锁对象）保持原命名空间全集，外部导入路径零改动。
 """
+
 from __future__ import annotations
 
 import logging

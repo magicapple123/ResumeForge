@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """数据模型：Control / FieldMapping / SkipNote / MatchResult / ApplyOutcome 与控件类型常量。"""
+
 from __future__ import annotations
 
 import re
@@ -32,7 +33,6 @@ CONTROL_TYPES = (
     "number",
     "unknown",
 )
-
 
 
 @dataclass(frozen=True)
@@ -93,9 +93,7 @@ class Control:
     # （excluded_by_hints / block_hint_satisfied / has_ambiguous_field_evidence），
     # 不缓存就是「全表字段 × 全部控件」次重复 join + casefold；2026-10-05 性能审查
     # 估算长表单一次预览会放大到几十万次。
-    _cache: dict[str, object] = field(
-        default_factory=dict, init=False, repr=False, compare=False
-    )
+    _cache: dict[str, object] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def own_text(self) -> str:
         """控件**自己说的**：标签 / 占位符 / aria-label / name。
@@ -155,7 +153,11 @@ class Control:
                     return "year"
                 if text in {"月", "月份", "month", "mm"} or text.endswith(("月份", "month")):
                     return "month"
-                if text in {"日", "日份", "day", "dd"} or text.endswith(("日", "day")) and not text.endswith("日期"):
+                if (
+                    text in {"日", "日份", "day", "dd"}
+                    or text.endswith(("日", "day"))
+                    and not text.endswith("日期")
+                ):
                     return "day"
             return None
 

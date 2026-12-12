@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from ...models.job import Job
 from ...models.job_match_batch import JobMatchBatch
+from ...models.job_seen import JobSeen
 from ...schemas.job_comparison import JobComparisonResult
 from ...schemas.job_match import JobMatchResult, JobMatchSource
 from ...schemas.job_match_batch import (
@@ -40,6 +41,7 @@ from .job_match import (
 )
 from .job_match_context import job_resume_text, profile_is_empty, profile_text
 from .job_match_sources import match_source_snapshot, source_matches
+from .job_prescreen import DEFAULT_HR_ACTIVE_DAYS, passes_hr_prescreen
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,10 @@ class BatchMatchInput:
     existing_result: JobMatchResult | None
     existing_model: str
     source: JobMatchSource | None = None
+    # HR 活跃信号（取自 job_seen 最新一条采样）：``hr_active_time`` 优先，退到 ``hr_active``。
+    # 解析失败由预筛层放行，这里只带原始文本。
+    hr_active_time: str = ""
+    hr_active: str = ""
 
 
 @dataclass(frozen=True)
@@ -96,6 +102,12 @@ def build_batch_inputs(
                     existing_model = existing.model or ""
                 except ValidationError:
                     logger.warning("忽略无法解析的历史匹配结论 job_id=%s", job.id)
+        latest_seen = (
+            db.query(JobSeen)
+            .filter(JobSeen.job_id == job.id)
+            .order_by(JobSeen.seen_at.desc(), JobSeen.id.desc())
+            .first()
+        )
         inputs.append(
             BatchMatchInput(
                 job_id=job.id,
@@ -107,6 +119,8 @@ def build_batch_inputs(
                 existing_result=existing_result,
                 existing_model=existing_model,
                 source=source,
+                hr_active_time=latest_seen.hr_active_time or "" if latest_seen else "",
+                hr_active=latest_seen.hr_active or "" if latest_seen else "",
             )
         )
     if profile_is_empty(profile) and not any(item.resume_text.strip() for item in inputs):
@@ -179,6 +193,7 @@ async def run_batch_match(
     on_item_start: Callable[[BatchMatchInput], None] | None = None,
     on_item_complete: Callable[[JobMatchBatchItem], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
+    hr_active_days: int = DEFAULT_HR_ACTIVE_DAYS,
 ) -> BatchMatchRun:
     """逐岗位分析并保留部分成功结果；单个模型失败不吞掉整批结果。"""
     configured = _configured(config)
@@ -193,6 +208,7 @@ async def run_batch_match(
             logger.exception("创建批量岗位匹配模型失败")
 
     items: list[JobMatchBatchItem] = []
+    prescreen_dropped = 0
     for item in inputs:
         if should_cancel is not None and should_cancel():
             raise BatchMatchCancelled(sort_batch_items(items), model_name)
@@ -204,6 +220,17 @@ async def run_batch_match(
             result = finalize_match_result(item.existing_result)
             source = "existing"
             model = item.existing_model
+        elif not passes_hr_prescreen(item.hr_active_time, item.hr_active, hr_active_days):
+            # HR 活跃度预筛闸门：长期未活跃的岗位不进模型深评（解析失败由谓词放行）。
+            # 结果仍留在批次里，备注写清跳过原因，条数可解释、可回看。
+            prescreen_dropped += 1
+            result = local_match_result(item.payload).model_copy(
+                update={
+                    "notes": [f"HR 已超过 {hr_active_days} 天未活跃，已跳过 AI 分析（本地降级）"]
+                }
+            )
+            source = "local"
+            model = ""
         elif configured and provider is None:
             # 已配置模型时，创建 provider 失败不能静默降级成本地结果：那会让用户以为
             # 得到了 AI 分析，且历史记录无法区分两种结果。保留失败项，方便本批次回看。
@@ -249,6 +276,8 @@ async def run_batch_match(
         # 拿到了就留着，但绝不能再发起下一个岗位的请求。
         if should_cancel is not None and should_cancel():
             raise BatchMatchCancelled(sort_batch_items(items), model_name)
+    if prescreen_dropped:
+        logger.info("HR 活跃度预筛跳过 %s 条岗位（阈值 %s 天）", prescreen_dropped, hr_active_days)
     return BatchMatchRun(
         items=sort_batch_items(items), model=str(getattr(config, "model", "")) if configured else ""
     )

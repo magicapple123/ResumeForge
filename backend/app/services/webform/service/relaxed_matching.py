@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """放宽模式下的文本控件与自定义字段匹配。"""
+
 from __future__ import annotations
 
 import unicodedata
@@ -79,9 +80,7 @@ def _own_parts(control: Control) -> tuple[str, ...]:
     )
 
 
-def _score_alias(
-    control: Control, alias: str, *, allow_sequence_alias: bool = False
-) -> int:
+def _score_alias(control: Control, alias: str, *, allow_sequence_alias: bool = False) -> int:
     wanted = normalize_field_text(alias)
     if len(wanted) < 2:
         return 0
@@ -126,8 +125,12 @@ def _score_field(
         return 0
     family = family_for_field(field)
     _base, target_index = split_repeated_key(field)
-    if family and control.block_family and not compatible_block(
-        field, control.block_family, control.block_index, target_index=target_index
+    if (
+        family
+        and control.block_family
+        and not compatible_block(
+            field, control.block_family, control.block_index, target_index=target_index
+        )
     ):
         return 0
     expected_date_order = 1 if _base.endswith("_start") else 2 if _base.endswith("_end") else None
@@ -145,10 +148,7 @@ def _score_field(
             # global field solely because a generic word appears nearby.
             aliases = _field_aliases(field, custom_labels)
             own_score = max(
-                (
-                    _score_alias_parts(_own_parts(control), alias)
-                    for alias in aliases
-                ),
+                (_score_alias_parts(_own_parts(control), alias) for alias in aliases),
                 default=0,
             )
             if own_score == 0:
@@ -160,7 +160,8 @@ def _score_field(
         and max(
             (_score_alias_parts((control.placeholder,), alias) for alias in aliases),
             default=0,
-        ) == 0
+        )
+        == 0
     ):
         # An explicit prompt is authoritative. Nearby text may describe an
         # adjacent form section and must not override a different prompt.
@@ -176,9 +177,10 @@ def _score_field(
         and not control.block_family
         and block_hint not in control.signature()
         and not allow_unscoped_repeat_order
-        and max((_score_alias_parts(_own_parts(control), alias) for alias in aliases), default=0) < 850
+        and max((_score_alias_parts(_own_parts(control), alias) for alias in aliases), default=0)
+        < 850
         and not unique_context_alias
-    ): 
+    ):
         # Short evidence such as nearby-only “描述” cannot identify which repeated
         # section owns a textbox. Strong control-owned labels remain eligible.
         return 0
@@ -260,7 +262,9 @@ def relaxed_text_mappings(
         if index is not None and family_for_field(base):
             repeated_fields_by_base.setdefault(base, []).append(field)
     repeated_bases = {
-        base for base, repeated_fields in repeated_fields_by_base.items() if len(repeated_fields) > 1
+        base
+        for base, repeated_fields in repeated_fields_by_base.items()
+        if len(repeated_fields) > 1
     }
     candidates: list[tuple[int, int, int, str, Control]] = []
     sequence_resolved_indexes: set[int] = set()
@@ -286,11 +290,7 @@ def relaxed_text_mappings(
     for control_index, control_candidates in by_control.items():
         control_candidates.sort(key=lambda item: (-item[0], field_order[item[1]]))
         best_score = control_candidates[0][0]
-        strongest = [
-            item
-            for item in control_candidates
-            if best_score - item[0] < 40
-        ]
+        strongest = [item for item in control_candidates if best_score - item[0] < 40]
         strongest_slots = {logical_field_slot(item[1]) for item in strongest}
         if len(strongest_slots) > 1:
             bases = {split_repeated_key(item[1])[0] for item in strongest}
@@ -319,9 +319,7 @@ def relaxed_text_mappings(
         )
         controls_in_order = sorted(tied_controls, key=lambda item: item[1].index)
         for (_score, control), field in zip(controls_in_order, record_fields, strict=False):
-            candidates.append(
-                (max(_score, 850), field_order[field], control.index, field, control)
-            )
+            candidates.append((max(_score, 850), field_order[field], control.index, field, control))
             sequence_resolved_indexes.add(control.index)
     candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
     assigned_fields: set[str] = set()
@@ -355,7 +353,5 @@ def relaxed_text_suggestion(
     custom_labels: Mapping[str, str] | None = None,
     engine: FormEngine | None = None,
 ) -> FieldMapping | None:
-    mappings = relaxed_text_mappings(
-        [control], data, custom_labels=custom_labels, engine=engine
-    )
+    mappings = relaxed_text_mappings([control], data, custom_labels=custom_labels, engine=engine)
     return mappings[0] if mappings else None

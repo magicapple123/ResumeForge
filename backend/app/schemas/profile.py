@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """个人资料 Schema：In 为写入结构（子表不带 id），Out 为读取结构。"""
+
 import base64
 import binascii
 import re
@@ -36,10 +37,14 @@ PROFILE_SECTION_KEYS = (
     "awards",
     "summary",
 )
+
+
 def _encoded_char_limit(max_bytes: int) -> int:
     """base64 后的字符上限：多留 2 字节吸收末尾填充。"""
 
     return 4 * ((max_bytes + 2) // 3)
+
+
 _PHOTO_HEADER_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64$", re.IGNORECASE)
 
 
@@ -87,18 +92,14 @@ class ReferenceFileFields(BaseModel):
     @classmethod
     def reference_file_name_must_fit(cls, value: str) -> str:
         if len(value) > MAX_REFERENCE_FILE_NAME_CHARS:
-            raise ValueError(
-                f"参考文件名不能超过 {MAX_REFERENCE_FILE_NAME_CHARS} 个字符"
-            )
+            raise ValueError(f"参考文件名不能超过 {MAX_REFERENCE_FILE_NAME_CHARS} 个字符")
         return value
 
     @field_validator("reference_content")
     @classmethod
     def reference_content_must_fit(cls, value: str) -> str:
         if len(value) > MAX_REFERENCE_CONTENT_CHARS:
-            raise ValueError(
-                f"参考文件内容不能超过 {MAX_REFERENCE_CONTENT_CHARS} 个字符"
-            )
+            raise ValueError(f"参考文件内容不能超过 {MAX_REFERENCE_CONTENT_CHARS} 个字符")
         return value
 
 
@@ -248,8 +249,12 @@ class ProfileUpdate(BaseModel):
     section_order: list[str] = Field(
         default_factory=lambda: list(PROFILE_SECTION_KEYS), max_length=len(PROFILE_SECTION_KEYS)
     )
-    educations: list[EducationIn] = Field(default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS)
-    experiences: list[ExperienceIn] = Field(default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS)
+    educations: list[EducationIn] = Field(
+        default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS
+    )
+    experiences: list[ExperienceIn] = Field(
+        default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS
+    )
     campus_experiences: list[CampusExperienceIn] = Field(
         default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS
     )
@@ -323,14 +328,47 @@ class ProfileTextParseResult(ProfileUpdate):
     recognized_text: str = Field(default="", max_length=MAX_RECOGNIZED_TEXT_CHARS)
 
 
+class ProfileDraftFieldOut(BaseModel):
+    """新目录草稿里的一个默认小字段（F4 §6：前端按目录校对，不自己映射）。"""
+
+    field_id: str
+    label: str
+    value: str = ""
+
+
+class ProfileDraftEntryOut(BaseModel):
+    """多条目分区里的一条解析结果（条目数 > 1 时才出现）。"""
+
+    fields: list[ProfileDraftFieldOut] = Field(default_factory=list)
+
+
+class ProfileDraftSectionOut(BaseModel):
+    """一个内置大字段的草稿；fields 是第一条，entries 承载其余条目。"""
+
+    key: str
+    name: str
+    fields: list[ProfileDraftFieldOut] = Field(default_factory=list)
+    entries: list[ProfileDraftEntryOut] | None = None
+
+
+class ProfileTextParseDraftOut(ProfileTextParseResult):
+    """旧响应形状 + 新目录草稿 sections（**只追加**，旧字段完整保留向前兼容）。"""
+
+    sections: list[ProfileDraftSectionOut] = Field(default_factory=list)
+
+
 class ProfileOut(ProfileUpdate):
     model_config = ConfigDict(from_attributes=True)
     id: int
     # 读取历史数据时保持宽容；写入约束由 ProfileUpdate 执行。
     name: str = ""
     updated_at: datetime | None = None
-    educations: list[EducationOut] = Field(default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS)
-    experiences: list[ExperienceOut] = Field(default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS)
+    educations: list[EducationOut] = Field(
+        default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS
+    )
+    experiences: list[ExperienceOut] = Field(
+        default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS
+    )
     campus_experiences: list[CampusExperienceOut] = Field(
         default_factory=list, max_length=MAX_PROFILE_SECTION_ITEMS
     )

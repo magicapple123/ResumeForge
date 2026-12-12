@@ -8,30 +8,26 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
 
 from ...database import get_db
+from ...runtime.blocking import run_sync
 from ...schemas.webform import (
     WebFormExtraProfileIn,
     WebFormExtraProfileOut,
-    WebFormExtraProfileParsedItem,
     WebFormExtraProfileParseIn,
     WebFormExtraProfileParseOut,
     WebFormFieldsOut,
     WebFormMemoryTargetsOut,
 )
 from ...services import webform as webform_service
-from ...services.attachments import (
-    assert_attachment_budget,
-    image_data_urls,
-    normalize_extraction_images,
-    total_attachment_bytes,
+from ...services.webform.extra_profile_parse import (
+    WebformParseAborted,
+    WebformParseInputError,
+    prepare_parse_llm,
 )
-from ...services.document_text import extract_documents_text
-from ...services.llm import create_provider
-from ...services.llm.base import LLMError
-from ...services.settings_service import get_llm_config
-from ...services.text_extraction import ai_failed_warning, llm_is_configured, no_model_warning
+from ...services.webform.extra_profile_parse import (
+    parse_extra_profile_text_draft as parse_extra_profile_text_draft_service,
+)
 from ...services.webform.field_types import normalize_group_id, normalize_grouped_payload
 from .._disconnect import client_gone, run_until_disconnect
 
@@ -122,18 +118,10 @@ def list_memory_targets(db: Session = Depends(get_db)):
 
 
 # ===== 「网申资料」粘贴识别（项 12 / D20 / D21 / D22 / D32）=====
-
-
-def _prepare_parse_llm(db: Session):
-    """读模型配置、构造调用器，然后归还请求连接（整段同步工作单元）。
-
-    模型调用可能几十秒，事件循环线程上一旦还留着会话（哪怕只是 ``close``），同一进程
-    里其它请求的读写就会排在这条 SQLite 连接后面。未配置模型时 ``provider`` 为 ``None``。
-    """
-    config = get_llm_config(db)
-    provider = create_provider(config) if llm_is_configured(config) else None
-    db.close()
-    return provider
+#
+# 实现已下沉到 ``services/webform/extra_profile_parse.py``（Q-10 · #19）：后台任务
+# handler 走**同一个**函数，识别与兜底策略不可能分叉。这里只保留 HTTP 形状：
+# 输入不合法 → 422；识别期间客户端断开 → 499 语义的 ``client_gone``。
 
 
 @router.post("/extra-profile/parse-text", response_model=WebFormExtraProfileParseOut)
@@ -142,68 +130,18 @@ async def parse_extra_profile_text_draft(
 ):
     """把粘贴的网申资料拆成草稿：目录内进 ``values``，目录外进 ``custom``（待用户勾选）。
 
-    **不写库**（D20）：与简历资料侧的 ``POST /profile/parse-text`` 同语义——"点了识别"不该
-    变成"改了数据"，用户此刻还没校对。写入仍然只走 ``PUT /extra-profile``（整份覆盖），
-    那时用户已经在核对卡片里逐条确认过了。
+    **不写库**（D20）："点了识别"不该变成"改了数据"，用户此刻还没校对。
     """
     try:
-        images = normalize_extraction_images(payload.images)
-        # PDF/DOCX 解析是同步 CPU/IO 重活（pypdf 最多 30 页），下沉线程池。
-        documents = await run_in_threadpool(extract_documents_text, payload.documents)
-        assert_attachment_budget(
-            count=len(payload.images) + len(payload.documents),
-            total_bytes=total_attachment_bytes(images) + documents.size_bytes,
+        # provider 在线程池里备好（读配置、关掉请求会话），解析函数只收它。
+        provider = await run_sync(prepare_parse_llm, db)
+        return await parse_extra_profile_text_draft_service(
+            payload,
+            provider,
+            guard=lambda coro, what: run_until_disconnect(request, coro, what=what),
         )
-    except ValueError as exc:
+    except WebformParseInputError as exc:
         # 在路由层抛：只有 HTTPException 的 detail 会被前端原样展示。
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    image_urls = image_data_urls(images) + list(documents.images)
-    has_images = bool(image_urls)
-    has_documents = bool(payload.documents)
-    # 文档文字与粘贴文本合并成同一份 source_text：本地规则与模型看到的材料一致。
-    source_text = "\n\n".join(part for part in (payload.text, documents.text) if part.strip())
-    local_values, _local_custom = webform_service.extra_profile_text.parse_extra_profile_text(
-        source_text
-    )
-
-    def local_result(warnings: list[str]) -> WebFormExtraProfileParseOut:
-        """本地规则的结果（``custom`` 恒空，理由见 D22）。"""
-        return WebFormExtraProfileParseOut(
-            values=local_values,
-            custom=[],
-            warnings=list(dict.fromkeys([*warnings, *documents.warnings])),
-            parse_engine="local",
-            recognized_text=source_text,
-        )
-
-    provider = await run_in_threadpool(_prepare_parse_llm, db)
-    if provider is None:
-        return local_result([no_model_warning(has_images, has_documents)])
-    try:
-        # 客户端断开就停下：这份草稿没人收，本地兜底也不必算。
-        identified = await run_until_disconnect(
-            request,
-            webform_service.extra_profile_text.extract_extra_profile(
-                provider, source_text, local_values, image_urls
-            ),
-            what="网申资料识别",
-        )
-    except LLMError as exc:
-        logger.warning("网申资料 AI 识别失败，已回退本地解析：%s", exc)
-        return local_result([ai_failed_warning(has_images, str(exc), has_documents)])
-    except Exception:  # noqa: BLE001 - 外部模型异常不能阻断草稿解析
-        logger.exception("网申资料 AI 识别发生内部错误，已回退本地解析")
-        return local_result([ai_failed_warning(has_images, has_documents=has_documents)])
-    if identified is None:
-        raise client_gone("网申资料识别")
-    values, custom, warnings, recognized = identified
-    return WebFormExtraProfileParseOut(
-        values=values,
-        # 服务层返回的是 dict 草稿（模型与本地路径同形）；pydantic 运行时会强转，
-        # 但 pyright 的 list 不变性要求这里显式收窄成 schema 项。
-        custom=[WebFormExtraProfileParsedItem.model_validate(item) for item in custom],
-        warnings=list(dict.fromkeys([*warnings, *documents.warnings])),
-        parse_engine="ai",
-        recognized_text=recognized,
-    )
+    except WebformParseAborted:
+        raise client_gone("网申资料识别") from None

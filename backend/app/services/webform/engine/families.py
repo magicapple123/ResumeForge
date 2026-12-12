@@ -12,6 +12,7 @@
 
 标记词全部有真机 incident 背书；无标记的控件、未登记族的字段一律不受影响。
 """
+
 from __future__ import annotations
 
 from .model import Control

@@ -9,6 +9,7 @@
 产品边界（全链路适用，含注入侧）：匹配度 / 录用概率只能给**定性结论**，
 禁止输出任何百分比或分数（写在系统提示词里，见 ``ASSISTANT_ASK_SYSTEM``）。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -68,7 +69,9 @@ def build_ask_messages(history: deque[dict[str, str]], question: str) -> list[di
     ]
     # deque 本身已经限长，这里再切一次是防调用方传入不受限的序列。
     recent = list(history)[-HISTORY_TURNS * 2 :]
-    messages.extend({"role": str(item.get("role")), "content": str(item.get("content", ""))} for item in recent)
+    messages.extend(
+        {"role": str(item.get("role")), "content": str(item.get("content", ""))} for item in recent
+    )
     messages.append({"role": "user", "content": question})
     return messages
 

@@ -31,22 +31,17 @@ from ..schemas.research import (
     MAX_HISTORY_LIMIT,
     ResearchCompanyRequest,
 )
-from ..services.job.company_research import (
-    load_research_runtime,
-    record_research_usage,
-    run_company_research_with,
-)
+from ..services.job.company_research import load_research_runtime
 from ..services.job.company_research_history import (
     clear,
     delete_run,
     get_run_detail,
     list_runs,
-    record_run,
 )
+from ..services.job.company_research_run import run_company_research
 from ..services.job.company_research_store import (
     latest_company_entry,
     research_entry_summary,
-    save_research_entry,
 )
 
 logger = logging.getLogger(__name__)
@@ -133,43 +128,14 @@ async def research_company(payload: ResearchCompanyRequest, db: Session = Depend
     超时），此时卡片仍然照常返回：A 路已经搜过的资料不该因为 B 路失败而丢掉。
     ``detail`` 里**只写原因**，引导语由前端 ``errorGuidance`` 补。
 
-    三段式：准备（读搜索配置与 Key，worker 里做完就归还请求连接）→ 两条网络路
-    （协程回到事件循环）→ 收尾（记搜索用量 + 把简报写成知识库条目，worker）。
+    实现已下沉到 ``services/job/company_research_run.py``（Q-10 · #23）：后台任务
+    handler 走**同一个**函数，只是多了进度回调。
     """
     try:
+        # 配置快照在线程池里解（它会读搜索配置与 Key，并关掉请求会话）；
+        # 下面的调研函数只收快照，Session 不进事件循环线程。
         runtime = await run_sync(load_research_runtime, db, api_key=None)
-        result = await run_company_research_with(
-            runtime,
-            company=payload.company,
-            role=payload.role,
-            jd=payload.jd,
-            deep=payload.deep,
-            parts=tuple(payload.parts),
-        )
-        await run_sync(record_research_usage, db, result["brief"])
-        # I-21：结果落库（同公司同来源原地更新）。落库失败不影响本次结果：
-        # 用户已经付过搜索费，不能因为写知识库出错就把整屏调研丢掉。
-        try:
-            entry = await run_sync(save_research_entry, db, result, job_id=payload.job_id)
-        except Exception:  # noqa: BLE001 - 落库是增强项
-            logger.warning("调研结果落库失败 company=%r", payload.company, exc_info=True)
-            entry = None
-        # T07：每次调研各留一条历史（知识库仍原地覆盖）。``record_run`` 自己开会话、
-        # 自己提交，这里的 try 只是第二道保险——历史写不进去不该让 200 变成 502。
-        try:
-            await run_sync(
-                record_run,
-                None,
-                result=result,
-                company_raw=payload.company,
-                jd=payload.jd,
-                job_id=payload.job_id,
-                knowledge_entry_id=entry.id if entry is not None else None,
-            )
-        except Exception:  # noqa: BLE001 - 历史是增强项
-            logger.warning("调研历史记录失败 company=%r", payload.company, exc_info=True)
-        result["knowledge_entry"] = research_entry_summary(entry)
-        return result
+        return await run_company_research(payload, runtime)
     except ValueError as exc:
         # 输入不可用（公司名为空、文本超长）：这是调用方的问题，400 比 500 有用。
         raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -10,6 +10,7 @@
 
 **这个模块不依赖浏览器**（只吃 ``SelectOption`` 与字符串），所以单元测试不需要任何桩件。
 """
+
 from __future__ import annotations
 
 import re
@@ -126,9 +127,7 @@ def aliases_of(value: str) -> frozenset[str]:
 def meaningful_options(options: Sequence[SelectOption]) -> list[SelectOption]:
     """去掉禁用项与占位项之后剩下的可选项。"""
     return [
-        option
-        for option in options
-        if not option.disabled and not is_placeholder(option.display())
+        option for option in options if not option.disabled and not is_placeholder(option.display())
     ]
 
 
@@ -144,7 +143,9 @@ def option_keys(option: SelectOption) -> frozenset[str]:
     ``value`` 往往才是有效信息（有些站点单选没有 label，只有 value="男"）。
     """
     return frozenset(
-        key for key in (normalize_option_text(option.text), normalize_option_text(option.value)) if key
+        key
+        for key in (normalize_option_text(option.text), normalize_option_text(option.value))
+        if key
     )
 
 
@@ -265,9 +266,7 @@ def is_date_hint(text: str) -> bool:
     return bool(_DATE_HINT_RE.search(text or ""))
 
 
-_DATE_LIKE_RE = re.compile(
-    r"^\s*\d{4}\s*(?:[-./年]\s*\d{1,2}\s*(?:[-./月]\s*\d{1,2}\s*日?)?)?\s*$"
-)
+_DATE_LIKE_RE = re.compile(r"^\s*\d{4}\s*(?:[-./年]\s*\d{1,2}\s*(?:[-./月]\s*\d{1,2}\s*日?)?)?\s*$")
 
 
 def same_phone_number(field_name: str, expected: str, actual: str) -> bool:
@@ -362,9 +361,7 @@ def format_date(raw: str, *, kind: str = "text", hint: str = "") -> DateResoluti
     if month is None:
         if kind == "year":
             return DateResolution("matched", value=f"{year:04d}")
-        return DateResolution(
-            "unparsed", reason=f"资料里只有年份（{year}），这个控件需要完整日期"
-        )
+        return DateResolution("unparsed", reason=f"资料里只有年份（{year}），这个控件需要完整日期")
 
     if kind == "month":
         return DateResolution("matched", value=f"{year:04d}-{month:02d}")

@@ -40,6 +40,7 @@ from .import_rows import (
 )
 from .page_intent import classify_page_intent
 from .row import ExtractedRow
+from .url_policy import HostRateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -128,11 +129,25 @@ def prepare_preview(
     intent: str = "auto",
     provider: Any = None,
     pages: int = 1,
+    limiter: HostRateLimiter | None = None,
 ) -> PreviewPlan:
-    """同步准备段：抓 1–10 页并取好 provider，然后归还请求连接。"""
+    """同步准备段：抓 1–10 页并取好 provider，然后归还请求连接。
+
+    ``limiter`` 只给**跨多条链接的批量抓取**（``job_url_import`` 任务）传：同一个限速器
+    贯穿整批，否则每条链接各建一个 ``JobFetcher`` 就等于把「同域间隔 ≥2s」丢掉。
+    单条预览（HTTP 路由）不传，行为与改动前逐字一致。
+    """
     fetcher: JobFetcher | None = None
     try:
-        fetcher = JobFetcher(db, config=_engine_config(engine))
+        # 只有批量路径才把 limiter 交给构造器：单条预览**根本不传**这个关键字，
+        # 而不是传 None。原因不只是"语义更准"——构造器多一个关键字会让所有既有
+        # fetcher 替身（测试里按旧签名写的 FakeFetcher）在单条路径上直接 TypeError，
+        # 而单条预览本来跟限速器毫无关系。
+        fetcher = (
+            JobFetcher(db, config=_engine_config(engine), limiter=limiter)
+            if limiter is not None
+            else JobFetcher(db, config=_engine_config(engine))
+        )
         # 详情意图天然是单页：用户给的就是一条岗位详情，不跟它的「下一页」。
         requested = 1 if intent == "job_detail" else _page_requested(pages)
         batch = fetcher.fetch_pages(
@@ -230,6 +245,7 @@ async def preview_from_url(
     intent: str = "auto",
     provider: Any = None,
     pages: int = 1,
+    limiter: HostRateLimiter | None = None,
 ) -> dict[str, Any]:
     """抓 1–10 页（只跟随页面声明的下一页）并把抽取结果转成预览行（不落库）。
 
@@ -237,7 +253,8 @@ async def preview_from_url(
     由 pages_fetched / truncated / stop_reason 如实说明停在哪一步。
 
     三段式（准备 → 模型抽取 → 收尾），与 HTTP 路由同一套切法：本函数只是把三段
-    串起来的兼容入口（工具层与离线测试按它调用）。
+    串起来的兼容入口（工具层、离线测试与 ``job_url_import`` 任务按它调用）。
+    ``limiter`` 见 :func:`prepare_preview`：批量抓取传同一个限速器。
     """
     plan = await run_sync(
         prepare_preview,
@@ -248,6 +265,7 @@ async def preview_from_url(
         intent=intent,
         pages=pages,
         provider=provider,
+        limiter=limiter,
     )
     rows, method, warnings = await collect_preview_rows(plan, intent=intent, limit=limit)
     return await run_sync(

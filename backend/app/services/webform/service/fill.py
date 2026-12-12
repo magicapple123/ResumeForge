@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """填充互斥与执行（_fill_lock / is_filling / apply_fill / _rebuild_mapping）与字段目录查询。"""
+
 from __future__ import annotations
 
 import threading
@@ -307,9 +308,7 @@ def resolve_value_for(control: Control, field_name: str, data: dict[str, str]) -
     所以"面板上显示的值"和"填进去的值"不可能对不上。
     """
     base_field, explicit_index = split_repeated_key(field_name)
-    dynamic_field = field_key_for_block(
-        base_field, control.block_family, control.block_index
-    )
+    dynamic_field = field_key_for_block(base_field, control.block_family, control.block_index)
     lookup_key = field_name
     if explicit_index is None and dynamic_field in data:
         lookup_key = dynamic_field

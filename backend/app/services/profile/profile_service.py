@@ -51,16 +51,32 @@ _SECTION_MODELS = {
 _BLANK_ROWS_DROPPED = ("skills",)
 
 # ===== 旧协议字段 → 新模型 field_id 的映射（定义在 field_limits_catalog，唯一一份）=====
-_LEGACY_SECTIONS = ("educations", "experiences", "campus_experiences", "projects", "skills", "awards")
+_LEGACY_SECTIONS = (
+    "educations",
+    "experiences",
+    "campus_experiences",
+    "projects",
+    "skills",
+    "awards",
+)
 _LEGACY_ORDER_KEYS = tuple(profile_schemas.PROFILE_SECTION_KEYS)  # 旧 ProfileOut 的 8 个 key
 _RAW_SECTION_KEYS = ("basic_info", "summary", *_LEGACY_SECTIONS)
 
 # 新模型没有位置的旧标量：写日志告警后丢弃，不静默。phone_country_code 的默认 +86
 # 不算内容（旧界面本来就默认带它），只有用户真的改了才告警。
 _BASIC_UNSUPPORTED = (
-    "wechat", "id_type", "id_number", "country_region", "native_place",
-    "phone_country_code", "family_info", "expected_salary", "qq", "advisor",
-    "research_direction", "preferred_industry",
+    "wechat",
+    "id_type",
+    "id_number",
+    "country_region",
+    "native_place",
+    "phone_country_code",
+    "family_info",
+    "expected_salary",
+    "qq",
+    "advisor",
+    "research_direction",
+    "preferred_industry",
 )
 _UNSUPPORTED_DEFAULTS = {"phone_country_code": "+86"}
 
@@ -68,11 +84,13 @@ _FOUR_DIGIT_YEAR_RE = re.compile(r"^(\d{4})")
 
 # ===== 旧 ORM 读路径（尚未迁移的生成/网申/面试链路继续使用）=====
 
+
 def _writable_section_items(section: str, items: list[Any]) -> list[Any]:
     """写入前把"名字去空白后为空"的技能行剔除（旧协议与旧 PATCH 共同的边界）。"""
     if section not in _BLANK_ROWS_DROPPED:
         return list(items)
     return [item for item in items if str(getattr(item, "name", "")).strip()]
+
 
 def get_or_create_profile(db: Session) -> legacy_models.UserProfile:
     """单用户应用：保证主表始终有一条记录（旧读路径与照片/事实模块共用）。"""
@@ -82,6 +100,7 @@ def get_or_create_profile(db: Session) -> legacy_models.UserProfile:
         db.add(profile)
         db.flush()
     return profile
+
 
 def get_profile_detail(db: Session) -> legacy_models.UserProfile:
     """读取旧主表+全部子表（旧链路专用；新协议读见 project_legacy_profile）。
@@ -93,11 +112,14 @@ def get_profile_detail(db: Session) -> legacy_models.UserProfile:
     # identity map 里一定有这一行（刚 get_or_create），`or profile` 只是写给类型检查。
     return db.get(legacy_models.UserProfile, profile.id, options=options) or profile
 
+
 def to_profile_out(profile: legacy_models.UserProfile) -> profile_schemas.ProfileOut:
     """旧 ORM 行 → 旧 ProfileOut（旧读路径专用；新协议用纯投影，不经过 ORM）。"""
     return profile_schemas.ProfileOut.model_validate(profile)
 
+
 # ===== 新模型 → 旧 ProfileOut 的投影（不读旧六表）=====
+
 
 def _legacy_section_order(order: Sequence[Any]) -> list[str]:
     """全局顺序里只保留旧协议的 8 个 key；缺失项按旧界面规范顺序补齐。"""
@@ -112,6 +134,7 @@ def _legacy_section_order(order: Sequence[Any]) -> list[str]:
     result.extend(key for key in _LEGACY_ORDER_KEYS if key not in seen)
     return result
 
+
 def _project_basic(values: Mapping[str, Any]) -> dict[str, str]:
     """基础条目 values → 旧标量；新模型没有的旧字段保留旧协议默认值（形状等价）。"""
     data = {key: str(values.get(field_id, "") or "") for key, field_id in BASIC_FIELD_MAP.items()}
@@ -122,6 +145,7 @@ def _project_basic(values: Mapping[str, Any]) -> dict[str, str]:
     data.update(_UNSUPPORTED_DEFAULTS)
     return data
 
+
 def _project_item(section_key: str, values: Mapping[str, Any]) -> dict[str, str]:
     """一条条目的 values → 旧子项字段；新模型没有位置的旧字段留默认空串。"""
     return {
@@ -129,6 +153,7 @@ def _project_item(section_key: str, values: Mapping[str, Any]) -> dict[str, str]
         for key, field_id in SECTION_FIELD_MAP[section_key].items()
         if field_id is not None
     }
+
 
 def _build_profile_out(
     sections: Mapping[str, Sequence[Mapping[str, Any]]], order: Sequence[Any]
@@ -157,6 +182,7 @@ def _build_profile_out(
     # 新模型没有 user_profile 行；单用户应用沿用旧协议恒为 1 的主键，id 只作形状占位。
     return profile_schemas.ProfileOut(id=1, **kwargs)
 
+
 def _raw_sections(db: Session) -> dict[str, list[dict[str, str]]]:
     """直接读新模型条目（含 hidden 值）：旧协议是编辑视图，隐藏字段的值必须能回显，
     否则旧界面保存一次就会把隐藏值写成空串（R-67 要求"值保留"）。"""
@@ -179,6 +205,7 @@ def _raw_sections(db: Session) -> dict[str, list[dict[str, str]]]:
         )
     return grouped
 
+
 def _current_section_order(db: Session) -> list[str]:
     """全局顺序；库还没有 state 行时退回代码里的 13 条默认顺序（读路径不 bootstrap）。"""
     state = db.query(ProfileWorkspaceState).filter(ProfileWorkspaceState.id == 1).first()
@@ -187,9 +214,11 @@ def _current_section_order(db: Session) -> list[str]:
     order.extend(key for key in BUILTIN_SECTION_KEYS if key not in known)
     return order
 
+
 def project_legacy_profile(db: Session) -> profile_schemas.ProfileOut:
     """GET /api/profile：从新模型全量投影旧 ProfileOut，不读旧六表。"""
     return _build_profile_out(_raw_sections(db), _current_section_order(db))
+
 
 def project_legacy_profile_from_consumed(consumed: ConsumedProfile) -> profile_schemas.ProfileOut:
     """消费 DTO → 旧 ProfileOut（助手/岗位匹配的三链外适配用；hidden 已被剔除）。"""
@@ -202,11 +231,11 @@ def project_legacy_profile_from_consumed(consumed: ConsumedProfile) -> profile_s
         ]
     return _build_profile_out(sections, consumed.section_order)
 
+
 def legacy_profile_has_entries(db: Session) -> bool:
     """新模型有没有任何活动条目（旧助手上下文区分"尚未保存资料"用）。"""
-    return (
-        db.query(ProfileEntry.id).filter(ProfileEntry.deleted_at.is_(None)).first() is not None
-    )
+    return db.query(ProfileEntry.id).filter(ProfileEntry.deleted_at.is_(None)).first() is not None
+
 
 def legacy_profile_is_empty(profile: profile_schemas.ProfileOut) -> bool:
     """旧协议口径的"资料为空"：身份/总结/教育/经历/项目/技能全空（岗位匹配入口用）。"""
@@ -224,7 +253,9 @@ def legacy_profile_is_empty(profile: profile_schemas.ProfileOut) -> bool:
         ]
     )
 
+
 # ===== 旧协议写入：映射到新条目（upsert / 软删），不再重建旧子表 =====
+
 
 def _normalize_value(field_id: str, raw: Any) -> str:
     """按目录里的真实字段类型收口一个值；照片例外：旧协议的 data URL 无 2048 引用上限。"""
@@ -236,6 +267,7 @@ def _normalize_value(field_id: str, raw: Any) -> str:
         return validate_value(field_type, raw)
     except ValidationFailure as exc:
         raise StoreValidationError(exc.detail, code=exc.code) from exc
+
 
 def _collect_unsupported_basic(
     payload: profile_schemas.ProfileUpdate, fields_set: set[str] | None
@@ -249,6 +281,7 @@ def _collect_unsupported_basic(
         if value and value != _UNSUPPORTED_DEFAULTS.get(old_name):
             dropped.add(f"basic_info.{old_name}")
     return dropped
+
 
 def _basic_values(
     payload: profile_schemas.ProfileUpdate, fields_set: set[str] | None
@@ -264,6 +297,7 @@ def _basic_values(
         values["basic_info.birth_month"] = _normalize_value("basic_info.birth_month", month)
     return values
 
+
 def _map_item(section_key: str, item: Any, dropped: set[str]) -> dict[str, str]:
     """旧子项 → 新条目 values；不能映射的非空字段记入 dropped（日志告警）。"""
     values: dict[str, str] = {}
@@ -274,6 +308,7 @@ def _map_item(section_key: str, item: Any, dropped: set[str]) -> dict[str, str]:
             continue
         values[field_id] = _normalize_value(field_id, getattr(item, old_name, ""))
     return values
+
 
 def _section_payloads(
     payload: profile_schemas.ProfileUpdate, fields_set: set[str] | None
@@ -287,6 +322,7 @@ def _section_payloads(
             section_key, list(getattr(payload, section_key) or [])
         )
     return result
+
 
 def _merged_snapshot(
     section_key: str, previous: Any, mapped: Mapping[str, str]
@@ -308,6 +344,7 @@ def _merged_snapshot(
         known.add(field_id)
     return snapshot
 
+
 def _active_rows(db: Session, section_key: str) -> list[ProfileEntry]:
     return (
         db.query(ProfileEntry)
@@ -318,6 +355,7 @@ def _active_rows(db: Session, section_key: str) -> list[ProfileEntry]:
         .order_by(ProfileEntry.sort_order.asc(), ProfileEntry.id.asc())
         .all()
     )
+
 
 def _new_entry(
     db: Session, section_key: str, values: dict[str, str], sort_order: int
@@ -333,6 +371,7 @@ def _new_entry(
     db.add(row)
     return row
 
+
 def _touch_row(row: ProfileEntry, values: dict[str, str]) -> None:
     """合并写入一条：只覆盖映射到的字段，未映射字段（新模型独有/自定义字段）保留旧值。"""
     old_values = row.values if isinstance(row.values, dict) else {}
@@ -343,6 +382,7 @@ def _touch_row(row: ProfileEntry, values: dict[str, str]) -> None:
     row.field_snapshot = _merged_snapshot(row.section_key, row.field_snapshot, values)
     row.revision = int(row.revision or 1) + 1
     row.updated_at = legacy_models.utcnow()
+
 
 def _apply_singleton(db: Session, section_key: str, values: dict[str, str]) -> None:
     """单例分区（basic_info/summary）upsert：绝不建第二条（R-02）。"""
@@ -355,6 +395,7 @@ def _apply_singleton(db: Session, section_key: str, values: dict[str, str]) -> N
     else:
         _touch_row(row, values)
     db.flush()
+
 
 def _apply_multi(db: Session, section_key: str, mapped_items: list[dict[str, str]]) -> None:
     """多条分区整体替换：复用前 N 条（保留 entry_id）、软删多余、追加新增（稳定序）。"""
@@ -379,6 +420,7 @@ def _apply_multi(db: Session, section_key: str, mapped_items: list[dict[str, str
         _new_entry(db, section_key, mapped_items[index], index)
     db.flush()
 
+
 def _apply_section_order(db: Session, order: Sequence[Any]) -> None:
     """旧 payload 的 8 个 key 顺序写回全局顺序：只替换这 8 个槽位，其余分区位置不动。"""
     state = workspace_bootstrap.ensure_workspace(db)
@@ -394,6 +436,7 @@ def _apply_section_order(db: Session, order: Sequence[Any]) -> None:
     state.revision = int(state.revision or 1) + 1
     state.updated_at = legacy_models.utcnow()
     db.flush()
+
 
 def _write_legacy_profile(
     db: Session, payload: profile_schemas.ProfileUpdate, *, partial: bool
@@ -428,13 +471,20 @@ def _write_legacy_profile(
         logger.warning("旧协议写入丢弃了新模型不支持的内容字段=%s", sorted(dropped))
     return project_legacy_profile(db)
 
-def update_profile(db: Session, payload: profile_schemas.ProfileUpdate) -> profile_schemas.ProfileOut:
+
+def update_profile(
+    db: Session, payload: profile_schemas.ProfileUpdate
+) -> profile_schemas.ProfileOut:
     """PUT 语义：整体替换旧协议的 8 个大字段，未传字段落回默认值；写新条目。"""
     return _write_legacy_profile(db, payload, partial=False)
 
-def patch_profile(db: Session, payload: profile_schemas.ProfileUpdate) -> profile_schemas.ProfileOut:
+
+def patch_profile(
+    db: Session, payload: profile_schemas.ProfileUpdate
+) -> profile_schemas.ProfileOut:
     """PATCH 语义：只写 `model_fields_set` 里出现过的键（显式 [] = 清空该数组）。"""
     return _write_legacy_profile(db, payload, partial=True)
+
 
 __all__ = [
     "get_or_create_profile",

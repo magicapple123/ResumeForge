@@ -310,9 +310,7 @@ def hidden_field_ids(db: Session) -> frozenset[str]:
     判断或求并集，不需要顺序。
     """
     return frozenset(
-        field_id
-        for field_id, preference in load_preferences(db).items()
-        if preference.hidden
+        field_id for field_id, preference in load_preferences(db).items() if preference.hidden
     )
 
 

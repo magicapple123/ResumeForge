@@ -371,9 +371,7 @@ class MultiLiveSession:
         """替换范围写回回调（复用会话时接线，**不**改变当前范围）。"""
         self._scope_setter = setter
 
-    def adopt_scope(
-        self, scope: str, scope_setter: Callable[[str], None] | None = None
-    ) -> None:
+    def adopt_scope(self, scope: str, scope_setter: Callable[[str], None] | None = None) -> None:
         """复用已有会话时对齐范围持有者（子会话接着走同一次取数）。"""
         if scope_setter is not None:
             self._scope_setter = scope_setter

@@ -5,6 +5,7 @@
 每条记录会按所属经历的序号展开成 ``education_1_*``、``experience_2_*`` 这类
 网申填表字段，供匹配器区分同一页面上的多组控件。
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -189,7 +190,8 @@ REPEATED_PROFILE_GROUPS: tuple[RepeatedProfileGroup, ...] = (
 REPEATED_PROFILE_GROUPS = tuple(
     replace(
         group,
-        fields=group.fields + tuple(_from_spec(spec) for spec in GROUP_FIELD_ADDITIONS.get(group.key, ())),
+        fields=group.fields
+        + tuple(_from_spec(spec) for spec in GROUP_FIELD_ADDITIONS.get(group.key, ())),
     )
     for group in REPEATED_PROFILE_GROUPS
 ) + tuple(
@@ -206,9 +208,7 @@ REPEATED_PROFILE_FIELD_BY_KEY = {
 
 # 这些映射会在 fields.py 中并入统一匹配目录。它们单独放在这里，避免继续把已经很长的
 # 静态字段表和重复资料编辑结构混在同一个文件里。
-REPEATED_FIELD_LABELS = {
-    field.key: field.label for field in REPEATED_PROFILE_FIELD_BY_KEY.values()
-}
+REPEATED_FIELD_LABELS = {field.key: field.label for field in REPEATED_PROFILE_FIELD_BY_KEY.values()}
 
 REPEATED_FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
     "education_class_rank": ("班级排名", "班级名次"),
@@ -290,7 +290,9 @@ REPEATED_FIELD_BLOCK_HINTS.update(
 )
 
 REPEATED_FIELD_PREFERRED_TYPES = {
-    field.key: (field.kind,) for field in REPEATED_PROFILE_FIELD_BY_KEY.values() if field.kind != "text"
+    field.key: (field.kind,)
+    for field in REPEATED_PROFILE_FIELD_BY_KEY.values()
+    if field.kind != "text"
 }
 
 

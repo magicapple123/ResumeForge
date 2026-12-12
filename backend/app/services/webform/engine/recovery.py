@@ -13,6 +13,7 @@
 - **``no_control`` 不重试**：定位符找不到控件说明页面已经重渲染，重写只会再失败一次；
 - 上限 ``MAX_RETRIES`` 轮，失败如实上报，不做无限重试。
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """单槽 AI 工作线程（``_AiWorker``：新任务顶掉旧任务）。"""
+
 from __future__ import annotations
 
 import logging
@@ -60,4 +61,3 @@ class _AiWorker:
                 self._run(*item)
             except Exception as error:  # noqa: BLE001 - 工作线程里的异常没人接
                 logger.warning("网申填表的 AI 识别线程出错了：%s", error)
-

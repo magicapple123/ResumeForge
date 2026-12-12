@@ -32,22 +32,20 @@ GROUP_FIELD_ADDITIONS: dict[str, tuple[FieldSpec, ...]] = {
         ("campus_organization", "校园组织（仅网申独有时填写）", "text", False),
         ("campus_role", "担任职位（仅网申独有时填写）", "text", False),
     ),
-    "academic": (
-        ("academic_attachment_note", "论文附件说明（需手动上传）", "longtext", False),
-    ),
+    "academic": (("academic_attachment_note", "论文附件说明（需手动上传）", "longtext", False),),
     "award": (
         ("award_name", "奖项名称（仅网申独有时填写）", "text", False),
         ("award_date", "获奖时间（仅网申独有时填写）", "date", False),
     ),
-    "skill": (
-        ("skill_name", "技能名称", "text", False),
-    ),
+    "skill": (("skill_name", "技能名称", "text", False),),
 }
 
 # 一件作品或一个社交平台对应一条，可由用户按需要新增多条。
 ADDITIONAL_GROUPS: tuple[tuple[str, str, str, tuple[FieldSpec, ...]], ...] = (
     (
-        "portfolio", "作品和附件", "portfolio",
+        "portfolio",
+        "作品和附件",
+        "portfolio",
         (
             ("portfolio_name", "作品名称", "text", False),
             ("portfolio_link", "作品链接", "text", False),
@@ -57,7 +55,9 @@ ADDITIONAL_GROUPS: tuple[tuple[str, str, str, tuple[FieldSpec, ...]], ...] = (
         ),
     ),
     (
-        "social", "社交账号", "social",
+        "social",
+        "社交账号",
+        "social",
         (
             ("social_platform", "社交平台", "text", False),
             ("social_account", "社交账号", "text", False),

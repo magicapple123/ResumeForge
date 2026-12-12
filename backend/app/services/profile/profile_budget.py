@@ -120,9 +120,7 @@ def _drop_one_detail(data: dict[str, Any]) -> bool:
         if section in data
     ]
     detail_sections += [
-        section
-        for section in reversed(_list_sections(data))
-        if section not in detail_sections
+        section for section in reversed(_list_sections(data)) if section not in detail_sections
     ]
     for section in detail_sections:
         entries = data.get(section) or []
@@ -206,9 +204,7 @@ def serialize_profile_prompt_data(data: dict[str, Any], max_chars: int) -> str:
         # 先减少 v3 新增分区的条目（尾部优先），再动旧六分区：这样把无关分区从组里
         # 删掉不会降低共有分区的入选数量（N 的预算单调性）。
         pop_sections = [
-            section
-            for section in reversed(_list_sections(candidate))
-            if section not in old_order
+            section for section in reversed(_list_sections(candidate)) if section not in old_order
         ] + [section for section in old_order if section in candidate]
         for section in pop_sections:
             entries = candidate.get(section) or []

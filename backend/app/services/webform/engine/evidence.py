@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """证据强度计算（匹配共用核心）。"""
+
 from __future__ import annotations
 
 import unicodedata
@@ -77,9 +78,7 @@ def has_ambiguous_field_evidence(
         return False
     strongest_tier = max(tier for tier, _score, _field_name in candidates)
     strongest = [
-        (field_name, score)
-        for tier, score, field_name in candidates
-        if tier == strongest_tier
+        (field_name, score) for tier, score, field_name in candidates if tier == strongest_tier
     ]
     unscoped = [
         (field_name, score)
@@ -140,8 +139,17 @@ def block_hint_satisfied(
     choice_field = any("是否" in synonym for synonym in synonyms)
     return choice_field and control.type in ("select", "radio", "checkbox")
 
+
 _EXPLICIT_BLOCK_FAMILY_MARKERS: dict[str, tuple[str, ...]] = {
-    "experience": ("实习经历", "工作经历", "工作经验", "任职经历", "工作描述", "工作内容", "实习描述"),
+    "experience": (
+        "实习经历",
+        "工作经历",
+        "工作经验",
+        "任职经历",
+        "工作描述",
+        "工作内容",
+        "实习描述",
+    ),
     "project": ("项目经历", "项目名称", "项目描述", "项目角色"),
     "campus": ("校园经历", "社团经历", "社会实践", "校内经历", "校园职务"),
     "education": ("教育经历", "学习经历", "学历经历", "就读学校", "教育背景"),
@@ -157,17 +165,20 @@ def explicit_control_families(control: Control) -> frozenset[str]:
     """控件自述明确属于其它经历区块时拒绝候选字段；附近文字不参与此判断。"""
     if control.block_family:
         return frozenset()
-    own_text = unicodedata.normalize("NFKC", " ".join(
-        part
-        for part in (
-            control.label,
-            control.placeholder,
-            control.aria_label,
-            control.aria_labelledby,
-            control.title,
-        )
-        if part
-    )).casefold()
+    own_text = unicodedata.normalize(
+        "NFKC",
+        " ".join(
+            part
+            for part in (
+                control.label,
+                control.placeholder,
+                control.aria_label,
+                control.aria_labelledby,
+                control.title,
+            )
+            if part
+        ),
+    ).casefold()
     detected = {
         family
         for family, markers in _EXPLICIT_BLOCK_FAMILY_MARKERS.items()
@@ -210,7 +221,6 @@ def looks_like_label_list(nearby_text: str) -> bool:
             if matched >= LABEL_LIST_MIN_FIELD_LABELS:
                 return True
     return False
-
 
 
 @lru_cache(maxsize=8192)

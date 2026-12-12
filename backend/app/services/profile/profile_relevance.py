@@ -298,9 +298,7 @@ def build_targeted_consumed_profile_context(
     """当前组 + 岗位 → 岗位专属候选（F3 的唯一岗位入口）。"""
     full = build_consumed_data(consumed)
     skill_items = list(full.get("skills") or [])
-    focus = build_job_focus(
-        job, skill_names=[str(item.get("name", "")) for item in skill_items]
-    )
+    focus = build_job_focus(job, skill_names=[str(item.get("name", "")) for item in skill_items])
     participating = _consumed_list_sections(consumed)
     selected: dict[str, Any] = {
         key: value for key, value in full.items() if key not in SECTION_LIMITS

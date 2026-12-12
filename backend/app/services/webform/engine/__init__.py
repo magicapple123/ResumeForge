@@ -37,6 +37,7 @@
 再导出（SelectOption / SelectResolution / DateResolution 等）与私有符号保持原命名空间
 全集，外部导入路径零改动。
 """
+
 from __future__ import annotations
 
 import logging

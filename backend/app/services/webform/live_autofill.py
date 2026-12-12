@@ -99,9 +99,7 @@ def _fillable_items(
     return snapshot, [item for item in report.items if item.index in selected], skipped, section
 
 
-def _filtered_skips(
-    report: Any, filtered_fields: dict[str, str] | None
-) -> tuple[int, str]:
+def _filtered_skips(report: Any, filtered_fields: dict[str, str] | None) -> tuple[int, str]:
     """（因范围被跳过的字段数, 第一个被挡板块的显示名）。
 
     只数 ``missing_data``（认得出字段、资料里没值）里属于组外板块的那些：

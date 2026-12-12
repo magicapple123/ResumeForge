@@ -62,9 +62,7 @@ def normalize_grouped_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Normalize legacy fixed group labels at an API response boundary."""
     normalized = dict(payload)
     if isinstance(normalized.get("groups"), list):
-        normalized["groups"] = [
-            normalize_group_id(str(group)) for group in normalized["groups"]
-        ]
+        normalized["groups"] = [normalize_group_id(str(group)) for group in normalized["groups"]]
     if isinstance(normalized.get("fields"), list):
         normalized["fields"] = [
             {**field, "group": normalize_group_id(str(field.get("group") or ""))}

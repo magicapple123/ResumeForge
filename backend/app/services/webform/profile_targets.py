@@ -23,6 +23,7 @@
 
 两个都落在 ``web_form_profile_entry`` 这一张表上。
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable

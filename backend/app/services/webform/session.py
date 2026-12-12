@@ -15,6 +15,7 @@
 
 所以放内存：进程重启就失效，这正是"重来一次"该有的语义。
 """
+
 from __future__ import annotations
 
 import threading
@@ -42,7 +43,9 @@ class Snapshot:
     created_at: float = field(default_factory=time.monotonic)
 
     def is_expired(self, *, now: float | None = None) -> bool:
-        return (now if now is not None else time.monotonic()) - self.created_at > SNAPSHOT_TTL_SECONDS
+        return (
+            now if now is not None else time.monotonic()
+        ) - self.created_at > SNAPSHOT_TTL_SECONDS
 
 
 class SnapshotStore:

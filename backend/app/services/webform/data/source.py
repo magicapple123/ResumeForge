@@ -16,6 +16,7 @@ data/catalog/custom_labels 不再读它；新模型字段（含自建字段）�
 
 **读路径不写库**：只有 scope 解析的幂等 bootstrap 可能写（F2 负责），本模块只读。
 """
+
 from __future__ import annotations
 
 import logging
@@ -228,9 +229,7 @@ def _custom_label_values_for_batch(db: Session, data: dict[str, str]) -> dict[st
     return _apply_custom_label_aliases(db, data, extra_source_only=False)
 
 
-def _with_unique_custom_label_values(
-    db: Session, data: dict[str, str]
-) -> dict[str, str]:
+def _with_unique_custom_label_values(db: Session, data: dict[str, str]) -> dict[str, str]:
     """实时逐框建议：只看 source=extra 的网申资料字段（旧行为保持不变）。"""
     return _apply_custom_label_aliases(db, data, extra_source_only=True)
 
