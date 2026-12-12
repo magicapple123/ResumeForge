@@ -32,8 +32,8 @@ from ..schemas.interview import (
 from ..services.interview import interview_questions as interview_questions_service
 from ..services.interview.question_bank_prepare import (
     MAX_JOB_CONTEXT_FOR_INTERVIEW,  # noqa: F401  (re-export：其它模块从这里取同一口径)
+    prepare_question_bank,
 )
-from ..services.interview.question_bank_prepare import prepare_question_bank
 from ..services.llm.base import LLMError
 from ..services.profile.profile_relevance import build_job_prompt_text
 from ..services.resume import document_io
