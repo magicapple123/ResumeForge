@@ -1,29 +1,46 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 多链接导入的 React 接线层（#17A/B）：把 `UrlImportRunner` 的时序接到组件状态上。
+ * 多链接导入的 React 接线层（#17A/B + Q-10 #14）：把 `job_url_import` 服务端任务接到组件状态上。
  *
- * 这里只做三件事：把成功项的行"搬进"预览列表、给行分配稳定 key、把编辑/删除/勾选
- * 暴露给弹窗。并发与取消都在 `importUrlQueue.ts` 里，别在这里再写一套。
+ * **为什么抓取不在前端跑了**：改成任务之前，队列活在模块级状态里，切页能存活，但
+ * 「停止抓取」只是客户端行为——已经发出的请求照旧跑完，服务端也没有任何状态可查。
+ * 现在整批就是一条 ``ai_task``：界面只负责"发起 → 显示逐链接状态 → 把结果搬进预览表"，
+ * 停止 = 任务取消（服务端逐条之间查取消信号，见 ``ai_task_handlers_url_import``）。
  *
- * 每一行从建立那一刻起就带着**批次 + 来源项 + 稳定行号**（#8）。三者的用途不同：
- * - `batchId`：换批后旧批次的晚到结果按 key 根本找不到行，不会写进新列表；
- * - `sourceItemId`：视觉重抓与补详情都要知道"这一行来自哪条输入"（见 `importRowSource.ts`）；
- * - `key`：用户编辑、勾选、待审阅结果都挂在它上面，行挪位置也不会串。
+ * 抓取顺序、同域限速与失败分类全在服务端（与 ``/from-url/preview`` 同一套）；这里只管时序：
+ * 起任务 / 取消 / 订阅结果 / 把结果塞进状态。纯计算（行键、视觉合并、结果 → 状态）
+ * 在 `urlImportMerge.ts`，本文件因此只剩"什么时候做什么"。
  */
+import { App } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { previewFromUrl } from "./importFromUrlApi";
-import type { FromUrlRow } from "./importFromUrlApi";
+import { t } from "../../i18n";
+import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
+import type { FetchEngine } from "./importFromUrlApi";
+import {
+  JOB_URL_IMPORT_TASK_KIND,
+  clearJobUrlImportActive,
+  clearJobUrlImportResult,
+  getJobUrlImportActive,
+  getJobUrlImportResult,
+  getJobUrlImportSettle,
+  setJobUrlImportActive,
+  setJobUrlImportSettle,
+  subscribeJobUrlImport,
+  type JobUrlImportActive,
+  type JobUrlImportTaskResult,
+} from "./jobUrlImportStore";
 import {
   buildImportPlan,
-  previewRowsOf,
-  UrlImportRunner,
-  type ImportRunOptions,
+  classifyImportError,
   type ImportPlan,
   type ParsedUrlLine,
   type RunnerItem,
 } from "./importUrlQueue";
 import type { EditableRow } from "./ImportFromUrlPreviewTable";
-import type { VisualReview } from "./useVisualRecapture";
+import { applyImportResult, isActive, itemsOf } from "./urlImportMerge";
+
+// 既有测试与调用方从本模块取这三个纯函数（拆分后仍在同一入口导出）。
+export { mergeVisualReview, rowKeyOf, visualFieldsOf } from "./urlImportMerge";
 
 export interface BatchStartResult {
   /** false = 一条能跑的都没有（全空 / 全非法 / 超上限），调用方要就地提示。 */
@@ -34,16 +51,25 @@ export interface BatchStartResult {
   count: number;
 }
 
+/** 一次批量抓取要带的参数（与后端 ``/from-url/preview`` 的请求体同口径）。 */
+export interface UrlImportRunOptions {
+  engine: FetchEngine;
+  limit: number;
+  pages: number;
+  intent: "auto" | "job_detail";
+}
+
 export interface UrlImportBatch {
   items: RunnerItem[];
   rows: EditableRow[];
   selectedKeys: number[];
   setSelectedKeys: (keys: number[]) => void;
-  /** 有链接在等待或在飞。 */
+  /** 服务端任务还在跑（等待 / 抓取中）。 */
   running: boolean;
   /** 已跑完（成功+失败+已取消+重复）的条数。 */
   doneCount: number;
-  start: (text: string, options: ImportRunOptions) => BatchStartResult;
+  start: (text: string, options: UrlImportRunOptions) => BatchStartResult;
+  /** 停止抓取：调**任务取消**（服务端不再发后续请求），返回被停下的条数。 */
   cancel: () => number;
   retryFailed: () => number;
   retryItem: (id: number) => number;
@@ -56,179 +82,192 @@ export interface UrlImportBatch {
   reset: () => void;
 }
 
-/**
- * 每行本地 key：`批次 * 1e6 + 输入项 * 1000 + 行序号`。
- *
- * 为什么要把批次算进去（#8 的"旧批次不得更新新行"）：早先的 key 只有 `item * 1000 + 序号`，
- * 而每批的 item 都从 1 开始编号，于是"上一批第 1 行"与"这一批第 1 行"是同一个 key，
- * 晚到的旧结果正好能写进新批次的行。现在跨批互不相交，旧 key 只会 miss。
- */
-export function rowKeyOf(batchId: number, itemId: number, index: number): number {
-  return batchId * 1_000_000 + itemId * 1000 + index;
-}
-
-/**
- * 能落进草稿的字段（= `FromUrlRow["data"]` 的键）。
- *
- * 为什么要白名单：`/visual` 的响应是**整行**（`{row, method, image, model, warnings}`），
- * 里面的 `row` 又带 `data` / `field_states` / `evidence` / `detail_url` 这些**同辈**键。
- * 只要有一次把整份 `row` 当成 `data` 传下来，白名单就是最后一道闸——否则 `field_states`
- * 会被当成字段名写进 `data`，那一格既不是识别值也不像"页面未提供"。
- *
- * `source_url` 不在列：来源跟着"这一行属于哪条输入"走，识别结果无权改写它（#8-4 保留来源）。
- */
-const MERGEABLE_FIELDS = new Set<string>([
-  "title",
-  "company",
-  "location",
-  "salary",
-  "job_type",
-  "status",
-  "posted_at",
-  "description",
-  "requirements",
-  "additional_info",
-]);
-
-/** 看起来像一整行（有嵌套的 `data` 对象）而不是"字段 → 值"的平铺字典。 */
-function isRowShaped(value: unknown): value is { data: Record<string, unknown> } {
-  if (typeof value !== "object" || value === null) return false;
-  const data = (value as { data?: unknown }).data;
-  return typeof data === "object" && data !== null && !Array.isArray(data);
-}
-
-/**
- * 把入参归一化成「字段 → 值」，只留有值且合法的那些。
- *
- * 三条边界都是踩过的：
- * - 整份 `row` 也能用（取 `row.data`），不会把 `field_states` 当成字段；
- * - 非字符串一律丢（数字/布尔/嵌套对象都不是这行的草稿值）；
- * - **空串与纯空白一律丢**：视觉没识别到 `posted_at` 时，响应里就是没有这个键或空串，
- *   而"把已有值写成空"正是"应用后行反而被清空"那种吓人现象的来源。
- */
-export function visualFieldsOf(payload: unknown): Record<string, string> {
-  const source = isRowShaped(payload) ? payload.data : payload;
-  if (typeof source !== "object" || source === null) return {};
-  const fields: Record<string, string> = {};
-  for (const [field, raw] of Object.entries(source as Record<string, unknown>)) {
-    if (!MERGEABLE_FIELDS.has(field) || typeof raw !== "string") continue;
-    const value = raw.trim();
-    if (!value) continue;
-    fields[field] = value;
-  }
-  return fields;
-}
-
-export interface VisualMergeResult {
-  row: EditableRow;
-  /** 真正写进草稿的字段。 */
-  applied: string[];
-  /** 请求发出后被人工改过、因此**没有**覆盖的字段。 */
-  kept: string[];
-}
-
-function sameText(left: string | undefined, right: string | undefined): boolean {
-  return (left ?? "").trim() === (right ?? "").trim();
-}
-
-/**
- * 把一条待审阅的视觉结果合并进它的行（#8-4）。
- *
- * 两条规则：
- * 1. 视觉识别到的字段，只要**请求发出后用户没改过**，就用识别值覆盖；
- * 2. 请求发出后被改过的字段保留用户的值，并在结果里标成"未覆盖"——用户刚敲进去的字
- *    不该被一张截图悄悄盖掉。判断基准是请求时的快照 `review.current`，不是"值是否为空"。
- */
-export function mergeVisualReview(row: EditableRow, review: VisualReview): VisualMergeResult {
-  const fields = visualFieldsOf(review.result.row.data);
-  const data: Record<string, string> = { ...(row.data ?? {}) };
-  const states: Record<string, FromUrlRow["field_states"][string]> = {
-    ...(row.field_states ?? {}),
-  };
-  const marks = new Set(row.visual_fields ?? []);
-  const applied: string[] = [];
-  const kept: string[] = [];
-  for (const [field, value] of Object.entries(fields)) {
-    if (!sameText(data[field], review.current[field])) {
-      kept.push(field);
-      continue;
-    }
-    data[field] = value;
-    states[field] = "filled";
-    marks.add(field);
-    applied.push(field);
-  }
-  return {
-    row: {
-      ...row,
-      data,
-      field_states: states as FromUrlRow["field_states"],
-      visual_fields: [...marks],
-    },
-    applied,
-    kept,
-  };
-}
-
 function touchRow(rows: EditableRow[], key: number, patch: (row: EditableRow) => EditableRow) {
   return rows.map((row) => (row.key === key ? patch(row) : row));
 }
 
 export function useUrlImportBatch(): UrlImportBatch {
-  const [items, setItems] = useState<RunnerItem[]>([]);
+  // 两个提示出口：换批前要"先确认再替换"（`modal`），启动失败要说明原因（`message`）。
+  const { message, modal } = App.useApp();
+  const restored = getJobUrlImportActive();
+  const [items, setItems] = useState<RunnerItem[]>(() => itemsOf(restored?.plan ?? []));
   const [rows, setRows] = useState<EditableRow[]>([]);
   const [selectedKeys, setSelectedKeys] = useState<number[]>([]);
-  const runnerRef = useRef<UrlImportRunner | null>(null);
-  /** 当前批次号：每次 start 自增，行建出来时记下它。 */
-  const batchIdRef = useRef(0);
-  /** 已经把行搬进列表的 item id：重复 emit 不会把同一批行插两遍。 */
-  const importedRef = useRef<Set<number>>(new Set());
+  const [taskKey, setTaskKey] = useState<string | null>(restored?.key || null);
+  /** 当前批次号：每次开跑自增，行建出来时记下它。 */
+  const batchIdRef = useRef(restored?.batchId ?? 0);
+  const taskIdRef = useRef<number | null>(restored?.taskId || null);
+  /** 重试只补新行，不推翻上一批已经抓到的结果。 */
+  const appendModeRef = useRef(false);
+  /**
+   * "建任务那一步还没回来，用户已经点了停止"。
+   *
+   * 竞态窗口很短但真实存在：`POST /ai-tasks` 在飞时界面上已经有「停止抓取」。那时还没有
+   * 任务键可取消，只能记下这个意图，等任务建好**立刻**取消——否则用户看到"已停止"，
+   * 服务端却还在抓完全部链接。
+   */
+  const cancelRequestedRef = useRef(false);
+  /** 最近一批的抓取参数：重试沿用它（重试时已经不在 `start` 的作用域里）。 */
+  const optionsRef = useRef<UrlImportRunOptions>({
+    engine: "auto",
+    limit: 0,
+    pages: 1,
+    intent: "auto",
+  });
+  /** 最新状态的手抄本：订阅回调与取消读它，避免闭包里的旧值。 */
+  const itemsRef = useRef<RunnerItem[]>(items);
+  const rowsRef = useRef<EditableRow[]>(rows);
+  const selectedRef = useRef<number[]>(selectedKeys);
+  // ref 与 state 的镜像写在 effect 里（渲染期写 ref 会被 `react-hooks/refs` 判错）。
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+  useEffect(() => {
+    selectedRef.current = selectedKeys;
+  }, [selectedKeys]);
 
-  const handleChange = useCallback((next: RunnerItem[]) => {
-    setItems(next);
-    const batchId = batchIdRef.current;
-    const additions: EditableRow[] = [];
-    for (const item of next) {
-      if (item.status !== "success" || importedRef.current.has(item.id)) continue;
-      importedRef.current.add(item.id);
-      previewRowsOf(item).forEach((row, index) => {
-        additions.push({
-          ...row,
-          key: rowKeyOf(batchId, item.id, index),
-          batchId,
-          // #8 的根因就在这一行：不写来源项，下游只能拿"输入框整段文本"当来源。
-          sourceItemId: item.id,
-        });
-      });
-    }
-    if (additions.length === 0) return;
-    // 按 key 排序 = 按"输入顺序 + 行序号"：先完成先落列表，但最终行序与粘贴顺序一致。
-    setRows((previous) => [...previous, ...additions].sort((left, right) => left.key - right.key));
-    // 新抓到的行默认勾选（与单链接时代的"全选"一致）；用户取消勾选过的行不受影响。
-    setSelectedKeys((previous) => [...previous, ...additions.map((row) => row.key)]);
+  /** 把服务端结果落到界面（逐链接状态 + 预览行 + 勾选）。 */
+  const applyResult = useCallback((result: JobUrlImportTaskResult) => {
+    const applied = applyImportResult({
+      result,
+      items: itemsRef.current,
+      rows: rowsRef.current,
+      selectedKeys: selectedRef.current,
+      batchId: batchIdRef.current,
+      append: appendModeRef.current,
+      classify: classifyImportError,
+    });
+    setItems(applied.items);
+    setRows(applied.rows);
+    setSelectedKeys(applied.selectedKeys);
+    appendModeRef.current = false;
+    taskIdRef.current = null;
+    setTaskKey(null);
+    clearJobUrlImportResult(result.taskId);
+    clearJobUrlImportActive(result.taskId);
+    setJobUrlImportSettle(null);
   }, []);
 
-  const getRunner = useCallback((): UrlImportRunner => {
-    if (!runnerRef.current) {
-      runnerRef.current = new UrlImportRunner({
-        fetchPreview: previewFromUrl,
-        onChange: handleChange,
+  /**
+   * 结果回填入口：**已有预览结果时先问再替换**。
+   *
+   * 用户可能正在核对上一批、甚至改过几格；后台结果直接把列表换掉等于悄悄丢掉他的工作。
+   * 与 `ClaimDraftModal` 同一条处置（先 `modal.confirm`，确认后才动行）。
+   */
+  const consumeResult = useCallback(
+    (result: JobUrlImportTaskResult) => {
+      if (rowsRef.current.length === 0) {
+        applyResult(result);
+        return;
+      }
+      modal.confirm({
+        title: t("jobsImport.replace.title"),
+        content: t("jobsImport.replace.body", { count: result.total }),
+        okText: t("jobsImport.replace.confirm"),
+        cancelText: t("common.action.cancel"),
+        onOk: () => applyResult(result),
       });
-    }
-    return runnerRef.current;
-  }, [handleChange]);
+    },
+    [applyResult, modal],
+  );
 
-  // 卸载时停掉在飞请求：离开页面不该继续吃浏览器/模型额度。
-  useEffect(
-    () => () => {
-      runnerRef.current?.dispose();
-      runnerRef.current = null;
+  /** 任务失败 / 被取消：没有结果要交回，把等在界面上的条目如实收尾。 */
+  const settle = useCallback(
+    (taskId: number | null, status: "failed" | "canceled", reason: string) => {
+      setItems((previous) =>
+        previous.map((item) =>
+          isActive(item)
+            ? {
+                ...item,
+                // 队列里的状态词是 `cancelled`（双 l），任务终态是 `canceled`（单 l）。
+                status: status === "canceled" ? ("cancelled" as const) : ("failed" as const),
+                errorDetail: status === "failed" ? reason : "",
+                errorKind: status === "failed" ? classifyImportError(reason) : null,
+              }
+            : item,
+        ),
+      );
+      taskIdRef.current = null;
+      setTaskKey(null);
+      setJobUrlImportActive(null);
+      setJobUrlImportSettle(taskId ? { taskId, status, message: reason } : null);
     },
     [],
   );
 
+  // 挂载时接上"任务在页面外就跑完了"的那一次；之后靠订阅。
+  // 这是"与模块级任务状态同步"，不是从 props/state 派生的值——只在挂载时补一次。
+  /* eslint-disable react-hooks/set-state-in-effect -- 与模块级任务状态同步（挂载时补一次） */
+  useEffect(() => {
+    const pending = getJobUrlImportResult();
+    if (pending) consumeResult(pending);
+    const settled = getJobUrlImportSettle();
+    if (settled) {
+      settle(settled.taskId, settled.status, settled.message);
+      setJobUrlImportSettle(null);
+    }
+    return subscribeJobUrlImport(() => {
+      const next = getJobUrlImportResult();
+      if (next) consumeResult(next);
+    });
+  }, [consumeResult, settle]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // 任务在跑时声明"界面正开着"：完成提醒不再弹居中弹窗（结果已经画在眼前）。
+  useEffect(() => {
+    if (!taskKey) return undefined;
+    return attachAiTaskUi(taskKey);
+  }, [taskKey]);
+
+  /** 起一个服务端任务；失败时把等在界面上的条目标成失败（不静默）。 */
+  const launch = useCallback(
+    async (urls: string[], options: UrlImportRunOptions, active: JobUrlImportActive) => {
+      try {
+        const started = await startAiTask({
+          kind: JOB_URL_IMPORT_TASK_KIND,
+          payload: {
+            urls,
+            engine: options.engine,
+            limit: options.limit,
+            // 单条详情只抓 1 页（分页对详情页没有意义），与同步接口同一口径。
+            pages: options.intent === "job_detail" ? 1 : options.pages,
+            intent: options.intent,
+          },
+          label: t("jobsImport.task.label", { count: urls.length }),
+          // 成功不必在这里处理：结果由 `jobUrlImportStore` 交回（含刷新/切页恢复）。
+          onFinished: (task) => {
+            if (task.status === "completed") return;
+            settle(
+              task.id,
+              task.status === "cancelled" ? "canceled" : "failed",
+              task.error || t("jobsImport.task.failed"),
+            );
+          },
+        });
+        taskIdRef.current = started.id;
+        if (cancelRequestedRef.current) {
+          // 建任务期间用户已经点了停止：不留这个任务（服务端逐条之间会立刻看到取消信号）。
+          void cancelAiTaskEntry(started.key).catch(() => {
+            /* 建成就已结束：幂等 */
+          });
+          return;
+        }
+        setTaskKey(started.key);
+        setJobUrlImportActive({ ...active, taskId: started.id, key: started.key });
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : t("jobsImport.task.failed");
+        settle(null, "failed", reason);
+        message.error(reason);
+      }
+    },
+    [message, settle],
+  );
+
   const start = useCallback(
-    (text: string, options: ImportRunOptions): BatchStartResult => {
+    (text: string, options: UrlImportRunOptions): BatchStartResult => {
       const plan: ImportPlan = buildImportPlan(text);
       if (plan.overflow || plan.items.length === 0) {
         return {
@@ -238,26 +277,91 @@ export function useUrlImportBatch(): UrlImportBatch {
           count: plan.items.length,
         };
       }
+      optionsRef.current = options;
+      cancelRequestedRef.current = false;
       // 新批次 = 新的一套行：旧行连同勾选一起作废，避免"看起来跑了新批、导的却是旧行"。
       batchIdRef.current += 1;
-      importedRef.current = new Set<number>();
+      taskIdRef.current = null;
+      appendModeRef.current = false;
+      setItems(itemsOf(plan.items));
       setRows([]);
       setSelectedKeys([]);
-      getRunner().start(plan, options);
+      setTaskKey(null);
+      // 同批重复行只跑一次：服务端收的是去重后的链接，顺序与输入一致。
+      const urls = plan.items.filter((item) => item.duplicateOf === null).map((item) => item.url);
+      const active: JobUrlImportActive = {
+        taskId: 0,
+        key: "",
+        batchId: batchIdRef.current,
+        plan: plan.items,
+      };
+      setJobUrlImportActive(active);
+      setJobUrlImportSettle(null);
+      void launch(urls, options, active);
       return { ok: true, invalid: plan.invalid, overflow: false, count: plan.items.length };
     },
-    [getRunner],
+    [launch],
   );
 
-  const cancel = useCallback(() => runnerRef.current?.cancel() ?? 0, []);
+  const cancel = useCallback((): number => {
+    cancelRequestedRef.current = true;
+    const stopped = itemsRef.current.filter(isActive).length;
+    // 停止 = 服务端任务取消：条与条之间查取消信号，后续链接一条请求都不发。
+    if (taskKey) {
+      void cancelAiTaskEntry(taskKey).catch(() => {
+        /* 任务刚好跑完：取消是幂等的，不该弹错 */
+      });
+    }
+    settle(taskIdRef.current, "canceled", "");
+    return stopped;
+  }, [settle, taskKey]);
 
-  const retryItem = useCallback((id: number) => runnerRef.current?.retry([id]) ?? 0, []);
+  /** 重试：把选中的失败链接单独再起一次任务（只补新行，不动已抓到的结果）。 */
+  const retry = useCallback(
+    (ids: number[]): number => {
+      const wanted = new Set(ids);
+      const targets = itemsRef.current.filter(
+        (item) => wanted.has(item.id) && item.status === "failed",
+      );
+      if (targets.length === 0) return 0;
+      const targetIds = new Set(targets.map((item) => item.id));
+      appendModeRef.current = true;
+      cancelRequestedRef.current = false;
+      setItems((previous) =>
+        previous.map((item) =>
+          targetIds.has(item.id)
+            ? { ...item, status: "waiting" as const, errorDetail: "", errorKind: null }
+            : item,
+        ),
+      );
+      const active: JobUrlImportActive = {
+        taskId: 0,
+        key: "",
+        batchId: batchIdRef.current,
+        plan: itemsRef.current
+          .filter((item) => targetIds.has(item.id))
+          .map((item) => ({
+            id: item.id,
+            lineNo: item.lineNo,
+            url: item.url,
+            host: item.host,
+            duplicateOf: item.duplicateOf,
+          })),
+      };
+      setJobUrlImportActive(active);
+      setJobUrlImportSettle(null);
+      void launch(targets.map((item) => item.url), optionsRef.current, active);
+      return targets.length;
+    },
+    [launch],
+  );
 
-  const retryFailed = useCallback(() => {
-    const runner = runnerRef.current;
-    if (!runner) return 0;
-    return runner.retry(runner.current.filter((item) => item.status === "failed").map((i) => i.id));
-  }, []);
+  const retryItem = useCallback((id: number) => retry([id]), [retry]);
+
+  const retryFailed = useCallback(
+    () => retry(itemsRef.current.filter((item) => item.status === "failed").map((item) => item.id)),
+    [retry],
+  );
 
   const editRow = useCallback((key: number, field: string, value: string) => {
     setRows((previous) =>
@@ -287,29 +391,26 @@ export function useUrlImportBatch(): UrlImportBatch {
   }, []);
 
   const reset = useCallback(() => {
-    runnerRef.current?.cancel();
+    cancelRequestedRef.current = true;
+    if (taskKey) {
+      void cancelAiTaskEntry(taskKey).catch(() => {
+        /* 已结束：幂等 */
+      });
+    }
     batchIdRef.current += 1;
-    importedRef.current = new Set<number>();
+    taskIdRef.current = null;
+    appendModeRef.current = false;
     setItems([]);
     setRows([]);
     setSelectedKeys([]);
-  }, []);
+    setTaskKey(null);
+    setJobUrlImportActive(null);
+    setJobUrlImportSettle(null);
+    clearJobUrlImportResult();
+  }, [taskKey]);
 
-  const running = useMemo(
-    () => items.some((item) => item.status === "waiting" || item.status === "fetching"),
-    [items],
-  );
-  const doneCount = useMemo(
-    () =>
-      items.filter(
-        (item) =>
-          item.status === "success" ||
-          item.status === "failed" ||
-          item.status === "cancelled" ||
-          item.status === "duplicate",
-      ).length,
-    [items],
-  );
+  const running = useMemo(() => items.some(isActive), [items]);
+  const doneCount = useMemo(() => items.filter((item) => !isActive(item)).length, [items]);
 
   return {
     items,

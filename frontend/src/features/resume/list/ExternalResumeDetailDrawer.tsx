@@ -422,7 +422,8 @@ export function ExternalResumeDetailDrawer({
                 // 建议只在有正文、且不在看历史版本时有意义；空态由后端 422 / 空数组兜底，
                 // 这里仍按需挂载，切到这一页才付模型调用成本。
                 children: (
-                  <div style={{ padding: "12px 16px" }}>
+                  // flex 列把高度链传给建议页签，内部空态容器才能铺满剩余高度竖直居中。
+                  <div className="rf-ext-suggestions-tab-wrap">
                     <ExternalResumeSuggestionsTab
                       record={record}
                       onLocate={gotoEditWithFragment}

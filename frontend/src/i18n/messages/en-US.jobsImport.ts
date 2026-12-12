@@ -110,6 +110,12 @@ const jobsImport = {
   "jobsImport.batch.retryItem": "Retry this link",
   "jobsImport.batch.retryFailed": "Retry failed ({count})",
   "jobsImport.batch.cancel": "Stop fetching",
+  "jobsImport.task.label": "Fetching {count} job links",
+  "jobsImport.task.failed": "Link fetching failed, please try again",
+  "jobsImport.replace.title": "Replace the current preview",
+  "jobsImport.replace.body":
+    "This run found {count} jobs. Replacing will overwrite the preview rows you are reviewing.",
+  "jobsImport.replace.confirm": "Replace",
   "jobsImport.batch.status.waiting": "Waiting",
   "jobsImport.batch.status.fetching": "Fetching",
   "jobsImport.batch.status.success": "Done",

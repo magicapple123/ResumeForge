@@ -29,6 +29,8 @@ interface Props {
   onRemoveFile: (id: number) => void;
   onPaste: (event: ClipboardEvent<HTMLElement>) => void;
   onParse: () => void;
+  /** 「停止」：让服务端协作式停下识别任务（不只是改界面状态）。 */
+  onStop: () => void;
 }
 
 /** 等待期读数：识别一次要 10–30 秒，没有秒数时按钮"像卡住了"（I-35）。 */
@@ -63,6 +65,7 @@ export default function RecognitionSourceSection({
   onRemoveFile,
   onPaste,
   onParse,
+  onStop,
 }: Props) {
   useLocale();
   return (
@@ -99,6 +102,12 @@ export default function RecognitionSourceSection({
         }}
       >
         {parsing && <ParseElapsed />}
+        {/* 识别现在是**服务端任务**：等待期必须给一个真的能停的入口，不然用户只能关弹窗。 */}
+        {parsing && (
+          <Button danger onClick={onStop}>
+            {t("common.action.stop")}
+          </Button>
+        )}
         <Button type="primary" icon={<FileSearchOutlined />} loading={parsing} onClick={onParse}>
           {t("jobsForm.recognition.submit")}
         </Button>

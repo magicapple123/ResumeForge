@@ -13,6 +13,7 @@ const companyResearch = {
   "companyResearch.field.jdOptional": "Job description (optional)",
   "companyResearch.field.jdPlaceholder": "Paste the JD so the brief can read the role",
   "companyResearch.action.submit": "Start research",
+  "companyResearch.task.label": "Research {company}",
   "companyResearch.action.rerun": "Run again",
   "companyResearch.error.companyRequired": "Enter a company name first",
   "companyResearch.error.request": "This research run did not finish",

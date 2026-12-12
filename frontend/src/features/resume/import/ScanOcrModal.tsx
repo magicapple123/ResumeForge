@@ -14,6 +14,7 @@ import { isCancellation } from "../../../api/client";
 import { createOcrTask, getOcrTask, type OcrTaskStatus } from "../../../api/ocr";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import { copyText } from "../../../utils/clipboard";
 
 const POLL_INTERVAL_MS = 900;
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -223,8 +224,12 @@ export default function ScanOcrModal({ open, onClose }: Props) {
                 <Button
                   size="small"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(task.text);
-                    message.success(t("ocrScan.copied"));
+                    const ok = await copyText(task.text);
+                    if (ok) {
+                      message.success(t("ocrScan.copied"));
+                    } else {
+                      message.warning(t("ocrScan.copyFailed"));
+                    }
                   }}
                 >
                   {t("ocrScan.copy")}

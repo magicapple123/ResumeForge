@@ -299,6 +299,15 @@ const externalEdit = {
   "externalEdit.suggestions.scanning.hint": "可以关闭此窗口，生成会继续",
   "externalEdit.suggestions.action.cancel": "取消生成",
   "externalEdit.suggestions.action.regenerate": "重新生成建议",
+  // Q-29：建议可整段复制给其他 agent 参考；单条与「复制全部」共用同一份格式化函数。
+  "externalEdit.suggestions.copy.headerCompany": "【简历优化建议】{title}　目标：{company} · {job}",
+  "externalEdit.suggestions.copy.headerJob": "【简历优化建议】{title}　目标：{job}",
+  "externalEdit.suggestions.copy.suggestionLabel": "建议：",
+  "externalEdit.suggestions.copy.evidenceLabel": "依据：",
+  "externalEdit.suggestions.copy.single": "复制这条建议",
+  "externalEdit.suggestions.copy.all": "复制全部",
+  "externalEdit.suggestions.copy.success": "已复制",
+  "externalEdit.suggestions.copy.failed": "复制失败，请手动选择文本",
 
   // ── 质量检测（Q3：文本检查 / 风险扫描 / ATS 三合一）───────────
   "externalEdit.quality.tabText": "文本检查",
@@ -317,6 +326,9 @@ const externalEdit = {
   "externalEdit.recognize.settings": "前往设置",
   "externalEdit.recognize.done": "已识别 {chars} 字，新版本已保存，请对照原件核对。",
   "externalEdit.recognize.failed": "识别文字失败",
+  "externalEdit.recognize.taskLabel": "识别外部简历文字",
+  "externalEdit.recognize.stopNote":
+    "停止只保证不再进入模型识别段：OCR 那一段跑在第三方引擎里，无法中途掐断，已读出的结果不会保存。",
   "externalEdit.recognize.caution":
     "机器识别，需核对：文字由 OCR 或视觉模型提取，可能有误漏，请对照原件核对。",
 };

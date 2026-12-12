@@ -50,6 +50,15 @@ vi.mock("../../../utils/aiTaskEntry", async () => {
   });
 });
 
+/** Q-29：剪贴板走公共工具，测试里换成可断言的替身（成功 / 失败两路都能控制）。 */
+const clipboardMock = vi.hoisted(() => ({
+  copyText: vi.fn<(text: string) => Promise<boolean>>(async () => true),
+}));
+vi.mock("../../../utils/clipboard", () => ({ copyText: clipboardMock.copyText }));
+
+/** 消息提示替身：断言"说了什么"，不数 antd notice 的 DOM（有自己的卸载定时器）。 */
+const messageSpy = vi.fn();
+
 function suggestions(): ExternalResumeSuggestion[] {
   return [
     {
@@ -123,12 +132,19 @@ beforeEach(() => {
   externalApi.updateExternalResume.mockReset();
   jobs.listJobs.mockReset().mockResolvedValue({ items: [], total: 0 });
   jobs.getJob.mockReset().mockResolvedValue(null);
+  clipboardMock.copyText.mockReset();
+  clipboardMock.copyText.mockResolvedValue(true);
+  messageSpy.mockClear();
+  vi.spyOn(AntdApp, "useApp").mockReturnValue({
+    message: { success: messageSpy, warning: messageSpy },
+  } as never);
 });
 
 afterEach(() => {
   cleanup();
   resetExternalSuggestionScan();
   document.body.innerHTML = "";
+  vi.restoreAllMocks();
 });
 
 describe("ExternalResumeSuggestionsTab · 未绑岗位（#9）", () => {
@@ -267,5 +283,127 @@ describe("ExternalResumeSuggestionsTab · 有岗位（Q3 新流程）", () => {
 
     expect(await screen.findByTestId("external-suggestions-intro")).toBeInTheDocument();
     expect(screen.queryByTestId("external-suggestion-0")).toBeNull();
+  });
+});
+
+describe("ExternalResumeSuggestionsTab · Q-29 复制建议", () => {
+  it("单条复制：剪贴板文本含标题 / 岗位 / 优先级 / 建议 / 依据", async () => {
+    renderTab({ job_id: 23, job_title: "AI 产品经理" });
+    await startGeneration();
+    await act(async () => {
+      scan.pending?.resolve(result());
+      await Promise.resolve();
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("externalEdit.suggestions.copy.single") }),
+    );
+
+    await waitFor(() => expect(clipboardMock.copyText).toHaveBeenCalledTimes(1));
+    const copied = clipboardMock.copyText.mock.calls[0][0];
+    expect(copied).toContain("external-a.txt");
+    expect(copied).toContain("阿里云");
+    expect(copied).toContain("AI 产品经理");
+    expect(copied).toContain("高优先");
+    expect(copied).toContain("关键词偏弱");
+    expect(copied).toContain("补充技术栈");
+    expect(copied).toContain("后端开发");
+    expect(copied).toContain("建议：");
+    expect(copied).toContain("依据：");
+    expect(messageSpy).toHaveBeenCalledWith(t("externalEdit.suggestions.copy.success"));
+  });
+
+  it("复制全部：编号与列表一致，两条建议都进文本", async () => {
+    const two = result({
+      suggestions: [
+        { priority: "high", issue: "关键词偏弱", suggestion: "补充技术栈", fragment: "后端开发" },
+        {
+          priority: "low",
+          issue: "经历偏短",
+          suggestion: "补充项目细节",
+          fragment: "校园知识检索平台",
+        },
+      ],
+    });
+    renderTab({ job_id: 23, job_title: "AI 产品经理" });
+    await startGeneration();
+    await act(async () => {
+      scan.pending?.resolve(two);
+      await Promise.resolve();
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(t("externalEdit.suggestions.copy.all")),
+      }),
+    );
+
+    await waitFor(() => expect(clipboardMock.copyText).toHaveBeenCalledTimes(1));
+    const copied = clipboardMock.copyText.mock.calls[0][0];
+    expect(copied).toContain("1. [高优先] 关键词偏弱");
+    expect(copied).toContain("2. [低优先] 经历偏短");
+    expect(copied).toContain("校园知识检索平台");
+  });
+
+  it("剪贴板失败：出失败提示，不静默吞掉", async () => {
+    clipboardMock.copyText.mockResolvedValue(false);
+    renderTab({ job_id: 23, job_title: "AI 产品经理" });
+    await startGeneration();
+    await act(async () => {
+      scan.pending?.resolve(result());
+      await Promise.resolve();
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("externalEdit.suggestions.copy.single") }),
+    );
+
+    await waitFor(() =>
+      expect(messageSpy).toHaveBeenCalledWith(t("externalEdit.suggestions.copy.failed")),
+    );
+    expect(messageSpy).not.toHaveBeenCalledWith(t("externalEdit.suggestions.copy.success"));
+  });
+});
+
+describe("ExternalResumeSuggestionsTab · Q-32 页签空态居中容器", () => {
+  it("未绑岗位：引导块包在 .rf-ext-tab-empty 里", () => {
+    renderTab({ job_id: null });
+    const wrapper = document.querySelector(".rf-ext-tab-empty");
+    expect(wrapper).not.toBeNull();
+    expect(wrapper?.querySelector(".ant-empty")).not.toBeNull();
+  });
+
+  it("说明卡：居中容器包裹 intro 卡片", async () => {
+    renderTab({ job_id: 23, job_title: "AI 产品经理" });
+    await screen.findByTestId("external-suggestions-intro");
+    expect(
+      document.querySelector(".rf-ext-tab-empty [data-testid='external-suggestions-intro']"),
+    ).not.toBeNull();
+  });
+
+  it("错误态：居中容器包裹重试出口", async () => {
+    renderTab({ job_id: 23, job_title: "AI 产品经理" });
+    await startGeneration();
+    await act(async () => {
+      scan.pending?.reject(new Error("模型暂时不可用"));
+      await Promise.resolve();
+    });
+
+    const wrapper = document.querySelector(".rf-ext-tab-empty");
+    expect(wrapper).not.toBeNull();
+    expect(wrapper?.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it("无建议空态：居中容器包裹 EmptyState", async () => {
+    renderTab({ job_id: 23, job_title: "AI 产品经理" });
+    await startGeneration();
+    await act(async () => {
+      scan.pending?.resolve(result({ suggestions: [] }));
+      await Promise.resolve();
+    });
+
+    const wrapper = document.querySelector(".rf-ext-tab-empty");
+    expect(wrapper).not.toBeNull();
+    expect(wrapper?.querySelector(".ant-empty")).not.toBeNull();
   });
 });

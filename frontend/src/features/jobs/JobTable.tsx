@@ -26,7 +26,6 @@ import { t } from "../../i18n";
 import { jobTypeLabelKey } from "../../i18n/enum/jobs";
 import { useLocale } from "../../i18n/i18nContext";
 import { fitColumns } from "../tables/columnFit";
-import type { ColumnFitSpec } from "../tables/columnFit";
 import { stretchWidths } from "../tables/stretchColumns";
 import { useElementWidth } from "../../hooks/useElementWidth";
 import {
@@ -176,24 +175,30 @@ export default function JobTable({
       showSorterTooltip: { title: t("jobTable.sort.title") },
       // 悬停整格都能看到导入时间：之前 Tooltip 只挂在岗位名那颗链接上，
       // 鼠标停在关键字标签或旁边空白处就没有提示，等于只有一半时候管用。
+      // 岗位名**单行 + 省略号**（2026-12-11）：名字长到折行时整行会被撑成两三行、
+      // 来源标签也被挤到下一行，行高就不固定了。这里改成 nowrap 由链接自己截断，
+      // 来源标签 `flex: 0 0 auto` 始终停在名字右侧可见。完整名字靠 `title` 悬停。
       render: (_, job) => (
         <Tooltip title={t("jobTable.tooltip.importedAt", { time: formatDateTime(job.created_at) })}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
               <Button
                 type="link"
-                className="table-text-link"
+                className="table-text-link job-title-link"
+                title={job.title}
                 disabled={batchAction !== null}
                 onClick={batchAction === null ? () => onOpenDetail(job) : undefined}
               >
                 {job.title}
               </Button>
               {jobSourceKind(job) === "collected" ? (
-                <Tag color="purple" style={{ marginInlineEnd: 0 }}>
+                <Tag color="purple" style={{ marginInlineEnd: 0, flex: "0 0 auto" }}>
                   {t(JOB_SOURCE_LABEL_KEYS.collected)}
                 </Tag>
               ) : (
-                <Tag style={{ marginInlineEnd: 0 }}>{t(JOB_SOURCE_LABEL_KEYS.manual)}</Tag>
+                <Tag style={{ marginInlineEnd: 0, flex: "0 0 auto" }}>
+                  {t(JOB_SOURCE_LABEL_KEYS.manual)}
+                </Tag>
               )}
             </div>
             <div style={{ marginTop: 4, minWidth: 0 }}>
@@ -327,7 +332,10 @@ export default function JobTable({
   const widths = stretchWidths(
     {
       widths: fit.widths,
-      visible: visibleColumns.map((column) => columnFitSpec(String(column.key))),
+      // 可见列必须取自 `specs`（多选态含 32px 勾选列）：只映射业务列会让余量摊分漏掉
+      // 勾选列，九列之和被摊到 `fit.tableWidth`，实际渲染却是「勾选列 + 九列」，
+      // 底部恒定多一条 32px 横滚条（Q-03）。顺序即列序，勾选列排最前。
+      visible: specs.filter((spec) => fit.visible.has(spec.key)),
       tableWidth: fit.tableWidth,
     },
     { elasticKey: "title", pinnedKeys: ["actions", "favorite"] },
@@ -488,10 +496,4 @@ export default function JobTable({
       {externalResumeUpload.modal}
     </>
   );
-}
-
-/** 把列 key 映回它的 spec（只需 key 与顺序，宽度从 fit.widths 取）。 */
-function columnFitSpec(key: string): ColumnFitSpec {
-  const spec = JOB_COLUMN_SPECS.find((item) => item.key === key);
-  return spec ?? { key, ideal: 0, min: 0, priority: 0 };
 }

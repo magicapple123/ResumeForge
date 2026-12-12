@@ -297,17 +297,20 @@ export default function ManualResumeModal({
         styles={{
           body: {
             maxHeight: "var(--rf-modal-body-max-h)",
-            overflowY: "auto",
-            overflowX: "hidden",
+            // Q-31：body 只做纵向 flex 布局，滚动下沉到左右两栏各自承担；不设死 height，
+            // 内容少时弹窗按内容自适应高度（max-height + 子项 flex:1/min-height:0）。
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
           },
         }}
       >
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 12, flex: "0 0 auto" }}>
           {job ? t("resume.manual.description.job") : t("resume.manual.description.general")}
         </Typography.Paragraph>
         {/* #31: source sections as top chips (single-column body; job mode keeps the JD column). */}
         {!job && projection.data ? (
-          <Space size={6} wrap style={{ marginBottom: 12 }}>
+          <Space size={6} wrap style={{ marginBottom: 12, flex: "0 0 auto" }}>
             <Typography.Text strong>{t("editor.sources.title") + "\uFF1A"}</Typography.Text>
             {projection.data.source_layout.map((section) => (
               <Tag key={section.section_key}>
@@ -327,11 +330,23 @@ export default function ManualResumeModal({
             maxLength={64}
             placeholder={t("resume.manual.name.placeholder")}
             onChange={(event) => setTitle(event.target.value)}
-            style={{ width: "min(520px, 100%)", minWidth: 420, marginBottom: 12 }}
+            style={{
+              width: "min(520px, 100%)",
+              minWidth: 420,
+              marginBottom: 12,
+              flex: "0 0 auto",
+            }}
           />
         )}
-        <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        {/* Q-31：两栏各自独立滚动；stretch 让两栏等高，minHeight:0 是 flex 子项能形成滚动区的前提。 */}
+        <div
+          className="manual-resume-columns"
+          style={{ display: "flex", gap: 16, flex: 1, minHeight: 0, alignItems: "stretch" }}
+        >
+          <div
+            className="manual-resume-editor"
+            style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto" }}
+          >
             {document ? (
               <>
                 <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
@@ -368,7 +383,10 @@ export default function ManualResumeModal({
             ) : null}
           </div>
           {job ? (
-            <div style={{ width: 320, flex: "0 0 auto" }}>
+            <div
+              className="manual-resume-jd"
+              style={{ flex: "0 0 320px", minHeight: 0, overflowY: "auto" }}
+            >
               <JobRequirementPanel job={job} />
             </div>
           ) : null}

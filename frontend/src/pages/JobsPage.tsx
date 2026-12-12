@@ -21,6 +21,7 @@ import { JobImportModal } from "../features/jobs/JobImportModal";
 import { ImportFromUrlLauncher } from "../features/jobs/ImportFromUrlLauncher";
 import JobCompletenessFilter from "../features/jobs/JobCompletenessFilter";
 import JobTable from "../features/jobs/JobTable";
+import { JOB_SELECTION_COL_WIDTH } from "../features/jobs/jobColumnLayout";
 import { useJobTrackForm } from "../features/jobs/useJobTrackForm";
 import TrackFormModal from "../features/tracker/TrackFormModal";
 import ErrorState from "../components/common/ErrorState";
@@ -279,6 +280,9 @@ export default function JobsPage() {
   const rowSelection: TableRowSelection<JobList> = {
     selectedRowKeys: selectedJobIds,
     preserveSelectedRowKeys: true,
+    // 勾选列宽与 `JOB_COLUMN_SPECS_WITH_SELECTION` 里的 selection spec 同源：
+    // 两处写两个数字会让 32px 横滚条回来（Q-03）。
+    columnWidth: JOB_SELECTION_COL_WIDTH,
     // 选择不设条数上限：批量端点已放宽到 5000，勾选时不再拦（超出由动作时报错兜底）。
     onChange: (keys) => setSelectedJobIds(keys.map(Number)),
     getCheckboxProps: () => ({ disabled: batchAction !== null }),

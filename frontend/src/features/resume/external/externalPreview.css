@@ -203,6 +203,34 @@
   min-height: 0;
 }
 
+/*
+ * 建议页签的引导 / 空态 / 错误态：与 `.rf-ext-original-tab` 同一套 100% 高度写法，
+ * 内容短时在页签内容区竖直居中，避免贴在顶部留下一大片空白；内容超高时由外层
+ * 内容区滚动，顶部不被裁。
+ */
+/* 建议页签的外层包裹：`height:100%` + 列方向 flex 把高度链传给内部空态容器；
+ * 显式 border-box，避免 padding 把盒子撑出内容区导致上下各偏 12px。 */
+.rf-ext-suggestions-tab-wrap {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+}
+
+.rf-ext-tab-empty {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.rf-ext-tab-empty > .ant-empty,
+.rf-ext-tab-empty > .rf-state,
+.rf-ext-tab-empty > .ant-card {
+  margin: auto;
+}
+
 .rf-ext-version-bar {
   display: flex;
   align-items: center;

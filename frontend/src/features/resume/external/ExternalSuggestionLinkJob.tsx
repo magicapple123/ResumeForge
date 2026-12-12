@@ -22,12 +22,14 @@ export interface ExternalSuggestionLinkJobProps {
 export function ExternalSuggestionLinkJob({ onRequestLinkJob }: ExternalSuggestionLinkJobProps) {
   useLocale();
   return (
-    <EmptyState
-      inline
-      description={t("resumesPage.external.suggestions.noJobDescription")}
-      actionLabel={t("resumesPage.external.suggestions.noJobAction")}
-      onAction={onRequestLinkJob}
-    />
+    <div className="rf-ext-tab-empty">
+      <EmptyState
+        inline
+        description={t("resumesPage.external.suggestions.noJobDescription")}
+        actionLabel={t("resumesPage.external.suggestions.noJobAction")}
+        onAction={onRequestLinkJob}
+      />
+    </div>
   );
 }
 

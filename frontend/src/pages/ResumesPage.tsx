@@ -75,6 +75,7 @@ export default function ResumesPage() {
     versionNumbers,
     flatPageItems,
     grouped,
+    folded,
     loading,
     reload,
     patchResume,
@@ -383,6 +384,7 @@ export default function ResumesPage() {
           navigate={navigate}
           batchActions={batchRowActions}
           groups={pageGroups}
+          folded={folded}
           totalGroups={totalGroups}
           resumeCount={loadedItems.length}
           groupSortState={groupSortState}

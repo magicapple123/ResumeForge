@@ -17,6 +17,7 @@ const companyResearch = {
   "companyResearch.field.jdOptional": "招聘描述（可选）",
   "companyResearch.field.jdPlaceholder": "把 JD 粘贴进来，简报会按它解读岗位",
   "companyResearch.action.submit": "开始调研",
+  "companyResearch.task.label": "调研「{company}」",
   "companyResearch.action.rerun": "重新调研",
   "companyResearch.error.companyRequired": "先填公司名再开始调研",
   "companyResearch.error.request": "这次调研没有完成",

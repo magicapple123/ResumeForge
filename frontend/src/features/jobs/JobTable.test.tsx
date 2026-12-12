@@ -8,8 +8,13 @@ import type { RowActionItem } from "../../components/common/RowActions";
 import { fitColumns } from "../tables/columnFit";
 import { stubHostWidth } from "../../test/hostWidth";
 import { makeJob, noop, renderJobTable } from "../../test/jobTableHarness";
-import { JOB_COL_WIDTH, JOB_COLUMN_SPECS, JOB_TABLE_IDEAL_WIDTH } from "./jobColumnLayout";
-
+import {
+  JOB_COL_WIDTH,
+  JOB_COLUMN_SPECS,
+  JOB_COLUMN_SPECS_WITH_SELECTION,
+  JOB_SELECTION_COL_WIDTH,
+  JOB_TABLE_IDEAL_WIDTH,
+} from "./jobColumnLayout";
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
@@ -254,6 +259,33 @@ describe("JobTable 容器宽驱动的四档伸缩", () => {
     expect(container.querySelector<HTMLElement>("table")?.style.width).toBe(`${fit.tableWidth}px`);
     // 必显列仍在：「操作」的两个按钮不能被横滚以外的原因挤掉。
     expect(screen.getByRole("columnheader", { name: /操作/ })).toBeInTheDocument();
+  });
+
+  it("多选态：勾选列并入列宽摊分，全部列宽之和严格等于表宽（Q-03 的 32px 横滚条）", () => {
+    const restore = stubHostWidth(".job-table-host", 1230);
+    let rendered: ReturnType<typeof renderJobTable>;
+    try {
+      rendered = renderJobTable([makeJob()], {
+        selectionMode: true,
+        rowSelectionColumnWidth: JOB_SELECTION_COL_WIDTH,
+      });
+    } finally {
+      restore();
+    }
+
+    const fit = fitColumns(JOB_COLUMN_SPECS_WITH_SELECTION, 1230);
+    expect(fit.overflow).toBe(false);
+    expect(rendered.container.querySelector<HTMLElement>("table")?.style.width).toBe(
+      `${fit.tableWidth}px`,
+    );
+
+    // 修前：`visible` 里没有 selection，余量只摊给 9 个业务列，渲染出来是
+    // 「32px 勾选列 + 已摊满 1230 的九列」= 1262，比表宽多 32 → 恒定横滚条。
+    const cols = [...rendered.container.querySelectorAll<HTMLTableColElement>("colgroup col")];
+    expect(cols).toHaveLength(JOB_COLUMN_SPECS_WITH_SELECTION.length);
+    expect(cols.reduce((total, col) => total + parseFloat(col.style.width), 0)).toBe(
+      fit.tableWidth,
+    );
   });
 });
 

@@ -12,15 +12,23 @@
  */
 import { App } from "antd";
 import type { FormInstance } from "antd";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentProps } from "react";
-import { isCancellation } from "../../api/client";
-import { parseProfileText } from "../../api/profile";
 import type ProfileTextModal from "./fields/ProfileTextModal";
 import type { RecognitionReviewRow } from "./fields/RecognitionReviewList";
+import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
 import { attachmentInputs, useRecognitionFiles } from "../../hooks/useRecognitionFiles";
 import { t } from "../../i18n";
-import type { ProfileTextParseResult, RecognitionSource } from "../../types";
+import type { RecognitionSource } from "../../types";
+import {
+  PROFILE_PARSE_TASK_KIND,
+  clearProfileParseResult,
+  getProfileParseResult,
+  readProfileParseInput,
+  subscribeProfileParseResult,
+  writeProfileParseInput,
+} from "./profileParseStore";
+import type { ProfileDraftSection } from "./profileParseStore";
 import { makeTempEntryKey } from "./library/tempEntryKey";
 import type { ProfileEntryDraft, ProfileFormValues, WorkspaceOut } from "./library/types";
 
@@ -38,26 +46,7 @@ export interface ProfileRecognitionApi {
   close: () => void;
 }
 
-/** 服务端新目录草稿（与 backend/app/api/profile.py 的 ProfileDraft*Out 对齐）。 */
-export interface ProfileDraftField {
-  field_id: string;
-  label: string;
-  value: string;
-}
-
-export interface ProfileDraftEntry {
-  fields: ProfileDraftField[];
-}
-
-export interface ProfileDraftSection {
-  key: string;
-  name: string;
-  fields: ProfileDraftField[];
-  /** 多条目分区解析出多条时出现，且**包含第一条**（见 profile_catalog_draft.py）。 */
-  entries?: ProfileDraftEntry[] | null;
-}
-
-type ParseDraftResult = ProfileTextParseResult & { sections?: ProfileDraftSection[] };
+export type { ProfileDraftEntry, ProfileDraftField, ProfileDraftSection } from "./profileParseStore";
 
 const ROW_SEPARATOR = "::";
 
@@ -171,25 +160,26 @@ export function useProfileRecognition({
   onDirty,
   activateResumeWorkspace,
 }: Options): ProfileRecognitionApi {
-  const { message } = App.useApp();
+  const { message, modal: modalApi } = App.useApp();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [parsing, setParsing] = useState(false);
-  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
+  /** 正在跑的任务登记键：用于「取消识别」与"界面正开着"的完成提醒抑制。 */
+  const [taskKey, setTaskKey] = useState<string | null>(null);
   const [recognized, setRecognized] = useState("");
   const [source, setSource] = useState<RecognitionSource | null>(null);
   const [rows, setRows] = useState<RecognitionReviewRow[] | null>(null);
   const { files, reading, addFiles, removeFile, clear, onPaste } = useRecognitionFiles();
-  const requestIdRef = useRef(0);
-  const abortRef = useRef<AbortController | null>(null);
+  /** 校对清单的最新值：结果回调在 effect 里，读 state 会拿到闭包里的旧值。 */
+  const rowsRef = useRef<RecognitionReviewRow[] | null>(null);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
 
   const reset = () => {
-    requestIdRef.current += 1;
-    abortRef.current?.abort();
-    abortRef.current = null;
     setParsing(false);
-    setUploadPercent(null);
+    setTaskKey(null);
     setRows(null);
     setWarnings([]);
     setRecognized("");
@@ -198,7 +188,8 @@ export function useProfileRecognition({
   };
 
   const openModal = () => {
-    setText("");
+    // 接上上次没提交的粘贴原文：切成别的页再回来不该是一片空白。
+    setText(readProfileParseInput());
     reset();
     setOpen(true);
   };
@@ -216,49 +207,92 @@ export function useProfileRecognition({
     setSource(null);
   };
 
+  // 粘贴原文落草稿：判空后才写，首帧空值不会抹掉刚恢复的草稿。
+  useEffect(() => {
+    if (!open) return;
+    if (!text.trim()) return;
+    writeProfileParseInput(text);
+  }, [open, text]);
+
+  /**
+   * 把任务结果落成校对清单（sink 订阅的回调，也供测试直接调）。
+   *
+   * 识别已经有结果时**先确认再替换**：用户可能正在核对上一批，后台结果直接把清单换掉
+   * 等于悄悄丢掉他改过的内容。
+   */
+  const applyTaskResult = useCallback(() => {
+    const result = getProfileParseResult();
+    if (!result) return;
+    setParsing(false);
+    setTaskKey(null);
+    // 只展示后端按目录产出的草稿；旧响应里多出来的字段一律不看（防止按旧名字对号入座）。
+    const nextRows = workspace ? rowsFromDraft(result.sections, workspace) : [];
+    const fill = () => {
+      setWarnings(result.warnings);
+      setRecognized(result.recognizedText);
+      setSource(result.parseEngine);
+      setRows(nextRows);
+    };
+    clearProfileParseResult(result.taskId);
+    if (rowsRef.current === null) {
+      fill();
+      return;
+    }
+    modalApi.confirm({
+      title: t("profileLibrary.recognition.replace.title"),
+      content: t("profileLibrary.recognition.replace.body"),
+      okText: t("common.action.confirm"),
+      cancelText: t("common.action.cancel"),
+      onOk: fill,
+    });
+  }, [message, modalApi, workspace]);
+
+  // 订阅任务结果：识别活在服务端，弹窗关掉也能跑完；重开时结果经这里回填。
+  useEffect(() => subscribeProfileParseResult(applyTaskResult), [applyTaskResult]);
+
+  // 任务在跑时声明"界面正开着"：完成提醒不再弹居中弹窗（结果已经画在眼前）。
+  useEffect(() => {
+    if (!taskKey) return undefined;
+    return attachAiTaskUi(taskKey);
+  }, [taskKey]);
+
+  /** 「取消识别」：让服务端协作式停下（不是只把界面从"识别中"改回可点）。 */
   const cancelParse = () => {
-    abortRef.current?.abort();
-    abortRef.current = null;
+    const key = taskKey;
+    setTaskKey(null);
+    setParsing(false);
+    if (!key) return;
+    void cancelAiTaskEntry(key).catch(() => message.error(t("profileLibrary.error.unknown")));
   };
 
   const parse = async () => {
     const content = text.trim();
     if (!content && files.length === 0) return;
-    const controller = new AbortController();
-    abortRef.current = controller;
     setParsing(true);
-    const requestId = ++requestIdRef.current;
-    setUploadPercent(0);
     try {
-      const parsed = (await parseProfileText(
-        {
+      // 起的是**服务端任务**：离开这页也继续跑，回来时结果经 `profileParseStore` 回填。
+      const started = await startAiTask({
+        kind: PROFILE_PARSE_TASK_KIND,
+        payload: {
           text: content,
           images: attachmentInputs(files, "image"),
           documents: attachmentInputs(files, "document"),
         },
-        (percent) => {
-          if (requestId === requestIdRef.current) setUploadPercent(percent);
+        label: t("profileLibrary.recognition.taskLabel"),
+        // 失败 / 取消没有结果要交回，这里只收按钮的忙碌态。
+        onFinished: (task) => {
+          if (task.status !== "completed") setParsing(false);
+          if (task.status === "failed") {
+            setRows(null);
+            message.error(task.error || t("profileLibrary.error.unknown"));
+          }
         },
-        controller.signal,
-      )) as ParseDraftResult;
-      if (requestId !== requestIdRef.current) return;
-      setWarnings(parsed.warnings);
-      setRecognized(parsed.recognized_text ?? "");
-      setSource(parsed.parse_engine);
-      // 只展示后端按目录产出的草稿；旧响应里多出来的字段一律不看（防止按旧名字对号入座）。
-      setRows(workspace ? rowsFromDraft(parsed.sections ?? [], workspace) : []);
+      });
+      setTaskKey(started.key);
     } catch (err) {
-      if (requestId !== requestIdRef.current) return;
-      if (!isCancellation(err)) {
-        setRows(null);
-        message.error(err instanceof Error ? err.message : t("profileLibrary.error.unknown"));
-      }
-    } finally {
-      if (requestId === requestIdRef.current) {
-        setParsing(false);
-        setUploadPercent(null);
-      }
-      if (abortRef.current === controller) abortRef.current = null;
+      setParsing(false);
+      setRows(null);
+      message.error(err instanceof Error ? err.message : t("profileLibrary.error.unknown"));
     }
   };
 
@@ -285,7 +319,7 @@ export function useProfileRecognition({
     text,
     warnings,
     parsing,
-    uploadPercent,
+    uploadPercent: null,
     recognizedText: recognized,
     recognitionSource: source,
     files,

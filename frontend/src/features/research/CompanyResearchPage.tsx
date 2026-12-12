@@ -10,11 +10,10 @@
  * **写出来**（`deep.defaultOff`），不能只靠开关的视觉状态。
  */
 import { Alert, App, Button, Card, Input, Space, Switch, Typography } from "antd";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   latestCompanyResearch,
-  researchCompany,
   type CompanyResearchResult,
   type ResearchEntrySummary,
 } from "../../api/research";
@@ -25,6 +24,22 @@ import { useLocale } from "../../i18n/i18nContext";
 import ResearchBriefPanel from "./ResearchBrief";
 import ResearchCardList from "./ResearchCardList";
 import ResearchHistoryDrawer from "./ResearchHistoryDrawer";
+import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
+import {
+  getBackgroundTasks,
+  subscribeBackgroundTasks,
+} from "../../utils/backgroundTasks";
+import { isTerminalTaskStatus } from "../../utils/backgroundTasks.types";
+import {
+  RESEARCH_RUN_TASK_KIND,
+  clearResearchResult,
+  clearResearchRunResult,
+  getResearchResult,
+  getResearchRunResult,
+  readResearchDraftInput,
+  subscribeResearchRunResult,
+  writeResearchDraftInput,
+} from "./researchRunStore";
 import "./research.css";
 
 /** 「最近一次调研」的时间说法：只做到"天"，精确到分钟对这个场景没有意义。 */
@@ -51,8 +66,11 @@ export default function CompanyResearchPage() {
   const [role, setRole] = useState("");
   const [jd, setJd] = useState("");
   const [deep, setDeep] = useState(false);
-  const [result, setResult] = useState<CompanyResearchResult | null>(null);
+  // 切页回来先画上一次已完成的结果：任务在服务端跑完的东西不该因为离开页面就看不见。
+  const [result, setResult] = useState<CompanyResearchResult | null>(() => getResearchResult());
   const [loading, setLoading] = useState(false);
+  /** 正在跑的调研任务登记键：用于「停止」与阶段进度显示。 */
+  const [taskKey, setTaskKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [latest, setLatest] = useState<ResearchEntrySummary | null>(null);
   // 历史条数独立于「最近一次调研」：知识条目可能被删过，历史仍在。
@@ -73,10 +91,24 @@ export default function CompanyResearchPage() {
     if (presetJob > 0) setJobId(presetJob);
     // `?history=1`：岗位详情「查看全部」直接打开历史抽屉（仍然不自动提交调研）。
     if (searchParams.get("history") === "1") setHistoryOpen(true);
+    // 切页回来接上上次没提交的三个输入；URL 预设优先（它表达的是"这次点了某条深链"）。
+    const saved = readResearchDraftInput();
+    if (saved) {
+      if (!presetCompany) setCompany((current) => current || saved.company);
+      if (!presetRole) setRole((current) => current || saved.role);
+      setJd((current) => current || saved.jd);
+      if (!saved.deep) setDeep((current) => current || saved.deep);
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
     // 只在进入页面时读一次：用户改完输入不该被 URL 里的旧值拉回去。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    // 三个输入都空时不写：避免把"刚清空的表单"当成草稿存下来。
+    if (!company.trim() && !role.trim() && !jd.trim()) return;
+    writeResearchDraftInput({ company, role, jd, deep, jobId });
+  }, [company, role, jd, deep, jobId]);
 
   useEffect(() => {
     const name = company.trim();
@@ -103,7 +135,61 @@ export default function CompanyResearchPage() {
     };
   }, [company]);
 
-  const submit = async () => {
+  /**
+   * 把任务结果落到页面（sink 订阅的回调，也供测试直接调）。
+   *
+   * `parts === ["brief"]` 是"只重跑简报"（429 之后的重试）：卡片已经搜过，再整屏替换
+   * 等于把已付费的结果重画一遍，所以只合并简报那一段。
+   */
+  const applyTaskResult = useCallback(() => {
+    const payload = getResearchRunResult();
+    if (!payload) return;
+    clearResearchRunResult(payload.taskId);
+    setLoading(false);
+    setTaskKey(null);
+    if (payload.parts.includes("cards") && !payload.parts.includes("brief")) {
+      // 只跑了卡片这一路（罕见）：保留原简报，只换卡片与用量。
+      setResult((prev) =>
+        prev ? { ...prev, cards: payload.result.cards, usage: payload.result.usage } : payload.result,
+      );
+    } else if (payload.parts.includes("cards")) {
+      setResult(payload.result);
+    } else {
+      setResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              brief: payload.result.brief,
+              sources: payload.result.sources,
+              notes: payload.result.notes,
+              usage: payload.result.usage,
+              knowledge_entry: payload.result.knowledge_entry ?? prev.knowledge_entry,
+            }
+          : payload.result,
+      );
+    }
+    if (payload.result.knowledge_entry) setLatest(payload.result.knowledge_entry);
+  }, []);
+
+  // 订阅任务结果：调研活在服务端，切页 / 刷新后照样跑完；回来时结果经这里重画。
+  useEffect(() => subscribeResearchRunResult(applyTaskResult), [applyTaskResult]);
+
+  // 任务在跑时声明"界面正开着"：完成提醒不再弹居中弹窗（结果已经画在眼前）。
+  useEffect(() => {
+    if (!taskKey) return undefined;
+    return attachAiTaskUi(taskKey);
+  }, [taskKey]);
+
+  /**
+   * 阶段进度：从统一任务登记表读（`useSyncExternalStore`，不另外维护一份"进度"状态）。
+   * 页头任务条显示的也是同一份数据，两处不会说不一样的话。
+   */
+  const tasks = useSyncExternalStore(subscribeBackgroundTasks, getBackgroundTasks);
+  const runningTask = taskKey ? tasks.find((task) => task.key === taskKey) : undefined;
+  const running = Boolean(runningTask && !isTerminalTaskStatus(runningTask.status));
+
+  /** 起一次调研任务；`parts` 决定这是"两条路都跑"还是"只重跑简报"（I-23）。 */
+  const runResearch = async (parts: Array<"cards" | "brief">) => {
     const name = company.trim();
     if (!name) {
       // 轻提示 + 输入框自身标错：错误面板只留给真正的请求失败。
@@ -115,61 +201,48 @@ export default function CompanyResearchPage() {
     setLoading(true);
     setError("");
     try {
-      const payload = await researchCompany({
-        company: name,
-        role: role.trim(),
-        jd,
-        deep,
-        job_id: jobId,
+      const started = await startAiTask({
+        kind: RESEARCH_RUN_TASK_KIND,
+        payload: {
+          company: name,
+          role: role.trim(),
+          jd,
+          deep,
+          ...(jobId ? { job_id: jobId } : {}),
+          parts,
+        },
+        label: t("companyResearch.task.label", { company: name }),
+        // 失败没有结果要交回：后端 `detail` 只写原因，引导由这句兜底文案负责。
+        onFinished: (task) => {
+          if (task.status === "completed") return;
+          setLoading(false);
+          setTaskKey(null);
+          if (task.status === "failed") {
+            setError(task.error || t("companyResearch.error.request"));
+          }
+        },
       });
-      setResult(payload);
-      // 刚跑完的这次就是"最近一次"，不必再发一次读请求。
-      if (payload.knowledge_entry) setLatest(payload.knowledge_entry);
+      setTaskKey(started.key);
     } catch (err) {
-      // 后端 `detail` 只写原因，引导由这句兜底文案负责。
+      setLoading(false);
       setError(
         err instanceof Error && err.message ? err.message : t("companyResearch.error.request"),
       );
-    } finally {
-      setLoading(false);
     }
   };
 
+  const submit = () => runResearch(["cards", "brief"]);
+
   /** I-23：只重跑简报（429 等场景）。卡片已经搜过，再跑一遍等于白付一次搜索费。 */
-  const retryBrief = async () => {
-    const name = company.trim();
-    if (!name || loading) return;
-    setLoading(true);
-    setError("");
-    try {
-      const payload = await researchCompany({
-        company: name,
-        role: role.trim(),
-        jd,
-        deep,
-        job_id: jobId,
-        parts: ["brief"],
-      });
-      setResult((prev) =>
-        prev
-          ? {
-              ...prev,
-              brief: payload.brief,
-              sources: payload.sources,
-              notes: payload.notes,
-              usage: payload.usage,
-              knowledge_entry: payload.knowledge_entry ?? prev.knowledge_entry,
-            }
-          : payload,
-      );
-      if (payload.knowledge_entry) setLatest(payload.knowledge_entry);
-    } catch (err) {
-      setError(
-        err instanceof Error && err.message ? err.message : t("companyResearch.error.request"),
-      );
-    } finally {
-      setLoading(false);
-    }
+  const retryBrief = () => runResearch(["brief"]);
+
+  /** 「停止」：让服务端协作式停下（不是只把界面从"调研中"改回可点）。 */
+  const stop = () => {
+    const key = taskKey;
+    setTaskKey(null);
+    setLoading(false);
+    if (!key) return;
+    void cancelAiTaskEntry(key).catch(() => setError(t("companyResearch.error.request")));
   };
 
   const usage = result?.usage;
@@ -267,7 +340,24 @@ export default function CompanyResearchPage() {
       </Card>
 
       {loading ? (
-        <LoadingBlock tip={t("companyResearch.brief.empty")} />
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+          {/* 阶段文案来自任务本身（"正在检索公司资料 / 正在写入知识库"），不是一句空转。 */}
+          <LoadingBlock
+            tip={
+              runningTask
+                ? `${runningTask.message || t("companyResearch.brief.empty")} · ${
+                    runningTask.progressPercent ?? 0
+                  }%`
+                : t("companyResearch.brief.empty")
+            }
+          />
+          {/* 停止按钮跟着"任务已建、还没到终态"走：登记表里查不到时也照样给出口。 */}
+          {(running || taskKey) && (
+            <Button danger onClick={stop} data-testid="research-stop">
+              {t("common.action.stop")}
+            </Button>
+          )}
+        </Space>
       ) : error ? (
         <ErrorState description={error} onRetry={() => void submit()} retrying={loading} />
       ) : result ? (
@@ -319,6 +409,7 @@ export default function CompanyResearchPage() {
           setJd(run.jd_excerpt);
           setJobId(run.job_id ?? undefined);
           setResult(null);
+          clearResearchResult();
           setError("");
         }}
       />

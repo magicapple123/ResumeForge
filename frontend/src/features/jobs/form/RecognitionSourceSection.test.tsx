@@ -22,6 +22,7 @@ const baseProps = {
   onRemoveFile: vi.fn(),
   onPaste: vi.fn(),
   onParse: vi.fn(),
+  onStop: vi.fn(),
 };
 
 afterEach(cleanup);

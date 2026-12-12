@@ -24,9 +24,16 @@
 import { App } from "antd";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isCancellation } from "../../api/client";
-import { parseWebFormExtraProfileText } from "../../api/webform";
 import type { RecognitionReviewRow } from "./fields/RecognitionReviewList";
+import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
+import {
+  WEBFORM_PARSE_TASK_KIND,
+  clearWebformParseResult,
+  getWebformParseResult,
+  readWebformParseInput,
+  subscribeWebformParseResult,
+  writeWebformParseInput,
+} from "./webformParseStore";
 import type ProfileTextModal from "./fields/ProfileTextModal";
 import { attachmentInputs, useRecognitionFiles } from "../../hooks/useRecognitionFiles";
 import { t } from "../../i18n";
@@ -45,11 +52,12 @@ interface Options {
 const EMPTY_WARNING_KEY: MessageKey = "featuresMisc.webformParse.emptyWarning";
 
 export function useWebformParse({ fields, applyRows }: Options) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [open, setOpen] = useState(false);
   const [text, setTextState] = useState("");
   const [parsing, setParsing] = useState(false);
-  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
+  /** 正在跑的任务登记键：用于「取消识别」与"界面正开着"的完成提醒抑制。 */
+  const [taskKey, setTaskKey] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [recognizedText, setRecognizedText] = useState("");
   const [source, setSource] = useState<RecognitionSource | null>(null);
@@ -63,8 +71,8 @@ export function useWebformParse({ fields, applyRows }: Options) {
     onPaste: onPasteFiles,
   } = useRecognitionFiles();
 
-  const abortRef = useRef<AbortController | null>(null);
-  const requestId = useRef(0);
+  /** 任务键的最新值：对外回调身份必须恒定（见模块 docstring），只能经 ref 读。 */
+  const taskKeyRef = useRef<string | null>(null);
 
   /**
    * 最新的入参与状态：识别完成时读"那一刻"的值，不把它们的身份塞进回调依赖。
@@ -90,12 +98,10 @@ export function useWebformParse({ fields, applyRows }: Options) {
   }, []);
 
   const closeModal = useCallback(() => {
-    // 让在飞的请求作废：`requestId` 一加，回来的结果就认不出自己了。
-    requestId.current += 1;
-    abortRef.current?.abort();
-    abortRef.current = null;
+    // 关窗只是"我不看了"：任务仍在服务端跑，结果留在 store 里，重开时接得上。
+    taskKeyRef.current = null;
+    setTaskKey(null);
     setParsing(false);
-    setUploadPercent(null);
     resetOutcome();
     clearFiles();
     setOpen(false);
@@ -106,7 +112,8 @@ export function useWebformParse({ fields, applyRows }: Options) {
    * 换新一次就会让整棵「网申资料」子树重渲（进而带着「简历资料」的日期字段一起重渲）。
    */
   const openModal = useCallback(() => {
-    setTextState("");
+    // 接上上次没提交的粘贴原文：切成别的页再回来不该是一片空白。
+    setTextState(readWebformParseInput());
     resetOutcome();
     clearFiles();
     setOpen(true);
@@ -121,57 +128,114 @@ export function useWebformParse({ fields, applyRows }: Options) {
     [resetOutcome],
   );
 
-  /** 「取消识别」：只中止请求，不碰输入（用户可能想改两笔再重试）。 */
+  /**
+   * 「取消识别」：调任务取消，让**服务端**真的停下（不是只把界面改回可点）。
+   * 不碰输入：用户可能想改两笔再重试。
+   */
   const onCancelParse = useCallback(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
+    const key = taskKeyRef.current;
+    taskKeyRef.current = null;
+    setTaskKey(null);
+    setParsing(false);
+    if (!key) return;
+    void cancelAiTaskEntry(key).catch(() => {
+      /* 取消失败不弹错：任务到终态时本来就会自己收尾 */
+    });
   }, []);
 
+  /**
+   * 把任务结果落成校对行（sink 订阅的回调）。
+   *
+   * 已有校对行时**先确认再替换**：用户可能正在核对上一批，后台结果直接换掉等于悄悄
+   * 丢掉他改过的内容。
+   */
+  const applyTaskResult = useCallback(() => {
+    const result = getWebformParseResult();
+    if (!result) return;
+    const { fields: currentFields } = latestRef.current;
+    const nextRows = webformToReviewRows(result.values, result.custom, currentFields);
+    const fill = () => {
+      setWarnings(
+        nextRows.length === 0
+          ? [...result.warnings, t(EMPTY_WARNING_KEY)]
+          : result.warnings,
+      );
+      setRecognizedText(result.recognizedText);
+      setSource(result.parseEngine);
+      setRows(nextRows);
+    };
+    const hasRows = latestRef.current.rows !== null;
+    clearWebformParseResult(result.taskId);
+    setParsing(false);
+    setTaskKey(null);
+    taskKeyRef.current = null;
+    if (!hasRows) {
+      fill();
+      return;
+    }
+    modal.confirm({
+      title: t("featuresMisc.webformParse.replace.title"),
+      content: t("featuresMisc.webformParse.replace.body"),
+      okText: t("common.action.confirm"),
+      cancelText: t("common.action.cancel"),
+      onOk: fill,
+    });
+  }, [modal]);
+
+  // 订阅任务结果：识别活在服务端，弹窗关掉也能跑完；重开（或切页回来）时结果经这里回填。
+  useEffect(() => subscribeWebformParseResult(applyTaskResult), [applyTaskResult]);
+
+  // 任务在跑时声明"界面正开着"：完成提醒不再弹居中弹窗（结果已经画在眼前）。
+  useEffect(() => {
+    if (!taskKey) return undefined;
+    return attachAiTaskUi(taskKey);
+  }, [taskKey]);
+
+  // 粘贴原文落草稿：判空后才写，首帧空值不会抹掉刚恢复的草稿。
+  useEffect(() => {
+    if (!open) return;
+    if (!text.trim()) return;
+    writeWebformParseInput(text);
+  }, [open, text]);
+
   const onParse = useCallback(async () => {
-    const { text: currentText, files: currentFiles, fields: currentFields } = latestRef.current;
+    const { text: currentText, files: currentFiles } = latestRef.current;
     const trimmed = currentText.trim();
     if (!trimmed && currentFiles.length === 0) {
       message.warning(t("featuresMisc.webformParse.needInput"));
       return;
     }
-    const controller = new AbortController();
-    abortRef.current = controller;
     setParsing(true);
-    const currentId = ++requestId.current;
-    setUploadPercent(0);
     try {
-      const parsed = await parseWebFormExtraProfileText(
-        {
+      // 起的是**服务端任务**：离开这页也继续跑，回来时结果经 `webformParseStore` 回填。
+      const started = await startAiTask({
+        kind: WEBFORM_PARSE_TASK_KIND,
+        payload: {
           text: trimmed,
           images: attachmentInputs(currentFiles, "image"),
           documents: attachmentInputs(currentFiles, "document"),
         },
-        (percent) => {
-          if (currentId === requestId.current) setUploadPercent(percent);
+        label: t("featuresMisc.webformParse.taskLabel"),
+        // 失败 / 取消没有结果要交回，这里只收按钮的忙碌态。
+        onFinished: (task) => {
+          if (task.status === "completed") return;
+          setParsing(false);
+          setTaskKey(null);
+          taskKeyRef.current = null;
+          if (task.status === "failed") {
+            resetOutcome();
+            message.error(
+              task.error || t("featuresMisc.webformParse.failed"),
+            );
+          }
         },
-        controller.signal,
-      );
-      if (currentId !== requestId.current) return;
-      const nextRows = webformToReviewRows(parsed.values, parsed.custom, currentFields);
-      setWarnings(
-        nextRows.length === 0 ? [...parsed.warnings, t(EMPTY_WARNING_KEY)] : parsed.warnings,
-      );
-      setRecognizedText(parsed.recognized_text ?? "");
-      setSource(parsed.parse_engine);
-      setRows(nextRows);
+      });
+      setTaskKey(started.key);
+      taskKeyRef.current = started.key;
     } catch (err) {
-      if (currentId !== requestId.current) return;
-      // 用户自己点了「取消识别」：静默回输入态，不弹错误（这不是失败）。
-      if (!isCancellation(err)) {
-        resetOutcome();
-        message.error(err instanceof Error ? err.message : t("featuresMisc.webformParse.failed"));
-      }
-    } finally {
-      if (currentId === requestId.current) {
-        setParsing(false);
-        setUploadPercent(null);
-      }
-      if (abortRef.current === controller) abortRef.current = null;
+      setParsing(false);
+      resetOutcome();
+      message.error(err instanceof Error ? err.message : t("featuresMisc.webformParse.failed"));
     }
   }, [message, resetOutcome]);
 
@@ -213,7 +277,7 @@ export function useWebformParse({ fields, applyRows }: Options) {
         text,
         warnings,
         parsing,
-        uploadPercent,
+        uploadPercent: null,
         recognizedText,
         recognitionSource: source,
         files,
@@ -248,7 +312,6 @@ export function useWebformParse({ fields, applyRows }: Options) {
       rows,
       source,
       text,
-      uploadPercent,
       warnings,
     ],
   );

@@ -311,6 +311,17 @@ const externalEdit = {
   "externalEdit.suggestions.scanning.hint": "You can close this window; generation continues",
   "externalEdit.suggestions.action.cancel": "Cancel generation",
   "externalEdit.suggestions.action.regenerate": "Generate again",
+  // Q-29: suggestions can be copied wholesale for other agents; single item and
+  // "copy all" share one formatter.
+  "externalEdit.suggestions.copy.headerCompany":
+    "[Resume suggestions] {title} · Target: {company} · {job}",
+  "externalEdit.suggestions.copy.headerJob": "[Resume suggestions] {title} · Target: {job}",
+  "externalEdit.suggestions.copy.suggestionLabel": "Suggestion: ",
+  "externalEdit.suggestions.copy.evidenceLabel": "Evidence: ",
+  "externalEdit.suggestions.copy.single": "Copy this suggestion",
+  "externalEdit.suggestions.copy.all": "Copy all",
+  "externalEdit.suggestions.copy.success": "Copied",
+  "externalEdit.suggestions.copy.failed": "Copy failed — select the text manually",
 
   // ── Quality check (Q3: text check / risk scan / ATS) ───────
   "externalEdit.quality.tabText": "Text check",
@@ -330,6 +341,9 @@ const externalEdit = {
   "externalEdit.recognize.done":
     "Recognized {chars} characters and saved a new version; check it against the original.",
   "externalEdit.recognize.failed": "Text recognition failed",
+  "externalEdit.recognize.taskLabel": "Recognize external resume text",
+  "externalEdit.recognize.stopNote":
+    "Stopping only guarantees no further model step: the OCR stage runs in a third-party engine and cannot be cut mid-flight; anything it already read is discarded.",
   "externalEdit.recognize.caution":
     "Machine recognition, please verify: the text was extracted by OCR or a vision model and may contain errors or omissions. Check it against the original.",
 };

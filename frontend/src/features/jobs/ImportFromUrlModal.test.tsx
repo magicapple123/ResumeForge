@@ -7,13 +7,31 @@ import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { urlImportTaskStub } from "../../test/urlImportTaskHarness";
 import type { FromUrlDetailsResult, FromUrlPreview, FromUrlRow } from "./importFromUrlApi";
 import { ImportFromUrlModal } from "./ImportFromUrlModal";
+import {
+  applyJobUrlImportResult,
+  clearJobUrlImportDraft,
+  resetJobUrlImportState,
+} from "./jobUrlImportStore";
 
 const previewFromUrl = vi.fn();
 const fetchRowDetails = vi.fn();
 const commitFromUrl = vi.fn();
 const recaptureVisual = vi.fn();
+
+/**
+ * 批量抓取现在是**服务端任务**（Q-10 #14）：组件的 `startAiTask` 被替换，
+ * 替身按 payload 逐条调既有的预览 mock，抓完把结果派发回结果登记台。
+ */
+const taskMocks = vi.hoisted(() => ({
+  startAiTask: vi.fn(),
+  attachAiTaskUi: vi.fn(() => () => {}),
+  cancelAiTaskEntry: vi.fn(),
+}));
+
+vi.mock("../../utils/aiTaskEntry", () => taskMocks);
 
 vi.mock("./importFromUrlApi", () => ({
   previewFromUrl: (...args: unknown[]) => previewFromUrl(...args),
@@ -138,6 +156,14 @@ beforeEach(() => {
   commitFromUrl.mockReset();
   recaptureVisual.mockReset();
   previewFromUrl.mockResolvedValue(buildPreview());
+  taskMocks.startAiTask.mockReset();
+  taskMocks.cancelAiTaskEntry.mockReset();
+  taskMocks.cancelAiTaskEntry.mockResolvedValue(undefined);
+  taskMocks.startAiTask.mockImplementation(
+    urlImportTaskStub(previewFromUrl, applyJobUrlImportResult),
+  );
+  resetJobUrlImportState();
+  clearJobUrlImportDraft();
 });
 
 afterEach(() => {
@@ -152,7 +178,6 @@ describe("ImportFromUrlModal 预览", () => {
     await waitFor(() =>
       expect(previewFromUrl).toHaveBeenLastCalledWith(
         expect.objectContaining({ intent: "job_detail", pages: 1 }),
-        expect.anything(),
       ),
     );
   });
@@ -167,7 +192,6 @@ describe("ImportFromUrlModal 预览", () => {
         intent: "auto",
         pages: 1,
       }),
-      expect.anything(),
     );
     // 分组标题写明这两条岗位来自输入的第 1 行，并带上那条链接。
     expect(
@@ -285,18 +309,21 @@ describe("ImportFromUrlModal 多链接批量（#17A/B）", () => {
     expect(document.activeElement).toBe(textarea());
   });
 
-  it("停止抓取：等待中的链接标「已取消」", async () => {
+  it("停止抓取：调任务取消，等待中的链接标「已取消」", async () => {
+    // 任务建好了、抓取还没回来：这正是"等待期"的真实形态。
     previewFromUrl.mockImplementation(() => new Promise(() => {}));
     render(<Harness />);
     fillUrl(["https://a.example.com/j/1", "https://b.example.com/j/2"].join("\n"));
     fireEvent.click(screen.getByRole("button", { name: t("jobsImport.action.fetch") }));
-    await waitFor(() => expect(previewFromUrl).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(taskMocks.startAiTask).toHaveBeenCalledOnce());
     // 页脚与列表里各有一枚「停止抓取」，点页脚那枚（常驻可见）。
     fireEvent.click(screen.getAllByRole("button", { name: t("jobsImport.batch.cancel") })[0]);
     expect(
       (await screen.findAllByText(t("jobsImport.progress.batchCancelled", { count: 2 }))).length,
     ).toBeGreaterThan(0);
     expect(screen.getAllByText(t("jobsImport.batch.status.cancelled")).length).toBe(2);
+    // 停止不是只改界面：真的调了服务端任务的取消（服务端会停掉后续链接）。
+    expect(taskMocks.cancelAiTaskEntry).toHaveBeenCalledWith("job_url_import#1");
   });
 
   it("单链接成功时不出现逐链接进度面板（与改动前一致）", async () => {

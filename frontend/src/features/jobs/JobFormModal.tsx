@@ -1,16 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 岗位新增/编辑弹窗：手动添加、识别导入、备注图片与来源标注。 */
-import { App, Form, Modal } from "antd";
-import { useEffect, useRef, useState } from "react";
-import { createJob, parseJobsMultiple, updateJob } from "../../api/jobs";
+import {App, Form, Modal} from "antd";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createJob, updateJob } from "../../api/jobs";
+import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
 import { attachmentInputs, useRecognitionFiles } from "../../hooks/useRecognitionFiles";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import MultiJobDraftList from "./MultiJobDraftList";
+import InlineConfirmBar from "../../components/common/InlineConfirmBar";
+import MultiJobDraftPanel from "./MultiJobDraftPanel";
+import type { JobFormModalProps, RecognitionInputKind } from "./JobFormModal.types";
 import JobFormFields from "./form/JobFormFields";
 import JobNoteField from "./form/JobNoteField";
 import RecognitionSourceSection from "./form/RecognitionSourceSection";
 import { RECOGNIZED_CONTENT_FIELDS } from "./form/jobFormOptions";
+import {
+  JD_PARSE_TASK_KIND,
+  clearJdParseInput,
+  clearJdParseResult,
+  getJdParseResult,
+  readJdParseInput,
+  subscribeJdParseResult,
+  writeJdParseInput,
+} from "./jdParseStore";
 import { useSequentialFill } from "./form/useSequentialFill";
 import { useNoteImages } from "./form/useNoteImages";
 import type {
@@ -21,30 +33,6 @@ import type {
   RecognitionSource,
 } from "../../types";
 
-type RecognitionInputKind = "text" | "image" | "document";
-
-interface Props {
-  open: boolean;
-  /** 传入岗位表示编辑，null 表示新增 */
-  initial: Job | null;
-  /** 从备选岗位导入时预填的招聘原文（只用于新增）。 */
-  presetRawText?: string;
-  /**
-   * 从备选岗位导入时预填的**结构化字段**（只用于新增）。
-   *
-   * 与 ``presetRawText`` 并存而不是取而代之：手工粘贴的候选只有原文，**采集来的候选恰恰相反**
-   * ——它的内容在 ``description`` / ``requirements`` / ``location`` 这些列里，``raw_text`` 是空的。
-   * 只填原文那一条路的话，从备选岗位导入一条采集来的岗位会打开一个**全空的表单**，
-   * 用户看到的就是"导入进来什么都没有"。
-   */
-  presetJob?: Partial<JobPayload>;
-  /** 从备选岗位导入时的来源标注；不填则按识别输入自动判定。 */
-  presetSource?: JobRecognitionSource;
-  onClose: () => void;
-  /** 保存成功回调；新建时带上新岗位 id（备选岗位导入用它标记） 。 */
-  onSaved: (jobId?: number) => void;
-}
-
 export default function JobFormModal({
   open,
   initial,
@@ -53,12 +41,14 @@ export default function JobFormModal({
   presetSource,
   onClose,
   onSaved,
-}: Props) {
+}: JobFormModalProps) {
   useLocale();
   const [form] = Form.useForm<JobPayload>();
   const { message } = App.useApp();
   const [rawText, setRawText] = useState("");
   const [parsing, setParsing] = useState(false);
+  /** 正在跑的解析任务登记键：用于「停止」与"界面正开着"的完成提醒抑制。 */
+  const [taskKey, setTaskKey] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
   const [recognizedText, setRecognizedText] = useState("");
@@ -68,11 +58,16 @@ export default function JobFormModal({
   // 一次粘贴里识别出多份招聘信息时，先在这里存下来让用户确认，不直接覆盖表单。
   const [drafts, setDrafts] = useState<ParsedJobDraft[]>([]);
   const [draftsEngine, setDraftsEngine] = useState<RecognitionSource>("local");
-  const [savingDrafts, setSavingDrafts] = useState(false);
+  /**
+   * 识别结果回来、而表单里已经有手填内容时的**待定回填**。
+   *
+   * 以前这里开 `modal.confirm`：弹窗里再压一层居中弹窗（叠层守卫 P3 不允许）。现在改成
+   * 表单上方的内联确认条——被覆盖的字段就在下面，用户能一边看着自己填的内容一边决定。
+   */
+  const [pendingFill, setPendingFill] = useState<{ apply: () => void } | null>(null);
   const { files, reading, addFiles, removeFile, clear, onPaste } = useRecognitionFiles();
   // 识别结果按字段顺序逐个落位（I-35）：一次性写 9 个字段用户看不出哪些是新填的。
   const { fillingField, fill, cancel: cancelFill } = useSequentialFill(form);
-  const parseRequestId = useRef(0);
   const submittingRef = useRef(false);
   const isEdit = !!initial;
 
@@ -111,11 +106,14 @@ export default function JobFormModal({
   ) {
     setPrevSync({ open, initial, presetRawText, presetJob });
     setParsing(false);
+    setTaskKey(null);
     setSubmitting(false);
     setDrafts([]);
-    setSavingDrafts(false);
+    // 换一次弹窗会话：上一次留下的"要不要覆盖"确认条不该跟到新表单上。
+    setPendingFill(null);
     if (open && !initial) {
-      setRawText(presetRawText ?? "");
+      // 没有外部预设时接上上次没提交的粘贴原文（切页回来不该是一片空白）。
+      setRawText(presetRawText || readJdParseInput());
       setParseWarnings([]);
       setRecognizedText("");
       setRecognitionSource(null);
@@ -123,11 +121,17 @@ export default function JobFormModal({
     }
   }
 
+  // 粘贴原文落草稿：切页回来能接上。**判空后才写**——首帧的空值会把刚恢复的草稿抹掉。
+  useEffect(() => {
+    if (!open || initial) return;
+    if (!rawText.trim()) return;
+    writeJdParseInput(rawText);
+  }, [open, initial, rawText]);
+
   // 换一次弹窗会话：ref 失效递增、表单实例写入、作废上一会话的读图与 clear()。
   // 这些都是"同步到外部系统"，不是本轮渲染的派生状态——所以按副作用写在 effect 里；
   // 备注图片的账已经收进 `useNoteImages`，这里不再直接碰它的 setState。
   useEffect(() => {
-    parseRequestId.current += 1;
     submittingRef.current = false;
     // 换了一次弹窗会话（新建→编辑、编辑→新建、关掉再开）：上次没读完的图一律作废，
     // 否则新建窗口里会突然冒出一张属于上一条岗位的截图。
@@ -154,6 +158,87 @@ export default function JobFormModal({
   // 至少两份才算"多份"：只有一份时走原来的回填表单流程，不打断用户。
   const multiMode = drafts.length > 1;
 
+  /**
+   * 把任务结果落到界面（sink 订阅的回调，也是测试入口）。
+   *
+   * **已有手填内容时先确认再覆盖**：识别结果一次性写 6 个字段，把用户刚敲的标题、
+   * 公司直接换掉是最难解释的"数据丢失"。确认框只在"表单里已经有内容、且这次真的
+   * 识别出了内容"时出现——两者缺一就不用问。
+   */
+  const applyParseResult = useCallback(() => {
+    const result = getJdParseResult();
+    if (!result) return;
+    setParsing(false);
+    setTaskKey(null);
+    const consume = () => clearJdParseResult(result.taskId);
+    const items = result.items;
+    if (items.length === 0) {
+      // 后端契约是 items 至少一条，这里只防异常响应：绝不能解构 items[0]
+      //（空列表会抛 "Cannot destructure property 'warnings'" 的英文错误）。
+      setParseWarnings(result.warnings);
+      setRecognizedText("");
+      setRecognitionSource(null);
+      message.warning(t("jobForm.parse.noContent"));
+      consume();
+      return;
+    }
+    if (items.length > 1) {
+      // 多份：交给确认面板。这里**不**回填表单——回填只会显示最后一份，用户看不见
+      // 其它几份，也看不出拆分对不对。
+      setDrafts(items);
+      setDraftsEngine(result.parseEngine);
+      setParseWarnings(result.warnings);
+      message.success(t("jobForm.parse.multiFound", { count: items.length }));
+      consume();
+      return;
+    }
+    const { warnings, parse_engine: recognitionSource, recognized_text: recognized, ...draft } =
+      items[0];
+    const hasContent = RECOGNIZED_CONTENT_FIELDS.some((field) => (draft[field] ?? "").trim());
+    // 没有任何识别内容时（图片识别失败时的本地草稿就是这样）不要回填：无条件写入
+    // 会把用户已经手填的标题、公司一起抹掉。判定只看**内容字段**——job_type 和
+    // status 永远有默认值，把它们算进去会让这个判断恒为真。
+    if (!hasContent) {
+      message.warning(t("jobForm.parse.noFields"));
+      setParseWarnings(warnings);
+      setRecognizedText(recognized ?? "");
+      setRecognitionSource(recognitionSource);
+      consume();
+      return;
+    }
+    const fillNow = () => {
+      // 有内容时按固定顺序逐字段落位（只写有值的那些，空字段不闪一下再变空）。
+      fill(draft);
+      // 只有**真的回填了字段**才说"已填入表单"（T9-a/D）。提示条几秒后就没了，但
+      // "是 AI 还是本地规则"要一直留在表单上。
+      message.success(
+        t(recognitionSource === "ai" ? "jobForm.parse.filledByAi" : "jobForm.parse.filledByRule"),
+      );
+      setParseWarnings(warnings);
+      setRecognizedText(recognized ?? "");
+      setRecognitionSource(recognitionSource);
+    };
+    const typed = RECOGNIZED_CONTENT_FIELDS.filter((field) =>
+      String(form.getFieldValue(field) ?? "").trim(),
+    );
+    consume();
+    if (typed.length === 0) {
+      fillNow();
+      return;
+    }
+    // 只登记待定，不动表单：用户选「保留当前」时，他手填的字段一个字都不该被碰。
+    setPendingFill({ apply: fillNow });
+  }, [fill, form, message]);
+
+  // 订阅任务结果：识别活在服务端，弹窗关掉也能跑完；重开（或切页回来）时结果经这里回填。
+  useEffect(() => subscribeJdParseResult(applyParseResult), [applyParseResult]);
+
+  // 任务在跑时声明"界面正开着"：完成提醒不再弹居中弹窗（结果已经画在眼前）。
+  useEffect(() => {
+    if (!taskKey) return undefined;
+    return attachAiTaskUi(taskKey);
+  }, [taskKey]);
+
   const parseImport = async () => {
     if (submittingRef.current) return;
     const value = rawText.trim();
@@ -165,118 +250,43 @@ export default function JobFormModal({
     setParsing(true);
     // 新的识别开始：上一条结果可能还在逐字段落位，先停掉，避免两套字段交错写入。
     cancelFill();
-    const requestId = ++parseRequestId.current;
     // 记录这次识别用的是什么输入，保存时写进「来源」字段。
     const hasImages = files.some((file) => file.kind === "image");
     const hasDocuments = files.some((file) => file.kind === "document");
     setInputKind(hasImages ? "image" : hasDocuments ? "document" : "text");
     try {
-      const result = await parseJobsMultiple({
-        text: value,
-        images: attachmentInputs(files, "image"),
-        documents: attachmentInputs(files, "document"),
+      // 起的是**服务端任务**：离开这页也继续跑，回来时结果经 `jdParseStore` 回填。
+      const started = await startAiTask({
+        kind: JD_PARSE_TASK_KIND,
+        payload: {
+          mode: "multi",
+          text: value,
+          images: attachmentInputs(files, "image"),
+          documents: attachmentInputs(files, "document"),
+        },
+        label: t("jobForm.parse.taskLabel"),
+        // 失败 / 取消没有结果要交回，这里只收按钮的忙碌态。
+        onFinished: (task) => {
+          if (task.status !== "completed") setParsing(false);
+        },
       });
-      if (requestId !== parseRequestId.current) return;
-      if (result.items.length === 0) {
-        // 后端契约是 items 至少一条，这里只防异常响应：绝不能解构 items[0]
-        //（空列表会抛 "Cannot destructure property 'warnings'" 的英文错误）。
-        setParseWarnings(result.warnings ?? []);
-        setRecognizedText("");
-        setRecognitionSource(null);
-        message.warning(t("jobForm.parse.noContent"));
-        return;
-      }
-      if (result.items.length > 1) {
-        // 多份：交给确认面板。这里**不**回填表单——回填只会显示最后一份，用户看不见
-        // 其它几份，也看不出拆分对不对。
-        setDrafts(result.items);
-        setDraftsEngine(result.parse_engine);
-        setParseWarnings(result.warnings ?? []);
-        message.success(t("jobForm.parse.multiFound", { count: result.items.length }));
-        return;
-      }
-      const {
-        warnings,
-        parse_engine: recognitionSource,
-        recognized_text: recognized,
-        ...draft
-      } = result.items[0];
-      // 没有任何识别内容时（图片识别失败时的本地草稿就是这样）不要回填：无条件写入
-      // 会把用户已经手填的标题、公司一起抹掉。判定只看**内容字段**——job_type 和
-      // status 永远有默认值，把它们算进去会让这个判断恒为真。有内容时按固定顺序
-      // 逐字段落位（只写有值的那些，空字段不闪一下再变空）。
-      if (RECOGNIZED_CONTENT_FIELDS.some((field) => draft[field].trim())) {
-        fill(draft);
-        // 只有**真的回填了字段**才说"已填入表单"（T9-a/D）。以前这句是无条件发的，
-        // 于是"没有识别到内容，表单未改动"与"已填入表单"会同时出现，互相打脸。
-        // 提示条几秒后就没了，但"是 AI 还是本地规则"要一直留在表单上。
-        message.success(
-          t(recognitionSource === "ai" ? "jobForm.parse.filledByAi" : "jobForm.parse.filledByRule"),
-        );
-      } else {
-        message.warning(t("jobForm.parse.noFields"));
-      }
-      setParseWarnings(warnings);
-      setRecognizedText(recognized ?? "");
-      setRecognitionSource(recognitionSource);
+      setTaskKey(started.key);
     } catch (err) {
-      if (requestId !== parseRequestId.current) return;
+      setParsing(false);
       setParseWarnings([]);
       setRecognizedText("");
       setRecognitionSource(null);
       message.error(err instanceof Error ? err.message : t("jobForm.parse.failed"));
-    } finally {
-      if (requestId === parseRequestId.current) setParsing(false);
     }
   };
 
-  /** 多份草稿批量保存：逐条创建，成功的计数、失败的列出原因。 */
-  const saveDrafts = async (chosen: ParsedJobDraft[]) => {
-    if (submittingRef.current || chosen.length === 0) return;
-    submittingRef.current = true;
-    setSavingDrafts(true);
-    const failures: string[] = [];
-    let created = 0;
-    for (const draft of chosen) {
-      try {
-        await createJob({
-          title: draft.title.trim() || t("jobForm.drafts.fallbackTitle"),
-          company: draft.company,
-          location: draft.location,
-          salary: draft.salary,
-          job_type: draft.job_type,
-          description: draft.description,
-          requirements: draft.requirements,
-          additional_info: draft.additional_info,
-          source_url: draft.source_url,
-          posted_at: draft.posted_at,
-          status: draft.status,
-          recognition_source: sourceForInputKind(inputKind),
-        });
-        created += 1;
-      } catch (err) {
-        failures.push(
-          t("jobForm.drafts.failure", {
-            title: draft.title.trim() || t("jobForm.drafts.unnamed"),
-            reason: err instanceof Error ? err.message : t("jobForm.save.failed"),
-          }),
-        );
-      }
-    }
-    submittingRef.current = false;
-    setSavingDrafts(false);
-    if (created > 0) {
-      message.success(t("jobForm.drafts.saved", { count: created }));
-      onSaved();
-    }
-    if (failures.length > 0) {
-      // 部分失败时留在面板上，用户能看到哪几条没成功、原文也还在。
-      message.error(
-        t("jobForm.drafts.partialFailed", { count: failures.length, message: failures[0] }),
-      );
-      return;
-    }
-    close(true);
+  /** 「停止」：让服务端协作式停下（不是只把界面从"识别中"改回可点）。 */
+  const stopParse = () => {
+    const key = taskKey;
+    setTaskKey(null);
+    setParsing(false);
+    if (!key) return;
+    void cancelAiTaskEntry(key).catch(() => message.error(t("jobForm.parse.stopFailed")));
   };
 
   /** 从多份里挑一份填进表单继续编辑。 */
@@ -304,12 +314,22 @@ export default function JobFormModal({
     return sourceForInputKind(inputKind);
   };
 
+  /** 内联确认条：选「覆盖」，按识别结果逐字段落位。 */
+  const acceptPendingFill = () => {
+    const pending = pendingFill;
+    setPendingFill(null);
+    pending?.apply();
+  };
+
+  /** 内联确认条：选「保留当前」，表单原样不动。 */
+  const keepCurrentForm = () => setPendingFill(null);
+
   const close = (force = false) => {
     if (submittingRef.current && !force) return;
-    parseRequestId.current += 1;
     // 关窗就把排队中的字段写入叫停：弹窗销毁后再写会往已卸载的表单里塞值。
     cancelFill();
     setParsing(false);
+    setPendingFill(null);
     onClose();
   };
 
@@ -350,6 +370,7 @@ export default function JobFormModal({
         message.success(t("jobForm.save.created"));
         onSaved(created.id);
       }
+      clearJdParseInput();
       close(true);
     } catch (err) {
       message.error(err instanceof Error ? err.message : t("jobForm.save.failed"));
@@ -392,13 +413,13 @@ export default function JobFormModal({
       destroyOnHidden
     >
       {multiMode ? (
-        <MultiJobDraftList
+        <MultiJobDraftPanel
           drafts={drafts}
-          saving={savingDrafts}
-          engineLabel={
-            draftsEngine === "ai" ? t("jobForm.drafts.engineAi") : t("jobForm.drafts.engineRule")
-          }
-          onSave={(chosen) => void saveDrafts(chosen)}
+          engine={draftsEngine}
+          recognitionSource={sourceForInputKind(inputKind)}
+          busyRef={submittingRef}
+          onSaved={onSaved}
+          onClose={() => close(true)}
           onEditSingle={editSingleDraft}
           onCancel={() => setDrafts([])}
         />
@@ -412,6 +433,19 @@ export default function JobFormModal({
             status: "开放中", // i18n-ok: 岗位状态是落库的数据值（types/job.ts）
           }}
         >
+          {/* P3：识别结果回来时表单里已有内容 —— 在表单正上方就地选，不另开一层居中弹窗。
+              「保留当前」只关掉这条提示，下面的字段一个字都不动。 */}
+          {pendingFill && (
+            <InlineConfirmBar
+              className="job-form-incoming"
+              title={t("jobForm.parse.replace.title")}
+              description={t("jobForm.parse.replace.body")}
+              confirmLabel={t("jobForm.parse.replace.confirm")}
+              keepLabel={t("common.action.keepCurrent")}
+              onConfirm={acceptPendingFill}
+              onKeep={keepCurrentForm}
+            />
+          )}
           {!isEdit && (
             <RecognitionSourceSection
               rawText={rawText}
@@ -432,6 +466,7 @@ export default function JobFormModal({
               onRemoveFile={removeFile}
               onPaste={onPaste}
               onParse={() => void parseImport()}
+              onStop={stopParse}
             />
           )}
           <JobFormFields fillingField={fillingField} />

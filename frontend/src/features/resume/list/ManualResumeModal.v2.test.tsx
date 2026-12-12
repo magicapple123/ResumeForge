@@ -254,6 +254,37 @@ describe("ManualResumeModal（v2）", () => {
     expect(content.header.items.every((item) => item.value === "")).toBe(true);
   });
 
+  it("Q-31：body 为纵向 flex 且不设死高度，左右两栏各自独立滚动", () => {
+    renderModal({ job: JOB });
+    const body = document.querySelector(".ant-modal-body") as HTMLElement | null;
+    expect(body).not.toBeNull();
+    // body 只承担布局：不设死 height，滚动下沉到两栏；内容少时弹窗按内容自适应。
+    expect(body?.style.display).toBe("flex");
+    expect(body?.style.flexDirection).toBe("column");
+    expect(body?.style.overflow).toBe("hidden");
+    expect(body?.style.height).toBe("");
+    expect(body?.style.maxHeight).not.toBe("");
+
+    const columns = document.querySelector(".manual-resume-columns") as HTMLElement | null;
+    expect(columns).not.toBeNull();
+    expect(columns?.style.flexGrow).toBe("1");
+    expect(columns?.style.minHeight).toBe("0px");
+    expect(columns?.style.alignItems).toBe("stretch");
+
+    const editor = document.querySelector(".manual-resume-editor") as HTMLElement | null;
+    expect(editor).not.toBeNull();
+    expect(editor?.style.flexGrow).toBe("1");
+    expect(editor?.style.minWidth).toBe("0px");
+    expect(editor?.style.minHeight).toBe("0px");
+    expect(editor?.style.overflowY).toBe("auto");
+
+    const jd = document.querySelector(".manual-resume-jd") as HTMLElement | null;
+    expect(jd).not.toBeNull();
+    expect(jd?.style.flex).toBe("0 0 320px");
+    expect(jd?.style.minHeight).toBe("0px");
+    expect(jd?.style.overflowY).toBe("auto");
+  });
+
   it("默认板块顺序跟随「我的资料」", async () => {
     apiMocks.fetchResumeTemplates.mockResolvedValue({
       profile_section_order: ["summary", "education"],
