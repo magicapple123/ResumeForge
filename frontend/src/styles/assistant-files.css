@@ -1,0 +1,147 @@
+/* SPDX-License-Identifier: Apache-2.0
+   Q-30 第 6 项：助手回复里的生成文件卡。
+   卡片本身是浅色底、细边框；悬停加深一档，右侧文件夹按钮悬停再深一档，移出即复原。 */
+.assistant-file-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.assistant-file-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--rf-border, rgba(5, 5, 5, 0.1));
+  border-radius: 10px;
+  background: var(--rf-fill-quaternary, rgba(0, 0, 0, 0.02));
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.assistant-file-card:hover {
+  background: var(--rf-fill-tertiary, rgba(0, 0, 0, 0.05));
+  border-color: var(--rf-border-secondary, rgba(5, 5, 5, 0.16));
+}
+
+.assistant-file-card.is-missing {
+  opacity: 0.66;
+}
+
+.assistant-file-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.assistant-file-card.is-missing .assistant-file-card-main {
+  cursor: default;
+}
+
+.assistant-file-card-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 18px;
+  background: var(--rf-fill-secondary, rgba(0, 0, 0, 0.04));
+  color: var(--rf-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.assistant-file-card-icon.is-pdf {
+  color: #cf3f3f;
+  background: rgba(207, 63, 63, 0.1);
+}
+
+.assistant-file-card-icon.is-docx {
+  color: #2f62c4;
+  background: rgba(47, 98, 196, 0.1);
+}
+
+.assistant-file-card-icon.is-md,
+.assistant-file-card-icon.is-json {
+  color: #6b4bc4;
+  background: rgba(107, 75, 196, 0.1);
+}
+
+.assistant-file-card-icon.is-csv {
+  color: #1f7a4d;
+  background: rgba(31, 122, 77, 0.1);
+}
+
+.assistant-file-card-icon.is-html {
+  color: #c46a1f;
+  background: rgba(196, 106, 31, 0.1);
+}
+
+.assistant-file-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.assistant-file-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.assistant-file-card-meta {
+  font-size: 12px;
+  color: var(--rf-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.assistant-file-card-folder.ant-btn {
+  flex: none;
+  color: var(--rf-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.assistant-file-card-folder.ant-btn:hover {
+  color: var(--rf-text, rgba(0, 0, 0, 0.88)) !important;
+  background: var(--rf-fill, rgba(0, 0, 0, 0.06)) !important;
+}
+
+.assistant-file-detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.assistant-file-detail-frame {
+  width: 100%;
+  height: 70vh;
+  border: none;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.assistant-file-detail-text {
+  margin: 0;
+  max-height: 70vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--rf-fill-quaternary, rgba(0, 0, 0, 0.02));
+}

@@ -15,6 +15,7 @@ import brandIcon from "../../assets/resumeforge-icon.png";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import CareerRoadmap from "./CareerRoadmap";
+import GuideManual from "./GuideManual";
 import { QUICK_START_PATHS } from "./quickStartPaths";
 import type { QuickStartPath } from "./quickStartPaths";
 import { GUIDE_STEPS } from "./userGuideSteps";
@@ -54,10 +55,12 @@ export default function UserGuideModal({
   // 否则弹窗一出现关闭按钮就顶着全局 :focus-visible 的焦点环，看着像误触。
   // tabIndex=-1 让它可编程聚焦但不进 Tab 序；键盘 Tab 的焦点环不受影响。
   const contentRef = useRef<HTMLDivElement | null>(null);
-  // 「快速开始」→ 路线图 → 完整 9 步：用户手动切走后就留在当前视图，本次打开不再弹回。
-  const [view, setView] = useState<"quick-start" | "roadmap" | "steps">(
+  // 「快速开始」→ 路线图 → 九节手册（完整说明）→ 分步速览。
+  const [view, setView] = useState<"quick-start" | "roadmap" | "manual" | "steps">(
     initialQuickStart ? "quick-start" : "roadmap",
   );
+  /** 从路线图某站进来时要直接落到的指南章节。 */
+  const [guideSection, setGuideSection] = useState<string | undefined>(undefined);
   const step = GUIDE_STEPS[current];
   const StepIcon = step.icon;
   const isLast = current === GUIDE_STEPS.length - 1;
@@ -70,6 +73,7 @@ export default function UserGuideModal({
     if (open) {
       setCurrent(0);
       setView(initialQuickStart ? "quick-start" : "roadmap");
+      setGuideSection(undefined);
     }
   }
 
@@ -136,9 +140,21 @@ export default function UserGuideModal({
         showQuickStart || view === "roadmap" ? (
           <div className="user-guide-footer">
             <Button onClick={onClose}>{t("userGuideFlow.modal.action.later")}</Button>
-            <Button type="link" onClick={() => setView("steps")}>
+            <Button type="link" onClick={() => setView("manual")}>
               {t("userGuideFlow.modal.action.viewFullGuide")}
             </Button>
+          </div>
+        ) : view === "manual" ? (
+          <div className="user-guide-footer">
+            <Button onClick={onClose}>{t("userGuideFlow.modal.action.later")}</Button>
+            <Space wrap>
+              <Button type="link" onClick={() => setView("steps")}>
+                {t("userGuideFlow.manual.quickSteps")}
+              </Button>
+              <Button type="primary" icon={<CheckOutlined />} onClick={onClose}>
+                {t("userGuideFlow.modal.action.start")}
+              </Button>
+            </Space>
           </div>
         ) : (
           <div className="user-guide-footer">
@@ -208,8 +224,22 @@ export default function UserGuideModal({
             </div>
           </section>
         ) : view === "roadmap" ? (
-          /* 求职链路路线图：七站两段式竖轨，点站 / Enter / Space 直达对应页面并关弹窗。 */
-          <CareerRoadmap onNavigate={onNavigate} onClose={onClose} />
+          /* 求职链路路线图：七阶段横向，每站 3 个入口各自直达。 */
+          <CareerRoadmap
+            onNavigate={onNavigate}
+            onClose={onClose}
+            onOpenGuide={(sectionId) => {
+              setGuideSection(sectionId);
+              setView("manual");
+            }}
+          />
+        ) : view === "manual" ? (
+          <GuideManual
+            activeSectionId={guideSection}
+            onSectionChange={setGuideSection}
+            onNavigate={onNavigate}
+            onClose={onClose}
+          />
         ) : (
           /* 步骤竖排在左侧当导航，内容在右侧。
           横排一行的做法在模块变多之后标题会互相挤压（截图反馈"小标题有点拥挤"）：

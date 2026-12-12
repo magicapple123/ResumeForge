@@ -18,15 +18,22 @@ const interviewReview = {
   "interviewReview.header.meta": "{time} · {target}",
 
   "interviewReview.card.setup": "Interview review",
+  "interviewReview.question.label": "Interview question",
+  "interviewReview.question.sample":
+    "The interviewer asked: what was the hardest part of this project, how did I find and fix it, and what was the result?",
+  "interviewReview.question.sampleAction": "Fill in a sample",
+  "interviewReview.question.counter": "{count} / {max} characters",
   "interviewReview.placeholder.question":
     "Enter a question you were actually asked, e.g. how did you solve the hard part of this project?",
-  "interviewReview.placeholder.job": "Related job (optional, type keywords to search)",
+  "interviewReview.job.label": "Related job",
+  "interviewReview.job.optional": "Optional",
+  "interviewReview.placeholder.job": "Pick a related job (optional, type keywords to search)",
   "interviewReview.placeholder.resume":
     "Related resume (required for reverse optimization, type keywords to search)",
   /** The dropdown already merges in-app and uploaded resumes; a file can be imported here too. */
-  "interviewReview.resume.label": "Resume",
+  "interviewReview.resume.label": "Related resume",
   "interviewReview.resume.hint":
-    "The dropdown has two groups: in-app resumes and uploaded external resumes. You can also import a resume file.",
+    "In-app and external resumes are both in the dropdown; reverse optimization needs one. You can also import a resume file.",
   "interviewReview.action.analyze": "Analyze the answer approach",
 
   "interviewReview.card.analysis": "Answer approach",

@@ -115,6 +115,12 @@ def writeback_terminal_message(session: Session, proposal_id: str) -> bool:
                 "status": record.status,
                 "target": str((record.preview or {}).get("target") or record.tool_name),
                 "summary": record.result_summary,
+                # 第 11/12 项：终态提示要能直达同一条简历记录并沿用现有撤销语义。
+                # 只投影定位与版本证据，不把参数/正文带进消息上下文。
+                "resume_id": (record.preview or {}).get("resume_id"),
+                "version_id": (record.preview or {}).get("version_id"),
+                "revision": (record.preview or {}).get("revision"),
+                "error": (record.error or "")[:200],
             }
         },
     )

@@ -69,6 +69,10 @@ class SearchConfig(BaseModel):
     # DeepSeek Search / Fetch 的密钥。**这里永远不应出现明文**：读取时是掩码
     # （``********``）或空串，真实密钥由 settings_service 加密后单独存储。
     deepseek_api_key: str = Field(default="", max_length=200)
+    # **只读**：运行时是否已有可用的 DeepSeek 密钥（含借用当前模型 Key）。
+    # 导入弹窗据此在「显式 DeepSeek 网页抓取」时提前提示「去配置」，而不是让用户
+    # 点一次预览才拿到失败。写入端忽略该字段。
+    deepseek_key_ready: bool = Field(default=False)
     # Tavily / Jina 的密钥（同上：读取时只可能是掩码或空串）。
     tavily_api_key: str = Field(default="", max_length=200)
     jina_api_key: str = Field(default="", max_length=200)

@@ -10,7 +10,7 @@
  * 3. **提交无效时聚焦输入框**：焦点由调用方给（这里只负责把 ref 挂到 TextArea 上）。
  */
 import { LinkOutlined } from "@ant-design/icons";
-import { Button, Input, InputNumber, Select, Typography } from "antd";
+import { Alert, Button, Input, InputNumber, Select, Typography } from "antd";
 import type { TextAreaRef } from "antd/es/input/TextArea";
 import type { RefObject } from "react";
 import { t } from "../../i18n";
@@ -42,6 +42,12 @@ interface Props {
   inputError: string | null;
   textareaRef: RefObject<TextAreaRef | null>;
   onSubmit: () => void;
+  /**
+   * 显式选择 DeepSeek 网页抓取时，运行时是否已有可用密钥。
+   * `null` = 还没读到（不拦），`false` = 缺 Key，给出「去配置」深链。
+   */
+  deepseekReady: boolean | null;
+  onConfigureDeepseek: () => void;
 }
 
 export function ImportUrlForm({
@@ -60,6 +66,8 @@ export function ImportUrlForm({
   inputError,
   textareaRef,
   onSubmit,
+  deepseekReady,
+  onConfigureDeepseek,
 }: Props) {
   // 组件用 t()：必须订阅语言变化。
   useLocale();
@@ -133,11 +141,31 @@ export function ImportUrlForm({
             options={[
               { value: "auto", label: t("jobsImport.form.engineAuto") },
               { value: "browser", label: t("jobsImport.form.engineBrowser") },
+              { value: "deepseek", label: t("jobsImport.form.engineDeepseek") },
             ]}
           />
           <Typography.Text type="secondary" className="jobs-import-hint">
             {t("jobsImport.form.engineHint")}
           </Typography.Text>
+          {engine === "deepseek" ? (
+            deepseekReady === false ? (
+              <Alert
+                type="warning"
+                showIcon
+                className="jobs-import-key-alert"
+                title={t("jobsImport.form.deepseekMissing")}
+                action={
+                  <Button size="small" onClick={onConfigureDeepseek}>
+                    {t("jobsImport.form.deepseekConfigure")}
+                  </Button>
+                }
+              />
+            ) : (
+              <Typography.Text type="secondary" className="jobs-import-hint">
+                {t("jobsImport.form.deepseekReady")}
+              </Typography.Text>
+            )
+          ) : null}
         </div>
         <div className="jobs-import-field">
           <Typography.Text strong>{t("jobsImport.form.limitLabel")}</Typography.Text>

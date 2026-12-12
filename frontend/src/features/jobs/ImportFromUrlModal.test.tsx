@@ -5,6 +5,7 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { urlImportTaskStub } from "../../test/urlImportTaskHarness";
@@ -122,7 +123,9 @@ function buildPreview(): FromUrlPreview {
 function Harness({ onImported = vi.fn() }: { onImported?: () => void }) {
   return (
     <AntdApp>
-      <ImportFromUrlModal open onClose={vi.fn()} onImported={onImported} />
+      <MemoryRouter>
+        <ImportFromUrlModal open onClose={vi.fn()} onImported={onImported} />
+      </MemoryRouter>
     </AntdApp>
   );
 }

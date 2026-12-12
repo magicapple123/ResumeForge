@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 #: 一次任务最多抓几条链接：与单次预览的条数上限同口径（200），再多请分批。
 MAX_BATCH_URLS = MAX_PREVIEW_ROWS
 
-_ENGINES = ("auto", "http", "browser")
+_ENGINES = ("auto", "http", "browser", "deepseek")
 _INTENTS = ("auto", "job_list", "job_detail")
 
 #: 单条链接失败时用户看到的那句（原文来自服务层 detail，可直接展示）。
@@ -152,7 +152,7 @@ def _preview_one(ctx: Any, url: str, options: dict[str, Any], limiter: HostRateL
 def handle_job_url_import(ctx: Any) -> None:
     """逐条抓取链接，结果与单条预览同形；单条失败只进 ``failed``，不拖垮整批。
 
-    payload：``{"urls": [str, ...], "engine"?: "auto"|"http"|"browser",
+    payload：``{"urls": [str, ...], "engine"?: "auto"|"http"|"browser"|"deepseek",
     "limit"?: int, "intent"?: "auto"|"job_list"|"job_detail", "pages"?: int}``。
     结果：``{"rows", "failed", "total", "requested", "entries"}``——
     ``rows`` 是各条链接预览行的拼接（字段与 ``/from-url/preview`` 的 ``rows`` 同形，

@@ -10,6 +10,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { App as AntdApp } from "antd";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { OPEN_JOB_IMPORT_EVENT, requestJobUrlImport } from "../desktop/desktopJobImport";
@@ -18,7 +19,11 @@ import { ImportFromUrlLauncher } from "./ImportFromUrlLauncher";
 afterEach(cleanup);
 
 function Wrapper({ children }: { children: ReactNode }) {
-  return <AntdApp>{children}</AntdApp>;
+  return (
+    <AntdApp>
+      <MemoryRouter>{children}</MemoryRouter>
+    </AntdApp>
+  );
 }
 
 function renderLauncher() {

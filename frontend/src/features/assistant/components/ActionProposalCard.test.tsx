@@ -169,7 +169,7 @@ describe("求职偏好提案的两个按钮（T14）", () => {
     });
   }
 
-  it("偏好提案只显示「以后都这样」与「只在这次对话」，不再有拒绝 / 确认执行", async () => {
+  it("偏好提案显示「以后都这样」「只在这次对话」与「拒绝」，没有通用确认执行", async () => {
     getWriteProposal.mockResolvedValue({ proposal: preferenceProposal() });
     renderCard(preferenceProposal());
     const longTerm = await screen.findByRole("button", {
@@ -181,7 +181,12 @@ describe("求职偏好提案的两个按钮（T14）", () => {
         name: new RegExp(t("assistantUi.actionProposal.action.sessionOnly")),
       }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /拒s*绝/ })).toBeNull();
+    // 第 13 项：偏好授权三选一，拒绝必须有出口。
+    expect(
+      screen.getByRole("button", {
+        name: new RegExp(t("assistantUi.actionProposal.action.reject")),
+      }),
+    ).toBeTruthy();
     expect(
       screen.queryByRole("button", {
         name: new RegExp(t("assistantUi.actionProposal.action.approve")),

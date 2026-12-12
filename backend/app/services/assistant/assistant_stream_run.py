@@ -42,7 +42,7 @@ from .assistant_persistence import (
     format_sse,
     update_message_context,
 )
-from .assistant_plan_check import extract_plan_block, summarize_self_check
+from .assistant_plan_check import extract_plan_block, summarize_plan_steps, summarize_self_check
 from .assistant_search_budget import (
     budget_from_metadata,
     effective_search_limit,
@@ -329,6 +329,10 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             plan_block = extract_plan_block("".join(round_text))
             if plan_block:
                 run.assistant_context["plan"] = plan_block
+                # 第 10 项：计划与执行记录按顺序对齐；此刻还没有工具记录，第一步显示「进行中」。
+                run.assistant_context["plan_steps"] = summarize_plan_steps(
+                    plan_block, [], finished=False
+                )
         if not calls:
             break
 
@@ -357,6 +361,10 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
         # Q-40：自检汇总（步数 + 空结果工具）。对照原始请求的结论由模型写出，这里只落
         # 可核对的结构化事实；空结果必须重试或明说"没查到"，不许静默继续。
         run.assistant_context["self_check"] = summarize_self_check(run.tool_records)
+        if run.assistant_context.get("plan"):
+            run.assistant_context["plan_steps"] = summarize_plan_steps(
+                str(run.assistant_context["plan"]), run.tool_records, finished=False
+            )
         run.assistant_context["run_trace"] = run_trace_payload(run.trace)
         await run_sync(
             update_message_context,
@@ -418,6 +426,17 @@ async def _finalize_run(
         # 失败路径也收集最后一轮 usage（PR-07-6）：轮循环的 record_round 因异常被跳过，
         # provider 的 last_usage 在上面的 aclose finally 里已写好。能拿到多少算多少。
         run.budget.record_round(run.provider)
+        # 第 10 项：中断/失败时计划也定版——没跑到的步骤显示「待执行」，失败那步显示失败。
+        if run.assistant_context.get("plan"):
+            run.assistant_context["plan_steps"] = summarize_plan_steps(
+                str(run.assistant_context["plan"]), run.tool_records, finished=True
+            )
+            await run_sync(
+                update_message_context,
+                run.assistant_message_id,
+                dict(run.assistant_context),
+                factory=run.factory,
+            )
         usage_payload = run.budget.usage_summary(
             provider=run.provider, finish_reason=usage_finish_reason
         )

@@ -12,6 +12,9 @@ const questionBankPanel = {
     "Choose a job, an internal or external resume, or upload materials to generate basics, project deep-dives, and questions for the interviewer.",
   "questionBankPanel.select.jobPlaceholder": "Related job (optional, type to search)",
   "questionBankPanel.select.resumePlaceholder": "Related resume (optional, type to search)",
+  "questionBankPanel.form.jobLabel": "Target job",
+  "questionBankPanel.form.resumeLabel": "Interview resume",
+  "questionBankPanel.form.requirementsOptional": "(optional)",
   "questionBankPanel.action.generate": "Generate questions",
   "questionBankPanel.action.startSession": "Start mock interview",
   "questionBankPanel.action.saveCopy": "Save as copy",
@@ -22,15 +25,20 @@ const questionBankPanel = {
   "questionBankPanel.form.requirementsPlaceholder":
     "Optional: focus areas, e.g. more project trade-offs and quantified results",
   "questionBankPanel.form.perTypeLabel": "Questions per type",
-  "questionBankPanel.form.perType.few": "Few",
-  "questionBankPanel.form.perType.normal": "Normal",
-  "questionBankPanel.form.perType.many": "Many",
+  "questionBankPanel.form.perType.few": "3 questions",
+  "questionBankPanel.form.perType.normal": "5 questions",
+  "questionBankPanel.form.perType.many": "8 questions",
   "questionBankPanel.form.difficultyLabel": "Difficulty",
   "questionBankPanel.form.difficulty.easy": "Easy",
   "questionBankPanel.form.difficulty.medium": "Medium",
   "questionBankPanel.form.difficulty.hard": "Hard",
   "questionBankPanel.form.difficulty.any": "Any",
   "questionBankPanel.form.includeProfile": "Use my profile",
+  "questionBankPanel.form.includeProfileTip":
+    "When on, questions also draw on your experience and achievements in the profile ledger. When off, the selected job and resume are still used.",
+  "questionBankPanel.form.estimate": "~{count} questions",
+  "questionBankPanel.form.estimateTip":
+    "Basics, project deep-dives, and questions for the interviewer; about {count} per type.",
   "questionBankPanel.toast.autoSaved": "Saved to question bank history",
   "questionBankPanel.empty.needSelection":
     "Choose a job, resume, or uploaded materials to generate questions",

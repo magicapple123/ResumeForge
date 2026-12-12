@@ -76,10 +76,6 @@ export function useSetupFormState(
   // 未选岗位时展示全部内部与外部简历，岗位材料和简历材料可以分别选择。
   const watchedJobId = Form.useWatch("jobId", form) as number | undefined;
   const watchedResumeValue = Form.useWatch("resumeId", form) as string | undefined;
-  // 人设与风格互斥（问题 06）：**看的是实时值**，所以用 useWatch 而不是读 initialValues——
-  // 用户边打人设，风格下拉边变灰，无需先提交或失焦。
-  const persona = Form.useWatch("persona", form) as string | undefined;
-  const hasPersona = (persona ?? "").trim().length > 0;
   // 轮数两档（问题 05）：只有「指定轮数」才渲染输入框，默认「自动」。
   const roundsMode = (Form.useWatch("roundsMode", form) as RoundsMode | undefined) ?? "auto";
   const showRoundsInput = roundsMode === "custom";
@@ -171,7 +167,6 @@ export function useSetupFormState(
     resumeFileOrigin,
     setResumeFileOrigin,
     resumeSelect,
-    hasPersona,
     showRoundsInput,
     currentMaterialText,
   };

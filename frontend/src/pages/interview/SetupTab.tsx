@@ -25,7 +25,7 @@ import {
   Typography,
 } from "antd";
 import type { FormInstance } from "antd";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 import { t } from "../../i18n";
 import {
   INTERVIEW_DIFFICULTY_LABEL_KEYS,
@@ -40,16 +40,26 @@ import {
   MAX_INTERVIEW_ROUNDS,
   MIN_INTERVIEW_ROUNDS,
 } from "../../types";
-import type { InterviewMaterialExtract } from "../../types";
+import type { InterviewMaterialExtract, InterviewerStyle } from "../../types";
 import { decodeResumeRef } from "../../types/resumeRef";
 import { HintLabel } from "../../components/common/HintDetail";
 import { useSetupCardWide } from "../../features/interview/useSetupCardWide";
 import { JANE_FACE_SOURCES } from "./janeFaces";
-import { MaterialSourceField } from "./MaterialSourceField";
+import {
+  MaterialSourceField,
+  MaterialSourceToggle,
+  type MaterialSourceMode,
+} from "./MaterialSourceField";
 import type { SetupForm } from "./useSetupFormState";
 import { useSetupFormState } from "./useSetupFormState";
 
 export type { RoundsMode, SetupForm } from "./useSetupFormState";
+
+/** 默认面试官风格：取协议白名单的第一项，避免再写一份中文字面量。 */
+const DEFAULT_STYLE: InterviewerStyle = INTERVIEWER_STYLES[0];
+
+/** 「自定义」不是协议值：它只表示"这一档用人设文本"，提交时仍带最近一次预设风格。 */
+type StyleChoice = InterviewerStyle | "custom";
 
 /** 「指定轮数」档的取值是否合法：越界或空值都按默认值附近夹回来，不把 NaN 递给后端。 */
 function clampRounds(value: number | undefined | null): number | null {
@@ -78,10 +88,12 @@ export function SetupTab({
   // 本卡用模块级 t()：必须订阅语言变化，否则切语言后表单文案不重渲染。
   useLocale();
   const { message } = App.useApp();
-  const navigate = useNavigate();
   // 06：卡片宽度 ≥ 900px 时控件切到 middle 档（24px → 32px）。间距与内边距由
   // `modules-interview-setup.css` 的容器查询负责，两者阈值必须一致。
   const { ref: cardRef, wide } = useSetupCardWide();
+  // 风格档位：预设 4 项之外多一个「自定义」。它不是协议值——选预设时写回
+  // `interviewerStyle`，选自定义时只展开人设框，提交仍带最近一次预设（后端字段必填）。
+  const [styleChoice, setStyleChoice] = useState<StyleChoice>(DEFAULT_STYLE);
   const {
     jobSelect,
     resumeSource,
@@ -91,7 +103,6 @@ export function SetupTab({
     resumeFileOrigin,
     setResumeFileOrigin,
     resumeSelect,
-    hasPersona,
     showRoundsInput,
     currentMaterialText,
   } = useSetupFormState(form, initialJobId, initialResumeMaterial);
@@ -118,9 +129,39 @@ export function SetupTab({
       roundsMode: values.roundsMode === "custom" ? "custom" : "auto",
       // 自动档下 rounds 只是表单里的占位值（页面按档位改传硬性保险），但不能是 NaN。
       rounds: rounds ?? 6,
+      // 预设档一律不带人设：用户可能先写了人设再切回预设，留着会让提示词继续覆盖风格。
+      persona: styleChoice === "custom" ? (values.persona ?? "").trim() : "",
+      // 自定义且人设为空时回落到最近一次预设（"留空用上次预设"）。
+      interviewerStyle:
+        styleChoice === "custom" ? (values.interviewerStyle ?? DEFAULT_STYLE) : styleChoice,
       jobMaterial: null,
       resumeMaterial: resumeSource === "file" ? resumeMaterial : null,
     });
+  };
+
+  const changeStyle = (value: StyleChoice) => {
+    setStyleChoice(value);
+    // 选预设就把它写回表单值；选自定义时保持最近一次预设不动。
+    if (value !== "custom") form.setFieldValue("interviewerStyle", value);
+  };
+
+  /** 简历来源切换：文件与记录互斥，切走一侧就清掉另一侧的残留值。 */
+  const changeResumeMode = (mode: MaterialSourceMode) => {
+    setResumeSource(mode);
+    if (mode === "file") {
+      form.setFieldValue("resumeId", undefined);
+      return;
+    }
+    // 切回记录侧：外部简历的复合引用不能再留着——它没有内部 id，留着会让必填校验通过、
+    // 提交时却既没有 resume_id 也没有材料。
+    const current = form.getFieldValue("resumeId") as string | undefined;
+    if (decodeResumeRef(current)?.kind === "external") {
+      form.setFieldValue("resumeId", undefined);
+      if (resumeFileOrigin === "external") {
+        setResumeMaterial(null);
+        setResumeFileOrigin(null);
+      }
+    }
   };
 
   return (
@@ -167,240 +208,220 @@ export function SetupTab({
           }
         }}
       >
-        {/* 外层纵向堆叠（第 8 条）：auto-fit 主栅格会被"整行"元素逼出多于 4 条的轨道，
-            4 个字段只占前 4 条，右边那条轨道就是原来那片空白。 */}
-        <div className="interview-setup-stack">
-          {/* 材料行（问题 7）：两个材料字段单独成组，容器是 auto-fit 栅格 + align-items: start，
-              两侧各自按内容高度排，不被对侧的下拉 / 文件区拉高。 */}
-          <div className="interview-setup-materials">
-            {/* 岗位材料：只从记录选（Q3），岗位由岗位广场按链接导入。 */}
-            <Form.Item
-              label={
-                <HintLabel
-                  text={t("interviewPage.setup.jobLabel")}
-                  detail={t("interviewPage.setup.scopeHint")}
-                  hintLabel={t("interviewPage.setup.scopeHintAria")}
-                />
-              }
-              name="jobId"
-              className="interview-material-field"
-              rules={[{ required: true, message: t("interviewPage.setup.jobRequired") }]}
-              extra={
-                <>
-                  <MaterialSourceField
-                    kind="job"
-                    mode="record"
-                    material={null}
-                    disabled={starting}
-                    allowFile={false}
-                    onModeChange={() => undefined}
-                    onMaterialChange={() => undefined}
+        {/* 三页统一的录入区版式（2026-12）：左栏放材料与考察重点，右栏放参数与主操作。
+            左栏宽、右栏窄，右栏贴一条发丝线；窄屏（@media 1092）收成单列。 */}
+        <div className="interview-setup-body">
+          <div className="interview-setup-main">
+            {/* 材料行（问题 7）：两个材料字段各占一列、按内容高度排；来源开关是标签行
+                右侧的一个文字链接（导入文件 / 选择已有简历），不再挤占下拉宽度。 */}
+            <div className="interview-setup-materials">
+              {/* 岗位材料：只从记录选。没有合适岗位时去岗位广场导入后回来选，
+                这里不再挂第二个入口（取消「从链接导入」）。 */}
+              <Form.Item
+                label={
+                  <HintLabel
+                    text={t("interviewPage.setup.jobLabel")}
+                    detail={t("interviewPage.setup.scopeHint")}
+                    hintLabel={t("interviewPage.setup.scopeHintAria")}
                   />
-                  {/* 没有合适岗位时的唯一出口：去岗位广场从链接导入，再回来这里选。 */}
-                  <Button
-                    type="link"
-                    size="small"
-                    className="interview-job-link-hint"
-                    onClick={() => navigate("/jobs")}
-                  >
-                    {t("interviewPage.setup.jobFromLink")}
-                  </Button>
-                </>
-              }
-            >
-              <Select
-                allowClear
-                placeholder={t("interviewPage.setup.jobPlaceholder")}
-                {...jobSelect.selectProps}
-              />
-            </Form.Item>
-            {/* 简历材料（#41 / #25）：从记录选 / 导入文件二选一；记录侧下拉分两组
+                }
+                name="jobId"
+                className="interview-material-field"
+                rules={[{ required: true, message: t("interviewPage.setup.jobRequired") }]}
+              >
+                <Select
+                  allowClear
+                  placeholder={t("interviewPage.setup.jobPlaceholder")}
+                  {...jobSelect.selectProps}
+                />
+              </Form.Item>
+              {/* 简历材料（#41 / #25）：从记录选 / 导入文件二选一；记录侧下拉分两组
                 （本应用的简历 / 外部简历，见 `useInterviewResumeSelect`）。extra 多一行
                 「当前材料」——外部简历的正文落在文件侧，这行是选完之后唯一常驻的来源说明。 */}
-            <Form.Item
-              label={
-                resumeSource === "record" && resumeSelect.hasTextlessExternal ? (
-                  <HintLabel
-                    text={t("interviewPage.setup.resumeLabel")}
-                    detail={t("interviewPage.setup.resumeNoTextHelp")}
-                    hintLabel={t("interviewPage.setup.resumeNoTextAria")}
-                  />
-                ) : (
-                  t("interviewPage.setup.resumeLabel")
-                )
-              }
-              name="resumeId"
-              className="interview-material-field"
-              rules={
-                resumeSource === "record"
-                  ? [{ required: true, message: t("interviewPage.setup.resumeRequired") }]
-                  : []
-              }
-              extra={
-                <>
-                  {/* 「当前材料」（#25）：external 的正文不进下拉的 value（它走 resume_material），
-                      所以这份提示是外部简历选完之后**唯一**常驻的来源说明。放在来源控件之前：
-                      记录侧来源开关浮在 Select 行右侧，不影响排版；文件侧按 Select → 当前材料
-                      → 来源开关 → 上传区的自然读序排列（Q9）。 */}
-                  <Typography.Text type="secondary" className="interview-resume-current">
-                    {currentMaterialText}
-                  </Typography.Text>
-                  <MaterialSourceField
-                    kind="resume"
-                    mode={resumeSource}
-                    material={resumeMaterial}
-                    disabled={starting}
-                    onModeChange={(mode) => {
-                      setResumeSource(mode);
-                      if (mode === "file") {
-                        // 文件与记录互斥：切到文件侧时不能留着记录侧的 id。
-                        form.setFieldValue("resumeId", undefined);
-                        return;
-                      }
-                      // 切回记录侧：外部简历的复合引用不能再留着——它没有内部 id，留着会
-                      // 让必填校验通过、提交时却既没有 resume_id 也没有材料。
-                      const current = form.getFieldValue("resumeId") as string | undefined;
-                      if (decodeResumeRef(current)?.kind === "external") {
-                        form.setFieldValue("resumeId", undefined);
-                        if (resumeFileOrigin === "external") {
-                          setResumeMaterial(null);
-                          setResumeFileOrigin(null);
-                        }
-                      }
-                    }}
-                    onMaterialChange={(material) => {
-                      setResumeMaterial(material);
-                      // 换过文件就不再是"外部简历的正文"了（否则「当前材料」会认错来源）。
-                      setResumeFileOrigin(material ? "file" : null);
-                    }}
-                  />
-                </>
-              }
-            >
-              <Select
-                allowClear
-                disabled={resumeSource === "file" || undefined}
-                placeholder={t("interviewPage.setup.resumePlaceholder")}
-                {...resumeSelect.selectProps}
-              />
-            </Form.Item>
-          </div>
-          <div className="interview-setup-fields">
-            <Form.Item label={t("interviewPage.setup.typeLabel")} name="interviewType">
-              <Select
-                options={INTERVIEW_TYPES.map((value) => ({
-                  value,
-                  label: t(INTERVIEW_TYPE_LABEL_KEYS[value]),
-                }))}
-              />
-            </Form.Item>
-            <Form.Item label={t("interviewPage.setup.difficultyLabel")} name="difficulty">
-              <Select
-                options={INTERVIEW_DIFFICULTIES.map((value) => ({
-                  value,
-                  label: t(INTERVIEW_DIFFICULTY_LABEL_KEYS[value]),
-                }))}
-              />
-            </Form.Item>
-            {/* 轮数（问题 05）：两档短文案 + 条件输入框（`noStyle` 与 Segmented 同行，外面那个
-              Form.Item 只提供 label，校验由 submit() 兜）。档位说明收进 label 旁的 ⓘ，
-              不再独占一行把整行撑高。 */}
-            <Form.Item
-              label={
-                <HintLabel
-                  text={t("interviewPage.setup.roundsLabel")}
-                  detail={t("interviewPage.setup.roundsExtra")}
-                  hintLabel={t("interviewPage.setup.roundsHintAria")}
+              <Form.Item
+                label={
+                  resumeSource === "record" && resumeSelect.hasTextlessExternal ? (
+                    <HintLabel
+                      text={t("interviewPage.setup.resumeLabel")}
+                      detail={t("interviewPage.setup.resumeNoTextHelp")}
+                      hintLabel={t("interviewPage.setup.resumeNoTextAria")}
+                    />
+                  ) : (
+                    t("interviewPage.setup.resumeLabel")
+                  )
+                }
+                name="resumeId"
+                className="interview-material-field"
+                rules={
+                  resumeSource === "record"
+                    ? [{ required: true, message: t("interviewPage.setup.resumeRequired") }]
+                    : []
+                }
+                extra={
+                  <>
+                    {/* 来源开关浮在标签行右侧（与 Select 顶边齐平，见 CSS）：放进 label 里会让
+                      下拉的无障碍名变成"面试简历 导入文件"这种拼接串。 */}
+                    <MaterialSourceToggle
+                      mode={resumeSource}
+                      disabled={starting}
+                      onChange={changeResumeMode}
+                    />
+                    <Typography.Text type="secondary" className="interview-resume-current">
+                      {currentMaterialText}
+                    </Typography.Text>
+                    <MaterialSourceField
+                      kind="resume"
+                      mode={resumeSource}
+                      material={resumeMaterial}
+                      disabled={starting}
+                      showSwitch={false}
+                      onModeChange={changeResumeMode}
+                      onMaterialChange={(material) => {
+                        setResumeMaterial(material);
+                        // 换过文件就不再是"外部简历的正文"了（否则「当前材料」会认错来源）。
+                        setResumeFileOrigin(material ? "file" : null);
+                      }}
+                    />
+                  </>
+                }
+              >
+                <Select
+                  allowClear
+                  disabled={resumeSource === "file" || undefined}
+                  placeholder={t("interviewPage.setup.resumePlaceholder")}
+                  {...resumeSelect.selectProps}
                 />
-              }
+              </Form.Item>
+            </div>
+            {/* 考察重点横跨左栏：输入框 + 右侧一句"留空则通用"，不额外占一行高度。 */}
+            <Form.Item
+              label={t("interviewPage.setup.focusLabel")}
+              className="interview-setup-focus"
             >
-              <div className="interview-setup-rounds">
-                <Form.Item name="roundsMode" noStyle>
-                  <Segmented
-                    disabled={starting}
-                    options={[
-                      { value: "auto", label: t("interviewPage.setup.roundsAuto") },
-                      { value: "custom", label: t("interviewPage.setup.roundsModeCustom") },
-                    ]}
-                  />
+              <div className="interview-setup-focus-row">
+                <Form.Item name="focus" noStyle>
+                  <Input maxLength={255} placeholder={t("interviewPage.setup.focusExtra")} />
                 </Form.Item>
-                {/* 「自动」档整块不渲染（不是禁用）：留着会让人以为自动也能设轮数。单位用
-                  Space.Addon 而不是 InputNumber 的 addonAfter（v6 已废弃）。 */}
-                {showRoundsInput ? (
-                  <Space.Compact>
-                    <Form.Item name="rounds" noStyle>
-                      <InputNumber
-                        min={MIN_INTERVIEW_ROUNDS}
-                        max={MAX_INTERVIEW_ROUNDS}
-                        precision={0}
-                        disabled={starting}
-                      />
-                    </Form.Item>
-                    <Space.Addon>{t("interviewPage.setup.roundsUnit")}</Space.Addon>
-                  </Space.Compact>
-                ) : null}
+                <Typography.Text type="secondary" className="interview-setup-focus-hint">
+                  {t("interviewPage.setup.focusPlaceholder")}
+                </Typography.Text>
               </div>
             </Form.Item>
-            <Form.Item label={t("interviewPage.setup.focusLabel")} name="focus">
-              <Input maxLength={255} placeholder={t("interviewPage.setup.focusPlaceholder")} />
-            </Form.Item>
           </div>
-          {/* 风格与人设（问题 06 / 第 2 条）：二者互斥，并排后"填了人设、风格置灰"一眼可读。 */}
-          <div className="interview-setup-persona">
-            <Form.Item
-              label={t("interviewPage.setup.styleLabel")}
-              name="interviewerStyle"
-              // 禁用但**不清空**：后端 `interviewer_style` 是 Literal 必填，清空会 422；
-              // 真正让它不生效的是提示词（persona 非空时风格整条链路被跳过）。
-              extra={
-                hasPersona ? (
-                  <Typography.Text type="warning">
-                    {t("interviewPage.setup.styleExtraIgnored")}
-                  </Typography.Text>
-                ) : undefined
-              }
-            >
-              <Select
-                disabled={hasPersona || starting}
-                options={INTERVIEWER_STYLES.map((value) => ({
-                  value,
-                  label: t(INTERVIEWER_STYLE_LABEL_KEYS[value]),
-                }))}
-              />
-            </Form.Item>
-            <Form.Item
-              label={
-                <span>
-                  {t("interviewPage.setup.personaLabel")}
-                  {/* 说明放在标签行里但 aria-hidden：可访问名仍是「自定义人设（选填）」本身，
-                      不会变成"标签 + 说明"的长串（精确查询与读屏口径都不变）。 */}
-                  <span className="interview-setup-label-hint" aria-hidden="true">
-                    {t("interviewPage.setup.personaOverrideHint")}
-                  </span>
-                </span>
-              }
-              name="persona"
-            >
-              <Input.TextArea
-                autoSize={{ minRows: wide ? 3 : 2, maxRows: wide ? 6 : 5 }}
-                maxLength={2000}
-                showCount
-                placeholder={t("interviewPage.setup.personaExtra")}
+          <div className="interview-setup-side">
+            <div className="interview-setup-side-fields">
+              <Form.Item label={t("interviewPage.setup.typeLabel")} name="interviewType">
+                <Segmented
+                  block
+                  className="interview-setup-seg"
+                  options={INTERVIEW_TYPES.map((value) => ({
+                    value,
+                    label: t(INTERVIEW_TYPE_LABEL_KEYS[value]),
+                  }))}
+                />
+              </Form.Item>
+              <Form.Item label={t("interviewPage.setup.difficultyLabel")} name="difficulty">
+                <Segmented
+                  block
+                  className="interview-setup-seg"
+                  options={INTERVIEW_DIFFICULTIES.map((value) => ({
+                    value,
+                    label: t(INTERVIEW_DIFFICULTY_LABEL_KEYS[value]),
+                  }))}
+                />
+              </Form.Item>
+              {/* 轮数（问题 05）：两档短文案 + 条件输入框（`noStyle` 与 Segmented 同行，
+                  外面那个 Form.Item 只提供 label，校验由 submit() 兜）。 */}
+              <Form.Item
+                label={
+                  <HintLabel
+                    text={t("interviewPage.setup.roundsLabel")}
+                    detail={t("interviewPage.setup.roundsExtra")}
+                    hintLabel={t("interviewPage.setup.roundsHintAria")}
+                  />
+                }
+              >
+                <div className="interview-setup-rounds">
+                  <Form.Item name="roundsMode" noStyle>
+                    <Segmented
+                      disabled={starting}
+                      options={[
+                        { value: "auto", label: t("interviewPage.setup.roundsAuto") },
+                        { value: "custom", label: t("interviewPage.setup.roundsModeCustom") },
+                      ]}
+                    />
+                  </Form.Item>
+                  {/* 「自动」档整块不渲染（不是禁用）：留着会让人以为自动也能设轮数。 */}
+                  {showRoundsInput ? (
+                    <Space.Compact>
+                      <Form.Item name="rounds" noStyle>
+                        <InputNumber
+                          min={MIN_INTERVIEW_ROUNDS}
+                          max={MAX_INTERVIEW_ROUNDS}
+                          precision={0}
+                          disabled={starting}
+                        />
+                      </Form.Item>
+                      <Space.Addon>{t("interviewPage.setup.roundsUnit")}</Space.Addon>
+                    </Space.Compact>
+                  ) : null}
+                </div>
+              </Form.Item>
+            </div>
+            {/* 面试官风格：预设四项 + 自定义。选「自定义」才展开人设框（2000 字上限），
+                人设为空时提交回落到最近一次预设，切回预设时人设不再参与提示词。 */}
+            <div className="interview-setup-style">
+              <Typography.Text strong className="interview-setup-style-title">
+                {t("interviewPage.setup.styleLabel")}
+              </Typography.Text>
+              <Segmented
+                block
+                className="interview-setup-seg"
+                value={styleChoice}
                 disabled={starting}
+                onChange={(value) => changeStyle(value as StyleChoice)}
+                options={[
+                  ...INTERVIEWER_STYLES.map((value) => ({
+                    value,
+                    label: t(INTERVIEWER_STYLE_LABEL_KEYS[value]),
+                  })),
+                  { value: "custom", label: t("interviewPage.setup.style.custom") },
+                ]}
               />
-            </Form.Item>
+              {styleChoice === "custom" ? (
+                <Form.Item name="persona" className="interview-setup-persona-field">
+                  <Input.TextArea
+                    aria-label={t("interviewPage.setup.personaLabel")}
+                    autoSize={{ minRows: 2, maxRows: wide ? 6 : 4 }}
+                    maxLength={2000}
+                    showCount
+                    placeholder={t("interviewPage.setup.personaExtra")}
+                    disabled={starting}
+                  />
+                </Form.Item>
+              ) : null}
+              <Typography.Text type="secondary" className="interview-setup-style-hint">
+                {t("interviewPage.setup.style.hint")}
+              </Typography.Text>
+              <Form.Item name="interviewerStyle" hidden>
+                <Input />
+              </Form.Item>
+            </div>
+            <div className="interview-setup-actions">
+              <Typography.Text type="secondary" className="interview-setup-actions-hint">
+                {t("interviewPage.setup.confidenceTip")}
+              </Typography.Text>
+              <Button
+                type="primary"
+                htmlType="submit"
+                icon={<PlayCircleOutlined />}
+                loading={starting}
+              >
+                {t("interviewPage.setup.start")}
+              </Button>
+            </div>
           </div>
         </div>
-        {/* 06：底部操作区独立成块——宽屏档用一条发丝线 + 上内边距把「开始面试」从字段里
-            分出来；窄屏档这条类名下没有规则，版面与改动前一致。 */}
-        <Space wrap className="interview-setup-actions">
-          <Button type="primary" htmlType="submit" icon={<PlayCircleOutlined />} loading={starting}>
-            {t("interviewPage.setup.start")}
-          </Button>
-          <Typography.Text type="secondary">
-            {t("interviewPage.setup.confidenceTip")}
-          </Typography.Text>
-        </Space>
       </Form>
     </Card>
   );

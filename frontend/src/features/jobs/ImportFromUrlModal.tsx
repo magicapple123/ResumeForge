@@ -17,7 +17,9 @@
 import { App, Button, Modal, Radio, Space, Typography } from "antd";
 import type { TextAreaRef } from "antd/es/input/TextArea";
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import EmptyState from "../../components/common/EmptyState";
+import { getSearchConfig } from "../../api/settings";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { commitFromUrl } from "./importFromUrlApi";
@@ -51,8 +53,16 @@ export function ImportFromUrlModal({ open, onClose, onImported }: Props) {
   // 组件用 t()：必须订阅语言变化。
   useLocale();
   const { message } = App.useApp();
+  const navigate = useNavigate();
   const [url, setUrl] = useState("");
   const [engine, setEngine] = useState<FetchEngine>("auto");
+  /**
+   * 显式 DeepSeek 网页抓取是否已有可用密钥。
+   *
+   * `null` = 还没读到 / 后端没给这个只读字段（不拦，交给真实请求给出原因）；
+   * `false` = 运行时确实没有 Key（含借用模型 Key），先给「去配置」而不是让用户白点一次。
+   */
+  const [deepseekReady, setDeepseekReady] = useState<boolean | null>(null);
   const [limit, setLimit] = useState<number | null>(null);
   // #16 分页：默认只抓 1 页；只跟随页面自己给出的「下一页」，不猜 URL 模板。
   const [pages, setPages] = useState(1);
@@ -82,6 +92,25 @@ export function ImportFromUrlModal({ open, onClose, onImported }: Props) {
 
   const batch = useUrlImportBatch();
   const visual = useVisualRecapture();
+
+  // 只在弹窗打开时读一次搜索凭据状态：设置页保存后重新打开就会反映最新值。
+  useEffect(() => {
+    if (!open) return undefined;
+    let alive = true;
+    getSearchConfig()
+      .then((config) => {
+        if (!alive) return;
+        setDeepseekReady(
+          typeof config.deepseek_key_ready === "boolean" ? config.deepseek_key_ready : null,
+        );
+      })
+      .catch(() => {
+        if (alive) setDeepseekReady(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   // 链接列表与抓取参数落草稿：判空后才写（首帧空值不许覆盖刚恢复的草稿）。
   useEffect(() => {
@@ -127,6 +156,11 @@ export function ImportFromUrlModal({ open, onClose, onImported }: Props) {
   /** 开跑一批：非法行只列出来，合法行继续跑；一条都不能跑时聚焦输入框。 */
   const startBatch = (intent: "auto" | "job_detail" = "auto") => {
     setInputError(null);
+    if (engine === "deepseek" && deepseekReady === false) {
+      // 没有 Key 时一次请求都不该发：就地给「去配置」，保留已粘贴的草稿。
+      message.warning(t("jobsImport.form.deepseekMissing"));
+      return;
+    }
     const result = batch.start(url, {
       engine,
       limit: limit ?? 0,
@@ -150,6 +184,18 @@ export function ImportFromUrlModal({ open, onClose, onImported }: Props) {
   const cancelBatch = () => {
     const stopped = batch.cancel();
     if (stopped > 0) message.info(t("jobsImport.progress.batchCancelled", { count: stopped }));
+  };
+
+  /**
+   * 「去配置」：直达外部连接里的 DeepSeek 凭据行（未配置时该行会自动进编辑态）。
+   *
+   * 先按正常关闭收起弹窗：输入草稿已经在 sessionStorage 里，回来能接着粘贴。
+   * `tab=connections` 是这一行的**宿主分组**（`settingsFocus.hostSectionOfAnchor` 同口径），
+   * 指错分组会让深链落空——这是 #9 修过的同一个坑。
+   */
+  const configureDeepseek = () => {
+    close();
+    navigate("/settings?tab=connections#conn-search-deepseek");
   };
 
   const hasExisting = rows.some((row) => row.existing_job_id != null);
@@ -178,7 +224,9 @@ export function ImportFromUrlModal({ open, onClose, onImported }: Props) {
       sourceItemId: row.sourceItemId,
       url: source.url,
       label: row.data?.title?.trim() || t("jobsImport.preview.untitled"),
-      engine,
+      // 视觉重抓是「浏览器截图 → 识图」的独立链路（15B.1）：即使用户把抓取方式选了
+      // DeepSeek，这一步仍走浏览器截图，不让一个不返回截图的抓取档混进来。
+      engine: engine === "deepseek" ? "browser" : engine,
       fields,
       current: { ...(row.data ?? {}) },
     });
@@ -315,6 +363,8 @@ export function ImportFromUrlModal({ open, onClose, onImported }: Props) {
           inputError={inputError}
           textareaRef={textareaRef}
           onSubmit={() => startBatch()}
+          deepseekReady={deepseekReady}
+          onConfigureDeepseek={configureDeepseek}
         />
       </ImportUrlSourceSummary>
 

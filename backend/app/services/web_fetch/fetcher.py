@@ -38,7 +38,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import replace
 from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
@@ -51,74 +51,36 @@ from .deepseek_fallback import DEEPSEEK_ENGINE, FallbackUnavailable
 from .deepseek_fallback import fetch_text as fetch_deepseek_text
 from .deepseek_fallback import resolve_key as resolve_deepseek_key
 from .errors import WebFetchError
+from .fetcher_types import (
+    MAX_PAGES_PER_TASK,
+    SAME_HOST_INTERVAL_SECONDS,
+    FetchConfig,
+    FetchedPage,
+    FetchedPages,
+)
 from .html_utils import has_spa_marker, html_to_text
-from .http_engine import MAX_RESPONSE_BYTES, RawHttpPage, fetch_http, user_agent
+from .http_engine import RawHttpPage, fetch_http, user_agent
+from .job_evidence import page_has_job_evidence
 from .pagination import find_next_page_url, same_site_host
 from .url_policy import HostRateLimiter, UrlRejected, resolve_and_check
 
 logger = logging.getLogger(__name__)
 
-#: 单任务最多抓多少个页面（列表 1 页 + 详情 N 页都算进来）。
-MAX_PAGES_PER_TASK = 10
-#: 同域请求最小间隔（秒）。
-SAME_HOST_INTERVAL_SECONDS = 2.0
 #: 自动升级判据里的正文长度阈值（字符）。
 UPGRADE_TEXT_THRESHOLD = 800
-#: **用户可选**的引擎（``deepseek`` 不在其中：它是 auto 下的兜底档，不是一种"选择"）。
-ENGINES = ("auto", "http", "browser")
+#: 用户可选的引擎。``deepseek`` 现在既能在 auto 下兜底，也能被**显式选择**：
+#: 站点反爬/纯 JS 时，用户可以直接跳过本地两档，只用官方网页抓取。
+ENGINES = ("auto", "http", "browser", "deepseek")
+#: 兜底档的账号级原因 → 用户可读文案（显式选择时直接展示，不做静默回落）。
+_DEEPSEEK_REASONS = {
+    "missing_key": "未配置 DeepSeek API Key，请到「设置 → 外部连接」配置后再试",
+    "unauthorized": "DeepSeek API Key 无效或已过期，请在设置中更新",
+    "insufficient_balance": "DeepSeek 账户余额不足，暂时无法网页抓取",
+    "rate_limited": "DeepSeek 请求过于频繁（已限流），请稍后再试",
+}
 #: 翻页停止原因（结果里如实返回，前端据此给用户看）。兜底档不新增停止原因：
 #: 它成功时就是一次正常抓取，失败时仍是 ``http_error``，原因写在 ``errors`` 里。
 STOP_REASONS = ("no_next", "limit", "http_error", "rejected")
-
-
-@dataclass(frozen=True)
-class FetchConfig:
-    """一次抓取任务的预算与引擎选择。"""
-
-    engine: str = "auto"
-    timeout: float = 5.0
-    max_bytes: int = MAX_RESPONSE_BYTES
-    max_pages: int = MAX_PAGES_PER_TASK
-    min_interval: float = SAME_HOST_INTERVAL_SECONDS
-
-
-@dataclass(frozen=True)
-class FetchedPage:
-    """统一后的页面快照（两个引擎的产出都收敛成这个形状）。"""
-
-    url: str
-    status_code: int
-    content_type: str
-    #: 人可读正文：HTML 是可见文本，JSON 是原文（由抽取层再解析）。
-    text: str
-    engine: str
-    #: 抓取日（YYYY-MM-DD）：相对日期（3天前/昨天）换算的基准，也是预览里的标注依据。
-    fetched_on: str
-    html: str = ""
-    json_payloads: list[Any] = field(default_factory=list)
-    #: 是否经代理抓取（T03）。**三态**：True/False 只由 http 档给出；browser 与
-    #: deepseek 档恒为 None——它们在别的进程/服务端出网，这里没有资格替它们断言。
-    via_proxy: bool | None = None
-
-
-@dataclass(frozen=True)
-class FetchedPages:
-    """一次列表抓取的翻页结果（#16 分页）。
-
-    `stop_reason` 四值：`no_next`（页面没有下一页）/ `limit`（达到请求页数或任务
-    10 页上限，`truncated=True`）/ `http_error`（某一页抓取失败，保留之前的页）/
-    `rejected`（下一页未通过 SSRF 校验，不泄露内网细节）。
-    """
-
-    pages: tuple[FetchedPage, ...]
-    pages_fetched: int
-    truncated: bool
-    stop_reason: str
-    errors: tuple[str, ...] = ()
-
-    @property
-    def first(self) -> FetchedPage | None:
-        return self.pages[0] if self.pages else None
 
 
 def today_string() -> str:
@@ -177,15 +139,19 @@ class JobFetcher:
     # ===== 对外入口 =====
 
     def fetch(self, url: str, *, engine: str | None = None) -> FetchedPage:
-        """抓取一个页面；引擎非法 / 页数超预算 / 三档全失败时抛 WebFetchError。
+        """抓取一个页面；引擎非法 / 页数超预算 / 各档全失败时抛 WebFetchError。
 
         成功时 ``FetchedPage.engine`` 如实写 http / browser / deepseek；本地抓到页面
         但正文为空（纯画布页、只剩脚本的壳）时**如实返回空正文**而不是抛错——页面确实
         是 200，只是没有可读文字，这由抽取层按"没识别到"处理。
+
+        ``auto`` 下每一档只有在**读到可用岗位证据**时才结束（2026-12-12 假成功修复）：
+        HTTP 200 只读到频道名/导航时继续走浏览器与已配置的 DeepSeek；三档都没有证据时
+        返回最后拿到的页面（``job_evidence=False``），由抽取层给出「未读取到岗位信息」。
         """
         chosen = (engine or self._config.engine or "auto").lower()
         if chosen not in ENGINES:
-            raise WebFetchError("抓取引擎只能是自动、http 或浏览器")
+            raise WebFetchError("抓取引擎只能是自动、http、浏览器或 DeepSeek 网页抓取")
         if self._pages_fetched >= self._config.max_pages:
             raise WebFetchError(f"本次任务最多抓 {self._config.max_pages} 个页面，已到上限")
         validated = resolve_and_check(url, resolver=self._resolver)
@@ -193,14 +159,28 @@ class JobFetcher:
         self._limiter.wait(host)
         self._pages_fetched += 1
 
+        if chosen == "deepseek":
+            # 显式选择：只走官方网页抓取，不偷偷换成本地两档（用户要的是"换一条网络"）。
+            return self._fetch_deepseek(validated, required=True)
+
         page, reasons = self._fetch_local(validated, chosen)
-        if page is not None and page.text.strip():
+        if chosen in {"http", "browser"}:
+            if page is not None:
+                return page
+            detail = "；".join(reason for reason in reasons if reason)
+            raise WebFetchError(
+                f"这个链接抓不到内容（{detail}）" if detail else "这个链接抓不到内容"
+            )
+        # auto：有岗位证据才算这一档成功；只有正文（频道名/导航）时继续下一档。
+        if page is not None and page.job_evidence is not False:
             return page
-        fallback = self._fetch_deepseek(validated) if chosen == "auto" else None
-        if fallback is not None:
+        fallback = self._fetch_deepseek(validated, required=False)
+        if fallback is not None and fallback.job_evidence is not False:
             return fallback
         if page is not None:
             return page
+        if fallback is not None:
+            return fallback
         # 每一档的原因都要留下：用户看到的"为什么打不开"必须能解释，不能只剩一句兜底话。
         detail = "；".join(reason for reason in reasons if reason)
         raise WebFetchError(f"这个链接抓不到内容（{detail}）" if detail else "这个链接抓不到内容")
@@ -291,12 +271,19 @@ class JobFetcher:
                 return None, reasons
             return self._to_page(raw_http, url=url, html=raw_http.text), reasons
 
-        # browser 档：显式选择，或 auto 下 http 失败 / 拿到 SPA 空壳时升级。
-        needs_browser = chosen == "browser" or raw_http is None or self._should_upgrade(raw_http)
+        http_page = self._to_page(raw_http, url=url, html=raw_http.text) if raw_http else None
+        # browser 档：显式选择、http 失败/SPA 空壳，或（auto 下）http 拿到了页面但没有
+        # 可用岗位证据——频道壳/登录提示页属于最后一种，旧逻辑会把它当成成功结果。
+        needs_browser = (
+            chosen == "browser"
+            or http_page is None
+            or (raw_http is not None and self._should_upgrade(raw_http))
+            or (chosen == "auto" and http_page.job_evidence is False)
+        )
         if not needs_browser:
-            if raw_http is None:  # 理论上不可达（needs_browser 已包含它），保险起见
+            if http_page is None:  # 理论上不可达（needs_browser 已包含它），保险起见
                 return None, reasons
-            return self._to_page(raw_http, url=url, html=raw_http.text), reasons
+            return http_page, reasons
         if self._browser_off:
             reasons.append("本次任务浏览器引擎已失败过，未再尝试")
             return None, reasons
@@ -312,26 +299,53 @@ class JobFetcher:
             reasons,
         )
 
-    def _fetch_deepseek(self, url: str) -> FetchedPage | None:
-        """第四档：服务端抓取兜底。没密钥 / 账号级不可用 / 没正文都返回 ``None``。"""
+    def _fetch_deepseek(self, url: str, *, required: bool = False) -> FetchedPage | None:
+        """服务端抓取档。没有显要求时：没密钥 / 账号级不可用 / 没正文都返回 ``None``。
+
+        ``required=True`` 是用户**显式选择**了 DeepSeek 网页抓取：这时每一种失败都要
+        给出可执行的原因（缺 Key / Key 无效 / 余额不足 / 限流 / 超时 / 无正文），不能
+        静默返回空让界面只剩一句「抓不到内容」。
+        """
         if self._deepseek_off:
+            if required:
+                raise WebFetchError(
+                    "本次任务中 DeepSeek 网页抓取已不可用，请稍后重试",
+                    code="deepseek_unavailable",
+                )
             return None
         key = self._deepseek_key() or ""
         if not key:
+            if required:
+                raise WebFetchError(
+                    _DEEPSEEK_REASONS["missing_key"], code="deepseek_key_missing"
+                )
             return None
         fetcher = self._deepseek_fetcher or fetch_deepseek_text
         try:
             text = fetcher(url, key)
-        except FallbackUnavailable:
-            # 账号级不可用（401/402/429）：本次任务剩下的页面不要再逐条重试。
-            self._deepseek_off = True
-            logger.info("DeepSeek 抓取账号级不可用，本次任务不再尝试服务端兜底")
-            return None
-        except Exception:  # noqa: BLE001 - 兜底档失败只让这一档缺席
+        except FallbackUnavailable as exc:
+            reason = str(exc or "").strip()
+            if not required:
+                # 账号级不可用（401/402/429）：本次任务剩下的页面不要再逐条重试。
+                self._deepseek_off = True
+                logger.info("DeepSeek 抓取账号级不可用，本次任务不再尝试服务端兜底")
+                return None
+            message = _DEEPSEEK_REASONS.get(reason, "DeepSeek 网页抓取暂不可用")
+            raise WebFetchError(message, code=f"deepseek_{reason or 'unavailable'}") from exc
+        except Exception as exc:  # noqa: BLE001 - 兜底档失败只让这一档缺席
             logger.warning("DeepSeek 兜底抓取失败：%s", url, exc_info=True)
+            if required:
+                raise WebFetchError(
+                    "DeepSeek 网页抓取超时或网络异常，请稍后再试", code="deepseek_network"
+                ) from exc
             return None
         text = str(text or "").strip()
         if not text:
+            if required:
+                raise WebFetchError(
+                    "DeepSeek 没有返回网页正文（页面可能需要登录或被站点拒绝）",
+                    code="deepseek_empty",
+                )
             return None
         # 复用 http 引擎的原始页面结构（不另造一套）：正文是 Markdown，`engine` 如实写 deepseek。
         raw = RawHttpPage(
@@ -408,7 +422,7 @@ class JobFetcher:
             # 渲染后的 HTML 可能被上限截断/整段在脚本里：正文以引擎给的 innerText 为准。
             visible = text
         engine = str(getattr(raw, "engine", "http") or "http")
-        return FetchedPage(
+        page = FetchedPage(
             url=str(getattr(raw, "url", "") or url),
             status_code=int(getattr(raw, "status_code", 200) or 200),
             content_type=content_type,
@@ -420,6 +434,7 @@ class JobFetcher:
             # 只有 http 档知道自己走没走代理；其余档如实留 None，不谎报 False。
             via_proxy=(bool(getattr(raw, "via_proxy", False)) if engine == "http" else None),
         )
+        return replace(page, job_evidence=page_has_job_evidence(page))
 
 
 __all__ = [

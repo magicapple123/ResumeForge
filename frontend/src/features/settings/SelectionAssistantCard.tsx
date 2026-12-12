@@ -21,6 +21,7 @@ import {
   Segmented,
   Space,
   Switch,
+  Tabs,
   Typography,
 } from "antd";
 import { useCallback, useEffect, useState } from "react";
@@ -76,6 +77,10 @@ export default function SelectionAssistantCard() {
   const [suffixDraft, setSuffixDraft] = useState("");
   // 某区域被清空时就地拒绝：不提交、不悄悄打回默认，等用户勾回至少一项。
   const [emptyRegion, setEmptyRegion] = useState<TouTouSelectionRegion | null>(null);
+  /** 动作区当前显示的区域（标签页）。四个区域一次只看一个，避免长列表连续堆叠。 */
+  const [activeRegion, setActiveRegion] = useState<TouTouSelectionRegion>(
+    TOU_TU_SELECTION_REGIONS[0],
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -181,27 +186,57 @@ export default function SelectionAssistantCard() {
     updateAsk({ suffix: suffixDraft }, t("settingsUi.selection.savedToast"));
   };
 
+  /** 某个区域的勾选项（默认项 + 可选项，中间一条分隔线）。 */
+  const renderRegionActions = (region: TouTouSelectionRegion) => {
+    const { defaults, optional } = groupedSelectionActions(region);
+    return (
+      <Flex vertical gap={6}>
+        <Checkbox.Group
+          className="selection-actions-grid"
+          value={actions[region]}
+          disabled={saving || undefined}
+          aria-label={t(REGION_LABEL_KEYS[region])}
+          onChange={(next) => onRegionChange(region, next.map(String))}
+        >
+          {defaults.map((action) => (
+            <Checkbox key={action} value={action}>
+              {t(selectionActionLabelKey(action))}
+            </Checkbox>
+          ))}
+          {optional.length > 0 ? (
+            <Divider
+              className="selection-actions-grid-divider"
+              style={{ gridColumn: "1 / -1", margin: "2px 0" }}
+            />
+          ) : null}
+          {optional.map((action) => (
+            <Checkbox key={action} value={action}>
+              {t(selectionActionLabelKey(action))}
+            </Checkbox>
+          ))}
+        </Checkbox.Group>
+        {emptyRegion === region ? (
+          <Typography.Text type="danger" role="alert">
+            {t("settingsUi.selection.actionsEmpty")}
+          </Typography.Text>
+        ) : null}
+      </Flex>
+    );
+  };
+
+  const selectionEnabled = setting.selection_enabled !== false;
+
   return (
-    <Card
-      title={
-        <Flex align="center" gap={8}>
-          <span>{t("settingsUi.selection.title")}</span>
-          <SettingsResetButton keys={ORB_RESET_KEYS} />
-        </Flex>
-      }
-      className="settings-card"
-    >
-      <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
+    <Card title={t("settingsUi.selection.title")} className="settings-card">
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
         {t("settingsUi.selection.intro")}
       </Typography.Paragraph>
       <LoadingBlock spinning={loading}>
-        <Flex vertical gap={4}>
-          {/* ① 划词浮条总开关：checked 用 `!== false`，更早的后端响应没有这个字段时按开处理。
-              必须包一层横向 Flex：`Flex vertical` 的默认 `align-items: stretch` 会把
-              Switch（inline-block）拉成整行宽，看起来像一条深色横带。 */}
-          <Flex align="center">
+        {/* 顶部只放两件事：总开关与恢复默认。关掉后仍要告诉用户浮球还能用。 */}
+        <Flex align="center" justify="space-between" gap={12} wrap className="selection-assist-top">
+          <Space size={8}>
             <Switch
-              checked={setting.selection_enabled !== false}
+              checked={selectionEnabled}
               loading={saving}
               checkedChildren={t("settingsUi.switch.on")}
               unCheckedChildren={t("settingsUi.switch.off")}
@@ -215,112 +250,108 @@ export default function SelectionAssistantCard() {
                 )
               }
             />
-          </Flex>
-          <Typography.Text type="secondary">{t("settingsUi.orb.selectionHint")}</Typography.Text>
-
-          <Divider style={{ margin: "12px 0 8px" }} />
-          {/* ② 问助手三项 */}
-          <Typography.Text strong>{t("settingsUi.selection.askTitle")}</Typography.Text>
-          <Typography.Text type="secondary">{t("settingsUi.selection.askHint")}</Typography.Text>
-          <Space size={8} wrap>
-            <Typography.Text>{t("settingsUi.selection.targetLabel")}</Typography.Text>
-            <Segmented<string>
-              value={ask.target}
-              disabled={saving || undefined}
-              aria-label={t("settingsUi.selection.targetAria")}
-              options={[
-                {
-                  label: t("settingsUi.selection.targetFloating"),
-                  value: "floating",
-                },
-                { label: t("settingsUi.selection.targetPage"), value: "page" },
-              ]}
-              onChange={(value) =>
-                updateAsk(
-                  { target: value === "page" ? "page" : "floating" },
-                  t("settingsUi.selection.savedToast"),
-                )
-              }
-            />
+            <Typography.Text strong>{t("settingsUi.selection.toggleLabel")}</Typography.Text>
           </Space>
-          <Space size={8} wrap>
-            <Switch
-              checked={ask.auto_send}
-              loading={saving}
-              checkedChildren={t("settingsUi.switch.on")}
-              unCheckedChildren={t("settingsUi.switch.off")}
-              aria-label={t("settingsUi.selection.autoSendLabel")}
-              onChange={(checked) =>
-                updateAsk({ auto_send: checked }, t("settingsUi.selection.savedToast"))
-              }
-            />
-            <Typography.Text>{t("settingsUi.selection.autoSendLabel")}</Typography.Text>
-          </Space>
-          <Typography.Text type="secondary">
-            {t("settingsUi.selection.autoSendHint")}
-          </Typography.Text>
-          <Flex vertical gap={4}>
-            <Typography.Text>{t("settingsUi.selection.suffixLabel")}</Typography.Text>
-            <Input
-              value={suffixDraft}
-              maxLength={200}
-              disabled={saving || undefined}
-              aria-label={t("settingsUi.selection.suffixLabel")}
-              onChange={(event) => setSuffixDraft(event.target.value)}
-              onBlur={commitSuffix}
-              onPressEnter={commitSuffix}
-            />
-            <Typography.Text type="secondary">
-              {t("settingsUi.selection.suffixHint")}
-            </Typography.Text>
-          </Flex>
-
-          <Divider style={{ margin: "12px 0 8px" }} />
-          {/* ③ 按区域勾选动作：每个区域一行，选项 = 该区域适用的动作全集。 */}
-          <Typography.Text strong>{t("settingsUi.selection.actionsTitle")}</Typography.Text>
-          <Typography.Text type="secondary">
-            {t("settingsUi.selection.actionsHint")}
-          </Typography.Text>
-          {TOU_TU_SELECTION_REGIONS.map((region) => {
-            // Q-18：四列网格 + 默认/可选两段。四个区域上下叠着，同一个动作落在同一列，
-            // 「默认就有的」和「可以再开的」之间用一条分隔线断开。
-            const { defaults, optional } = groupedSelectionActions(region);
-            return (
-              <Flex key={region} vertical gap={4} style={{ paddingBottom: 6 }}>
-                <Typography.Text strong>{t(REGION_LABEL_KEYS[region])}</Typography.Text>
-                <Checkbox.Group
-                  className="selection-actions-grid"
-                  value={actions[region]}
-                  disabled={saving || undefined}
-                  aria-label={t(REGION_LABEL_KEYS[region])}
-                  onChange={(next) => onRegionChange(region, next.map(String))}
-                >
-                  {defaults.map((action) => (
-                    <Checkbox key={action} value={action}>
-                      {t(selectionActionLabelKey(action))}
-                    </Checkbox>
-                  ))}
-                  {optional.length > 0 ? (
-                    <Divider
-                      className="selection-actions-grid-divider"
-                      style={{ gridColumn: "1 / -1", margin: "2px 0" }}
-                    />
-                  ) : null}
-                  {optional.map((action) => (
-                    <Checkbox key={action} value={action}>
-                      {t(selectionActionLabelKey(action))}
-                    </Checkbox>
-                  ))}
-                </Checkbox.Group>
-                {emptyRegion === region ? (
-                  <Typography.Text type="danger">
-                    {t("settingsUi.selection.actionsEmpty")}
-                  </Typography.Text>
-                ) : null}
-              </Flex>
-            );
-          })}
+          <SettingsResetButton keys={ORB_RESET_KEYS} />
         </Flex>
+        <Typography.Text type="secondary">{t("settingsUi.orb.selectionHint")}</Typography.Text>
+        {!selectionEnabled ? (
+          <Typography.Paragraph type="secondary" className="selection-assist-off-hint">
+            {t("settingsUi.selection.offHint")}
+          </Typography.Paragraph>
+        ) : null}
+
+        <div className="selection-assist-grid">
+          {/* 左：问助手 */}
+          <section
+            className="selection-assist-section"
+            aria-label={t("settingsUi.selection.askTitle")}
+          >
+            <Typography.Text strong className="selection-assist-section-title">
+              {t("settingsUi.selection.askTitle")}
+            </Typography.Text>
+            <Typography.Paragraph type="secondary" className="selection-assist-section-hint">
+              {t("settingsUi.selection.askHint")}
+            </Typography.Paragraph>
+            <Flex vertical gap={8}>
+              <Space size={8} wrap>
+                <Typography.Text>{t("settingsUi.selection.targetLabel")}</Typography.Text>
+                <Segmented<string>
+                  value={ask.target}
+                  disabled={saving || undefined}
+                  aria-label={t("settingsUi.selection.targetAria")}
+                  options={[
+                    {
+                      label: t("settingsUi.selection.targetFloating"),
+                      value: "floating",
+                    },
+                    { label: t("settingsUi.selection.targetPage"), value: "page" },
+                  ]}
+                  onChange={(value) =>
+                    updateAsk(
+                      { target: value === "page" ? "page" : "floating" },
+                      t("settingsUi.selection.savedToast"),
+                    )
+                  }
+                />
+              </Space>
+              <Space size={8}>
+                <Switch
+                  checked={ask.auto_send}
+                  loading={saving}
+                  checkedChildren={t("settingsUi.switch.on")}
+                  unCheckedChildren={t("settingsUi.switch.off")}
+                  aria-label={t("settingsUi.selection.autoSendLabel")}
+                  onChange={(checked) =>
+                    updateAsk({ auto_send: checked }, t("settingsUi.selection.savedToast"))
+                  }
+                />
+                <Typography.Text>{t("settingsUi.selection.autoSendLabel")}</Typography.Text>
+              </Space>
+              <Typography.Text type="secondary">
+                {t("settingsUi.selection.autoSendHint")}
+              </Typography.Text>
+              <Flex vertical gap={4}>
+                <Typography.Text>{t("settingsUi.selection.suffixLabel")}</Typography.Text>
+                <Input
+                  value={suffixDraft}
+                  maxLength={200}
+                  disabled={saving || undefined}
+                  aria-label={t("settingsUi.selection.suffixLabel")}
+                  onChange={(event) => setSuffixDraft(event.target.value)}
+                  onBlur={commitSuffix}
+                  onPressEnter={commitSuffix}
+                />
+                <Typography.Text type="secondary">
+                  {t("settingsUi.selection.suffixHint")}
+                </Typography.Text>
+              </Flex>
+            </Flex>
+          </section>
+
+          {/* 右：按区域显示的动作。四个区域做成标签页，一次只展开一个。 */}
+          <section
+            className="selection-assist-section"
+            aria-label={t("settingsUi.selection.actionsTitle")}
+          >
+            <Typography.Text strong className="selection-assist-section-title">
+              {t("settingsUi.selection.actionsTitle")}
+            </Typography.Text>
+            <Typography.Paragraph type="secondary" className="selection-assist-section-hint">
+              {t("settingsUi.selection.actionsHint")}
+            </Typography.Paragraph>
+            <Tabs
+              size="small"
+              activeKey={activeRegion}
+              onChange={(key) => setActiveRegion(key as TouTouSelectionRegion)}
+              items={TOU_TU_SELECTION_REGIONS.map((region) => ({
+                key: region,
+                label: t(REGION_LABEL_KEYS[region]),
+                children: renderRegionActions(region),
+              }))}
+            />
+          </section>
+        </div>
       </LoadingBlock>
     </Card>
   );

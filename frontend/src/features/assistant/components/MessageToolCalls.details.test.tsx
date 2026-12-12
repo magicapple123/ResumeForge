@@ -9,7 +9,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantConversationDetail, AssistantToolCall } from "../../../types";
 import { t } from "../../../i18n";
-import * as clipboard from "../../../utils/clipboard";
 
 const restoreVersion = vi.fn();
 vi.mock("../../resume/versions/versionsApi", () => ({
@@ -307,11 +306,10 @@ describe("tool card details", () => {
     const pre = await screen.findByText(/<script>alert\(1\)<\/script>/);
     expect(pre.tagName).toBe("PRE");
     expect(document.querySelector("script")).toBeNull();
-
-    // Copy button writes full plain text and updates feedback text.
-    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.toolCalls.copyResult") }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(plainPayload));
-    expect(await screen.findByText(t("assistantUi.toolCalls.copiedResult"))).toBeTruthy();
+    // 第 5 项：技术细节保留纯文本与可选中，但不再有「复制」按钮。
+    expect(
+      screen.queryByRole("button", { name: t("assistantUi.toolCalls.copyResult") }),
+    ).toBeNull();
 
     // Collapse & re-expand (plus remount same messageId): cache hits without duplicate request.
     fireEvent.click(techToggle);
@@ -387,17 +385,17 @@ describe("tool card details", () => {
     expect(getAssistantConversation).toHaveBeenCalledTimes(2);
   });
 
-  it("shows a copy error when the clipboard helpers cannot copy the result", async () => {
-    vi.spyOn(clipboard, "copyText").mockResolvedValueOnce(false);
+  it("技术细节是可选中的纯文本，且不再显示复制按钮", async () => {
     renderCalls([call({ preview: null, changed: false, result_text: "Plain result" })]);
     await expandStep();
     fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
-    fireEvent.click(screen.getByRole("button", { name: t("assistantUi.toolCalls.copyResult") }));
 
+    const pre = await screen.findByText("Plain result");
+    expect(pre.tagName).toBe("PRE");
+    expect(pre).toHaveAttribute("tabindex", "0");
     expect(
-      await screen.findByText(t("assistantUi.messageList.toast.copyFailed")),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(t("assistantUi.toolCalls.copiedResult"))).toBeNull();
+      screen.queryByRole("button", { name: t("assistantUi.toolCalls.copyResult") }),
+    ).toBeNull();
   });
 
   // #23：工具返回的文件内容按参数里的扩展名高亮。`args_preview` 的 path 通常只有名字

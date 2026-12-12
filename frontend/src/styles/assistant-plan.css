@@ -79,6 +79,42 @@
   list-style: decimal;
 }
 
+/* 第 10 项：步骤右边给状态（图标 + 文字），步骤本身仍占左侧编号与文本。 */
+.assistant-plan-step.is-done,
+.assistant-plan-step.is-running,
+.assistant-plan-step.is-pending,
+.assistant-plan-step.is-failed {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.assistant-plan-step-text {
+  min-width: 0;
+}
+
+.assistant-plan-step-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-plan-step-status.is-done {
+  color: var(--rf-success-text, #1f7a4d);
+}
+
+.assistant-plan-step-status.is-running {
+  color: var(--rf-info-text, #2f62c4);
+}
+
+.assistant-plan-step-status.is-failed {
+  color: var(--rf-danger-text, #cf3f3f);
+}
+
 .assistant-plan-check {
   display: flex;
   flex-wrap: wrap;

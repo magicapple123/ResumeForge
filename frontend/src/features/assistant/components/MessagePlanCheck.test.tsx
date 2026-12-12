@@ -48,7 +48,34 @@ describe("MessagePlanCheck（Q-40）", () => {
   it("没有空结果时不出现空结果那句话", () => {
     render(<MessagePlanCheck check={{ tools: 2, empty_results: [] }} />);
 
-    expect(screen.queryByText(t("assistantUi.plan.emptyResults", { count: 1, names: "" }))).toBeNull();
+    expect(
+      screen.queryByText(t("assistantUi.plan.emptyResults", { count: 1, names: "" })),
+    ).toBeNull();
     expect(screen.getByTestId("message-self-check")).toBeInTheDocument();
+  });
+
+  it("有执行记录对齐结果时，每步显示自己的状态并保留顺序", () => {
+    render(
+      <MessagePlanCheck
+        plan={"1. Search jobs\n2. Read details\n3. Suggest"}
+        planSteps={[
+          { text: "Search jobs", status: "done" },
+          { text: "Read details", status: "failed" },
+          { text: "Suggest", status: "pending" },
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("message-plan"));
+    expect(screen.getByTestId("message-plan-step-0").textContent).toContain(
+      t("assistantUi.plan.status.done"),
+    );
+    expect(screen.getByTestId("message-plan-step-1").textContent).toContain(
+      t("assistantUi.plan.status.failed"),
+    );
+    expect(screen.getByTestId("message-plan-step-2").textContent).toContain(
+      t("assistantUi.plan.status.pending"),
+    );
+    expect(screen.getByText("Read details")).toBeInTheDocument();
   });
 });

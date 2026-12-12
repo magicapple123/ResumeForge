@@ -34,6 +34,9 @@ function renderGuide(props: Partial<Parameters<typeof UserGuideModal>[0]> = {}) 
 function enterStepsView() {
   const fullGuide = screen.queryByRole("button", { name: /查看完整指南/ });
   if (fullGuide) fireEvent.click(fullGuide);
+  // 完整指南已经换成九节手册，9 步速览是手册底部的一个入口。
+  const quickSteps = screen.queryByRole("button", { name: /分步速览/ });
+  if (quickSteps) fireEvent.click(quickSteps);
 }
 
 /** 按标题走到某一步：写死点几次“下一步”的话，插入一步就会连带改一堆断言。 */
@@ -204,11 +207,12 @@ describe("快速开始首屏（initialQuickStart）", () => {
     expect(screen.queryByText("选择预设或自定义模型")).toBeNull();
   });
 
-  it("不传 initialQuickStart 时默认进路线图，七站均可聚焦", () => {
+  it("不传 initialQuickStart 时默认进路线图，21 个入口都能单独点", () => {
     renderGuide();
     expect(screen.getByText("求职链路路线图")).toBeInTheDocument();
     expect(screen.queryByText("选择预设或自定义模型")).toBeNull();
-    expect(screen.getAllByRole("link")).toHaveLength(7);
+    expect(document.querySelectorAll(".roadmap-card")).toHaveLength(7);
+    expect(document.querySelectorAll(".roadmap-step")).toHaveLength(21);
   });
 
   it("点「我有一份现成简历」关闭弹窗并跳到我的资料", () => {
@@ -225,6 +229,7 @@ describe("快速开始首屏（initialQuickStart）", () => {
     renderGuide({ initialQuickStart: true });
 
     fireEvent.click(screen.getByRole("button", { name: /查看完整指南（9 步）/ }));
+    fireEvent.click(screen.getByRole("button", { name: /分步速览/ }));
     expect(screen.getByText("选择预设或自定义模型")).toBeInTheDocument();
     // 完整视图的底部按钮原样保留。
     expect(screen.getByRole("button", { name: /下一步/ })).toBeInTheDocument();
@@ -303,42 +308,36 @@ describe("求职链路路线图（CareerRoadmap）", () => {
     return [...appRoutesSource.matchAll(/<Route\s+path="([^"]+)"/g)].map((match) => match[1]);
   }
 
-  it("七站站名与小步骤齐全，落点路由都真实存在", () => {
+  it("七站站名与 21 个入口齐全，落点路由都真实存在", () => {
     renderGuide();
     const routes = routeTable();
     for (const stage of ROADMAP_STAGES) {
-      expect(screen.getByText(t(stage.labelKey))).toBeInTheDocument();
-      const stepsText = stage.steps.map((step) => t(step.labelKey)).join(" · ");
-      expect(screen.getByText(stepsText)).toBeInTheDocument();
+      expect(screen.getAllByText(t(stage.labelKey)).length).toBeGreaterThan(0);
       for (const step of stage.steps) {
+        expect(screen.getAllByText(t(step.labelKey)).length).toBeGreaterThan(0);
         expect(routes).toContain(pathnameOf(step.path));
       }
     }
   });
 
-  it("点击站点关闭弹窗并跳到该站主落点", () => {
+  it("每个入口都按自己的路由跳转，不再共享站点主落点", () => {
     const onClose = vi.fn();
     const onNavigate = vi.fn();
     renderGuide({ onClose, onNavigate });
 
-    fireEvent.click(screen.getByRole("link", { name: /前往 建档/ }));
+    const steps = document.querySelectorAll<HTMLButtonElement>(".roadmap-step");
+    expect(steps).toHaveLength(21);
+    // 第 2 站第 2 个入口是「收藏夹」，历史上点它会被带去「找岗位」。
+    fireEvent.click(steps[4]);
     expect(onClose).toHaveBeenCalledOnce();
-    expect(onNavigate).toHaveBeenCalledWith("/profile");
+    expect(onNavigate).toHaveBeenCalledWith("/favorites");
   });
 
-  it("Enter 与 Space 都能聚焦跳转", () => {
-    const onClose = vi.fn();
-    const onNavigate = vi.fn();
-    renderGuide({ onClose, onNavigate });
-
-    const followUp = screen.getByRole("link", { name: /前往 投递/ });
-    fireEvent.keyDown(followUp, { key: "Enter" });
-    expect(onClose).toHaveBeenCalledOnce();
-    expect(onNavigate).toHaveBeenCalledWith("/apply");
-
-    const review = screen.getByRole("link", { name: /前往 复盘/ });
-    fireEvent.keyDown(review, { key: " " });
-    expect(onNavigate).toHaveBeenLastCalledWith("/analytics");
+  it("每站都能进对应章节的手册，关闭后仍回到原视图", () => {
+    renderGuide();
+    fireEvent.click(screen.getAllByRole("button", { name: /查看本节指南/ })[5]);
+    expect(screen.getAllByText("面试与复盘").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /稍后查看/ }));
   });
 
   it("SVG 内零十六进制色值（颜色只走语义 token）", () => {

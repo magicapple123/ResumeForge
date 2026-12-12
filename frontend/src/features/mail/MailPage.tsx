@@ -9,7 +9,7 @@
  */
 import { Drawer } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import EmptyState from "../../components/common/EmptyState";
 import { useApi } from "../../hooks/useApi";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -43,9 +43,7 @@ import { useMailOAuthResult } from "./useMailOAuthResult";
 import { useMailPageActions } from "./useMailPageActions";
 import { useMailRowMenus } from "./useMailRowMenus";
 import type { MailDraft, MailJobView, MailMessageDetail, MailSort, MailView } from "./types";
-
-const CONTEXT_DRAWER_SIZE = 380;
-
+import { CONTEXT_DRAWER_SIZE, isMailView } from "./mailViewParams";
 export default function MailPage() {
   useLocale();
   const toast = useToast();
@@ -56,7 +54,7 @@ export default function MailPage() {
   // clipping) the reader. Same threshold the prototype uses for its context pane.
   const isMedium = useMediaQuery(mqMax("base"));
   const session = useMemo(() => readMailSession(), []);
-
+  const [searchParams, setSearchParams] = useSearchParams();
   const [accountId, setAccountId] = useState<number | "all">(session.accountId);
   const [view, setView] = useState<MailView>(session.view);
   const [sort, setSort] = useState<MailSort>(session.sort);
@@ -97,6 +95,18 @@ export default function MailPage() {
   useEffect(() => {
     writeMailSession({ accountId, view, sort, selectedId });
   }, [accountId, view, sort, selectedId]);
+
+  // `?view=unread` 这类深链：只认一次，随后把参数去掉，避免覆盖用户手选的筛选。
+  useEffect(() => {
+    const wanted = searchParams.get("view");
+    if (!isMailView(wanted)) return;
+    setView(wanted);
+    const next = new URLSearchParams(searchParams);
+    next.delete("view");
+    setSearchParams(next, { replace: true });
+    // 只跟随 URL 变化；view 的手动切换不应再次触发这段。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
     // External invalidation counter from the sync poller; a refresh tick is exactly a
@@ -169,12 +179,15 @@ export default function MailPage() {
   // 选中的 id 直接进任务 payload，所以刷新列表 / 切页回来都不影响已发出的那次识别。
   const mailSelection = useMailAiClassify({ items: list.items, onRefresh: refresh });
 
-  const handleAccountChange = useCallback((id: number | "all") => {
-    setAccountId(id);
-    setSelectedId(null);
-    // 换了邮箱 / 文件夹 / 搜索：选中的 id 可能已经不在列表里，一律清空。
-    mailSelection.onClear();
-  }, [mailSelection]);
+  const handleAccountChange = useCallback(
+    (id: number | "all") => {
+      setAccountId(id);
+      setSelectedId(null);
+      // 换了邮箱 / 文件夹 / 搜索：选中的 id 可能已经不在列表里，一律清空。
+      mailSelection.onClear();
+    },
+    [mailSelection],
+  );
   const handleViewChange = useCallback(
     (next: MailView) => {
       setView(next);

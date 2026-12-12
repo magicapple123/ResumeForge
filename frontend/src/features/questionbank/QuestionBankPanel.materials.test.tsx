@@ -70,11 +70,13 @@ function mount(onStartSession = vi.fn()) {
   return onStartSession;
 }
 // Q3 之后只有**简历侧**还有「导入文件」；岗位侧按决策只留「从记录选」，
-// 所以这里不再按下标取，改为断言只有一组可点。
+// 所以这里不再按下标取，改为断言只有一处可点的来源链接。
 function fileMode() {
-  const radios = screen.getAllByRole("radio", { name: t("interviewPage.setup.material.fromFile") });
-  expect(radios).toHaveLength(1);
-  fireEvent.click(radios[0]);
+  const toggles = screen.getAllByRole("button", {
+    name: new RegExp(t("interviewPage.setup.material.fromFile")),
+  });
+  expect(toggles).toHaveLength(1);
+  fireEvent.click(toggles[0]);
 }
 function upload(file: File) {
   const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
@@ -170,7 +172,9 @@ it("resume file side can generate alone; upload metadata stays outside request",
 it("job side has no file import (Q3 keeps record-only on the job side)", () => {
   mount();
   expect(
-    screen.queryAllByRole("radio", { name: t("interviewPage.setup.material.fromFile") }),
+    screen.queryAllByRole("button", {
+      name: new RegExp(t("interviewPage.setup.material.fromFile")),
+    }),
   ).toHaveLength(1);
 });
 

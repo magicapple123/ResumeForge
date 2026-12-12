@@ -37,6 +37,14 @@ async def finish_success(run: StreamRun) -> AsyncGenerator[str, None]:
     # 没有这个字段——用 getattr 兜底取空，有 metadata 时行为完全不变。
     metadata = getattr(run, "metadata", None) or {}
     run.assistant_context["sources"] = list(metadata.get("sources") or [])
+    # 第 10 项：收尾时把计划步骤定版——没有执行记录对应的步骤显示「待执行」，
+    # 不能停在流式期间的「进行中」。
+    if run.assistant_context.get("plan"):
+        from .assistant_plan_check import summarize_plan_steps
+
+        run.assistant_context["plan_steps"] = summarize_plan_steps(
+            str(run.assistant_context["plan"]), run.tool_records, finished=True
+        )
     await run_sync(
         update_message_context,
         run.assistant_message_id,

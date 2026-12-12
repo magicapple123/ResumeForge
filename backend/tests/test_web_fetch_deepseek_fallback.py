@@ -198,13 +198,31 @@ def test_explicit_http_engine_never_uses_the_fallback():
     assert calls == []
 
 
-def test_deepseek_is_not_a_selectable_engine():
-    """兜底档不是一种"选择"：可选引擎仍然只有三档。"""
-    assert ENGINES == ("auto", "http", "browser")
-    fetcher = _fetcher(handler=_always_html("<html></html>"))
+def test_deepseek_is_a_selectable_engine():
+    """2026-12-12 起 DeepSeek 网页抓取是**可选引擎**：显式选择时只走官方抓取。
+
+    （改造前它只是 auto 下的兜底档；用户在站点反爬时没有"换一条网络"的入口。）
+    """
+    assert ENGINES == ("auto", "http", "browser", "deepseek")
+    calls: list[str] = []
+
+    def deepseek(url: str, api_key: str) -> str:
+        calls.append(url)
+        assert api_key == "sk-test"
+        return "# 后端工程师\n岗位职责：负责服务端开发，要求三年以上经验。"
+
+    fetcher = _fetcher(handler=_always_html("<html></html>"), deepseek=deepseek, key=lambda: "sk-test")
+    page = fetcher.fetch(URL_ONE, engine="deepseek")
+    assert page.engine == "deepseek"
+    assert calls == [URL_ONE]
+
+
+def test_explicit_deepseek_without_key_explains_how_to_fix():
+    fetcher = _fetcher(handler=_always_html("<html></html>"), key=lambda: "")
     with pytest.raises(WebFetchError) as excinfo:
         fetcher.fetch(URL_ONE, engine="deepseek")
-    assert "自动、http 或浏览器" in str(excinfo.value)
+    assert excinfo.value.code == "deepseek_key_missing"
+    assert "设置" in str(excinfo.value)
 
 
 def test_second_page_failure_keeps_an_explainable_stop_reason():

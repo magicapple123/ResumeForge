@@ -415,6 +415,51 @@
   color: var(--rf-success-text);
 }
 
+/* 第 11/12 项：终态四种语义色 + 行动入口与正文同一行、可换行。 */
+.assistant-proposal-result.is-error .assistant-proposal-result-icon {
+  color: var(--rf-danger-text);
+}
+
+.assistant-proposal-result.is-warning .assistant-proposal-result-icon {
+  color: var(--rf-warning-text);
+}
+
+.assistant-proposal-result.is-info .assistant-proposal-result-icon {
+  color: var(--rf-accent-blue);
+}
+
+.assistant-proposal-result-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.assistant-proposal-result-actions:empty {
+  display: none;
+}
+
+.assistant-proposal-result-actions .ant-btn {
+  height: 22px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
 .assistant-proposal-result-summary {
   font-size: 12px;
+}
+
+/* 第 9 项：存为知识后的单行结果（绿色完成图标 + 可点标题），不是操作行。 */
+.assistant-save-knowledge-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.assistant-save-knowledge-icon {
+  color: var(--rf-success-text, #1f7a4d);
+  font-size: 14px;
 }

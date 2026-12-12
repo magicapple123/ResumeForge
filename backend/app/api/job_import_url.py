@@ -19,7 +19,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -44,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/jobs/import/from-url", tags=["jobs"])
 
-EngineChoice = Literal["auto", "http", "browser"]
+EngineChoice = Literal["auto", "http", "browser", "deepseek"]
 ExtractIntent = Literal["auto", "job_list", "job_detail"]
 
 
@@ -90,17 +91,28 @@ class FromUrlVisualRequest(BaseModel):
     fields: dict[str, Any] = Field(default_factory=dict)
 
 
-def _map_error(exc: Exception) -> HTTPException:
-    """把服务层异常映射成可展示的 HTTP 错误（文案不泄露内网信息）。"""
+def _error_response(exc: Exception) -> JSONResponse:
+    """把服务层异常映射成可展示的 HTTP 错误（文案不泄露内网信息）。
+
+    业务码放在响应体顶层 ``code``（与 `career_scenarios` / `job_preferences` 同一约定）：
+    前端据此把「缺 DeepSeek Key」变成「去配置」入口，而不是只弹一句红字。
+    """
     if isinstance(exc, UrlRejected):
-        return HTTPException(status_code=400, detail=str(exc))
-    if isinstance(exc, WebExtractError):
-        return HTTPException(status_code=422, detail=str(exc))
-    if isinstance(exc, WebFetchError):
-        return HTTPException(status_code=502, detail=str(exc))
-    if isinstance(exc, ValueError):
-        return HTTPException(status_code=422, detail=str(exc))
-    return HTTPException(status_code=500, detail="链接导入失败")
+        status = 400
+    elif isinstance(exc, WebExtractError):
+        status = 422
+    elif isinstance(exc, WebFetchError):
+        status = 502
+    elif isinstance(exc, ValueError):
+        status = 422
+    else:
+        status = 500
+    message = str(exc) if str(exc) else "链接导入失败"
+    content: dict[str, Any] = {"detail": message}
+    code = str(getattr(exc, "code", "") or "")
+    if code:
+        content["code"] = code
+    return JSONResponse(status_code=status, content=content)
 
 
 @router.post("/preview")
@@ -136,7 +148,7 @@ async def preview_from_url_route(
             limit=payload.limit,
         )
     except (UrlRejected, WebFetchError, WebExtractError, ValueError) as exc:
-        raise _map_error(exc) from exc
+        return _error_response(exc)
 
 
 @router.post("/details")
@@ -154,7 +166,7 @@ async def fetch_details_route(
         )
         return await collect_detail_rows(plan)
     except (UrlRejected, WebFetchError, WebExtractError, ValueError) as exc:
-        raise _map_error(exc) from exc
+        return _error_response(exc)
 
 
 @router.post("/commit")
@@ -181,7 +193,7 @@ async def visual_from_url_route(
     2. 截图（worker：浏览器 IO 十几秒，不许占事件循环，也不许占着 SQLite 连接）；
     3. 识别（协程：模型/OCR 调用）→ 标「已在库」并拼响应（worker）。
 
-    错误映射直接复用 ``_map_error``：``UrlRejected`` → 400、``WebExtractError`` → 422
+    错误映射直接复用 ``_error_response``：``UrlRejected`` → 400、``WebExtractError`` → 422
     （页面打不开 / 没有岗位内容 / 模型不支持看图且 OCR 不可用）、``WebFetchError`` → 502
     （浏览器或模型调用失败）。所有 ``detail`` 都是可直接展示的中文。
 
@@ -201,7 +213,7 @@ async def visual_from_url_route(
             visual_extract.build_visual_response, db, capture, outcome, hints=hints
         )
     except (UrlRejected, WebFetchError, WebExtractError, ValueError) as exc:
-        raise _map_error(exc) from exc
+        return _error_response(exc)
 
 
 __all__ = [

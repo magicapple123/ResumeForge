@@ -93,6 +93,25 @@ def _resolved_copy_path(row: UserFile, db: Session) -> Path:
     return candidate
 
 
+@router.get("/{file_id}")
+def get_user_file(file_id: int, db: Session = Depends(get_db)) -> dict:
+    """单个副本的元信息（助手文件卡用来判断「还在不在资料箱」）。
+
+    只回界面需要的字段；路径与 disk_name 一律不出后端。
+    """
+    row = db.get(UserFile, file_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="文件已移出资料箱")
+    return {
+        "id": row.id,
+        "original_name": row.original_name,
+        "mime": row.mime,
+        "size": row.size,
+        "source_type": row.source_type,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
 @router.get("/{file_id}/raw")
 def read_raw(file_id: int, db: Session = Depends(get_db)) -> FileResponse:
     """原样返回副本内容（inline）：图片可直接给 antd Image，pdf 可嵌 iframe。"""

@@ -31,6 +31,7 @@ import MessageRoundStats from "./MessageRoundStats";
 import { useMessageMenuItems } from "./useMessageMenuItems";
 import { useSaveKnowledge } from "./useSaveKnowledge";
 import ProposalResultNote from "./ProposalResultNote";
+import MessageFileCards from "./MessageFileCards";
 import {
   AssistantMessageContent,
   MessageAttachments,
@@ -137,7 +138,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
   // 它不代表模型说话，只代表"那次写入最后怎么样了"。
   const proposalResult = item.context.proposal_result;
   if (item.kind === "proposal_result" && proposalResult) {
-    return <ProposalResultNote result={proposalResult} />;
+    return <ProposalResultNote result={proposalResult} conversationId={item.conversation_id} />;
   }
 
   /**
@@ -187,7 +188,11 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
               放在回答之前——先看它做了什么，再看结论。 */}
       {/* Q-40 计划先于过程：先看"打算怎么做"，再看"做了什么"。 */}
       {item.role === "assistant" ? (
-        <MessagePlanCheck plan={item.context.plan} check={item.context.self_check} />
+        <MessagePlanCheck
+          plan={item.context.plan}
+          planSteps={item.context.plan_steps}
+          check={item.context.self_check}
+        />
       ) : null}
       {item.role === "assistant" ? (
         <MessageProcess
@@ -211,6 +216,10 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
         </MessageCollapse>
       )}
       <MessageAttachments attachments={item.attachments} />
+      {/* Q-30 第 6 项：本轮生成的文件卡（导出简历 / 写文本 / 写 PDF）。 */}
+      {item.role === "assistant" ? (
+        <MessageFileCards calls={item.context.tool_calls ?? []} />
+      ) : null}
       {/* 正常回答：来源就在回答下方（用户气泡不再出现来源卡）。 */}
       {item.role === "assistant" && !failed ? <MessageSources sources={sources} /> : null}
       {/* T24 可追溯：这条**用户消息**发送时用了哪些技能（消息级，只记名字）。

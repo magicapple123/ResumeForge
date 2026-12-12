@@ -6,6 +6,7 @@
  * 回答下面。展开后按记忆类型列出当时的**内容快照**（后端随消息落库，不是读今天的
  * 那一行）——记忆被改或删之后，历史回答仍然对得上。
  */
+import { BulbOutlined, DownOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import { useState } from "react";
 import { t } from "../../../i18n";
@@ -27,7 +28,12 @@ export default function MemoryReferenceNote({ memories }: { memories?: Assistant
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
+        <BulbOutlined aria-hidden />
         {t("assistantUi.messageList.memory.used", { count: memories.length })}
+        <DownOutlined
+          aria-hidden
+          className={`assistant-memory-refs-chevron${open ? " is-open" : ""}`}
+        />
       </Button>
       {open ? (
         <ul className="assistant-memory-refs-list">

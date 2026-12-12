@@ -10,6 +10,7 @@
  */
 import { App as AntdApp } from "antd";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { FromUrlRow } from "./importFromUrlApi";
@@ -36,6 +37,12 @@ const taskMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../utils/aiTaskEntry", () => taskMocks);
+
+const settingsMocks = vi.hoisted(() => ({
+  getSearchConfig: vi.fn(),
+}));
+
+vi.mock("../../api/settings", () => settingsMocks);
 
 const URL = "https://jobs.example.com/campus/position";
 const TITLE = "Backend Engineer";
@@ -109,7 +116,9 @@ function resultFor(url: string, rows: FromUrlRow[]): Record<string, unknown> {
 function Harness() {
   return (
     <AntdApp>
-      <ImportFromUrlModal open onClose={vi.fn()} onImported={vi.fn()} />
+      <MemoryRouter>
+        <ImportFromUrlModal open onClose={vi.fn()} onImported={vi.fn()} />
+      </MemoryRouter>
     </AntdApp>
   );
 }
@@ -135,6 +144,8 @@ beforeEach(() => {
   taskMocks.cancelAiTaskEntry.mockResolvedValue(undefined);
   // 默认"任务建好了、还在跑"：结果由用例显式派发。
   taskMocks.startAiTask.mockResolvedValue({ id: 1, key: "job_url_import#1" });
+  settingsMocks.getSearchConfig.mockReset();
+  settingsMocks.getSearchConfig.mockResolvedValue({ deepseek_key_ready: true });
   resetJobUrlImportState();
 });
 
@@ -195,9 +206,7 @@ describe("从链接导入的任务化（Q-10 #14）", () => {
       applyJobUrlImportResult(2, resultFor(URL, [fresh]));
     });
     // 确认框先出现：旧行此刻一个字都不该被换掉。
-    expect(
-      await screen.findByText(t("jobsImport.replace.body", { count: 1 })),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(t("jobsImport.replace.body", { count: 1 }))).toBeInTheDocument();
     expect(screen.getByDisplayValue(TITLE)).toBeInTheDocument();
 
     // antd 会给两个汉字的按钮文案插一个空格（「替 换」）：按空白容忍。
@@ -267,5 +276,36 @@ describe("从链接导入的任务化（Q-10 #14）", () => {
     await waitFor(() =>
       expect(taskMocks.cancelAiTaskEntry).toHaveBeenCalledWith("job_url_import#5"),
     );
+  });
+
+  /** 打开引擎下拉并选中一项（antd Select 的选项在 portal 里）。 */
+  async function chooseEngine(label: string) {
+    fireEvent.mouseDown(screen.getByRole("combobox"));
+    const options = await screen.findAllByText(label);
+    fireEvent.click(options[options.length - 1]);
+  }
+
+  it("显式选择 DeepSeek 网页抓取：任务 payload 如实带上这个引擎", async () => {
+    render(<Harness />);
+    await chooseEngine(t("jobsImport.form.engineDeepseek"));
+    await startBatch();
+    const input = taskMocks.startAiTask.mock.calls[0][0] as {
+      payload: Record<string, unknown>;
+    };
+    expect(input.payload.engine).toBe("deepseek");
+  });
+
+  it("缺 DeepSeek Key 时就地给「去配置」，一次任务都不发", async () => {
+    settingsMocks.getSearchConfig.mockResolvedValue({ deepseek_key_ready: false });
+    render(<Harness />);
+    await chooseEngine(t("jobsImport.form.engineDeepseek"));
+    expect(await screen.findByText(t("jobsImport.form.deepseekMissing"))).toBeInTheDocument();
+    const configure = screen.getByRole("button", {
+      name: t("jobsImport.form.deepseekConfigure"),
+    });
+    expect(configure).toBeInTheDocument();
+    fillUrl(URL);
+    fireEvent.click(screen.getByRole("button", { name: t("jobsImport.action.fetch") }));
+    expect(taskMocks.startAiTask).not.toHaveBeenCalled();
   });
 });

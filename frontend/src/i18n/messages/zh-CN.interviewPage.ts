@@ -81,9 +81,7 @@ const interviewPage = {
   "interviewPage.setup.jobLabel": "岗位材料",
   "interviewPage.setup.jobPlaceholder": "选中后按该岗位的 JD 提问（输入关键词搜索）",
   "interviewPage.setup.jobRequired": "请选择关联岗位",
-  /** 岗位侧只剩「从记录选」：没有合适岗位时的唯一出口（跳岗位广场按链接导入）。 */
-  "interviewPage.setup.jobFromLink": "没有合适的岗位？去岗位广场从链接导入 →",
-  "interviewPage.setup.resumeLabel": "简历材料",
+  "interviewPage.setup.resumeLabel": "面试简历",
   "interviewPage.setup.resumePlaceholder": "该岗位关联的简历与通用简历（输入关键词搜索）",
   "interviewPage.setup.resumePlaceholderNoJob": "先选关联岗位，再来挑简历",
   "interviewPage.setup.resumeRequired": "请选择关联简历",
@@ -92,7 +90,10 @@ const interviewPage = {
   "interviewPage.setup.typeLabel": "面试类型",
   "interviewPage.setup.difficultyLabel": "难度",
   "interviewPage.setup.styleLabel": "面试官风格",
-  "interviewPage.setup.styleExtraIgnored": "已填写自定义人设，此项不生效。",
+  /** 风格档位里的第五项：选了它才展开人设输入框，本身不是提交给后端的协议值。 */
+  "interviewPage.setup.style.custom": "自定义",
+  /** 风格块底部说明：写清"人设与预设谁生效"这条最容易误解的规则。 */
+  "interviewPage.setup.style.hint": "填写人设后覆盖面试官风格；留空则沿用上次预设。",
   "interviewPage.setup.roundsLabel": "轮数",
   "interviewPage.setup.roundsAuto": "自动",
   "interviewPage.setup.roundsModeCustom": "指定轮数",
@@ -106,8 +107,6 @@ const interviewPage = {
   "interviewPage.setup.focusExtra": "例如：用户增长、跨部门协作、成本控制",
   "interviewPage.setup.focusPlaceholder": "留空则按面试类型通用考察",
   "interviewPage.setup.personaLabel": "自定义人设（选填）",
-  /** 人设标签行右侧的辅助说明（第 2 条）：与人设并列后方位词失效，只说"覆盖"。 */
-  "interviewPage.setup.personaOverrideHint": "填写后覆盖风格设定",
   "interviewPage.setup.personaExtra":
     "例如：某公司业务负责人，喜欢追问具体数字与落地过程。填写后覆盖面试官风格。",
   "interviewPage.setup.start": "开始面试",
@@ -116,7 +115,7 @@ const interviewPage = {
 
   // ===== 材料来源（#41）：每侧都是"从记录选 / 导入文件"二选一 =====
   "interviewPage.setup.material.sourceLabel": "材料来源",
-  "interviewPage.setup.material.fromRecord": "从记录选",
+  "interviewPage.setup.material.fromRecord": "选择已有简历",
   "interviewPage.setup.material.fromFile": "导入文件",
   // 两侧共用一句（问题 6）：类型与侧别无关，说明清楚"图片要走识别"这件事本身。
   "interviewPage.setup.material.fileHint":

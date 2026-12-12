@@ -24,8 +24,12 @@ import type { useJobSearchSelect } from "../../hooks/remoteSearchOptions";
 import type { InterviewMaterialExtract } from "../../types";
 import {
   MaterialSourceField,
+  MaterialSourceToggle,
   type MaterialSourceMode,
 } from "../../pages/interview/MaterialSourceField";
+
+/** 复盘问题上限：与设定卡的人设框一致，超出前就截断，不让后端 422。 */
+const QUESTION_MAX = 2000;
 
 /**
  * 简历来源控件：记录侧下拉（内部 + 外部分组）+ 导入文件。
@@ -55,22 +59,27 @@ export function ReviewResumeField({
   useLocale();
   return (
     <Space orientation="vertical" style={{ width: "100%" }} size={6}>
-      <Typography.Text strong>{t("interviewReview.resume.label")}</Typography.Text>
+      <div className="interview-review-field-head">
+        <Typography.Text strong>{t("interviewReview.resume.label")}</Typography.Text>
+        <MaterialSourceToggle mode={mode} disabled={disabled} onChange={onModeChange} />
+      </div>
       {mode === "record" && (
         <Select
           allowClear
+          id="review-resume"
           style={{ width: "100%", minWidth: 220 }}
           placeholder={t("interviewReview.placeholder.resume")}
           value={value}
           {...select.selectProps}
         />
       )}
-      {/* 与面试设置页同一个组件：来源开关 + 上传即解析 + 常驻警告条。 */}
+      {/* 与面试设置页同一个组件：上传即解析 + 常驻警告条。 */}
       <MaterialSourceField
         kind="resume"
         mode={mode}
         material={material}
         disabled={disabled}
+        showSwitch={false}
         onModeChange={onModeChange}
         onMaterialChange={onMaterialChange}
       />
@@ -106,30 +115,75 @@ export default function ReviewSetupCard({
   // 本组件用模块级 t()：必须订阅语言变化，否则切语言后这一块不重渲染。
   useLocale();
   return (
-    <Card size="small" title={t("interviewReview.card.setup")}>
-      <Space orientation="vertical" style={{ width: "100%" }} size={8}>
-        <Input.TextArea
-          value={question}
-          autoSize={{ minRows: 2, maxRows: 4 }}
-          placeholder={t("interviewReview.placeholder.question")}
-          onChange={(event) => onQuestionChange(event.target.value)}
-        />
-        <Select
-          allowClear
-          style={{ minWidth: 220, maxWidth: 420 }}
-          placeholder={t("interviewReview.placeholder.job")}
-          value={jobId}
-          onChange={onJobChange}
-          {...jobSelect.selectProps}
-        />
-        {resumeField}
-        <Space wrap>
-          <Button type="primary" icon={<SendOutlined />} loading={analyzing} onClick={onAnalyze}>
-            {t("interviewReview.action.analyze")}
-          </Button>
-          {analyzing && <AbortButton onClick={onAbort} />}
-        </Space>
-      </Space>
+    <Card size="small" className="interview-review-card" title={t("interviewReview.card.setup")}>
+      <div className="interview-review-body">
+        <div className="interview-review-main">
+          <div className="interview-review-question">
+            <label className="interview-review-question-label" htmlFor="review-question">
+              {t("interviewReview.question.label")}
+              <span className="interview-review-required" aria-hidden="true">
+                *
+              </span>
+            </label>
+            <Input.TextArea
+              id="review-question"
+              value={question}
+              maxLength={QUESTION_MAX}
+              autoSize={{ minRows: 6, maxRows: 12 }}
+              placeholder={t("interviewReview.placeholder.question")}
+              onChange={(event) => onQuestionChange(event.target.value)}
+            />
+            <div className="interview-review-question-foot">
+              <Button
+                type="link"
+                size="small"
+                onClick={() => onQuestionChange(t("interviewReview.question.sample"))}
+              >
+                {t("interviewReview.question.sampleAction")}
+              </Button>
+              <Typography.Text type="secondary" className="interview-review-counter">
+                {t("interviewReview.question.counter", {
+                  count: question.length,
+                  max: QUESTION_MAX,
+                })}
+              </Typography.Text>
+            </div>
+          </div>
+        </div>
+        <div className="interview-review-side">
+          <div className="interview-review-field-head">
+            <Typography.Text strong id="review-job-label">
+              {t("interviewReview.job.label")}
+            </Typography.Text>
+            <Typography.Text type="secondary" className="interview-review-optional">
+              {t("interviewReview.job.optional")}
+            </Typography.Text>
+          </div>
+          <Select
+            allowClear
+            id="review-job"
+            aria-labelledby="review-job-label"
+            style={{ width: "100%" }}
+            placeholder={t("interviewReview.placeholder.job")}
+            value={jobId}
+            onChange={onJobChange}
+            {...jobSelect.selectProps}
+          />
+          {resumeField}
+          <div className="interview-review-actions">
+            <Button
+              type="primary"
+              block
+              icon={<SendOutlined />}
+              loading={analyzing}
+              onClick={onAnalyze}
+            >
+              {t("interviewReview.action.analyze")}
+            </Button>
+            {analyzing && <AbortButton onClick={onAbort} />}
+          </div>
+        </div>
+      </div>
     </Card>
   );
 }

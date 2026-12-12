@@ -344,6 +344,13 @@ const userGuideFlow = {
   "userGuideFlow.roadmap.ariaGoTo": "前往 {name}",
   "userGuideFlow.roadmap.closing": "回到第 1 站，下一轮更准",
   "userGuideFlow.roadmap.throughout": "投投与助手贯穿全程",
+  // ── 使用指南（九节手册，GuideManual.tsx） ──
+  "userGuideFlow.manual.navAria": "使用指南章节",
+  "userGuideFlow.manual.searchPlaceholder": "搜索全部说明（跨章节）",
+  "userGuideFlow.manual.searchHeading": "找到 {count} 条说明",
+  "userGuideFlow.manual.searchEmpty": "没有匹配的说明，换个词试试",
+  "userGuideFlow.manual.openGuide": "查看本节指南",
+  "userGuideFlow.manual.quickSteps": "分步速览（9 步）",
   "userGuideFlow.roadmap.stage1.title": "建档",
   "userGuideFlow.roadmap.stage1.step1": "填资料",
   "userGuideFlow.roadmap.stage1.step2": "事实台账",

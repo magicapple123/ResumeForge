@@ -66,7 +66,7 @@ export const ROADMAP_STAGES: RoadmapStage[] = [
     steps: [
       { labelKey: "userGuideFlow.roadmap.stage5.step1", path: "/mail" },
       { labelKey: "userGuideFlow.roadmap.stage5.step2", path: "/tracker?reminders=1" },
-      { labelKey: "userGuideFlow.roadmap.stage5.step3", path: "/mail" },
+      { labelKey: "userGuideFlow.roadmap.stage5.step3", path: "/mail?view=unread" },
     ],
   },
   {

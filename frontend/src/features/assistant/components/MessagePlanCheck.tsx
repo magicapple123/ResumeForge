@@ -11,10 +11,18 @@
  * - 自检结论同样由模型写，这里只显示可核对的事实（执行了几个工具、几个返回空结果），
  *   **不替模型下"是否达成"的判断**——那正是它要自己说的一句话。
  */
-import { DownOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import {
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
+  DownOutlined,
+  LoadingOutlined,
+  UnorderedListOutlined,
+} from "@ant-design/icons";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import type { AssistantPlanStep } from "../../../types";
 
 export interface AssistantSelfCheck {
   tools: number;
@@ -24,11 +32,39 @@ export interface AssistantSelfCheck {
 interface Props {
   /** 首轮正文里识别出的计划步骤（一行一步）；缺失 = 这一轮没出计划。 */
   plan?: string;
+  /** 第 10 项：后端按执行记录对齐出的步骤状态；历史消息没有这个字段。 */
+  planSteps?: AssistantPlanStep[];
   /** 后端按工具记录汇出的事实；缺失 = 这一轮没有工具调用。 */
   check?: AssistantSelfCheck;
 }
 
-export default function MessagePlanCheck({ plan, check }: Props) {
+const STATUS_LABEL_KEYS = {
+  done: "assistantUi.plan.status.done",
+  running: "assistantUi.plan.status.running",
+  pending: "assistantUi.plan.status.pending",
+  failed: "assistantUi.plan.status.failed",
+} as const;
+
+function StepStatus({ status }: { status: AssistantPlanStep["status"] }) {
+  const icon =
+    status === "done" ? (
+      <CheckCircleOutlined />
+    ) : status === "running" ? (
+      <LoadingOutlined />
+    ) : status === "failed" ? (
+      <CloseCircleOutlined />
+    ) : (
+      <ClockCircleOutlined />
+    );
+  return (
+    <span className={`assistant-plan-step-status is-${status}`}>
+      {icon}
+      <span>{t(STATUS_LABEL_KEYS[status])}</span>
+    </span>
+  );
+}
+
+export default function MessagePlanCheck({ plan, planSteps, check }: Props) {
   useLocale();
   const [open, setOpen] = useState(false);
 
@@ -40,14 +76,16 @@ export default function MessagePlanCheck({ plan, check }: Props) {
     .filter(Boolean);
   const emptyResults = check?.empty_results ?? [];
   const toolCount = check?.tools ?? 0;
+  // 有后端对齐结果时以它为准（含状态）；没有时退回纯文本步骤（历史消息不补状态）。
+  const stepCount = planSteps?.length ?? steps.length;
 
-  if (!steps.length && toolCount === 0) return null;
+  if (!stepCount && toolCount === 0) return null;
 
   const chevron = <DownOutlined className={`assistant-plan-chevron${open ? " is-open" : ""}`} />;
 
   return (
     <div className="assistant-plan">
-      {steps.length ? (
+      {stepCount ? (
         <>
           <button
             type="button"
@@ -62,17 +100,28 @@ export default function MessagePlanCheck({ plan, check }: Props) {
             <UnorderedListOutlined className="assistant-plan-icon" />
             <span className="assistant-plan-title">{t("assistantUi.plan.title")}</span>
             <span className="assistant-plan-meta">
-              {t("assistantUi.plan.steps", { count: steps.length })}
+              {t("assistantUi.plan.steps", { count: stepCount })}
             </span>
             {chevron}
           </button>
           {open ? (
             <ol className="assistant-plan-steps">
-              {steps.map((step, index) => (
-                <li key={index} className="assistant-plan-step">
-                  {step}
-                </li>
-              ))}
+              {planSteps?.length
+                ? planSteps.map((step, index) => (
+                    <li
+                      key={`${step.text}-${index}`}
+                      className={`assistant-plan-step is-${step.status}`}
+                      data-testid={`message-plan-step-${index}`}
+                    >
+                      <span className="assistant-plan-step-text">{step.text}</span>
+                      <StepStatus status={step.status} />
+                    </li>
+                  ))
+                : steps.map((step, index) => (
+                    <li key={index} className="assistant-plan-step">
+                      {step}
+                    </li>
+                  ))}
             </ol>
           ) : null}
         </>

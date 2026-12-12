@@ -178,9 +178,12 @@ def get_search_config(db: Session) -> SearchConfig:
     block = _ensure_block(db)
     config = _config_from_block(block) if block is not None else None
     if block is None or config is None:
-        return SearchConfig()
-    for field in _SECRET_FIELDS:
-        setattr(config, field, API_KEY_MASK if str(block.get(field) or "") else "")
+        config = SearchConfig()
+    else:
+        for field in _SECRET_FIELDS:
+            setattr(config, field, API_KEY_MASK if str(block.get(field) or "") else "")
+    # 只读状态：导入弹窗选「DeepSeek 网页抓取」时先看这里，缺 Key 就直接给「去配置」。
+    config.deepseek_key_ready = bool(resolve_search_deepseek_key(db))
     return config
 
 

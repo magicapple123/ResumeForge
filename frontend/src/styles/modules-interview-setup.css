@@ -1,20 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* 面试设定卡的结构（第 8 条，2026-11-10）。
+/* 面试录入区的结构（2026-12 三页统一版式）。
    单独成片的原因同材料行：modules-interview.css 已贴到 500 行预算。
 
-   原先外层是 auto-fit 主栅格，材料行 / 提示行 / 人设块又都写 `grid-column: 1 / -1`：
-   整行元素把 auto-fit 撑出**多于 4 条**的轨道，4 个字段只占前 4 条，右侧空出来的轨道
-   就是那片空白（窗口越宽空得越多）。现在改成纵向堆叠 + 只包 4 个字段的独立网格。 */
-
-/* 外层纵向堆叠：材料行、提示、字段网格、轮数说明、人设依次排列，不再有"空轨道"。
-   container-type 必须放在这一层：Card 的 padding 会让按视口算的媒体查询分档偏掉，
-   容器查询量的是父元素给这一块的实际可用宽度。 */
-.interview-setup-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  container-type: inline-size;
-}
+   面试官设定 / 个性化题库 / 面试复盘三页共用同一条骨架：左边放"要处理什么"
+   （岗位、简历、问题、补充说明），右边放"按什么参数跑"（类型、难度、轮数、风格、主操作）。
+   右栏固定窄档并贴一条发丝线；窄屏（≤1092）整块收成一列，右栏改上边框。 */
 
 /* 设定卡正文内边距（#21 紧凑档）：共享 settings-card 不动，只收本卡的 body 内边距。 */
 .interview-setup-card .ant-card-body {
@@ -22,15 +12,10 @@
 }
 
 /* 06：宽屏档的**定位锚点**，并铺满父容器（2026-12 第 6 条）。
-   - **不再限宽居中**：旧规则是 `max-width: 1200px` + `margin-inline: auto`，1920 视口下卡只有
-     1200px、两侧各空出 200px 以上，被用户判为"留白"。现在卡按父容器（面试设置页的设置区容器）
-     的可用宽度铺满，左右不再有居中留白。
-   - `width: 100%` 显式写出来：父级目前是普通块级容器，不给也铺满；但父级将来若变成 flex /
-     grid（居中或按内容对齐），块级子元素会退回按内容收缩，显式 100% 才是"始终铺满"的保证。
-   - `container-type/name`：宽屏档的间距、内边距、人设高度都按**这张卡自己的宽度**判定
-     （同 1440 视口，侧栏开合会让卡片宽度差 200px 以上，媒体查询会切错档）。
-     `.interview-setup-stack` 上的匿名容器查询（760 / 440）不受影响：后代的最近容器仍是 stack。
-   - `.settings-card` 的 22px 下边距照旧。 */
+   - 不再限宽居中：旧规则是 `max-width: 1200px` + `margin-inline: auto`，1920 视口下卡只有
+     1200px、两侧各空出 200px 以上，被用户判为"留白"。
+   - `container-type/name`：宽屏档的间距、内边距按**这张卡自己的宽度**判定
+     （同 1440 视口，侧栏开合会让卡片宽度差 200px 以上，媒体查询会切错档）。 */
 .interview-setup-card {
   width: 100%;
   container-type: inline-size;
@@ -67,49 +52,6 @@
   height: 26px;
 }
 
-/* 材料来源开关并到 Select 同一行（Q9，仅记录侧）：antd 的 Form.Item 控件容器
-   （.ant-form-item-control）才是 Select 与 extra 的共同父级，开关相对它 top: 0
-   才能与 Select 顶边齐平（旧写法加 top: 18px 实则相对控件容器下偏 18px）。
-   只限定在 .interview-material-field 内：复盘页与题库页的 MaterialSourceField 在正常流。 */
-/* antd-override: 布局无 token —— 显式固定控件容器为行内开关的相对定位锚点。 */
-.interview-material-field .ant-form-item-control {
-  position: relative;
-}
-
-.interview-material-field:has(.interview-material-source--inline) .ant-select {
-  /* 兜底 190 = 英文实测宽度，首帧不会压住；量完只会变小 */
-  width: calc(100% - var(--material-switch-w, 190px) - 8px);
-}
-
-/* 只有记录侧把开关浮到 Select 行；文件侧整块回到正常流 */
-.interview-material-field .interview-material-source--inline {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  height: 30px;
-}
-
-.interview-material-switch {
-  display: inline-flex;
-  align-items: center;
-}
-
-/* 文件侧「当前材料」前移到来源块之前：在正常流里给来源块留 6px 呼吸间距，不影响记录侧。 */
-.interview-resume-current + .interview-material-source:not(.interview-material-source--inline) {
-  margin-top: 6px;
-}
-
-/* 岗位出口从 30px 按钮压到一行 18px 文本，和「当前材料」同一节奏。 */
-.interview-job-link-hint {
-  height: 18px;
-  margin-top: 0;
-  padding: 0;
-  line-height: 18px;
-}
-
 /* 标题与问候语同一行 baseline；头像由外层 .jane-intro 容器排列。 */
 .interview-setup-head {
   display: flex;
@@ -118,50 +60,155 @@
   gap: 0 10px;
 }
 
-/* 材料行（问题 7）：两个材料字段单独成组；容器自己是 auto-fit 栅格，
-   宽屏两等分、窄屏塌成一列。align-items: start 让两侧各自按内容高度排，
-   不再被对侧的下拉 / 文件区拉高（第 8 条）。 */
+/* ---- 双栏骨架（设定页与复盘页共用；题库页在自己的样式片里复用同一组数值） ---- */
+.interview-setup-body,
+.interview-review-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 32%, 360px);
+  gap: 0 28px;
+  align-items: start;
+}
+
+.interview-setup-main,
+.interview-review-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* 右栏：一条发丝线把"参数区"与"材料区"分开；窄屏改上边框（见文件末尾）。 */
+.interview-setup-side,
+.interview-review-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding-left: 26px;
+  border-left: 1px solid var(--rf-border-subtle);
+}
+
+.interview-setup-side-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 材料行（问题 7）：两个材料字段各占一列；align-items: start 让两侧各自按内容高度排，
+   不被对侧的下拉 / 文件区拉高。 */
 .interview-setup-materials {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 16px;
   align-items: start;
 }
 
-/* antd-override: 材料块内两个 Form.Item 的清零，与 `.interview-setup-fields` 同一条约定。
-   漏这一条会让 antd 默认的 24px 下边距与外层 gap 叠成 40px（第 2 条实测的成因之一）。 */
-.interview-setup-materials .ant-form-item {
+/* antd-override: 材料块内 Form.Item 的清零，与侧栏字段同一条约定。
+   漏这一条会让 antd 默认的 24px 下边距与外层 gap 叠成 40px。 */
+.interview-setup-materials .ant-form-item,
+.interview-setup-side-fields .ant-form-item,
+.interview-setup-focus {
   margin-bottom: 0;
 }
 
-/* 4 个字段（面试类型 / 难度 / 轮数 / 考察重点）：宽屏 4 等列正好填满整行，
-   不再出现"前 4 条轨道之外还有空轨道"的右侧空白。 */
-.interview-setup-fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0 16px;
-  align-items: start;
+/* 标签行右侧的来源开关：文字链接贴在标签行右端，不挤占输入框宽度。
+   不塞进 <label>：那会把 Select 的无障碍名拼成「面试简历 导入文件」。 */
+/* antd-override: 布局无 token —— 控件容器作为行内开关的定位锚点。 */
+.interview-material-field .ant-form-item-control {
+  position: relative;
 }
 
-/* antd-override: 字段网格内的 Form.Item 不再自带 24px 下边距——否则会与 stack 的
-   gap: 16px 叠成双倍间距；行距统一由网格 row-gap 与外层 gap 控制。 */
-.interview-setup-fields .ant-form-item {
+.interview-material-field .interview-material-toggle {
+  position: absolute;
+  top: -24px;
+  right: 0;
+  z-index: 2;
+  height: 18px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 复盘页的标签行是普通 div（不是 Form.Item 的 label），直接用 flex 排。 */
+.interview-material-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+/* 来源开关在正常流里（题库 / 复盘的历史查看态）时的容器。 */
+.interview-material-switch {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 「当前材料」（#25）：选中/导入之后唯一常驻的来源说明，必须独立成行——
+   留在 Select 的同一行里会被下拉宽度挤掉，而它是"这份材料从哪来"的唯一线索。 */
+.interview-resume-current {
+  display: block;
+  margin-top: 4px;
+}
+
+/* 文件区与上方记录说明之间的呼吸间距（正常流里才有意义）。 */
+.interview-resume-current + .interview-material-source {
+  margin-top: 6px;
+}
+
+/* 扫描件提示（T33）：与「当前材料」同一节奏，但再压一档字号。 */
+.interview-resume-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+/* 考察重点：输入框占满，右侧一句"留空则通用"；窄档自动换行。 */
+.interview-setup-focus-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.interview-setup-focus-row .ant-form-item {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.interview-setup-focus-hint {
+  flex: none;
+  font-size: 12px;
+}
+
+/* 类型 / 难度 / 风格三组 Segmented 占满右栏，不让短选项缩成一小块。 */
+.interview-setup-seg {
+  width: 100%;
+}
+
+/* 风格块：预设 + 自定义；自定义展开的人设框贴在同一块淡底里，和上方的"选哪档"连成一体。 */
+.interview-setup-style {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
+}
+
+.interview-setup-style-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.interview-setup-persona-field {
   margin-bottom: 0;
 }
 
-/* 容器宽度分档（量 .interview-setup-stack 的可用宽度，不是视口）：
-   760px 以下两列、440px 以下一列；只有多行时才需要 row-gap。 */
-@container (max-width: 760px) {
-  .interview-setup-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 16px;
-  }
-}
-
-@container (max-width: 440px) {
-  .interview-setup-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.interview-setup-style-hint {
+  font-size: 12px;
+  line-height: 18px;
 }
 
 /* 轮数（问题 05）：Segmented 与输入框同行——「指定轮数」时输入框在右侧出现。
@@ -173,87 +220,117 @@
   flex-wrap: wrap;
 }
 
-/* 风格与人设（问题 06；第 2 条改成并列）：二者互斥，并排后"填了人设、风格置灰"
-   在同一视觉行里一眼可读，也不再让一个 4 项下拉和一个两行文本框各自横跨整行。
-   `align-items: start` 让两列各自按内容高排——不要用固定高度或 stretch 去"对齐"：
-   文案换行、切语言、换字号档位都会溢出。 */
-.interview-setup-persona {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 16px;
-  align-items: start;
+/* 底部操作：左说明、右主按钮；发丝线把主操作从参数区里分出来。 */
+.interview-setup-actions,
+.interview-review-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--rf-border-subtle);
 }
 
-/* 窄容器塌成一列（与字段网格同一档 760px）。用 @container 而不是 @media：
-   容器宽度由外层 stack 决定，视口在左栏可拖时并不等于可用宽度。 */
-@container (max-width: 760px) {
-  .interview-setup-persona {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 12px;
-  }
-}
-
-/* antd-override: 两列之间的间距由网格 gap 控制，Item 自己不再留 antd 默认的 24px
-   下边距——旧的两条（16px + :last-child 归零）在栅格下会让右列被顶下去，必须删；
-   留着默认 24px 则整块底部多出一段空白。 */
-.interview-setup-persona .ant-form-item {
-  margin-bottom: 0;
-}
-
-/* 标签行右侧的辅助说明（「填写后覆盖风格设定」）。不带方位词：窄容器下两列会叠起来，
-   「左侧/右侧」那时候就是假话。 */
-.interview-setup-label-hint {
-  margin-inline-start: 4px;
-  color: var(--rf-text-secondary);
+.interview-setup-actions-hint {
+  flex: 1 1 160px;
   font-size: 12px;
-  font-weight: 400;
+  line-height: 18px;
 }
 
-/* 「当前材料」（#25）：选中/导入之后唯一常驻的来源说明，必须独立成行——
-   留在 Select 的同一行里会被下拉宽度挤掉，而它是"这份材料从哪来"的唯一线索。
-   secondary 的颜色由 <Typography.Text type="secondary"> 给，这里只管版面。 */
-.interview-resume-current {
-  display: block;
-  margin-top: 4px;
+/* ---- 面试复盘：左侧大问题框 + 右侧岗位/简历 + 分析按钮 ---- */
+.interview-review-card {
+  width: 100%;
 }
 
-/* 扫描件提示（T33）：与「当前材料」同一节奏，但再压一档字号——它是补充说明，
-   不能和来源本身抢同一行注意力。 */
-.interview-resume-note {
-  display: block;
-  margin-top: 2px;
+/* antd-override: 与设定卡同一节奏的紧凑内边距（卡片自身的 body 留白）。 */
+.interview-review-card .ant-card-body {
+  padding: 16px;
+}
+
+.interview-review-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.interview-review-question-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.interview-review-required {
+  color: var(--rf-error-text);
+}
+
+.interview-review-question textarea {
+  min-height: 132px;
+}
+
+/* 问题框底部：左侧「填入示例」，右侧字数；一条虚线把两者与正文分开。 */
+.interview-review-question-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--rf-border-subtle);
+}
+
+.interview-review-counter {
   font-size: 12px;
 }
 
-/* 岗位侧的出口（Q3）：没有合适岗位时去岗位广场从链接导入。
-   与上方字段同一个节奏（6px），但克制在一行内——它是引导，不是第二个主操作，
-   所以用次要色与 12px，并且靠 `flex-start` 左对齐（父容器是 block 时它自然就左对齐）。 */
-.interview-job-link-hint {
-  display: block;
-  align-self: flex-start;
-  margin-top: 6px;
-  color: var(--rf-text-secondary);
+/* 岗位 / 简历的标签行：左侧名称，右侧「选填」或来源链接。 */
+.interview-review-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.interview-review-optional {
   font-size: 12px;
+}
+
+/* 复盘右栏的主操作竖排、按钮占满一列（宽屏时右栏窄，横排会把按钮压成半截）。 */
+.interview-review-actions {
+  flex-direction: column;
+  align-items: stretch;
 }
 
 /* ---- 06：宽屏比例（卡片宽度 ≥ 900px，与 `useSetupCardWide.ts` 的阈值同源） ----
  *
- * 紧凑档（16px 内边距 / 8px 区块间距 / 24px 控件 / 两行人设）是给小窗口与抽屉用的，
- * 直接铺到满宽的卡上（1920 视口下正文可用宽度 1600px 上下）会显得"整块缩在左上角"。
- * 这一档只加**松紧与高度**：
- * 内边距 26px、区块间距 18px、网格列间距 20px、人设约三行、控件 32px（由 Form 的
- * size 走 SizeContext 下发，见 SetupTab）、底部按钮独立成块。
- *
- * 字段次序、4 字段一行、760 / 440 两档塌列**都不在这里改**——窄档规则仍归上面的
- * 匿名容器查询，宽档只是同一套结构的呼吸感。 */
+ * 紧凑档（16px 内边距 / 14px 区块间距 / 24px 控件）是给小窗口与抽屉用的，
+ * 直接铺到满宽的卡上会显得"整块缩在左上角"。这一档只加**松紧与高度**。 */
 @container rf-setup-card (min-width: 900px) {
   .interview-setup-card .ant-card-body {
     padding: 26px;
   }
 
-  /* 区块间距 8 → 18px（含材料行 / 字段网格 / 风格与人设三块之间的距离）。 */
-  .interview-setup-stack {
-    gap: 18px;
+  .interview-setup-body,
+  .interview-review-body {
+    gap: 0 32px;
+  }
+
+  .interview-setup-main,
+  .interview-review-main,
+  .interview-setup-side,
+  .interview-review-side {
+    gap: 16px;
+  }
+
+  .interview-setup-side,
+  .interview-review-side {
+    padding-left: 30px;
+  }
+
+  .interview-setup-materials {
+    gap: 0 20px;
   }
 
   /* 标签行在宽档可以稍松：18px → 20px 行高、13 → 14px 字号。 */
@@ -267,14 +344,12 @@
     font-size: 14px;
   }
 
-  /* 辅助说明跟着放大一档，仍比正文标签轻。 */
   .interview-setup-card .ant-form-item-extra {
     margin-top: 4px;
     font-size: 13px;
     line-height: 20px;
   }
 
-  /* 卡片头（头像 + 标题 + 问候）与下面字段之间留出层级差。 */
   .interview-setup-card .jane-intro {
     margin-bottom: 12px;
   }
@@ -284,23 +359,38 @@
     height: 32px;
   }
 
-  /* 列间距 16 → 20px：4 列字段按满宽铺开后不再挤在一起。 */
-  .interview-setup-materials,
-  .interview-setup-fields,
-  .interview-setup-persona {
-    gap: 0 20px;
-  }
-
-  /* 人设输入「约三行」：antd 的 autoSize 只写行内 `height`，`min-height` 仍然压得住它，
-     文字超出三行后照旧按 autoSize 长到 5 行。 */
-  .interview-setup-persona textarea {
+  /* 人设输入「约三行」：antd 的 autoSize 只写行内 `height`，`min-height` 仍然压得住它。 */
+  .interview-setup-persona-field textarea {
     min-height: 84px;
   }
 
-  /* 底部按钮独立成块：一条发丝线 + 上内边距，把「开始面试」与字段区分开。 */
-  .interview-setup-actions {
-    margin-top: 4px;
+  /* 宽档标签行高 20 + 下边距 6，开关跟着上移 2px 保持与文字基线齐平。 */
+  .interview-material-field .interview-material-toggle {
+    top: -26px;
+  }
+}
+
+/* 窄屏单列：右栏落到材料区下方，发丝线改成上边框，避免"竖线悬在半空"。 */
+@media (max-width: 1092px) {
+  .interview-setup-body,
+  .interview-review-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px 0;
+  }
+
+  .interview-setup-side,
+  .interview-review-side {
+    padding-left: 0;
     padding-top: 16px;
+    border-left: 0;
     border-top: 1px solid var(--rf-border-subtle);
+  }
+}
+
+/* 手机宽度：两个材料字段也收成一列。 */
+@media (max-width: 767px) {
+  .interview-setup-materials {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 }

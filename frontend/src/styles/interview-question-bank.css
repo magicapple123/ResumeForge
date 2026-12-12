@@ -1,0 +1,162 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 模拟面试 → 题库生成区的两栏排版：左栏岗位 / 简历 / 补充要求，右栏题量 / 难度 /
+   资料开关与底部生成条。modules.css 是共享聚合点，这里由 QuestionBankPanel 直接
+   import（与 interview-voice.css 同一约定）。 */
+
+.qb-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(366px, 32%, 455px);
+  gap: 28px;
+  align-items: start;
+}
+
+/* ===== 左栏：材料 ===== */
+.qb-materials {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  row-gap: 17px;
+  align-items: start;
+  min-width: 0;
+}
+
+.qb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.qb-field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.qb-optional {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--rf-text-secondary);
+}
+
+/* 来源开关贴到标签行右端（与设定页 / 复盘页同一种文字链接形态）。 */
+.qb-field-label .interview-material-toggle {
+  margin-left: auto;
+  height: 18px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 补充要求横跨左栏两列。 */
+.qb-notes {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.qb-notes-editor {
+  position: relative;
+  display: flex;
+  min-height: 110px;
+}
+
+/* antd-override: 私有形态 —— 字数统计定位在输入框右下角，输入区自身不留右侧内边距。 */
+.qb-notes-editor .ant-input {
+  min-height: 108px;
+  padding: 9px 12px 25px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.qb-notes-count {
+  position: absolute;
+  right: 15px;
+  bottom: 5px;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== 右栏：生成参数 ===== */
+.qb-settings {
+  border-left: 1px solid var(--rf-border);
+  padding-left: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+}
+
+.qb-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 33px;
+}
+
+.qb-setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.qb-help {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 23px;
+  padding: 0;
+  color: var(--rf-text-tertiary);
+}
+
+.qb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--rf-border);
+  padding-top: 18px;
+}
+
+.qb-estimate {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--rf-text-secondary);
+}
+
+.qb-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* ===== 窄屏 ===== */
+@media (max-width: 1092px) {
+  .qb-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .qb-settings {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--rf-border);
+    padding-top: 17px;
+  }
+}
+
+@media (max-width: 767px) {
+  .qb-materials {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+}

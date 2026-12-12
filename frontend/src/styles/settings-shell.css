@@ -215,3 +215,42 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 「划词辅助」卡：顶部一行只放开关与恢复默认；下面左右两栏（问助手 / 显示的动作）。
+   窄容器改成上下堆叠，与预览稿一致。 */
+.selection-assist-top {
+  margin-bottom: 4px;
+}
+
+.selection-assist-off-hint {
+  margin: 6px 0 0;
+}
+
+.selection-assist-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.selection-assist-section {
+  min-width: 0;
+  /* 第 14 项：动作网格按**这一栏**的宽度收缩，而不是整张卡片的宽度。 */
+  container-type: inline-size;
+}
+
+.selection-assist-section-title {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.selection-assist-section-hint {
+  margin-bottom: 12px;
+}
+
+@container (max-width: 900px) {
+  .selection-assist-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}

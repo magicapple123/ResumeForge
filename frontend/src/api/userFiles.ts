@@ -24,6 +24,21 @@ export interface UserFileLookupItem {
   original_name: string;
 }
 
+/** 单个副本的元信息（不含引用计数：文件卡只需要「还在不在」与展示用的几项）。 */
+export interface UserFileMeta {
+  id: number;
+  original_name: string;
+  mime: string;
+  size: number;
+  source_type: string;
+  created_at: string | null;
+}
+
+/** 单个副本的元信息；文件已移出资料箱时抛 404（`ApiError.status === 404`）。 */
+export function getUserFile(id: number): Promise<UserFileMeta> {
+  return request(`/user-files/${id}`);
+}
+
 export function listUserFiles(
   params: {
     page?: number;

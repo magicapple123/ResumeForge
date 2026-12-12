@@ -48,6 +48,8 @@ const settingsUi = {
   "settingsUi.selection.title": "划词辅助",
   "settingsUi.selection.intro":
     "选中网页文字后浮出的动作条：在这里决定显示哪些动作，以及「问助手」把内容带到哪里。",
+  "settingsUi.selection.toggleLabel": "显示划词操作条",
+  "settingsUi.selection.offHint": "操作条已关闭；仍可点右下角悬浮球打开助手",
   "settingsUi.selection.askTitle": "问助手",
   "settingsUi.selection.askHint":
     "把选中的文字带进完整的助手会话（有上下文、能调工具），与一次性的「解释这段」不同。",

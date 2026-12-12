@@ -28,9 +28,10 @@ _DETAIL_PATH = re.compile(
     r"(?:detail/)?(?:\d+|[a-f\d-]{8,})(?:/|$)",
     re.I,
 )
-#: 路径本身以 ``/detail`` 结尾的详情页（``/web/position/detail``、``/jobs/detail``）。
-#: 这类路径已经是「某一条」的语义，不再看同形态链接数量——列表页不会长这样。
-_DETAIL_SUFFIX = re.compile(r"/(?:positions?|jobs?)/detail/?$", re.I)
+#: 路径本身以 ``/detail`` 结尾的详情页（``/web/position/detail``、``/jobs/detail``，
+#: 以及字节跳动校招的 ``/campus/position/<id>/detail``）。这类路径已经是「某一条」的
+#: 语义，不再看同形态链接数量——详情页的「相关职位」也会给出多条同形态链接。
+_DETAIL_SUFFIX = re.compile(r"/detail/?$", re.I)
 #: 查询参数里承载岗位 id 的键（小写）。国内站点常用 ``jobUnionId`` / ``postId``；
 #: 只认 ``jobid`` 会把这些详情页判成列表页（CR-30，美团校招站实测）。
 _ID_QUERY_KEYS = frozenset(
@@ -127,6 +128,10 @@ def classify_page_intent(page: Any) -> str:
         return "job_detail" if _would_be_detail(page) else "job_list"
     _containers, anchors = list_containers(str(getattr(page, "html", "") or ""))
     host = urlsplit(url).netloc.lower()
+    # 结构证据优先于「同形态链接数量」：真实详情页的「相关职位/相似岗位」常常给出 3 条以上
+    # 同形态链接，旧口径因此把详情误判成列表（2026-12-12 字节校招详情复现）。
+    if has_position_detail_subject(str(getattr(page, "html", "") or "")):
+        return "job_detail"
     same_shape = {
         absolute
         for href, _label in anchors

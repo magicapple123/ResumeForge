@@ -32,6 +32,9 @@ class ToolResult:
     # 前端显示「该操作暂不支持撤销」。永远不带内部 path（含 ob_ 对象 id）——
     # 那是模型侧才需要的定位信息。
     preview: dict | None = None
+    # 生成文件的结构化投影（Q-30 第 6 项）：{id, filename, format, mime, size, raw_url}。
+    # 只有「产出文件」的三个动作会填它，前端据此渲染文件卡（下载只在详情里）。
+    file: dict | None = None
 
 
 class ToolPermission(Enum):

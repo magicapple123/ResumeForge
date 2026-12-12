@@ -38,6 +38,9 @@ const settingsUi = {
   "settingsUi.selection.title": "Selection assistant",
   "settingsUi.selection.intro":
     "The action bar that appears over selected text: choose which actions it shows and where Ask assistant takes the content.",
+  "settingsUi.selection.toggleLabel": "Show selection toolbar",
+  "settingsUi.selection.offHint":
+    "Toolbar is off. You can still open the assistant from the floating orb.",
   "settingsUi.selection.askTitle": "Ask assistant",
   "settingsUi.selection.askHint":
     "Takes the selected text into a full assistant conversation (with context and tools), unlike the one-shot Explain this passage.",

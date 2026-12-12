@@ -194,9 +194,11 @@ describe("independent resume selection (R28)", () => {
 
   it("starts with a resume record and a separately selected external resume", async () => {
     const { onStart } = renderSetup();
-    // Q3：岗位侧没有"导入文件"这一路了，只剩简历那一组来源开关。
+    // 岗位侧没有"导入文件"这一路了，只剩简历标签行那一个来源链接。
     expect(
-      screen.getAllByRole("radio", { name: t("interviewPage.setup.material.fromFile") }),
+      screen.getAllByRole("button", {
+        name: new RegExp(t("interviewPage.setup.material.fromFile")),
+      }),
     ).toHaveLength(1);
     await pickJob();
     await pickOption(t("interviewPage.setup.resumeLabel"), "external-a.pdf");
@@ -217,7 +219,7 @@ describe("independent resume selection (R28)", () => {
   it("keeps the record selector disabled when the resume source is a file", () => {
     renderSetup();
     fireEvent.click(
-      screen.getAllByRole("radio", { name: t("interviewPage.setup.material.fromFile") })[0],
+      screen.getByRole("button", { name: new RegExp(t("interviewPage.setup.material.fromFile")) }),
     );
     expect(resumeSelect()).toBe(true);
   });

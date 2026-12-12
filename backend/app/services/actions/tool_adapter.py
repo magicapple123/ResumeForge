@@ -25,6 +25,31 @@ if TYPE_CHECKING:
 
 _JSON_SCHEMA_REF_PREFIX = "#/$defs/"
 
+# 产出文件、需要给前端渲染「文件卡」的动作（Q-30 第 6 项）。只投影白名单字段，
+# 不把 sha256 / 内部路径之类的东西带进消息 context。
+_FILE_TOOL_NAMES = frozenset({"export_resume", "write_text_file", "write_document_pdf"})
+
+
+def _file_projection(tool_name: str, data: Any) -> dict[str, Any] | None:
+    """把文件类动作的返回体压成文件卡需要的白名单投影；非文件动作返回 None。"""
+    if tool_name not in _FILE_TOOL_NAMES or not isinstance(data, dict):
+        return None
+    file_id = data.get("id", data.get("file_id"))
+    filename = data.get("filename")
+    if isinstance(file_id, bool) or not isinstance(file_id, int):
+        return None
+    if not isinstance(filename, str) or not filename:
+        return None
+    projected: dict[str, Any] = {"id": int(file_id), "filename": filename[:255]}
+    for key in ("format", "mime", "raw_url"):
+        value = data.get(key)
+        if isinstance(value, str) and value:
+            projected[key] = value[:500]
+    size = data.get("size")
+    if isinstance(size, int) and not isinstance(size, bool):
+        projected["size"] = int(size)
+    return projected
+
 # 只对**工具 schema** 生效的瘦身键：模型侧不需要这些 JSON-schema 装饰，留着会按
 # 每个参数几十字节地推高每轮固定 prompt（test_assistant_prompt_budget 的 45,000
 # 字符上限就是量这个）。路由 OpenAPI 仍保留完整约束（to_tool_schema compact=False）。
@@ -197,6 +222,7 @@ def as_tool(spec: ActionSpec) -> Tool:
             summary=outcome.summary,
             link=outcome.link,
             changed=outcome.changed,
+            file=_file_projection(spec.name, outcome.data),
         )
 
     adapted_preview = _preview_adapter(spec, spec.preview) if spec.preview is not None else None

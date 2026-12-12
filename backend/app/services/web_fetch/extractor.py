@@ -38,6 +38,7 @@ from .jd_sections import (  # DetailResult / trim_detail_text 为历史导入路
     title_neighborhood,
     trim_detail_text,
 )
+from .job_evidence import is_channel_title, is_plausible_job_title
 from .page_intent import classify_page_intent, navigation_only, page_heading
 from .platform_adapters import platform_detail_fields
 from .row import ExtractedRow
@@ -48,6 +49,11 @@ NAVIGATION_ONLY_WARNING = "页面仅识别到导航链接，未找到岗位信�
 #: 只有一条「无详情链接 + 四个字段全空」的行：抓到的是站点配置/导航对象，不是岗位。
 #: 宁可报没识别到，也不能把假行塞进岗位库（CR-30）。
 DETAIL_ONLY_WARNING = "这一页像岗位详情，但没有识别到岗位信息；可点「按单条详情重新抓取」"
+#: 抓取层已确认「这一页没有可用岗位证据」（频道壳/导航/登录页）时的统一提示。
+#: 这条闸门在规则层之前：没有证据就不生成任何可勾选的行（2026-12-12 假成功修复）。
+NO_JOB_EVIDENCE_WARNING = (
+    "未读取到岗位信息，请确认链接是公开的岗位详情或列表页，或换一种抓取方式重试"
+)
 #: 详情页正文短于此长度时，本地规则不敢当 JD，交给模型兜底（或如实留空）。
 MIN_DETAIL_CHARS = 200
 #: 结构证据：class 含 title / position_name 的元素文本（美团是 ``.postion_name .title``，
@@ -105,6 +111,10 @@ def _build_row(raw: dict[str, Any], *, page: Any) -> ExtractedRow | None:
     title = (data.get("title") or "").strip()
     if not title:
         return None
+    # 「校园招聘」「职位列表」这类频道名不是岗位：旧逻辑会把它填成岗位名与描述，
+    # 预览显示「识别出 1 条」却没有可补详情。宁可少一条，也不要假行。
+    if is_channel_title(title):
+        return None
     page_url = _page_url(page)
     candidate_detail = str(raw.get("detail_url") or "").strip()
     if not candidate_detail:
@@ -132,6 +142,18 @@ def _build_row(raw: dict[str, Any], *, page: Any) -> ExtractedRow | None:
     )
     if raw.get("job_type_inferred") is not None:
         row.job_type_inferred = bool(raw.get("job_type_inferred"))
+    # `ExtractedRow.build` 在 detail_url 为空时会退回 source_url（对详情页是对的）。
+    # 列表行不能因此把站点导航链接当详情：只保留看起来像岗位详情的链接。
+    if row.detail_url and row.detail_url != page_url and not looks_like_job_href(row.detail_url):
+        row.detail_url = ""
+    # 纯锚文本兜底（没有卡片结构）且没有任何可比对字段的行：多半是导航项
+    # （mozilla 招聘列表里的「Products」），不生成岗位行。
+    if (
+        raw.get("anchor_fallback")
+        and not row.detail_url
+        and not any(str(row.data.get(key) or "").strip() for key in _GATE_FIELDS)
+    ):
+        return None
     return row
 
 
@@ -217,7 +239,14 @@ def _single_row_without_evidence(rows: list[ExtractedRow]) -> bool:
     row = rows[0]
     if any(str(row.data.get(key) or "").strip() for key in _GATE_FIELDS):
         return False
-    return not row.detail_url or bool(_SITE_LABEL_RE.match(row.title))
+    if _SITE_LABEL_RE.match(row.title):
+        return True
+    # 有一条链接不等于有一条**岗位**链接：站点首页/导航链接（python.org/jobs 的
+    # 「Python → /」）也会被规则当成明细。单行且没有任何可比对字段时，要求这条
+    # 链接本身长得像岗位详情。
+    if not row.detail_url:
+        return True
+    return not looks_like_job_href(row.detail_url)
 
 
 def extract_rules_result(page: Any, *, limit: int = MAX_ROWS) -> ExtractionResult:
@@ -228,6 +257,9 @@ def extract_rules_result(page: Any, *, limit: int = MAX_ROWS) -> ExtractionResul
     """
     result = ExtractionResult()
     capped_limit = max(1, min(int(limit or MAX_ROWS), MAX_ROWS))
+    if getattr(page, "job_evidence", None) is False:
+        result.warnings.append(NO_JOB_EVIDENCE_WARNING)
+        return result
     raw_rows = extract_rules(page)
     if navigation_only(raw_rows):
         result.warnings.append(NAVIGATION_ONLY_WARNING)
@@ -263,6 +295,9 @@ async def extract_rows(
     """抽取一页岗位；intent 决定按列表还是单条详情处理。"""
     result = ExtractionResult()
     capped_limit = max(1, min(int(limit or MAX_ROWS), MAX_ROWS))
+    if getattr(page, "job_evidence", None) is False:
+        result.warnings.append(NO_JOB_EVIDENCE_WARNING)
+        return result
     raw_rows = extract_rules(page)
     if raw_rows:
         result.method = "rules"
@@ -291,7 +326,12 @@ async def extract_rows(
         rows = []
         result.method = "none"
         result.warnings.append(DETAIL_ONLY_WARNING)
-    if not rows and not gated:
+    if not rows and not gated and raw_rows:
+        # 有候选容器但一条都建不成行（标题是频道名/导航项）：这不是"列表为空"，
+        # 而是"页面结构不像可导入的列表"，提示与单行无证据一致。
+        result.method = "none"
+        result.warnings.append(DETAIL_ONLY_WARNING)
+    elif not rows and not gated:
         result.warnings.append(
             "没有从这一页识别出岗位列表；如果页面需要登录或由脚本渲染，可改用浏览器引擎再试"
         )
@@ -328,6 +368,12 @@ async def _extract_single_detail(
         result.method = result.method if raw_rows else "none"
     # A same-URL anchor can still be a navigation label; structural title evidence wins.
     base.data["title"] = _title_from_page(page, fallback=base.title)
+    if not is_plausible_job_title(base.data["title"]):
+        # 整页只剩频道名/导航（例如 HTTP 只拿到「校园招聘」）：不生成可导入的假行。
+        result.rows = []
+        result.method = "none"
+        result.warnings.append(NO_JOB_EVIDENCE_WARNING)
+        return result
     # CR-39：岗位类型按「页面明确标签（标题附近行）> URL 频道 > 其他」推断。页面证据存在
     # 时不算「推断」；列表页不经过这里，行为不变（回归见 test_web_import_detail_job_type）。
     current_type = (base.data.get("job_type") or "").strip()

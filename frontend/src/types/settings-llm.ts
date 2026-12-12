@@ -185,6 +185,11 @@ export interface SearchConfig {
    * PUT 回去，所以读到掩码时保持原值提交即可（后端识别掩码 = 不修改）；清空 = 移除密钥。
    */
   deepseek_api_key: string;
+  /**
+   * **只读**：运行时是否已有可用的 DeepSeek Key（含借用当前模型 Key）。
+   * 导入弹窗选「DeepSeek 网页抓取」时据此提前提示「去配置」。
+   */
+  deepseek_key_ready?: boolean;
   /** Tavily 的密钥（同上：只回显掩码或空串）。 */
   tavily_api_key: string;
   /** Jina 的密钥（同上）。 */

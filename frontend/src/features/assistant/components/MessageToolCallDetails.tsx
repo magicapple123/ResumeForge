@@ -16,9 +16,9 @@
  * 所以二次确认文案显式写「整份简历恢复到版本 X」。只覆盖简历文档类写工具；其他
  * 写工具（profile/claims 等）只提示「该操作暂不支持撤销」。
  */
-import { CheckOutlined, CopyOutlined, DownOutlined } from "@ant-design/icons";
-import { App, Button, Descriptions, Typography } from "antd";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { DownOutlined } from "@ant-design/icons";
+import { Button, Descriptions, Typography } from "antd";
+import { useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import { getAssistantConversation } from "../../../api/assistant";
 import { currentDatasetScope } from "../../../api/datasetScope";
@@ -35,7 +35,6 @@ import type {
 } from "../../../types";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
-import { copyText } from "../../../utils/clipboard";
 import ResumeUndoButton from "./ResumeUndoButton";
 
 interface Props {
@@ -171,21 +170,10 @@ export default function MessageToolCallDetails({
   messageId,
 }: Props) {
   useLocale();
-  const { message } = App.useApp();
   const [techOpen, setTechOpen] = useState(false);
   const [loadedResult, setLoadedResult] = useState<string>();
   const [loadingResult, setLoadingResult] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== undefined) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
 
   const args = call.args_preview ?? [];
   const resolvedResult = call.result_text !== undefined ? call.result_text : loadedResult;
@@ -239,20 +227,6 @@ export default function MessageToolCallDetails({
     }
   };
 
-  const handleCopyResult = async () => {
-    if (!resolvedResult) return;
-    if (!(await copyText(resolvedResult))) {
-      setCopied(false);
-      void message.error(t("assistantUi.messageList.toast.copyFailed"));
-      return;
-    }
-    setCopied(true);
-    if (copyTimerRef.current !== undefined) {
-      window.clearTimeout(copyTimerRef.current);
-    }
-    copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
-  };
-
   const showResultSection = loadingResult || loadError || hasResultText;
 
   return (
@@ -299,25 +273,6 @@ export default function MessageToolCallDetails({
                     <Typography.Text strong className="assistant-tool-call-section-title">
                       {t("assistantUi.toolCalls.fullResult")}
                     </Typography.Text>
-                    {hasResultText ? (
-                      <Button
-                        type="text"
-                        size="small"
-                        className="assistant-tool-call-copy-btn"
-                        icon={
-                          copied ? (
-                            <CheckOutlined aria-hidden="true" />
-                          ) : (
-                            <CopyOutlined aria-hidden="true" />
-                          )
-                        }
-                        onClick={handleCopyResult}
-                      >
-                        {copied
-                          ? t("assistantUi.toolCalls.copiedResult")
-                          : t("assistantUi.toolCalls.copyResult")}
-                      </Button>
-                    ) : null}
                   </div>
                   {loadingResult ? (
                     <Typography.Text type="secondary" className="assistant-tool-call-result-status">

@@ -7,19 +7,14 @@
  *
  * 旧版历史记录若为纯文本（groups 是字符串），仅做兼容展示并提示"仅可查看"，不崩。
  */
-import {
-  CopyOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  ThunderboltOutlined,
-} from "@ant-design/icons";
+import { CopyOutlined, PlayCircleOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Alert, App, Breadcrumb, Button, Card, Flex, Space, Tag, Typography } from "antd";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import EmptyState from "../../components/common/EmptyState";
 import { deleteQuestionBank, listQuestionBanks } from "../../api/interview";
 import { useQuestionBankAnswers } from "../interview/useQuestionBankAnswers";
-import AbortButton from "../../components/common/AbortButton";
 import { useQuestionBankGeneration } from "./useQuestionBankGeneration";
+import "../../styles/interview-question-bank.css";
 import { useApi } from "../../hooks/useApi";
 import { useBatchSelection } from "../../hooks/useBatchSelection";
 import type { QuestionBankOut, QuestionBankRecord } from "../../types";
@@ -194,29 +189,27 @@ export default function QuestionBankPanel({
 
       {!record && (
         <Card size="small" title={t("questionBankPanel.page.title")}>
-          <QuestionBankMaterialBar materials={materials} disabled={loading} />
-          <QuestionBankGenerateForm
-            disabled={loading}
-            requirements={requirements}
-            onRequirementsChange={setRequirements}
-            perType={perType}
-            onPerTypeChange={setPerType}
-            difficulty={difficulty}
-            onDifficultyChange={setDifficulty}
-            includeProfile={includeProfile}
-            onIncludeProfileChange={setIncludeProfile}
-          />
-          <Space wrap style={{ marginTop: 12 }}>
-            <Button
-              type="primary"
-              icon={<ThunderboltOutlined />}
+          <div className="qb-layout">
+            <QuestionBankMaterialBar
+              materials={materials}
+              disabled={loading}
+              requirements={requirements}
+              onRequirementsChange={setRequirements}
+            />
+            <QuestionBankGenerateForm
+              disabled={loading}
               loading={loading}
-              onClick={() => void startGeneration("fresh")}
-            >
-              {t("questionBankPanel.action.generate")}
-            </Button>
-            {/* 生成中：「停止」与主按钮并列出现，点了立刻回到可再点（不弹错误）。 */}
-            {loading && <AbortButton onClick={() => void stopGeneration()} />}
+              perType={perType}
+              onPerTypeChange={setPerType}
+              difficulty={difficulty}
+              onDifficultyChange={setDifficulty}
+              includeProfile={includeProfile}
+              onIncludeProfileChange={setIncludeProfile}
+              onGenerate={() => void startGeneration("fresh")}
+              onStop={() => void stopGeneration()}
+            />
+          </div>
+          <Space wrap style={{ marginTop: 12 }}>
             {data && (
               <>
                 <Button

@@ -46,9 +46,8 @@ const taskMocks = vi.hoisted(() => ({
 }));
 vi.mock("../../utils/aiTaskEntry", () => taskMocks);
 
-
 beforeEach(() => resetQuestionBankMocks(apiMocks, jobsMocks, resumesMocks));
-  installQuestionBankTaskMock(taskMocks, apiMocks);
+installQuestionBankTaskMock(taskMocks, apiMocks);
 
 afterEach(cleanupQuestionBankPanel);
 
@@ -64,7 +63,7 @@ describe("QuestionBankPanel actions", () => {
     );
     fireEvent.click(screen.getByText(t("questionBankPanel.form.perType.many")));
     fireEvent.click(screen.getByText(t("questionBankPanel.form.difficulty.hard")));
-    const profileSwitch = document.querySelector(".question-bank-generate-form .ant-switch");
+    const profileSwitch = document.querySelector(".qb-settings .ant-switch");
     fireEvent.click(profileSwitch!);
 
     fireEvent.click(

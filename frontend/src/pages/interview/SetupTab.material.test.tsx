@@ -57,14 +57,14 @@ function renderSetup() {
   return { onStart, unmount };
 }
 
-/** 简历侧唯一的来源开关（岗位侧已经没有这一组了）。 */
-function resumeSourceRadio(label: string) {
-  return screen.getByRole("radio", { name: label });
+/** 简历侧唯一的来源开关：标签行右侧的文字链接（文本随当前来源变化）。 */
+function resumeSourceToggle(label: string) {
+  return screen.getByRole("button", { name: new RegExp(label) });
 }
 
 /** 把简历侧切到"导入文件"。 */
 function pickResumeFileSource() {
-  fireEvent.click(resumeSourceRadio(t("interviewPage.setup.material.fromFile")));
+  fireEvent.click(resumeSourceToggle(t("interviewPage.setup.material.fromFile")));
 }
 
 /** 「选择文件 / 换一份」按钮：按钮里带图标，accessible name 会被图标的 aria-label 前缀污染。 */
@@ -139,22 +139,16 @@ describe("面试材料来源（Q3：岗位只从记录选）", () => {
     ).toBeNull();
   });
 
-  it("岗位侧没有来源开关：整页只剩简历那一组（两个按钮）", () => {
+  it("来源开关只剩简历那一处：岗位侧不渲染任何来源链接", () => {
     renderSetup();
 
-    // 岗位侧不渲染 Radio.Group，所以"导入文件"只剩简历侧那一个。
+    const toggles = screen.getAllByRole("button", {
+      name: new RegExp(t("interviewPage.setup.material.fromFile")),
+    });
+    expect(toggles).toHaveLength(1);
     expect(
-      screen.getAllByRole("radio", { name: t("interviewPage.setup.material.fromFile") }),
-    ).toHaveLength(1);
-    expect(
-      screen.getAllByRole("radio", { name: t("interviewPage.setup.material.fromRecord") }),
-    ).toHaveLength(1);
-  });
-
-  it("岗位侧给一句去岗位广场的引导（不再让用户上传 JD）", () => {
-    renderSetup();
-
-    expect(screen.getByText(t("interviewPage.setup.jobFromLink"))).toBeInTheDocument();
+      toggles[0].closest(".interview-material-field")?.querySelector(".interview-material-toggle"),
+    ).not.toBeNull();
   });
 
   it("简历切到导入文件后出现入口，并说明接受哪些格式", () => {
@@ -402,99 +396,49 @@ describe("面试材料来源的间距契约（样式表原文）", () => {
  * align-items: start 各自按内容排。只按 DOM 层级与 CSS 原文断言，不量像素：
  * jsdom 不做布局，量出来的宽度恒为 0。
  */
-describe("面试材料行的布局契约（问题 7）", () => {
+describe("面试材料行的布局契约（2026-12 双栏）", () => {
   const css = readFileSync(
     join(dirname(fileURLToPath(import.meta.url)), "../../styles/modules-interview-setup.css"),
     "utf8",
   );
 
-  it("材料字段包在 .interview-setup-materials 里，边界文案不在其中", () => {
+  it("两个材料字段在 .interview-setup-materials 里，考察重点不在其中", () => {
     renderSetup();
 
     const wrapper = document.querySelector(".interview-setup-materials");
     expect(wrapper).not.toBeNull();
-    expect(wrapper?.querySelectorAll(".interview-material-field").length).toBe(2);
-    // 提示语是外层纵向堆叠的直接子项，继续独占一整行（不能被卷进材料容器）。
-    expect(document.querySelector(".interview-setup-stack")).not.toBeNull();
-    expect(wrapper?.querySelector(".interview-setup-hint")).toBeNull();
+    expect(wrapper?.querySelectorAll(":scope > .interview-material-field").length).toBe(2);
+    expect(wrapper?.contains(screen.getByText(t("interviewPage.setup.focusLabel")))).toBe(false);
   });
 
-  const fields = () => document.querySelectorAll<HTMLElement>(".interview-material-field");
-
-  it("容器自身是 auto-fit 两列 + align-items: start，不再跨栅格行", () => {
+  it("容器是两等列 + align-items: start；手机档收成一列", () => {
     const rule = css.match(/(?:^|\n)\.interview-setup-materials \{([^}]*)\}/);
     expect(rule, "样式表里找不到 .interview-setup-materials").not.toBeNull();
     const body = rule?.[1] ?? "";
-    expect(body).toMatch(/grid-template-columns:\s*repeat\(auto-fit, minmax\(240px, 1fr\)\)/);
-    // 第 8 条：外层已不是栅格，grid-column 必须去掉（否则是过时规则）。
+    expect(body).toMatch(/grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
     expect(body).toMatch(/align-items:\s*start/);
     expect(body).not.toMatch(/grid-column/);
-    expect(css).not.toContain("calc(100% - 112px)");
-    expect(css).not.toMatch(/\.interview-material-source\s*\{[^}]*top:\s*18px/);
-    expect(css).toMatch(/\.ant-form-item-control\s*\{[^}]*position:\s*relative/);
-    expect(css).toMatch(/:has\(\.interview-material-source--inline\) \.ant-select/);
-    expect(css).toMatch(/--material-switch-w,\s*190px/);
-    expect(css).toMatch(/--inline\s*\{[^}]*top:\s*0;[^}]*height:\s*30px;/);
+
+    const phoneAt = css.indexOf("@media (max-width: 767px)");
+    expect(phoneAt).toBeGreaterThan(-1);
+    expect(css.slice(phoneAt)).toMatch(/\.interview-setup-materials/);
   });
 
-  it("Q9：记录侧带 --inline 与开关 wrapper，文件侧回正常流且当前材料前置，岗位侧无 wrapper", () => {
+  it("来源开关是标签行里的文字链接，不再浮在 Select 行、也不再有宽度测量", () => {
     renderSetup();
-    const [jobField, resumeField] = fields();
-    expect(jobField.querySelector(".interview-material-switch")).toBeNull();
-    expect(jobField.querySelector(".interview-material-source--inline")).toBeNull();
 
-    const source = resumeField.querySelector(".interview-material-source")!;
-    const current = resumeField.querySelector(".interview-resume-current")!;
-    const currentFirst = () =>
-      Boolean(current.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING);
-
-    expect(source.classList.contains("interview-material-source--inline")).toBe(true);
-    expect(source.querySelector(".interview-material-switch .ant-radio-group")).not.toBeNull();
-    expect(currentFirst()).toBe(true);
-
-    pickResumeFileSource();
-    expect(source.classList.contains("interview-material-source--inline")).toBe(false);
-    expect(currentFirst()).toBe(true);
-  });
-
-  it("Q9：缺席 ResizeObserver 不报错，有宽度时写 --material-switch-w 并在切文件或卸载时清理", () => {
-    vi.stubGlobal("ResizeObserver", undefined);
-    const noRo = renderSetup();
-    pickResumeFileSource();
-    noRo.unmount();
-
-    const ro = { observe: vi.fn(), disconnect: vi.fn() };
-    vi.stubGlobal(
-      "ResizeObserver",
-      vi.fn(function () {
-        return ro;
-      }),
-    );
-    const proto = HTMLElement.prototype;
-    const origRect = proto.getBoundingClientRect;
-    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains("interview-material-switch")
-        ? ({ width: 164.2 } as DOMRect)
-        : origRect.call(this);
-    });
-
-    const { unmount } = renderSetup();
-    const [jobField, resumeField] = fields();
-    const switchW = (el: HTMLElement) => el.style.getPropertyValue("--material-switch-w");
-    expect(switchW(resumeField)).toBe("165px");
-    expect(switchW(jobField)).toBe("");
-    // 06 的 useSetupCardWide（卡片测宽）也在这个替身上 observe，故为 2 次。
-    expect(ro.observe).toHaveBeenCalledTimes(2);
-
-    pickResumeFileSource();
-    expect(switchW(resumeField)).toBe("");
-    expect(ro.disconnect).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(resumeSourceRadio(t("interviewPage.setup.material.fromRecord")));
-    expect(switchW(resumeField)).toBe("165px");
-    unmount();
-    expect(switchW(resumeField)).toBe("");
-    // 3 = 切文件侧 1 + 回到记录侧后卸载 1 + 06 的卡片观察器卸载 1。
-    expect(ro.disconnect).toHaveBeenCalledTimes(3);
+    const resumeField = document.querySelectorAll<HTMLElement>(".interview-material-field")[1];
+    const toggle = resumeField.querySelector(".interview-material-toggle");
+    expect(toggle).not.toBeNull();
+    // 开关在 extra 里（浮到标签行右侧），不进 label：否则下拉的无障碍名会被拼接污染。
+    expect(resumeField.querySelector(".ant-form-item-label .interview-material-toggle")).toBeNull();
+    expect(
+      resumeField.querySelector(".ant-form-item-extra .interview-material-toggle"),
+    ).not.toBeNull();
+    expect(resumeField.querySelector(".interview-material-source--inline")).toBeNull();
+    expect(resumeField.querySelector(".ant-radio-group")).toBeNull();
+    // 旧的浮层开关与宽度测量一起删除；留着就是两套来源入口。
+    expect(css).not.toMatch(/--material-switch-w/);
+    expect(css).not.toContain("interview-material-source--inline");
   });
 });

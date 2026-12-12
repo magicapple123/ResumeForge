@@ -87,10 +87,7 @@ describe("useSaveKnowledge", () => {
       content: message().content,
       source: t("assistantUi.saveKnowledge.source"),
     });
-    // Success: toast names the object and the bubble shows the saved link.
-    expect(
-      await screen.findByText(t("assistantUi.saveKnowledge.toast", { title: FIRST_LINE })),
-    ).toBeTruthy();
+    // Success: the bubble's single green line is the only success feedback.
     const link = screen.getByRole("link", {
       name: t("assistantUi.saveKnowledge.saved", { title: FIRST_LINE }),
     });

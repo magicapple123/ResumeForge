@@ -9,7 +9,7 @@
 import { request } from "../../api/client";
 
 export type FieldState = "filled" | "not_on_page" | "not_fetched" | "fetch_failed";
-export type FetchEngine = "auto" | "http" | "browser";
+export type FetchEngine = "auto" | "http" | "browser" | "deepseek";
 /** #16 分页停止原因（后端 fetcher.STOP_REASONS 同值）。 */
 export type FromUrlStopReason = "no_next" | "limit" | "http_error" | "rejected";
 

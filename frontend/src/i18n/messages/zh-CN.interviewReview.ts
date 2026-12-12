@@ -22,14 +22,22 @@ const interviewReview = {
   "interviewReview.header.meta": "{time} · {target}",
 
   "interviewReview.card.setup": "面试复盘",
+  "interviewReview.question.label": "面试问题",
+  /** 示例问题：点「填入示例」原样写进输入框，用户改成自己的真实问题。 */
+  "interviewReview.question.sample":
+    "面试官问我：这个项目的难点是什么？我是怎么定位并解决的，最后拿到了什么结果？",
+  "interviewReview.question.sampleAction": "填入示例",
+  "interviewReview.question.counter": "{count} / {max} 字",
   "interviewReview.placeholder.question":
     "录入面试里真实被问的问题，例如：你这个项目的难点是怎么解决的？",
-  "interviewReview.placeholder.job": "关联岗位（选填，输入关键词搜索）",
+  "interviewReview.job.label": "关联岗位",
+  "interviewReview.job.optional": "选填",
+  "interviewReview.placeholder.job": "选择关联岗位（选填，输入关键词搜索）",
   "interviewReview.placeholder.resume": "关联简历（反向优化必选，输入关键词搜索）",
   /** 简历来源这一块的标签与说明：下拉本身含内部/外部两组，文件走同一块的「导入文件」。 */
-  "interviewReview.resume.label": "简历",
+  "interviewReview.resume.label": "关联简历",
   "interviewReview.resume.hint":
-    "下拉里有两组：本应用的简历、外部简历（上传的）；也可以直接导入一份简历文件",
+    "本应用的简历与外部简历都在下拉里；反向优化简历时要用到。也可以直接导入一份简历文件。",
   "interviewReview.action.analyze": "分析答题思路",
 
   "interviewReview.card.analysis": "答题思路",

@@ -11,6 +11,7 @@
  * 保存成功后气泡底部渲染一行「已存：<标题>」链接（结果，不是操作行），跳到知识库并带 q 搜索词。
  * 弹窗开关由调用方（气泡）握住，菜单项只负责调 `openModal`。
  */
+import { CheckCircleFilled } from "@ant-design/icons";
 import { App, Input, Modal, Select, Typography } from "antd";
 import { useState, type ReactNode } from "react";
 import type { AssistantMessage } from "../../../types";
@@ -70,7 +71,7 @@ export function useSaveKnowledge(message: AssistantMessage): SaveKnowledgeState 
       });
       setSaved({ id: created.id, title: created.title });
       setOpen(false);
-      toast.success(t("assistantUi.saveKnowledge.toast", { title: created.title }));
+      // 第 9 项：成功只在气泡底部留一行「已存入知识库」，不再叠一条 Toast。
     } catch (error) {
       // 失败给出路：错误原因 +「可重试 / 去知识库手动新建」都写在提示里，弹窗保持可重试。
       toast.error(
@@ -133,14 +134,17 @@ export function useSaveKnowledge(message: AssistantMessage): SaveKnowledgeState 
     openModal,
     modal,
     savedLink: saved ? (
-      // 组件也会被单独渲染在测试里（没有 Router 上下文），所以用 href 而不是 router Link；
-      // 与 MessageToolCalls 的「前往查看」同一处理。
-      <Typography.Link
-        href={`/knowledge?q=${encodeURIComponent(saved.title)}`}
-        className="assistant-save-knowledge-link"
-      >
-        {t("assistantUi.saveKnowledge.saved", { title: saved.title })}
-      </Typography.Link>
+      // 第 9 项：单行结果提示——绿色完成图标 + 「已存入知识库：<可点标题>」。
+      // 组件也会被单独渲染在测试里（没有 Router 上下文），所以用 href 而不是 router Link。
+      <div className="assistant-save-knowledge-note" role="status">
+        <CheckCircleFilled className="assistant-save-knowledge-icon" aria-hidden />
+        <Typography.Link
+          href={`/knowledge?q=${encodeURIComponent(saved.title)}`}
+          className="assistant-save-knowledge-link"
+        >
+          {t("assistantUi.saveKnowledge.saved", { title: saved.title })}
+        </Typography.Link>
+      </div>
     ) : null,
   };
 }

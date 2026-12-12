@@ -1,0 +1,203 @@
+/* SPDX-License-Identifier: Apache-2.0
+   第 1 项：使用指南（九节手册）。
+   左栏固定 180px，右栏独立滚动；窄屏改为下拉目录，正文仍单独滚动。 */
+.guide-manual {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.guide-manual-search {
+  max-width: 420px;
+}
+
+.guide-manual-body {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 20px;
+  min-height: 320px;
+  max-height: var(--rf-modal-body-max-h, 68vh);
+  overflow: hidden;
+}
+
+.guide-manual-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 8px;
+  border-right: 1px solid var(--rf-border-secondary, rgba(5, 5, 5, 0.1));
+  overflow-y: auto;
+}
+
+.guide-manual-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rf-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-manual-nav-item:hover {
+  background: var(--rf-fill-tertiary, rgba(0, 0, 0, 0.04));
+}
+
+.guide-manual-nav-item.is-active {
+  background: var(--rf-fill-secondary, rgba(0, 0, 0, 0.06));
+  color: var(--rf-text-body);
+  font-weight: 600;
+}
+
+.guide-manual-nav-index {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--rf-fill-secondary, rgba(0, 0, 0, 0.06));
+  font-size: 11px;
+}
+
+.guide-manual-content {
+  min-width: 0;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+.guide-manual-title {
+  margin: 4px 0 4px !important;
+}
+
+.guide-manual-intro {
+  margin-bottom: 10px !important;
+}
+
+.guide-manual-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-manual-row {
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--rf-fill-quaternary, rgba(0, 0, 0, 0.03));
+}
+
+.guide-manual-row-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--rf-accent-blue, #7ba7d0);
+}
+
+.guide-manual-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.guide-manual-row-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.guide-manual-row-text {
+  font-size: 13px;
+  color: var(--rf-text-secondary);
+}
+
+.guide-manual-faq .ant-collapse-header {
+  font-size: 13px;
+}
+
+.guide-manual-answer {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--rf-text-secondary);
+}
+
+.guide-manual-actions {
+  margin-top: 10px;
+}
+
+.guide-manual-results {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-manual-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border-secondary, rgba(5, 5, 5, 0.1));
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.guide-manual-result:hover {
+  background: var(--rf-fill-tertiary, rgba(0, 0, 0, 0.04));
+}
+
+.guide-manual-result-section {
+  font-size: 11px;
+  color: var(--rf-text-tertiary);
+}
+
+.guide-manual-result-question {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.guide-manual-result-answer {
+  font-size: 13px;
+  color: var(--rf-text-secondary);
+}
+
+.guide-manual mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: rgba(240, 180, 41, 0.35);
+  color: inherit;
+}
+
+@media (max-width: 760px) {
+  .guide-manual-body {
+    display: block;
+    max-height: none;
+  }
+
+  .guide-manual-select {
+    width: 100%;
+    margin-bottom: 10px;
+  }
+
+  .guide-manual-content {
+    max-height: 60vh;
+  }
+}

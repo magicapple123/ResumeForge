@@ -78,9 +78,7 @@ const interviewPage = {
   "interviewPage.setup.jobLabel": "Job material",
   "interviewPage.setup.jobPlaceholder": "Questions follow this job's JD (type keywords to search)",
   "interviewPage.setup.jobRequired": "Select the related job",
-  /** The job side only picks a saved record now; this is the way out when none fits. */
-  "interviewPage.setup.jobFromLink": "No suitable job? Import one from a link in the job board →",
-  "interviewPage.setup.resumeLabel": "Resume material",
+  "interviewPage.setup.resumeLabel": "Interview resume",
   "interviewPage.setup.resumePlaceholder":
     "Resumes linked to this job plus general ones (type keywords to search)",
   "interviewPage.setup.resumePlaceholderNoJob": "Pick the job first, then choose a resume",
@@ -91,8 +89,9 @@ const interviewPage = {
   "interviewPage.setup.typeLabel": "Interview type",
   "interviewPage.setup.difficultyLabel": "Difficulty",
   "interviewPage.setup.styleLabel": "Interviewer style",
-  "interviewPage.setup.styleExtraIgnored":
-    "A custom persona is filled in, so this item does not take effect.",
+  "interviewPage.setup.style.custom": "Custom",
+  "interviewPage.setup.style.hint":
+    "A filled-in persona overrides the style; leave it empty to keep the last preset.",
   "interviewPage.setup.roundsLabel": "Rounds",
   "interviewPage.setup.roundsAuto": "Auto",
   "interviewPage.setup.roundsModeCustom": "Set rounds",
@@ -106,7 +105,6 @@ const interviewPage = {
   "interviewPage.setup.focusExtra": "e.g. user growth, cross-team collaboration, cost control",
   "interviewPage.setup.focusPlaceholder": "Leave blank for general questions for this type",
   "interviewPage.setup.personaLabel": "a custom persona (optional)",
-  "interviewPage.setup.personaOverrideHint": "Overrides the style when filled in",
   "interviewPage.setup.personaExtra":
     "e.g. a business lead at a company who digs into concrete numbers and how things shipped. Once filled in, it overrides the interviewer style.",
   "interviewPage.setup.start": "Start interview",
@@ -115,7 +113,7 @@ const interviewPage = {
 
   // ===== Material source (#41): each side is "pick a record / import a file" =====
   "interviewPage.setup.material.sourceLabel": "Source",
-  "interviewPage.setup.material.fromRecord": "Pick a record",
+  "interviewPage.setup.material.fromRecord": "Pick an existing resume",
   "interviewPage.setup.material.fromFile": "Import a file",
   // One hint for both sides (issue 6): the accepted types no longer depend on the side.
   "interviewPage.setup.material.fileHint":

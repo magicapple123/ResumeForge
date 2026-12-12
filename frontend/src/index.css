@@ -19,6 +19,10 @@
 @import "./styles/assistant-message-actions.css";
 /* #26 执行过程（思考 + 工具调用时间线）：与消息排版分开，content 已超 500 行预算。 */
 @import "./styles/assistant-process.css";
+/* Q-30 第 6 项：助手生成文件卡（与过程块分开，process 已贴预算）。 */
+@import "./styles/assistant-files.css";
+/* 第 1 项：使用指南九节手册（路线图与手册各有独立样式）。 */
+@import "./styles/guide-manual.css";
 /* Q-40 本轮计划 / 自检：与过程块分开成片，理由同上。 */
 @import "./styles/assistant-plan.css";
 @import "./styles/assistant-composer.css";

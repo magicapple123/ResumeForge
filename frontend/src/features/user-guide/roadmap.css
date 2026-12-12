@@ -1,106 +1,132 @@
-/* SPDX-License-Identifier: Apache-2.0 */
-/* 求职链路路线图（Q-35）：两段式竖轨；颜色全部走语义 token，不在 SVG / CSS 里写死色值。 */
-
+/* SPDX-License-Identifier: Apache-2.0
+   第 1 项：七阶段横向路线图。每站一张卡，卡内 3 个入口各自可点。
+   窄屏改成四列/两列，不横向滚动。 */
 .roadmap {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
-.roadmap-segment {
-  display: block;
+.roadmap-heading {
+  margin: 0 !important;
+}
+
+.roadmap-track {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+
+.roadmap-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 8px 6px;
+  border: 1px solid var(--rf-border-secondary, rgba(5, 5, 5, 0.1));
+  border-radius: 10px;
+  background: var(--rf-surface-alt, rgba(0, 0, 0, 0.02));
+}
+
+.roadmap-card.is-active {
+  border-color: var(--rf-accent-blue, #7ba7d0);
+  box-shadow: inset 0 0 0 1px var(--rf-accent-blue, #7ba7d0);
+}
+
+.roadmap-card--closing {
+  border-color: rgba(240, 180, 41, 0.55);
+}
+
+.roadmap-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.roadmap-card-index {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--rf-fill-secondary, rgba(0, 0, 0, 0.06));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.roadmap-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roadmap-card-steps {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roadmap-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
   width: 100%;
-  height: auto;
-}
-
-.roadmap-stage {
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
   cursor: pointer;
-  outline: none;
 }
 
-.roadmap-stage:focus-visible .roadmap-circle {
-  stroke: var(--rf-focus-ring);
-  stroke-width: 2;
+.roadmap-step:hover {
+  background: var(--rf-fill-tertiary, rgba(0, 0, 0, 0.05));
+  color: var(--rf-text-body);
 }
 
-.roadmap-link {
-  stroke: var(--rf-border);
-  stroke-width: 1;
+.roadmap-step:focus-visible {
+  outline: 2px solid var(--rf-focus-ring);
+  outline-offset: -2px;
 }
 
-.roadmap-circle {
-  fill: var(--rf-fill-secondary);
-  stroke: var(--rf-border-strong);
-  stroke-width: 1;
+.roadmap-step .anticon {
+  font-size: 9px;
+  opacity: 0.5;
 }
 
-.roadmap-stage.is-active .roadmap-circle {
-  fill: var(--rf-info-bg);
-  stroke: var(--rf-info);
-}
-
-.roadmap-stage--closing .roadmap-circle {
-  fill: var(--rf-warning-bg);
-  stroke: var(--rf-warning-border);
-}
-
-.roadmap-stage-index {
-  fill: var(--rf-text-body);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.roadmap-title {
-  fill: var(--rf-text-body);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.roadmap-stage.is-active .roadmap-title {
-  fill: var(--rf-info-strong);
-}
-
-.roadmap-stage--closing .roadmap-title,
-.roadmap-stage--closing .roadmap-stage-index {
-  fill: var(--rf-warning-text);
-}
-
-.roadmap-steps {
-  fill: var(--rf-text-secondary);
-  font-size: 12px;
-}
-
-.roadmap-loopback-line {
-  stroke: var(--rf-warning-border);
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-}
-
-.roadmap-loopback-text {
-  fill: var(--rf-warning-text);
-  font-size: 12px;
+.roadmap-card-guide.ant-btn {
+  height: 22px;
+  padding: 0 4px;
+  font-size: 11px;
 }
 
 .roadmap-throughout {
   margin: 0;
-  color: var(--rf-text-secondary);
+  color: var(--rf-text-tertiary);
   font-size: 12px;
-  text-align: center;
 }
 
-/* 收尾站的琥珀色语义类：与 warning token 同源，不另立色值。 */
-.c-amber {
-  color: var(--rf-warning-text);
-}
-
-/* 窄屏（<720px）：竖轨本就纵向排布，这里只防横向溢出、收小字号。 */
-@media (max-width: 719px) {
-  .roadmap-segment {
-    min-width: 0;
+@media (max-width: 980px) {
+  .roadmap-track {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
 
-  .roadmap-steps,
-  .roadmap-loopback-text {
-    font-size: 11px;
+@media (max-width: 640px) {
+  .roadmap-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -166,6 +166,25 @@ def test_list_pagination_and_fields(client, db_session):
     assert by_other.json()["total"] == 0
 
 
+def test_get_file_meta_returns_display_fields(client, db_session):
+    """第 6 项文件卡：按 id 查元信息，只回界面需要的字段（不含 disk_name）。"""
+    row = _seed(db_session, name="shot.png")
+    response = client.get(f"/api/user-files/{row.id}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == row.id
+    assert body["original_name"] == "shot.png"
+    assert body["mime"] == "image/png"
+    assert body["size"] == len(PNG_BYTES)
+    assert "disk_name" not in body
+
+
+def test_get_file_meta_missing_row_returns_404_with_reason(client):
+    response = client.get("/api/user-files/999")
+    assert response.status_code == 404
+    assert "资料箱" in response.json()["detail"]
+
+
 def test_raw_endpoint_returns_content_inline(client, db_session):
     row = _seed(db_session, name="shot.png")
     response = client.get(f"/api/user-files/{row.id}/raw")

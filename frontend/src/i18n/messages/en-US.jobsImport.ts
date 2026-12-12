@@ -11,7 +11,11 @@ const jobsImport = {
   "jobsImport.form.engineLabel": "Fetch engine",
   "jobsImport.form.engineAuto": "Auto (recommended)",
   "jobsImport.form.engineBrowser": "Browser",
+  "jobsImport.form.engineDeepseek": "DeepSeek web fetch",
   "jobsImport.form.engineHint": "Detects list pages and detail pages automatically",
+  "jobsImport.form.deepseekReady": "Fetches pages with the DeepSeek API key saved in settings",
+  "jobsImport.form.deepseekMissing": "No DeepSeek API key yet, so this fetch mode is unavailable",
+  "jobsImport.form.deepseekConfigure": "Set it up",
   "jobsImport.form.limitLabel": "How many to import",
   "jobsImport.form.limitPlaceholder": "Empty = all",
   "jobsImport.form.limitHint":

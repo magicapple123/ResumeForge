@@ -9,12 +9,7 @@
  * props 钻透。后端重启后 pending 提案查询 404，按"已失效"展示，不假装还能确认。
  */
 
-import {
-  CheckOutlined,
-  ClockCircleOutlined,
-  CloseOutlined,
-  ExclamationCircleOutlined,
-} from "@ant-design/icons";
+import { CheckOutlined, ClockCircleOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
 import { App, Button, Space, Spin, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
 import {
@@ -179,24 +174,39 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
       {preview.changes.length > 0 && (
         <ul className="assistant-write-proposal-changes">
           {preview.changes.map((change, index) => (
-            <li key={`${change.field}-${index}`}>
-              <Typography.Text>
+            <li key={`${change.field}-${index}`} className="assistant-proposal-change">
+              <span className="assistant-proposal-change-field">
                 {t("assistantUi.actionProposal.changeField", { field: change.field })}
-              </Typography.Text>
-              {change.before != null && (
-                <Typography.Text type="secondary" delete>
-                  {change.before}
-                </Typography.Text>
-              )}
-              {change.before != null && change.after != null && (
-                <Typography.Text type="secondary"> → </Typography.Text>
-              )}
-              {change.after != null && <Typography.Text>{change.after}</Typography.Text>}
-              {change.before == null && change.after == null && (
-                <Typography.Text type="secondary">
-                  {t("assistantUi.actionProposal.noContent")}
-                </Typography.Text>
-              )}
+              </span>
+              {/* 第 13 项：原文 / 改为上下对齐，浅色底；不再挤成一行 old → new。 */}
+              <div className="assistant-proposal-change-row">
+                <span className="assistant-proposal-change-label">
+                  {t("assistantUi.actionProposal.originalLabel")}
+                </span>
+                <span className="assistant-proposal-change-value is-before">
+                  {change.before != null ? (
+                    change.before
+                  ) : (
+                    <Typography.Text type="secondary">
+                      {t("assistantUi.actionProposal.noContent")}
+                    </Typography.Text>
+                  )}
+                </span>
+              </div>
+              <div className="assistant-proposal-change-row">
+                <span className="assistant-proposal-change-label">
+                  {t("assistantUi.actionProposal.afterLabel")}
+                </span>
+                <span className="assistant-proposal-change-value is-after">
+                  {change.after != null ? (
+                    change.after
+                  ) : (
+                    <Typography.Text type="secondary">
+                      {t("assistantUi.actionProposal.noContent")}
+                    </Typography.Text>
+                  )}
+                </span>
+              </div>
             </li>
           ))}
         </ul>
@@ -228,12 +238,17 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
               {t("assistantUi.actionProposal.action.rememberLongTerm")}
             </Button>
             <Button
+              type="text"
               size="small"
               icon={<ClockCircleOutlined />}
               disabled={busy}
               onClick={() => act("session")}
             >
               {t("assistantUi.actionProposal.action.sessionOnly")}
+            </Button>
+            {/* 第 13 项：偏好授权三选一，拒绝也必须给出口。 */}
+            <Button type="text" size="small" disabled={busy} onClick={() => act("reject")}>
+              {t("assistantUi.actionProposal.action.reject")}
             </Button>
           </Space>
         </div>
@@ -250,12 +265,7 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
             >
               {t("assistantUi.actionProposal.action.approve")}
             </Button>
-            <Button
-              size="small"
-              icon={<CloseOutlined />}
-              disabled={busy}
-              onClick={() => act("reject")}
-            >
+            <Button type="text" size="small" disabled={busy} onClick={() => act("reject")}>
               {t("assistantUi.actionProposal.action.reject")}
             </Button>
           </Space>

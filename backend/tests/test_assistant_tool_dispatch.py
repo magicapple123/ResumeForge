@@ -19,6 +19,7 @@ import pytest
 from app.services.assistant import assistant_tool_dispatch as dispatch
 from app.services.assistant.assistant_plan_check import (
     extract_plan_block,
+    summarize_plan_steps,
     summarize_self_check,
 )
 from app.services.assistant.assistant_sources import SourceNumberer
@@ -218,6 +219,37 @@ def test_summarize_self_check_flags_empty_results() -> None:
     summary = summarize_self_check(records)
     assert summary["tools"] == 2
     assert summary["empty_results"] == ["list_materials"]
+
+
+def test_summarize_plan_steps_maps_records_in_order() -> None:
+    """第 10 项：计划步骤按执行记录顺序拿状态；没跑到的步骤是待执行。"""
+    plan = "1. 检索岗位\n2. 读取岗位详情\n3. 给出建议"
+    records = [
+        _record("list_jobs", ok=True),
+        _record("get_job", ok=True),
+    ]
+    steps = summarize_plan_steps(plan, records, finished=True)
+    assert [step["status"] for step in steps] == ["done", "done", "pending"]
+    # 前缀只剥编号，不能吃掉步骤首字。
+    assert steps[0]["text"] == "检索岗位"
+
+
+def test_summarize_plan_steps_failure_keeps_later_steps_pending() -> None:
+    """中途失败：该步 failed，后续即使还有记录也不再标已完成。"""
+    plan = "1. 检索岗位\n2. 读取岗位详情\n3. 给出建议"
+    records = [
+        _record("list_jobs", ok=True),
+        _record("get_job", ok=False),
+        _record("list_materials", ok=True),
+    ]
+    steps = summarize_plan_steps(plan, records, finished=True)
+    assert [step["status"] for step in steps] == ["done", "failed", "pending"]
+
+
+def test_summarize_plan_steps_running_before_finish() -> None:
+    """流式期间：第一条还没有记录对应的步骤是「进行中」，不冒充已完成。"""
+    steps = summarize_plan_steps("1. 检索岗位\n2. 给出建议", [], finished=False)
+    assert [step["status"] for step in steps] == ["running", "pending"]
 
 
 # ===== Q-41：失败分级、退避表与重试上限 =====

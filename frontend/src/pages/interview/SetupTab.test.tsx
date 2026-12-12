@@ -143,16 +143,6 @@ function isDisabledByLabel(label: string): boolean {
   );
 }
 
-/** 文本域等原生控件（供 change 事件）。 */
-function nativeByLabel(label: string): HTMLElement {
-  const labelNode = screen.getByText(label);
-  const input = labelNode
-    .closest(".ant-form-item")
-    ?.querySelector("textarea, .ant-select-selection-search-input, .ant-input");
-  if (!input) throw new Error(`找不到标签为「${label}」的输入框`);
-  return input as HTMLElement;
-}
-
 /** 把必填的两项都选好（岗位 7 + 该岗位的简历 1）。 */
 async function pickJobAndResume() {
   await pickOption(t("interviewPage.setup.jobLabel"), "市场运营专员");
@@ -371,89 +361,97 @@ describe("SetupTab 外部简历预填（第 21 条）", () => {
   });
 });
 
-describe("SetupTab 人设与风格互斥（问题 06）", () => {
+describe("SetupTab 面试官风格与自定义人设（问题 06）", () => {
   const PERSONA = "Hiring manager who digs into numbers";
 
-  function styleDisabled() {
-    return isDisabledByLabel(t("interviewPage.setup.styleLabel"));
+  /** Segmented 的每一项都是 label 里的 radio：按无障碍名点选，不写死中文。 */
+  function styleOption(label: string) {
+    return screen.getByRole("radio", { name: label });
   }
 
-  function personaInput() {
-    // 人设标签在右侧多了一条 12px 辅助说明（第 2 条），label 的文本因此变长；
-    // 仍按标签前缀定位，不把那条说明写进查询（换文案不该影响定位方式）。
-    return nativeByLabel(t("interviewPage.setup.personaLabel"));
-  }
-
-  it("填了人设：风格下拉禁用并显示原因；清空人设后立刻恢复可用", async () => {
-    renderSetup();
-
-    expect(styleDisabled()).toBe(false);
-    expect(screen.queryByText(t("interviewPage.setup.styleExtraIgnored"))).toBeNull();
-
-    fireEvent.change(personaInput(), { target: { value: PERSONA } });
-
-    await waitFor(() => expect(styleDisabled()).toBe(true));
-    // 只把控件灰掉不够：必须说清"为什么不生效"（否则用户以为坏了）。
-    expect(screen.getByText(t("interviewPage.setup.styleExtraIgnored"))).toBeInTheDocument();
-
-    fireEvent.change(personaInput(), { target: { value: "" } });
-
-    await waitFor(() => expect(styleDisabled()).toBe(false));
-    expect(screen.queryByText(t("interviewPage.setup.styleExtraIgnored"))).toBeNull();
-  });
-
-  it("只打了空格的人设不算填写：风格保持可用", () => {
-    renderSetup();
-
-    fireEvent.change(personaInput(), { target: { value: "   " } });
-    expect(styleDisabled()).toBe(false);
-  });
-
-  it("禁用**不清空**：提交时风格仍带原值（后端 interviewer_style 必填）", async () => {
+  it("默认是预设档：不渲染人设框，提交带预设风格与空人设", async () => {
     const { onStart } = renderSetup();
 
+    expect(screen.queryByLabelText(t("interviewPage.setup.personaLabel"))).toBeNull();
     await pickJobAndResume();
-    fireEvent.change(personaInput(), { target: { value: PERSONA } });
-    await waitFor(() => expect(styleDisabled()).toBe(true));
     await submit();
 
     await waitFor(() => expect(onStart).toHaveBeenCalled());
     expect(onStart).toHaveBeenCalledWith(
-      expect.objectContaining({ interviewerStyle: "严谨专业", persona: PERSONA }),
+      expect.objectContaining({ interviewerStyle: "严谨专业", persona: "" }),
+    );
+  });
+
+  it("选「自定义」才展开人设框，并带 2000 字字数统计", () => {
+    renderSetup();
+
+    fireEvent.click(styleOption(t("interviewPage.setup.style.custom")));
+
+    expect(screen.getByLabelText(t("interviewPage.setup.personaLabel"))).toBeInTheDocument();
+    expect(screen.getByText("0 / 2000")).toBeInTheDocument();
+  });
+
+  it("自定义人设为空：提交回落到最近一次预设", async () => {
+    const { onStart } = renderSetup();
+
+    fireEvent.click(styleOption(t("interviewPage.setup.style.pressure")));
+    fireEvent.click(styleOption(t("interviewPage.setup.style.custom")));
+    await pickJobAndResume();
+    await submit();
+
+    await waitFor(() => expect(onStart).toHaveBeenCalled());
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({ interviewerStyle: "压力质询", persona: "" }),
+    );
+  });
+
+  it("切回预设时仅当前风格生效：人设不再随提交带出", async () => {
+    const { onStart } = renderSetup();
+
+    fireEvent.click(styleOption(t("interviewPage.setup.style.custom")));
+    fireEvent.change(screen.getByLabelText(t("interviewPage.setup.personaLabel")), {
+      target: { value: PERSONA },
+    });
+    fireEvent.click(styleOption(t("interviewPage.setup.style.gentle")));
+
+    await pickJobAndResume();
+    await submit();
+
+    await waitFor(() => expect(onStart).toHaveBeenCalled());
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({ interviewerStyle: "温和引导", persona: "" }),
     );
   });
 });
 
 /**
- * 字段区布局契约（第 8 条）：4 个字段单独成网格、轮数说明移到网格下方全宽一行。
+ * 字段区布局契约（2026-12 三页统一版式）：左栏材料 + 考察重点，右栏参数 + 主操作。
  *
- * jsdom 不做布局，所以这里只钉 DOM 结构与顺序（顺序 = Tab 顺序）；"4 列 / 2 列 / 1 列"
- * 与 align-items 的数值约定由 styles/modules-interview-setup.test.ts 读 CSS 原文守。
+ * jsdom 不做布局，所以这里只钉 DOM 结构与顺序；"列宽 / 发丝线 / 窄屏塌一列"的数值约定
+ * 由 styles/modules-interview-setup.test.ts 读 CSS 原文守。
  */
-describe("SetupTab 字段区布局（第 8 条）", () => {
-  const FIELD_KEYS = [
-    "interviewPage.setup.typeLabel",
-    "interviewPage.setup.difficultyLabel",
-    "interviewPage.setup.roundsLabel",
-    "interviewPage.setup.focusLabel",
-  ] as const;
-
-  it("外层是纵向 stack，4 个字段都在独立的 .interview-setup-fields 网格里", () => {
+describe("SetupTab 双栏布局", () => {
+  it("左栏：两个材料字段 + 考察重点；右栏：类型/难度/轮数 + 风格 + 主操作", () => {
     renderSetup();
 
-    const stack = document.querySelector(".interview-setup-stack");
-    expect(stack).not.toBeNull();
+    const body = document.querySelector(".interview-setup-body");
+    expect(body).not.toBeNull();
     // 旧主栅格已移除：它被整行元素逼出多余轨道，右侧空白就是从那儿来的。
     expect(document.querySelector(".interview-setup-grid")).toBeNull();
+    expect(document.querySelector(".interview-setup-stack")).toBeNull();
 
-    const fields = stack?.querySelector(".interview-setup-fields");
-    expect(fields).not.toBeNull();
-    expect(fields?.querySelectorAll(":scope > .ant-form-item").length).toBe(4);
-    for (const key of FIELD_KEYS) {
-      // 轮数格子里是两个 noStyle 控件（Segmented + InputNumber），没有单一 label 关联，
-      // 所以按 label 文本所在节点判断归属，而不是 getByLabelText。
-      expect(fields?.contains(screen.getByText(t(key)))).toBe(true);
-    }
+    const main = body?.querySelector(".interview-setup-main");
+    const side = body?.querySelector(".interview-setup-side");
+    expect(main).not.toBeNull();
+    expect(side).not.toBeNull();
+    expect(
+      main?.querySelectorAll(".interview-setup-materials > .interview-material-field").length,
+    ).toBe(2);
+    expect(main?.contains(screen.getByText(t("interviewPage.setup.focusLabel")))).toBe(true);
+    expect(side?.contains(screen.getByText(t("interviewPage.setup.typeLabel")))).toBe(true);
+    expect(side?.contains(screen.getByText(t("interviewPage.setup.difficultyLabel")))).toBe(true);
+    expect(side?.contains(screen.getByText(t("interviewPage.setup.styleLabel")))).toBe(true);
+    expect(side?.querySelector(".interview-setup-actions")).not.toBeNull();
   });
 
   it("轮数说明收进标签旁的 ⓘ，不再独占一行 extra", () => {
@@ -472,22 +470,19 @@ describe("SetupTab 字段区布局（第 8 条）", () => {
     expect(roundsItem?.contains(hintButton)).toBe(true);
   });
 
-  it("DOM 顺序（= Tab 顺序）不变：类型 → 难度 → 轮数 → 考察重点 → 风格 → 人设", () => {
+  it("DOM 顺序：岗位 → 简历 → 考察重点 → 类型 → 难度 → 轮数", () => {
     renderSetup();
 
     const labels = Array.from(
-      document.querySelectorAll(".interview-setup-stack .ant-form-item-label label"),
+      document.querySelectorAll(".interview-setup-body .ant-form-item-label label"),
     ).map((node) => (node.textContent ?? "").trim());
     expect(labels).toEqual([
       t("interviewPage.setup.jobLabel"),
       t("interviewPage.setup.resumeLabel"),
+      t("interviewPage.setup.focusLabel"),
       t("interviewPage.setup.typeLabel"),
       t("interviewPage.setup.difficultyLabel"),
       t("interviewPage.setup.roundsLabel"),
-      t("interviewPage.setup.focusLabel"),
-      t("interviewPage.setup.styleLabel"),
-      // 人设标签行右侧多了一条辅助说明（第 2 条），文本是两段拼起来的。
-      `${t("interviewPage.setup.personaLabel")}${t("interviewPage.setup.personaOverrideHint")}`,
     ]);
   });
 });

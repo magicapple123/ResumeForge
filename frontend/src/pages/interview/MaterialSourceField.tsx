@@ -20,10 +20,17 @@
  * 岗位的正经入口是「去岗位广场从链接导入」，再给一个上传 JD 的入口就是同一件事两个入口；
  * 简历侧相反——用户手里常常就是一份现成的 PDF/Word，所以那边保留上传。
  */
-import { DeleteOutlined, FileTextOutlined, PaperClipOutlined } from "@ant-design/icons";
+import {
+  DeleteOutlined,
+  FileSearchOutlined,
+  FileTextOutlined,
+  PaperClipOutlined,
+  UploadOutlined,
+} from "@ant-design/icons";
 import { Alert, App, Button, Radio, Space, Tag, Typography, Upload } from "antd";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { extractInterviewMaterial } from "../../api/interview";
+import { HintLabel } from "../../components/common/HintDetail";
 import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import type { InterviewMaterialExtract, InterviewMaterialKind } from "../../types";
@@ -59,12 +66,63 @@ function isAccepted(name: string): boolean {
   return MATERIAL_ACCEPT.split(",").includes(fileExtension(name));
 }
 
+/** 材料来源的文字开关：放在字段标签行右侧，比一整组单选按钮轻，也不挤占输入框宽度。 */
+export function MaterialSourceToggle({
+  mode,
+  disabled = false,
+  onChange,
+}: {
+  mode: MaterialSourceMode;
+  disabled?: boolean;
+  onChange: (mode: MaterialSourceMode) => void;
+}) {
+  useLocale();
+  const toFile = mode === "record";
+  return (
+    <Button
+      type="link"
+      size="small"
+      className="interview-material-toggle"
+      disabled={disabled}
+      icon={toFile ? <UploadOutlined /> : <FileSearchOutlined />}
+      onClick={() => onChange(toFile ? "file" : "record")}
+    >
+      {t(
+        toFile
+          ? "interviewPage.setup.material.fromFile"
+          : "interviewPage.setup.material.fromRecord",
+      )}
+    </Button>
+  );
+}
+
+/** 字段标签 + 右侧来源开关。`detail` 存在时标签本身带 ⓘ。 */
+export function MaterialFieldLabel({
+  text,
+  detail,
+  hintLabel,
+  toggle,
+}: {
+  text: string;
+  detail?: string;
+  hintLabel?: string;
+  toggle?: React.ReactNode;
+}) {
+  return (
+    <span className="interview-material-label">
+      {detail ? <HintLabel text={text} detail={detail} hintLabel={hintLabel ?? text} /> : text}
+      {toggle}
+    </span>
+  );
+}
+
 export function MaterialSourceField({
   kind,
   mode,
   material,
   disabled = false,
   allowFile = true,
+  showSwitch = true,
   onModeChange,
   onMaterialChange,
 }: {
@@ -80,52 +138,17 @@ export function MaterialSourceField({
    * Radio.Group 不渲染**，也不再有文件区，只留记录侧的下拉。
    */
   allowFile?: boolean;
+  /** 调用方是否自己在标签行渲染 `MaterialSourceToggle`（三页统一走这条）。 */
+  showSwitch?: boolean;
   onModeChange: (mode: MaterialSourceMode) => void;
   onMaterialChange: (material: InterviewMaterialExtract | null) => void;
 }) {
   // 模块级 t()：必须订阅语言变化，否则切语言后这段文案不重渲染。
-  const locale = useLocale();
+  useLocale();
   const { message } = App.useApp();
   const [parsing, setParsing] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const switchRef = useRef<HTMLDivElement | null>(null);
-  const inline = allowFile && mode === "record";
   const busy = parsing || disabled;
-
-  // 记录侧来源开关浮动在 Select 右侧，不同语言按钮宽度差异较大；
-  // 实测开关宽度并写入最近的 .interview-material-field 自定义属性，非记录侧或卸载时清理。
-  useLayoutEffect(() => {
-    const field = rootRef.current?.closest(".interview-material-field") as HTMLElement | null;
-    const switchEl = switchRef.current;
-    if (!inline || !switchEl || !field) {
-      field?.style.removeProperty("--material-switch-w");
-      return;
-    }
-
-    const syncWidth = (entries?: ResizeObserverEntry[]) => {
-      const measured =
-        switchEl.getBoundingClientRect().width ||
-        switchEl.offsetWidth ||
-        entries?.[0]?.contentRect?.width ||
-        0;
-      if (measured > 0) {
-        field.style.setProperty("--material-switch-w", `${Math.ceil(measured)}px`);
-      }
-    };
-
-    syncWidth();
-
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver((entries) => syncWidth(entries));
-    observer?.observe(switchEl);
-
-    return () => {
-      observer?.disconnect();
-      field.style.removeProperty("--material-switch-w");
-    };
-  }, [inline, locale]);
 
   /** 选好文件就立刻上传解析：结果直接是一段可进提示词的文本。 */
   const parse = async (file: File) => {
@@ -176,19 +199,12 @@ export function MaterialSourceField({
       : "interviewPage.setup.material.parsed";
 
   return (
-    <div
-      ref={rootRef}
-      className={
-        inline
-          ? "interview-material-source interview-material-source--inline"
-          : "interview-material-source"
-      }
-    >
+    <div ref={rootRef} className="interview-material-source">
       {/* 次级开关：`outline` 而不是 `solid`——深蓝实心留给页面唯一的主操作「开始面试」，
-          否则页面上会出现两个同等权重的焦点。记录侧通过 `--inline` 浮到 Select 行对齐，
-          文件侧回正常文档流；岗位侧（`allowFile={false}`）整块不渲染。 */}
-      {allowFile && (
-        <div className="interview-material-switch" ref={switchRef}>
+          否则页面上会出现两个同等权重的焦点。三页默认用标签行的 `MaterialSourceToggle`，
+          `showSwitch` 只在没有标签行的场景保留这组按钮。 */}
+      {allowFile && showSwitch && (
+        <div className="interview-material-switch">
           <Radio.Group
             size="small"
             optionType="button"

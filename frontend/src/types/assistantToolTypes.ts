@@ -39,6 +39,19 @@ export interface AssistantToolMcpSource {
   endpoint_host: string;
 }
 
+/**
+ * 助手产出文件的白名单投影（Q-30 第 6 项）：导出简历 / 写文本文件 / 写 PDF 才有。
+ * 缺省表示这条历史消息产生于文件卡上线之前——按原来的文字说明展示，不额外造卡。
+ */
+export interface AssistantToolFile {
+  id: number;
+  filename: string;
+  format?: string;
+  mime?: string;
+  size?: number;
+  raw_url?: string;
+}
+
 /** 助手调用过一次工具的记录；写在助手消息的 context 里，供历史回看。 */
 export interface AssistantToolCall {
   name: string;
@@ -47,6 +60,8 @@ export interface AssistantToolCall {
   args_preview?: AssistantToolArgPreview[];
   /** #13D 简历文档写操作的 diff / 撤销入口；没有就是 null/缺省。 */
   preview?: AssistantToolWritePreview | null;
+  /** Q-30 生成文件的白名单投影；非文件动作或更早的历史消息没有这个字段。 */
+  file?: AssistantToolFile | null;
   summary: string;
   link: string;
   ok: boolean;

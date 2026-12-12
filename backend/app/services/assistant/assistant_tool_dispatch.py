@@ -247,6 +247,8 @@ async def round_tool_events(
             "args_preview": record.get("args_preview") or [],
             # #13D：简历文档写操作的 diff / 撤销入口；没有就是 null。
             "preview": record.get("preview"),
+            # Q-30：生成文件的白名单投影（id/文件名/格式/大小/raw 链接）。
+            "file": record.get("file"),
             "summary": record["summary"],
             "link": record["link"],
             "ok": record["ok"],

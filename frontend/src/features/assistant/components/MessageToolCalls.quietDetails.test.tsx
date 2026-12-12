@@ -173,7 +173,7 @@ describe("#02 成功只读步骤的技术细节降权", () => {
     expect(link.closest(".assistant-process-detail")).not.toBeNull();
   });
 
-  it("「完整返回」与「复制」同在返回区的标题行（低强调版没有拆成两行）", async () => {
+  it("「完整返回」在返回区标题行，复制按钮已按第 5 项移除", async () => {
     renderCalls([readOnly()]);
     await expandStep();
     fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
@@ -182,8 +182,8 @@ describe("#02 成功只读步骤的技术细节降权", () => {
     expect(head).not.toBeNull();
     expect(head.contains(screen.getByText(t("assistantUi.toolCalls.fullResult")))).toBe(true);
     expect(
-      head.contains(screen.getByRole("button", { name: t("assistantUi.toolCalls.copyResult") })),
-    ).toBe(true);
+      screen.queryByRole("button", { name: t("assistantUi.toolCalls.copyResult") }),
+    ).toBeNull();
   });
 
   /** jsdom 不做布局，降权的视觉口径只能守规则本身。 */
