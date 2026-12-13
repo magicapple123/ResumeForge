@@ -45,6 +45,11 @@ const LEGACY: Record<string, number> = {
   "styles/announcement.css:600": 1,
   "styles/apply.css:768": 1,
   "styles/base-panels.css:720": 1,
+  // The guide follows the approved prototype's widths for the two-column inset,
+  // the compact directory, and the point where the roadmap footer stacks.
+  "styles/guide-manual.css:825": 1,
+  "styles/guide-manual.css:695": 3,
+  "styles/guide-manual.css:610": 1,
   // base-shell.css:1093 —— 英文侧栏手动收起断点：≤1092 侧栏是 64px 图标导轨，
   // ≥1093 才允许 252px 宽侧栏（1093 = 标准断点 1092 的"开区间"下沿，非标准值但语义上紧贴它）。
   "styles/base-shell.css:1093": 1,

@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+.roadmap-illustration {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: 28px;
+  width: var(--rf-roadmap-paper-width);
+  height: 166px;
+  transform: translateY(-46%) rotate(8deg);
+  transform-origin: right center;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .roadmap-illustration {
+    transition: transform 250ms ease;
+  }
+
+  .roadmap-spot:hover .roadmap-illustration {
+    transform: translateY(-49%) rotate(5deg);
+  }
+}
+
+.roadmap-illustration::before,
+.roadmap-illustration::after,
+.roadmap-paper {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  box-shadow: 0 6px 17px var(--rf-surface-glass-border);
+}
+
+.roadmap-illustration::before {
+  content: "";
+  background: color-mix(in srgb, var(--rf-surface), var(--rf-info) 43%);
+  transform: rotate(-19deg) translate(-9px, 3px);
+}
+
+.roadmap-illustration::after {
+  content: "";
+  background: color-mix(in srgb, var(--rf-surface), var(--rf-info) 25%);
+  transform: rotate(-10deg) translate(-3px, -3px);
+}
+
+.roadmap-paper {
+  z-index: 1;
+  padding: 17px 14px;
+  border-top: 5px solid color-mix(in srgb, var(--rf-info) 77%, var(--rf-surface));
+  background: var(--rf-surface-elevated);
+}
+
+.roadmap-paper-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.roadmap-paper-portrait {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--rf-info-bg);
+  color: var(--rf-info-strong);
+  font-size: 18px;
+}
+
+.roadmap-paper-lines {
+  flex: 1;
+}
+
+.roadmap-paper i {
+  display: block;
+  height: 3px;
+  margin: 4px 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--rf-surface), var(--rf-info) 16%);
+}
+
+.roadmap-paper-lines i:first-child,
+.roadmap-paper .roadmap-paper-subhead {
+  width: 65%;
+  height: 5px;
+  background: color-mix(in srgb, var(--rf-surface), var(--rf-info) 65%);
+}
+
+.roadmap-paper .roadmap-paper-subhead {
+  width: 39%;
+  height: 4px;
+  margin-block: 10px 5px;
+  background: color-mix(in srgb, var(--rf-surface), var(--rf-info) 44%);
+}
+
+.roadmap-paper .roadmap-paper-short {
+  width: 73%;
+}
+
+.roadmap-paper-seal {
+  position: absolute;
+  right: -8px;
+  bottom: 11px;
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  background: var(--rf-surface-elevated);
+  color: var(--rf-accent-amber);
+  font-size: 27px;
+  box-shadow: 0 3px 10px var(--rf-surface-glass-border);
+  transform: rotate(-8deg);
+}

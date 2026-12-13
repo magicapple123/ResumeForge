@@ -49,13 +49,14 @@ import { downloadBlob } from "../utils/download";
 const KNOWLEDGE_PAGE_SIZE = 15;
 
 /** 本模块消费的实体深链。 */
-export const DEEP_LINK_PARAMS: readonly string[] = ["entry_id"];
+export const DEEP_LINK_PARAMS: readonly string[] = ["entry_id", "create"];
 
 export default function KnowledgePage() {
   useLocale();
   const { message } = App.useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const entryIdParam = searchParams.get("entry_id");
+  const createParam = searchParams.get("create");
   const { filters, update } = useKnowledgeFilters();
   // 语义检索是页内展示模式，不是筛选条件：不进 URL（分享链接应该回到普通列表）。
   const [semantic, setSemantic] = useState(false);
@@ -184,10 +185,10 @@ export default function KnowledgePage() {
     await load();
   };
 
-  const openCreate = () => {
+  const openCreate = useCallback(() => {
     setEditing(null);
     setFormOpen(true);
-  };
+  }, []);
 
   /** 编辑需要全文（表单带正文编辑器），列表行只有摘要——打开前先取详情。 */
   const openEdit = async (entry: KnowledgeSummary) => {
@@ -222,18 +223,23 @@ export default function KnowledgePage() {
   );
 
   useEffect(() => {
-    if (entryIdParam === null) return;
-    const id = Number(entryIdParam);
-    if (Number.isInteger(id) && id > 0) void openViewId(id);
-    setSearchParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        next.delete("entry_id");
-        return next;
-      },
-      { replace: true },
-    );
-  }, [entryIdParam, openViewId, setSearchParams]);
+    if (entryIdParam === null && createParam !== "1") return undefined;
+    const frame = requestAnimationFrame(() => {
+      const id = Number(entryIdParam);
+      if (Number.isInteger(id) && id > 0) void openViewId(id);
+      else if (createParam === "1") openCreate();
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete("entry_id");
+          if (createParam === "1") next.delete("create");
+          return next;
+        },
+        { replace: true },
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [createParam, entryIdParam, openCreate, openViewId, setSearchParams]);
 
   const openView = (entry: KnowledgeSummary) => void openViewId(entry.id);
 

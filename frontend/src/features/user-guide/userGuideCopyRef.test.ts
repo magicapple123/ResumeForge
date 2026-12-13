@@ -198,17 +198,15 @@ function findMissingCitations(
   exemptions: Record<string, string> = CITATION_EXEMPTIONS,
 ): Citation[] {
   const haystack = sources.map((source) => source.text).join(CH_NEWLINE);
-  // 判据 b 的等价形态：key 在源码里被引用时，它对应的界面文案算"存在"（与原
-  // 字面量 haystack 一样按子串匹配——指南常写简称，源码里是带后缀的全名）。
-  const referencedCopy: string[] = [];
-  for (const [value, keys] of catalog) {
-    if (keys.some((key) => haystack.includes(key))) referencedCopy.push(value);
-  }
-  const referencedHaystack = referencedCopy.join(CH_NEWLINE);
+  const messages = [...catalog];
   return extractCitations(entries).filter((citation) => {
     if (citation.name in exemptions) return false;
     if (haystack.includes(citation.name)) return false;
-    return !referencedHaystack.includes(citation.name);
+    // Narrow the catalog by visible copy before looking for a key in the full source.
+    return !messages.some(
+      ([value, keys]) =>
+        value.includes(citation.name) && keys.some((key) => haystack.includes(key)),
+    );
   });
 }
 

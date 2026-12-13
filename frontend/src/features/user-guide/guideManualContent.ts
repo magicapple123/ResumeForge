@@ -11,6 +11,27 @@ import type { Locale } from "../../i18n";
 
 export type { GuideManualItem, GuideManualRow, GuideManualSection } from "./guideManualTypes";
 
+type GuideTopic = { path: string; faq: readonly number[]; optional?: boolean };
+
+// The curated questions use the same positions in the Chinese and English lists.
+export const GUIDE_TOPICS: Record<string, readonly GuideTopic[]> = {
+  profile: [{ path: "/profile", faq: [0, 10, 16] }],
+  jobs: [{ path: "/jobs", faq: [1, 8, 14] }],
+  resume: [{ path: "/resumes", faq: [46, 10, 38] }],
+  apply: [{ path: "/apply", faq: [0, 7, 14] }],
+  "progress-mail": [
+    { path: "/tracker", faq: [1, 4, 9] },
+    { path: "/mail", faq: [8, 9, 7] },
+  ],
+  interview: [{ path: "/interview?tab=session", faq: [2, 1, 3] }],
+  materials: [{ path: "/materials", faq: [1, 5, 6] }],
+  "assistant-ai": [
+    { path: "/assistant", faq: [6, 9, 16] },
+    { path: "/settings?tab=model", faq: [4, 5, 8], optional: true },
+  ],
+  backup: [{ path: "/settings?tab=backup", faq: [3, 7, 1] }],
+};
+
 const ZH_CN_SECTIONS: GuideManualSection[] = [
   ...GUIDE_MANUAL_PART_A,
   ...GUIDE_MANUAL_PART_B,

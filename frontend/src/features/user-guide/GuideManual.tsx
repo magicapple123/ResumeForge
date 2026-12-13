@@ -1,22 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-/**
- * 使用指南（第 1 项）：九节手册。
- *
- * 左栏是九个章节，右栏一次只显示一节；顶部搜索跨全部 179 条说明，命中的句子
- * 用 <mark> 标出。章节打开时滚到顶部；从路线图某站进入时直接落到对应章节。
- *
- * 版式按定稿原型：编号圆点 + 竖线的左轨；正文第一步是「标题 + 打开动作」，
- * 三个要点是图标 + 加粗动词 + 说明的一行式；问答区标题右边给「全部说明（N）」
- * 一键展开。有两部分的章节（进度与邮件、助手与 AI 配置）用页签切换。
- */
 import {
   AppstoreOutlined,
+  ArrowLeftOutlined,
   AudioOutlined,
   BellOutlined,
   BookOutlined,
   CheckCircleOutlined,
+  CloseCircleOutlined,
   DatabaseOutlined,
+  DownOutlined,
   EditOutlined,
+  ExportOutlined,
   FileAddOutlined,
   FileDoneOutlined,
   FileSearchOutlined,
@@ -37,36 +31,17 @@ import {
   SettingOutlined,
   StarOutlined,
 } from "@ant-design/icons";
-import { Button, Collapse, Input, Select, Tabs, Typography } from "antd";
-import type { ComponentType } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { Button, Input, Select, Tabs } from "antd";
+import { Fragment, useLayoutEffect, useRef } from "react";
+import type { ComponentType, KeyboardEvent, ReactNode } from "react";
 import EmptyState from "../../components/common/EmptyState";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import { getGuideManualSections } from "./guideManualContent";
-import { BREAKPOINTS } from "../../theme/breakpoints";
+import { GUIDE_TOPICS } from "./guideManualContent";
+import type { GuideManualGroup, GuideManualItem } from "./guideManualTypes";
+import type { GuideManualState } from "./useGuideManual";
 
-interface Props {
-  activeSectionId?: string;
-  onSectionChange?: (id: string) => void;
-  onNavigate: (path: string) => void;
-  onClose: () => void;
-}
-
-/** 每节的「打开…」按钮落到哪个真实路由；一节里有多个分组时按分组顺序取。 */
-const SECTION_ACTION_PATHS: Record<string, string[]> = {
-  profile: ["/profile"],
-  jobs: ["/jobs"],
-  resume: ["/resumes"],
-  "progress-mail": ["/tracker", "/mail"],
-  interview: ["/interview"],
-  materials: ["/materials"],
-  "assistant-ai": ["/assistant", "/settings?tab=model"],
-  backup: ["/settings?tab=backup"],
-};
-
-/** 手册行左侧的图形：文案里的图标名 → antd 图标。缺名字时不留空洞，退回圆点。 */
 const ROW_ICONS: Record<string, ComponentType> = {
   Appstore: AppstoreOutlined,
   Audio: AudioOutlined,
@@ -115,269 +90,289 @@ function highlight(text: string, query: string): ReactNode {
   return parts;
 }
 
-export default function GuideManual({
-  activeSectionId,
-  onSectionChange,
-  onNavigate,
-  onClose,
-}: Props) {
-  const locale = useLocale();
-  const sections = getGuideManualSections(locale);
-  const [query, setQuery] = useState("");
-  const [sectionId, setSectionId] = useState(activeSectionId ?? sections[0].id);
-  const [groupKey, setGroupKey] = useState<string | null>(null);
-  const [compact, setCompact] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia(`(max-width: ${BREAKPOINTS.phone}px)`).matches,
-  );
-  const bodyRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const media = window.matchMedia(`(max-width: ${BREAKPOINTS.phone}px)`);
-    const onChange = () => setCompact(media.matches);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-
-  // 从路线图直接进来时按传入的章节定位；同一会话内再换章节由左栏控制。
-  useEffect(() => {
-    if (activeSectionId) setSectionId(activeSectionId);
-  }, [activeSectionId]);
-
-  useEffect(() => {
-    // jsdom 没有实现 Element.scrollTo，测试环境直接跳过。
-    const body = bodyRef.current;
-    if (body && typeof body.scrollTo === "function") body.scrollTo({ top: 0 });
-  }, [sectionId, groupKey]);
-
-  const section = useMemo(
-    () => sections.find((item) => item.id === sectionId) ?? sections[0],
-    [sectionId, sections],
-  );
-
-  const selectSection = (id: string) => {
-    setSectionId(id);
-    setQuery("");
-    setGroupKey(null);
-    onSectionChange?.(id);
-  };
-
-  const results = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return [];
-    return sections.flatMap((item) =>
-      item.groups.flatMap((group) =>
-        group.items
-          .filter(
-            (entry) =>
-              entry[0].toLowerCase().includes(needle) || entry[1].toLowerCase().includes(needle),
-          )
-          .map((entry) => ({ section: item, group, entry })),
-      ),
-    );
-  }, [query, sections]);
-
-  return (
-    <div className="guide-manual">
-      <div className="guide-manual-search">
-        <Input
-          allowClear
-          prefix={<SearchOutlined />}
-          placeholder={t("userGuideFlow.manual.searchPlaceholder")}
-          aria-label={t("userGuideFlow.manual.searchPlaceholder")}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-      <div className="guide-manual-body" ref={bodyRef}>
-        {compact ? (
-          <Select
-            className="guide-manual-select"
-            value={section.id}
-            aria-label={t("userGuideFlow.manual.navAria")}
-            options={sections.map((item, index) => ({
-              value: item.id,
-              label: `${index + 1}. ${item.label}`,
-            }))}
-            onChange={selectSection}
-          />
-        ) : (
-          <nav className="guide-manual-nav" aria-label={t("userGuideFlow.manual.navAria")}>
-            {sections.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`guide-manual-nav-item${item.id === section.id ? " is-active" : ""}`}
-                aria-current={item.id === section.id ? "true" : undefined}
-                onClick={() => selectSection(item.id)}
-              >
-                <span className="guide-manual-nav-index">{index + 1}</span>
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-        )}
-
-        <section className="guide-manual-content" aria-live="polite">
-          {query.trim() ? (
-            <>
-              <Typography.Title level={4} className="guide-manual-title">
-                {t("userGuideFlow.manual.searchHeading", { count: results.length })}
-              </Typography.Title>
-              {results.length === 0 ? (
-                <EmptyState inline description={t("userGuideFlow.manual.searchEmpty")} />
-              ) : (
-                <ul className="guide-manual-results">
-                  {results.map(({ section: owner, entry }, index) => (
-                    <li key={`${owner.id}-${index}`}>
-                      <button
-                        type="button"
-                        className="guide-manual-result"
-                        onClick={() => selectSection(owner.id)}
-                      >
-                        <span className="guide-manual-result-section">{owner.label}</span>
-                        <span className="guide-manual-result-question">
-                          {highlight(entry[0], query)}
-                        </span>
-                        <span className="guide-manual-result-answer">
-                          {highlight(entry[1], query)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          ) : (
-            <ManualGroups
-              sectionId={section.id}
-              groups={section.groups}
-              activeGroupKey={groupKey}
-              onGroupChange={setGroupKey}
-              onNavigate={(path) => {
-                onClose();
-                onNavigate(path);
-              }}
-            />
-          )}
-        </section>
-      </div>
-    </div>
-  );
-}
-
-/** 一节正文。有两部分时用页签（第一次渲染落在第一页签）；只有一部分时直接铺开。 */
-function ManualGroups({
-  sectionId,
-  groups,
-  activeGroupKey,
-  onGroupChange,
-  onNavigate,
+export function GuideManualSearch({
+  manual,
+  onShowResult,
 }: {
-  sectionId: string;
-  groups: ReturnType<typeof getGuideManualSections>[number]["groups"];
-  activeGroupKey: string | null;
-  onGroupChange: (key: string) => void;
-  onNavigate: (path: string) => void;
+  manual: GuideManualState;
+  onShowResult: () => void;
 }) {
-  if (groups.length <= 1) {
-    return (
-      <ManualGroup
-        group={groups[0]}
-        path={SECTION_ACTION_PATHS[sectionId]?.[0] ?? "/assistant"}
-        onNavigate={onNavigate}
-      />
-    );
-  }
-  const selected = activeGroupKey ?? groups[0].label;
+  useLocale();
+  const label = t("userGuideFlow.manual.searchPlaceholder");
   return (
-    <Tabs
-      className="guide-manual-groups"
-      activeKey={selected}
-      onChange={onGroupChange}
-      items={groups.map((group, index) => ({
-        key: group.label,
-        label: group.label,
-        children: (
-          <ManualGroup
-            group={group}
-            path={SECTION_ACTION_PATHS[sectionId]?.[index] ?? "/assistant"}
-            onNavigate={onNavigate}
-          />
-        ),
-      }))}
+    <Input
+      size="small"
+      className="guide-manual-search"
+      classNames={{ clear: "guide-manual-search-clear" }}
+      prefix={<SearchOutlined aria-hidden />}
+      allowClear={{ clearIcon: <CloseCircleOutlined aria-hidden /> }}
+      placeholder={label}
+      aria-label={label}
+      maxLength={80}
+      autoComplete="off"
+      value={manual.query}
+      onChange={(event) => manual.updateQuery(event.target.value)}
+      onPressEnter={onShowResult}
     />
   );
 }
 
-function ManualGroup({
-  group,
-  path,
+export default function GuideManual({
+  manual,
   onNavigate,
 }: {
-  group: ReturnType<typeof getGuideManualSections>[number]["groups"][number];
-  path: string;
+  manual: GuideManualState;
   onNavigate: (path: string) => void;
 }) {
-  const [openAll, setOpenAll] = useState(false);
-  const faqKeys = group.items.map((_, index) => `${group.label}-${index}`);
+  const { sections, sectionIndex, section, topicIndex, view, query, results } = manual;
+  const compact = useMediaQuery("(max-width: 695px), (max-height: 530px)");
+  const articleRef = useRef<HTMLElement | null>(null);
+  const group = section.groups[topicIndex];
+  const topics = GUIDE_TOPICS[section.id];
+  const topic = topics[topicIndex];
+
+  useLayoutEffect(() => {
+    if (articleRef.current) articleRef.current.scrollTop = 0;
+  }, [sectionIndex, topicIndex, view, query]);
+
+  const moveInDirectory = (event: KeyboardEvent<HTMLElement>, index: number) => {
+    const total = sections.length;
+    const target = {
+      ArrowDown: (index + 1) % total,
+      ArrowUp: (index + total - 1) % total,
+      Home: 0,
+      End: total - 1,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    manual.selectSection(target);
+    event.currentTarget.parentElement?.querySelectorAll("button").item(target)?.focus();
+  };
+
+  const returnToSection = () => {
+    manual.showSection();
+    articleRef.current?.focus({ preventScroll: true });
+  };
+
+  const openLibrary = () => {
+    manual.openLibrary();
+    requestAnimationFrame(() => {
+      articleRef.current?.querySelector<HTMLElement>(".guide-manual-return")?.focus();
+    });
+  };
 
   return (
-    <div className="guide-manual-group">
-      <div className="guide-manual-group-head">
-        <Typography.Title level={4} className="guide-manual-title">
+    <div className="guide-manual">
+      {compact ? (
+        <div className="guide-manual-compact">
+          <span>
+            {t("userGuideFlow.manual.sectionPosition", {
+              current: sectionIndex + 1,
+              total: sections.length,
+            })}
+          </span>
+          <Select
+            variant="borderless"
+            size="small"
+            className="guide-manual-select"
+            value={sectionIndex}
+            aria-label={t("userGuideFlow.manual.navAria")}
+            options={sections.map((item, index) => ({ value: index, label: item.label }))}
+            onChange={manual.selectSection}
+            virtual={false}
+            listHeight={240}
+            classNames={{ popup: { root: "guide-manual-directory-popup" } }}
+            getPopupContainer={(trigger: HTMLElement) =>
+              trigger.closest<HTMLElement>(".guide-manual-compact") ?? document.body
+            }
+          />
+        </div>
+      ) : (
+        <nav className="guide-manual-nav" aria-label={t("userGuideFlow.manual.navAria")}>
+          {sections.map((item, index) => (
+            <Button
+              key={item.id}
+              type="text"
+              className="guide-manual-nav-item"
+              aria-current={index === sectionIndex && view !== "search" ? "step" : undefined}
+              onClick={() => manual.selectSection(index)}
+              onKeyDown={(event) => moveInDirectory(event, index)}
+            >
+              <span className="guide-manual-nav-index">{index + 1}</span>
+              <span>{item.label}</span>
+            </Button>
+          ))}
+        </nav>
+      )}
+
+      <article
+        ref={articleRef}
+        className="guide-manual-content"
+        tabIndex={0}
+        aria-label={t("userGuideFlow.manual.contentAria")}
+      >
+        {view === "search" ? (
+          <>
+            <div className="guide-manual-heading">
+              <h2 className="guide-manual-title" aria-live="polite">
+                {t("userGuideFlow.manual.searchHeading")}{" "}
+                <small>{t("userGuideFlow.manual.searchCount", { count: results.length })}</small>
+              </h2>
+              <Button type="link" onClick={returnToSection}>
+                {t("userGuideFlow.manual.backToGuide")}
+              </Button>
+            </div>
+            {results.length ? (
+              <NoteList
+                key={query.trim()}
+                list={results}
+                query={query}
+                className="guide-manual-note-list is-search"
+              />
+            ) : (
+              <EmptyState inline description={t("userGuideFlow.manual.searchEmpty")} />
+            )}
+          </>
+        ) : view === "library" ? (
+          <>
+            <Button
+              type="link"
+              className="guide-manual-return"
+              icon={<ArrowLeftOutlined aria-hidden />}
+              onClick={returnToSection}
+            >
+              {t("userGuideFlow.manual.backToSection")}
+            </Button>
+            <h2 className="guide-manual-title">
+              {group.title}{" "}
+              <small>{t("userGuideFlow.manual.noteCount", { count: group.items.length })}</small>
+            </h2>
+            <NoteList
+              list={group.items.map((item) => ({ item }))}
+              className="guide-manual-note-list is-library"
+            />
+          </>
+        ) : section.groups.length > 1 ? (
+          <Tabs
+            key={section.id}
+            size="small"
+            className="guide-manual-topics"
+            classNames={{ header: "guide-manual-topic-bar" }}
+            activeKey={String(topicIndex)}
+            destroyOnHidden
+            onChange={(key) => manual.selectTopic(Number(key))}
+            items={section.groups.map((item, index) => ({
+              key: String(index),
+              label: item.label,
+              children: (
+                <ManualTopic
+                  group={item}
+                  topic={topics[index]}
+                  onNavigate={onNavigate}
+                  onAllNotes={openLibrary}
+                />
+              ),
+            }))}
+          />
+        ) : (
+          <ManualTopic
+            key={section.id}
+            group={group}
+            topic={topic}
+            onNavigate={onNavigate}
+            onAllNotes={openLibrary}
+          />
+        )}
+      </article>
+    </div>
+  );
+}
+
+function ManualTopic({
+  group,
+  topic,
+  onNavigate,
+  onAllNotes,
+}: {
+  group: GuideManualGroup;
+  topic: (typeof GUIDE_TOPICS)[string][number];
+  onNavigate: (path: string) => void;
+  onAllNotes: () => void;
+}) {
+  return (
+    <>
+      <div className="guide-manual-heading">
+        <h2 className="guide-manual-title">
           {group.title}
-        </Typography.Title>
+          {topic.optional && <small>{t("userGuideFlow.manual.optional")}</small>}
+        </h2>
         <Button
           type="link"
-          className="guide-manual-open"
-          icon={<RightOutlined />}
+          icon={<ExportOutlined aria-hidden />}
           iconPlacement="end"
-          onClick={() => onNavigate(path)}
+          onClick={() => onNavigate(topic.path)}
         >
           {group.action}
         </Button>
       </div>
-      <Typography.Paragraph type="secondary" className="guide-manual-intro">
-        {group.intro}
-      </Typography.Paragraph>
-
-      <ul className="guide-manual-rows">
-        {group.rows.map((row) => {
-          const Icon = ROW_ICONS[row[0]];
+      <p className="guide-manual-intro">{group.intro}</p>
+      <dl className="guide-manual-rows">
+        {group.rows.map(([icon, title, text]) => {
+          const Icon = ROW_ICONS[icon];
           return (
-            <li key={row[1]} className="guide-manual-row">
-              <span className="guide-manual-row-icon" aria-hidden>
-                {Icon ? <Icon /> : <span className="guide-manual-row-dot" />}
-              </span>
-              <span className="guide-manual-row-title">{row[1]}</span>
-              <span className="guide-manual-row-text">{row[2]}</span>
-            </li>
+            <Fragment key={title}>
+              <dt>
+                {Icon && <Icon aria-hidden />}
+                {title}
+              </dt>
+              <dd>{text}</dd>
+            </Fragment>
           );
         })}
-      </ul>
+      </dl>
 
       <div className="guide-manual-faq-head">
-        <Typography.Text strong>{t("userGuideFlow.manual.faqHeading")}</Typography.Text>
-        {group.items.length > 0 ? (
-          <Button type="link" size="small" onClick={() => setOpenAll((value) => !value)}>
-            {openAll
-              ? t("userGuideFlow.manual.collapseAll")
-              : t("userGuideFlow.manual.allNotes", { count: group.items.length })}
-          </Button>
-        ) : null}
+        <h3>{t("userGuideFlow.manual.faqHeading")}</h3>
+        <Button
+          type="link"
+          icon={<RightOutlined aria-hidden />}
+          iconPlacement="end"
+          onClick={onAllNotes}
+        >
+          {t("userGuideFlow.manual.allNotes", { count: group.items.length })}
+        </Button>
       </div>
-      <Collapse
-        className="guide-manual-faq"
-        size="small"
-        activeKey={openAll ? faqKeys : undefined}
-        items={group.items.map((entry, index) => ({
-          key: `${group.label}-${index}`,
-          label: entry[0],
-          children: <p className="guide-manual-answer">{entry[1]}</p>,
-        }))}
+      <NoteList
+        list={topic.faq.map((index) => ({ item: group.items[index] }))}
+        className="guide-manual-note-list"
       />
+    </>
+  );
+}
+
+function NoteList({
+  list,
+  className,
+  query = "",
+}: {
+  list: Array<{ item: GuideManualItem; caption?: string }>;
+  className: string;
+  query?: string;
+}) {
+  return (
+    <div className={className}>
+      {list.map(({ item: [question, answer], caption }) => (
+        <details key={JSON.stringify([caption, question, answer])}>
+          <summary>
+            <span>
+              {caption && <small>{highlight(caption, query)}</small>}
+              {highlight(question, query)}
+            </span>
+            <DownOutlined aria-hidden />
+          </summary>
+          <p className="guide-manual-answer">{highlight(answer, query)}</p>
+        </details>
+      ))}
     </div>
   );
 }

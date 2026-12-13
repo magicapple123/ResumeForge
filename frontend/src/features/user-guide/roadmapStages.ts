@@ -30,7 +30,7 @@ export const ROADMAP_STAGES: RoadmapStage[] = [
     steps: [
       { labelKey: "userGuideFlow.roadmap.stage1.step1", path: "/profile" },
       { labelKey: "userGuideFlow.roadmap.stage1.step2", path: "/claims" },
-      { labelKey: "userGuideFlow.roadmap.stage1.step3", path: "/skills" },
+      { labelKey: "userGuideFlow.roadmap.stage1.step3", path: "/skills?tab=skills" },
     ],
   },
   {

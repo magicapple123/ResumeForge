@@ -32,10 +32,12 @@ export interface TrackerDeepLinks {
   trackId: number | null;
   /** `?reminders=1`：进页直接打开「全部提醒」面板（首页「查看全部」）。 */
   panel: boolean;
+  /** `?create_reminder=1` opens the new reminder form. */
+  createReminder: boolean;
 }
 
 /** 可以被单独清除的深链键。 */
-export type TrackerDeepLinkKey = "job_id" | "reminder" | "track" | "reminders";
+export type TrackerDeepLinkKey = "job_id" | "reminder" | "track" | "reminders" | "create_reminder";
 
 /** URL 参数里出现的键名（与后端的 deep_link 逐字对应，不许改名）。 */
 export const TRACKER_DEEP_LINK_KEYS: readonly TrackerDeepLinkKey[] = [
@@ -43,6 +45,7 @@ export const TRACKER_DEEP_LINK_KEYS: readonly TrackerDeepLinkKey[] = [
   "reminder",
   "track",
   "reminders",
+  "create_reminder",
 ];
 
 /** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
@@ -62,13 +65,14 @@ export function parseTrackerDeepLinks(params: URLSearchParams): TrackerDeepLinks
     reminderId: parseDeepLinkId(params.get("reminder")),
     trackId: parseDeepLinkId(params.get("track")),
     panel: params.get("reminders") === "1",
+    createReminder: params.get("create_reminder") === "1",
   };
 }
 
 export interface TrackerDeepLinkState {
   links: TrackerDeepLinks;
   /** 只删指定键，其余参数（含 status/keyword 与另外两个深链）原样保留。 */
-  clear: (key: TrackerDeepLinkKey) => void;
+  clear: (...keys: TrackerDeepLinkKey[]) => void;
   /**
    * 把岗位筛选写回去（`?track=N` 解析出 `job_id` 之后要收窄范围，整改 #18）。
    * 与 `clear("job_id")` 成对：写与删都在这里，页面不再各拼一份 `setSearchParams`。
@@ -83,6 +87,7 @@ export function useTrackerDeepLink(): TrackerDeepLinkState {
   const reminderRaw = searchParams.get("reminder");
   const trackRaw = searchParams.get("track");
   const remindersRaw = searchParams.get("reminders");
+  const createReminderRaw = searchParams.get("create_reminder");
 
   // 依赖原始字符串而不是 searchParams 对象：后者每次渲染都是新实例，
   // useMemo 会退化成每次重算（下游 effect 的依赖也就不再稳定）。
@@ -92,16 +97,17 @@ export function useTrackerDeepLink(): TrackerDeepLinkState {
       reminderId: parseDeepLinkId(reminderRaw),
       trackId: parseDeepLinkId(trackRaw),
       panel: remindersRaw === "1",
+      createReminder: createReminderRaw === "1",
     }),
-    [jobRaw, reminderRaw, trackRaw, remindersRaw],
+    [jobRaw, reminderRaw, trackRaw, remindersRaw, createReminderRaw],
   );
 
   const clear = useCallback(
-    (key: TrackerDeepLinkKey) => {
+    (...keys: TrackerDeepLinkKey[]) => {
       setSearchParams(
         (previous) => {
           const next = new URLSearchParams(previous);
-          next.delete(key);
+          for (const key of keys) next.delete(key);
           return next;
         },
         // replace：关抽屉不该在浏览器历史里留一步（返回键要回到"来这页之前"）。

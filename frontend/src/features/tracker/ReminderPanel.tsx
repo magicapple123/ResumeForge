@@ -16,7 +16,7 @@ import EmptyState from "../../components/common/EmptyState";
 import LoadingBlock from "../../components/common/LoadingBlock";
 import { useClientPagination } from "../../hooks/useClientPagination";
 import dayjs from "dayjs";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   createReminder,
   deleteReminder,
@@ -56,11 +56,15 @@ import { formatDateTime } from "../../utils/format";
 export default function ReminderPanel({
   initialEditId = null,
   onInitialEditDone,
+  initialCreate = false,
+  onInitialCreateDone,
 }: {
   /** 深链详情里点「编辑」（整改 #18）：列表就绪后直接进入这一条的编辑态；只消费一次。 */
   initialEditId?: number | null;
   /** 编辑那条处理完（已打开编辑 / 查无此条）：宿主据此把状态清掉。 */
   onInitialEditDone?: () => void;
+  initialCreate?: boolean;
+  onInitialCreateDone?: () => void;
 } = {}) {
   useLocale();
   const { message, modal } = App.useApp();
@@ -157,6 +161,16 @@ export default function ReminderPanel({
     void resumeSelect.reload();
     setModalOpen(true);
   };
+
+  const createFromLink = useEffectEvent(() => {
+    openCreate();
+    onInitialCreateDone?.();
+  });
+  useEffect(() => {
+    if (!initialCreate) return undefined;
+    const frame = requestAnimationFrame(() => createFromLink());
+    return () => cancelAnimationFrame(frame);
+  }, [initialCreate]);
 
   const openEdit = (item: Reminder) => {
     setEditing(item);

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 七阶段路线图。阶段入口和阶段详情都连接产品中的真实页面与记录。 */
 import {
+  AimOutlined,
   ApartmentOutlined,
+  AppstoreOutlined,
   ArrowRightOutlined,
   AudioOutlined,
   BankOutlined,
@@ -9,64 +11,59 @@ import {
   BellOutlined,
   CalendarOutlined,
   DatabaseOutlined,
-  EditOutlined,
   FileAddOutlined,
   FileTextOutlined,
   FilterOutlined,
+  FormOutlined,
   FolderOpenOutlined,
   GlobalOutlined,
   HistoryOutlined,
   IdcardOutlined,
   MailOutlined,
   MessageOutlined,
+  ProfileOutlined,
   ReadOutlined,
   RightOutlined,
   SafetyCertificateOutlined,
+  ScheduleOutlined,
   SearchOutlined,
   SendOutlined,
   StarOutlined,
   TagsOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Button, Spin, Typography } from "antd";
+import { Button, Typography } from "antd";
 import type { KeyboardEvent } from "react";
-import { useRef } from "react";
-import { useApi } from "../../hooks/useApi";
+import { useLayoutEffect, useRef } from "react";
+import LoadingBlock from "../../components/common/LoadingBlock";
 import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { buildDeepLink } from "../../utils/deepLinks";
 import "./roadmap.css";
-import { ROADMAP_STAGES, type RoadmapStage } from "./roadmapStages";
+import "./roadmap-responsive.css";
+import { ROADMAP_STAGES } from "./roadmapStages";
 import {
-  fetchRoadmapData,
   FIRST_STEP_PROMPTS,
   hasAnyRecords,
+  interviewJobId,
   recordForStage,
+  type RoadmapData,
   stageSummary,
 } from "./roadmapData";
 
 export type RoadmapViewMode = "steps" | "all";
 
 interface CareerRoadmapProps {
-  open: boolean;
+  data: RoadmapData | undefined;
+  loading: boolean;
+  onReload: () => void;
   mode: RoadmapViewMode;
   selectedStageId: number;
   onModeChange: (mode: RoadmapViewMode) => void;
   onSelectStage: (stageId: number) => void;
   onNavigate: (path: string) => void;
   onClose: () => void;
-  onOpenGuide: (sectionId: string, stageId: number) => void;
 }
-
-/** 七站 → 手册章节 id（与 GuideManual 的九节 id 对齐）。 */
-const STAGE_GUIDE_SECTION: Record<number, string> = {
-  1: "profile",
-  2: "jobs",
-  3: "resume",
-  4: "apply",
-  5: "progress-mail",
-  6: "interview",
-  7: "assistant-ai",
-};
 
 const STAGE_ICONS = [
   IdcardOutlined,
@@ -79,28 +76,39 @@ const STAGE_ICONS = [
 ];
 
 const STEP_ICONS = [
-  [UserOutlined, SafetyCertificateOutlined, TagsOutlined],
+  [ProfileOutlined, SafetyCertificateOutlined, TagsOutlined],
   [BankOutlined, StarOutlined, GlobalOutlined],
-  [EditOutlined, FileAddOutlined, FolderOpenOutlined],
-  [SendOutlined, EditOutlined, CalendarOutlined],
+  [FormOutlined, FileAddOutlined, FolderOpenOutlined],
+  [SendOutlined, FormOutlined, ScheduleOutlined],
   [MailOutlined, BellOutlined, FilterOutlined],
   [ReadOutlined, AudioOutlined, HistoryOutlined],
   [BarChartOutlined, MessageOutlined, DatabaseOutlined],
 ];
 
+const RECORD_ICONS = [
+  ProfileOutlined,
+  StarOutlined,
+  HistoryOutlined,
+  SendOutlined,
+  BellOutlined,
+  CalendarOutlined,
+  BarChartOutlined,
+];
+
 export default function CareerRoadmap({
-  open,
+  data,
+  loading,
+  onReload,
   mode,
   selectedStageId,
   onModeChange,
   onSelectStage,
   onNavigate,
   onClose,
-  onOpenGuide,
 }: CareerRoadmapProps) {
   useLocale();
-  const stageTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const { data, loading, reload } = useApi(fetchRoadmapData, [open], { enabled: open });
+  const stageTabRefs = useRef<Array<HTMLElement | null>>([]);
+  const stagedFocus = useRef(false);
   const selectedStage =
     ROADMAP_STAGES.find((stage) => stage.id === selectedStageId) ?? ROADMAP_STAGES[0];
   const selectedIndex = ROADMAP_STAGES.findIndex((stage) => stage.id === selectedStage.id);
@@ -108,17 +116,32 @@ export default function CareerRoadmap({
   const record = recordForStage(selectedStage.id, data);
   const firstTime = Boolean(data && !data.hasError && !hasAnyRecords(data));
   const stageTitle = t(selectedStage.labelKey);
+  const StageIcon = STAGE_ICONS[selectedIndex];
+  const LabelIcon = record ? RECORD_ICONS[selectedIndex] : AimOutlined;
+  const PaperIcon = selectedStage.id === 3 ? UserOutlined : StageIcon;
+  const SealIcon = selectedStage.id === 3 ? StarOutlined : StageIcon;
+
+  useLayoutEffect(() => {
+    if (mode === "steps" && stagedFocus.current) {
+      stagedFocus.current = false;
+      stageTabRefs.current[selectedIndex]?.focus();
+    }
+  }, [mode, selectedIndex]);
 
   const goTo = (path: string) => {
     onClose();
-    onNavigate(path);
+    if (path === "/interview?tab=session") {
+      onNavigate(buildDeepLink("/interview", { tab: "session", job_id: interviewJobId(data) }));
+    } else if (path === "/assistant") {
+      onNavigate(
+        buildDeepLink("/assistant", { new: 1, ask: t("userGuideFlow.roadmap.analysisPrompt") }),
+      );
+    } else {
+      onNavigate(path);
+    }
   };
 
-  const openGuide = (stage: RoadmapStage) => {
-    onOpenGuide(STAGE_GUIDE_SECTION[stage.id] ?? "profile", stage.id);
-  };
-
-  const handleStageKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+  const handleStageKeyDown = (event: KeyboardEvent<HTMLElement>, index: number) => {
     const directions: Record<string, number> = {
       ArrowLeft: index === 0 ? ROADMAP_STAGES.length - 1 : index - 1,
       ArrowRight: index === ROADMAP_STAGES.length - 1 ? 0 : index + 1,
@@ -134,31 +157,6 @@ export default function CareerRoadmap({
 
   return (
     <section className="roadmap" aria-label={t("userGuideFlow.roadmap.heading")}>
-      <div className="roadmap-heading-row">
-        <Typography.Title level={4} className="roadmap-heading">
-          {t("userGuideFlow.roadmap.heading")}
-        </Typography.Title>
-        <div className="roadmap-mode" role="group" aria-label={t("userGuideFlow.roadmap.modeAria")}>
-          <Button
-            size="small"
-            type={mode === "steps" ? "primary" : "default"}
-            aria-pressed={mode === "steps"}
-            icon={<ApartmentOutlined aria-hidden="true" />}
-            onClick={() => onModeChange("steps")}
-          >
-            {t("userGuideFlow.roadmap.modeSteps")}
-          </Button>
-          <Button
-            size="small"
-            type={mode === "all" ? "primary" : "default"}
-            aria-pressed={mode === "all"}
-            onClick={() => onModeChange("all")}
-          >
-            {t("userGuideFlow.roadmap.modeAll")}
-          </Button>
-        </div>
-      </div>
-
       {mode === "steps" ? (
         <>
           <div
@@ -170,19 +168,20 @@ export default function CareerRoadmap({
               const StageIcon = STAGE_ICONS[index];
               const selected = stage.id === selectedStage.id;
               return (
-                <button
+                <Button
                   key={stage.id}
+                  type="text"
                   aria-label={t(stage.labelKey)}
                   ref={(element) => {
                     stageTabRefs.current[index] = element;
                   }}
-                  type="button"
                   id={`roadmap-stage-${stage.id}`}
                   role="tab"
                   aria-selected={selected}
                   aria-controls="roadmap-stage-panel"
                   tabIndex={selected ? 0 : -1}
                   className={`roadmap-stop${selected ? " is-active" : ""}`}
+                  data-stage={stage.id}
                   onClick={() => onSelectStage(stage.id)}
                   onKeyDown={(event) => handleStageKeyDown(event, index)}
                 >
@@ -191,9 +190,9 @@ export default function CareerRoadmap({
                   </span>
                   <span className="roadmap-stop-title">{t(stage.labelKey)}</span>
                   <span className="roadmap-stop-count">
-                    {stageSummary(stage.id, data, loading)}
+                    {stageSummary(stage.id, data, loading, firstTime)}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -206,57 +205,32 @@ export default function CareerRoadmap({
           >
             <section className="roadmap-spot" aria-live="polite">
               <div className="roadmap-spot-label">
-                {firstTime
-                  ? t("userGuideFlow.roadmap.suggestedStart")
-                  : record
-                    ? t("userGuideFlow.roadmap.continueWork")
-                    : t("userGuideFlow.roadmap.nextStep")}
-                <span aria-hidden="true"> · </span>
-                {stageTitle}
+                <LabelIcon aria-hidden />
+                {record ? t(record.labelKey) : t(prompt.labelKey ?? selectedStage.labelKey)}
               </div>
               {loading ? (
                 <div className="roadmap-record-loading">
-                  <Spin size="small" />
-                  <Typography.Text type="secondary">
-                    {t("userGuideFlow.roadmap.loading")}
-                  </Typography.Text>
+                  <LoadingBlock
+                    size="small"
+                    minHeight={76}
+                    tip={t("userGuideFlow.roadmap.loading")}
+                  />
                 </div>
-              ) : record ? (
-                <>
-                  <Typography.Title level={4} className="roadmap-spot-title">
-                    {record.title}
-                  </Typography.Title>
-                  <Typography.Paragraph className="roadmap-spot-detail">
-                    {record.detail}
-                  </Typography.Paragraph>
-                </>
               ) : (
                 <>
-                  <Typography.Title level={4} className="roadmap-spot-title">
-                    {t(prompt.titleKey)}
-                  </Typography.Title>
-                  <Typography.Paragraph className="roadmap-spot-detail">
-                    {t(prompt.detailKey)}
-                  </Typography.Paragraph>
+                  <h2 className="roadmap-spot-title">{record?.title ?? t(prompt.titleKey)}</h2>
+                  <p className="roadmap-spot-detail">{record?.detail ?? t(prompt.detailKey)}</p>
+                  <Button
+                    type="primary"
+                    className="roadmap-spot-button"
+                    icon={<ArrowRightOutlined aria-hidden />}
+                    iconPlacement="end"
+                    onClick={() => goTo(record?.path ?? prompt.path)}
+                  >
+                    {t(record?.actionKey ?? prompt.actionKey)}
+                  </Button>
                 </>
               )}
-              <div className="roadmap-spot-actions">
-                <Button
-                  type="primary"
-                  icon={<ArrowRightOutlined aria-hidden="true" />}
-                  aria-label={t(record?.actionKey ?? prompt.actionKey)}
-                  onClick={() => goTo(record?.path ?? prompt.path)}
-                >
-                  {t(record?.actionKey ?? prompt.actionKey)}
-                </Button>
-                <Button
-                  type="link"
-                  aria-label={t("userGuideFlow.manual.openGuide")}
-                  onClick={() => openGuide(selectedStage)}
-                >
-                  {t("userGuideFlow.manual.openGuide")}
-                </Button>
-              </div>
               {data?.hasError ? (
                 <div className="roadmap-load-error" role="status">
                   <Typography.Text type="secondary">
@@ -266,12 +240,35 @@ export default function CareerRoadmap({
                     type="link"
                     size="small"
                     aria-label={t("common.retry")}
-                    onClick={() => void reload()}
+                    onClick={onReload}
                   >
                     {t("common.retry")}
                   </Button>
                 </div>
               ) : null}
+              <span className="roadmap-illustration" aria-hidden="true">
+                <span className="roadmap-paper">
+                  <span className="roadmap-paper-head">
+                    <span className="roadmap-paper-portrait">
+                      <PaperIcon />
+                    </span>
+                    <span className="roadmap-paper-lines">
+                      <i />
+                      <i />
+                    </span>
+                  </span>
+                  <i className="roadmap-paper-subhead" />
+                  <i />
+                  <i />
+                  <i />
+                  <i className="roadmap-paper-subhead" />
+                  <i />
+                  <i className="roadmap-paper-short" />
+                  <span className="roadmap-paper-seal">
+                    <SealIcon />
+                  </span>
+                </span>
+              </span>
             </section>
 
             <section
@@ -281,9 +278,9 @@ export default function CareerRoadmap({
               {selectedStage.steps.map((step, stepIndex) => {
                 const StepIcon = STEP_ICONS[selectedIndex][stepIndex];
                 return (
-                  <button
+                  <Button
                     key={`${selectedStage.id}-${step.path}-${step.labelKey}`}
-                    type="button"
+                    type="text"
                     className="roadmap-tool"
                     onClick={() => goTo(step.path)}
                   >
@@ -299,25 +296,10 @@ export default function CareerRoadmap({
                       </span>
                     </span>
                     <RightOutlined className="roadmap-tool-arrow" aria-hidden />
-                  </button>
+                  </Button>
                 );
               })}
             </section>
-          </div>
-          <div className="roadmap-footer">
-            <div className="roadmap-footer-actions">
-              <Button
-                type="default"
-                icon={<ArrowRightOutlined aria-hidden="true" />}
-                onClick={() =>
-                  onSelectStage(ROADMAP_STAGES[(selectedIndex + 1) % ROADMAP_STAGES.length].id)
-                }
-              >
-                {t("userGuideFlow.roadmap.nextStage", {
-                  name: t(ROADMAP_STAGES[(selectedIndex + 1) % ROADMAP_STAGES.length].labelKey),
-                })}
-              </Button>
-            </div>
           </div>
         </>
       ) : (
@@ -325,28 +307,27 @@ export default function CareerRoadmap({
           {ROADMAP_STAGES.map((stage, index) => {
             const StageIcon = STAGE_ICONS[index];
             return (
-              <div className="roadmap-all-row" key={stage.id}>
-                <div className="roadmap-all-stage-cell">
-                  <button
-                    type="button"
-                    className="roadmap-all-stage"
-                    onClick={() => {
-                      onSelectStage(stage.id);
-                      onModeChange("steps");
-                    }}
-                  >
-                    <span className="roadmap-all-stage-icon" aria-hidden="true">
-                      <StageIcon />
-                    </span>
-                    <span>{t(stage.labelKey)}</span>
-                  </button>
-                </div>
+              <div className="roadmap-all-row" key={stage.id} data-stage={stage.id}>
+                <Button
+                  type="text"
+                  className="roadmap-all-stage"
+                  onClick={() => {
+                    stagedFocus.current = true;
+                    onSelectStage(stage.id);
+                    onModeChange("steps");
+                  }}
+                >
+                  <span className="roadmap-all-stage-icon" aria-hidden="true">
+                    <StageIcon />
+                  </span>
+                  <span>{t(stage.labelKey)}</span>
+                </Button>
                 {stage.steps.map((step, stepIndex) => {
                   const StepIcon = STEP_ICONS[index][stepIndex];
                   return (
-                    <button
+                    <Button
                       key={`${stage.id}-${step.path}-${step.labelKey}`}
-                      type="button"
+                      type="text"
                       className="roadmap-all-link"
                       onClick={() => goTo(step.path)}
                     >
@@ -354,7 +335,7 @@ export default function CareerRoadmap({
                         <StepIcon />
                       </span>
                       <span>{t(step.labelKey)}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -363,5 +344,36 @@ export default function CareerRoadmap({
         </div>
       )}
     </section>
+  );
+}
+
+export function RoadmapViewSwitch({
+  mode,
+  onChange,
+}: {
+  mode: RoadmapViewMode;
+  onChange: (mode: RoadmapViewMode) => void;
+}) {
+  return (
+    <div className="roadmap-mode" role="group" aria-label={t("userGuideFlow.roadmap.modeAria")}>
+      <Button
+        type="text"
+        size="small"
+        aria-pressed={mode === "steps"}
+        icon={<ApartmentOutlined aria-hidden />}
+        onClick={() => onChange("steps")}
+      >
+        {t("userGuideFlow.roadmap.modeSteps")}
+      </Button>
+      <Button
+        type="text"
+        size="small"
+        aria-pressed={mode === "all"}
+        icon={<AppstoreOutlined aria-hidden />}
+        onClick={() => onChange("all")}
+      >
+        {t("userGuideFlow.roadmap.modeAll")}
+      </Button>
+    </div>
   );
 }

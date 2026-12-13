@@ -1,0 +1,261 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* The Modal's semantic slots form the shell shared by the roadmap and the guide. */
+.user-guide-modal.user-guide-prototype {
+  --rf-guide-hover-bg: color-mix(in srgb, var(--rf-brand-tint) 66%, var(--rf-surface));
+  --rf-guide-primary-hover: color-mix(in hsl, var(--rf-brand-fill), var(--rf-accent-blue) 23%);
+  --rf-guide-outline-hover: color-mix(in srgb, var(--rf-info), var(--rf-border) 38%);
+  max-width: calc(100vw - 32px);
+  padding-block-end: 0;
+}
+
+/* Keep the borderless hit areas borderless when Ant Design sets hover/active borders. */
+.user-guide-prototype
+  .guide-window
+  button:is(.roadmap-stop, .roadmap-all-stage, .roadmap-all-link, .guide-manual-nav-item):not(
+    :disabled
+  ) {
+  border-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .user-guide-prototype .guide-window :is(button, .guide-manual-search-clear) {
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      box-shadow 150ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-guide-prototype .guide-window :is(button, .guide-manual-search-clear) {
+    transition: none;
+  }
+}
+
+.user-guide-modal.user-guide-prototype .guide-window {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(var(--rf-viewport-h, 100dvh) - 32px);
+  overflow: hidden;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.user-guide-modal.is-manual .guide-window {
+  height: min(590px, calc(var(--rf-viewport-h, 100dvh) - 32px));
+}
+
+.user-guide-modal.user-guide-prototype .guide-window-header {
+  margin: 0;
+  padding: 19px 69px 18px 27px;
+  border-bottom: 1px solid var(--rf-border);
+}
+
+.user-guide-modal.is-manual .guide-window-header {
+  padding: 16px 66px 16px 24px;
+}
+
+.guide-window-heading-row,
+.guide-window-heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.guide-window-heading-row {
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 37px;
+}
+
+.is-manual .guide-window-heading-row {
+  min-height: 33px;
+}
+
+.guide-window-heading {
+  gap: 11px;
+  margin: 0;
+  color: var(--rf-brand);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.is-manual .guide-window-heading {
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.guide-window-heading img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.is-manual .guide-window-heading img {
+  width: 29px;
+  height: 29px;
+}
+
+.user-guide-modal.user-guide-prototype .guide-window-close {
+  inset-block-start: 22px;
+  inset-inline-end: 22px;
+  width: 32px;
+  height: 32px;
+  color: var(--rf-text-secondary);
+  font-size: 17px;
+}
+
+.user-guide-modal.is-manual .guide-window-close {
+  inset-block-start: 17px;
+  inset-inline-end: 19px;
+  width: 31px;
+  height: 31px;
+}
+
+.user-guide-prototype .guide-window button.guide-window-close:not(:disabled):is(:hover, :active) {
+  background-color: var(--rf-guide-hover-bg);
+  color: var(--rf-info-strong);
+}
+
+.is-manual.user-guide-prototype
+  .guide-window
+  button.guide-window-close:not(:disabled):is(:hover, :active) {
+  color: var(--rf-brand);
+}
+
+.user-guide-modal.user-guide-prototype .guide-window-body {
+  min-height: 0;
+  padding: 0;
+  overflow: hidden auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+.user-guide-modal.is-manual .guide-window-body {
+  display: grid;
+  overflow: hidden;
+}
+
+.user-guide-modal.is-manual .user-guide-modal-content {
+  display: grid;
+  min-height: 0;
+}
+
+.user-guide-modal.user-guide-prototype .guide-window-footer {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rf-border);
+}
+
+.guide-footer-actions,
+.roadmap-footer-start,
+.roadmap-footer-end,
+.guide-manual-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guide-footer-actions {
+  justify-content: space-between;
+  padding: 15px 24px;
+}
+
+.roadmap-footer {
+  padding: 16px 27px;
+}
+
+.guide-footer-actions button {
+  height: auto;
+  min-height: 35px;
+  padding-inline: 13px;
+  border-radius: 6px;
+  box-shadow: none;
+  white-space: normal;
+}
+
+.roadmap-footer button {
+  min-height: 38px;
+}
+
+.roadmap-footer .roadmap-next {
+  min-width: 134px;
+  border-color: color-mix(in srgb, var(--rf-border), var(--rf-brand) 12%);
+  background: var(--rf-brand-wash);
+  color: var(--rf-brand);
+  font-weight: 600;
+}
+
+.guide-window
+  .roadmap-footer
+  button:is(.roadmap-later, .roadmap-next):not(:disabled):is(:hover, :active) {
+  border-color: var(--rf-guide-outline-hover);
+  color: var(--rf-info-strong);
+}
+
+.guide-window .roadmap-footer button.roadmap-next:not(:disabled):is(:hover, :active) {
+  background-color: var(--rf-info-bg);
+}
+
+.guide-window .roadmap-footer button.roadmap-footer-link:not(:disabled):is(:hover, :active) {
+  background-color: var(--rf-guide-hover-bg);
+  color: var(--rf-info-strong);
+}
+
+.guide-window .manual-footer button:not(:disabled):is(:hover, :active) {
+  border-color: var(--rf-brand);
+  color: var(--rf-brand);
+}
+
+.guide-window .manual-footer > button:first-child:not(:disabled):is(:hover, :active) {
+  border-color: transparent;
+  background-color: var(--rf-guide-hover-bg);
+}
+
+.guide-window .manual-footer button.guide-manual-primary:not(:disabled):is(:hover, :active) {
+  border-color: var(--rf-guide-primary-hover);
+  background-color: var(--rf-guide-primary-hover);
+  color: var(--rf-on-brand);
+}
+
+.roadmap-footer .roadmap-later,
+.manual-footer > button:first-child {
+  color: var(--rf-brand);
+}
+
+.manual-footer > button:first-child {
+  padding-inline: 3px;
+}
+
+.guide-window-heading-row .guide-manual-search {
+  flex: 0 1 224px;
+  width: 224px;
+  height: 33px;
+  gap: 9px;
+  padding-inline: 11px 8px;
+  border-color: var(--rf-border-strong);
+  font-size: 13px;
+}
+
+.guide-window-heading-row .guide-manual-search:focus-within {
+  border-color: var(--rf-focus-ring);
+}
+
+.guide-window-heading-row .guide-manual-search .guide-manual-search-clear {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 23px;
+  border-radius: 6px;
+  color: var(--rf-text-secondary);
+}
+
+.guide-window-heading-row .guide-manual-search .guide-manual-search-clear:hover {
+  background-color: var(--rf-guide-hover-bg);
+  color: var(--rf-brand);
+}

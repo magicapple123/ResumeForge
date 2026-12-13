@@ -61,7 +61,7 @@ describe("first-visit guide", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "使用指南" }));
     const reopened = await screen.findByRole("dialog");
-    expect(reopened).toHaveTextContent("欢迎使用简历通");
+    expect(reopened).toHaveTextContent("求职路线图");
   });
 });
 

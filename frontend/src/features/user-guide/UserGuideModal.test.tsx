@@ -19,12 +19,16 @@ const roadmapApi = vi.hoisted(() => ({
   listInterviews: vi.fn(),
   listKnowledgePage: vi.fn(),
   listUpcomingReminders: vi.fn(),
+  listFavoriteJobs: vi.fn(),
+  getAnalyticsDashboard: vi.fn(),
 }));
 
 vi.mock("../../api/search", () => ({ getStats: roadmapApi.getStats }));
 vi.mock("../../api/profile", () => ({ getProfile: roadmapApi.getProfile }));
 vi.mock("../../api/interview", () => ({ listInterviews: roadmapApi.listInterviews }));
 vi.mock("../../api/knowledge", () => ({ listKnowledgePage: roadmapApi.listKnowledgePage }));
+vi.mock("../../api/jobs", () => ({ listFavoriteJobs: roadmapApi.listFavoriteJobs }));
+vi.mock("../../api/analytics", () => ({ getAnalyticsDashboard: roadmapApi.getAnalyticsDashboard }));
 vi.mock("../../api/reminders", () => ({
   listUpcomingReminders: roadmapApi.listUpcomingReminders,
 }));
@@ -58,6 +62,8 @@ beforeEach(() => {
     awards: [],
   });
   roadmapApi.listKnowledgePage.mockResolvedValue({ items: [], total: 0 });
+  roadmapApi.listFavoriteJobs.mockResolvedValue({ items: [], total: 0 });
+  roadmapApi.getAnalyticsDashboard.mockResolvedValue({ total_applications: 0, interview_count: 0 });
   roadmapApi.listUpcomingReminders.mockResolvedValue([]);
 });
 
@@ -81,11 +87,14 @@ function renderGuide(
   );
 }
 
-/** 从路线图首屏进入完整步骤视图（默认打开是路线图；首启动是快速开始）。 */
+function enterManual() {
+  fireEvent.click(
+    screen.getByRole("button", { name: t("userGuideFlow.modal.action.viewFullGuide") }),
+  );
+}
+
+/** 首次启动的分步速览独立于九节指南。 */
 function enterStepsView() {
-  const fullGuide = screen.queryByRole("button", { name: /使用指南（9 节）/ });
-  if (fullGuide) fireEvent.click(fullGuide);
-  // 完整指南已经换成九节手册，9 步速览是手册底部的一个入口。
   const quickSteps = screen.queryByRole("button", { name: /分步速览/ });
   if (quickSteps) fireEvent.click(quickSteps);
 }
@@ -105,7 +114,7 @@ describe("UserGuideModal", () => {
     const onClose = vi.fn();
     const onNavigate = vi.fn();
 
-    renderGuide({ onClose, onNavigate });
+    renderGuide({ initialQuickStart: true, onClose, onNavigate });
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     enterStepsView();
@@ -148,7 +157,7 @@ describe("UserGuideModal", () => {
   });
 
   it("explains manual entry, auto collection and the apply board on the job step", () => {
-    renderGuide();
+    renderGuide({ initialQuickStart: true });
 
     goToStep("导入岗位与投递");
 
@@ -164,7 +173,7 @@ describe("UserGuideModal", () => {
   });
 
   it("explains how to track progress after applying", () => {
-    renderGuide();
+    renderGuide({ initialQuickStart: true });
 
     goToStep("跟进求职进度");
 
@@ -178,7 +187,7 @@ describe("UserGuideModal", () => {
   });
 
   it("explains the layout diagnosis and auto-fit on the resume step", () => {
-    renderGuide();
+    renderGuide({ initialQuickStart: true });
 
     goToStep("制作简历");
 
@@ -191,7 +200,7 @@ describe("UserGuideModal", () => {
   });
 
   it("says the assistant can change data but never delete it", () => {
-    renderGuide();
+    renderGuide({ initialQuickStart: true });
 
     goToStep("求职助手");
 
@@ -212,7 +221,7 @@ describe("UserGuideModal", () => {
   it("finishes by pointing at the data backup step", () => {
     const onClose = vi.fn();
     const onNavigate = vi.fn();
-    renderGuide({ onClose, onNavigate });
+    renderGuide({ initialQuickStart: true, onClose, onNavigate });
 
     goToStep(t(GUIDE_STEPS[GUIDE_STEPS.length - 1].titleKey));
 
@@ -284,16 +293,12 @@ describe("快速开始首屏（initialQuickStart）", () => {
     expect(onNavigate).toHaveBeenCalledWith("/profile");
   });
 
-  it("点「使用指南（9 节）」切到章节视图，再进分步速览", () => {
+  it("首次启动也可以进入九节指南", () => {
     renderGuide({ initialQuickStart: true });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: t("userGuideFlow.modal.action.viewFullGuide") }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: /分步速览/ }));
-    expect(screen.getByText("选择预设或自定义模型")).toBeInTheDocument();
-    // 完整视图的底部按钮原样保留。
-    expect(screen.getByRole("button", { name: /下一步/ })).toBeInTheDocument();
+    enterManual();
+    expect(screen.getByRole("heading", { name: "完善个人资料" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /下一节/ })).toBeInTheDocument();
   });
 });
 
@@ -329,26 +334,37 @@ describe("求职路线图（CareerRoadmap）", () => {
     expect(onNavigate).toHaveBeenCalledWith("/favorites?kind=jobs");
   });
 
-  it("每站都能进对应章节的手册，关闭后仍回到原视图", () => {
+  it("路线图各站进入对应章节并恢复原先阶段", () => {
     renderGuide();
-    fireEvent.click(screen.getAllByRole("tab")[5]);
-    fireEvent.click(screen.getByRole("button", { name: "查看本节指南" }));
-    expect(document.body).toHaveTextContent("面试与复盘");
-    fireEvent.click(screen.getByRole("button", { name: "返回路线图" }));
-    // 回来后仍在「分步查看」，且停在同一站。
-    expect(document.querySelectorAll(".roadmap-stop")).toHaveLength(7);
-    expect(screen.getAllByRole("tab")[5]).toHaveAttribute("aria-selected", "true");
+    [
+      "完善资料",
+      "找岗位",
+      "制作简历",
+      "投递与网申",
+      "进度与邮件",
+      "面试与复盘",
+      "面试与复盘",
+    ].forEach((label, index) => {
+      fireEvent.click(screen.getAllByRole("tab")[index]);
+      enterManual();
+      const directory = screen.getByRole("navigation");
+      expect(directory.querySelector('[aria-current="step"]')).toHaveTextContent(label);
+      fireEvent.click(screen.getByRole("button", { name: "返回路线图" }));
+      expect(screen.getAllByRole("tab")[index]).toHaveAttribute("aria-selected", "true");
+    });
   });
 
-  it("从选中阶段进入指南后返回时恢复原阶段", () => {
+  it("从全部入口进入指南时打开首节，并且可以返回全部入口", () => {
     renderGuide();
-    const interviewStage = screen.getAllByRole("tab")[5];
-    fireEvent.click(interviewStage);
-    fireEvent.click(screen.getByRole("button", { name: "查看本节指南" }));
+    fireEvent.click(screen.getByRole("button", { name: "全部入口" }));
+    enterManual();
 
-    expect(document.body).toHaveTextContent("面试与复盘");
+    expect(screen.getByRole("heading", { name: "完善个人资料" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "返回路线图" }));
-    expect(screen.getAllByRole("tab")[5]).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "全部入口" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("使用方向键在路线图阶段间移动", () => {
@@ -422,17 +438,15 @@ describe("求职路线图（CareerRoadmap）", () => {
     expect(onNavigate).toHaveBeenCalledWith("/resumes?resume_id=9&workbench=1");
   });
 
-  it("从路线图的投递入口直达对应的求职进度记录", async () => {
+  it("从路线图的待投记录直达投递队列", async () => {
     const onNavigate = vi.fn();
     renderGuide({ onNavigate });
 
     fireEvent.click(screen.getByRole("tab", { name: /投递/ }));
-    await waitFor(() => expect(document.body).toHaveTextContent("产品经理"));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("userGuideFlow.roadmap.record4.action") }),
-    );
+    await screen.findByRole("heading", { name: "1 个岗位待投递" });
+    fireEvent.click(screen.getByRole("button", { name: t("userGuideFlow.roadmap.start4.action") }));
 
-    expect(onNavigate).toHaveBeenCalledWith("/tracker?track=3");
+    expect(onNavigate).toHaveBeenCalledWith("/apply?tab=queue");
   });
 
   it("已填写个人资料但尚无岗位或简历时显示继续入口", async () => {

@@ -40,7 +40,7 @@ import ResumeFilterBar from "./resumes/ResumeFilterBar";
 import { useResumesPageView } from "./resumes/useResumesPageView";
 
 /** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
-export const DEEP_LINK_PARAMS: readonly string[] = ["resume_id", "workbench"];
+export const DEEP_LINK_PARAMS: readonly string[] = ["resume_id", "workbench", "create"];
 
 export default function ResumesPage() {
   useLocale();
@@ -104,6 +104,7 @@ export default function ResumesPage() {
   const [autoWorkbench, setAutoWorkbench] = useState(() => searchParams.get("workbench") === "1");
   const resumeIdParam = searchParams.get("resume_id");
   const workbenchParam = searchParams.get("workbench");
+  const createParam = searchParams.get("create");
   // The route may change while this page stays mounted, such as opening a resume from the guide.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -112,6 +113,18 @@ export default function ResumesPage() {
     setPreviewId(validId);
     setAutoWorkbench(validId !== null && workbenchParam === "1");
   }, [resumeIdParam, workbenchParam]);
+  useEffect(() => {
+    if (createParam !== "1") return;
+    setManualOpen(true);
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("create");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [createParam, setSearchParams]);
   /* eslint-enable react-hooks/set-state-in-effect */
   const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
     () => new Set(),

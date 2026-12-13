@@ -376,33 +376,36 @@ export function useResumesPageView(): ResumesPageView {
     setPage((current) => (current > maxPage ? maxPage : current));
   }, [loading, grouped, maxPage]);
 
-  // 筛选 / 分页写回 URL（replace 语义）。effect 只依赖这些状态，不依赖 searchParams，
-  // 因此写回不会触发循环重渲染；job_id 参数通过 functional 更新原样保留。
+  // Skip redundant URL replacements so the current page cannot race a guide navigation.
   useEffect(() => {
-    setSearchParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        const values: [string, string][] = [
-          ["keyword", keyword],
-          ["has_job", hasJobFilter === undefined ? "" : hasJobFilter ? "1" : "0"],
-          // 公司（001）：`company_empty` 与 `company` 互斥——写了哨兵就不写公司名，
-          // 清空时两个都是空串（下面统一 delete），URL 里不会留下半个筛选条件。
-          ["company", companyEmpty ? "" : (company ?? "")],
-          ["company_empty", companyEmpty ? "1" : ""],
-          ["page", page > 1 ? String(page) : ""],
-          ["page_size", pageSize !== DEFAULT_PAGE_SIZE ? String(pageSize) : ""],
-          // 默认排序不写回 URL：干净的链接比"默认值也显式写出来"更好读。
-          ["sort", sortState.explicit ? toResumeSort(sortState) : ""],
-        ];
-        for (const [key, value] of values) {
-          if (value) next.set(key, value);
-          else next.delete(key);
-        }
-        return next;
-      },
-      { replace: true },
-    );
-  }, [keyword, hasJobFilter, company, companyEmpty, page, pageSize, sortState, setSearchParams]);
+    const next = new URLSearchParams(searchParams);
+    const values: [string, string][] = [
+      ["keyword", keyword],
+      ["has_job", hasJobFilter === undefined ? "" : hasJobFilter ? "1" : "0"],
+      ["company", companyEmpty ? "" : (company ?? "")],
+      ["company_empty", companyEmpty ? "1" : ""],
+      ["page", page > 1 ? String(page) : ""],
+      ["page_size", pageSize !== DEFAULT_PAGE_SIZE ? String(pageSize) : ""],
+      ["sort", sortState.explicit ? toResumeSort(sortState) : ""],
+    ];
+    for (const [key, value] of values) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [
+    keyword,
+    hasJobFilter,
+    company,
+    companyEmpty,
+    page,
+    pageSize,
+    sortState,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const sortChanged = folded
     ? !isDefaultGroupSort(groupSortState)

@@ -108,6 +108,13 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
     note: "Open the resume workbench for the resume_id record.",
   },
   {
+    route: "/resumes",
+    param: "create",
+    kind: "open-view",
+    source: "pages/ResumesPage.tsx",
+    note: "Open the new resume form.",
+  },
+  {
     route: "/claims",
     param: "claim_id",
     kind: "open-entity",
@@ -168,6 +175,13 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
     kind: "open-view",
     source: "features/tracker/useTrackerDeepLink.ts",
     note: "Open the all-reminders panel on entry; strip the flag when the panel closes.",
+  },
+  {
+    route: "/tracker",
+    param: "create_reminder",
+    kind: "open-view",
+    source: "features/tracker/useTrackerDeepLink.ts",
+    note: "Open the new reminder form.",
   },
 
   // ── 设置 /settings ─────────────────────────────────────────────────────
@@ -360,6 +374,13 @@ export const DEEP_LINK_REGISTRY: readonly DeepLinkSpec[] = [
     kind: "open-entity",
     source: "pages/KnowledgePage.tsx",
     note: "Open this knowledge entry's detail view.",
+  },
+  {
+    route: "/knowledge",
+    param: "create",
+    kind: "open-view",
+    source: "pages/KnowledgePage.tsx",
+    note: "Open the new knowledge entry form.",
   },
 
   // ── 网申填表 /webform ──────────────────────────────────────────────────
