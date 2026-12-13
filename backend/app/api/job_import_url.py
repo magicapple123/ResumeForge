@@ -115,10 +115,10 @@ def _error_response(exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=status, content=content)
 
 
-@router.post("/preview")
+@router.post("/preview", response_model=None)
 async def preview_from_url_route(
     payload: FromUrlPreviewRequest, db: Session = Depends(get_db)
-) -> dict[str, Any]:
+) -> dict[str, Any] | JSONResponse:
     """抓取一页并返回预览行：可编辑、可取消勾选，不落库。
 
     三段式：抓取（网络 + 同域限速，worker，完成即归还请求连接）→ 抽取（可能调模型，
@@ -151,10 +151,10 @@ async def preview_from_url_route(
         return _error_response(exc)
 
 
-@router.post("/details")
+@router.post("/details", response_model=None)
 async def fetch_details_route(
     payload: FromUrlDetailsRequest, db: Session = Depends(get_db)
-) -> dict[str, Any]:
+) -> dict[str, Any] | JSONResponse:
     """逐条补详情：单条失败标 fetch_failed；已完成的行原样返回（不整体回滚）。"""
     try:
         plan = await run_sync(
@@ -181,10 +181,10 @@ def commit_from_url_route(
     return commit_rows(db, payload.rows, fill_empty_only=payload.fill_empty_only)
 
 
-@router.post("/visual")
+@router.post("/visual", response_model=None)
 async def visual_from_url_route(
     payload: FromUrlVisualRequest, db: Session = Depends(get_db)
-) -> dict[str, Any]:
+) -> dict[str, Any] | JSONResponse:
     """视觉重抓：打开链接 → 截岗位内容区域 → 复用既有识图链路 → 返回一行可审阅的草稿。
 
     三段式的切法与 ``/preview`` 完全一致，只是把"抓 HTML"换成"截 PNG"：

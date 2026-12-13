@@ -139,7 +139,8 @@ def handle_mail_ai_draft(ctx: Any) -> None:
     from ..schemas.mail_ai import MailAiDraftIn
 
     try:
-        request = MailAiDraftIn.model_validate(handler_payload_field(ctx.payload, None) or {})
+        raw_payload = ctx.payload if isinstance(ctx.payload, dict) else None
+        request = MailAiDraftIn.model_validate(raw_payload or {})
     except ValidationError as exc:
         raise AiTaskHandlerError("邮件草稿参数无效") from exc
 

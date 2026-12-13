@@ -359,14 +359,15 @@ def test_mail_ai_draft_handler_degrades_without_context(client, db_session):
     task_id = _create_task(
         client,
         AI_TASK_KIND_MAIL_AI_DRAFT,
-        {"mode": "compose", "to": [], "subject": "", "body_text": ""},
+        {"mode": "compose", "to": [], "subject": "面试跟进", "body_text": ""},
         "邮件写信",
     )
     done = _wait(client, task_id, "succeeded")
     ref = done["result_ref"]
     assert ref is not None
     assert "degraded" in ref
-    assert ref["subject"] == "" and ref["body_text"] == ""
+    # handler 必须把整份 payload 交给 MailAiDraftIn；忽略 payload 时 subject 会退回空串。
+    assert ref["subject"] == "面试跟进"
 
 
 # ===== 注册表：本轮新 kind 都必须有人认领 =====

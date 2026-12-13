@@ -161,7 +161,10 @@ class JobFetcher:
 
         if chosen == "deepseek":
             # 显式选择：只走官方网页抓取，不偷偷换成本地两档（用户要的是"换一条网络"）。
-            return self._fetch_deepseek(validated, required=True)
+            page = self._fetch_deepseek(validated, required=True)
+            if page is None:  # required=True 时各失败分支都已抛错，这里只为收窄类型。
+                raise WebFetchError("这个链接抓不到内容")
+            return page
 
         page, reasons = self._fetch_local(validated, chosen)
         if chosen in {"http", "browser"}:

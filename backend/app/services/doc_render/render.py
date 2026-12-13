@@ -13,6 +13,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from fpdf import FPDF
 
 from ..pdf_exporter.fonts import FONT_FAMILY, resolve_font_paths
@@ -47,7 +49,7 @@ _MUTED_COLOR = (107, 114, 128)
 _HEADING_COLOR = (17, 24, 39)
 
 
-def _width_of(pdf: FPDF) -> object:
+def _width_of(pdf: FPDF) -> Callable[[str], float]:
     def measure(char: str) -> float:
         return pdf.get_string_width(char)
 
@@ -151,7 +153,7 @@ def _draw_table(pdf: FPDF, block: DocTable, usable_width: float) -> None:
     def cell_lines(text: str, width: float) -> list[str]:
         return break_lines(text, width - _PAD_MM, _width_of(pdf))
 
-    rows: list[tuple[str, ...]] = (headers, *block.rows)
+    rows: tuple[tuple[str, ...], ...] = (headers, *block.rows)
     for row_index, row in enumerate(rows):
         if len(row) < col_count:
             row = (*row, *("",) * (col_count - len(row)))

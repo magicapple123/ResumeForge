@@ -34,7 +34,7 @@ from ..attachments import (
     normalize_extraction_images,
     total_attachment_bytes,
 )
-from ..document_text import extract_documents_text
+from ..document_text import ExtractedDocuments, extract_documents_text
 from ..job_text_parser import parse_job_text
 from ..llm import create_provider
 from ..llm.base import LLMError
@@ -110,7 +110,7 @@ def _image_content_contributed(result, *, images_sent: bool, ocr_text: str) -> b
 
 async def _material(
     payload: JobTextParseRequest,
-) -> tuple[list[str], bool, bool, str, object]:
+) -> tuple[list[str], bool, bool, str, ExtractedDocuments]:
     """把输入材料统一成（图片 URL, 有图, 有文档, 合并后的原文, 文档解析结果）。"""
     try:
         images = normalize_extraction_images(payload.images)
