@@ -253,3 +253,32 @@
 [data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
   background: #4a5666;
 }
+
+/* ===== 助手文件卡的格式色（第 6 项）：深色下同色相提亮，别用亮色主题那套深色 ===== */
+[data-theme="dark"] .assistant-file-card-icon.is-pdf {
+  color: #ff7875;
+}
+
+[data-theme="dark"] .assistant-file-card-icon.is-docx {
+  color: #85a5ff;
+}
+
+[data-theme="dark"] .assistant-file-card-icon.is-csv {
+  color: #95de64;
+}
+
+[data-theme="dark"] .assistant-file-card-icon.is-md {
+  color: #69b1ff;
+}
+
+[data-theme="dark"] .assistant-file-card-icon.is-txt {
+  color: #bfbfbf;
+}
+
+[data-theme="dark"] .assistant-file-card-icon.is-json {
+  color: #b37feb;
+}
+
+[data-theme="dark"] .assistant-file-card-icon.is-html {
+  color: #ff9c6e;
+}

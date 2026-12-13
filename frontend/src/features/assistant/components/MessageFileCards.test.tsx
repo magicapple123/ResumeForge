@@ -69,6 +69,34 @@ describe("MessageFileCards（第 6 项）", () => {
     expect(screen.queryByRole("button", { name: t("assistantUi.files.download") })).toBeNull();
   });
 
+  it("七种支持的格式都显示对应类型的图标和名称", async () => {
+    const formats = [
+      ["pdf", "PDF", "pdf"],
+      ["docx", "Word", "docx"],
+      ["html", "HTML", "html"],
+      ["csv", "CSV", "csv"],
+      ["md", "Markdown", "md"],
+      ["txt", "TXT", "txt"],
+      ["json", "JSON", "json"],
+    ] as const;
+    renderCards(
+      formats.map(([format], index) =>
+        call({ id: index + 1, filename: `sample.${format}`, format }),
+      ),
+    );
+
+    const iconNames: string[] = [];
+    for (const [format, label] of formats) {
+      const card = document.querySelector(`.assistant-file-card-icon.is-${format}`);
+      expect(card).not.toBeNull();
+      expect(card?.closest(".assistant-file-card")?.textContent).toContain(label);
+      const iconName = card?.querySelector("svg")?.getAttribute("data-icon");
+      expect(iconName).toBeTruthy();
+      iconNames.push(iconName ?? "");
+    }
+    expect(new Set(iconNames).size).toBe(formats.length);
+  });
+
   it("点文件信息进详情，下载只在详情里", async () => {
     renderCards([call({ id: 9, filename: FILE_NAME, format: "md", size: 2048 })]);
     fireEvent.click(
@@ -77,7 +105,10 @@ describe("MessageFileCards（第 6 项）", () => {
       }),
     );
 
-    expect(await screen.findByText(NOTE_TEXT)).toBeInTheDocument();
+    // Markdown 详情走排版容器（MarkdownBlock），而不是原样 <pre>。
+    await waitFor(() =>
+      expect(document.querySelector(".assistant-file-detail-markdown")).not.toBeNull(),
+    );
     expect(
       await screen.findByRole("button", {
         name: new RegExp(t("assistantUi.files.download")),
@@ -110,5 +141,19 @@ describe("MessageFileCards（第 6 项）", () => {
     ]);
     expect(await screen.findAllByText(FILE_NAME)).toHaveLength(1);
     expect(screen.queryByText(FAILED_FILE)).toBeNull();
+  });
+
+  it("CSV 详情按表格展示表头与数据（第 6 项）", async () => {
+    apiMocks.userFileTextPreview.mockResolvedValue({
+      text: "岗位,公司\n后端开发,字节跳动",
+    });
+    renderCards([call({ id: 9, filename: "岗位对比.csv", format: "csv" })]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: new RegExp(t("assistantUi.files.preview")) }),
+    );
+    const table = await screen.findByRole("table");
+    expect(table.querySelectorAll("th")).toHaveLength(2);
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(table.querySelectorAll("tbody td")).toHaveLength(2);
   });
 });

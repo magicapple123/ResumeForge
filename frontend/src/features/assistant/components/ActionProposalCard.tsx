@@ -156,15 +156,18 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
         <Tag color={meta.color} style={{ marginLeft: 8 }}>
           {t(meta.labelKey)}
         </Tag>
-        <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
-          {proposal.tool_name}
-        </Typography.Text>
       </div>
       <div>
         <Typography.Text strong>{preview.target}</Typography.Text>
-        <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
-          {preview.scope}
-        </Typography.Text>
+        {/* scope 正常是「校招版简历 · 项目经历」这类人话；老数据/未知工具里可能是
+            `update_resume_block` 这种内部标识——那种不给人看。 */}
+        {preview.scope &&
+        !/^[a-z][a-z0-9_]*$/.test(preview.scope) &&
+        !preview.target.includes(preview.scope) ? (
+          <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
+            {preview.scope}
+          </Typography.Text>
+        ) : null}
       </div>
       {preview.changes.length > 0 && (
         <Typography.Text strong className="assistant-write-proposal-diff-title">
@@ -179,7 +182,7 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
                 {t("assistantUi.actionProposal.changeField", { field: change.field })}
               </span>
               {/* 第 13 项：原文 / 改为上下对齐，浅色底；不再挤成一行 old → new。 */}
-              <div className="assistant-proposal-change-row">
+              <div className="assistant-proposal-change-row is-before">
                 <span className="assistant-proposal-change-label">
                   {t("assistantUi.actionProposal.originalLabel")}
                 </span>
@@ -193,7 +196,7 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
                   )}
                 </span>
               </div>
-              <div className="assistant-proposal-change-row">
+              <div className="assistant-proposal-change-row is-after">
                 <span className="assistant-proposal-change-label">
                   {t("assistantUi.actionProposal.afterLabel")}
                 </span>

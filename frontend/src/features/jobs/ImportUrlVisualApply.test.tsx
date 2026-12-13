@@ -14,6 +14,7 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { FromUrlPreview, FromUrlRow, VisualResult } from "./importFromUrlApi";
@@ -161,9 +162,11 @@ function preview(): FromUrlPreview {
 
 function renderModal() {
   return render(
-    <AntdApp>
-      <ImportFromUrlModal open onClose={vi.fn()} onImported={vi.fn()} />
-    </AntdApp>,
+    <MemoryRouter>
+      <AntdApp>
+        <ImportFromUrlModal open onClose={vi.fn()} onImported={vi.fn()} />
+      </AntdApp>
+    </MemoryRouter>,
   );
 }
 

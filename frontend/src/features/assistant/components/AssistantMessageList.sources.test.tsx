@@ -23,7 +23,7 @@ import AssistantMessageList from "./AssistantMessageList";
 const USER_TEXT = "找几个岗位";
 const ANSWER_ONE = "第一轮回答";
 const ANSWER_TWO = "第二轮回答";
-const ERROR_TEXT = "搜索服务超时";
+const ERROR_TEXT = "搜索服务不可用";
 
 const SOURCE_A: AssistantSource = { title: "示例 A", url: "https://example.com/a", snippet: "" };
 const SOURCE_B: AssistantSource = { title: "示例 B", url: "https://example.com/b", snippet: "" };
@@ -160,7 +160,7 @@ describe("参考来源归属（#7）", () => {
     );
 
     const article = screen.getByText(ERROR_TEXT).closest("article") as HTMLElement;
-    const alert = article.querySelector(".ant-alert");
+    const alert = article.querySelector(".assistant-run-notice");
     const sources = article.querySelector(".assistant-sources-block");
     expect(alert).not.toBeNull();
     expect(sources).not.toBeNull();

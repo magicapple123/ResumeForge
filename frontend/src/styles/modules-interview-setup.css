@@ -3,7 +3,7 @@
    单独成片的原因同材料行：modules-interview.css 已贴到 500 行预算。
 
    面试官设定 / 个性化题库 / 面试复盘三页共用同一条骨架：左边放"要处理什么"
-   （岗位、简历、问题、补充说明），右边放"按什么参数跑"（类型、难度、轮数、风格、主操作）。
+   （岗位、简历、考察重点、风格），右边放"面试参数"（类型、难度、轮数和主操作）。
    右栏固定窄档并贴一条发丝线；窄屏（≤1092）整块收成一列，右栏改上边框。 */
 
 /* 设定卡正文内边距（#21 紧凑档）：共享 settings-card 不动，只收本卡的 body 内边距。 */
@@ -186,20 +186,33 @@
   width: 100%;
 }
 
-/* 风格块：预设 + 自定义；自定义展开的人设框贴在同一块淡底里，和上方的"选哪档"连成一体。 */
+/* 风格选项和自定义人设留在左栏，五种选择横向排列。 */
 .interview-setup-style {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--rf-border-subtle);
-  border-radius: var(--rf-radius-control);
-  background: var(--rf-surface-alt);
 }
 
 .interview-setup-style-title {
   font-size: 13px;
   font-weight: 600;
+}
+
+/* antd-override: 私有形态——五个短风格选项各占等宽一格，保持单行可读。 */
+.interview-setup-style .ant-segmented-group {
+  display: flex;
+  width: 100%;
+}
+
+.interview-setup-style .ant-segmented-item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.interview-setup-style .ant-segmented-item-label {
+  padding-inline: 4px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .interview-setup-persona-field {
@@ -271,14 +284,18 @@
   min-height: 132px;
 }
 
-/* 问题框底部：左侧「填入示例」，右侧字数；一条虚线把两者与正文分开。 */
-.interview-review-question-foot {
+/* 问题标题与示例操作在同一行；字数单独贴在输入框右下方。 */
+.interview-review-question-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--rf-border-subtle);
+}
+
+.interview-review-question-counter-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
 }
 
 .interview-review-counter {
@@ -393,4 +410,9 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
+}
+
+/* 右栏的面试类型下拉：撑满所在列，和下面的难度 / 轮数对齐（第 3 项）。 */
+.interview-setup-type-select {
+  width: 100%;
 }

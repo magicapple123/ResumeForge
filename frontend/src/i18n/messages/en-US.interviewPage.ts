@@ -75,7 +75,7 @@ const interviewPage = {
   // ===== Interviewer setup card =====
   "interviewPage.setup.title": "Interviewer setup",
   "interviewPage.setup.greeting": "Hi, I'm Jane and I'll be interviewing you today.",
-  "interviewPage.setup.jobLabel": "Job material",
+  "interviewPage.setup.jobLabel": "Target job",
   "interviewPage.setup.jobPlaceholder": "Questions follow this job's JD (type keywords to search)",
   "interviewPage.setup.jobRequired": "Select the related job",
   "interviewPage.setup.resumeLabel": "Interview resume",
@@ -85,7 +85,7 @@ const interviewPage = {
   "interviewPage.setup.resumeRequired": "Select the related resume",
   "interviewPage.setup.scopeHint":
     "The interviewer only sees the two materials you picked; nothing else enters the interview.",
-  "interviewPage.setup.scopeHintAria": "Job material details",
+  "interviewPage.setup.scopeHintAria": "Target job details",
   "interviewPage.setup.typeLabel": "Interview type",
   "interviewPage.setup.difficultyLabel": "Difficulty",
   "interviewPage.setup.styleLabel": "Interviewer style",

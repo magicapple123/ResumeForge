@@ -56,15 +56,23 @@ const SUBTITLE_KEYS: Record<string, MessageKey> = {
 };
 
 /** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
-export const DEEP_LINK_PARAMS: readonly string[] = ["job_id"];
+export const DEEP_LINK_PARAMS: readonly string[] = ["job_id", "session_id"];
+
+function parseInterviewId(raw: string | null): number | null {
+  if (!raw) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
 
 export default function InterviewPage() {
   useLocale();
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   // 岗位详情「模拟面试」深链带来的预填（RF-11）：进页面就把关联岗位选好。
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const linkedJobId = parseLinkedJobId(searchParams.get("job_id"));
+  const linkedSessionId = parseInterviewId(searchParams.get("session_id"));
+  const requestedSessionDeepLink = useRef<number | null>(null);
   const [sessions, setSessions] = useState<InterviewBrief[]>([]);
   const batch = useBatchSelection<number>();
   const [loadingList, setLoadingList] = useState(true);
@@ -263,6 +271,35 @@ export default function InterviewPage() {
       message.error(error instanceof Error ? error.message : t("interview.toast.openFailed"));
     }
   };
+
+  // 路线图记录卡可直接恢复最近一次面试，结束的面试会显示其评分报告。
+  useEffect(() => {
+    if (linkedSessionId === null) {
+      requestedSessionDeepLink.current = null;
+      return;
+    }
+    if (requestedSessionDeepLink.current === linkedSessionId) return;
+    requestedSessionDeepLink.current = linkedSessionId;
+    void getInterview(linkedSessionId)
+      .then((session) => {
+        setSearchParams(
+          (previous) => {
+            if (previous.get("session_id") !== String(linkedSessionId)) return previous;
+            const next = new URLSearchParams(previous);
+            next.delete("session_id");
+            return next;
+          },
+          { replace: true },
+        );
+        setActive(session);
+        turn.reset();
+        setReady(false);
+        setPaused(false);
+      })
+      .catch((error: unknown) => {
+        message.error(error instanceof Error ? error.message : t("interview.toast.openFailed"));
+      });
+  }, [linkedSessionId, message, setSearchParams, turn]);
 
   /** 决策卡的「继续追问」：把视线与焦点送到下方的追问输入区（此时追问已可用，不发请求）。 */
   const goToFollowUp = () => {

@@ -16,6 +16,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { INTERVIEW_TYPES } from "../../types";
 import { SetupTab, type SetupForm } from "./SetupTab";
 
 // 关联岗位 / 关联简历下拉都是组件内部远程搜索（P0-1）：取数与按 id 回查走这两个 API。
@@ -431,14 +432,12 @@ describe("SetupTab 面试官风格与自定义人设（问题 06）", () => {
  * 由 styles/modules-interview-setup.test.ts 读 CSS 原文守。
  */
 describe("SetupTab 双栏布局", () => {
-  it("左栏：两个材料字段 + 考察重点；右栏：类型/难度/轮数 + 风格 + 主操作", () => {
+  it("左栏含材料、考察重点和风格；右栏含类型、难度、轮数与主操作", () => {
     renderSetup();
 
     const body = document.querySelector(".interview-setup-body");
     expect(body).not.toBeNull();
-    // 旧主栅格已移除：它被整行元素逼出多余轨道，右侧空白就是从那儿来的。
-    expect(document.querySelector(".interview-setup-grid")).toBeNull();
-    expect(document.querySelector(".interview-setup-stack")).toBeNull();
+    expect(document.querySelector(".interview-setup-grid, .interview-setup-stack")).toBeNull();
 
     const main = body?.querySelector(".interview-setup-main");
     const side = body?.querySelector(".interview-setup-side");
@@ -450,8 +449,21 @@ describe("SetupTab 双栏布局", () => {
     expect(main?.contains(screen.getByText(t("interviewPage.setup.focusLabel")))).toBe(true);
     expect(side?.contains(screen.getByText(t("interviewPage.setup.typeLabel")))).toBe(true);
     expect(side?.contains(screen.getByText(t("interviewPage.setup.difficultyLabel")))).toBe(true);
-    expect(side?.contains(screen.getByText(t("interviewPage.setup.styleLabel")))).toBe(true);
+    expect(main?.contains(screen.getByText(t("interviewPage.setup.styleLabel")))).toBe(true);
+    expect(side?.contains(screen.getByText(t("interviewPage.setup.styleLabel")))).toBe(false);
     expect(side?.querySelector(".interview-setup-actions")).not.toBeNull();
+  });
+
+  it("面试类型选择器保留八种完整选项名称", () => {
+    renderSetup();
+
+    const typeSelector = document.querySelector(".interview-setup-type-select");
+    expect(typeSelector).not.toBeNull();
+    fireEvent.mouseDown(typeSelector as HTMLElement);
+    const options = Array.from(document.querySelectorAll<HTMLElement>(".ant-select-item-option"));
+    for (const interviewType of INTERVIEW_TYPES) {
+      expect(options.some((option) => option.textContent?.includes(interviewType))).toBe(true);
+    }
   });
 
   it("轮数说明收进标签旁的 ⓘ，不再独占一行 extra", () => {

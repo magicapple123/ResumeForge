@@ -63,9 +63,15 @@ function hasToolStepDetail(call: AssistantToolCall): boolean {
   );
 }
 
-/** 过程入口的标题：进行中 / 中性「处理过程」 / 已完成（#03 同一条状态只出现一次）。 */
-function processTitle(running: boolean, neutral: boolean): string {
+/** 过程入口的标题：进行中 / 中性「处理过程」 / 已完成（#03 同一条状态只出现一次）。
+ *
+ * 第 12 项：有失败步骤时不能写「已完成」——全失败说「执行失败」，部分失败说「部分完成」。
+ */
+function processTitle(running: boolean, neutral: boolean, failed: number, total: number): string {
   if (running) return t("assistantUi.process.running");
+  if (failed > 0) {
+    return failed === total ? t("assistantUi.process.failed") : t("assistantUi.process.partial");
+  }
   if (neutral) return t("assistantUi.process.neutral");
   return t("assistantUi.process.done");
 }
@@ -188,7 +194,9 @@ export default function MessageProcess({
           ) : (
             <CheckCircleOutlined className="assistant-process-icon is-done" />
           )}
-          <span className="assistant-process-title">{processTitle(running, quiet)}</span>
+          <span className="assistant-process-title">
+            {processTitle(running, quiet, failedCount, calls.length)}
+          </span>
           <span className="assistant-process-count">
             {t("assistantUi.process.steps", { count: calls.length })}
           </span>

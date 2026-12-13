@@ -149,7 +149,7 @@ describe("AssistantMessageBubble & List interrupted state (#10)", () => {
     created_at: "2026-12-02T10:00:00Z",
   };
 
-  it("renders interrupted warning alert with localized copy and retry button", () => {
+  it("renders interrupted notice with localized copy and retry button", () => {
     const onRegenerate = vi.fn();
     render(
       <AntdApp>
@@ -168,7 +168,7 @@ describe("AssistantMessageBubble & List interrupted state (#10)", () => {
       </AntdApp>,
     );
 
-    expect(screen.getByText(t("assistantUi.messageList.interrupted"))).toBeInTheDocument();
+    expect(screen.getByText(t("assistantUi.runNotice.interrupted"))).toBeInTheDocument();
     const retryPattern = new RegExp(
       `^${t("assistantUi.messageList.retry").split("").join("\\s*")}$`,
     );

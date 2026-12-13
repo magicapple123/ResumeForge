@@ -87,6 +87,22 @@ describe("面试录入区双栏骨架（设定 / 复盘共用）", () => {
     expect(setupCss.slice(at)).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)/);
   });
 
+  it("五种面试官风格横向等宽排列，名称不换行", () => {
+    const group = ruleBody(setupCss, ".interview-setup-style .ant-segmented-group");
+    const label = ruleBody(setupCss, ".interview-setup-style .ant-segmented-item-label");
+
+    expect(group).toMatch(/display:\s*flex/);
+    expect(group).toMatch(/width:\s*100%/);
+    expect(ruleBody(setupCss, ".interview-setup-style .ant-segmented-item")).toMatch(
+      /flex:\s*1 1 0/,
+    );
+    expect(ruleBody(setupCss, ".interview-setup-style .ant-segmented-item")).toMatch(
+      /min-width:\s*0/,
+    );
+    expect(label).toMatch(/white-space:\s*nowrap/);
+    expect(label).toMatch(/font-size:\s*12px/);
+  });
+
   it("旧结构规则已全部删除（纵向 stack / 4 列字段 / 人设两列 / 浮层开关）", () => {
     for (const selector of [
       ".interview-setup-stack",
@@ -110,17 +126,18 @@ describe("面试录入区双栏骨架（设定 / 复盘共用）", () => {
  * 面试复盘录入区：左边大问题框（含示例与字数），右边岗位/简历/分析。
  */
 describe("面试复盘录入区（2026-12）", () => {
-  it("问题框是竖排大字块，底部一条虚线分开「填入示例」与字数", () => {
+  it("问题标题旁放示例操作，字数在输入框右下方", () => {
     expect(ruleBody(setupCss, ".interview-review-question") ?? "").toMatch(
       /flex-direction:\s*column/,
     );
     expect(ruleBody(setupCss, ".interview-review-question textarea") ?? "").toMatch(
       /min-height:\s*132px/,
     );
-    const foot = ruleBody(setupCss, ".interview-review-question-foot") ?? "";
-    expect(foot).toMatch(/display:\s*flex/);
-    expect(foot).toMatch(/justify-content:\s*space-between/);
-    expect(foot).toMatch(/border-top:\s*1px dashed/);
+    const head = ruleBody(setupCss, ".interview-review-question-head") ?? "";
+    const counter = ruleBody(setupCss, ".interview-review-question-counter-row") ?? "";
+    expect(head).toMatch(/display:\s*flex/);
+    expect(head).toMatch(/justify-content:\s*space-between/);
+    expect(counter).toMatch(/justify-content:\s*flex-end/);
   });
 
   it("右栏主操作竖排占满一列（窄栏里横排会把按钮压成半截）", () => {

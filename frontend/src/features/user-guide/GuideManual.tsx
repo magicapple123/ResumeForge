@@ -4,14 +4,48 @@
  *
  * 左栏是九个章节，右栏一次只显示一节；顶部搜索跨全部 179 条说明，命中的句子
  * 用 <mark> 标出。章节打开时滚到顶部；从路线图某站进入时直接落到对应章节。
+ *
+ * 版式按定稿原型：编号圆点 + 竖线的左轨；正文第一步是「标题 + 打开动作」，
+ * 三个要点是图标 + 加粗动词 + 说明的一行式；问答区标题右边给「全部说明（N）」
+ * 一键展开。有两部分的章节（进度与邮件、助手与 AI 配置）用页签切换。
  */
-import { RightOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Collapse, Empty, Input, Select, Typography } from "antd";
+import {
+  AppstoreOutlined,
+  AudioOutlined,
+  BellOutlined,
+  BookOutlined,
+  CheckCircleOutlined,
+  DatabaseOutlined,
+  EditOutlined,
+  FileAddOutlined,
+  FileDoneOutlined,
+  FileSearchOutlined,
+  FolderOpenOutlined,
+  FormOutlined,
+  InboxOutlined,
+  KeyOutlined,
+  LinkOutlined,
+  MailOutlined,
+  MessageOutlined,
+  ProfileOutlined,
+  ReloadOutlined,
+  RightOutlined,
+  SafetyCertificateOutlined,
+  ScheduleOutlined,
+  SearchOutlined,
+  SendOutlined,
+  SettingOutlined,
+  StarOutlined,
+} from "@ant-design/icons";
+import { Button, Collapse, Input, Select, Tabs, Typography } from "antd";
+import type { ComponentType } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import EmptyState from "../../components/common/EmptyState";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import { GUIDE_MANUAL_SECTIONS } from "./guideManualContent";
+import { getGuideManualSections } from "./guideManualContent";
+import { BREAKPOINTS } from "../../theme/breakpoints";
 
 interface Props {
   activeSectionId?: string;
@@ -28,8 +62,37 @@ const SECTION_ACTION_PATHS: Record<string, string[]> = {
   "progress-mail": ["/tracker", "/mail"],
   interview: ["/interview"],
   materials: ["/materials"],
-  "assistant-ai": ["/assistant", "/settings?tab=connections"],
-  backup: ["/settings?tab=storage"],
+  "assistant-ai": ["/assistant", "/settings?tab=model"],
+  backup: ["/settings?tab=backup"],
+};
+
+/** 手册行左侧的图形：文案里的图标名 → antd 图标。缺名字时不留空洞，退回圆点。 */
+const ROW_ICONS: Record<string, ComponentType> = {
+  Appstore: AppstoreOutlined,
+  Audio: AudioOutlined,
+  Bell: BellOutlined,
+  Book: BookOutlined,
+  CheckCircle: CheckCircleOutlined,
+  Database: DatabaseOutlined,
+  Edit: EditOutlined,
+  FileAdd: FileAddOutlined,
+  FileDone: FileDoneOutlined,
+  FileSearch: FileSearchOutlined,
+  FolderOpen: FolderOpenOutlined,
+  Form: FormOutlined,
+  Inbox: InboxOutlined,
+  Key: KeyOutlined,
+  Link: LinkOutlined,
+  Mail: MailOutlined,
+  Message: MessageOutlined,
+  Profile: ProfileOutlined,
+  Reload: ReloadOutlined,
+  SafetyCertificate: SafetyCertificateOutlined,
+  Schedule: ScheduleOutlined,
+  Search: SearchOutlined,
+  Send: SendOutlined,
+  Setting: SettingOutlined,
+  Star: StarOutlined,
 };
 
 function highlight(text: string, query: string): ReactNode {
@@ -58,16 +121,20 @@ export default function GuideManual({
   onNavigate,
   onClose,
 }: Props) {
-  useLocale();
+  const locale = useLocale();
+  const sections = getGuideManualSections(locale);
   const [query, setQuery] = useState("");
-  const [sectionId, setSectionId] = useState(activeSectionId ?? GUIDE_MANUAL_SECTIONS[0].id);
+  const [sectionId, setSectionId] = useState(activeSectionId ?? sections[0].id);
+  const [groupKey, setGroupKey] = useState<string | null>(null);
   const [compact, setCompact] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia(`(max-width: ${BREAKPOINTS.phone}px)`).matches,
   );
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 760px)");
+    const media = window.matchMedia(`(max-width: ${BREAKPOINTS.phone}px)`);
     const onChange = () => setCompact(media.matches);
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
@@ -82,23 +149,24 @@ export default function GuideManual({
     // jsdom 没有实现 Element.scrollTo，测试环境直接跳过。
     const body = bodyRef.current;
     if (body && typeof body.scrollTo === "function") body.scrollTo({ top: 0 });
-  }, [sectionId]);
+  }, [sectionId, groupKey]);
 
   const section = useMemo(
-    () => GUIDE_MANUAL_SECTIONS.find((item) => item.id === sectionId) ?? GUIDE_MANUAL_SECTIONS[0],
-    [sectionId],
+    () => sections.find((item) => item.id === sectionId) ?? sections[0],
+    [sectionId, sections],
   );
 
   const selectSection = (id: string) => {
     setSectionId(id);
     setQuery("");
+    setGroupKey(null);
     onSectionChange?.(id);
   };
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];
-    return GUIDE_MANUAL_SECTIONS.flatMap((item) =>
+    return sections.flatMap((item) =>
       item.groups.flatMap((group) =>
         group.items
           .filter(
@@ -108,7 +176,7 @@ export default function GuideManual({
           .map((entry) => ({ section: item, group, entry })),
       ),
     );
-  }, [query]);
+  }, [query, sections]);
 
   return (
     <div className="guide-manual">
@@ -128,7 +196,7 @@ export default function GuideManual({
             className="guide-manual-select"
             value={section.id}
             aria-label={t("userGuideFlow.manual.navAria")}
-            options={GUIDE_MANUAL_SECTIONS.map((item, index) => ({
+            options={sections.map((item, index) => ({
               value: item.id,
               label: `${index + 1}. ${item.label}`,
             }))}
@@ -136,7 +204,7 @@ export default function GuideManual({
           />
         ) : (
           <nav className="guide-manual-nav" aria-label={t("userGuideFlow.manual.navAria")}>
-            {GUIDE_MANUAL_SECTIONS.map((item, index) => (
+            {sections.map((item, index) => (
               <button
                 key={item.id}
                 type="button"
@@ -158,7 +226,7 @@ export default function GuideManual({
                 {t("userGuideFlow.manual.searchHeading", { count: results.length })}
               </Typography.Title>
               {results.length === 0 ? (
-                <Empty description={t("userGuideFlow.manual.searchEmpty")} />
+                <EmptyState inline description={t("userGuideFlow.manual.searchEmpty")} />
               ) : (
                 <ul className="guide-manual-results">
                   {results.map(({ section: owner, entry }, index) => (
@@ -182,56 +250,134 @@ export default function GuideManual({
               )}
             </>
           ) : (
-            <>
-              {section.groups.map((group, groupIndex) => (
-                <div key={group.label} className="guide-manual-group">
-                  <Typography.Title level={4} className="guide-manual-title">
-                    {group.title}
-                  </Typography.Title>
-                  <Typography.Paragraph type="secondary" className="guide-manual-intro">
-                    {group.intro}
-                  </Typography.Paragraph>
-
-                  <ul className="guide-manual-rows">
-                    {group.rows.map((row) => (
-                      <li key={row[1]} className="guide-manual-row">
-                        <span className="guide-manual-row-dot" aria-hidden />
-                        <span className="guide-manual-row-copy">
-                          <span className="guide-manual-row-title">{row[1]}</span>
-                          <span className="guide-manual-row-text">{row[2]}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <Collapse
-                    className="guide-manual-faq"
-                    size="small"
-                    items={group.items.map((entry, index) => ({
-                      key: `${group.label}-${index}`,
-                      label: entry[0],
-                      children: <p className="guide-manual-answer">{entry[1]}</p>,
-                    }))}
-                  />
-
-                  <div className="guide-manual-actions">
-                    <Button
-                      type="link"
-                      icon={<RightOutlined />}
-                      onClick={() => {
-                        onClose();
-                        onNavigate(SECTION_ACTION_PATHS[section.id]?.[groupIndex] ?? "/assistant");
-                      }}
-                    >
-                      {group.action}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </>
+            <ManualGroups
+              sectionId={section.id}
+              groups={section.groups}
+              activeGroupKey={groupKey}
+              onGroupChange={setGroupKey}
+              onNavigate={(path) => {
+                onClose();
+                onNavigate(path);
+              }}
+            />
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+/** 一节正文。有两部分时用页签（第一次渲染落在第一页签）；只有一部分时直接铺开。 */
+function ManualGroups({
+  sectionId,
+  groups,
+  activeGroupKey,
+  onGroupChange,
+  onNavigate,
+}: {
+  sectionId: string;
+  groups: ReturnType<typeof getGuideManualSections>[number]["groups"];
+  activeGroupKey: string | null;
+  onGroupChange: (key: string) => void;
+  onNavigate: (path: string) => void;
+}) {
+  if (groups.length <= 1) {
+    return (
+      <ManualGroup
+        group={groups[0]}
+        path={SECTION_ACTION_PATHS[sectionId]?.[0] ?? "/assistant"}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+  const selected = activeGroupKey ?? groups[0].label;
+  return (
+    <Tabs
+      className="guide-manual-groups"
+      activeKey={selected}
+      onChange={onGroupChange}
+      items={groups.map((group, index) => ({
+        key: group.label,
+        label: group.label,
+        children: (
+          <ManualGroup
+            group={group}
+            path={SECTION_ACTION_PATHS[sectionId]?.[index] ?? "/assistant"}
+            onNavigate={onNavigate}
+          />
+        ),
+      }))}
+    />
+  );
+}
+
+function ManualGroup({
+  group,
+  path,
+  onNavigate,
+}: {
+  group: ReturnType<typeof getGuideManualSections>[number]["groups"][number];
+  path: string;
+  onNavigate: (path: string) => void;
+}) {
+  const [openAll, setOpenAll] = useState(false);
+  const faqKeys = group.items.map((_, index) => `${group.label}-${index}`);
+
+  return (
+    <div className="guide-manual-group">
+      <div className="guide-manual-group-head">
+        <Typography.Title level={4} className="guide-manual-title">
+          {group.title}
+        </Typography.Title>
+        <Button
+          type="link"
+          className="guide-manual-open"
+          icon={<RightOutlined />}
+          iconPlacement="end"
+          onClick={() => onNavigate(path)}
+        >
+          {group.action}
+        </Button>
+      </div>
+      <Typography.Paragraph type="secondary" className="guide-manual-intro">
+        {group.intro}
+      </Typography.Paragraph>
+
+      <ul className="guide-manual-rows">
+        {group.rows.map((row) => {
+          const Icon = ROW_ICONS[row[0]];
+          return (
+            <li key={row[1]} className="guide-manual-row">
+              <span className="guide-manual-row-icon" aria-hidden>
+                {Icon ? <Icon /> : <span className="guide-manual-row-dot" />}
+              </span>
+              <span className="guide-manual-row-title">{row[1]}</span>
+              <span className="guide-manual-row-text">{row[2]}</span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="guide-manual-faq-head">
+        <Typography.Text strong>{t("userGuideFlow.manual.faqHeading")}</Typography.Text>
+        {group.items.length > 0 ? (
+          <Button type="link" size="small" onClick={() => setOpenAll((value) => !value)}>
+            {openAll
+              ? t("userGuideFlow.manual.collapseAll")
+              : t("userGuideFlow.manual.allNotes", { count: group.items.length })}
+          </Button>
+        ) : null}
+      </div>
+      <Collapse
+        className="guide-manual-faq"
+        size="small"
+        activeKey={openAll ? faqKeys : undefined}
+        items={group.items.map((entry, index) => ({
+          key: `${group.label}-${index}`,
+          label: entry[0],
+          children: <p className="guide-manual-answer">{entry[1]}</p>,
+        }))}
+      />
     </div>
   );
 }

@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: Apache-2.0
+   第 11/12 项：一轮回复的终态行（中断 / 停止 / 超时 / 全部步骤失败）。
+   单独成片：assistant-content.css 已贴 500 行预算，终态提示是自洽的一小块。 */
+/* 第 11/12 项：一轮回复的终态行（中断 / 停止 / 超时 / 全部步骤失败）。
+   与正文左对齐，一行文字 + 需要时一个操作；不给通栏底色。 */
+.assistant-run-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 2px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.assistant-run-notice-icon {
+  flex: none;
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.assistant-run-notice.is-error .assistant-run-notice-icon {
+  color: var(--rf-danger);
+}
+
+.assistant-run-notice.is-warning .assistant-run-notice-icon {
+  color: var(--rf-warning-text);
+}
+
+.assistant-run-notice.is-info .assistant-run-notice-icon {
+  color: var(--rf-accent-blue);
+}
+
+.assistant-run-notice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.assistant-run-notice-text {
+  color: var(--rf-text-body);
+  overflow-wrap: anywhere;
+}
+
+.assistant-run-notice-detail {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.assistant-run-notice-actions {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+}

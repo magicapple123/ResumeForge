@@ -335,6 +335,13 @@ describe("InterviewReviewPanel 录入区", () => {
   it("问题框按 2000 字计数，「填入示例」写入示例问题", () => {
     renderPanel();
 
+    const questionLabel = screen.getByText(t("interviewReview.question.label"));
+    const questionHead = questionLabel.closest(".interview-review-question-head");
+    expect(
+      questionHead?.contains(
+        screen.getByRole("button", { name: t("interviewReview.question.sampleAction") }),
+      ),
+    ).toBe(true);
     const question = screen.getByLabelText(
       new RegExp(t("interviewReview.question.label")),
     ) as HTMLTextAreaElement;

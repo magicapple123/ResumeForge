@@ -22,6 +22,7 @@ const BASE_PARAMS = {
   keyword: "",
   onlyAttachment: false,
   excludeSent: false,
+  needsReplyOnly: false,
   sort: "newest" as const,
   refreshKey: 0,
 };

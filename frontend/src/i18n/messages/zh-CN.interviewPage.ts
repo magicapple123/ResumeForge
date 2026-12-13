@@ -78,7 +78,7 @@ const interviewPage = {
   // ===== 面试官设定卡 =====
   "interviewPage.setup.title": "面试官设定",
   "interviewPage.setup.greeting": "你好，我是 Jane，今天由我来面试你。",
-  "interviewPage.setup.jobLabel": "岗位材料",
+  "interviewPage.setup.jobLabel": "目标岗位",
   "interviewPage.setup.jobPlaceholder": "选中后按该岗位的 JD 提问（输入关键词搜索）",
   "interviewPage.setup.jobRequired": "请选择关联岗位",
   "interviewPage.setup.resumeLabel": "面试简历",
@@ -86,7 +86,7 @@ const interviewPage = {
   "interviewPage.setup.resumePlaceholderNoJob": "先选关联岗位，再来挑简历",
   "interviewPage.setup.resumeRequired": "请选择关联简历",
   "interviewPage.setup.scopeHint": "面试官只会看到你选定的这两份材料，其它资料不会进入面试。",
-  "interviewPage.setup.scopeHintAria": "岗位材料说明",
+  "interviewPage.setup.scopeHintAria": "目标岗位说明",
   "interviewPage.setup.typeLabel": "面试类型",
   "interviewPage.setup.difficultyLabel": "难度",
   "interviewPage.setup.styleLabel": "面试官风格",

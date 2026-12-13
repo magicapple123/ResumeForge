@@ -91,7 +91,7 @@ describe("useSaveKnowledge", () => {
     const link = screen.getByRole("link", {
       name: t("assistantUi.saveKnowledge.saved", { title: FIRST_LINE }),
     });
-    expect(link.getAttribute("href")).toBe(`/knowledge?q=${encodeURIComponent(FIRST_LINE)}`);
+    expect(link.getAttribute("href")).toBe("/knowledge?entry_id=21");
   });
 
   it("can save into the interview-notes category (protocol value from types)", async () => {

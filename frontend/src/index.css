@@ -15,10 +15,14 @@
    必须排在 assistant-content.css **之前**：正文排版依赖外壳先定好盒模型。 */
 @import "./styles/assistant-message-shell.css";
 @import "./styles/assistant-content.css";
+/* 第 11/12 项：一轮回复的终态行；assistant-content.css 已贴预算，另起一片。 */
+@import "./styles/assistant-run-notice.css";
 /* #13 消息级操作单独成片：assistant-content.css 已贴 500 行预算。 */
 @import "./styles/assistant-message-actions.css";
 /* #26 执行过程（思考 + 工具调用时间线）：与消息排版分开，content 已超 500 行预算。 */
 @import "./styles/assistant-process.css";
+/* 第 5 项：本轮改动改成文字行；assistant-process.css 已贴预算。 */
+@import "./styles/assistant-round-changes.css";
 /* Q-30 第 6 项：助手生成文件卡（与过程块分开，process 已贴预算）。 */
 @import "./styles/assistant-files.css";
 /* 第 1 项：使用指南九节手册（路线图与手册各有独立样式）。 */

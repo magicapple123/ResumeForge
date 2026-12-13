@@ -15,15 +15,16 @@
   padding: 4px 6px 4px 10px;
   border: 1px solid var(--rf-border, rgba(5, 5, 5, 0.1));
   border-radius: 10px;
-  background: var(--rf-fill-quaternary, rgba(0, 0, 0, 0.02));
+  /* 统一底色：所有格式同一档浅灰蓝，格式靠左侧图形区分（不是靠卡片换色）。 */
+  background: var(--rf-fill-tertiary, rgba(0, 0, 0, 0.04));
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease;
 }
 
 .assistant-file-card:hover {
-  background: var(--rf-fill-tertiary, rgba(0, 0, 0, 0.05));
-  border-color: var(--rf-border-secondary, rgba(5, 5, 5, 0.16));
+  background: var(--rf-fill-secondary, rgba(0, 0, 0, 0.07));
+  border-color: var(--rf-border-strong, rgba(5, 5, 5, 0.2));
 }
 
 .assistant-file-card.is-missing {
@@ -58,34 +59,8 @@
   justify-content: center;
   border-radius: 8px;
   font-size: 18px;
-  background: var(--rf-fill-secondary, rgba(0, 0, 0, 0.04));
+  background: transparent;
   color: var(--rf-text-secondary, rgba(0, 0, 0, 0.65));
-}
-
-.assistant-file-card-icon.is-pdf {
-  color: #cf3f3f;
-  background: rgba(207, 63, 63, 0.1);
-}
-
-.assistant-file-card-icon.is-docx {
-  color: #2f62c4;
-  background: rgba(47, 98, 196, 0.1);
-}
-
-.assistant-file-card-icon.is-md,
-.assistant-file-card-icon.is-json {
-  color: #6b4bc4;
-  background: rgba(107, 75, 196, 0.1);
-}
-
-.assistant-file-card-icon.is-csv {
-  color: #1f7a4d;
-  background: rgba(31, 122, 77, 0.1);
-}
-
-.assistant-file-card-icon.is-html {
-  color: #c46a1f;
-  background: rgba(196, 106, 31, 0.1);
 }
 
 .assistant-file-card-text {
@@ -113,9 +88,11 @@
   color: var(--rf-text-tertiary, rgba(0, 0, 0, 0.45));
 }
 
-.assistant-file-card-folder.ant-btn:hover {
-  color: var(--rf-text, rgba(0, 0, 0, 0.88)) !important;
-  background: var(--rf-fill, rgba(0, 0, 0, 0.06)) !important;
+/* 文件夹图标周围那一小块在整卡底色上再加深一档：这是第二级悬停，必须比整卡显眼。 */
+.assistant-file-card-folder.ant-btn:hover,
+.assistant-file-card-folder.ant-btn:focus-visible {
+  color: var(--rf-text-body, rgba(0, 0, 0, 0.88)) !important;
+  background: color-mix(in srgb, var(--rf-text-body) 12%, transparent) !important;
 }
 
 .assistant-file-detail-meta {
@@ -144,4 +121,72 @@
   padding: 12px;
   border-radius: 8px;
   background: var(--rf-fill-quaternary, rgba(0, 0, 0, 0.02));
+}
+
+/* 第 6 项：格式图形按类型着色（形状已经不同，颜色是第二眼就能分辨的那层）。
+   深色主题在 dark-tokens.css 里另给一组更亮的同色相。 */
+.assistant-file-card-icon.is-pdf {
+  color: #d4380d;
+}
+
+.assistant-file-card-icon.is-docx {
+  color: #2f54eb;
+}
+
+.assistant-file-card-icon.is-csv {
+  color: #389e0d;
+}
+
+.assistant-file-card-icon.is-md {
+  color: #1677ff;
+}
+
+.assistant-file-card-icon.is-txt {
+  color: #8c8c8c;
+}
+
+.assistant-file-card-icon.is-json {
+  color: #722ed1;
+}
+
+.assistant-file-card-icon.is-html {
+  color: #e8590c;
+}
+
+/* 详情里的 CSV 表格与 Markdown 版式（第 6 项）：保持和正文同样的可读宽度。 */
+.assistant-file-csv-wrap {
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--rf-border);
+  border-radius: 8px;
+}
+
+.assistant-file-csv {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.assistant-file-csv th,
+.assistant-file-csv td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rf-border-subtle);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+
+.assistant-file-csv th {
+  position: sticky;
+  top: 0;
+  background: var(--rf-fill-tertiary);
+  font-weight: 600;
+}
+
+.assistant-file-detail-markdown {
+  max-height: 70vh;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--rf-fill-quaternary);
 }

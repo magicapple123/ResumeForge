@@ -175,8 +175,11 @@ export function readJobUrlImportDraft(): JobUrlImportDraft | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<JobUrlImportDraft>;
     if (typeof parsed.text !== "string") return null;
+    // 草稿里允许回放的四种方式：deepseek 是显式选项，回放时不能被悄悄降级成 auto。
     const engine: FetchEngine =
-      parsed.engine === "http" || parsed.engine === "browser" ? parsed.engine : "auto";
+      parsed.engine === "http" || parsed.engine === "browser" || parsed.engine === "deepseek"
+        ? parsed.engine
+        : "auto";
     return {
       text: parsed.text,
       engine,

@@ -15,8 +15,8 @@ import {
 import { App, Button, Input, Pagination, Select, Space, Statistic, Typography } from "antd";
 import PageSkeleton from "../components/common/PageSkeleton";
 import ErrorState from "../components/common/ErrorState";
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   batchDeleteClaims,
   deleteClaim,
@@ -49,6 +49,15 @@ import EmptyState from "../components/common/EmptyState";
 /** 列表一页 20 条，与后端 /claims/page 的默认口径一致。 */
 const CLAIMS_PAGE_SIZE = 20;
 
+/** 本模块消费的深链参数（与 utils/deepLinks.ts 注册表双向比对）。 */
+export const DEEP_LINK_PARAMS: readonly string[] = ["claim_id"];
+
+function parseClaimId(raw: string | null): number | null {
+  if (!raw) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 export default function ClaimsPage() {
   // 本页用模块级 t()：必须订阅语言变化，否则切语言后整页文案不重渲染。
   useLocale();
@@ -56,6 +65,8 @@ export default function ClaimsPage() {
   // 复制提示与删除撤销走同一个 Toast 出口（与卡片「⋯」里的复制完全一致）。
   const toast = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedClaimId = parseClaimId(searchParams.get("claim_id"));
   // 批量选择：勾选若干条后一次删除（软删，全部进回收站）。
   const batch = useBatchSelection<number>();
   const [category, setCategory] = useState("");
@@ -151,6 +162,35 @@ export default function ClaimsPage() {
       message.error(err instanceof Error ? err.message : t("claimsPage.error.loadFailed"));
     }
   };
+
+  // 从路线图等入口进入时直接打开对应条目的编辑表单，不让用户在列表里再找一次。
+  useEffect(() => {
+    if (linkedClaimId === null) return undefined;
+    let cancelled = false;
+    void getClaim(linkedClaimId)
+      .then((claim) => {
+        if (cancelled) return;
+        setSearchParams(
+          (previous) => {
+            if (previous.get("claim_id") !== String(linkedClaimId)) return previous;
+            const next = new URLSearchParams(previous);
+            next.delete("claim_id");
+            return next;
+          },
+          { replace: true },
+        );
+        setEditing(claim);
+        setFormOpen(true);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          message.error(err instanceof Error ? err.message : t("claimsPage.error.loadFailed"));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedClaimId, message, setSearchParams]);
 
   // 各分类的条目数来自分页响应的 SQL 汇总（与旧端点内存汇总同口径），渲染进下拉标签。
   // 不用 useMemo：标签要按当前语言取，缓存住 data 会让切语言后停在旧语言

@@ -8,7 +8,7 @@
 const questionBankPanel = {
   "questionBankPanel.page.title": "个性化题库",
   "questionBankPanel.page.description":
-    "选择岗位、内部或外部简历，也可临时上传材料，生成基础题、项目深挖题与反问 HR 题。",
+    "岗位和简历至少选择一项；也可临时上传材料，生成基础题、项目深挖题与反问 HR 题。",
   "questionBankPanel.select.jobPlaceholder": "关联岗位（选填，输入关键词搜索）",
   "questionBankPanel.select.resumePlaceholder": "关联简历（选填，输入关键词搜索）",
   "questionBankPanel.form.jobLabel": "目标岗位",

@@ -9,7 +9,7 @@
  */
 import { Drawer } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import EmptyState from "../../components/common/EmptyState";
 import { useApi } from "../../hooks/useApi";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -41,9 +41,10 @@ import { useMailDetail } from "./useMailDetail";
 import { useMailList } from "./useMailList";
 import { useMailOAuthResult } from "./useMailOAuthResult";
 import { useMailPageActions } from "./useMailPageActions";
+import { useMailRouteFilters } from "./useMailRouteFilters";
 import { useMailRowMenus } from "./useMailRowMenus";
 import type { MailDraft, MailJobView, MailMessageDetail, MailSort, MailView } from "./types";
-import { CONTEXT_DRAWER_SIZE, isMailView } from "./mailViewParams";
+import { CONTEXT_DRAWER_SIZE } from "./mailViewParams";
 export default function MailPage() {
   useLocale();
   const toast = useToast();
@@ -54,7 +55,6 @@ export default function MailPage() {
   // clipping) the reader. Same threshold the prototype uses for its context pane.
   const isMedium = useMediaQuery(mqMax("base"));
   const session = useMemo(() => readMailSession(), []);
-  const [searchParams, setSearchParams] = useSearchParams();
   const [accountId, setAccountId] = useState<number | "all">(session.accountId);
   const [view, setView] = useState<MailView>(session.view);
   const [sort, setSort] = useState<MailSort>(session.sort);
@@ -64,6 +64,7 @@ export default function MailPage() {
   const [selectedId, setSelectedId] = useState<number | null>(session.selectedId);
   const [searchValue, setSearchValue] = useState("");
   const [onlyAttachment, setOnlyAttachment] = useState(false);
+  const { needsReplyOnly, setNeedsReplyOnly } = useMailRouteFilters({ setView, setSelectedId });
   // "Hide sent": message-level filter for the list, not persisted (same as onlyAttachment).
   const [excludeSent, setExcludeSent] = useState(false);
   const [overlay, setOverlay] = useState<MailOverlay>(null);
@@ -80,6 +81,7 @@ export default function MailPage() {
     keyword,
     onlyAttachment,
     excludeSent,
+    needsReplyOnly,
     sort,
     refreshKey: refreshTick,
   });
@@ -95,18 +97,6 @@ export default function MailPage() {
   useEffect(() => {
     writeMailSession({ accountId, view, sort, selectedId });
   }, [accountId, view, sort, selectedId]);
-
-  // `?view=unread` 这类深链：只认一次，随后把参数去掉，避免覆盖用户手选的筛选。
-  useEffect(() => {
-    const wanted = searchParams.get("view");
-    if (!isMailView(wanted)) return;
-    setView(wanted);
-    const next = new URLSearchParams(searchParams);
-    next.delete("view");
-    setSearchParams(next, { replace: true });
-    // 只跟随 URL 变化；view 的手动切换不应再次触发这段。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
 
   useEffect(() => {
     // External invalidation counter from the sync poller; a refresh tick is exactly a
@@ -385,10 +375,16 @@ export default function MailPage() {
           counts={counts}
           searchValue={searchValue}
           onlyAttachment={onlyAttachment}
+          needsReplyOnly={needsReplyOnly}
           showContextToggle={isMedium}
           onViewChange={handleViewChange}
           onSearchChange={handleSearchChange}
           onAttachmentOnlyChange={setOnlyAttachment}
+          onNeedsReplyChange={(enabled) => {
+            setNeedsReplyOnly(enabled);
+            setSelectedId(null);
+            mailSelection.onClear();
+          }}
           onOpenContext={() => setContextOpen(true)}
         />
         <MailSyncStrip
@@ -428,7 +424,8 @@ export default function MailPage() {
               localDrafts={view === "drafts" ? (draftsApi.data ?? []) : []}
               localDraftsError={view === "drafts" ? draftsApi.error : ""}
               excludeSent={excludeSent}
-              searchActive={Boolean(searchValue || onlyAttachment || excludeSent)}
+              needsReplyOnly={needsReplyOnly}
+              searchActive={Boolean(searchValue || onlyAttachment || excludeSent || needsReplyOnly)}
               selection={mailSelection}
               onSortChange={handleSortChange}
               onReload={() => void list.reload()}
@@ -436,6 +433,7 @@ export default function MailPage() {
                 setSearchValue("");
                 setOnlyAttachment(false);
                 setExcludeSent(false);
+                setNeedsReplyOnly(false);
               }}
               onToggleExcludeSent={setExcludeSent}
               onOpen={openMessage}

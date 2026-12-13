@@ -38,7 +38,7 @@ export const ROADMAP_STAGES: RoadmapStage[] = [
     labelKey: "userGuideFlow.roadmap.stage2.title",
     steps: [
       { labelKey: "userGuideFlow.roadmap.stage2.step1", path: "/jobs" },
-      { labelKey: "userGuideFlow.roadmap.stage2.step2", path: "/favorites" },
+      { labelKey: "userGuideFlow.roadmap.stage2.step2", path: "/favorites?kind=jobs" },
       { labelKey: "userGuideFlow.roadmap.stage2.step3", path: "/research" },
     ],
   },
@@ -66,7 +66,7 @@ export const ROADMAP_STAGES: RoadmapStage[] = [
     steps: [
       { labelKey: "userGuideFlow.roadmap.stage5.step1", path: "/mail" },
       { labelKey: "userGuideFlow.roadmap.stage5.step2", path: "/tracker?reminders=1" },
-      { labelKey: "userGuideFlow.roadmap.stage5.step3", path: "/mail?view=unread" },
+      { labelKey: "userGuideFlow.roadmap.stage5.step3", path: "/mail?needs_reply=1" },
     ],
   },
   {
@@ -93,4 +93,16 @@ export const ROADMAP_STAGES: RoadmapStage[] = [
 /** 取路由的 pathname（剥掉 query）。 */
 export function pathnameOf(path: string): string {
   return path.split("?")[0];
+}
+
+/** 当前路由所属的路线图阶段；没有匹配项时从第一阶段开始。 */
+export function stageIdForPath(pathname: string): number {
+  return (
+    ROADMAP_STAGES.find((stage) =>
+      stage.steps.some((step) => {
+        const stepPath = pathnameOf(step.path);
+        return pathname === stepPath || pathname.startsWith(`${stepPath}/`);
+      }),
+    )?.id ?? ROADMAP_STAGES[0].id
+  );
 }

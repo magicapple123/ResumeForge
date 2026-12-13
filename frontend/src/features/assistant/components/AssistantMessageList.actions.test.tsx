@@ -282,7 +282,8 @@ describe("message list actions (F37)", () => {
     };
     const onRegenerate = vi.fn();
     renderList({ detail, onRegenerate });
-    expect(screen.getByText(failed.error)).toBeInTheDocument();
+    // 「超时」走连接超时那一档（第 12 项 #requestError），不再原样抛后端文案。
+    expect(screen.getByText(t("assistantUi.runNotice.requestError"))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /重\s*试/ }));
     expect(onRegenerate).toHaveBeenCalledWith(failed);
   });
@@ -311,8 +312,8 @@ describe("message list actions (F37)", () => {
       messages: [message({ id: 3, role: "user", content: "问题" }), failed],
     };
     renderList({ detail, onRegenerate: vi.fn() });
-    expect(screen.queryByRole("button", { name: t("assistantUi.messageList.retry") })).toBeNull();
-    expect(screen.getByText(t("assistantUi.messageList.retryWriteBlocked"))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /重\s*试/ })).toBeNull();
+    expect(screen.getByText(t("assistantUi.runNotice.written"))).toBeInTheDocument();
   });
 });
 

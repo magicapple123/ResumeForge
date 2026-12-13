@@ -17,7 +17,7 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useSearchParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { t } from "../i18n";
@@ -150,11 +150,17 @@ function makeDetail(overrides: Partial<InterviewDetail> = {}): InterviewDetail {
   };
 }
 
-function renderPage() {
+function CurrentQuery() {
+  const [params] = useSearchParams();
+  return <output data-testid="current-query">{params.toString()}</output>;
+}
+
+function renderPage(initialEntry = "/", showQuery = false) {
   return render(
     <AntdApp>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <InterviewPage />
+        {showQuery ? <CurrentQuery /> : null}
       </MemoryRouter>
     </AntdApp>,
   );
@@ -306,5 +312,18 @@ describe("InterviewPage：先出现用户内容，再出现「正在思考」", 
 
     // 顺序断言：用户气泡在思考气泡之前（compareDocumentPosition 的 FOLLOWING 位）。
     expect(mine.compareDocumentPosition(thinking) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("InterviewPage：面试记录深链", () => {
+  it("session_id 直接打开指定面试并清理一次性参数", async () => {
+    apiMocks.getInterview.mockResolvedValue(makeDetail({ id: 41, title: "指定面试记录" }));
+    renderPage("/interview?tab=session&session_id=41", true);
+
+    await waitFor(() => expect(apiMocks.getInterview).toHaveBeenCalledWith(41));
+    expect(await screen.findByRole("button", { name: /回到设置/ })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByTestId("current-query")).not.toHaveTextContent("session_id");
+    });
   });
 });

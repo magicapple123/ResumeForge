@@ -126,6 +126,7 @@ interface Props {
   localDraftsError: string;
   /** Only mail from the other side is shown ("Hide sent" toggle is on). */
   excludeSent: boolean;
+  needsReplyOnly?: boolean;
   searchActive: boolean;
   /**
    * Q-10：多选与批量 AI 识别。传了才出现勾选框与批量栏；不传 = 原来的只读列表
@@ -157,6 +158,7 @@ export default function MailList({
   localDrafts,
   localDraftsError,
   excludeSent,
+  needsReplyOnly = false,
   searchActive,
   selection,
   onReload,
@@ -198,7 +200,7 @@ export default function MailList({
     body = (
       <EmptyState
         inline
-        description={t(EMPTY_BY_VIEW[view])}
+        description={needsReplyOnly ? t("mail.empty.messages.needsReply") : t(EMPTY_BY_VIEW[view])}
         actionLabel={searchActive ? t("mail.empty.messages.reset") : undefined}
         onAction={searchActive ? onResetFilters : undefined}
       />

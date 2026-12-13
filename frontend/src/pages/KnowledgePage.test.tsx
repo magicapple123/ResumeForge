@@ -6,7 +6,7 @@
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Knowledge, KnowledgeSummary } from "../types";
 import { t } from "../i18n";
@@ -34,6 +34,11 @@ vi.mock("../utils/download", () => ({ downloadBlob: downloadBlobMock }));
 
 /** 条目标题是测试数据不是界面文案：用常量传给 ByText 参数，避免断言里出现未登记中文。 */
 const ENTRY_TITLE = "STAR 法则";
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{location.pathname + location.search}</output>;
+}
 
 function makeKnowledge(overrides: Partial<Knowledge> = {}): Knowledge {
   return {
@@ -103,6 +108,21 @@ afterEach(() => {
 });
 
 describe("KnowledgePage", () => {
+  it("opens the exact entry from its deep link and then removes the one-time parameter", async () => {
+    render(
+      <MemoryRouter initialEntries={["/knowledge?entry_id=27"]}>
+        <AntdApp>
+          <KnowledgePage />
+          <LocationProbe />
+        </AntdApp>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(apiMocks.getKnowledge).toHaveBeenCalledWith(27));
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/knowledge"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("keeps a failed load distinct from empty data and recovers on retry", async () => {
     apiMocks.listKnowledgePage.mockRejectedValueOnce(new Error("服务暂不可用"));
     renderPage();

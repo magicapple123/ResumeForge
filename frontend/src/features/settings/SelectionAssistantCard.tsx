@@ -252,7 +252,7 @@ export default function SelectionAssistantCard() {
             />
             <Typography.Text strong>{t("settingsUi.selection.toggleLabel")}</Typography.Text>
           </Space>
-          <SettingsResetButton keys={ORB_RESET_KEYS} />
+          <SettingsResetButton keys={ORB_RESET_KEYS} compact={false} />
         </Flex>
         <Typography.Text type="secondary">{t("settingsUi.orb.selectionHint")}</Typography.Text>
         {!selectionEnabled ? (

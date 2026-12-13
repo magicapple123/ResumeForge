@@ -8,7 +8,7 @@
  * - 来源：写「助手」字符串。后端 KnowledgeCreate（0014 前）没有 conversation/message id 列，
  *   所以消息 id 不落库——这一点写进证据，不假装它被保存了。
  *
- * 保存成功后气泡底部渲染一行「已存：<标题>」链接（结果，不是操作行），跳到知识库并带 q 搜索词。
+ * 保存成功后气泡底部渲染一行「已存：<标题>」链接（结果，不是操作行），直接打开刚保存的条目。
  * 弹窗开关由调用方（气泡）握住，菜单项只负责调 `openModal`。
  */
 import { CheckCircleFilled } from "@ant-design/icons";
@@ -139,7 +139,7 @@ export function useSaveKnowledge(message: AssistantMessage): SaveKnowledgeState 
       <div className="assistant-save-knowledge-note" role="status">
         <CheckCircleFilled className="assistant-save-knowledge-icon" aria-hidden />
         <Typography.Link
-          href={`/knowledge?q=${encodeURIComponent(saved.title)}`}
+          href={`/knowledge?entry_id=${saved.id}`}
           className="assistant-save-knowledge-link"
         >
           {t("assistantUi.saveKnowledge.saved", { title: saved.title })}

@@ -119,12 +119,21 @@ export default function ReviewSetupCard({
       <div className="interview-review-body">
         <div className="interview-review-main">
           <div className="interview-review-question">
-            <label className="interview-review-question-label" htmlFor="review-question">
-              {t("interviewReview.question.label")}
-              <span className="interview-review-required" aria-hidden="true">
-                *
-              </span>
-            </label>
+            <div className="interview-review-question-head">
+              <label className="interview-review-question-label" htmlFor="review-question">
+                {t("interviewReview.question.label")}
+                <span className="interview-review-required" aria-hidden="true">
+                  *
+                </span>
+              </label>
+              <Button
+                type="link"
+                size="small"
+                onClick={() => onQuestionChange(t("interviewReview.question.sample"))}
+              >
+                {t("interviewReview.question.sampleAction")}
+              </Button>
+            </div>
             <Input.TextArea
               id="review-question"
               value={question}
@@ -133,14 +142,7 @@ export default function ReviewSetupCard({
               placeholder={t("interviewReview.placeholder.question")}
               onChange={(event) => onQuestionChange(event.target.value)}
             />
-            <div className="interview-review-question-foot">
-              <Button
-                type="link"
-                size="small"
-                onClick={() => onQuestionChange(t("interviewReview.question.sample"))}
-              >
-                {t("interviewReview.question.sampleAction")}
-              </Button>
+            <div className="interview-review-question-counter-row">
               <Typography.Text type="secondary" className="interview-review-counter">
                 {t("interviewReview.question.counter", {
                   count: question.length,

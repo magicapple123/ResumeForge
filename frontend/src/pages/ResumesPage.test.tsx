@@ -8,7 +8,7 @@
 
 import { App as AntdApp } from "antd";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import { TEMPLATE_CATALOG } from "../test/resumeFixtures";
@@ -50,7 +50,9 @@ vi.mock("../api/resumes", async (importOriginal) => ({
 // 深链用例只关心"详情弹窗开了没有、URL 参数有没有清掉"；预览主体是重渲染路径，
 // 由它自己的测试负责，这里桩掉。
 vi.mock("../features/resume/preview/ResumeDetailPreview", () => ({
-  default: () => <div data-testid="resume-preview-stub" />,
+  default: ({ autoOpenWorkbench }: { autoOpenWorkbench?: boolean }) => (
+    <div data-testid="resume-preview-stub" data-auto-open-workbench={autoOpenWorkbench} />
+  ),
 }));
 
 // 岗位筛选下拉（R15）会远程搜岗位，并按 id 回查已选岗位：两个端点都要桩掉，
@@ -264,6 +266,15 @@ describe("ResumesPage URL 状态化", () => {
 });
 
 describe("ResumesPage ?resume_id= 深链（RF-11）", () => {
+  function ResumeRouteButton() {
+    const navigate = useNavigate();
+    return (
+      <button type="button" onClick={() => navigate("/resumes?resume_id=8&workbench=1")}>
+        open resume workbench
+      </button>
+    );
+  }
+
   function LocationProbe() {
     const location = useLocation();
     return <span data-testid="location">{location.pathname + location.search}</span>;
@@ -291,6 +302,34 @@ describe("ResumesPage ?resume_id= 深链（RF-11）", () => {
     });
   });
 
+  it("继续编辑深链打开同一份简历的制作台", async () => {
+    renderResumesPage(["/resumes?resume_id=8&workbench=1"]);
+
+    expect(await screen.findByTestId("resume-preview-stub")).toHaveAttribute(
+      "data-auto-open-workbench",
+      "true",
+    );
+  });
+
+  it("当前已在简历中心时也响应继续编辑深链", async () => {
+    render(
+      <MemoryRouter initialEntries={["/resumes"]}>
+        <AntdApp>
+          <ResumesPage />
+          <ResumeRouteButton />
+        </AntdApp>
+      </MemoryRouter>,
+    );
+    await screen.findByText(RESUME.title);
+    fireEvent.click(screen.getByRole("button", { name: "open resume workbench" }));
+
+    expect(await screen.findByTestId("resume-preview-stub")).toHaveAttribute(
+      "data-auto-open-workbench",
+      "true",
+    );
+    expect(apiMocks.getResume).toHaveBeenCalledWith(8);
+  });
+
   it("非法 resume_id 忽略：不打开弹窗、不取详情", async () => {
     renderResumesPage(["/resumes?resume_id=abc"]);
 
@@ -299,8 +338,8 @@ describe("ResumesPage ?resume_id= 深链（RF-11）", () => {
     expect(apiMocks.getResume).not.toHaveBeenCalled();
   });
 
-  it("关闭弹窗时从 URL 移除 resume_id 参数（replace，不打历史）", async () => {
-    renderPageWithProbe(["/resumes?resume_id=8"]);
+  it("关闭弹窗时移除记录与编辑参数（replace，不打历史）", async () => {
+    renderPageWithProbe(["/resumes?resume_id=8&workbench=1"]);
     await screen.findByTestId("resume-preview-stub");
 
     // 2026-10-24 起弹窗自绘右上角的 ×（`closable={false}`）：可访问名走
@@ -310,7 +349,7 @@ describe("ResumesPage ?resume_id= 深链（RF-11）", () => {
     // 只断 URL：jsdom 里 antd 的离场动画等不到 transitionend，弹窗内容不会真正
     // 卸载（onClose 已同步触发），断 DOM 移除会假红。
     await waitFor(() =>
-      expect(screen.getByTestId("location").textContent).not.toContain("resume_id"),
+      expect(screen.getByTestId("location").textContent).not.toMatch(/resume_id|workbench/),
     );
     expect(screen.getByTestId("location").textContent).toBe("/resumes");
   });

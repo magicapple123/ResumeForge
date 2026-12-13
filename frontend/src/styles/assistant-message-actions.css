@@ -299,6 +299,11 @@
   background: var(--rf-fill-quaternary, rgba(0, 0, 0, 0.03));
 }
 
+/* 「改为」是本轮真正要写进去的内容：给一层浅蓝底，和「原文」区分开（第 13 项）。 */
+.assistant-proposal-change-row.is-after {
+  background: color-mix(in srgb, var(--rf-accent-blue, #7ba7d0) 14%, transparent);
+}
+
 .assistant-proposal-change-label {
   font-size: 12px;
   color: var(--rf-text-tertiary);

@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: Apache-2.0
+   第 5 项：本轮改动改成「文字行」——去掉 antd Collapse 的边框与内边距。
+   单独成片：assistant-process.css 已贴 500 行预算。 */
+/* 第 5 项：本轮改动是「文字行」不是卡片——去掉 antd Collapse 的边框与内边距，
+   和「处理过程」那一行同样的字号和留白。 */
+.assistant-round-changes.ant-collapse {
+  border: 0;
+  background: transparent;
+}
+
+.assistant-round-changes.ant-collapse > .ant-collapse-item {
+  border-bottom: 0;
+}
+
+.assistant-round-changes .ant-collapse-header {
+  padding: 3px 0 !important;
+  color: var(--rf-text-secondary) !important;
+  font-size: 13px;
+  align-items: center;
+}
+
+.assistant-round-changes .ant-collapse-content {
+  border-top: 0;
+  background: transparent;
+}
+
+.assistant-round-changes .ant-collapse-content-box {
+  padding: 2px 0 6px 22px !important;
+}

@@ -84,6 +84,7 @@ def list_messages(
     account_id: int | None = Query(default=None),
     keyword: str = Query(default=""),
     has_attachment: bool | None = Query(default=None),
+    needs_reply_only: bool = Query(default=False),
     exclude_sent: bool = Query(
         default=False,
         description="只保留对方来信（不显示已发送）；view=sent 时忽略",
@@ -111,6 +112,7 @@ def list_messages(
             account_id=account_id,
             keyword=keyword,
             has_attachment=has_attachment,
+            needs_reply_only=needs_reply_only,
             cursor=marker,
             limit=limit,
             sort=effective_sort,

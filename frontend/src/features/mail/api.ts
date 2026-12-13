@@ -59,6 +59,8 @@ export interface MailMessageQuery {
   hasAttachment: boolean;
   /** "Hide sent" toggle: keep only mail from the other side. Backend ignores it for `view=sent`. */
   excludeSent?: boolean;
+  /** Only the latest incoming message in threads that still need a reply. */
+  needsReplyOnly?: boolean;
   sort?: MailSort;
   cursor?: string;
   limit?: number;
@@ -150,6 +152,7 @@ export function listMessages(params: MailMessageQuery): Promise<MailMessageList>
       keyword: params.keyword,
       has_attachment: params.hasAttachment ? true : undefined,
       exclude_sent: params.excludeSent ? true : undefined,
+      needs_reply_only: params.needsReplyOnly ? true : undefined,
       sort: params.sort && params.sort !== "newest" ? params.sort : undefined,
       cursor: params.cursor,
       limit: params.limit,

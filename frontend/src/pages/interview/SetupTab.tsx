@@ -307,13 +307,50 @@ export function SetupTab({
                 </Typography.Text>
               </div>
             </Form.Item>
+            <div className="interview-setup-style">
+              <Typography.Text strong className="interview-setup-style-title">
+                {t("interviewPage.setup.styleLabel")}
+              </Typography.Text>
+              <Segmented
+                block
+                className="interview-setup-seg"
+                value={styleChoice}
+                disabled={starting}
+                onChange={(value) => changeStyle(value as StyleChoice)}
+                options={[
+                  ...INTERVIEWER_STYLES.map((value) => ({
+                    value,
+                    label: t(INTERVIEWER_STYLE_LABEL_KEYS[value]),
+                  })),
+                  { value: "custom", label: t("interviewPage.setup.style.custom") },
+                ]}
+              />
+              {styleChoice === "custom" ? (
+                <Form.Item name="persona" className="interview-setup-persona-field">
+                  <Input.TextArea
+                    aria-label={t("interviewPage.setup.personaLabel")}
+                    autoSize={{ minRows: 2, maxRows: wide ? 6 : 4 }}
+                    maxLength={2000}
+                    showCount
+                    placeholder={t("interviewPage.setup.personaExtra")}
+                    disabled={starting}
+                  />
+                </Form.Item>
+              ) : null}
+              <Typography.Text type="secondary" className="interview-setup-style-hint">
+                {t("interviewPage.setup.style.hint")}
+              </Typography.Text>
+              <Form.Item name="interviewerStyle" hidden>
+                <Input />
+              </Form.Item>
+            </div>
           </div>
           <div className="interview-setup-side">
             <div className="interview-setup-side-fields">
               <Form.Item label={t("interviewPage.setup.typeLabel")} name="interviewType">
-                <Segmented
-                  block
-                  className="interview-setup-seg"
+                <Select
+                  aria-label={t("interviewPage.setup.typeLabel")}
+                  className="interview-setup-type-select"
                   options={INTERVIEW_TYPES.map((value) => ({
                     value,
                     label: t(INTERVIEW_TYPE_LABEL_KEYS[value]),
@@ -366,45 +403,6 @@ export function SetupTab({
                     </Space.Compact>
                   ) : null}
                 </div>
-              </Form.Item>
-            </div>
-            {/* 面试官风格：预设四项 + 自定义。选「自定义」才展开人设框（2000 字上限），
-                人设为空时提交回落到最近一次预设，切回预设时人设不再参与提示词。 */}
-            <div className="interview-setup-style">
-              <Typography.Text strong className="interview-setup-style-title">
-                {t("interviewPage.setup.styleLabel")}
-              </Typography.Text>
-              <Segmented
-                block
-                className="interview-setup-seg"
-                value={styleChoice}
-                disabled={starting}
-                onChange={(value) => changeStyle(value as StyleChoice)}
-                options={[
-                  ...INTERVIEWER_STYLES.map((value) => ({
-                    value,
-                    label: t(INTERVIEWER_STYLE_LABEL_KEYS[value]),
-                  })),
-                  { value: "custom", label: t("interviewPage.setup.style.custom") },
-                ]}
-              />
-              {styleChoice === "custom" ? (
-                <Form.Item name="persona" className="interview-setup-persona-field">
-                  <Input.TextArea
-                    aria-label={t("interviewPage.setup.personaLabel")}
-                    autoSize={{ minRows: 2, maxRows: wide ? 6 : 4 }}
-                    maxLength={2000}
-                    showCount
-                    placeholder={t("interviewPage.setup.personaExtra")}
-                    disabled={starting}
-                  />
-                </Form.Item>
-              ) : null}
-              <Typography.Text type="secondary" className="interview-setup-style-hint">
-                {t("interviewPage.setup.style.hint")}
-              </Typography.Text>
-              <Form.Item name="interviewerStyle" hidden>
-                <Input />
               </Form.Item>
             </div>
             <div className="interview-setup-actions">

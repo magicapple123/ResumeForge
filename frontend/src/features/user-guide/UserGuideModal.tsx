@@ -2,22 +2,27 @@
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
+  BookOutlined,
   CheckOutlined,
   FormOutlined,
+  MessageOutlined,
   RightOutlined,
 } from "@ant-design/icons";
 import { Button, Divider, Modal, Space, Steps, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 // 走 import 让 Vite 按 `base` 重写前缀，别写死 "/resumeforge-icon.png"
 // （在线体验产物部署在 Pages 子路径下，绝对路径会 404）。理由同 App.tsx 侧栏图标。
 import brandIcon from "../../assets/resumeforge-icon.png";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import CareerRoadmap from "./CareerRoadmap";
+import type { RoadmapViewMode } from "./CareerRoadmap";
 import GuideManual from "./GuideManual";
 import { QUICK_START_PATHS } from "./quickStartPaths";
 import type { QuickStartPath } from "./quickStartPaths";
+import { stageIdForPath } from "./roadmapStages";
 import { GUIDE_STEPS } from "./userGuideSteps";
 
 /** 把文案里的 `**强调**` 渲染成粗体。
@@ -50,6 +55,7 @@ export default function UserGuideModal({
 }: UserGuideModalProps) {
   // 正文与按钮文案都来自语言包：订阅语言变化，切换语言后弹窗立即重渲染。
   useLocale();
+  const location = useLocation();
   const [current, setCurrent] = useState(0);
   // 弹窗内容容器：打开时把初始焦点收进来（而非 antd 默认放进右上角关闭按钮），
   // 否则弹窗一出现关闭按钮就顶着全局 :focus-visible 的焦点环，看着像误触。
@@ -59,6 +65,8 @@ export default function UserGuideModal({
   const [view, setView] = useState<"quick-start" | "roadmap" | "manual" | "steps">(
     initialQuickStart ? "quick-start" : "roadmap",
   );
+  const [roadmapMode, setRoadmapMode] = useState<RoadmapViewMode>("steps");
+  const [roadmapStageId, setRoadmapStageId] = useState(() => stageIdForPath(location.pathname));
   /** 从路线图某站进来时要直接落到的指南章节。 */
   const [guideSection, setGuideSection] = useState<string | undefined>(undefined);
   const step = GUIDE_STEPS[current];
@@ -73,6 +81,8 @@ export default function UserGuideModal({
     if (open) {
       setCurrent(0);
       setView(initialQuickStart ? "quick-start" : "roadmap");
+      setRoadmapMode("steps");
+      setRoadmapStageId(stageIdForPath(location.pathname));
       setGuideSection(undefined);
     }
   }
@@ -140,13 +150,39 @@ export default function UserGuideModal({
         showQuickStart || view === "roadmap" ? (
           <div className="user-guide-footer">
             <Button onClick={onClose}>{t("userGuideFlow.modal.action.later")}</Button>
-            <Button type="link" onClick={() => setView("manual")}>
-              {t("userGuideFlow.modal.action.viewFullGuide")}
-            </Button>
+            <Space wrap>
+              <Button
+                type="link"
+                icon={<BookOutlined aria-hidden="true" />}
+                onClick={() => setView("manual")}
+              >
+                {t("userGuideFlow.modal.action.viewFullGuide")}
+              </Button>
+              <Button
+                type="link"
+                icon={<MessageOutlined aria-hidden="true" />}
+                onClick={() => {
+                  onClose();
+                  onNavigate("/assistant");
+                }}
+              >
+                {t("userGuideFlow.roadmap.askAssistant")}
+              </Button>
+            </Space>
           </div>
         ) : view === "manual" ? (
           <div className="user-guide-footer">
-            <Button onClick={onClose}>{t("userGuideFlow.modal.action.later")}</Button>
+            <Space wrap>
+              <Button onClick={onClose}>{t("userGuideFlow.modal.action.later")}</Button>
+              <Button
+                type="link"
+                icon={<ArrowLeftOutlined aria-hidden="true" />}
+                aria-label={t("userGuideFlow.manual.backToRoadmap")}
+                onClick={() => setView("roadmap")}
+              >
+                {t("userGuideFlow.manual.backToRoadmap")}
+              </Button>
+            </Space>
             <Space wrap>
               <Button type="link" onClick={() => setView("steps")}>
                 {t("userGuideFlow.manual.quickSteps")}
@@ -226,10 +262,16 @@ export default function UserGuideModal({
         ) : view === "roadmap" ? (
           /* 求职链路路线图：七阶段横向，每站 3 个入口各自直达。 */
           <CareerRoadmap
+            open={open}
+            mode={roadmapMode}
+            selectedStageId={roadmapStageId}
+            onModeChange={setRoadmapMode}
+            onSelectStage={setRoadmapStageId}
             onNavigate={onNavigate}
             onClose={onClose}
-            onOpenGuide={(sectionId) => {
+            onOpenGuide={(sectionId, stageId) => {
               setGuideSection(sectionId);
+              setRoadmapStageId(stageId);
               setView("manual");
             }}
           />

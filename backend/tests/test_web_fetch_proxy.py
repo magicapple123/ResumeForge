@@ -87,8 +87,8 @@ def test_fetcher_reuses_one_client_per_session(monkeypatch):
     monkeypatch.setattr(http_engine.net_proxy, "build_client", fake_build_client)
     fetcher = JobFetcher(None, resolver=_resolver)
     try:
-        fetcher.fetch("https://example.com/a")
-        fetcher.fetch("https://example.com/b")
+        fetcher.fetch("https://example.com/a", engine="http")
+        fetcher.fetch("https://example.com/b", engine="http")
     finally:
         fetcher.close()
 

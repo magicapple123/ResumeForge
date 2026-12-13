@@ -213,28 +213,30 @@
   font-size: 12px;
 }
 
+/* 第 8 项：来源是「一行可展开文字」，不套卡片——去掉边框与底色，只留条目分隔线。 */
 .assistant-sources.ant-collapse {
   display: block;
-  margin-top: 10px;
-  border: 1px solid var(--rf-border-subtle);
-  border-radius: 6px;
-  background: var(--rf-surface-alt);
+  margin-top: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .assistant-sources .ant-collapse-header {
   align-items: center !important;
-  padding: 8px 10px !important;
+  padding: 2px 0 !important;
   color: var(--rf-text-secondary) !important;
   font-size: 13px;
 }
 
-.assistant-sources .ant-collapse-content {
-  border-top: 1px solid var(--rf-border-subtle) !important;
-  background: var(--rf-surface);
+.assistant-sources.ant-collapse .ant-collapse-content {
+  border-top: 0 !important;
+  background: transparent !important;
 }
 
-.assistant-sources .ant-collapse-content-box {
-  padding: 10px 12px !important;
+.assistant-sources.ant-collapse .ant-collapse-content-box {
+  padding: 4px 0 0 !important;
+  background: transparent !important;
 }
 
 .assistant-sources ol {
@@ -403,11 +405,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border-radius: var(--rf-radius-control);
-  background: var(--rf-surface-alt);
+  /* 定稿原型里这行状态贴在正文下面，没有底色块——轻量，只有图标带语义色。 */
+  padding: 2px 0;
   color: var(--rf-text-secondary);
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 
 .assistant-proposal-result-icon {
@@ -417,7 +419,7 @@
 
 /* 第 11/12 项：终态四种语义色 + 行动入口与正文同一行、可换行。 */
 .assistant-proposal-result.is-error .assistant-proposal-result-icon {
-  color: var(--rf-danger-text);
+  color: var(--rf-danger);
 }
 
 .assistant-proposal-result.is-warning .assistant-proposal-result-icon {

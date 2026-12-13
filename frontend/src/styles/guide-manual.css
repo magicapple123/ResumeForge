@@ -89,12 +89,21 @@
   list-style: none;
 }
 
+/* 定稿原型：一行一条 —— 图标 + 加粗动词 + 说明文字，不铺整块底色。 */
 .guide-manual-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 18px max-content minmax(0, 1fr);
+  align-items: baseline;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--rf-fill-quaternary, rgba(0, 0, 0, 0.03));
+  padding: 4px 2px;
+}
+
+.guide-manual-row-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rf-text-secondary);
+  font-size: 14px;
 }
 
 .guide-manual-row-dot {
@@ -186,7 +195,7 @@
   color: inherit;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .guide-manual-body {
     display: block;
     max-height: none;
@@ -200,4 +209,65 @@
   .guide-manual-content {
     max-height: 60vh;
   }
+}
+
+/* ---- 定稿原型对齐（第 1 项）：编号圆点 + 竖线左轨、标题右侧动作、问答标题行 ---- */
+.guide-manual-nav {
+  position: relative;
+  gap: 0;
+}
+
+.guide-manual-nav-item {
+  position: relative;
+  padding: 9px 8px;
+}
+
+/* 轨道竖线：从第一颗圆点连到最后一颗，落在圆点中心。 */
+.guide-manual-nav-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 26px;
+  bottom: -9px;
+  width: 1px;
+  background: var(--rf-border, #e7ebf0);
+}
+
+.guide-manual-nav-index {
+  position: relative;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--rf-border, #e7ebf0);
+  background: var(--rf-surface, #fff);
+  font-size: 11px;
+}
+
+.guide-manual-nav-item.is-active .guide-manual-nav-index {
+  border-color: var(--rf-accent-blue, #7ba7d0);
+  background: var(--rf-accent-blue, #7ba7d0);
+  color: #fff;
+}
+
+.guide-manual-group-head,
+.guide-manual-faq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.guide-manual-faq-head {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rf-border-subtle, #e5e7eb);
+}
+
+.guide-manual-open {
+  padding: 0;
+  height: auto;
+}
+
+.guide-manual-groups .ant-tabs-nav {
+  margin-bottom: 8px;
 }

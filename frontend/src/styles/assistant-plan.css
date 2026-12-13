@@ -112,7 +112,8 @@
 }
 
 .assistant-plan-step-status.is-failed {
-  color: var(--rf-danger-text, #cf3f3f);
+  /* --rf-danger 在浅/深两套 token 里都有值（深色提亮），别用不存在的 *-text 变体。 */
+  color: var(--rf-danger, #cf3f3f);
 }
 
 .assistant-plan-check {

@@ -138,6 +138,23 @@ def test_bind_account_first_sync_and_90_day_window(client, servers):
         assert db.query(MailMessage).filter(MailMessage.account_id == row.id).count() > 0
 
 
+def test_needs_reply_filter_returns_latest_inbound_message_per_thread(client, servers):
+    imap, smtp = servers
+    seed_standard(imap)
+    account = _create_account(client, imap, smtp)
+    _sync(client, account["id"])
+
+    page = _page(client, view="all", needs_reply_only=True, limit=100)
+    items = page["items"]
+
+    assert items
+    assert all(item["needs_reply"] for item in items)
+    assert all(not item["is_sent"] and not item["is_draft"] for item in items)
+    thread_ids = [item["thread_id"] for item in items]
+    assert len(thread_ids) == len(set(thread_ids))
+    assert page["total"] == len(items)
+
+
 def test_external_state_reconciliation_delete_read_and_star(client, servers):
     imap, smtp = servers
     seeded = seed_standard(imap)

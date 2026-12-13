@@ -83,9 +83,9 @@ function resetApi() {
   api.updateFlags.mockResolvedValue({ message_id: 11, is_read: true, is_starred: true });
 }
 
-function renderPage() {
+function renderPage(initialEntry = "/mail") {
   return render(
-    <MemoryRouter initialEntries={["/mail"]}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <AntdApp>
         <MailPage />
       </AntdApp>
@@ -149,6 +149,27 @@ describe("MailPage folder and account switching", () => {
     await waitFor(() =>
       expect(api.listMessages).toHaveBeenCalledWith(
         expect.objectContaining({ view: "job", keyword: "abc", accountId: 1 }),
+      ),
+    );
+  });
+});
+
+describe("MailPage needs-reply deep link", () => {
+  it("opens the latest unanswered message filter and lets the user clear it", async () => {
+    renderPage("/mail?needs_reply=1");
+
+    await waitFor(() =>
+      expect(api.listMessages).toHaveBeenLastCalledWith(
+        expect.objectContaining({ view: "all", needsReplyOnly: true }),
+      ),
+    );
+    const toggle = screen.getByRole("button", { name: t("mail.toolbar.needsReply") });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(api.listMessages).toHaveBeenLastCalledWith(
+        expect.objectContaining({ needsReplyOnly: false }),
       ),
     );
   });
@@ -434,7 +455,9 @@ describe("MailPage 批量 AI 识别（Q-10）", () => {
       }),
     );
     // 取消入口在页头任务条上：页面必须把"有人在看"这件事声明出去。
-    await waitFor(() => expect(taskMocks.attachAiTaskUi).toHaveBeenCalledWith("mail_ai_classify#3"));
+    await waitFor(() =>
+      expect(taskMocks.attachAiTaskUi).toHaveBeenCalledWith("mail_ai_classify#3"),
+    );
   });
 
   it("结果回来时刷新列表、清空选择并说明识别了几封", async () => {

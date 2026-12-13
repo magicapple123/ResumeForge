@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ...models.external_resume import ExternalResume
 from ...models.mail_account import MAIL_FOLDER_SENT, MailAccount, MailCredential, MailFolder
@@ -223,6 +223,7 @@ def query_messages(
     limit: int,
     sort: str = "newest",
     exclude_sent: bool = False,
+    needs_reply_only: bool = False,
 ) -> tuple[list[tuple[MailMessage, MailFolder, MailAccount]], int]:
     """列表查询：返回本页行与过滤后的总数。
 
@@ -248,6 +249,26 @@ def query_messages(
     if account_id is not None:
         base = base.where(MailMessage.account_id == account_id)
     base = _apply_view(base, view)
+    if needs_reply_only:
+        inbound_message = aliased(MailMessage)
+        latest_inbound_id = (
+            select(inbound_message.id)
+            .where(
+                inbound_message.thread_id == MailThread.id,
+                inbound_message.dataset_key == dataset_key,
+                inbound_message.is_sent.is_(False),
+                inbound_message.is_draft.is_(False),
+                inbound_message.remote_deleted_at.is_(None),
+            )
+            .order_by(inbound_message.received_at.desc(), inbound_message.id.desc())
+            .limit(1)
+            .correlate(MailThread)
+            .scalar_subquery()
+        )
+        base = base.join(MailThread, MailThread.id == MailMessage.thread_id).where(
+            MailThread.needs_reply.is_(True),
+            MailMessage.id == latest_inbound_id,
+        )
     if exclude_sent and view != "sent":
         # sent 视图本身只含已发送，再排除即为空集；这里显式跳过而不是断言，
         # 因为前端切视图时可能沿用旧的开关状态（不持久化，但请求有先后）。
@@ -291,7 +312,8 @@ def query_messages(
         )
     elif effective_sort == "category_priority":
         # 求职相关优先：会话分类非 other 或消息本身 job_related；再按时间倒序。
-        base = base.outerjoin(MailThread, MailThread.id == MailMessage.thread_id)
+        if not needs_reply_only:
+            base = base.outerjoin(MailThread, MailThread.id == MailMessage.thread_id)
         priority = case(
             (or_(MailThread.category != "other", MailMessage.job_related.is_(True)), 1),
             else_=0,

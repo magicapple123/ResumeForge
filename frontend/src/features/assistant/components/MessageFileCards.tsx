@@ -18,6 +18,7 @@ import {
   FileTextOutlined,
   FileWordOutlined,
   FolderOpenOutlined,
+  Html5Outlined,
 } from "@ant-design/icons";
 import { Alert, App, Button, Drawer, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,6 +31,7 @@ import {
 } from "../../../api/userFiles";
 import { ApiError } from "../../../api/client";
 import LoadingBlock from "../../../components/common/LoadingBlock";
+import MarkdownBlock from "../../../components/common/MarkdownBlock";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import type { AssistantToolCall, AssistantToolFile } from "../../../types";
@@ -69,7 +71,8 @@ function FormatIcon({ format }: { format: FileFormat }) {
   if (format === "docx") return <FileWordOutlined />;
   if (format === "md") return <FileMarkdownOutlined />;
   if (format === "csv") return <FileExcelOutlined />;
-  if (format === "json" || format === "html") return <CodeOutlined />;
+  if (format === "json") return <CodeOutlined />;
+  if (format === "html") return <Html5Outlined />;
   return <FileTextOutlined />;
 }
 
@@ -81,6 +84,72 @@ function isTextPreview(format: FileFormat): boolean {
     format === "csv" ||
     format === "txt" ||
     format === "json"
+  );
+}
+
+/** CSV 的一行：支持双引号包住的逗号与 `""` 转义（助手生成的表格都走这条）。 */
+function parseCsvRow(line: string): string[] {
+  const cells: string[] = [];
+  let value = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (quoted) {
+      if (char === '"') {
+        if (line[i + 1] === '"') {
+          value += '"';
+          i += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        value += char;
+      }
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === ",") {
+      cells.push(value);
+      value = "";
+    } else value += char;
+  }
+  cells.push(value);
+  return cells;
+}
+
+/** CSV 详情按表格展示：第一行是表头，其余是数据。 */
+function CsvTable({ text }: { text: string }) {
+  const rows = useMemo(
+    () =>
+      text
+        .split(/\r?\n/)
+        .filter((line) => line.length > 0)
+        .map(parseCsvRow),
+    [text],
+  );
+  if (rows.length === 0) return null;
+  const [head, ...body] = rows;
+  return (
+    <div className="assistant-file-csv-wrap">
+      <table className="assistant-file-csv">
+        <thead>
+          <tr>
+            {head.map((cell, index) => (
+              <th key={index}>{cell}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {body.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {head.map((_, cellIndex) => (
+                <td key={cellIndex}>{row[cellIndex] ?? ""}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -150,13 +219,9 @@ function FileDetail({
     >
       <div className="assistant-file-detail-meta">
         <Tag>{FORMAT_LABEL[format]}</Tag>
+        {/* 标签已经写了格式，这里只补大小，别重复成「Markdown 格式 Markdown · 40 B」。 */}
         {typeof size === "number" ? (
-          <Typography.Text type="secondary">
-            {t("assistantUi.files.detailMeta", {
-              format: FORMAT_LABEL[format],
-              size: formatBytes(size),
-            })}
-          </Typography.Text>
+          <Typography.Text type="secondary">{formatBytes(size)}</Typography.Text>
         ) : null}
       </div>
       {format === "pdf" || format === "html" ? (
@@ -173,13 +238,25 @@ function FileDetail({
           <Alert type="error" showIcon title={error} />
         ) : (
           <>
-            <Alert
-              type="info"
-              showIcon
-              title={t("assistantUi.files.textNote")}
-              style={{ marginBottom: 12 }}
-            />
-            <pre className="assistant-file-detail-text">{text}</pre>
+            {/* 第 6 项：CSV 按表格、Markdown 按排版、Word/TXT/JSON 按原文。
+                只有后三种才是「提取出的纯文本」，表格与排版不需要这句免责。 */}
+            {format !== "csv" && format !== "md" ? (
+              <Alert
+                type="info"
+                showIcon
+                title={t("assistantUi.files.textNote")}
+                style={{ marginBottom: 12 }}
+              />
+            ) : null}
+            {format === "csv" ? <CsvTable text={text} /> : null}
+            {format === "md" ? (
+              <div className="assistant-file-detail-markdown">
+                <MarkdownBlock content={text} />
+              </div>
+            ) : null}
+            {format !== "csv" && format !== "md" ? (
+              <pre className="assistant-file-detail-text">{text}</pre>
+            ) : null}
           </>
         )
       ) : (

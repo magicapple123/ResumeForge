@@ -197,7 +197,7 @@ def test_json_response_is_kept_as_payload():
     fetcher = JobFetcher(
         http_transport=_client(handler), resolver=_resolver, config=FetchConfig(min_interval=0)
     )
-    page = fetcher.fetch("https://example.com/api/jobs")
+    page = fetcher.fetch("https://example.com/api/jobs", engine="http")
     assert page.content_type.startswith("application/json")
     assert page.json_payloads and page.json_payloads[0]["data"][0]["title"] == "Java 开发"
 
@@ -221,12 +221,12 @@ def test_task_page_budget_and_per_host_interval():
         limiter=HostRateLimiter(min_interval=2.0, clock=lambda: clock["now"], sleeper=sleeper),
         config=FetchConfig(max_pages=MAX_PAGES_PER_TASK),
     )
-    fetcher.fetch("https://example.com/a")
-    fetcher.fetch("https://example.com/b")
+    fetcher.fetch("https://example.com/a", engine="http")
+    fetcher.fetch("https://example.com/b", engine="http")
     assert slept and slept[0] > 1.5
     for index in range(MAX_PAGES_PER_TASK - 2):
-        fetcher.fetch(f"https://example.com/page-{index}")
+        fetcher.fetch(f"https://example.com/page-{index}", engine="http")
     assert fetcher.pages_fetched == MAX_PAGES_PER_TASK
     with pytest.raises(WebFetchError) as excinfo:
-        fetcher.fetch("https://example.com/too-many")
+        fetcher.fetch("https://example.com/too-many", engine="http")
     assert "上限" in str(excinfo.value)

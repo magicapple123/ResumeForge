@@ -69,6 +69,7 @@ describe("ActionProposalCard", () => {
     getWriteProposal.mockResolvedValue({ proposal: proposal() });
     renderCard(proposal());
     expect(screen.getByText("日历提醒新提醒")).toBeTruthy();
+    expect(screen.queryByText("create_reminder")).toBeNull();
     expect(screen.getByText("新增 1 条（2 个字段）")).toBeTruthy();
     expect(screen.getByText(/面试复盘/)).toBeTruthy();
     await waitFor(() => {

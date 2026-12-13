@@ -26,10 +26,12 @@ interface Props {
   counts: Record<string, number>;
   searchValue: string;
   onlyAttachment: boolean;
+  needsReplyOnly: boolean;
   showContextToggle: boolean;
   onViewChange: (view: MailView) => void;
   onSearchChange: (value: string) => void;
   onAttachmentOnlyChange: (value: boolean) => void;
+  onNeedsReplyChange: (value: boolean) => void;
   onOpenContext: () => void;
 }
 
@@ -38,10 +40,12 @@ export default function MailFilterBar({
   counts,
   searchValue,
   onlyAttachment,
+  needsReplyOnly,
   showContextToggle,
   onViewChange,
   onSearchChange,
   onAttachmentOnlyChange,
+  onNeedsReplyChange,
   onOpenContext,
 }: Props) {
   useLocale();
@@ -83,6 +87,15 @@ export default function MailFilterBar({
           onChange={(event) => onSearchChange(event.target.value)}
         />
       </div>
+      <Button
+        className={needsReplyOnly ? "rf-mail-filter-button is-active" : "rf-mail-filter-button"}
+        icon={<MailOutlined />}
+        aria-label={t("mail.toolbar.needsReply")}
+        aria-pressed={needsReplyOnly}
+        onClick={() => onNeedsReplyChange(!needsReplyOnly)}
+      >
+        {t("mail.toolbar.needsReply")}
+      </Button>
       <Button
         className={onlyAttachment ? "rf-mail-filter-button is-active" : "rf-mail-filter-button"}
         icon={<FilterOutlined />}

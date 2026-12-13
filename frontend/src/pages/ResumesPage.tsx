@@ -40,7 +40,7 @@ import ResumeFilterBar from "./resumes/ResumeFilterBar";
 import { useResumesPageView } from "./resumes/useResumesPageView";
 
 /** 本模块消费的深链参数（登记在 `utils/deepLinks.ts`，守卫双向比对）。 */
-export const DEEP_LINK_PARAMS: readonly string[] = ["resume_id"];
+export const DEEP_LINK_PARAMS: readonly string[] = ["resume_id", "workbench"];
 
 export default function ResumesPage() {
   useLocale();
@@ -97,10 +97,22 @@ export default function ResumesPage() {
   // 关闭详情时把参数从 URL 移除（replace，不打历史）。镜像 JobsPage 的 job_id 模式。
   const [previewId, setPreviewId] = useState<number | null>(() => {
     const raw = searchParams.get("resume_id");
-    return raw && /^\d+$/.test(raw) ? Number(raw) : null;
+    const id = Number(raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
   });
   // 新建 → 前往制作台：只作用于**这一次**打开（关掉详情就复位，见 onClose）。
-  const [autoWorkbench, setAutoWorkbench] = useState(false);
+  const [autoWorkbench, setAutoWorkbench] = useState(() => searchParams.get("workbench") === "1");
+  const resumeIdParam = searchParams.get("resume_id");
+  const workbenchParam = searchParams.get("workbench");
+  // The route may change while this page stays mounted, such as opening a resume from the guide.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    const id = Number(resumeIdParam);
+    const validId = Number.isInteger(id) && id > 0 ? id : null;
+    setPreviewId(validId);
+    setAutoWorkbench(validId !== null && workbenchParam === "1");
+  }, [resumeIdParam, workbenchParam]);
+  /* eslint-enable react-hooks/set-state-in-effect */
   const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
@@ -415,6 +427,7 @@ export default function ResumesPage() {
             (previous) => {
               const next = new URLSearchParams(previous);
               next.delete("resume_id");
+              next.delete("workbench");
               return next;
             },
             { replace: true },

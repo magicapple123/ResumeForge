@@ -76,7 +76,12 @@ export default function ProposalResultNote({
 }) {
   useLocale();
   const navigate = useNavigate();
-  const meta = STATUS_META[result.status] ?? STATUS_META.failed;
+  const known = STATUS_META[result.status];
+  const meta = known ?? {
+    labelKey: "assistantUi.proposalResult.otherStatus" as MessageKey,
+    icon: <InfoCircleFilled />,
+    tone: "info" as Tone,
+  };
   const changed = versionChanged(result);
   const resumeId = result.resume_id ?? null;
   const openResume = () => {
@@ -126,6 +131,11 @@ export default function ProposalResultNote({
                 revision={result.revision ?? null}
               />
             </>
+          ) : null}
+          {!known && resumeId !== null ? (
+            <Button type="link" size="small" onClick={openResume}>
+              {t("assistantUi.proposalResult.viewResume")}
+            </Button>
           ) : null}
           {(result.status === "failed" || result.status === "unknown") && resumeId !== null ? (
             <Button type="link" size="small" onClick={openResume}>

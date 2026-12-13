@@ -9,7 +9,7 @@
 const questionBankPanel = {
   "questionBankPanel.page.title": "Personalized question bank",
   "questionBankPanel.page.description":
-    "Choose a job, an internal or external resume, or upload materials to generate basics, project deep-dives, and questions for the interviewer.",
+    "Pick at least a job or a resume; you can also upload materials to generate basics, project deep-dives, and questions for the interviewer.",
   "questionBankPanel.select.jobPlaceholder": "Related job (optional, type to search)",
   "questionBankPanel.select.resumePlaceholder": "Related resume (optional, type to search)",
   "questionBankPanel.form.jobLabel": "Target job",

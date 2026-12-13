@@ -13,7 +13,7 @@
  * 工具调用折叠面板、附件、右键菜单这些仍然整树重跑）。右键菜单一并收进 memo 边界：
  * `actionsFor` 每次渲染都是新数组，留在外面会连累 RowContextMenu 一起重渲染。
  */
-import { Alert, Button, Tooltip, Typography } from "antd";
+import { Button, Tooltip } from "antd";
 import { memo, useState } from "react";
 import type { MouseEvent } from "react";
 import type { AssistantMessage, AssistantReferenceKind, AssistantSource } from "../../../types";
@@ -31,6 +31,7 @@ import MessageRoundStats from "./MessageRoundStats";
 import { useMessageMenuItems } from "./useMessageMenuItems";
 import { useSaveKnowledge } from "./useSaveKnowledge";
 import ProposalResultNote from "./ProposalResultNote";
+import AssistantRunNotice from "./AssistantRunNotice";
 import MessageFileCards from "./MessageFileCards";
 import {
   AssistantMessageContent,
@@ -218,7 +219,9 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
       <MessageAttachments attachments={item.attachments} />
       {/* Q-30 第 6 项：本轮生成的文件卡（导出简历 / 写文本 / 写 PDF）。 */}
       {item.role === "assistant" ? (
-        <MessageFileCards calls={item.context.tool_calls ?? []} />
+        <div data-message-files={item.id}>
+          <MessageFileCards calls={item.context.tool_calls ?? []} />
+        </div>
       ) : null}
       {/* 正常回答：来源就在回答下方（用户气泡不再出现来源卡）。 */}
       {item.role === "assistant" && !failed ? <MessageSources sources={sources} /> : null}
@@ -227,44 +230,25 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
       {item.role === "user" ? <MessageSkills skills={item.context.skills ?? []} /> : null}
       {/* T23：这一轮注入过哪些记忆（一行小字，可展开快照）。 */}
       {item.role === "assistant" ? <MemoryReferenceNote memories={item.context.memories} /> : null}
-      {(() => {
-        if (
-          item.status !== "error" &&
-          item.status !== "interrupted" &&
-          item.status !== "cancelled"
-        ) {
-          return null;
-        }
-        if (item.status === "error" && !item.error) return null;
-        const retryAction = (item.context.tool_calls ?? []).some((call) => call.changed) ? (
-          <Typography.Text type="secondary">
-            {t("assistantUi.messageList.retryWriteBlocked")}
-          </Typography.Text>
-        ) : onRegenerate ? (
-          <Button size="small" disabled={regenerateDisabled} onClick={() => onRegenerate(item)}>
-            {t("assistantUi.messageList.retry")}
-          </Button>
-        ) : undefined;
-        if (item.status === "interrupted") {
-          return (
-            <Alert
-              type="warning"
-              title={t("assistantUi.messageList.interrupted")}
-              action={retryAction}
-            />
-          );
-        }
-        if (item.status === "cancelled") {
-          return (
-            <Alert
-              type="info"
-              title={item.error || t("assistantUi.messageList.cancelled")}
-              action={retryAction}
-            />
-          );
-        }
-        return <Alert type="error" title={item.error} action={retryAction} />;
-      })()}
+      {/* 第 11/12 项：终态提示是贴着正文的一行（图标 + 一句话 + 需要时一个操作），
+          不是通栏 Alert；具体文案按真实状态分流，见 AssistantRunNotice。 */}
+      {item.role === "assistant" ? (
+        <AssistantRunNotice
+          item={item}
+          onRegenerate={onRegenerate}
+          regenerateDisabled={regenerateDisabled}
+          onCheckFiles={
+            (item.context.tool_calls ?? []).some((call) => call.file)
+              ? () => {
+                  const target = document.querySelector<HTMLElement>(
+                    `[data-message-files="${item.id}"]`,
+                  );
+                  target?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {/* #7 失败态：这一轮没跑完，但检索确实发生过——来源放在错误提示**下方**，
               并标明它是「上次检索到的来源」，不要读成这轮失败结论的出处。 */}
       {item.role === "assistant" && failed ? <MessageSources sources={sources} stale /> : null}
