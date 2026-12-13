@@ -75,7 +75,9 @@ describe("ExternalResumeRecognizeEmptyState（#18）", () => {
     taskMocks.startAiTask.mockResolvedValue({ id: 5, key: "external_ocr#5" });
     renderEmptyState();
 
-    fireEvent.click(await screen.findByRole("button", { name: t("externalEdit.recognize.action") }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("externalEdit.recognize.action") }),
+    );
 
     await waitFor(() => expect(taskMocks.startAiTask).toHaveBeenCalledOnce());
     const input = taskMocks.startAiTask.mock.calls[0][0] as {
@@ -92,7 +94,9 @@ describe("ExternalResumeRecognizeEmptyState（#18）", () => {
     apiMocks.getExternalResume.mockResolvedValue(fresh);
     const onRecordChange = renderEmptyState();
 
-    fireEvent.click(await screen.findByRole("button", { name: t("externalEdit.recognize.action") }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("externalEdit.recognize.action") }),
+    );
     // 轮询层拿到 succeeded：结果经 sink 派发
     await act(async () => {
       applyExternalOcrResult(5, {
@@ -112,7 +116,9 @@ describe("ExternalResumeRecognizeEmptyState（#18）", () => {
     taskMocks.cancelAiTaskEntry.mockResolvedValue(undefined);
     renderEmptyState();
 
-    fireEvent.click(await screen.findByRole("button", { name: t("externalEdit.recognize.action") }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("externalEdit.recognize.action") }),
+    );
     // 等待期必须写着"OCR 段不可硬中止"，不能谎称已终止。
     expect(await screen.findByText(t("externalEdit.recognize.stopNote"))).toBeInTheDocument();
 
@@ -127,16 +133,20 @@ describe("ExternalResumeRecognizeEmptyState（#18）", () => {
     // 后端原因是**数据**，不是界面文案：本用例只钉"原样显示、不吞不改"，
     // 所以用 ASCII 哨兵（中文断言会进 cjkRatchet 的存量计数，而这里没有可翻的文案）。
     const BACKEND_REASON = "external-ocr-model-not-configured";
-    taskMocks.startAiTask.mockImplementation(async (input: { onFinished?: (t: unknown) => void }) => {
-      input.onFinished?.({
-        status: "failed",
-        error: BACKEND_REASON,
-      });
-      return { id: 5, key: "external_ocr#5" };
-    });
+    taskMocks.startAiTask.mockImplementation(
+      async (input: { onFinished?: (t: unknown) => void }) => {
+        input.onFinished?.({
+          status: "failed",
+          error: BACKEND_REASON,
+        });
+        return { id: 5, key: "external_ocr#5" };
+      },
+    );
     renderEmptyState();
 
-    fireEvent.click(await screen.findByRole("button", { name: t("externalEdit.recognize.action") }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("externalEdit.recognize.action") }),
+    );
     expect(await screen.findByText(BACKEND_REASON)).toBeInTheDocument();
   });
 });

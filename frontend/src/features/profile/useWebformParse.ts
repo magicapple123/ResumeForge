@@ -156,9 +156,7 @@ export function useWebformParse({ fields, applyRows }: Options) {
     const nextRows = webformToReviewRows(result.values, result.custom, currentFields);
     const fill = () => {
       setWarnings(
-        nextRows.length === 0
-          ? [...result.warnings, t(EMPTY_WARNING_KEY)]
-          : result.warnings,
+        nextRows.length === 0 ? [...result.warnings, t(EMPTY_WARNING_KEY)] : result.warnings,
       );
       setRecognizedText(result.recognizedText);
       setSource(result.parseEngine);
@@ -224,9 +222,7 @@ export function useWebformParse({ fields, applyRows }: Options) {
           taskKeyRef.current = null;
           if (task.status === "failed") {
             resetOutcome();
-            message.error(
-              task.error || t("featuresMisc.webformParse.failed"),
-            );
+            message.error(task.error || t("featuresMisc.webformParse.failed"));
           }
         },
       });

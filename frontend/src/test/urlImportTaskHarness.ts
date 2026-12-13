@@ -14,10 +14,7 @@
 import type { FromUrlPreview, PreviewPayload } from "../features/jobs/importFromUrlApi";
 
 /** 任务 payload（与 `useUrlImportBatch` 组出来的一致）→ 同步预览接口的请求体。 */
-export function previewRequestOf(
-  url: string,
-  payload: Record<string, unknown>,
-): PreviewPayload {
+export function previewRequestOf(url: string, payload: Record<string, unknown>): PreviewPayload {
   return {
     url,
     engine: (payload.engine as PreviewPayload["engine"]) ?? "auto",

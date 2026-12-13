@@ -166,11 +166,9 @@ beforeEach(() => {
   pendingTasks.clear();
   aiTaskMocks.startAiTask.mockReset();
   // 取消 = 通知服务端停 + 轮询拿到 canceled：替身把终态直接推回调用方。
-  aiTaskMocks.cancelAiTaskEntry
-    .mockReset()
-    .mockImplementation(async (key: string) => {
-      pendingTasks.get(key)?.({ status: "cancelled" });
-    });
+  aiTaskMocks.cancelAiTaskEntry.mockReset().mockImplementation(async (key: string) => {
+    pendingTasks.get(key)?.({ status: "cancelled" });
+  });
 });
 
 afterEach(() => {

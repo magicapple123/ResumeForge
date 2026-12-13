@@ -97,9 +97,7 @@ export function applyWebformParseResult(
       data && typeof data.values === "object" && data.values !== null
         ? (data.values as Record<string, string>)
         : {},
-    custom: Array.isArray(data?.custom)
-      ? (data.custom as WebFormExtraProfileParsedItem[])
-      : [],
+    custom: Array.isArray(data?.custom) ? (data.custom as WebFormExtraProfileParsedItem[]) : [],
     warnings: Array.isArray(data?.warnings) ? (data.warnings as string[]) : [],
     parseEngine: (data?.parse_engine as RecognitionSource | undefined) ?? "local",
     recognizedText: String(data?.recognized_text ?? ""),

@@ -52,7 +52,9 @@ export default function AiPolishAlerts({ tooLong, modelMissing, error, limit }: 
         />
       )}
 
-      {error && <Alert type="error" showIcon title={t("aiPolish.error.title")} description={error} />}
+      {error && (
+        <Alert type="error" showIcon title={t("aiPolish.error.title")} description={error} />
+      )}
     </>
   );
 }

@@ -10,7 +10,11 @@
  * 改一个忘了另一个就会写成"旧批次的结果覆盖新行"（#8）。
  */
 import type { FromUrlPreview, FromUrlRow } from "./importFromUrlApi";
-import type { JobUrlImportEntry, JobUrlImportPlanItem, JobUrlImportTaskResult } from "./jobUrlImportStore";
+import type {
+  JobUrlImportEntry,
+  JobUrlImportPlanItem,
+  JobUrlImportTaskResult,
+} from "./jobUrlImportStore";
 import type { RunnerItem } from "./importUrlQueue";
 import type { EditableRow } from "./ImportFromUrlPreviewTable";
 import type { VisualReview } from "./useVisualRecapture";

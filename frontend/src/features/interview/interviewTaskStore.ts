@@ -175,10 +175,7 @@ export function clearDrillAnswerResult(taskId?: number): void {
 }
 
 /** 接收一次深挖结果（sink 本体，也供测试直接调用）。 */
-export function applyDrillAnswerResult(
-  taskId: number,
-  data: Record<string, unknown> | null,
-): void {
+export function applyDrillAnswerResult(taskId: number, data: Record<string, unknown> | null): void {
   const session = data?.session as DrillAnswerResult["session"] | undefined;
   if (!session) return;
   drillLatest = {
@@ -241,10 +238,7 @@ export function consumePendingTranscribeText(): string | null {
 }
 
 /** 接收一次转写结果（sink 本体，也供测试直接调用）。 */
-export function applyTranscribeResult(
-  taskId: number,
-  data: Record<string, unknown> | null,
-): void {
+export function applyTranscribeResult(taskId: number, data: Record<string, unknown> | null): void {
   const text = typeof data?.text === "string" ? data.text.trim() : "";
   const result: TranscribeTaskResult = {
     taskId,

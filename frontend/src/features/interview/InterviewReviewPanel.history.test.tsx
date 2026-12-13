@@ -86,12 +86,10 @@ function renderPanel(props: Partial<React.ComponentProps<typeof InterviewReviewP
 }
 
 beforeEach(() => {
-  aiTaskMocks.startAiTask
-    .mockReset()
-    .mockImplementation(async (input: { kind: string }) => ({
-      id: 51,
-      key: `${input.kind}#51`,
-    }));
+  aiTaskMocks.startAiTask.mockReset().mockImplementation(async (input: { kind: string }) => ({
+    id: 51,
+    key: `${input.kind}#51`,
+  }));
   aiTaskMocks.cancelAiTaskEntry.mockReset().mockResolvedValue(undefined);
   apiMocks.optimizeResumeFromInterview.mockReset().mockResolvedValue(OPTIMIZE);
   apiMocks.listReviews.mockReset().mockResolvedValue([]);

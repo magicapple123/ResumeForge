@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 岗位新增/编辑弹窗：手动添加、识别导入、备注图片与来源标注。 */
-import {App, Form, Modal} from "antd";
+import { App, Form, Modal } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createJob, updateJob } from "../../api/jobs";
 import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
@@ -192,8 +192,12 @@ export default function JobFormModal({
       consume();
       return;
     }
-    const { warnings, parse_engine: recognitionSource, recognized_text: recognized, ...draft } =
-      items[0];
+    const {
+      warnings,
+      parse_engine: recognitionSource,
+      recognized_text: recognized,
+      ...draft
+    } = items[0];
     const hasContent = RECOGNIZED_CONTENT_FIELDS.some((field) => (draft[field] ?? "").trim());
     // 没有任何识别内容时（图片识别失败时的本地草稿就是这样）不要回填：无条件写入
     // 会把用户已经手填的标题、公司一起抹掉。判定只看**内容字段**——job_type 和

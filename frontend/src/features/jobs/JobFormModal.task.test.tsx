@@ -56,9 +56,7 @@ function labelPattern(label: string): RegExp {
 }
 
 /** 任务几乎立刻完成：结果经 sink 派发（等价于轮询层拿到 succeeded 的那一次）。 */
-function mockParse(
-  result: { items: unknown[] } & Omit<Partial<JobMultiParseResult>, "items">,
-) {
+function mockParse(result: { items: unknown[] } & Omit<Partial<JobMultiParseResult>, "items">) {
   const items = result.items as ParsedJobDraft[];
   const data: JobMultiParseResult = {
     items,

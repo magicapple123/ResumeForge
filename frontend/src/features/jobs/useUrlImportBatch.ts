@@ -350,7 +350,11 @@ export function useUrlImportBatch(): UrlImportBatch {
       };
       setJobUrlImportActive(active);
       setJobUrlImportSettle(null);
-      void launch(targets.map((item) => item.url), optionsRef.current, active);
+      void launch(
+        targets.map((item) => item.url),
+        optionsRef.current,
+        active,
+      );
       return targets.length;
     },
     [launch],

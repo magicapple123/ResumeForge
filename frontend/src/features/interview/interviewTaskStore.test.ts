@@ -117,5 +117,4 @@ describe("interviewTaskStore", () => {
     clearDrillAnswerResult(904);
     expect(getDrillAnswerResult()).toBeNull();
   });
-
 });

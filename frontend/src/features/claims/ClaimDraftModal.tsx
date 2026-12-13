@@ -5,7 +5,7 @@
  * 草稿一律带「待确认」状态入库，所以这里的核对环节不是走过场：用户至少要看一眼
  * 原始事实有没有被曲解。候选表述允许就地改，因为那是最常需要调整的一栏。
  */
-import {App, Button, Input, Modal, Popconfirm, Select, Space, Typography, } from "antd";
+import { App, Button, Input, Modal, Popconfirm, Select, Space, Typography } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import EmptyState from "../../components/common/EmptyState";
 import InlineConfirmBar from "../../components/common/InlineConfirmBar";
@@ -455,9 +455,7 @@ export default function ClaimDraftModal({ open, onClose, onSaved }: Props) {
           />
         )}
 
-        {rows.length > 0 && (
-          <ClaimDraftRows rows={rows} onToggle={toggle} onChange={update} />
-        )}
+        {rows.length > 0 && <ClaimDraftRows rows={rows} onToggle={toggle} onChange={update} />}
       </Space>
     </Modal>
   );

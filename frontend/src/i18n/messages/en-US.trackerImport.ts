@@ -46,6 +46,7 @@ const trackerImport = {
   "trackerImport.task.label": "Recognize application updates",
   /** The task returns raw records only; the merge verdict comes from the save step. */
   "trackerImport.pending.tag": "Pending",
-  "trackerImport.pending.reason": "Saving merges by company and role; the save result tells you whether it was added or updated.",
+  "trackerImport.pending.reason":
+    "Saving merges by company and role; the save result tells you whether it was added or updated.",
 } as const;
 export default trackerImport;

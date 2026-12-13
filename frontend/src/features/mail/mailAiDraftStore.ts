@@ -83,7 +83,9 @@ export function emptyRequirements(): MailAiRequirementsIn {
 }
 
 function toStrings(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
 }
 
 /** 读回未提交的输入；没有、或存储不可用（隐私模式）返回 `null`。 */
@@ -140,7 +142,8 @@ export function applyMailAiDraftResult(taskId: number, data: Record<string, unkn
     subject: typeof data?.subject === "string" ? data.subject : "",
     bodyText: typeof data?.body_text === "string" ? data.body_text : "",
     model: typeof data?.model === "string" ? data.model : "",
-    outboundPreview: preview && typeof preview === "object" ? (preview as Record<string, unknown>) : null,
+    outboundPreview:
+      preview && typeof preview === "object" ? (preview as Record<string, unknown>) : null,
     contextUsed: toStrings(data?.context_used),
     degraded: Boolean(data?.degraded),
     error: typeof data?.error === "string" ? data.error : "",
@@ -152,7 +155,8 @@ export function applyMailAiDraftResult(taskId: number, data: Record<string, unkn
 export function hasRunningMailAiDraftTask(): boolean {
   return getBackgroundTasks().some(
     (task) =>
-      task.kind === MAIL_AI_DRAFT_TASK_KIND && (task.status === "pending" || task.status === "running"),
+      task.kind === MAIL_AI_DRAFT_TASK_KIND &&
+      (task.status === "pending" || task.status === "running"),
   );
 }
 

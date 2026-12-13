@@ -15,10 +15,7 @@ const aiTaskMocks = vi.hoisted(() => ({
 
 vi.mock("../../utils/aiTaskEntry", () => aiTaskMocks);
 
-import {
-  applyTranscribeResult,
-  failTranscribeResult,
-} from "../interview/interviewTaskStore";
+import { applyTranscribeResult, failTranscribeResult } from "../interview/interviewTaskStore";
 import { transcribeSegment } from "./transcribe";
 
 const PCM = new Int16Array([1, 2, 3, 4, 5, 6, 7, 8]);

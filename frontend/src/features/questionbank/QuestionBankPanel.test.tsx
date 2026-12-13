@@ -45,9 +45,8 @@ const taskMocks = vi.hoisted(() => ({
 }));
 vi.mock("../../utils/aiTaskEntry", () => taskMocks);
 
-
 beforeEach(() => resetQuestionBankMocks(apiMocks, jobsMocks, resumesMocks));
-  installQuestionBankTaskMock(taskMocks, apiMocks);
+installQuestionBankTaskMock(taskMocks, apiMocks);
 
 afterEach(cleanupQuestionBankPanel);
 

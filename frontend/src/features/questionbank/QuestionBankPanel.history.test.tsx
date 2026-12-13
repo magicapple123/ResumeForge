@@ -39,7 +39,6 @@ const taskMocks = vi.hoisted(() => ({
 }));
 vi.mock("../../utils/aiTaskEntry", () => taskMocks);
 
-
 const RESULT = {
   job_id: 1,
   job_title: "后端开发工程师",

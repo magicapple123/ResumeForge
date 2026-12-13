@@ -43,7 +43,12 @@ function draft(title: string): ParsedJobDraft {
 
 /** 面板只认这三个回调的调用与否，所以每个用例都给独立的 spy。 */
 function renderPanel(overrides: Partial<Parameters<typeof MultiJobDraftPanel>[0]> = {}) {
-  const callbacks = { onSaved: vi.fn(), onClose: vi.fn(), onEditSingle: vi.fn(), onCancel: vi.fn() };
+  const callbacks = {
+    onSaved: vi.fn(),
+    onClose: vi.fn(),
+    onEditSingle: vi.fn(),
+    onCancel: vi.fn(),
+  };
   const busyRef = { current: false };
   render(
     <AntdApp>
@@ -68,7 +73,9 @@ describe("MultiJobDraftPanel 批量保存", () => {
     apiMocks.createJob.mockResolvedValue({ id: 7 });
     const { onSaved, onClose, busyRef } = renderPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: t("jobsUi.action.saveSelected", { count: 2 }) }));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("jobsUi.action.saveSelected", { count: 2 }) }),
+    );
 
     await waitFor(() => expect(apiMocks.createJob).toHaveBeenCalledTimes(2));
     // 顺序 = 勾选顺序：标题逐条来自草稿本身，来源逐条来自 props（不是每条各算一遍）
@@ -86,7 +93,9 @@ describe("MultiJobDraftPanel 批量保存", () => {
     apiMocks.createJob.mockResolvedValueOnce({ id: 7 }).mockRejectedValueOnce(new Error("boom"));
     const { onSaved, onClose } = renderPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: t("jobsUi.action.saveSelected", { count: 2 }) }));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("jobsUi.action.saveSelected", { count: 2 }) }),
+    );
 
     await waitFor(() => expect(apiMocks.createJob).toHaveBeenCalledTimes(2));
     expect(

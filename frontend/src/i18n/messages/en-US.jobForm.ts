@@ -54,7 +54,8 @@ const jobForm = {
   "jobForm.parse.filledByRule": "Local rules filled in the form - check the fields before saving",
   "jobForm.parse.taskLabel": "Parse job posting",
   "jobForm.parse.replace.title": "Replace what you already typed with the result?",
-  "jobForm.parse.replace.body": "The form already has manual input; recognized fields will be overwritten.",
+  "jobForm.parse.replace.body":
+    "The form already has manual input; recognized fields will be overwritten.",
   "jobForm.parse.replace.confirm": "Overwrite",
   "jobForm.parse.stopFailed": "Could not stop - try again later",
   "jobForm.drafts.engineAi": "Split by AI",

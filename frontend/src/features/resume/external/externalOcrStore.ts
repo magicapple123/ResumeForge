@@ -55,10 +55,7 @@ export function clearExternalOcrResult(taskId?: number): void {
 }
 
 /** 接收一次任务结果（sink 本体，也供测试直接调用）。 */
-export function applyExternalOcrResult(
-  taskId: number,
-  data: Record<string, unknown> | null,
-): void {
+export function applyExternalOcrResult(taskId: number, data: Record<string, unknown> | null): void {
   latest = {
     taskId,
     resumeId: Number(data?.external_resume_id ?? 0),

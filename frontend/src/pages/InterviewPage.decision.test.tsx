@@ -19,7 +19,6 @@ import type { InterviewBrief, InterviewDetail } from "../types";
 import InterviewPage from "./InterviewPage";
 import { applyInterviewTurnResult } from "../features/interview/interviewTaskStore";
 
-
 const apiMocks = vi.hoisted(() => ({
   listInterviews: vi.fn(),
   createInterview: vi.fn(),

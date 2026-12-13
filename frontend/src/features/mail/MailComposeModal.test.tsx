@@ -364,9 +364,12 @@ describe("MailCompose AI", () => {
     });
     // 写信要求折叠在「自定义要求」里：展开后填一句，切页回来要还在。
     fireEvent.click(screen.getByText(t("mail.compose.aiInstruction")));
-    fireEvent.change(await screen.findByPlaceholderText(t("mail.compose.aiInstructionPlaceholder")), {
-      target: { value: "语气诚恳，150 字以内" },
-    });
+    fireEvent.change(
+      await screen.findByPlaceholderText(t("mail.compose.aiInstructionPlaceholder")),
+      {
+        target: { value: "语气诚恳，150 字以内" },
+      },
+    );
     await waitFor(() =>
       expect(readMailAiDraftInput()).toMatchObject({
         to: "campus@example.com",

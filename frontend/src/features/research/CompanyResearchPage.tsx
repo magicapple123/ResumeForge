@@ -25,10 +25,7 @@ import ResearchBriefPanel from "./ResearchBrief";
 import ResearchCardList from "./ResearchCardList";
 import ResearchHistoryDrawer from "./ResearchHistoryDrawer";
 import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
-import {
-  getBackgroundTasks,
-  subscribeBackgroundTasks,
-} from "../../utils/backgroundTasks";
+import { getBackgroundTasks, subscribeBackgroundTasks } from "../../utils/backgroundTasks";
 import { isTerminalTaskStatus } from "../../utils/backgroundTasks.types";
 import {
   RESEARCH_RUN_TASK_KIND,
@@ -150,7 +147,9 @@ export default function CompanyResearchPage() {
     if (payload.parts.includes("cards") && !payload.parts.includes("brief")) {
       // 只跑了卡片这一路（罕见）：保留原简报，只换卡片与用量。
       setResult((prev) =>
-        prev ? { ...prev, cards: payload.result.cards, usage: payload.result.usage } : payload.result,
+        prev
+          ? { ...prev, cards: payload.result.cards, usage: payload.result.usage }
+          : payload.result,
       );
     } else if (payload.parts.includes("cards")) {
       setResult(payload.result);

@@ -123,18 +123,16 @@ export function clearResearchDraftInput(): void {
 }
 
 /** 接收一次任务结果（sink 本体，也供测试直接调用）。 */
-export function applyResearchRunResult(
-  taskId: number,
-  data: Record<string, unknown> | null,
-): void {
+export function applyResearchRunResult(taskId: number, data: Record<string, unknown> | null): void {
   const result = (data?.result ?? null) as CompanyResearchResult | null;
   if (result === null) return;
   latest = {
     taskId,
     company: String(data?.company ?? result.company ?? ""),
-    knowledgeEntryId:
-      typeof data?.knowledge_entry_id === "number" ? data.knowledge_entry_id : null,
-    parts: Array.isArray(data?.parts) ? (data.parts as Array<"cards" | "brief">) : ["cards", "brief"],
+    knowledgeEntryId: typeof data?.knowledge_entry_id === "number" ? data.knowledge_entry_id : null,
+    parts: Array.isArray(data?.parts)
+      ? (data.parts as Array<"cards" | "brief">)
+      : ["cards", "brief"],
     result,
   };
   lastResult = result;

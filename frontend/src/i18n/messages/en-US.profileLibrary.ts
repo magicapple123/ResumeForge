@@ -305,7 +305,8 @@ const profileLibrary = {
   "profileLibrary.recognize.failed": "Could not recognize the Profile",
   "profileLibrary.recognize.applied": "Profile recognized and filled in; review it before saving",
   "profileLibrary.recognition.taskLabel": "Recognize Profile",
-  "profileLibrary.recognition.replace.title": "Replace the current review list with the new result?",
+  "profileLibrary.recognition.replace.title":
+    "Replace the current review list with the new result?",
   "profileLibrary.recognition.replace.body":
     "The list already holds fields from the previous run; replacing it discards your edits.",
   "profileLibrary.error.unknown": "The action did not succeed; try again",

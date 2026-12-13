@@ -12,9 +12,7 @@ import { applyJdParseResult, clearJdParseInput } from "./jdParseStore";
  * 任务几乎立刻完成（微任务里派发），这样 `await act(async () => {})` 一冲就能看到结果，
  * 与原先 `mockResolvedValue` 的时序等价；需要"任务一直不完成"的用例用 `mockParsePending`。
  */
-function mockParse(
-  result: { items: unknown[] } & Omit<Partial<JobMultiParseResult>, "items">,
-) {
+function mockParse(result: { items: unknown[] } & Omit<Partial<JobMultiParseResult>, "items">) {
   const items = result.items as ParsedJobDraft[];
   const data: JobMultiParseResult = {
     items,

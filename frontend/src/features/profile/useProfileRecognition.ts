@@ -46,7 +46,11 @@ export interface ProfileRecognitionApi {
   close: () => void;
 }
 
-export type { ProfileDraftEntry, ProfileDraftField, ProfileDraftSection } from "./profileParseStore";
+export type {
+  ProfileDraftEntry,
+  ProfileDraftField,
+  ProfileDraftSection,
+} from "./profileParseStore";
 
 const ROW_SEPARATOR = "::";
 

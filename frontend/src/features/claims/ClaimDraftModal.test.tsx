@@ -9,22 +9,18 @@
  * 断言文案一律走 `t()`：测试里的中文也属于以后要迁移的存量文案，不写第二份字面量。
  */
 import { App as AntdApp } from "antd";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { emptyClaim } from "../../types";
 import type { ClaimPayload } from "../../types";
 import { makeEntry, makeWorkspace } from "../../test/profileWorkspaceFixture";
 import ClaimDraftModal from "./ClaimDraftModal";
-import { applyClaimDraftResult, clearClaimDraftInput, readClaimDraftInput } from "./claimDraftStore";
+import {
+  applyClaimDraftResult,
+  clearClaimDraftInput,
+  readClaimDraftInput,
+} from "./claimDraftStore";
 
 const apiMocks = vi.hoisted(() => ({
   createClaim: vi.fn(),
