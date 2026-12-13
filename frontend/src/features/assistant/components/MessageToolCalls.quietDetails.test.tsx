@@ -100,7 +100,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("#02 成功只读步骤的技术细节降权", () => {
+describe("#02 成功步骤的技术细节降权", () => {
   const readOnly = () =>
     call({
       name: "lookup_fact",
@@ -113,7 +113,7 @@ describe("#02 成功只读步骤的技术细节降权", () => {
       result_text: "ledger row",
     });
 
-  it("只给成功且只读的技术细节加 --quiet，写入与失败步骤保持原样", async () => {
+  it("成功写入没有 diff 时也降低技术细节权重，保留 diff 与失败步骤的卡片", async () => {
     const readOnlyView = renderCalls([readOnly()]);
     await expandStep();
     const quietDetail = document.querySelector(".assistant-process-detail");
@@ -121,7 +121,24 @@ describe("#02 成功只读步骤的技术细节降权", () => {
     expect(quietDetail?.classList.contains("assistant-process-detail--quiet")).toBe(true);
     readOnlyView.unmount();
 
-    // 写入（有 diff / changed）：外层仍是原来的浅底卡。
+    // 已成功写入但没有撤销对照（例如生成文件）：细节沿用只读步骤的轻量样式。
+    renderCalls([
+      call({
+        name: "generate_file",
+        preview: null,
+        changed: true,
+        result_text: "已保存到资料箱",
+      }),
+    ]);
+    await expandStep();
+    expect(
+      document
+        .querySelector(".assistant-process-detail")
+        ?.classList.contains("assistant-process-detail--quiet"),
+    ).toBe(true);
+    cleanup();
+
+    // 有改动前后对照时，外层仍是原来的浅底卡。
     const writeView = renderCalls([call()]);
     await expandStep();
     expect(
@@ -160,7 +177,7 @@ describe("#02 成功只读步骤的技术细节降权", () => {
     expect(screen.getByText("query")).toBeTruthy();
   });
 
-  it("关联链接保留原来的位置与目标：在技术细节之后、仍在同一步的明细里", async () => {
+  it("关联链接与技术细节入口并列，并保留原来的跳转目标", async () => {
     renderCalls([readOnly()]);
     await expandStep();
     fireEvent.click(screen.getByTestId("tool-call-tech-toggle-0"));
@@ -169,8 +186,29 @@ describe("#02 成功只读步骤的技术细节降权", () => {
     expect(link.getAttribute("href")).toBe("/jobs?tab=facts");
     expect(link.closest(".assistant-tool-call-tech-body")).toBeNull();
     const techBody = document.querySelector(".assistant-tool-call-tech-body") as HTMLElement;
-    expect(techBody.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(link.compareDocumentPosition(techBody) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(link.closest(".assistant-tool-call-actions")).not.toBeNull();
     expect(link.closest(".assistant-process-detail")).not.toBeNull();
+  });
+
+  it("没有技术细节时仍显示工具步骤的目标入口", async () => {
+    renderCalls([
+      call({
+        preview: null,
+        changed: false,
+        args_preview: [],
+        result_text: undefined,
+        has_result_text: false,
+        link: "/jobs",
+      }),
+    ]);
+    await expandStep();
+
+    expect(screen.getByRole("link", { name: t("toolCalls.view") })).toHaveAttribute(
+      "href",
+      "/jobs",
+    );
+    expect(screen.queryByTestId("tool-call-tech-toggle-0")).toBeNull();
   });
 
   it("「完整返回」在返回区标题行，复制按钮已按第 5 项移除", async () => {
@@ -187,7 +225,7 @@ describe("#02 成功只读步骤的技术细节降权", () => {
   });
 
   /** jsdom 不做布局，降权的视觉口径只能守规则本身。 */
-  it("降权只落在只读明细上：白框透明、竖线只有一条、长返回自带滚动", () => {
+  it("降权步骤白框透明、竖线只有一条、长返回自带滚动", () => {
     const css = readFileSync(
       resolve(dirname(fileURLToPath(import.meta.url)), "../../../styles/assistant-process.css"),
       "utf8",

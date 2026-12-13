@@ -120,10 +120,13 @@ def test_send_message_prepare_runs_off_loop(monkeypatch: pytest.MonkeyPatch) -> 
 def test_stream_finish_persists_in_worker(monkeypatch: pytest.MonkeyPatch) -> None:
     """SSE 成功收尾的三处落库都在 worker 线程，事件循环只负责拼接事件。"""
     seen: list[tuple[str, int]] = []
+    saved_contexts: list[dict[str, Any]] = []
 
     def record(name: str):  # noqa: ANN202
         def _inner(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
             seen.append((name, _loop_tid()))
+            if name == "context":
+                saved_contexts.append(args[1])
             if name == "finish":
                 return SimpleNamespace(model_dump=lambda mode="json": {"id": 11})
             return None
@@ -133,15 +136,23 @@ def test_stream_finish_persists_in_worker(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(stream_run, "update_message_context", record("context"))
     monkeypatch.setattr(stream_run, "close_run_trace", record("trace"))
     monkeypatch.setattr(stream_run, "finish_assistant_message", record("finish"))
+    run = _run_stub()
+    run.assistant_context["plan"] = "1. 汇总记录\n2. 生成周报\n3. 保存文件"
+    run.tool_records = [{"name": "create_material", "ok": True}]
 
     async def scenario() -> list[str]:
-        return [event async for event in stream_run._finish_success(_run_stub())]
+        return [event async for event in stream_run._finish_success(run)]
 
     events = asyncio.run(scenario())
 
     assert {name for name, _tid in seen} == {"context", "trace", "finish"}
     assert all(tid != _LOOP_THREAD for _name, tid in seen), f"落库回到了事件循环：{seen}"
     assert any('"type": "done"' in event for event in events)
+    assert [step["status"] for step in saved_contexts[0]["plan_steps"]] == [
+        "done",
+        "done",
+        "done",
+    ]
 
 
 def test_cancelled_stream_still_persists_terminal_state(

@@ -234,6 +234,16 @@ def test_summarize_plan_steps_maps_records_in_order() -> None:
     assert steps[0]["text"] == "检索岗位"
 
 
+def test_summarize_plan_steps_completes_unmatched_steps_after_success() -> None:
+    """成功回答可以完成多个计划步骤，不能把没有一一对应工具的步骤留成待执行。"""
+    plan = "1. 查找岗位\n2. 汇总进度\n3. 生成周报"
+    records = [_record("create_material", ok=True)]
+
+    steps = summarize_plan_steps(plan, records, finished=True, succeeded=True)
+
+    assert [step["status"] for step in steps] == ["done", "done", "done"]
+
+
 def test_summarize_plan_steps_failure_keeps_later_steps_pending() -> None:
     """中途失败：该步 failed，后续即使还有记录也不再标已完成。"""
     plan = "1. 检索岗位\n2. 读取岗位详情\n3. 给出建议"

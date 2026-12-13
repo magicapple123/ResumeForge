@@ -42,6 +42,7 @@ interface Props {
   callIndex?: number;
   conversationId?: number;
   messageId?: number;
+  link?: string;
 }
 
 // 独立的数据集可使用相同的消息 ID。
@@ -168,6 +169,7 @@ export default function MessageToolCallDetails({
   callIndex = 0,
   conversationId,
   messageId,
+  link,
 }: Props) {
   useLocale();
   const [techOpen, setTechOpen] = useState(false);
@@ -190,7 +192,7 @@ export default function MessageToolCallDetails({
   const showTechEntry = hasPublicArgs || hasResultText || call.has_result_text === true;
   const showUnsupported = !call.preview && call.changed === true;
 
-  if (!call.preview && !showUnsupported && !showTechEntry) {
+  if (!call.preview && !showUnsupported && !showTechEntry && !link) {
     return null;
   }
 
@@ -236,73 +238,79 @@ export default function MessageToolCallDetails({
           <WriteDiff preview={call.preview} />
         </div>
       ) : null}
-      {showUnsupported ? (
-        <Typography.Text type="secondary" className="assistant-tool-call-unsupported">
-          {t("assistantUi.toolCalls.undoUnsupported")}
-        </Typography.Text>
-      ) : null}
-      {showTechEntry ? (
-        <div className="assistant-tool-call-tech">
-          <Button
-            type="text"
-            size="small"
-            className="assistant-tool-call-tech-toggle"
-            aria-expanded={techOpen}
-            data-testid={`tool-call-tech-toggle-${callIndex}`}
-            onClick={handleToggleTech}
-          >
-            <span>{t("assistantUi.toolCalls.techDetails")}</span>
-            <DownOutlined
-              aria-hidden="true"
-              className={`assistant-process-chevron${techOpen ? " is-open" : ""}`}
-            />
-          </Button>
-          {techOpen && (
-            <div className="assistant-tool-call-tech-body">
-              {hasPublicArgs ? (
-                <div className="assistant-tool-call-tech-section assistant-tool-call-args-section">
-                  <Typography.Text strong className="assistant-tool-call-section-title">
-                    {t("assistantUi.toolCalls.args")}
-                  </Typography.Text>
-                  <ArgsTable args={args} />
-                </div>
-              ) : null}
-              {showResultSection ? (
-                <div className="assistant-tool-call-tech-section assistant-tool-call-result">
-                  <div className="assistant-tool-call-result-head">
-                    <Typography.Text strong className="assistant-tool-call-section-title">
-                      {t("assistantUi.toolCalls.fullResult")}
-                    </Typography.Text>
-                  </div>
-                  {loadingResult ? (
-                    <Typography.Text type="secondary" className="assistant-tool-call-result-status">
-                      {t("assistantUi.toolCalls.loadingResult")}
-                    </Typography.Text>
-                  ) : loadError ? (
-                    <Typography.Text type="danger" className="assistant-tool-call-result-status">
-                      {t("assistantUi.toolCalls.loadResultFailed")}
-                    </Typography.Text>
-                  ) : (
-                    // tabIndex：长返回要能不用鼠标就滚动/选中（#02 长内容独立滚动）。
-                    // 条目 23：命中源码扩展名时渲染 Prism token；不套 `CodeBlock` 外壳，
-                    // 因此这里仍只有一个复制按钮，滚动/折行样式也仍是本类原有的。
-                    <pre
-                      className={`assistant-tool-call-result-pre${
-                        resultTokens ? " assistant-code-tokens" : ""
-                      }`}
-                      tabIndex={0}
-                    >
-                      {resultTokens
-                        ? resultTokens.map((token, index) => renderToken(token, index))
-                        : resolvedResult}
-                    </pre>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          )}
+      {(showUnsupported || link || showTechEntry) && (
+        <div className="assistant-tool-call-actions">
+          {showUnsupported ? (
+            <Typography.Text type="secondary" className="assistant-tool-call-unsupported">
+              {t("assistantUi.toolCalls.undoUnsupported")}
+            </Typography.Text>
+          ) : null}
+          {link ? (
+            <a className="assistant-process-link" href={link}>
+              {t("toolCalls.view")}
+            </a>
+          ) : null}
+          {showTechEntry ? (
+            <Button
+              type="text"
+              size="small"
+              className="assistant-tool-call-tech-toggle"
+              aria-expanded={techOpen}
+              data-testid={`tool-call-tech-toggle-${callIndex}`}
+              onClick={handleToggleTech}
+            >
+              <span>{t("assistantUi.toolCalls.techDetails")}</span>
+              <DownOutlined
+                aria-hidden="true"
+                className={`assistant-process-chevron${techOpen ? " is-open" : ""}`}
+              />
+            </Button>
+          ) : null}
         </div>
-      ) : null}
+      )}
+      {showTechEntry && techOpen && (
+        <div className="assistant-tool-call-tech-body">
+          {hasPublicArgs ? (
+            <div className="assistant-tool-call-tech-section assistant-tool-call-args-section">
+              <Typography.Text strong className="assistant-tool-call-section-title">
+                {t("assistantUi.toolCalls.args")}
+              </Typography.Text>
+              <ArgsTable args={args} />
+            </div>
+          ) : null}
+          {showResultSection ? (
+            <div className="assistant-tool-call-tech-section assistant-tool-call-result">
+              <div className="assistant-tool-call-result-head">
+                <Typography.Text strong className="assistant-tool-call-section-title">
+                  {t("assistantUi.toolCalls.fullResult")}
+                </Typography.Text>
+              </div>
+              {loadingResult ? (
+                <Typography.Text type="secondary" className="assistant-tool-call-result-status">
+                  {t("assistantUi.toolCalls.loadingResult")}
+                </Typography.Text>
+              ) : loadError ? (
+                <Typography.Text type="danger" className="assistant-tool-call-result-status">
+                  {t("assistantUi.toolCalls.loadResultFailed")}
+                </Typography.Text>
+              ) : (
+                // tabIndex：长返回要能不用鼠标就滚动/选中（#02 长内容独立滚动）。
+                // 条目 23：命中源码扩展名时渲染 Prism token；保留行内显示，避免嵌套另一层代码块外壳。
+                <pre
+                  className={`assistant-tool-call-result-pre${
+                    resultTokens ? " assistant-code-tokens" : ""
+                  }`}
+                  tabIndex={0}
+                >
+                  {resultTokens
+                    ? resultTokens.map((token, index) => renderToken(token, index))
+                    : resolvedResult}
+                </pre>
+              )}
+            </div>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

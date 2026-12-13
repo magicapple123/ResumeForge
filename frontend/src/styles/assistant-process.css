@@ -208,15 +208,6 @@
   margin-bottom: 0;
 }
 
-/* Q15 工具「技术细节」折叠抽屉：默认收起，参数与纯文本完整返回合并呈现。 */
-.assistant-tool-call-tech {
-  margin-top: 6px;
-}
-
-.assistant-tool-call-tech:first-child {
-  margin-top: 0;
-}
-
 .assistant-tool-call-tech-toggle {
   gap: 6px;
   padding: 2px 6px;
@@ -305,8 +296,8 @@
 
 /* ===== #02 成功只读步骤的「技术细节」降低视觉权重 =====
  *
- * `--quiet` 只加在"成功 + 只读 + 仅技术细节（+可选链接）"的步骤上；写入明细（diff/撤销）、
- * 非只读与失败步骤仍用上面那张浅底卡。做法是**减少层级**：外层白框融进消息背景，
+ * `--quiet` 只加在成功且没有改动对照的步骤上；改动对照与失败步骤继续保留卡片。
+ * 做法是**减少层级**：外层白框融进消息背景，
  * 参数与返回不再各套一层卡，长返回用自己的滚动区、左边一条细线划出范围（对齐独立预览）。
  */
 .assistant-process-detail--quiet {
@@ -315,6 +306,11 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+.assistant-process-detail--quiet .assistant-tool-call-details {
+  margin: 0;
+  padding-left: 0;
 }
 
 /* 折叠入口：低强调文字 + 箭头，悬停才浮出浅底，不靠边框刷存在感。 */
@@ -357,7 +353,7 @@
   font-size: 12px;
 }
 
-/* 返回区：标题与「复制」同一行居中，左侧 2px 细线把"这里是一份原始返回"划出来。 */
+/* 返回区：左侧 2px 细线标出原始返回，正文可独立滚动与键盘读取。 */
 .assistant-process-detail--quiet .assistant-tool-call-result {
   margin-top: 6px;
   padding-left: 10px;

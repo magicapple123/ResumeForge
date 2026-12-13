@@ -1,29 +1,88 @@
 /* SPDX-License-Identifier: Apache-2.0
-   第 5 项：本轮改动改成「文字行」——去掉 antd Collapse 的边框与内边距。
+   本轮改动与「处理过程」采用同样的轻量文字行，避免折叠面板自带的卡片背景。
    单独成片：assistant-process.css 已贴 500 行预算。 */
-/* 第 5 项：本轮改动是「文字行」不是卡片——去掉 antd Collapse 的边框与内边距，
-   和「处理过程」那一行同样的字号和留白。 */
-.assistant-round-changes.ant-collapse {
-  border: 0;
-  background: transparent;
+.assistant-round-changes {
+  margin: 2px 0 6px;
 }
 
-.assistant-round-changes.ant-collapse > .ant-collapse-item {
-  border-bottom: 0;
-}
-
-.assistant-round-changes .ant-collapse-header {
-  padding: 3px 0 !important;
-  color: var(--rf-text-secondary) !important;
-  font-size: 13px;
+.assistant-round-changes-head {
+  display: flex;
   align-items: center;
-}
-
-.assistant-round-changes .ant-collapse-content {
-  border-top: 0;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
+  color: var(--rf-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
 }
 
-.assistant-round-changes .ant-collapse-content-box {
-  padding: 2px 0 6px 22px !important;
+.assistant-round-changes-head:hover {
+  background: var(--rf-fill-tertiary);
+}
+
+.assistant-round-changes-head:focus-visible {
+  outline: 2px solid var(--rf-focus-ring);
+  outline-offset: -2px;
+}
+
+.assistant-round-changes-chevron {
+  margin-left: auto;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+
+.assistant-round-changes-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.assistant-round-changes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 4px;
+  padding: 0 0 0 27px;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.assistant-round-changes-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 7px;
+}
+
+.assistant-round-change-action,
+.assistant-round-change-manual {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.assistant-round-change-summary {
+  min-width: 0;
+}
+
+.assistant-round-change-manual {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}
+
+.assistant-round-change-link {
+  font-size: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-round-changes-chevron {
+    transition: none;
+  }
 }

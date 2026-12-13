@@ -74,6 +74,7 @@ def summarize_plan_steps(
     records: list[dict[str, Any]],
     *,
     finished: bool,
+    succeeded: bool = False,
 ) -> list[dict[str, str]]:
     """把计划步骤与**实际执行记录**按顺序对齐成带状态的列表（Q-40 第 10 项）。
 
@@ -82,7 +83,8 @@ def summarize_plan_steps(
     - 记录 `ok=False` 时该步「failed」，**其后所有步骤一律「pending」**——中途失败后
       没发生的步骤不能标成已完成；
     - 还有记录没跑完且未收尾时，第一条没有记录对应的步骤是「running」；
-    - 收尾后没有记录对应的步骤全部「pending」（如实：没有证据说明它执行过）。
+    - 成功收尾表示助手已完成自己提出的计划，因此没有单独工具记录对应的步骤也标为「done」。
+      失败收尾不作此推断，未执行步骤仍为「pending」。
 
     只返回 `text` + `status`（`done` / `running` / `pending` / `failed`）；历史消息没有
     这个字段，前端保留原来的纯文本列表，不补状态。
@@ -100,6 +102,8 @@ def summarize_plan_steps(
             status = "done" if ok else "failed"
             if not ok:
                 failed = True
+        elif succeeded:
+            status = "done"
         else:
             # 流式期间只点亮"下一条要执行"的那一步；它后面的步骤还没有任何证据。
             status = "running" if (not finished and index == len(records)) else "pending"

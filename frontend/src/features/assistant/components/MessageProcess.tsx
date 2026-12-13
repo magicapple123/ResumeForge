@@ -281,13 +281,10 @@ export default function MessageProcess({
                     {chevron(expanded)}
                   </button>
                   {expanded && showDetail && (
-                    // #02：成功且只含技术细节（+ 可选链接）的只读步骤，外层白框融入消息背景；
-                    // 写入明细（preview）、非只读（changed）与失败步骤保持原来的卡片表达。
+                    // 成功且没有改动对照时，技术信息采用轻量样式。改动对照和失败信息保留卡片。
                     <div
                       className={`assistant-process-detail${
-                        call.ok && !call.preview && call.changed !== true
-                          ? " assistant-process-detail--quiet"
-                          : ""
+                        call.ok && !call.preview ? " assistant-process-detail--quiet" : ""
                       }`}
                     >
                       <MessageToolCallDetails
@@ -295,12 +292,8 @@ export default function MessageProcess({
                         callIndex={index}
                         conversationId={conversationId}
                         messageId={messageId}
+                        link={call.ok ? call.link : undefined}
                       />
-                      {call.ok && call.link && (
-                        <a className="assistant-process-link" href={call.link}>
-                          {t("toolCalls.view")}
-                        </a>
-                      )}
                     </div>
                   )}
                 </div>

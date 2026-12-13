@@ -68,7 +68,9 @@ describe("RoundChangesCard", () => {
   it("renders one row per write with its object, action and undoability", async () => {
     renderCard([call(), call({ name: "create_job", preview: null, summary: "Created a job" })]);
     expect(screen.getByText(t("toolCalls.round.heading", { count: 2 }))).toBeTruthy();
+    expect(screen.getByTestId("round-changes")).toHaveAttribute("aria-expanded", "false");
     await expand(2);
+    expect(screen.getByTestId("round-changes")).toHaveAttribute("aria-expanded", "true");
 
     const first = screen.getByTestId("round-change-0");
     expect(within(first).getByText(t("toolCalls.round.object.resume"))).toBeTruthy();
