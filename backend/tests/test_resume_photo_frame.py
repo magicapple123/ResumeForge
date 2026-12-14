@@ -23,12 +23,12 @@ from resume_render_fixtures import _png
 RED = "#ff0000"
 
 
-def _content() -> ResumeContent:
+def _content(photo_size: tuple[int, int] = (40, 50)) -> ResumeContent:
     return ResumeContent(
         name="张三",
         job_intent="AI产品经理（Agent方向）",
         summary="负责 Agent 产品规划与体验优化。",
-        photo=_png(40, 50),
+        photo=_png(*photo_size),
     )
 
 
@@ -147,6 +147,73 @@ def test_pdf_photo_offset_moves_the_frame():
     # scale=2 时 A4 宽 210mm ≈ 1191px → 5.67px/mm，8mm ≈ 45px（允许 ±6px 取整误差）。
     assert 39 <= before - after <= 51, f"偏移没有生效：{before} → {after}"
     assert ImageChops.difference(base, shifted).getbbox() is not None
+
+
+def _top_edge(image) -> int | None:
+    width, height = image.size
+    for y in range(height):
+        for x in range(width):
+            pixel = image.getpixel((x, y))
+            if pixel[0] > 200 and pixel[1] < 80 and pixel[2] < 80:  # noqa: PLR2004
+                return y
+    return None
+
+
+def test_pdf_photo_offset_up_moves_the_frame():
+    """负的纵向偏移也要生效（2026-12-14 用户反馈）。
+
+    旧实现的 ``box_y`` 被夹在页头内沿（``content_top``），而照片默认就贴在那里，
+    于是负偏移整段被吃掉：滑块往上一拖，精确预览一动不动，草稿模式却在动。
+    """
+    base = _page_pixels(_render_pdf(photo_border_width=4, photo_border_color=RED))
+    shifted = _page_pixels(
+        _render_pdf(photo_border_width=4, photo_border_color=RED, photo_offset_y=-8)
+    )
+
+    before, after = _top_edge(base), _top_edge(shifted)
+    assert before is not None and after is not None
+    # scale=2 时 A4 高 297mm ≈ 1684px → 5.67px/mm，8mm ≈ 45px（允许 ±6px 取整误差）。
+    assert 39 <= before - after <= 51, f"向上偏移没有生效：{before} → {after}"
+
+
+def _span(span: list[int] | None, x: int, y: int) -> list[int]:
+    if span is None:
+        return [x, y, x, y]
+    span[0], span[1] = min(span[0], x), min(span[1], y)
+    span[2], span[3] = max(span[2], x), max(span[3], y)
+    return span
+
+
+def test_pdf_photo_border_hugs_the_photo():
+    """边框围着照片本身，而不是 ``contain`` 之前的空框（同一张截图的第二个问题）。
+
+    3:4 的照片放进 classic 的 6.3:8 框，``contain`` 会在左右各留约 0.65mm 空白；
+    边框若仍按框画，用户看到的就是一圈不贴边的圆角框。
+    """
+    from app.services.pdf_exporter.fit import build_resume_pdf
+
+    pdf = build_resume_pdf(
+        _content((30, 40)),
+        template="classic",
+        format_config={"photo_border_width": 4, "photo_border_color": RED},
+    )
+    image = _page_pixels(pdf.content)
+    width, height = image.size
+    red = photo = None
+    for index, pixel in enumerate(image.getdata()):
+        x, y = index % width, index // width
+        # 只认页头右上角那一片：正文的蓝色不该混进来。
+        if x < width * 0.5 or y > height * 0.25:  # noqa: PLR2004
+            continue
+        if pixel[0] > 200 and pixel[1] < 80 and pixel[2] < 80:  # noqa: PLR2004
+            red = _span(red, x, y)
+        elif abs(pixel[0] - 10) < 40 and abs(pixel[1] - 120) < 40 and abs(pixel[2] - 200) < 40:
+            photo = _span(photo, x, y)
+    assert red is not None and photo is not None, f"没有渲染出照片（红 {red}、照片 {photo}）"
+    # 照片是 30×40（高宽比 4/3）。框若还是模板的 6.3:8，红框的高宽比只有 1.25——
+    # 抗锯齿会让"间隙像素"漂 ±2px，比例判据不受它影响。
+    frame_ratio = (red[3] - red[1]) / (red[2] - red[0])
+    assert abs(frame_ratio - 4 / 3) <= 0.03, f"边框没有贴住照片：框高宽比 {frame_ratio:.3f}"
 
 
 def test_docx_photo_gets_a_border_and_round_corners():

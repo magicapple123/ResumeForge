@@ -87,6 +87,7 @@ def _line_segments_around_photo(
     )
     return [(start, end) for start, end in candidates if end - start >= _MIN_LINE_SEGMENT_MM]
 
+
 #: 角色/对象覆盖的查询函数：role_style(role, object_id=None)，无覆盖返回 None。
 RoleStyle = Callable[..., _RoleStyle | None]
 
@@ -131,9 +132,7 @@ def _contact_glyph_lines(
             group.extend(field)  # type: ignore[arg-type]
         if not group:
             continue
-        lines.extend(
-            _lines(_glyphs(pdf, group, base, style, None, meta_ratio=ratio), width)
-        )
+        lines.extend(_lines(_glyphs(pdf, group, base, style, None, meta_ratio=ratio), width))
     return lines
 
 
@@ -244,9 +243,7 @@ def draw_header(
         parse_color(gender_style.color) if gender_style is not None and gender_style.color else None
     )
     extra_bold = (
-        gender_style.bold
-        if gender_style is not None and gender_style.bold is not None
-        else False
+        gender_style.bold if gender_style is not None and gender_style.bold is not None else False
     )
     meta_color = (
         parse_color(meta_style.color) if meta_style is not None and meta_style.color else None
@@ -338,24 +335,22 @@ def draw_header(
 
     if photo:
         try:
-            # R-10：偏移作用在**照片框**上（与 HTML 的 `transform: translate()` 同义），
-            # 夹紧到页头范围内——偏移再大也不会把照片推出纸张或压到标题上沿。
+            # R-10：偏移作用在**照片框**上（与 HTML 的 `transform: translate()` 同义）。
+            # 上沿只夹到纸边、下沿允许越出页眉（会压正文，编辑器负责提示）；以前夹的是
+            # 页头内沿，负偏移被整个吃掉——往上一拖，精确预览一动不动，草稿却在动。
             box_x = content_left if photo_left else content_right - photo_w
             box_x += layout.photo_offset_x
             box_x = min(
                 max(box_x, layout.margin_x + hdr_pad_x),
                 layout.margin_x + pdf.content_width - hdr_pad_x - photo_w,
             )
-            # 脱流后只夹上沿：下沿**允许越出页眉**（会压到正文，编辑器负责提示）。
-            box_y = max(content_top + layout.photo_offset_y, header_top + hdr_pad_y)
-            pdf.image(
-                BytesIO(photo),
-                x=box_x + (photo_w - photo_draw_w) / 2,
-                y=box_y + (photo_h - photo_draw_h) / 2,
-                w=photo_draw_w,
-                h=photo_draw_h,
-            )
-            photo_rect = (box_x, box_y, photo_w, photo_h)
+            box_y = max(content_top + layout.photo_offset_y, 0.0)
+            # contain 会在框内居中留白；边框与圆角必须围着**实际绘制区**，否则框和照片
+            # 之间留一圈不贴边的空档（2026-12-14 用户截图）。照片框 = 照片本身。
+            draw_x = box_x + (photo_w - photo_draw_w) / 2
+            draw_y = box_y + (photo_h - photo_draw_h) / 2
+            pdf.image(BytesIO(photo), x=draw_x, y=draw_y, w=photo_draw_w, h=photo_draw_h)
+            photo_rect = (draw_x, draw_y, photo_draw_w, photo_draw_h)
             # R-07：边框与圆角。默认值（1px / 模板线色 / 4px）与模板 CSS 的
             # `.profile-photo` 一致，所以默认态三个出口终于画的是同一个框。
             border_px = float(getattr(layout, "photo_border_width", 1) or 0)
@@ -372,13 +367,7 @@ def draw_header(
                 pdf.set_draw_color(*border_color)
                 pdf.set_line_width(border_px * _PX_TO_MM)
                 pdf.rect(
-                    box_x,
-                    box_y,
-                    photo_w,
-                    photo_h,
-                    style="D",
-                    round_corners=radius_mm > 0,
-                    corner_radius=radius_mm,
+                    *photo_rect, style="D", round_corners=radius_mm > 0, corner_radius=radius_mm
                 )
                 pdf.set_draw_color(*pdf.line_color)
                 pdf.set_line_width(saved_width)
