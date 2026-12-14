@@ -336,9 +336,8 @@ describe("message actions css guard (F37)", () => {
     // 末尾信息行统一：宽档也显示「⋯」。
     expect(css).toMatch(/\.assistant-message-actions-more\s*\{[\s\S]*?display:\s*flex;/);
     // 旧的"宽档隐藏"不能复活：它会让桌面丢掉菜单入口（只剩右键，触屏设备没有任何入口）。
-    expect(css).not.toMatch(
-      /\.assistant-message-actions-more\s*\{[\s\S]*?display:\s*none;[\s\S]*?\}/,
-    );
+    // `[^}]` 而不是 `[\s\S]`：规则内部只看这一条，否则会跨到文件后面别的 `display: none`。
+    expect(css).not.toMatch(/\.assistant-message-actions-more\s*\{[^}]*display:\s*none;/);
   });
 });
 

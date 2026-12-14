@@ -10,7 +10,7 @@
  */
 
 import { CheckOutlined, ClockCircleOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
-import { App, Button, Space, Spin, Tag, Typography } from "antd";
+import { App, Button, Spin, Tag } from "antd";
 import { useEffect, useState } from "react";
 import {
   approveWriteProposal,
@@ -143,6 +143,15 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
   // 其它工具的确认卡保持原来的批准/拒绝不变。
   const preferenceProposal = isJobPreferenceProposalTool(proposal.tool_name);
   const { preview } = proposal;
+  // 「剩余 N 分钟」只在挂载/换提案时算一次：这张卡是确认入口，不需要像倒计时那样跳秒；
+  // 真正过期由后端在回查时置 expired，界面不会自己把 pending 改成别的状态。
+  // 放在 effect 里算是因为渲染期不能读时钟（长稳结果，避免 hydrate/重渲染时不一致）。
+  const [minutesLeft, setMinutesLeft] = useState(0);
+  useEffect(() => {
+    if (!pending) return;
+    const remaining = new Date(proposal.expires_at).getTime() - Date.now();
+    setMinutesLeft(Math.max(0, Math.floor(remaining / 60_000)));
+  }, [pending, proposal.expires_at]);
 
   return (
     <div
@@ -151,62 +160,78 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
       aria-label={t("assistantUi.actionProposal.aria", { target: preview.target })}
     >
       <div className="assistant-write-proposal-head">
-        <ExclamationCircleOutlined style={{ marginRight: 6 }} />
-        <Typography.Text strong>{t("assistantUi.actionProposal.heading")}</Typography.Text>
-        <Tag color={meta.color} style={{ marginLeft: 8 }}>
+        <ExclamationCircleOutlined className="assistant-write-proposal-icon" />
+        <span className="assistant-write-proposal-title">
+          {t("assistantUi.actionProposal.heading")}
+        </span>
+        <Tag color={meta.color} className="assistant-write-proposal-status">
           {t(meta.labelKey)}
         </Tag>
+        {pending ? (
+          <span className="assistant-write-proposal-aside">
+            {minutesLeft > 0
+              ? `${t("assistantUi.actionProposal.meta.remaining", { minutes: minutesLeft })} · `
+              : ""}
+            {t("assistantUi.actionProposal.meta.notExecuted")}
+          </span>
+        ) : null}
       </div>
-      <div>
-        <Typography.Text strong>{preview.target}</Typography.Text>
+      <div className="assistant-write-proposal-target">
+        <span className="assistant-write-proposal-target-name">{preview.target}</span>
         {/* scope 正常是「校招版简历 · 项目经历」这类人话；老数据/未知工具里可能是
             `update_resume_block` 这种内部标识——那种不给人看。 */}
         {preview.scope &&
         !/^[a-z][a-z0-9_]*$/.test(preview.scope) &&
         !preview.target.includes(preview.scope) ? (
-          <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
-            {preview.scope}
-          </Typography.Text>
+          <>
+            <span className="assistant-write-proposal-dot" aria-hidden="true">
+              ·
+            </span>
+            <span className="assistant-write-proposal-aside">{preview.scope}</span>
+          </>
+        ) : null}
+        {preview.changes.length > 0 ? (
+          <>
+            <span className="assistant-write-proposal-dot" aria-hidden="true">
+              ·
+            </span>
+            <span className="assistant-write-proposal-aside">
+              {t("assistantUi.actionProposal.meta.changes", { count: preview.changes.length })}
+            </span>
+          </>
         ) : null}
       </div>
-      {preview.changes.length > 0 && (
-        <Typography.Text strong className="assistant-write-proposal-diff-title">
-          {t("assistantUi.actionProposal.diffTitle")}
-        </Typography.Text>
-      )}
       {preview.changes.length > 0 && (
         <ul className="assistant-write-proposal-changes">
           {preview.changes.map((change, index) => (
             <li key={`${change.field}-${index}`} className="assistant-proposal-change">
-              <span className="assistant-proposal-change-field">
-                {t("assistantUi.actionProposal.changeField", { field: change.field })}
-              </span>
-              {/* 第 13 项：原文 / 改为上下对齐，浅色底；不再挤成一行 old → new。 */}
-              <div className="assistant-proposal-change-row is-before">
-                <span className="assistant-proposal-change-label">
-                  {t("assistantUi.actionProposal.originalLabel")}
-                </span>
-                <span className="assistant-proposal-change-value is-before">
+              <span className="assistant-proposal-change-field">{change.field}</span>
+              {/* 「原文 / 改为」并排两栏：一眼能对上"从什么改成什么"。
+                  sr-only 标签保住读屏时的语义（视觉上靠位置与底色区分）。 */}
+              <div className="assistant-proposal-change-pair">
+                <span className="assistant-proposal-change-cell is-before">
+                  <span className="rf-sr-only">
+                    {t("assistantUi.actionProposal.originalLabel")}
+                  </span>
                   {change.before != null ? (
                     change.before
                   ) : (
-                    <Typography.Text type="secondary">
+                    <span className="assistant-proposal-change-empty">
                       {t("assistantUi.actionProposal.noContent")}
-                    </Typography.Text>
+                    </span>
                   )}
                 </span>
-              </div>
-              <div className="assistant-proposal-change-row is-after">
-                <span className="assistant-proposal-change-label">
-                  {t("assistantUi.actionProposal.afterLabel")}
+                <span className="assistant-proposal-change-arrow" aria-hidden="true">
+                  →
                 </span>
-                <span className="assistant-proposal-change-value is-after">
+                <span className="assistant-proposal-change-cell is-after">
+                  <span className="rf-sr-only">{t("assistantUi.actionProposal.afterLabel")}</span>
                   {change.after != null ? (
                     change.after
                   ) : (
-                    <Typography.Text type="secondary">
+                    <span className="assistant-proposal-change-empty">
                       {t("assistantUi.actionProposal.noContent")}
-                    </Typography.Text>
+                    </span>
                   )}
                 </span>
               </div>
@@ -214,23 +239,16 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
           ))}
         </ul>
       )}
-      {/* 执行结果摘要：写工具真正改了什么（简历文档写入还含自动留档的撤销点版本名）。
-          以前卡片在 executed 之后只剩一个状态标签，用户不知道留档在哪、怎么恢复。 */}
-      {proposal.status === "executed" && proposal.result_summary && (
-        <Typography.Text type="secondary" className="assistant-write-proposal-result">
-          {proposal.result_summary}
-        </Typography.Text>
-      )}
-      {pending && (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {preferenceProposal
-            ? t("assistantUi.actionProposal.notice.preference")
-            : t("assistantUi.actionProposal.notice")}
-        </Typography.Text>
-      )}
-      {pending && preferenceProposal && (
-        <div className="assistant-write-proposal-actions">
-          <Space>
+      <div className="assistant-write-proposal-foot">
+        <span className="assistant-write-proposal-hint">
+          {pending
+            ? preferenceProposal
+              ? t("assistantUi.actionProposal.notice.preference")
+              : t("assistantUi.actionProposal.notice")
+            : proposal.result_summary}
+        </span>
+        {pending && preferenceProposal && (
+          <div className="assistant-write-proposal-actions">
             <Button
               type="primary"
               size="small"
@@ -241,7 +259,6 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
               {t("assistantUi.actionProposal.action.rememberLongTerm")}
             </Button>
             <Button
-              type="text"
               size="small"
               icon={<ClockCircleOutlined />}
               disabled={busy}
@@ -253,12 +270,10 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
             <Button type="text" size="small" disabled={busy} onClick={() => act("reject")}>
               {t("assistantUi.actionProposal.action.reject")}
             </Button>
-          </Space>
-        </div>
-      )}
-      {pending && !preferenceProposal && (
-        <div className="assistant-write-proposal-actions">
-          <Space>
+          </div>
+        )}
+        {pending && !preferenceProposal && (
+          <div className="assistant-write-proposal-actions">
             <Button
               type="primary"
               size="small"
@@ -271,10 +286,10 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
             <Button type="text" size="small" disabled={busy} onClick={() => act("reject")}>
               {t("assistantUi.actionProposal.action.reject")}
             </Button>
-          </Space>
-        </div>
-      )}
-      {busy && !pending && <Spin size="small" />}
+          </div>
+        )}
+        {busy && !pending && <Spin size="small" />}
+      </div>
     </div>
   );
 }

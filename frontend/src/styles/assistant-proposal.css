@@ -1,0 +1,200 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * 助手写入提案确认卡（RF-01）：头部状态行、目标行、逐字段「原文 / 改为」两栏、底部分隔区。
+ *
+ * 单独成片：assistant-content.css 与 assistant-message-actions.css 都已贴 500 行预算，
+ * 而这张卡在 2026-12-14 由"上下堆叠的值块"改成两栏对账，需要独立增长空间。
+ * 窄档（浮窗 / 视口 ≤720px）两栏改上下堆叠，钩子见文末。
+ */
+
+/* 写入提案确认卡（RF-01）：放在工具折叠面板外，待确认的写入一眼可见。
+   2026-12-14 改版：头像行 + 目标行 + 逐字段两栏 diff + 底部分隔线与右侧按钮，
+   四段各自有底色/分隔，扫读时先看"改哪个对象、几处"，再看"从什么改成什么"。 */
+.assistant-write-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.assistant-write-proposals-heading {
+  font-size: 12px;
+}
+
+.assistant-write-proposal {
+  border: 1px solid var(--rf-border);
+  border-radius: 12px;
+  background: var(--rf-surface);
+  overflow: hidden;
+}
+
+.assistant-write-proposal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--rf-border-subtle);
+  background: var(--rf-fill-quaternary);
+  font-size: 13px;
+}
+
+.assistant-write-proposal-icon {
+  flex: none;
+  color: var(--rf-warning-text);
+}
+
+.assistant-write-proposal-title {
+  font-weight: 600;
+}
+
+.assistant-write-proposal-status.ant-tag {
+  margin: 0;
+}
+
+/* 头部右侧与目标行里的次级信息：同一套字号，靠位置区分层级。 */
+.assistant-write-proposal-aside {
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+
+.assistant-write-proposal-head .assistant-write-proposal-aside {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.assistant-write-proposal-dot {
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-write-proposal-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 14px 16px 0;
+}
+
+.assistant-write-proposal-target-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.assistant-write-proposal-changes {
+  margin: 4px 0 0;
+  padding: 0 16px;
+  list-style: none;
+}
+
+.assistant-write-proposal-result {
+  font-size: 12px;
+}
+
+/* 底部：说明占满剩余宽度，按钮收到右侧（与其它确认弹层的动作位置一致）。 */
+.assistant-write-proposal-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--rf-border-subtle);
+  background: var(--rf-fill-quaternary);
+}
+
+.assistant-write-proposal-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.assistant-write-proposal-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 2026-12-14 改版：「原文 / 改为」并排两栏（原来上下两块满宽灰条，两段之间要来回跳），
+   字段名降成等宽小胶囊；改动之间用虚线分隔，一屏内能扫完几处改动。 */
+.assistant-proposal-change {
+  padding: 12px 0;
+  border-top: 1px dashed var(--rf-border-subtle);
+}
+
+.assistant-proposal-change:first-child {
+  padding-top: 6px;
+  border-top: 0;
+}
+
+.assistant-proposal-change-field {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 6px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: 5px;
+  color: var(--rf-text-secondary);
+  font-family: var(--rf-font-mono, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.assistant-proposal-change-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.assistant-proposal-change-cell {
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 原文压暗、改为给浅蓝底：不是"谁更好"，而是"哪一边是要写进去的"。 */
+.assistant-proposal-change-cell.is-before {
+  color: var(--rf-text-secondary);
+  background: var(--rf-fill-quaternary);
+}
+
+.assistant-proposal-change-cell.is-after {
+  color: var(--rf-text-body);
+  background: color-mix(in srgb, var(--rf-info) 10%, var(--rf-surface));
+}
+
+.assistant-proposal-change-empty {
+  color: var(--rf-text-tertiary);
+}
+
+.assistant-proposal-change-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rf-text-secondary);
+  font-size: 14px;
+}
+
+/* 窄档（浮窗 / 小窗）两栏并排会挤成两三个字一行：改成上下堆叠，箭头让位。
+   钩子用现成的 `assistant-page--floating` 与视口宽度——消息区没有容器查询上下文。 */
+.assistant-page--floating .assistant-proposal-change-pair {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.assistant-page--floating .assistant-proposal-change-arrow {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .assistant-proposal-change-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .assistant-proposal-change-arrow {
+    display: none;
+  }
+}

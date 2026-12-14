@@ -19,6 +19,8 @@
 @import "./styles/assistant-run-notice.css";
 /* #13 消息级操作单独成片：assistant-content.css 已贴 500 行预算。 */
 @import "./styles/assistant-message-actions.css";
+/* 待确认改动卡（RF-01）：两栏对账版，content / message-actions 都已贴预算。 */
+@import "./styles/assistant-proposal.css";
 /* #26 执行过程（思考 + 工具调用时间线）：与消息排版分开，content 已超 500 行预算。 */
 @import "./styles/assistant-process.css";
 /* 第 5 项：本轮改动改成文字行；assistant-process.css 已贴预算。 */

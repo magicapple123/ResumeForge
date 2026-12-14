@@ -372,50 +372,6 @@
   cursor: zoom-in;
 }
 
-/* 写入提案确认卡（RF-01）：放在工具折叠面板外，待确认的写入一眼可见。 */
-.assistant-write-proposals {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.assistant-write-proposals-heading {
-  font-size: 12px;
-}
-
-.assistant-write-proposal {
-  padding: 10px 12px;
-  border: 1px solid var(--rf-border-strong);
-  border-radius: 8px;
-  background: var(--rf-surface-alt);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.assistant-write-proposal-head {
-  display: flex;
-  align-items: center;
-}
-
-.assistant-write-proposal-diff-title {
-  font-size: 12px;
-}
-
-.assistant-write-proposal-changes {
-  margin: 0;
-  padding-left: 18px;
-}
-
-.assistant-write-proposal-result {
-  font-size: 12px;
-}
-
-.assistant-write-proposal-actions {
-  margin-top: 2px;
-}
-
 /* T01-A：写操作终态回写——一行状态提示，安静但可读（不是普通助手气泡）。 */
 .assistant-proposal-result {
   display: flex;
