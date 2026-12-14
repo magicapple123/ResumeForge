@@ -45,6 +45,9 @@ import { useLocale } from "../../../i18n/i18nContext";
  * 落在这些节点上，说明指针停在"文字之间的留白"里而不是某段可见内容上：
  * Markdown 容器自身（段落与段落之间的空档）、空行占位（`assistant-markdown-spacer`）。
  * 命中它们时右键不弹菜单——菜单是"对这条消息"的操作，不是"对这片空白"的操作。
+ *
+ * 注意：`surface` 现在是整行宽（短回复也铺满），段落盒内的右侧留白算段落的一部分，
+ * 会在那里弹菜单。取舍见 `assistant-message-shell.css` 里 `.assistant-message-surface`。
  */
 const BLANK_MESSAGE_TARGETS = ["assistant-message-content", "assistant-markdown-spacer"];
 
@@ -148,6 +151,7 @@ const AssistantMessageBubble = memo(function AssistantMessageBubble({
    * 点在本条消息的骨架节点上（正文容器自身、Markdown 容器、空行占位）说明指针落在
    * 文字之间的留白里，不算命中内容——阻止事件冒泡到 RowContextMenu 的触发元素，
    * 菜单就不会开。文字、列表、表格、代码块、附件、引用片等真实内容照常冒泡。
+   * 页脚与消息之间的间距不在触发元素内，一律不弹。
    *
    * 空白判定只对助手消息生效：用户消息的命中区就是那颗气泡（气泡的内边距属于气泡本身）。
    * 输入区判定两种角色都生效，编辑框的原生菜单不被抢。

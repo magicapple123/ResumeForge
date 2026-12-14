@@ -345,9 +345,12 @@ describe("message actions css guard (F37)", () => {
 /**
  * #10 右键只从可见内容打开。
  *
- * 旧实现把菜单挂在整条 `.assistant-message`（全宽行）上：页脚空白、短回复右侧的留白、
- * 消息之间的间距都会弹菜单。现在触发元素是 `.assistant-message-surface`（只包正文），
- * 助手消息还额外收窄到正文宽度；正文骨架节点（容器自身 / 空行占位）右键也不弹。
+ * 旧实现把菜单挂在整条 `.assistant-message`（全宽行）上：页脚空白、消息之间的间距都会
+ * 弹菜单。现在触发元素是 `.assistant-message-surface`（只包正文，不含页脚），页脚与行间
+ * 都不命中；正文骨架节点（容器自身 / 空行占位）右键也不弹。
+ *
+ * 2026-12-14：`surface` 改成整行宽（短回复也铺满，右缘才对得齐），命中区随之变宽；
+ * 这里守的仍是"骨架与页脚不弹"，不是宽度。
  */
 describe("#10 右键命中区", () => {
   const SHORT_ANSWER = "好的";
@@ -474,7 +477,7 @@ describe("#10 右键命中区", () => {
     expect(await screen.findByRole("menu")).toBeInTheDocument();
   });
 
-  it("命中区收在正文宽度内：CSS 保留 assistant 消息的 fit-content 收窄", () => {
+  it("命中区随正文铺满整行：CSS 不再按内容宽度收窄", () => {
     const shell = readFileSync(
       resolve(
         dirname(fileURLToPath(import.meta.url)),
@@ -482,9 +485,10 @@ describe("#10 右键命中区", () => {
       ),
       "utf8",
     );
-    // jsdom 不做布局，只能守规则本身：助手消息的命中区按正文宽度收缩，
-    // 短回复右侧的留白才落在触发元素之外（页脚已在触发元素之外）。
-    expect(shell).toMatch(
+    // jsdom 不做布局，只能守规则本身：短回复也要铺满整行，右缘（来源折叠头、重试）才
+    // 与长回答对齐；「骨架 / 页脚不弹菜单」由 handleContextMenu 守，与宽度无关。
+    expect(shell).toMatch(/\.assistant-message-surface\s*\{[\s\S]*?width:\s*100%;/);
+    expect(shell).not.toMatch(
       /\.assistant-message--assistant \.assistant-message-surface\s*\{[\s\S]*?width:\s*fit-content;/,
     );
   });
