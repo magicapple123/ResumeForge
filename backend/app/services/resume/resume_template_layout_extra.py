@@ -51,6 +51,7 @@ _TEMPLATE_LAYOUT_EXTRA: dict[str, dict[str, float | str | tuple[float, float]]] 
         # 右上角方形照片：宽高同比（无照片时宏不渲染，不留空洞）。
         "photo_width_ratio": 5.0,
         "photo_height_ratio": 5.0,
+        "header_photo_gap": 1.1,
         "accent": "#1a1a1a",
         "text": "#1a1a1a",
         "muted": "#4f4f4f",
@@ -94,6 +95,7 @@ _TEMPLATE_LAYOUT_EXTRA: dict[str, dict[str, float | str | tuple[float, float]]] 
         "section_title_pad_y": 0.25,
         "photo_width_ratio": 6.2,
         "photo_height_ratio": 6.2,
+        "header_photo_gap": 1.7,
         "accent": "#8b3a3a",
         "text": "#2f2a28",
         "muted": "#81746e",
@@ -137,6 +139,7 @@ _TEMPLATE_LAYOUT_EXTRA: dict[str, dict[str, float | str | tuple[float, float]]] 
         "section_title_pad_y": 0.1,
         "photo_width_ratio": 5.8,
         "photo_height_ratio": 7.4,
+        "header_photo_gap": 1.6,
         "accent": "#6b4f2a",
         "text": "#2c2a26",
         "muted": "#77736b",

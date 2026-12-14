@@ -115,15 +115,17 @@ def _record_photo_x(monkeypatch, template: str) -> tuple[float, float]:
     return recorded[0]
 
 
-def _photo_box_edges(x: float, width: float, box_width: float) -> tuple[float, float]:
+def _photo_box_edges(x: float, width: float, box_width: float, side: str) -> tuple[float, float]:
     """照片**框**的左右缘（模板 `.profile-photo` 的固定宽高框）。
 
-    2026-10 #10 起照片按原图比例装进框（`object-fit: contain`）：图片比框窄/矮时会在
-    框内居中，`x` 是**图片**起点而不是框起点。"照片贴哪一侧"断的是框的边——框才是
-    版式单位（页头高度、文字块宽度都按它算）。
+    照片按原图比例装进框（`object-fit: contain`），但**贴住它自己那一侧**——模板里是
+    `right: 0` / `left: 0`，2026-12-15 起 PDF 与之一致（此前居中，把 3:4 的照片在方形
+    框里往内推半条白边，精确预览与草稿的照片位置差出 2.3mm）。所以框比图片宽时，
+    多出来的那一截落在**远离页边**的一侧；`x` 仍是**图片**起点。
     """
-    inset = (box_width - width) / 2
-    return x - inset, x + width + inset
+    if side == "right":
+        return x + width - box_width, x + width
+    return x, x + box_width
 
 
 # ===== 1. 页头对齐 =====
@@ -188,7 +190,7 @@ def test_elegant_photo_sits_on_the_left(monkeypatch):
     x, width = _record_photo_x(monkeypatch, CENTERED_TEMPLATE)
     layout = resolve_layout(template=CENTERED_TEMPLATE, base_px=BASE_PX, format_config=None)
     box_left, box_right = _photo_box_edges(
-        x, width, layout.gap_mm(layout.photo_width_ratio)
+        x, width, layout.gap_mm(layout.photo_width_ratio), "left"
     )
     assert box_left == pytest.approx(
         layout.margin_left + layout.gap_mm(layout.header_pad_x), abs=0.5
@@ -206,7 +208,7 @@ def test_classic_photo_sits_on_the_right(monkeypatch):
     x, width = _record_photo_x(monkeypatch, LEFT_TEMPLATE)
     layout = resolve_layout(template=LEFT_TEMPLATE, base_px=BASE_PX, format_config=None)
     box_left, box_right = _photo_box_edges(
-        x, width, layout.gap_mm(layout.photo_width_ratio)
+        x, width, layout.gap_mm(layout.photo_width_ratio), "right"
     )
     assert x > PAGE_WIDTH_MM / 2, f"照片画在 {x:.2f}mm"
     assert box_right == pytest.approx(

@@ -22,6 +22,10 @@ const MENU_SURFACES = [
   ".ant-select-dropdown",
   ".ant-picker-dropdown",
   ".document-chip-menu-anchor",
+  // 排版浮层（`.document-chip-style-popover`，照片框卡复用同一个类）自己就是滚动容器
+  // （`max-height` + `overflow: auto`）。不把它列进来时，在卡里滚轮往下翻会命中下面的
+  // "滚动就关"——卡片整张消失（2026-12-14 用户截图：滚一下就没了）。
+  ".document-chip-style-popover",
 ];
 
 export interface MenuDismissOptions {

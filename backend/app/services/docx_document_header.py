@@ -198,7 +198,9 @@ def draw_header(
                     width_mm=draw_w,
                     height_mm=draw_h,
                 )
-            photo_box_mm = photo_w + 6
+            # 与 PDF 同口径（`photo_w + 模板的 header_photo_gap`）：文字列宽度从可用
+            # 宽度里扣掉这一块，Word / PDF / 草稿的联系方式才会在同一处折行。
+            photo_box_mm = photo_w + layout.gap_mm(layout.header_photo_gap)
         except Exception:  # noqa: BLE001 - 照片坏了不能阻断导出
             logger.warning("简历照片无法写入 Word，已跳过", exc_info=True)
 

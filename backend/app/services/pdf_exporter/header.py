@@ -203,7 +203,10 @@ def draw_header(
             logger.warning("简历照片无法读取尺寸，已跳过")
             photo = None
     photo_left = bool(photo) and layout.header_photo_side == "left"
-    photo_box = photo_w + 6 if photo else 0.0
+    # 与模板 `.header.has-photo .header-main` 的 `padding-left/right: calc(var(--fs) * A +
+    # var(--fs) * 照片宽)` 同口径：A 是 `header_photo_gap`（每模板 1.1–1.7em）。此前写死
+    # 6mm 比 CSS 宽 0–1.9mm，scholar 的联系方式因此在 PDF 里折了两行、草稿一行放得下。
+    photo_box = photo_w + layout.gap_mm(layout.header_photo_gap) if photo else 0.0
     text_width = inner_width - photo_box
     text_left = content_left + photo_box if photo_left else content_left
     header_centered = layout.header_align == "center"
@@ -347,7 +350,10 @@ def draw_header(
             box_y = max(content_top + layout.photo_offset_y, 0.0)
             # contain 会在框内居中留白；边框与圆角必须围着**实际绘制区**，否则框和照片
             # 之间留一圈不贴边的空档（2026-12-14 用户截图）。照片框 = 照片本身。
-            draw_x = box_x + (photo_w - photo_draw_w) / 2
+            # 贴边而不是居中：模板里照片是 `right: 0` / `left: 0` 绝对定位，草稿的窄边
+            # 留白全部落在**靠页边那一侧**；PDF 居中会把 3:4 的照片在方形框里往内推
+            # 半条白边（scholar 实测 2.3mm），和草稿差出一整道边。
+            draw_x = box_x if photo_left else box_x + photo_w - photo_draw_w
             draw_y = box_y + (photo_h - photo_draw_h) / 2
             # 照片自己也要裁圆角：CSS 的 `border-radius` 连图片内容一起裁，只画一个
             # 圆角边框的话，照片的四个直角会从圆角外露出来（2026-12-14 用户截图）。

@@ -268,6 +268,16 @@ def test_template_vertical_gaps_and_title_style_match_the_template_files():
         assert _fs_scale(photo, "max-width") == defaults["photo_width_ratio"], name
         assert _fs_scale(photo, "max-height") == defaults["photo_height_ratio"], name
 
+        # 照片留白：`.header.has-photo .header-main` 的「留白 + 照片宽」两段加法。
+        # PDF / Word 的文字列要扣掉「照片宽 + 留白」——此前写死 6mm，scholar 多扣
+        # 1.9mm，联系方式在精确预览里折两行、草稿一行（页头连同分隔线一起下移）。
+        head = _selector_block(css, ".header.has-photo .header-main")
+        side = "padding-left" if defaults["header_photo_side"] == "left" else "padding-right"
+        pair = r"{}\s*:\s*calc\(var\(--fs\)\s*\*\s*([\d.]+)\s*\+\s*var\(--fs\)\s*\*\s*([\d.]+)"
+        gap = re.search(pair.format(re.escape(side)), head)
+        assert gap and float(gap.group(1)) == defaults["header_photo_gap"], name
+        assert gap and float(gap.group(2)) == defaults["photo_width_ratio"], name
+
 
 def _normalize_hex(value: str) -> str:
     """把十六进制颜色归一成 6 位小写（`#abc` 展开成 `#aabbcc`，忽略大小写）。"""

@@ -75,9 +75,13 @@
  * 约 196px，减去两个 ± 按钮与两个 gap 还剩约 136px，80px 不会把 ± 挤出去）。
  */
 .document-chip-style-popover .ant-slider {
-  flex: 1 1 120px;
-  min-width: 80px;
-  margin-inline: 4px;
+  flex: 1 1 60px;
+  /* 80px 下限 + 两侧 4px 外边距在 300 宽的卡里会顶出 6px（`.resume-typography-controls`
+     内容盒 196 = 两个 ± 16 + 数字框 76 + 三条 6px 间隙，滑杆只剩 70）。那 6px 溢出
+     就是用户看到的"没有用的横滚条"：卡本身 `overflow: auto`，多一像素就出一条。
+     56 仍远高于"被压成 0"的旧病（问题 15），拖起来也够长。 */
+  min-width: 56px;
+  margin-inline: 0;
 }
 
 /* I-21：滑杆的 antd 默认外边距（14px 上下）在浮层里没人清——左栏有一条

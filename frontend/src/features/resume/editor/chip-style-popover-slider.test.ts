@@ -36,9 +36,12 @@ describe("样式浮层里的滑杆", () => {
     const minWidth = /min-width:\s*(\d+)px/.exec(block);
     expect(minWidth).not.toBeNull();
     const value = Number(minWidth?.[1] ?? "0");
-    // 太大会在 320px 视口里把两侧的「−/+」挤出浮层。
-    expect(value).toBeGreaterThanOrEqual(80);
-    expect(value).toBeLessThanOrEqual(96);
+    // 太大会在 320px 视口里把两侧的「−/+」挤出浮层；80 在 300 宽的卡里已经顶出 6px
+    // （横滚条就是这么来的），56 是"仍够拖 + 不出条"的那一档。
+    expect(value).toBeGreaterThanOrEqual(48);
+    expect(value).toBeLessThanOrEqual(72);
+    // 两侧外边距也要收掉：4px × 2 同样算进那一行的溢出。
+    expect(block).toContain("margin-inline: 0");
   });
 
   it("不动左栏参数栏的 88px 定宽、也不改成全局规则", () => {

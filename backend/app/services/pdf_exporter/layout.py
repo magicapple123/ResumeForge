@@ -111,6 +111,11 @@ class ResumeLayout:
     # ===== 照片尺寸（× 基准字号，来自模板 `.profile-photo` 的 width/height）=====
     photo_width_ratio: float
     photo_height_ratio: float
+    # 照片框与文字之间的留白（× 基准字号）：模板 `.header.has-photo .header-main` 的
+    # `padding-left/right: calc(var(--fs) * A + var(--fs) * 照片宽)`。此前 PDF 写死 6mm，
+    # 比 CSS 的 1.1–1.7em（≈4.1–6.3mm）宽，页头文字列因此更窄——scholar 的联系方式
+    # 在精确预览里折成两行、草稿却一行放得下，整块页头连同下方分隔线一起往下移。
+    header_photo_gap: float
     # ===== 技能标签的形状（来自模板 `.skill-list li` 的 CSS，见注册表同名键）=====
     # 8 个内置模板的标签有 5 种形态（填充 / 描边胶囊 / 左侧色条 / 无框+「·」分隔 / 纯文字），
     # 圆角与内边距也各不相同。此前 PDF 侧写死 0.71 / 0.57 / 0.4 三个比例、统一画成"带底色的
@@ -326,6 +331,9 @@ def resolve_layout(
         section_title_pad_y=template_float(defaults["section_title_pad_y"]),
         photo_width_ratio=template_float(defaults["photo_width_ratio"]) * photo_scale,
         photo_height_ratio=template_float(defaults["photo_height_ratio"]) * photo_scale,
+        # 照片与文字之间的留白**不跟 photo_scale**：模板 CSS 里它和照片宽是两段相加，
+        # 只有照片那一半乘 `--photo-scale`（留白是固定的一段文字距离）。
+        header_photo_gap=template_float(defaults["header_photo_gap"]),
         # 技能标签的形态与几何同样只来自模板：`tag_radius` 保留注册表原值（可能是 `"pill"`），
         # 不在这一层把哨兵解释成数字——"怎么画"是 `skill_tags` 的事。注册表值联合里的
         # tuple/bool 形状只属于别的键，这里显式收窄成字段声明的 `float | str`。
