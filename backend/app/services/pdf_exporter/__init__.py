@@ -82,7 +82,7 @@ from .layout import (
 )
 from .media import _join as _join
 from .media import _photo_bytes as _photo_bytes
-from .media import fit_photo_size
+from .media import fit_photo_size, round_photo_corners
 from .name_gender import NameGenderPlan, draw_name_gender, plan_name_gender
 from .render import ResumePDF
 from .skill_tags import SkillTagMetrics as SkillTagMetrics
@@ -97,6 +97,7 @@ __all__ = [
     "build_resume_pdf",
     "column_frames",
     "fit_photo_size",
+    "round_photo_corners",
     "draw_name_gender",
     "draw_skill_tags",
     "font_available",

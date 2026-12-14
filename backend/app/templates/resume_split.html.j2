@@ -37,7 +37,7 @@
   .header .contact span { margin-right: calc(var(--fs) * .9); white-space: nowrap; }
   /* QW-6：标签段与值段是同一个字段的两半，标签不再挂字段之间的那段间隔。 */
   .header .contact .contact-label { margin-right: 0; }
-  .profile-photo { position: absolute; top: calc(var(--fs) * 1); right: calc(var(--fs) * 1.1); width: calc(var(--fs) * 5.8 * var(--photo-scale, 1)); height: calc(var(--fs) * 7.4 * var(--photo-scale, 1)); object-fit: contain; border: 1px solid var(--line); border-radius: 4px; }
+  .profile-photo { position: absolute; top: calc(var(--fs) * 1); right: calc(var(--fs) * 1.1); max-width: calc(var(--fs) * 5.8 * var(--photo-scale, 1)); max-height: calc(var(--fs) * 7.4 * var(--photo-scale, 1)); object-fit: contain; border: 1px solid var(--line); border-radius: 4px; }
   .resume-sections { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); column-gap: calc(var(--fs) * 1.2); align-items: start; }
   .section { margin-bottom: calc(var(--fs) * 1); }
   .section-title { font-size: calc(var(--fs) * 1.04 * var(--section-title-scale, 1)); font-weight: 700; color: #fff; background: var(--accent); display: inline-block; padding: calc(var(--fs) * .1) calc(var(--fs) * .71); margin-bottom: calc(var(--fs) * .57); }

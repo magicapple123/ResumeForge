@@ -262,8 +262,11 @@ def test_template_vertical_gaps_and_title_style_match_the_template_files():
         assert pad_x == defaults["section_title_pad_x"], name
 
         photo = _selector_block(css, ".profile-photo")
-        assert _fs_scale(photo, "width") == defaults["photo_width_ratio"], name
-        assert _fs_scale(photo, "height") == defaults["photo_height_ratio"], name
+        # 照片按**自身比例**装进这个「最大框」（max-width/max-height，width/height 交给
+        # 图片比例）——边框与圆角因此贴着照片，而不是围着一圈留白。注册表里的两个比例
+        # 仍是同一个上限（R-10 之前的"固定框"语义由它们表达）。
+        assert _fs_scale(photo, "max-width") == defaults["photo_width_ratio"], name
+        assert _fs_scale(photo, "max-height") == defaults["photo_height_ratio"], name
 
 
 def _normalize_hex(value: str) -> str:

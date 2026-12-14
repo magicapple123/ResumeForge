@@ -35,7 +35,14 @@ from .docx_document_parts import _has_header_field_style, add_segments, plain_te
 from .docx_photo import outline_picture
 from .docx_rich import add_rich_runs
 from .docx_text_measure import make_text_measure
-from .pdf_exporter import _PX_TO_PT, PAGE_WIDTH_MM, _photo_bytes, fit_photo_size
+from .pdf_exporter import (
+    _PX_TO_MM,
+    _PX_TO_PT,
+    PAGE_WIDTH_MM,
+    _photo_bytes,
+    fit_photo_size,
+    round_photo_corners,
+)
 from .pdf_exporter.theme import _hex_to_rgb
 from .resume.document_label_styles import has_styled_labels
 from .resume.resume_contact import WORD_SEPARATOR, contact_field_groups, pack_contact_lines
@@ -147,6 +154,9 @@ def draw_header(
             photo_w = layout.gap_mm(layout.photo_width_ratio)
             photo_h = layout.gap_mm(layout.photo_height_ratio)
             draw_w, draw_h = fit_photo_size(photo, photo_w, photo_h)
+            # 与 PDF 同口径：照片本身也要裁圆角。Word 的图片边框只能作用于图片本身
+            # （`outline_picture` 是 roundRect），不裁的话四个直角会从弧线外露出来。
+            photo = round_photo_corners(photo, layout.photo_radius * _PX_TO_MM, draw_w)
             picture_run = name_node.add_run()
             picture_run.add_picture(BytesIO(photo), width=Mm(draw_w))
             # R-10：偏移换算成"照片左沿相对版心左缘"的绝对位置；没设偏移时仍走

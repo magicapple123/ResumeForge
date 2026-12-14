@@ -245,6 +245,20 @@ def test_pdf_photo_corners_are_rounded():
         assert min(pixel[:3]) > 190, f"照片直角露在圆角外：{point} → {pixel}"  # noqa: PLR2004
 
 
+def test_docx_photo_corners_are_rounded():
+    """Word 侧同样把照片裁圆角：图片边框只能作用于图片本身，方图会从圆角处露角。"""
+    from PIL import Image as PILImage
+
+    data = build_resume_docx(_content((200, 266)), template="classic", format_config=None).content
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        name = next(n for n in archive.namelist() if n.startswith("word/media/"))
+        image = PILImage.open(io.BytesIO(archive.read(name))).convert("RGB")
+    for point in ((0, 0), (image.width - 1, 0), (0, image.height - 1)):
+        assert min(image.getpixel(point)) > 200, (  # noqa: PLR2004
+            f"内嵌照片的直角没有裁掉：{point} → {image.getpixel(point)}"
+        )
+
+
 def test_docx_photo_gets_a_border_and_round_corners():
     data = build_resume_docx(
         _content(), template="classic", format_config={"photo_border_color": RED}
