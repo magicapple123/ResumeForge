@@ -16,7 +16,7 @@ PHOTO_TARGET_DPI = 300
 
 def round_photo_corners(
     data: bytes,
-    radius_px: float,
+    radius_mm: float,
     box_width_mm: float,
     background: tuple[int, int, int] = (255, 255, 255),
 ) -> bytes:
@@ -31,8 +31,9 @@ def round_photo_corners(
     管线上稳的做法；PDF 的纸张就是白（`--bg` 只影响 HTML 预览），页头有色块时
     调用方传 `accent_soft`。
 
-    `radius_px` 是模板 CSS 的像素值（classic 默认 4px），按**照片在纸面上的实际
-    宽度**换算成图片像素：照片被 `contain` 缩放过，直接用 CSS 像素会裁得太狠。
+    `radius_mm` 是圆角在纸面上的实际半径（模板 4px 约 1.06mm），按**照片在纸面上的
+    实际宽度**换算成图片像素——照片被 `contain` 缩放过，把 CSS 像素数当毫米用会大出
+    三四倍（第一版就是这么把角裁得太圆的）。
 
     纯函数、只依赖 Pillow；解码失败交给调用方的"照片坏了跳过导出"兜底。
     """
@@ -40,7 +41,7 @@ def round_photo_corners(
 
     from PIL import Image, ImageDraw, ImageOps
 
-    if radius_px <= 0 or box_width_mm <= 0:
+    if radius_mm <= 0 or box_width_mm <= 0:
         return data
     with Image.open(BytesIO(data)) as source:
         image = ImageOps.exif_transpose(source).convert("RGBA")
@@ -51,7 +52,7 @@ def round_photo_corners(
             ratio = target_width / width
             image = image.resize((target_width, max(1, round(height * ratio))), Image.LANCZOS)
             width, height = image.size
-        radius = min(round(radius_px / box_width_mm * width), min(width, height) // 2)
+        radius = min(round(radius_mm / box_width_mm * width), min(width, height) // 2)
         if radius <= 0:
             return data
         # 原图自带 alpha 时先压到背景上，再按圆角裁。

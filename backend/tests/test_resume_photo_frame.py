@@ -229,22 +229,20 @@ def test_pdf_photo_corners_are_rounded():
     # 用 200×266 的照片：40×50 的小图换算出的圆角只有 6px，缩进取样点会落在圆角里面。
     from app.services.pdf_exporter.fit import build_resume_pdf
 
+    # 不画边框：4px 红线会盖住 1mm 的圆角，角上取不到纸色。
     pdf = build_resume_pdf(
         _content((200, 266)),
         template="classic",
-        format_config={"photo_border_width": 4, "photo_border_color": RED},
+        format_config={"photo_border_width": 0},
     )
     image = _page_pixels(pdf.content)
     _, photo = _photo_and_border_boxes(image)
     assert photo is not None, "没有渲染出照片"
     x0, y0, x1, y1 = photo
-    # 包围盒的四个角就是照片绘制的四个直角：裁过圆角后那里是纸白（或压在上面的
-    # 边框线），没裁时是照片本身。
+    # 包围盒的四个角就是照片绘制的四个直角：裁过圆角后那里是纸白，没裁时是照片本身。
     for point in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
         pixel = image.getpixel(point)
-        assert not (pixel[2] > 150 and pixel[0] < 150 and pixel[1] < 170), (  # noqa: PLR2004
-            f"照片直角露在圆角外：{point} → {pixel}"
-        )
+        assert min(pixel[:3]) > 190, f"照片直角露在圆角外：{point} → {pixel}"  # noqa: PLR2004
 
 
 def test_docx_photo_gets_a_border_and_round_corners():
