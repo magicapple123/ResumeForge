@@ -25,6 +25,7 @@ import type { AssistantWriteProposal } from "../../../types";
 import { formatErrorGuidance } from "../../../api/errorGuidance";
 import { t, type MessageKey } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
+import { parseServerTime } from "../../../utils/serverTime";
 
 /** 状态值是协议值（后端返回），这里只把它们映射到语言包 key。 */
 const STATUS_META: Record<
@@ -149,8 +150,12 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
   const [minutesLeft, setMinutesLeft] = useState(0);
   useEffect(() => {
     if (!pending) return;
-    const remaining = new Date(proposal.expires_at).getTime() - Date.now();
-    setMinutesLeft(Math.max(0, Math.floor(remaining / 60_000)));
+    // 服务端时间戳是 naive UTC（不带偏移量）：直接交给 Date 构造器会按本地时区解析，
+    // 东八区之下「剩余 N 分钟」会多出 480 分钟。统一走 `parseServerTime`（补 Z 再算）；
+    // `serverTime.guard.test.ts` 也禁止把 `*_at` 直接喂给 Date 构造器（含注释）。
+    const expires = parseServerTime(proposal.expires_at);
+    if (!expires) return;
+    setMinutesLeft(Math.max(0, Math.floor((expires.getTime() - Date.now()) / 60_000)));
   }, [pending, proposal.expires_at]);
 
   return (

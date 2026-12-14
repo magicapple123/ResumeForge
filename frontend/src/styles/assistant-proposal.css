@@ -4,7 +4,7 @@
  *
  * 单独成片：assistant-content.css 与 assistant-message-actions.css 都已贴 500 行预算，
  * 而这张卡在 2026-12-14 由"上下堆叠的值块"改成两栏对账，需要独立增长空间。
- * 窄档（浮窗 / 视口 ≤720px）两栏改上下堆叠，钩子见文末。
+ * 窄档（浮窗 / 视口 ≤767px，即设计令牌的最小断点）两栏改上下堆叠，钩子见文末。
  */
 
 /* 写入提案确认卡（RF-01）：放在工具折叠面板外，待确认的写入一眼可见。
@@ -188,7 +188,7 @@
   display: none;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .assistant-proposal-change-pair {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

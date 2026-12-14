@@ -50,7 +50,7 @@ def round_photo_corners(
         target_width = round(box_width_mm / 25.4 * PHOTO_TARGET_DPI)
         if 0 < target_width < width:
             ratio = target_width / width
-            image = image.resize((target_width, max(1, round(height * ratio))), Image.LANCZOS)
+            image = image.resize((target_width, max(1, round(height * ratio))), Image.Resampling.LANCZOS)
             width, height = image.size
         radius = min(round(radius_mm / box_width_mm * width), min(width, height) // 2)
         if radius <= 0:
