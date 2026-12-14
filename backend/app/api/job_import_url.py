@@ -91,25 +91,30 @@ class FromUrlVisualRequest(BaseModel):
     fields: dict[str, Any] = Field(default_factory=dict)
 
 
-def _error_response(exc: Exception) -> JSONResponse:
-    """把服务层异常映射成可展示的 HTTP 错误（文案不泄露内网信息）。
+_DISPLAY_ERRORS = (UrlRejected, WebFetchError, WebExtractError)
+
+
+def _error_response(exc: UrlRejected | WebFetchError | WebExtractError) -> JSONResponse:
+    """把服务层的三类可展示异常映射成 HTTP 错误（文案不泄露内网信息）。
+
+    这里**只接受**领域异常：未预期异常不再走这条映射，交给框架的 500（响应体不带栈）。
+    之前把 ``Exception`` 统一 ``str(exc)`` 回给用户，正是 CodeQL
+    ``py/stack-trace-exposure`` 判定的泄露链。
 
     业务码放在响应体顶层 ``code``（与 `career_scenarios` / `job_preferences` 同一约定）：
     前端据此把「缺 DeepSeek Key」变成「去配置」入口，而不是只弹一句红字。
     """
+    if not isinstance(exc, _DISPLAY_ERRORS):
+        raise TypeError("_error_response 只接受可展示的领域异常")
     if isinstance(exc, UrlRejected):
         status = 400
     elif isinstance(exc, WebExtractError):
         status = 422
-    elif isinstance(exc, WebFetchError):
-        status = 502
-    elif isinstance(exc, ValueError):
-        status = 422
     else:
-        status = 500
+        status = 502
     message = str(exc) if str(exc) else "链接导入失败"
     content: dict[str, Any] = {"detail": message}
-    code = str(getattr(exc, "code", "") or "")
+    code = exc.code if isinstance(exc, WebFetchError) else ""
     if code:
         content["code"] = code
     return JSONResponse(status_code=status, content=content)
@@ -147,7 +152,7 @@ async def preview_from_url_route(
             engine=payload.engine,
             limit=payload.limit,
         )
-    except (UrlRejected, WebFetchError, WebExtractError, ValueError) as exc:
+    except (UrlRejected, WebFetchError, WebExtractError) as exc:
         return _error_response(exc)
 
 
@@ -165,7 +170,7 @@ async def fetch_details_route(
             page_url=payload.page_url,
         )
         return await collect_detail_rows(plan)
-    except (UrlRejected, WebFetchError, WebExtractError, ValueError) as exc:
+    except (UrlRejected, WebFetchError, WebExtractError) as exc:
         return _error_response(exc)
 
 
@@ -212,7 +217,7 @@ async def visual_from_url_route(
         return await run_sync(
             visual_extract.build_visual_response, db, capture, outcome, hints=hints
         )
-    except (UrlRejected, WebFetchError, WebExtractError, ValueError) as exc:
+    except (UrlRejected, WebFetchError, WebExtractError) as exc:
         return _error_response(exc)
 
 

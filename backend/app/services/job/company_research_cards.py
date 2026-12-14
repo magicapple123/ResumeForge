@@ -31,7 +31,7 @@ from ...schemas.setting import SearchConfig
 from ..assistant.assistant_web_search import AssistantSearchError
 from ..search.aggregate import aggregate_search
 from ..search.canonical import canonical_url
-from ..web_fetch.html_utils import html_to_text
+from ..web_fetch.html_utils import html_to_text, strip_residual_tags
 
 logger = logging.getLogger(__name__)
 
@@ -84,9 +84,9 @@ class CardSection:
 _MARKDOWN_BOLD_RE = re.compile(r"\*\*")
 _MARKDOWN_HEADING_RE = re.compile(r"(?<![^\s])#{1,6}\s+")
 _MARKDOWN_QUOTE_RE = re.compile(r"^\s*>\s?", re.MULTILINE)
-# html_to_text 走 HTMLParser，理论上标签已被剥掉；这里再兜底一次残留的尖括号片段，
-# 保证清洗结果里不会留下半截标签（截在标签中间的 ``</td>...`` 就是旧口径的成因）。
-_RESIDUAL_TAG_RE = re.compile(r"<[^>]+>")
+# html_to_text 走 HTMLParser，理论上标签已被剥掉；这里再用共享的线性正则兜底一次
+# 残留的尖括号片段，保证清洗结果里不会留下半截标签（截在标签中间的 ``</td>...``
+# 就是旧口径的成因）。
 # 表格片段：8 列表压成一行没有信息价值，直接置空（Q-34）。
 _TABLE_TAG_RE = re.compile(r"<\s*(?:table|tr)(?:\s|>)")
 
@@ -110,7 +110,7 @@ def _clean(value: Any, limit: int, *, drop_tables: bool = False) -> str:
         return ""
     text = html_to_text(raw)
     text = _strip_markdown(text)
-    text = _RESIDUAL_TAG_RE.sub(" ", text)
+    text = strip_residual_tags(text)
     text = " ".join(text.split())
     return text[:limit]
 

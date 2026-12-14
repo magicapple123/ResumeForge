@@ -47,6 +47,15 @@ _NEXT_DATA_RE = re.compile(
     r'<script[^>]*id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>', re.I | re.S
 )
 _NUXT_RE = re.compile(r"window\.__NUXT__\s*=\s*(\{.*?\})\s*;?\s*</script>", re.I | re.S)
+# 兜底剥标签的正则：内层显式排除 ``<``，否则一串 ``<`` 会让每个起点都扫到串尾
+# （O(n²)，CodeQL py/polynomial-redos）。``[^<>]+`` 在遇到下一个 ``<`` 时立刻失败，
+# 整串只线性走一遍；真正的标签内容仍能正常剥掉。
+_RESIDUAL_TAG_RE = re.compile(r"<[^<>]+>")
+
+
+def strip_residual_tags(text: str) -> str:
+    """把残留的 HTML 标签替换成空格（供解析失败兜底与二次清洗共用）。"""
+    return _RESIDUAL_TAG_RE.sub(" ", text)
 
 
 class _TextCollector(HTMLParser):
@@ -85,7 +94,7 @@ def html_to_text(html: str) -> str:
         parser.feed(html)
         parser.close()
     except Exception:  # noqa: BLE001 - 坏 HTML 尽力而为，不阻断抓取
-        return re.sub(r"<[^>]+>", " ", html)
+        return strip_residual_tags(html)
     return parser.text
 
 

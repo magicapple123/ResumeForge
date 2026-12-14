@@ -25,7 +25,7 @@ from ...models.job import Job
 from ...runtime.blocking import run_sync
 from ...schemas.job import JobCreate
 from ..job.job_service import create_job_record, find_job_by_identity, refresh_job_keywords
-from .errors import WebFetchError
+from .errors import WebExtractError, WebFetchError
 from .extractor import MAX_ROWS, extract_detail, extract_rows, extract_rules_result
 from .fetcher import FetchedPage, FetchedPages, JobFetcher
 from .import_rows import (
@@ -324,7 +324,7 @@ def prepare_details(
     fetcher: JobFetcher | None = None
     try:
         if len(rows) > DETAIL_BATCH_LIMIT:
-            raise ValueError(f"一次最多补 {DETAIL_BATCH_LIMIT} 条详情，请分批补齐")
+            raise WebExtractError(f"一次最多补 {DETAIL_BATCH_LIMIT} 条详情，请分批补齐")
         fetcher = JobFetcher(db, config=_engine_config(engine))
         # db 可为 None（不落库的预览路径）：没有会话就不取「已存在岗位」，与改动前「没有 db 就没有标注」的行为一致。
         resolved = (

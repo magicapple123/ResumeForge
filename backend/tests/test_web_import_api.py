@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import pytest
+from app.api.job_import_url import _error_response
 from app.api.job_import_url import router as from_url_router
 from app.api.jobs import router as jobs_router
 from app.database import get_db
@@ -302,6 +303,13 @@ def test_details_rejects_more_than_one_batch(client):
         json={"rows": too_many, "page_url": LIST_URL},
     )
     assert response.status_code == 422
+
+
+def test_error_response_rejects_non_domain_exception_without_echoing_it():
+    """CodeQL py/stack-trace-exposure：未知异常绝不能走可展示文案映射。"""
+    leak = "Traceback ... /home/runner/.env"
+    with pytest.raises(TypeError):
+        _error_response(RuntimeError(leak))  # type: ignore[arg-type]
 
 
 def test_commit_rejects_empty_rows(client):
