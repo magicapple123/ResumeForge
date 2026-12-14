@@ -92,17 +92,27 @@ class FromUrlVisualRequest(BaseModel):
 
 
 _DISPLAY_ERRORS = (UrlRejected, WebFetchError, WebExtractError)
+# 只放行已知业务码，避免把异常对象的任意属性原样回给前端。
+_SAFE_ERROR_CODES = {
+    code: code
+    for code in (
+        "deepseek_key_missing",
+        "deepseek_unauthorized",
+        "deepseek_insufficient_balance",
+        "deepseek_rate_limited",
+        "deepseek_network",
+        "deepseek_unavailable",
+        "deepseek_empty",
+    )
+}
 
 
 def _error_response(exc: UrlRejected | WebFetchError | WebExtractError) -> JSONResponse:
-    """把服务层的三类可展示异常映射成 HTTP 错误（文案不泄露内网信息）。
+    """把服务层的三类领域异常映射成可展示的 HTTP 错误。
 
     这里**只接受**领域异常：未预期异常不再走这条映射，交给框架的 500（响应体不带栈）。
-    之前把 ``Exception`` 统一 ``str(exc)`` 回给用户，正是 CodeQL
-    ``py/stack-trace-exposure`` 判定的泄露链。
-
-    业务码放在响应体顶层 ``code``（与 `career_scenarios` / `job_preferences` 同一约定）：
-    前端据此把「缺 DeepSeek Key」变成「去配置」入口，而不是只弹一句红字。
+    文案取自异常自带的 ``public_message``（由 raise 处显式提供的中文），
+    不读 ``str(exc)`` / 栈 / 内部属性，异常原文只留在服务端日志里。
     """
     if not isinstance(exc, _DISPLAY_ERRORS):
         raise TypeError("_error_response 只接受可展示的领域异常")
@@ -112,9 +122,9 @@ def _error_response(exc: UrlRejected | WebFetchError | WebExtractError) -> JSONR
         status = 422
     else:
         status = 502
-    message = str(exc) if str(exc) else "链接导入失败"
-    content: dict[str, Any] = {"detail": message}
-    code = exc.code if isinstance(exc, WebFetchError) else ""
+    content: dict[str, Any] = {"detail": exc.public_message}
+    raw_code = exc.code if isinstance(exc, WebFetchError) else ""
+    code = _SAFE_ERROR_CODES.get(raw_code, "")
     if code:
         content["code"] = code
     return JSONResponse(status_code=status, content=content)

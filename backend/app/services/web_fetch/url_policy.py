@@ -42,6 +42,10 @@ class UrlRejected(ValueError):
     str(exc) 是可直接展示给用户/模型的文案；调用方不要再拼接解析细节。
     """
 
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.public_message = message
+
 
 def reject(message: str = _REJECT_MESSAGE) -> UrlRejected:
     return UrlRejected(message)

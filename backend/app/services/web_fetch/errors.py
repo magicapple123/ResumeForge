@@ -20,11 +20,17 @@ class WebFetchError(Exception):
 
     def __init__(self, message: str, *, code: str = "") -> None:
         super().__init__(message)
+        #: 面向用户的文案；HTTP 层只读这个字段，不碰异常原文/栈。
+        self.public_message = message
         self.code = code
 
 
 class WebExtractError(Exception):
     """抽取失败（页面抓到了，但没有可用的岗位结构）；str(exc) 同样可直接展示。"""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.public_message = message
 
 
 __all__ = ["WebExtractError", "WebFetchError"]
