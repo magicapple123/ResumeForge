@@ -453,7 +453,9 @@ describe("AssistantPage", () => {
 
     expect(screen.queryByRole("link", { name: "招聘官网" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /参考来源（1）/ }));
-    const sourceLink = screen.getByRole("link", { name: "招聘官网" });
+    // 序号并进了链接文字（与正文 `[1]` 的引用号对齐），所以按标题匹配而不是全名。
+    const sourceLink = screen.getByRole("link", { name: /招聘官网/ });
+    expect(sourceLink).toHaveTextContent("1.");
     expect(sourceLink).toHaveAttribute("rel", "noopener noreferrer");
     // 外链必须在新标签页打开，否则会把用户从助手页带走、丢掉当前对话上下文。
     expect(sourceLink).toHaveAttribute("target", "_blank");

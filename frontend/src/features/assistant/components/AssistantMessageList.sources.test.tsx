@@ -141,6 +141,8 @@ describe("参考来源归属（#7）", () => {
     // 折叠面板里的条目要展开才渲染：展开后确认拿到的确实是用户那条消息上的来源。
     fireEvent.click(sources.querySelector(".ant-collapse-header") as HTMLElement);
     expect(sources.textContent).toContain(SOURCE_A.title);
+    // 序号并进了链接文字（与正文里的 `[来源N]` 对齐），不是 `<ol>` 的原生 marker。
+    expect(screen.getByRole("link", { name: /示例 A/ })).toHaveTextContent("1.");
     // 上一轮的检索结果不该漏给下一轮回答。
     expect(second.querySelector(".assistant-sources")).toBeNull();
   });

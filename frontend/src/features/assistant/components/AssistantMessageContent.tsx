@@ -2,10 +2,12 @@
 /** 助手消息的安全 Markdown 子集、附件和来源展示。 */
 
 import {
+  DownOutlined,
   ExportOutlined,
   FilePdfOutlined,
   FileTextOutlined,
   FileWordOutlined,
+  GlobalOutlined,
 } from "@ant-design/icons";
 import { Collapse, Image, Tag, Tooltip, Typography } from "antd";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -247,20 +249,33 @@ export function MessageSources({
       <Collapse
         className="assistant-sources"
         size="small"
+        // 箭头放最右、展开时朝上：这是「一行可展开文字」的读法（模拟 `<details>`），
+        // 箭头留在左边会让人先看到一个孤立的图标再读标题。
+        expandIconPlacement="end"
+        expandIcon={({ isActive }) => <DownOutlined rotate={isActive ? 180 : 0} />}
         items={[
           {
             key: "sources",
-            label: t("assistantUi.sources.header", { count: sources.length }),
+            label: (
+              <span className="assistant-sources-heading">
+                <GlobalOutlined aria-hidden className="assistant-sources-heading-icon" />
+                <span>{t("assistantUi.sources.header", { count: sources.length })}</span>
+              </span>
+            ),
             children: (
               <ol>
-                {sources.map((source) => (
+                {sources.map((source, index) => (
                   <li key={source.url}>
+                    {/* 序号并进链接内部，而不是交给 `<ol>` 的原生 marker：正文里的引用写的是
+                        `[1]`，链接读成「1. 招聘官网」才和它一一对上（读屏也一样）；原生 marker
+                        挂在列表外，既对不齐又不进无障碍名称。 */}
                     <Typography.Link
                       href={source.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="assistant-source-title"
                     >
+                      <span className="assistant-source-index">{index + 1}.</span>
                       {source.title || source.url}
                       {/* 标题默认就是一段普通文字，用户不会想到能点。外链图标把"可跳转"摆在
                         明面上；aria-hidden 是因为图标自带 aria-label（"export"），不隐藏

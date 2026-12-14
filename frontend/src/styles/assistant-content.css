@@ -213,7 +213,7 @@
   font-size: 12px;
 }
 
-/* 第 8 项：来源是「一行可展开文字」，不套卡片——去掉边框与底色，只留条目分隔线。 */
+/* 第 8 项：来源是「一行可展开文字」，不套卡片——去掉边框与底色，也不画条目分隔线。 */
 .assistant-sources.ant-collapse {
   display: block;
   margin-top: 8px;
@@ -222,49 +222,58 @@
   background: transparent;
 }
 
+/* 折叠头：地球图标 + 13px 次级色标题；箭头由 antd 给 title 的 `margin-inline-end:auto`
+   顶到最右，展开后标题提到正文色。 */
 .assistant-sources .ant-collapse-header {
-  align-items: center !important;
+  gap: 7px !important;
   padding: 2px 0 !important;
   color: var(--rf-text-secondary) !important;
   font-size: 13px;
 }
 
-.assistant-sources.ant-collapse .ant-collapse-content {
+.assistant-sources-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.assistant-sources-heading-icon {
+  font-size: 14px;
+}
+
+.assistant-sources .ant-collapse-header[aria-expanded="true"] .assistant-sources-heading {
+  color: var(--rf-text-body);
+}
+
+.assistant-sources .ant-collapse-expand-icon {
+  padding-inline: 2px;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+
+/* antd 6 把内容区从 v5 的 `-content` / `-content-box` 改名成 `-panel` / `-body`：旧选择器
+   一条都没命中，正文区一直带着白底和一条 `border-top`，在灰底页面上读成一张卡片。 */
+.assistant-sources.ant-collapse .ant-collapse-panel,
+.assistant-sources.ant-collapse .ant-collapse-panel > .ant-collapse-body {
+  padding: 0 !important;
   border-top: 0 !important;
   background: transparent !important;
 }
 
-.assistant-sources.ant-collapse .ant-collapse-content-box {
-  padding: 4px 0 0 !important;
-  background: transparent !important;
-}
-
+/* 原生 marker 关掉——序号已经并进链接文字。 */
 .assistant-sources ol {
-  display: grid;
-  width: 100%;
-  gap: 0;
-  margin: 0;
-  padding-left: 20px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
 }
 
-/* 每条来源之间用一条分隔线断开：以前条目贴在一起，用户会误以为标题和摘要是同一条来源的
-   两部分，其实它们是不同来源。分隔线 + 上下留白让"一条到这儿就完了"变得显然。 */
 .assistant-sources li {
-  padding: 8px 2px;
-  border-top: 1px solid var(--rf-border-subtle);
+  padding: 3px 0;
 }
 
-.assistant-sources li:first-child {
-  padding-top: 2px;
-  border-top: 0;
-}
-
-.assistant-sources li:last-child {
-  padding-bottom: 2px;
-}
-
-/* 外链图标 + hover 下划线：标题默认看起来就是普通文字，用户不会想到能点开原网页。
-   图标把"这是链接"摆在明面上，下划线是悬停时的二次确认。 */
+/* 外链图标 + hover 下划线：标题默认看起来就是普通文字，得把"这是链接"摆在明面上。 */
 .assistant-source-title.ant-typography {
   font-weight: 500;
 }
@@ -279,16 +288,21 @@
   opacity: 0.65;
 }
 
-/* 摘要最多两行，超出省略：满宽铺两行会把每条来源拉得很长、几条叠在一起又挤又难扫。
-   省略掉的只是"预览"，点标题就能到原网页看完整内容。 */
+/* 序号与标题之间留一点缝（数字贴着汉字会读成「1.云杉」）；等宽数字让标题左边缘对齐。 */
+.assistant-source-index {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 摘要只留一行，超出省略：省略掉的只是"预览"，点标题就能到原网页看完整内容。 */
 .assistant-sources li .ant-typography-secondary {
   display: -webkit-box;
-  margin-top: 4px;
+  margin-top: 1px;
   overflow: hidden;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.6;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .assistant-streaming-status {
