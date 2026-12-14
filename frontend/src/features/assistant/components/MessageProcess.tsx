@@ -281,10 +281,12 @@ export default function MessageProcess({
                     {chevron(expanded)}
                   </button>
                   {expanded && showDetail && (
-                    // 成功且没有改动对照时，技术信息采用轻量样式。改动对照和失败信息保留卡片。
+                    // 失败步骤也用同一套轻量样式：红色图标 + 红字已经说明问题，再套一层
+                    // 浅底卡只是把"出错"放大成第二块内容（用户对照成功行提出的要求）。
+                    // 有改动前后对照时仍保留卡片——diff 需要一层底才看得清。
                     <div
                       className={`assistant-process-detail${
-                        call.ok && !call.preview ? " assistant-process-detail--quiet" : ""
+                        call.preview ? "" : " assistant-process-detail--quiet"
                       }`}
                     >
                       <MessageToolCallDetails

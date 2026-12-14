@@ -113,7 +113,7 @@ describe("#02 成功步骤的技术细节降权", () => {
       result_text: "ledger row",
     });
 
-  it("成功写入没有 diff 时也降低技术细节权重，保留 diff 与失败步骤的卡片", async () => {
+  it("技术细节统一降权，只有改动对照保留卡片", async () => {
     const readOnlyView = renderCalls([readOnly()]);
     await expandStep();
     const quietDetail = document.querySelector(".assistant-process-detail");
@@ -148,7 +148,8 @@ describe("#02 成功步骤的技术细节降权", () => {
     ).toBe(false);
     writeView.unmount();
 
-    // 失败步骤：错误表达不变，也不降权。
+    // 失败步骤：错误表达不变（红字照旧），但同样降权——失败行不该比成功行更抢眼，
+    // 否则一次工具失败就压出一块独立卡片，把回答挤下去。
     renderCalls([
       call({ ok: false, error: "boom", preview: null, changed: false, result_text: "partial" }),
     ]);
@@ -158,7 +159,7 @@ describe("#02 成功步骤的技术细节降权", () => {
       document
         .querySelector(".assistant-process-detail")
         ?.classList.contains("assistant-process-detail--quiet"),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("长返回留在自己的滚动容器里，可键盘聚焦读取", async () => {
