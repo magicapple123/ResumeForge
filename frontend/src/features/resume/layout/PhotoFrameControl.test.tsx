@@ -82,6 +82,23 @@ describe("照片边框控件", () => {
     expect(onChange).toHaveBeenLastCalledWith({ photo_border_width: 3 });
   });
 
+  it("边框粗细可以输入一位小数（1.6 不会被舍成 2）", async () => {
+    const onChange = vi.fn();
+    render(
+      <AntdApp>
+        <PhotoFrameControl formatConfig={{}} onChange={onChange} />
+      </AntdApp>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: t("resume.photo.frame.open") }));
+    const input = await screen.findByRole("spinbutton", {
+      name: t("resume.photo.frame.width"),
+    });
+    fireEvent.change(input, { target: { value: "1.6" } });
+
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ photo_border_width: 1.6 }));
+  });
+
   it("四项都有滑杆（数字框保留精确输入）", async () => {
     render(
       <AntdApp>
