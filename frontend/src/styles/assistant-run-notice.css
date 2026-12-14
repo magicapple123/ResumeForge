@@ -14,7 +14,9 @@
 
 .assistant-run-notice-icon {
   flex: none;
-  margin-top: 3px;
+  /* 不再往下推 3px：图标盒与文字行同高（21px），对齐后墨迹中心正好压在文字行中心上；
+     原来的 +3px 会让每个终态行的图标都比文字低约 3px（用户对照截图指出来的）。 */
+  margin-top: 0;
   font-size: 13px;
 }
 
