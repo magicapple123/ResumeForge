@@ -15,6 +15,12 @@
   min-width: 0;
 }
 
+/* 旧技能提示（T24）：一次性说明条。气泡只有 margin-bottom、没有上边距，
+   告警直接贴上去时和下面那条用户消息挤成一块，这里补出与消息之间的 14px。 */
+.assistant-legacy-skills {
+  margin-bottom: 14px;
+}
+
 .assistant-skill-chip {
   display: inline-flex;
   align-items: center;

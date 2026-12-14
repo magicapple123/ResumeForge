@@ -113,7 +113,7 @@ describe("#02 成功步骤的技术细节降权", () => {
       result_text: "ledger row",
     });
 
-  it("技术细节统一降权，只有改动对照保留卡片", async () => {
+  it("所有步骤的技术细节统一降权，改动对照也不套白框", async () => {
     const readOnlyView = renderCalls([readOnly()]);
     await expandStep();
     const quietDetail = document.querySelector(".assistant-process-detail");
@@ -138,14 +138,15 @@ describe("#02 成功步骤的技术细节降权", () => {
     ).toBe(true);
     cleanup();
 
-    // 有改动前后对照时，外层仍是原来的浅底卡。
+    // 有改动前后对照时同样降权：diff 自带值的浅底块，外面再围一层白框就成了同一轮里
+    // 两种排版（用户对照上下两行指出来的）。
     const writeView = renderCalls([call()]);
     await expandStep();
     expect(
       document
         .querySelector(".assistant-process-detail")
         ?.classList.contains("assistant-process-detail--quiet"),
-    ).toBe(false);
+    ).toBe(true);
     writeView.unmount();
 
     // 失败步骤：错误表达不变（红字照旧），但同样降权——失败行不该比成功行更抢眼，

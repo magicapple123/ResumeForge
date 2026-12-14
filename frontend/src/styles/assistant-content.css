@@ -171,10 +171,13 @@
   background: var(--rf-surface-alt);
 }
 
+/* 附件与来源共用换行行内排布。`align-items: flex-start` 是必须的：默认 stretch 会让
+   同一行的 PDF/TXT 标签被图片撑到同样的高度，变成两块空灰卡。 */
 .assistant-message-attachments,
 .assistant-sources {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 8px;
   margin-top: 10px;
 }

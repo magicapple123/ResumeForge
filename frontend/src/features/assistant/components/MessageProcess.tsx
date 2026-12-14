@@ -281,14 +281,10 @@ export default function MessageProcess({
                     {chevron(expanded)}
                   </button>
                   {expanded && showDetail && (
-                    // 失败步骤也用同一套轻量样式：红色图标 + 红字已经说明问题，再套一层
-                    // 浅底卡只是把"出错"放大成第二块内容（用户对照成功行提出的要求）。
-                    // 有改动前后对照时仍保留卡片——diff 需要一层底才看得清。
-                    <div
-                      className={`assistant-process-detail${
-                        call.preview ? "" : " assistant-process-detail--quiet"
-                      }`}
-                    >
+                    // 所有步骤统一用轻量样式：状态由图标和「失败：…」表达，不再套浅底卡。
+                    // 改动对照（diff）也一样——它自带值的浅底块，不需要外面再围一层白框，
+                    // 否则同一份「技术细节」在一轮里会出现两种排版（用户对照后提出的要求）。
+                    <div className="assistant-process-detail assistant-process-detail--quiet">
                       <MessageToolCallDetails
                         call={call}
                         callIndex={index}
