@@ -30,7 +30,9 @@ export type MailRowMenuAction =
   | "unstar"
   | "job_exclude"
   | "job_reset"
-  | "link_job";
+  | "link_job"
+  /** 进入多选：勾选框平时不露出来，从这里开一列（2026-12-14）。 */
+  | "batch_select";
 
 interface Props {
   item: MailMessageListItem;
@@ -40,6 +42,12 @@ interface Props {
   /** Q-10：批量识别需要多选；不传就是只读列表（默认行为不变）。 */
   selected?: boolean;
   onToggleSelect?: (id: number, selected: boolean) => void;
+  /**
+   * 列表支持多选（菜单里给「多选」入口）。与 `selecting` 分开：支持多选不等于正在多选。
+   */
+  selectable?: boolean;
+  /** 正在多选：这一列才渲染勾选框。平时不占位，也不裸露一排空框。 */
+  selecting?: boolean;
   onOpen: (id: number) => void;
   onToggleStar: (item: MailMessageListItem) => void;
   onMenuOpen: (id: number) => void;
@@ -57,6 +65,8 @@ export default function MailListItem({
   rowDetail,
   selected = false,
   onToggleSelect,
+  selectable = false,
+  selecting = false,
   onOpen,
   onToggleStar,
   onMenuOpen,
@@ -95,6 +105,13 @@ export default function MailListItem({
             : { key: "job_exclude", label: t("mail.rowMenu.exclude") },
         ]
       : [{ key: "link_job", label: t("mail.rowMenu.linkJob") }]),
+    // 多选入口放在最底：平时勾选框不露出来，从这里开一列并把这封先选上。
+    ...(selectable
+      ? [
+          { type: "divider" as const },
+          { key: "batch_select", label: t("mail.rowMenu.batchSelect") },
+        ]
+      : []),
   ];
 
   const rowClass = ["rf-mail-row", active ? "is-active" : "", item.is_read ? "" : "is-unread"]
@@ -127,7 +144,7 @@ export default function MailListItem({
             onMenuOpen(item.id);
           }}
         >
-          {onToggleSelect ? (
+          {selecting && onToggleSelect ? (
             <Checkbox
               className="rf-mail-row-check"
               checked={selected}

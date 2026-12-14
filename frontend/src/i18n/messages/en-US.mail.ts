@@ -446,6 +446,7 @@ const mail = {
   "mail.rowMenu.exclude": "Remove from job view",
   "mail.rowMenu.reset": "Use automatic recognition",
   "mail.rowMenu.linkJob": "Link a job",
+  "mail.rowMenu.batchSelect": "Select multiple",
   "mail.rowMenu.deleteDraft": "Delete draft",
   "mail.context.markJob": "Mark as job mail",
   "mail.context.markJobHint": "Marks it into the Job mail view without changing jobs or progress",

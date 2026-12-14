@@ -427,6 +427,7 @@ const mail = {
   "mail.rowMenu.exclude": "移出求职视图",
   "mail.rowMenu.reset": "恢复自动识别",
   "mail.rowMenu.linkJob": "关联岗位",
+  "mail.rowMenu.batchSelect": "多选",
   "mail.rowMenu.deleteDraft": "删除草稿",
   "mail.context.markJob": "标记为求职邮件",
   "mail.context.markJobHint": "标记后进入「求职邮件」视图，不会修改岗位或进度",

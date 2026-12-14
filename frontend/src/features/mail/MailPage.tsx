@@ -273,6 +273,7 @@ export default function MailPage() {
     toast,
     onRefresh: refresh,
     onLinkJob: openLinkJob,
+    selection: mailSelection,
   });
 
   const deleteLocalDraft = useCallback(

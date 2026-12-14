@@ -231,6 +231,10 @@ export default function MailList({
               rowDetail={rowDetails[item.id]}
               selected={selection ? selection.selectedIds.includes(item.id) : undefined}
               onToggleSelect={selection ? selection.onToggle : undefined}
+              selectable={Boolean(selection)}
+              // 勾选框只在"真的在选"时出现：右键菜单「多选」选中第一封后进入，
+              // 清空选择（批量栏的清除 / 识别完成）后自动收起。
+              selecting={Boolean(selection && selection.selectedIds.length > 0)}
               onOpen={onOpen}
               onToggleStar={onToggleStar}
               onMenuOpen={onMenuOpen}

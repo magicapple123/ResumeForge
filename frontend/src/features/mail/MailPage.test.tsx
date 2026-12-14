@@ -435,12 +435,22 @@ describe("MailPage 批量 AI 识别（Q-10）", () => {
     return screen.getByRole("checkbox", { name: t("mail.batch.selectAria", { subject }) });
   }
 
+  /** 勾选框平时不露出来（2026-12-14）：先从行菜单「多选」进入，并把这封选上。 */
+  async function enterSelectMode(subject: string) {
+    const row = screen
+      .getByRole("button", { name: t("mail.list.openAria", { subject }) })
+      .closest(".rf-mail-row-content") as HTMLElement;
+    fireEvent.keyDown(row, { key: "F10", shiftKey: true });
+    fireEvent.click(await screen.findByText(t("mail.rowMenu.batchSelect")));
+  }
+
   it("多选后把选中的每个 id 都带进识别任务，并挂上任务条", async () => {
     twoInboxMessages();
     renderPage();
     await screen.findByText("Interview invitation");
 
-    fireEvent.click(rowCheckbox("Interview invitation"));
+    // 从第一封进入多选（它随即可被选中），再勾第二封。
+    await enterSelectMode("Interview invitation");
     fireEvent.click(rowCheckbox("Second mail"));
 
     expect(await screen.findByText(t("mail.batch.selected", { count: 2 }))).toBeInTheDocument();
@@ -464,7 +474,7 @@ describe("MailPage 批量 AI 识别（Q-10）", () => {
     twoInboxMessages();
     renderPage();
     await screen.findByText("Interview invitation");
-    fireEvent.click(rowCheckbox("Interview invitation"));
+    await enterSelectMode("Interview invitation");
     fireEvent.click(screen.getByRole("button", { name: t("mail.batch.aiClassify") }));
     await waitFor(() => expect(taskMocks.startAiTask).toHaveBeenCalledTimes(1));
 

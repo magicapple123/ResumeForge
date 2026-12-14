@@ -14,6 +14,7 @@ import type { MailRowMenuAction } from "./MailListItem";
 import type { MailMessageListItem } from "./types";
 import type { MailDetailState } from "./useMailDetail";
 import type { MailListState } from "./useMailList";
+import type { MailSelection } from "./MailList";
 import type { MailPageActions } from "./useMailPageActions";
 
 /** Manual job-view overrides carry a different name in the menu than in the API. */
@@ -30,6 +31,8 @@ interface Params {
   /** Invalidate the list (job-view writes change membership of the current view). */
   onRefresh: () => void;
   onLinkJob: (id: number) => void;
+  /** 多选把手：`batch_select` 只用它的 onToggle 把被点的那封选上。 */
+  selection?: MailSelection;
 }
 
 export function useMailRowMenus({
@@ -41,6 +44,7 @@ export function useMailRowMenus({
   toast,
   onRefresh,
   onLinkJob,
+  selection,
 }: Params): (item: MailMessageListItem, action: MailRowMenuAction) => Promise<void> {
   return useCallback(
     async (item: MailMessageListItem, action: MailRowMenuAction) => {
@@ -86,10 +90,14 @@ export function useMailRowMenus({
         case "link_job":
           onLinkJob(item.id);
           return;
+        case "batch_select":
+          // 进入多选并把这封先选上：勾选列随之出现，批量栏拿到第一封。
+          selection?.onToggle(item.id, true);
+          return;
         default:
           return;
       }
     },
-    [actions, detail, list, manualUnreadIds, openReplyFor, toast, onRefresh, onLinkJob],
+    [actions, detail, list, manualUnreadIds, openReplyFor, selection, toast, onRefresh, onLinkJob],
   );
 }

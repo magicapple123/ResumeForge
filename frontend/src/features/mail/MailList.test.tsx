@@ -162,6 +162,53 @@ describe("MailList rows", () => {
     expect(props.onSortChange).toHaveBeenCalledWith("oldest");
   });
 
+  it("只有进入多选才露出勾选框：默认整列不渲染", async () => {
+    const onToggle = vi.fn();
+    const selection = {
+      selectedIds: [] as number[],
+      aiBusy: false,
+      onToggle,
+      onSelectAll: vi.fn(),
+      onClear: vi.fn(),
+      onAiClassify: vi.fn(),
+    };
+    const props = renderList({ selection });
+
+    // 默认：没有任何勾选框，也没有留下一列空框。
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(document.querySelector(".rf-mail-row-check")).toBeNull();
+
+    // 行菜单里有「多选」入口，但分发交给页面（这一步只验证入口存在）。
+    const row = screen
+      .getByRole("button", { name: t("mail.list.openAria", { subject: "Interview invitation" }) })
+      .closest(".rf-mail-row-content") as HTMLElement;
+    fireEvent.keyDown(row, { key: "F10", shiftKey: true });
+    fireEvent.click(await screen.findByText(t("mail.rowMenu.batchSelect")));
+    expect(props.onMenuAction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 11 }),
+      "batch_select",
+    );
+  });
+
+  it("多选态下每行都有勾选框，清空后又收起", () => {
+    const selection = {
+      selectedIds: [11],
+      aiBusy: false,
+      onToggle: vi.fn(),
+      onSelectAll: vi.fn(),
+      onClear: vi.fn(),
+      onAiClassify: vi.fn(),
+    };
+    const props = renderList({ selection });
+    expect(screen.getAllByRole("checkbox")).toHaveLength(props.items.length);
+
+    cleanup();
+    renderList({
+      selection: { ...selection, selectedIds: [] },
+    });
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+
   it("opens the row context menu from the keyboard", async () => {
     renderList();
     const row = screen
