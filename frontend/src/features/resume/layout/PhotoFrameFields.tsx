@@ -204,7 +204,8 @@ export default function PhotoFrameFields({
         min={PHOTO_FRAME_BOUNDS.photo_border_width.min}
         max={PHOTO_FRAME_BOUNDS.photo_border_width.max}
         step={PHOTO_FRAME_BOUNDS.photo_border_width.step}
-        precision={0}
+        // 一位小数：0.1px 的细边要能看见"1.6"而不是被舍成"2"。
+        precision={1}
         value={frame.width}
         disabled={locked}
         onChange={(value) => commitLater("photo_border_width", value)}

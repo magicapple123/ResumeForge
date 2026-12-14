@@ -94,11 +94,12 @@ FORMAT_FIELDS: tuple[dict, ...] = (
         "label": "照片边框粗细",
         "label_en": "Photo border width",
         "type": "number",
-        # 0–8px：模板默认 1px（`.profile-photo { border: 1px solid var(--line) }`），
-        # 0 = 明确"不要边框"。上限 8px 时边框仍不会盖住五官。
+        # 0–16px：模板默认 1px（`.profile-photo { border: 1px solid var(--line) }`），
+        # 0 = 明确"不要边框"。上限 16px 时边框仍不会盖住五官。
+        # 步进 0.1：1px 一档对"0.5px 的细边"太粗，用户要求精确到一位小数。
         "min": 0,
         "max": 16,
-        "step": 1,
+        "step": 0.1,
         "description": "照片边框的粗细（像素），0 为无边框",
         "description_en": "Photo border width in px; 0 removes it",
     },

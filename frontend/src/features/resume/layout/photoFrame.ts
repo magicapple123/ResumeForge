@@ -34,7 +34,9 @@ export const PHOTO_FRAME_BOUNDS: Record<
 > = {
   // I-32：与后端 FORMAT_FIELDS 逐项对齐（此前这里是 8 / 24 / ±20 的旧区间，
   // 后端放宽后不同步会重现"拖不过去"——正是本条要消灭的症状）。
-  photo_border_width: { min: 0, max: 16, step: 1, fallback: 1 },
+  // 边框步进 0.1：1px 一档对"0.5px 的细边"太粗（用户 2026-12-14 要求精确到一位小数），
+  // 后端 `photo_border_width` 的 step 必须同步，否则数字框方向键一次跳一档。
+  photo_border_width: { min: 0, max: 16, step: 0.1, fallback: 1 },
   photo_border_color: { min: 0, max: 0, step: 0, fallback: 0 },
   photo_radius: { min: 0, max: 48, step: 1, fallback: 4 },
   photo_offset_x: { min: -40, max: 40, step: 0.5, fallback: 0 },
@@ -82,7 +84,9 @@ export function withPhotoFrame(
   const number = Number(value);
   if (!Number.isFinite(number)) delete next[key];
   else if (number === bounds.fallback) delete next[key];
-  else next[key] = number;
+  // 保留三位小数：与后端 `validated_format_config` 同口径。滑杆按 0.1 步进时
+  // `1.1 + 0.2` 会算出 1.3000000000000003，原样写进配置会让指纹与落库值对不上。
+  else next[key] = Math.round(number * 1000) / 1000;
   return next;
 }
 

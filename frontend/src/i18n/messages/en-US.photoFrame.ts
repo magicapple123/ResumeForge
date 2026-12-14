@@ -14,7 +14,7 @@ const photoFrame = {
     "The photo may extend past the header and cover body text; reduce the offset or size if it does",
   "resume.photo.frame.offsetX": "Horizontal offset",
   "resume.photo.frame.offsetY": "Vertical offset",
-  "resume.photo.frame.stepHint": "Slider step: 1px border/radius, 0.5mm offsets",
+  "resume.photo.frame.stepHint": "Slider step: 0.1px border, 1px radius, 0.5mm offsets",
   "resume.photo.frame.menu": "Photo frame…",
   "resume.photo.frame.back": "Back to field formatting",
   "resume.photo.frame.panelHint":
