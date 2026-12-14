@@ -184,6 +184,21 @@ def _span(span: list[int] | None, x: int, y: int) -> list[int]:
     return span
 
 
+def _photo_and_border_boxes(image) -> tuple[list[int] | None, list[int] | None]:
+    """页头右上角那一片的红框与照片包围盒（正文的蓝色不该混进来）。"""
+    width, height = image.size
+    red = photo = None
+    for index, pixel in enumerate(image.getdata()):
+        x, y = index % width, index // width
+        if x < width * 0.5 or y > height * 0.25:  # noqa: PLR2004
+            continue
+        if pixel[0] > 200 and pixel[1] < 80 and pixel[2] < 80:  # noqa: PLR2004
+            red = _span(red, x, y)
+        elif abs(pixel[0] - 10) < 40 and abs(pixel[1] - 120) < 40 and abs(pixel[2] - 200) < 40:
+            photo = _span(photo, x, y)
+    return red, photo
+
+
 def test_pdf_photo_border_hugs_the_photo():
     """边框围着照片本身，而不是 ``contain`` 之前的空框（同一张截图的第二个问题）。
 
@@ -197,23 +212,39 @@ def test_pdf_photo_border_hugs_the_photo():
         template="classic",
         format_config={"photo_border_width": 4, "photo_border_color": RED},
     )
-    image = _page_pixels(pdf.content)
-    width, height = image.size
-    red = photo = None
-    for index, pixel in enumerate(image.getdata()):
-        x, y = index % width, index // width
-        # 只认页头右上角那一片：正文的蓝色不该混进来。
-        if x < width * 0.5 or y > height * 0.25:  # noqa: PLR2004
-            continue
-        if pixel[0] > 200 and pixel[1] < 80 and pixel[2] < 80:  # noqa: PLR2004
-            red = _span(red, x, y)
-        elif abs(pixel[0] - 10) < 40 and abs(pixel[1] - 120) < 40 and abs(pixel[2] - 200) < 40:
-            photo = _span(photo, x, y)
+    red, photo = _photo_and_border_boxes(_page_pixels(pdf.content))
     assert red is not None and photo is not None, f"没有渲染出照片（红 {red}、照片 {photo}）"
     # 照片是 30×40（高宽比 4/3）。框若还是模板的 6.3:8，红框的高宽比只有 1.25——
     # 抗锯齿会让"间隙像素"漂 ±2px，比例判据不受它影响。
     frame_ratio = (red[3] - red[1]) / (red[2] - red[0])
     assert abs(frame_ratio - 4 / 3) <= 0.03, f"边框没有贴住照片：框高宽比 {frame_ratio:.3f}"
+
+
+def test_pdf_photo_corners_are_rounded():
+    """照片自己也要裁圆角：只画圆角边框，四个直角会从圆角外面露出来。
+
+    用户 2026-12-14 的第二张截图就是这四个角（深色西装在圆角外还留着方块）。
+    判据：照片包围盒的四个角上不能还是照片色——没裁圆角时它们一定是。
+    """
+    # 用 200×266 的照片：40×50 的小图换算出的圆角只有 6px，缩进取样点会落在圆角里面。
+    from app.services.pdf_exporter.fit import build_resume_pdf
+
+    pdf = build_resume_pdf(
+        _content((200, 266)),
+        template="classic",
+        format_config={"photo_border_width": 4, "photo_border_color": RED},
+    )
+    image = _page_pixels(pdf.content)
+    _, photo = _photo_and_border_boxes(image)
+    assert photo is not None, "没有渲染出照片"
+    x0, y0, x1, y1 = photo
+    # 包围盒的四个角就是照片绘制的四个直角：裁过圆角后那里是纸白（或压在上面的
+    # 边框线），没裁时是照片本身。
+    for point in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        pixel = image.getpixel(point)
+        assert not (pixel[2] > 150 and pixel[0] < 150 and pixel[1] < 170), (  # noqa: PLR2004
+            f"照片直角露在圆角外：{point} → {pixel}"
+        )
 
 
 def test_docx_photo_gets_a_border_and_round_corners():

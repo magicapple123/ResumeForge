@@ -53,7 +53,7 @@ from .document_fields import (
 )
 from .fonts import FONT_FAMILY
 from .layout import _PX_TO_MM, _PX_TO_PT, PAGE_WIDTH_MM
-from .media import _photo_bytes, fit_photo_size
+from .media import _photo_bytes, fit_photo_size, round_photo_corners
 from .name_gender import draw_name_gender, plan_name_gender
 from .style_blocks import parse_color
 
@@ -349,6 +349,16 @@ def draw_header(
             # 之间留一圈不贴边的空档（2026-12-14 用户截图）。照片框 = 照片本身。
             draw_x = box_x + (photo_w - photo_draw_w) / 2
             draw_y = box_y + (photo_h - photo_draw_h) / 2
+            radius_px = float(getattr(layout, "photo_radius", 4) or 0)
+            # 照片自己也要裁圆角：CSS 的 `border-radius` 连图片内容一起裁，只画一个
+            # 圆角边框的话，照片的四个直角会从圆角外露出来（2026-12-14 用户截图）。
+            # 圆角外填页头底色（没色块时就是纸白），不能留透明——见 media 里的说明。
+            photo = round_photo_corners(
+                photo,
+                radius_px,
+                photo_draw_w,
+                pdf.accent_soft if header_has_bg else (255, 255, 255),
+            )
             pdf.image(BytesIO(photo), x=draw_x, y=draw_y, w=photo_draw_w, h=photo_draw_h)
             photo_rect = (draw_x, draw_y, photo_draw_w, photo_draw_h)
             # R-07：边框与圆角。默认值（1px / 模板线色 / 4px）与模板 CSS 的
@@ -356,7 +366,6 @@ def draw_header(
             border_px = float(getattr(layout, "photo_border_width", 1) or 0)
             if border_px > 0:
                 border_color = parse_color(layout.photo_border_color or "") or pdf.line_color
-                radius_px = float(getattr(layout, "photo_radius", 4) or 0)
                 radius_mm = radius_px * _PX_TO_MM
                 # fpdf2 的 `rect()` 不接受 `color` / `width` 关键字（会抛 TypeError），
                 # 画笔颜色与线宽必须先用 set_* 设出来，画完再还原——否则后面的分隔线

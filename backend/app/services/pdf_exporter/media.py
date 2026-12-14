@@ -1,10 +1,70 @@
 # SPDX-License-Identifier: Apache-2.0
 """图片 / 文本工具（拼接、照片解码、按原比例装进照片框）。"""
+
 from __future__ import annotations
 
 
 def _join(values: list[str], separator: str = " · ") -> str:
     return separator.join(str(item).strip() for item in values if str(item).strip())
+
+
+#: 圆角照片的目标打印分辨率。照片在纸面上只有一英寸左右宽，原图往往 600px+，
+#: 按 300dpi 收到实际需要的像素再存 PNG——否则 PNG 会比原 JPEG 大三四倍
+#: （实测同一张 109KB 的 JPEG 变 431KB，整份 PDF 从 428KB 涨到 812KB）。
+PHOTO_TARGET_DPI = 300
+
+
+def round_photo_corners(
+    data: bytes,
+    radius_px: float,
+    box_width_mm: float,
+    background: tuple[int, int, int] = (255, 255, 255),
+) -> bytes:
+    """把照片裁成圆角，圆角外**填成背景色**（返回 PNG 字节；不裁时原样返回）。
+
+    CSS 的 `border-radius` 会同时裁掉图片内容，而 PDF 里 `image()` 画的是方图：
+    只画一个圆角边框（`rect(round_corners=...)`）的话，照片的四个直角会从圆角
+    外面露出来——2026-12-14 用户截图里的"照片内容透出来"就是这四个角。
+
+    **为什么不用透明 alpha**：fpdf2 会把 RGBA PNG 写成 `/SMask`，但实测 pdfium
+    渲染出来的圆角只有几像素（半径被吃掉），直角照样露出来。填背景色是唯一在这条
+    管线上稳的做法；PDF 的纸张就是白（`--bg` 只影响 HTML 预览），页头有色块时
+    调用方传 `accent_soft`。
+
+    `radius_px` 是模板 CSS 的像素值（classic 默认 4px），按**照片在纸面上的实际
+    宽度**换算成图片像素：照片被 `contain` 缩放过，直接用 CSS 像素会裁得太狠。
+
+    纯函数、只依赖 Pillow；解码失败交给调用方的"照片坏了跳过导出"兜底。
+    """
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw, ImageOps
+
+    if radius_px <= 0 or box_width_mm <= 0:
+        return data
+    with Image.open(BytesIO(data)) as source:
+        image = ImageOps.exif_transpose(source).convert("RGBA")
+        width, height = image.size
+        # 先按打印需要缩一次（比例不变），圆角半径随新宽度重算。
+        target_width = round(box_width_mm / 25.4 * PHOTO_TARGET_DPI)
+        if 0 < target_width < width:
+            ratio = target_width / width
+            image = image.resize((target_width, max(1, round(height * ratio))), Image.LANCZOS)
+            width, height = image.size
+        radius = min(round(radius_px / box_width_mm * width), min(width, height) // 2)
+        if radius <= 0:
+            return data
+        # 原图自带 alpha 时先压到背景上，再按圆角裁。
+        backdrop = Image.new("RGBA", (width, height), (*background, 255))
+        image = Image.alpha_composite(backdrop, image)
+        mask = Image.new("L", (width, height), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(
+            (0, 0, width - 1, height - 1), radius=radius, fill=255
+        )
+        image = Image.composite(image, backdrop, mask).convert("RGB")
+        buffer = BytesIO()
+        image.save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
 
 
 def _photo_bytes(data_url: str) -> bytes | None:
