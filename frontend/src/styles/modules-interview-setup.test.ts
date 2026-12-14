@@ -126,18 +126,25 @@ describe("面试录入区双栏骨架（设定 / 复盘共用）", () => {
  * 面试复盘录入区：左边大问题框（含示例与字数），右边岗位/简历/分析。
  */
 describe("面试复盘录入区（2026-12）", () => {
-  it("问题标题旁放示例操作，字数在输入框右下方", () => {
-    expect(ruleBody(setupCss, ".interview-review-question") ?? "").toMatch(
-      /flex-direction:\s*column/,
-    );
-    expect(ruleBody(setupCss, ".interview-review-question textarea") ?? "").toMatch(
-      /min-height:\s*132px/,
-    );
+  it("问题标题旁放示例操作，字数贴在框内右下角", () => {
+    const question = ruleBody(setupCss, ".interview-review-question") ?? "";
+    expect(question).toMatch(/flex-direction:\s*column/);
+    // 左列吃满卡高（右栏决定卡片多高），框下面不留空白。
+    expect(question).toMatch(/flex:\s*1\s+1\s+auto/);
+    const textarea = ruleBody(setupCss, ".interview-review-question textarea") ?? "";
+    expect(textarea).toMatch(/min-height:\s*132px/);
+    expect(textarea).toMatch(/height:\s*100%/);
     const head = ruleBody(setupCss, ".interview-review-question-head") ?? "";
-    const counter = ruleBody(setupCss, ".interview-review-question-counter-row") ?? "";
     expect(head).toMatch(/display:\s*flex/);
     expect(head).toMatch(/justify-content:\s*space-between/);
-    expect(counter).toMatch(/justify-content:\s*flex-end/);
+    // 字数在**框内**右下角：锚点容器定位 + 计数绝对定位（框外那一行会让左列白白高一截）。
+    expect(ruleBody(setupCss, ".interview-review-question-box") ?? "").toMatch(
+      /position:\s*relative/,
+    );
+    const counter = ruleBody(setupCss, ".interview-review-counter") ?? "";
+    expect(counter).toMatch(/position:\s*absolute/);
+    expect(counter).toMatch(/right:\s*\d+px/);
+    expect(counter).toMatch(/bottom:\s*\d+px/);
   });
 
   it("右栏主操作竖排占满一列（窄栏里横排会把按钮压成半截）", () => {

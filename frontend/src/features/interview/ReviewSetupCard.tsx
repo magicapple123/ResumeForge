@@ -134,15 +134,17 @@ export default function ReviewSetupCard({
                 {t("interviewReview.question.sampleAction")}
               </Button>
             </div>
-            <Input.TextArea
-              id="review-question"
-              value={question}
-              maxLength={QUESTION_MAX}
-              autoSize={{ minRows: 6, maxRows: 12 }}
-              placeholder={t("interviewReview.placeholder.question")}
-              onChange={(event) => onQuestionChange(event.target.value)}
-            />
-            <div className="interview-review-question-counter-row">
+            {/* 字数贴在框内右下角，框外面不再单占一行：那一行会把左列撑高，框底到卡片底
+                就留出一块填不满的空白（用户对照截图提的）。框用自己的高度吃掉整列，
+               不再 `autoSize`——行内高度会和"撑满"打架，长内容改为框内滚动。 */}
+            <div className="interview-review-question-box">
+              <Input.TextArea
+                id="review-question"
+                value={question}
+                maxLength={QUESTION_MAX}
+                placeholder={t("interviewReview.placeholder.question")}
+                onChange={(event) => onQuestionChange(event.target.value)}
+              />
               <Typography.Text type="secondary" className="interview-review-counter">
                 {t("interviewReview.question.counter", {
                   count: question.length,

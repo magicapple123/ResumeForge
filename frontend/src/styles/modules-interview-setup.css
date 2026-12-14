@@ -262,10 +262,26 @@
   padding: 16px;
 }
 
+/* 复盘卡左列要吃掉整张卡的高度：卡片高度由右栏（岗位/简历/按钮）决定，问题框跟着
+   长到底部，框下面不再留一块空白。（设定卡那两列仍按内容各自排，不需要等高。） */
+.interview-review-body {
+  align-items: stretch;
+}
+
 .interview-review-question {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
+}
+
+/* 定位锚点：字数贴在**框内**右下角（外面那行会让左列凭空高出一行）。 */
+.interview-review-question-box {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  min-height: 132px;
 }
 
 .interview-review-question-label {
@@ -280,8 +296,13 @@
   color: var(--rf-error-text);
 }
 
+/* 高度由布局给定（不受内容多少影响），所以关掉拖拽手柄——拖出来的高度会顶破卡片，
+   而右下角那点位置要留给字数。 */
 .interview-review-question textarea {
+  height: 100%;
   min-height: 132px;
+  padding-bottom: 26px;
+  resize: none;
 }
 
 /* 问题标题与示例操作在同一行；字数单独贴在输入框右下方。 */
@@ -292,14 +313,17 @@
   gap: 8px;
 }
 
-.interview-review-question-counter-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 6px;
-}
-
 .interview-review-counter {
+  position: absolute;
+  right: 10px;
+  bottom: 5px;
+  padding-left: 6px;
+  border-radius: 4px;
+  background: var(--rf-surface);
   font-size: 12px;
+  line-height: 18px;
+  /* 只是读数：别挡住往框里点的那一下。 */
+  pointer-events: none;
 }
 
 /* 岗位 / 简历的标签行：左侧名称，右侧「选填」或来源链接。 */
