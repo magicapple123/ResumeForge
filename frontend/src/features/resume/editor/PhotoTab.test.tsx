@@ -9,7 +9,8 @@
  * 3. 换图写的是页眉 item 的 `value`，不是第二份照片状态。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "../../../i18n";
@@ -18,7 +19,7 @@ import { documentHasPhoto } from "../document/view";
 import { photoSha256, withPhotoCrop } from "../preview/photoCrop";
 import type { ResumeDocument } from "../../../types/resumeDocument";
 import type { ResumeLayout } from "../../../types";
-import { DEFAULT_LAYOUT } from "../layout/ResumeLayoutControls.testkit";
+import { DEFAULT_LAYOUT, makePreviewRef } from "../layout/ResumeLayoutControls.testkit";
 import PhotoTab from "./PhotoTab";
 
 const PHOTO = "data:image/png;base64,iVBORw0KGgo=";
@@ -69,7 +70,11 @@ function layoutWith(cropped: boolean): ResumeLayout {
   } as unknown as ResumeLayout;
 }
 
-function renderTab(document: ResumeDocument, layout: ResumeLayout = layoutWith(false)) {
+function renderTab(
+  document: ResumeDocument,
+  layout: ResumeLayout = layoutWith(false),
+  extra: Partial<ComponentProps<typeof PhotoTab>> = {},
+) {
   const onDocumentChange = vi.fn();
   const onLayoutChange = vi.fn();
   render(
@@ -80,6 +85,7 @@ function renderTab(document: ResumeDocument, layout: ResumeLayout = layoutWith(f
         onDocumentChange={onDocumentChange}
         onLayoutChange={onLayoutChange}
         onNotice={() => undefined}
+        {...extra}
       />
     </AntdApp>,
   );
@@ -122,5 +128,77 @@ describe("PhotoTab", () => {
   it("不再提供「位置」下拉（5.3：照片位置固定为 photo）", () => {
     renderTab(docWithPhoto(PHOTO));
     expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  // ===== ISSUE-009：并入下方照片组后补齐「拖动探针」与「恢复到打开时」 =====
+
+  it("透传 previewRef：拖照片大小与改边框都把探针即时注入预览", async () => {
+    const { ref, setLiveProbe } = makePreviewRef();
+    renderTab(docWithPhoto(PHOTO), layoutWith(false), { previewRef: ref });
+
+    fireEvent.click(await screen.findByRole("button", { name: t("resume.photo.scale.increase") }));
+    expect(setLiveProbe).toHaveBeenLastCalledWith(":root { --photo-scale: 1.02; }");
+
+    // 边框字段（`PhotoFrameFields`）走同一探针通道，不再只在旧的上方合并格里可用。
+    const offsetX = screen.getByRole("spinbutton", { name: t("resume.photo.frame.offsetX") });
+    fireEvent.change(offsetX, { target: { value: "2.5" } });
+    expect(setLiveProbe).toHaveBeenLastCalledWith(
+      ".profile-photo { border: 1px solid var(--line); border-radius: 4px; transform: translate(2.5mm, 0mm) }",
+    );
+  });
+
+  it("传 baseline：照片大小偏离时出现 ↺，点击恢复基线值并保留其它键", async () => {
+    const baseline = {
+      ...DEFAULT_LAYOUT,
+      format_config: { photo_scale: 1.2, accent: "#123456" },
+    } as unknown as ResumeLayout;
+    const layout = {
+      ...DEFAULT_LAYOUT,
+      format_config: { photo_scale: 1.5, accent: "#123456", line_height: 1.9 },
+    } as unknown as ResumeLayout;
+    const { onLayoutChange } = renderTab(docWithPhoto(PHOTO), layout, { baseline });
+
+    const reset = await screen.findByRole("button", {
+      name: t("workbench.param.restoreToOpenedAria", {
+        label: t("resume.photo.scale.label"),
+      }),
+    });
+    fireEvent.click(reset);
+    await waitFor(() => expect(onLayoutChange).toHaveBeenCalledTimes(1));
+    expect((onLayoutChange.mock.calls[0][0] as ResumeLayout).format_config).toEqual({
+      photo_scale: 1.2,
+      accent: "#123456",
+      line_height: 1.9,
+    });
+  });
+
+  it("基线没有 photo_scale 时 ↺ 删键；不传 baseline 不出现 ↺（旧宿主零变化）", async () => {
+    const baseline = { ...DEFAULT_LAYOUT, format_config: {} } as unknown as ResumeLayout;
+    const layout = {
+      ...DEFAULT_LAYOUT,
+      format_config: { photo_scale: 1.5 },
+    } as unknown as ResumeLayout;
+    const { onLayoutChange } = renderTab(docWithPhoto(PHOTO), layout, { baseline });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: t("workbench.param.restoreToOpenedAria", {
+          label: t("resume.photo.scale.label"),
+        }),
+      }),
+    );
+    await waitFor(() => expect(onLayoutChange).toHaveBeenCalledTimes(1));
+    expect((onLayoutChange.mock.calls[0][0] as ResumeLayout).format_config).not.toHaveProperty(
+      "photo_scale",
+    );
+    cleanup();
+
+    renderTab(docWithPhoto(PHOTO), layout);
+    expect(
+      screen.queryByRole("button", {
+        name: t("workbench.param.restoreToOpenedAria", {
+          label: t("resume.photo.scale.label"),
+        }),
+      }),
+    ).toBeNull();
   });
 });

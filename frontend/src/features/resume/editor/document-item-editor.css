@@ -149,6 +149,17 @@
   user-select: text;
 }
 
+/* ISSUE-010：静态富文本预览块（开关开 + 有格式时的常态预览）是"可选中只读文本"。
+   整栏禁选（`.document-editor { user-select: none }`）只显式放行输入框，预览块此前仅靠
+   `inline-mark-overlay.css` 的单类同级规则碰运气；这里在 `.document-editor` 作用域内用
+   更高特异性显式放行（含子节点，选中高亮 span 也要可选），**不放开整个 `.document-editor`**
+   ——否则又会出现拖 chip 弹 Chrome「搜索文本」。 */
+.document-editor .rf-inline-mark-static,
+.document-editor .rf-inline-mark-static * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* chip 内部**每一段文本**都显式 none：既不靠 `.document-chip` 继承（主题/antd 里一条
    `user-select: text` 就能把它放出来，而这正是"拖 chip 出搜索框"的入口），也不给未来
    留"为了复制字段值把值放出来"的口子——真要复制走右键菜单，不是靠选区。 */

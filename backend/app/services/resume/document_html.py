@@ -34,6 +34,7 @@ from ...schemas.resume_document_plan import DocumentPlan
 from .column_geometry import resolved_column_geometry
 from .document_html_css import document_css
 from .resume_contact import CONTACT_BREAKS_KEY
+from .resume_header_field_ratio import header_field_ratios
 from .resume_html_csp import new_csp_nonce
 from .resume_labels import field_labels, normalize_language
 from .resume_render_overrides import RenderOverrides, render_overrides_css
@@ -403,11 +404,25 @@ def build_resume_html(
     else:
         html = _env.get_template(template_file).render(**context)
 
+    override_css = (
+        render_overrides_css(
+            render_overrides,
+            # ISSUE-003：页眉字段级字号按所属区域取模板基准（姓名/性别/意向/联系方式），
+            # 与 PDF `draw_header` 的公式同源；未设字段样式时 CSS 仍为空串。
+            header_ratios=header_field_ratios(
+                plan.header,
+                render_overrides.style.template,
+                format_config=render_overrides.style.flat,
+            ),
+        )
+        if render_overrides is not None
+        else ""
+    )
     css_blocks = [
         style_css(style_values),
         format_css(style_values),
         format_css(format_values),
-        render_overrides_css(render_overrides) if render_overrides is not None else "",
+        override_css,
         document_css(plan),
         # #5a：inline 日期位置的伴随规则必须排在 document_css 之后——它要覆盖
         # _DOCUMENT_CSS 里 `.entry-head .title { flex: 1 1 auto; }`，同权重下后来者胜。

@@ -24,12 +24,34 @@ const LAYOUT: ResumeLayout = {
 const STYLE_CATALOG = {
   ...TEMPLATE_CATALOG,
   role_fields: [
-    { role: "name", label_key: "typography.role.name", props: ["font_scale", "color"] },
-    { role: "body", label_key: "typography.role.body", props: ["line_height", "bullet", "indent"] },
+    {
+      role: "name",
+      label_key: "typography.role.name",
+      props: ["font_scale", "color", "bold", "letter_spacing"],
+    },
+    {
+      role: "section_title",
+      label_key: "typography.role.section_title",
+      props: ["font_scale", "color", "bold"],
+    },
+    {
+      role: "entry_title",
+      label_key: "typography.role.entry_title",
+      props: ["font_scale", "color", "bold"],
+    },
+    {
+      role: "body",
+      label_key: "typography.role.body",
+      props: ["line_height", "bullet", "indent", "bold"],
+    },
+    { role: "meta", label_key: "typography.role.meta", props: ["font_scale", "bold"] },
   ],
   template_role_defaults: {
     classic: {
-      name: { font_scale: 1.86 },
+      // ISSUE-005：模板 CSS 默认粗体的三个角色由后端下发 bold: true；body 等不带 bold。
+      name: { font_scale: 1.86, bold: true },
+      section_title: { font_scale: 1.14, bold: true },
+      entry_title: { font_scale: 1.07, bold: true },
       body: { font_scale: 1, line_height: 1.7, bullet: "dot", indent: 0 },
     },
   },
@@ -159,5 +181,32 @@ describe("RoleStylePanel", () => {
     }
     // 角色名仍是独立元素（第二行没有把它并进同一段文本，按名字取到的仍是那个节点）。
     expect(screen.getByText(t("typography.role.field_label"))).toBeInTheDocument();
+  });
+
+  it("模板默认粗体的三个角色：加粗开关为开且来源来自模板；关闭写 bold:false（ISSUE-005）", async () => {
+    const onChange = renderPanel({
+      defaultOpenRoles: ["name", "section_title", "entry_title", "body", "meta"],
+    });
+    const boldLabel = t("typography.prop.bold");
+    for (const role of ["name", "section_title", "entry_title"] as const) {
+      const row = screen.getByTestId(`style-row-${role}-bold`);
+      expect(within(row).getByRole("switch", { name: boldLabel })).toBeChecked();
+      expect(within(row).getByText(t("typography.source.template"))).toBeInTheDocument();
+    }
+    // 其它角色（正文 / 元信息）模板默认不粗：开关关闭，仍显示来自模板。
+    for (const role of ["body", "meta"] as const) {
+      const row = screen.getByTestId(`style-row-${role}-bold`);
+      expect(within(row).getByRole("switch", { name: boldLabel })).not.toBeChecked();
+      expect(within(row).getByText(t("typography.source.template"))).toBeInTheDocument();
+    }
+
+    // 手动关闭条目标题加粗：写显式 bold:false（不是删键），来源变为「同类段落已调整」。
+    const entryRow = screen.getByTestId("style-row-entry_title-bold");
+    fireEvent.click(within(entryRow).getByRole("switch", { name: boldLabel }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(lastLayout(onChange).format_config).toEqual({
+      accent: "#123456",
+      roles: { version: 1, entry_title: { bold: false } },
+    });
   });
 });

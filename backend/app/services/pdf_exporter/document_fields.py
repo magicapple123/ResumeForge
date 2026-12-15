@@ -20,8 +20,10 @@ from itertools import groupby
 
 from fpdf.enums import XPos, YPos
 
+from ...schemas.resume_document_plan import HeaderPlan, Inline
 from ..resume.document_label_styles import has_styled_labels
 from ..resume.field_style_target import is_field_path
+from ..resume.resume_contact import contact_field_groups
 from ..resume.resume_inline_style import hex_to_rgb
 from ..resume.resume_rich_text import parse_rich_runs
 from .fonts import FONT_FAMILY
@@ -82,6 +84,95 @@ def _lines(glyphs, width):
     ]
 
 
+def _join_glyph_fields(fields: list[list[_Glyph]], separator: list[_Glyph]) -> list[_Glyph]:
+    """同一行的若干字段组 glyph → 一条绘制行（只在字段组**之间**插分隔符）。"""
+    line: list[_Glyph] = []
+    for field in fields:
+        if line:
+            line.extend(separator)
+        line.extend(field)
+    return line
+
+
+def _pack_glyph_fields(
+    fields: list[list[_Glyph]],
+    separator: list[_Glyph],
+    width: float,
+) -> list[list[_Glyph]]:
+    """按可用宽度把同一 planner 行的字段组装成若干绘制行（ISSUE-011，纯函数）。
+
+    契约与默认路径 ``resume_contact.pack_contact_lines`` 逐条一致（QW-6/ISSUE-011）：
+    字段组是**最小装行单元**——只在字段组之间换行、只在已有字段时计分隔符宽度；
+    单个字段组自身超宽时独占一行并原样溢出（不拆字、不丢弃）。planner 已按
+    ``contact_breaks`` 切好的行互不合并（调用方逐行传入）。
+    """
+    lines: list[list[_Glyph]] = []
+    current: list[list[_Glyph]] = []
+    current_width = 0.0
+    separator_width = sum(glyph.width for glyph in separator)
+    for field in fields:
+        if not field:
+            continue
+        field_width = sum(glyph.width for glyph in field)
+        if not current:
+            current = [field]
+            current_width = field_width
+            continue
+        if current_width + separator_width + field_width > width:
+            lines.append(_join_glyph_fields(current, separator))
+            current = [field]
+            current_width = field_width
+        else:
+            current.append(field)
+            current_width += separator_width + field_width
+    if current:
+        lines.append(_join_glyph_fields(current, separator))
+    return lines
+
+
+def _has_segment_field_style(segments, query) -> bool:
+    """段列表里有没有**字段级**覆盖（与角色层不同才算；ISSUE-003：意向值段同口径）。"""
+    for segment in segments:
+        if is_field_path(segment.path) and query(segment.role, object_id=segment.path) != query(
+            segment.role
+        ):
+            return True
+    return False
+
+
+def _contact_glyph_lines(
+    pdf,
+    header: HeaderPlan,
+    *,
+    base: float,
+    style,
+    width: float,
+    ratio: float,
+    separator: str,
+) -> list[list[_Glyph]]:
+    """联系方式按**字段段**排版：同一字段的标签段与值段之间不插分隔符、也不拆行（QW-6）。
+
+    ISSUE-011：有字段级覆盖时曾经把整行字段拍平成一个 glyph 流再交给 ``_lines`` 逐字
+    折行——「个人主页: / https://…」会被从中间劈开。现在每个字段组（含各自的字号 /
+    加粗 / 颜色 / 字距）先整体量宽，再用与默认路径同一套贪心口径只在字段之间换行。
+    """
+    separator_glyphs = _glyphs(
+        pdf, [Inline(text=separator, role="meta")], base, style, None, meta_ratio=ratio
+    )
+    lines: list[list[_Glyph]] = []
+    for line in header.contact_lines:
+        fields = [
+            _glyphs(pdf, field, base, style, None, meta_ratio=ratio)
+            for field in contact_field_groups(line)
+        ]
+        if not any(fields):
+            continue
+        lines.extend(
+            _pack_glyph_fields([field for field in fields if field], separator_glyphs, width)
+        )
+    return lines
+
+
 def _draw_lines(pdf, lines, left, top, width, *, right=False, center=False):
     y = top
     old_margin = pdf.c_margin
@@ -111,6 +202,10 @@ def _draw_lines(pdf, lines, left, top, width, *, right=False, center=False):
                 )
                 x += run_width
             y += height
+        # ISSUE-011：``cell(new_y=TOP)`` 不会推进 ``pdf.y``——调用方（页眉联系方式等）
+        # 紧接着读 ``pdf.get_y()`` 来算页眉底边/分隔线/正文起点。循环结束后把光标落到
+        # 实际绘制的底边（跨页时是最终一页的最终 y），返回值仍是相对 ``top`` 的高度。
+        pdf.set_y(y)
     finally:
         pdf.c_margin = old_margin
         pdf.set_char_spacing(0)
@@ -136,8 +231,9 @@ def draw_label_segments(
     entry_id=None,
     ratio=None,
     align="left",
+    force=False,
 ):
-    if not has_styled_labels(segments, role_style, entry_id):
+    if not force and not has_styled_labels(segments, role_style, entry_id):
         return False
     width = pdf.frame_width if width is None else width
     left = pdf.frame_left if left is None else left

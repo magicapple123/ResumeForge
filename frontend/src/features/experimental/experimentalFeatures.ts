@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 实验性功能开关（Q4-C）：外部简历编辑、历史版本两个入口的显隐开关。
+ * 实验性功能开关（Q4-C）：外部简历编辑、历史版本与制作台口述入口的显隐开关。
  *
  * ## 口径
  *
- * - **默认关闭**：现有用户第一次打开外部简历看不到这两个页签，这是产品明确选择；
+ * - **默认关闭**：现有用户第一次打开外部简历看不到这两个页签、制作台也不挂载「口述一条」，
+ *   这是产品明确选择（ISSUE-004）；
  * - **关闭只隐藏入口**：不删除任何历史版本数据，重新开启后版本列表仍完整；
  * - 存 `localStorage`（键 `resumeforge.experimental.<feature>`，值 `"1"` / `"0"`）；
  *   隐私模式 / 存储被禁时降级为会话内内存，不因为读不到偏好就卡住界面；
@@ -12,7 +13,8 @@
  */
 import { useSyncExternalStore } from "react";
 
-export type ExperimentalFeature = "externalResumeEdit" | "externalResumeRevisions";
+export type ExperimentalFeature =
+  "externalResumeEdit" | "externalResumeRevisions" | "resumeVoiceMemo";
 
 const STORAGE_PREFIX = "resumeforge.experimental.";
 
@@ -24,6 +26,7 @@ const listeners = new Set<Listener>();
 const sessionValues: Record<ExperimentalFeature, boolean> = {
   externalResumeEdit: false,
   externalResumeRevisions: false,
+  resumeVoiceMemo: false,
 };
 
 function storageKey(feature: ExperimentalFeature): string {
@@ -92,10 +95,12 @@ export function useExternalResumeExperimentalFlags(): {
 export function resetExperimentalFeaturesForTests(): void {
   sessionValues.externalResumeEdit = false;
   sessionValues.externalResumeRevisions = false;
+  sessionValues.resumeVoiceMemo = false;
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(storageKey("externalResumeEdit"));
       window.localStorage.removeItem(storageKey("externalResumeRevisions"));
+      window.localStorage.removeItem(storageKey("resumeVoiceMemo"));
     } catch {
       /* 存储不可用：无需清理。 */
     }

@@ -69,11 +69,14 @@ const settingsPage = {
     "默认关闭的测试功能，可能不完善或不稳定；开启后相关入口才会出现，关闭只隐藏入口，不删除已有数据。",
   "settings.experimental.title": "实验性功能",
   "settings.experimental.warning":
-    "这些功能仍在测试阶段，可能不完善或不稳定；默认关闭，开启后才会在外部简历详情中出现。",
+    "这些功能仍在测试阶段，可能不完善或不稳定；默认关闭，开启后相应入口才会出现。",
   "settings.experimental.edit.label": "外部简历编辑",
   "settings.experimental.edit.hint": "在详情里直接改字，每次另存新版本；测试阶段，效果可能不理想。",
   "settings.experimental.revisions.label": "外部简历历史版本",
   "settings.experimental.revisions.hint": "查看与恢复历史版本；测试阶段，可能不稳定。",
+  "settings.experimental.voiceMemo.label": "制作台口述一条",
+  "settings.experimental.voiceMemo.hint":
+    "在简历制作台用语音口述一段经历，整理成可校对的条目；测试阶段，可能不稳定。",
   "settings.experimental.autoSaveHint": "切换即生效并自动保存。",
   "settings.about.buildFull": "构建于 {time} · 提交 {commit}",
   "settings.about.buildTime": "构建于 {time}",

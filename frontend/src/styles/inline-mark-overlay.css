@@ -166,3 +166,49 @@
   outline: 2px solid var(--rf-info);
   outline-offset: -1px;
 }
+
+/* 静态预览块里的选区高亮与遮罩层共用 `.rf-inline-mark-selection`（ISSUE-007/010）：
+   提交格式后静态块重渲染，仍按提交后的选区画同一份高亮，不丢选区反馈。 */
+.rf-inline-mark-static .rf-inline-mark-selection {
+  border-radius: 2px;
+}
+
+/* ===== 工具栏按钮状态（ISSUE-007：图标反映当前选区格式） =====
+   三态：active（整段具备）/ mixed（部分或多值）/ inactive（无选区或整段不具备）。
+   只做强调色与浅底 / 虚线边，颜色全部走 `--rf-*` token（深色主题一致）。 */
+.resume-typography-inline .rf-inline-mark-btn[data-state="active"] {
+  color: var(--rf-info);
+  background: color-mix(in srgb, var(--rf-info) 14%, transparent);
+}
+
+.resume-typography-inline .rf-inline-mark-btn[data-state="mixed"] {
+  color: var(--rf-info);
+  background: color-mix(in srgb, var(--rf-info) 8%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--rf-info) 55%, transparent);
+}
+
+.resume-typography-inline .rf-inline-mark-btn[data-state="inactive"] {
+  color: inherit;
+  background: transparent;
+}
+
+/* 字号激活时的档位徽标（如 110%）：按钮内小字，不另起一行。 */
+.rf-inline-mark-size-badge {
+  margin-inline-start: 1px;
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* 颜色激活时的真实色点：只在整段有统一自定义色时出现（元素本身由组件按色值内联着色）。 */
+.rf-inline-mark-color-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-start: 2px;
+  border-radius: 50%;
+  border: 1px solid var(--rf-border-subtle);
+  vertical-align: middle;
+  pointer-events: none;
+}

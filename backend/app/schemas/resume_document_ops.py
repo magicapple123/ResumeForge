@@ -102,6 +102,25 @@ def _normalize_item(item: ResumeItem) -> ResumeItem | None:
     return item.model_copy(update={"value": value, "label": label})
 
 
+def _system_section_keys() -> frozenset[str]:
+    """系统板块 key（唯一来源 ``document_catalog.sections()``；延迟导入避免 schemas↔services 环）。"""
+    from ..services.resume.document_catalog import sections
+
+    return frozenset(spec.key for spec in sections())
+
+
+def _keeps_empty_section(key: str, title: str, system_keys: frozenset[str]) -> bool:
+    """ISSUE-002：空 ``entries`` 板块的保留口径（与前端 ``normalizeDocument`` 一致）。
+
+    - ``custom:<id>``：必须有非空 title（没有标题的空自建板块用户看不到、也点不到）；
+    - 已知系统板块 key：保留空骨架（空板块是合法中间态，纸面/导出仍自动忽略）；
+    - 其它未知 key：丢弃。
+    """
+    if key.startswith("custom:"):
+        return bool((title or "").strip())
+    return key in system_keys
+
+
 def normalize_document(document: ResumeDocument) -> ResumeDocument:
     """保存前的归一化：去空值/空条目/空板块、去重内置 key、补 id、裁剪超长值。
 
@@ -122,6 +141,7 @@ def normalize_document(document: ResumeDocument) -> ResumeDocument:
 
     sections: list[ResumeSection] = []
     seen_section_keys: set[str] = set()
+    system_section_keys = _system_section_keys()
     for section in doc.sections:
         key = (section.key or "").strip()
         if not key or key in seen_section_keys:
@@ -147,11 +167,11 @@ def normalize_document(document: ResumeDocument) -> ResumeDocument:
             if not items:
                 continue
             entries.append(entry.model_copy(update={"items": items}))
-        # 自建板块的「空」是合法中间态：新建后先保存、内容随后再填（任务 11）。
-        # 系统板块的空是真没内容，照旧丢弃。安全性：`custom:` 前缀只有本功能产出——
-        # document_converter 是 `if entries: sections.append(...)`（从不产出空板块），
-        # paper_content_builder 的 custom 走 content.custom_sections，不经过这里。
-        if not entries and not (key.startswith("custom:") and (section.title or "").strip()):
+        # ISSUE-002：空板块保留口径统一到 `_keeps_empty_section`——自建板块（须有标题）与
+        # 已知系统板块（可空标题）都允许空 entries 保存；其它未知 key 的空板块照旧丢弃。
+        # 渲染 / 导出链路（paper_document / document_plan.plan_section）对空板块不产出节点，
+        # 所以放宽保存不会改变纸面、预览或导出产物。
+        if not entries and not _keeps_empty_section(key, section.title, system_section_keys):
             continue
         sections.append(section.model_copy(update={"entries": entries}))
     doc.sections = sections

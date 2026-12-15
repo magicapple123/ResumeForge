@@ -63,16 +63,26 @@ def clamp_letter_spacing(value: float | None) -> float | None:
 
 
 def _template_ratios(template: str) -> dict[str, float]:
-    """模板 → 角色 → 基准字号比例（与目录 ``template_role_defaults`` 同源，不另抄数字）。"""
-    return {
-        role: float(values.get("font_scale", 1.0))
-        for role, values in template_role_defaults(template).items()
-    }
+    """模板 → 角色 → 基准字号比例（与目录 ``template_role_defaults`` 同源，不另抄数字）。
+
+    ISSUE-005 起角色基准里混有 ``bold: True`` 这类布尔值：这里只取 ``font_scale`` 且
+    **显式排除 bool**——Python 里 ``True`` 是 ``int``，误拿会被 ``float()`` 当成 1.0。
+    """
+    ratios: dict[str, float] = {}
+    for role, values in template_role_defaults(template).items():
+        value = values.get("font_scale", 1.0)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        ratios[role] = float(value)
+    return ratios
 
 
 def _list_indent_base(template: str) -> float:
     """模板 ``ul`` 抬起的基准（= PDF ``layout.li_indent``），字段级缩进做差值用（DF-8）。"""
-    return float(template_role_defaults(template).get("body", {}).get("indent", 0.0))
+    value = template_role_defaults(template).get("body", {}).get("indent", 0.0)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return float(value)
 
 
 #: 落在**文字元素**上的属性。角色规则 / 对象根规则 / 对象内部角色规则共用这一份。
@@ -298,7 +308,11 @@ def _object_spatial_rules(prefix: str, style: RoleStyle) -> list[str]:
     return [rule for rule in candidates if rule]
 
 
-def entry_style_css(style: ResolvedStyle) -> str:
+def entry_style_css(
+    style: ResolvedStyle,
+    *,
+    header_ratios: Mapping[str, float] | None = None,
+) -> str:
     """L5 对象覆盖 → HTML CSS：根节点规则 + 定向规则 + 内部角色元素规则。
 
     ## 为什么必须两层（W07-EP / 2026-10-27）
@@ -330,6 +344,12 @@ def entry_style_css(style: ResolvedStyle) -> str:
 
     没有任何对象/对象角色覆盖时仍返回空串（``render_overrides_css`` 因此不产出任何
     字节，默认产物零变化）。
+
+    ISSUE-003：``header.{item_id}`` 字段路径（``object_roles["header.<id>:meta|field_label"]``）
+    的基准比例取自 ``header_ratios``（由 :func:`resume_header_field_ratio.header_field_ratios`
+    按 ``document_plan.header`` 区域从模板默认值投影：姓名 name_ratio / 性别
+    name_extra_ratio / 意向 intent_ratio / 联系方式 contact_ratio），不再误用角色
+    ``meta`` 的 entry_meta_ratio；未命中映射的路径仍用 ``ratios.get(role)``。
     """
     if not style.objects and not style.object_roles:
         return ""
@@ -382,7 +402,10 @@ def entry_style_css(style: ResolvedStyle) -> str:
                 prefix = f'[data-resume-path="{object_id}"][data-role="field_label"]'
             else:
                 prefix += ':not([data-role="field_label"])'
-            rules.append(_rule(prefix, _declarations(field_style, ratio=ratios.get(role, 1.0))))
+            field_ratio = ratios.get(role, 1.0)
+            if header_ratios is not None and object_id in header_ratios:
+                field_ratio = header_ratios[object_id]
+            rules.append(_rule(prefix, _declarations(field_style, ratio=field_ratio)))
             # DF-8：缩进 / 项目符号必须落在承载字段的块上（li / p），否则草稿里"拖了没反应"。
             rules.extend(_field_block_rules(object_id, field_style, list_base=list_base))
             # Paragraph spacing belongs on the block carrying this exact path.

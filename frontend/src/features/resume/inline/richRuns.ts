@@ -195,35 +195,103 @@ function signatureOfList(runs: readonly RichRun[]): string {
   return runs.map((run) => `${run.start}-${run.end}-${signatureOf(run)}`).join(";");
 }
 
-/** 每段都被 `[start, end)` 完全覆盖时返回该属性值；否则 `undefined`（选区跨了两种样式）。 */
-function coveredAttributes(value: RichValue, range: InlineRange, key: keyof RichRun): unknown {
-  const safe = clampRange(value.text.length, range);
-  if (safe.start === safe.end) return undefined;
-  const covered = value.runs.filter((run) => run.start < safe.end && run.end > safe.start);
-  if (covered.length === 0) return undefined;
-  const first = covered[0][key];
-  if (first === undefined) return undefined;
-  return covered.every((run) => run[key] === first) ? first : undefined;
+/** 选区里某个属性的覆盖状态：整段同一值 = `all`，部分覆盖 / 多值 = `mixed`，完全不具备 = `none`。 */
+export type FormatState = "all" | "mixed" | "none";
+
+export interface FormatStateResult<T> {
+  state: FormatState;
+  /** 仅 `state === "all"` 时有值：整段统一的属性值。 */
+  value?: T;
 }
 
-/** 选区当前是否整段加粗（用于"再点一次取消"）。 */
-export function isBoldIn(value: RichValue, range: InlineRange): boolean {
-  return coveredAttributes(value, range, "bold") === true;
+/** 图标状态与切换语义共用的四种属性。 */
+export type FormatAttribute = "bold" | "size" | "color" | "link";
+
+/** 单种属性在"图标 / tooltip"里的取值类型。 */
+export interface FormatStates {
+  bold: FormatStateResult<boolean>;
+  size: FormatStateResult<number>;
+  color: FormatStateResult<string>;
+  link: FormatStateResult<string>;
+}
+
+/** run 上该属性的"具备值"；`undefined` = 这一段不具备该属性。 */
+function formatValue(run: RichRun, key: FormatAttribute): boolean | number | string | undefined {
+  if (key === "bold") return run.bold === true ? true : undefined;
+  return run[key];
 }
 
 /**
- * 选区当前的颜色：整段同一个 `#rrggbb` 时返回它，否则 `null`（未设色 / 跨了两种颜色）。
+ * 选区 `[start, end)` 上某属性的**完整覆盖**状态。
  *
- * 只给「自定义颜色…」的拾色面板当**初值**用：显示用户现在看到的那个颜色，
- * 而不是一个与纸面无关的默认色。不参与任何"要不要清除"的判断。
+ * 为什么必须按"区间覆盖"而不是"看与选区有交集的 run"：`"abcdef"` 只有 `[0,2)` 加粗时选
+ * `[0,4)`，只看交集的 run 会误判成"整段加粗"——既让加粗按钮错误高亮，也让
+ * `toggleBoldRuns` 误走"取消加粗"分支。这里按每个 UTF-16 位置累计：只有选区里**每个位置**
+ * 都落在具备同一属性值的 run 里才算 `all`；部分具备 / 多种值都是 `mixed`；一个都没有才 `none`。
+ */
+function formatStateOf(
+  value: RichValue,
+  range: InlineRange,
+  key: FormatAttribute,
+): FormatStateResult<boolean | number | string> {
+  const safe = clampRange(value.text.length, range);
+  if (safe.end <= safe.start) return { state: "none" };
+  const total = safe.end - safe.start;
+  const counts = new Map<boolean | number | string, number>();
+  let covered = 0;
+  for (const run of normalizeRuns(value.runs, value.text.length)) {
+    if (run.end <= safe.start || run.start >= safe.end) continue;
+    const attr = formatValue(run, key);
+    if (attr === undefined) continue;
+    const length = Math.min(run.end, safe.end) - Math.max(run.start, safe.start);
+    if (length <= 0) continue;
+    covered += length;
+    counts.set(attr, (counts.get(attr) ?? 0) + length);
+  }
+  if (covered === 0) return { state: "none" };
+  if (covered === total && counts.size === 1) {
+    const [only] = counts.keys();
+    return { state: "all", value: only };
+  }
+  return { state: "mixed" };
+}
+
+/** 选区某属性的完整覆盖状态（`bold` / `size` / `color` / `link` 同一口径）。 */
+export function formatStateIn<K extends FormatAttribute>(
+  value: RichValue,
+  range: InlineRange,
+  key: K,
+): FormatStates[K] {
+  return formatStateOf(value, range, key) as FormatStates[K];
+}
+
+/** 选区当前是否**整段**加粗（用于"再点一次取消"）。部分加粗不算。 */
+export function isBoldIn(value: RichValue, range: InlineRange): boolean {
+  return formatStateIn(value, range, "bold").state === "all";
+}
+
+/** 选区整段为同一档字号时返回它；未设 / 多档 / 部分覆盖返回 `null`。 */
+export function sizeIn(value: RichValue, range: InlineRange): number | null {
+  const result = formatStateIn(value, range, "size");
+  return result.state === "all" && typeof result.value === "number" ? result.value : null;
+}
+
+/** 选区整段为同一链接时返回它；无链接 / 多链接 / 部分覆盖返回 `null`。 */
+export function linkIn(value: RichValue, range: InlineRange): string | null {
+  const result = formatStateIn(value, range, "link");
+  return result.state === "all" && typeof result.value === "string" ? result.value : null;
+}
+
+/**
+ * 选区当前的颜色：整段同一个 `#rrggbb` 时返回它，否则 `null`（未设色 / 跨了两种颜色 / 只覆盖一部分）。
  */
 export function colorIn(value: RichValue, range: InlineRange): string | null {
-  const color = coveredAttributes(value, range, "color");
-  return typeof color === "string" ? color : null;
+  const result = formatStateIn(value, range, "color");
+  return result.state === "all" && typeof result.value === "string" ? result.value : null;
 }
 
 /**
- * 切换加粗：整段已加粗 → 去掉；否则整段加粗。
+ * 切换加粗：整段已加粗（`all`）→ 去掉；否则（无 / 部分 / 混合）整段加粗。
  *
  * 与标记版 `toggleInlineMark` 的"再点一次取消"同一体感，但不产生任何 `**`。
  */
@@ -233,18 +301,20 @@ export function toggleBoldRuns(value: RichValue, range: InlineRange): RichValue 
 }
 
 /**
- * 切换字号 / 颜色：整段已经是同一档 → 清除该属性；否则整段设成这一档。
+ * 切换字号 / 颜色：整段已经是同一档（`all` 且同值）→ 清除该属性；否则整段设成这一档。
  *
  * "同值再点一次 = 去掉"是编辑器工具条既有语义（`inlineMarks.mergeAttrs`），这里保持一致。
  */
 export function toggleSizeRuns(value: RichValue, range: InlineRange, size: number): RichValue {
-  const same = coveredAttributes(value, range, "size") === size;
+  const current = formatStateIn(value, range, "size");
+  const same = current.state === "all" && current.value === size;
   return applyRunPatch(value, range, { size: same ? null : size });
 }
 
 export function toggleColorRuns(value: RichValue, range: InlineRange, color: string): RichValue {
   const hex = color.toLowerCase();
-  const same = coveredAttributes(value, range, "color") === hex;
+  const current = formatStateIn(value, range, "color");
+  const same = current.state === "all" && current.value === hex;
   return applyRunPatch(value, range, { color: same ? null : hex });
 }
 

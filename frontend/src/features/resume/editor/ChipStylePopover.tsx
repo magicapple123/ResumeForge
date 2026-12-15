@@ -17,10 +17,19 @@
  * 同时用 `createPortal` 挂到 body：`position: fixed` 的参照系永远回到视口，不再被工作台
  * 某层的 `container-type`（= `contain: layout`）劫持到左栏角落——这个坑
  * `resume-workbench-controls-wide.css:16-24` 已经踩过一次。
+ *
+ * ## ISSUE-005：宿主没传模板目录时的兜底
+ *
+ * 制作台中栏 `DocumentEditor` 的字段右键浮层没有模板目录（`catalog` 缺省），
+ * `ObjectStylePanel` 读不到 `template_role_defaults`，于是「加粗」拿不到模板默认
+ * `bold: true`、字号基准也落到 1。这里在 `catalog === undefined` 时改为挂一个内部
+ * 子组件自行取一次目录；已有 `catalog` 的宿主（如 `WorkbenchParamsColumnV2`）不挂该
+ * 分支，不会多发请求。
  */
 import Button from "antd/es/button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useResumeTemplateCatalog } from "../../../hooks/useResumeTemplateCatalog";
 import ObjectStylePanel from "../layout/ObjectStylePanel";
 import { useChipMenuDismiss } from "./useChipMenuDismiss";
 import { placeMenu } from "../../context-menu/positioning";
@@ -61,7 +70,7 @@ interface Props {
 /** 兜底尺寸（jsdom / 首帧量不到时按浮层 CSS 的 300×420 估算落位）。 */
 const ESTIMATED_SIZE = { width: 300, height: 420 };
 
-export default function ChipStylePopover({
+function ChipStylePopoverView({
   state,
   document,
   layout,
@@ -207,4 +216,17 @@ export default function ChipStylePopover({
     </div>,
     globalThis.document.body,
   );
+}
+
+/** 宿主没传模板目录时的兜底：浮层打开期间取一次目录再渲染（关闭即卸载）。 */
+function ChipStylePopoverWithOwnCatalog(props: Props) {
+  const { catalog } = useResumeTemplateCatalog();
+  return <ChipStylePopoverView {...props} catalog={catalog} />;
+}
+
+export default function ChipStylePopover(props: Props) {
+  if (props.catalog === undefined && props.state) {
+    return <ChipStylePopoverWithOwnCatalog {...props} />;
+  }
+  return <ChipStylePopoverView {...props} />;
 }

@@ -7,7 +7,8 @@
  * 2. **StrictMode 双挂载不重复计数**——`+1/-1` 写法会漂，这里按身份登记；
  * 3. `variant="block"` 只换排版，不换交互（默认仍是可点开的按钮）。
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Form, Input } from "antd";
 import { MemoryRouter } from "react-router-dom";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -18,7 +19,7 @@ import {
   exitHelpMode,
   getHelpModeSnapshot,
 } from "../../features/help-mode/helpModeStore";
-import { HintDetail } from "./HintDetail";
+import { HintDetail, HintLabel } from "./HintDetail";
 
 const DETAIL = t("shortcutSettings.hint.toggleTheme");
 const LABEL = t("shortcutSettings.actionHelp", { label: t("shortcutSettings.action.toggleTheme") });
@@ -68,6 +69,44 @@ describe("HintDetail 与提示模式（I-28）", () => {
 
     act(() => exitHelpMode());
     expect(screen.getByRole("button", { name: LABEL })).toBeInTheDocument();
+  });
+
+  it("挂在 Form.Item label 里时 ⓘ 被移到 <label> 外（getByLabelText 只命中输入框）", () => {
+    const { container } = render(
+      <Form>
+        <Form.Item
+          name="base_url"
+          label={<HintLabel text="Base URL" detail={DETAIL} hintLabel={LABEL} />}
+        >
+          <Input placeholder="https://api.deepseek.com" />
+        </Form.Item>
+      </Form>,
+    );
+    const input = screen.getByLabelText("Base URL");
+    expect(input.tagName).toBe("INPUT");
+    // label 里不能再有按钮（原生可标注控件）；ⓘ 仍是原生 button，但已在 label 外。
+    expect(container.querySelector("label button, label input")).toBeNull();
+    const trigger = screen.getByRole("button", { name: LABEL });
+    expect(trigger).toHaveAttribute("type", "button");
+    expect(trigger.closest("label")).toBeNull();
+  });
+
+  it("点 ⓘ 仍能展开说明，且输入框仍只按 label 关联", async () => {
+    render(
+      <Form>
+        <Form.Item
+          name="base_url"
+          label={<HintLabel text="Base URL" detail={DETAIL} hintLabel={LABEL} />}
+        >
+          <Input placeholder="https://api.deepseek.com" />
+        </Form.Item>
+      </Form>,
+    );
+    const input = screen.getByLabelText("Base URL");
+    const trigger = screen.getByRole("button", { name: LABEL });
+    fireEvent.click(trigger);
+    await waitFor(() => expect(screen.getByText(DETAIL)).toBeInTheDocument());
+    expect(input).toHaveValue("");
   });
 
   it("block 变体改成竖排，但仍是可点开的按钮", () => {

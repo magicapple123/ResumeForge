@@ -4,43 +4,27 @@
  *
  * ## 边界
  *
- * - **不持有内容**：只读当前聚焦输入框的选区，调 `features/resume/layout/inlineMarks`
- *   的纯规则算出新文本与新选区，再交给宿主 `onCommit`（宿主 setState + 恢复选区）。
- *   渲染的唯一实现仍在后端（HTML/PDF/Word 共用）；这里只负责"在选区上插入标记"。
- * - **不做第二套标记协议**：全部走 `toggleBoldMark` / `applyStyleMark` / `insertLinkMark`
- *   （URL 只收 http(s) 且 ≤512；字号系数夹在 0.5–1.6，与后端 `resume_inline_style` 一致）。
- * - **任意输入框**（F22）：`getTarget` 返回单行 `Input` 或多行 `Input.TextArea` 都行。
- *
- * ## 选区从哪来（三层，逐层降级）
- *
- * 1. 实时选区：`target.selectionStart/End` 非空 → 直接用；
- * 2. 记忆选区：`getRememberedRange()`（登记时挂的 select/keyup/mouseup 记下的最近一次非空
- *    选区）——点工具条那一拍选区可能已被折叠，但用户刚选过；
- * 3. 光标：两者都没有时用 `selectionStart` 作为插入点（链接用它，其余提示先选文字）。
- *
- * ## 为什么是受控 props
- *
- * 中栏表单的输入框由 `ItemEditor` / `itemValueEditors` 拥有；本组件只拿 `getTarget`
- * （读最近聚焦的输入框）、`getRememberedRange` 与 `onCommit`，不 import 任何宿主文件。
+ * - **不持有内容**：只读当前选区（预览块选区 / 实时输入框选区 / 记忆选区），调纯规则算出
+ *   新选区，再交给宿主或 `rich.runs` 写回；渲染的唯一实现仍在后端（HTML/PDF/Word 共用）。
+ * - **不做第二套标记协议**：标记版全部走 `toggleBoldMark` / `applyStyleMark` / `insertLinkMark`
+ *   （URL 只收 http(s) 且 ≤512；字号系数夹在 0.5–1.6，与后端 `resume_inline_style` 一致）；
+ *   结构化字段优先走 `rich*`（写 `rich.runs`）。
+ * - **选区从哪来（ISSUE-007：四层，逐层降级）**：预览选区 → 实时选区 → 记忆选区 → 光标；
+ *   预览态没有文本域焦点，旧路径会报 `noTarget`。
+ * - **焦点与菜单（ISSUE-008，照 `InlineMarkContextMenu` 的范式）**：工具栏按钮 / 菜单项容器
+ *   `onMouseDown preventDefault`（自定义字号输入区在容器**外**保持可聚焦）；自定义字号用
+ *   `customModeRef` 同步守卫 `Dropdown.onOpenChange`（与右键菜单 `linkModeRef` 同型）。
+ * - **图标状态（ISSUE-007）**：订阅 `lastFocusedTextarea` 的选区状态版本号；三态（整段具备
+ *   active / 部分或多值 mixed / 无 inactive）+ 字号徽标 + 颜色真实色点 + tooltip 带当前值，
+ *   状态与文案的计算在 `inlineMarkToolbarView.ts`，按钮绘制在 `InlineMarkToolbarButton.tsx`。
  */
 import { BoldOutlined, FontSizeOutlined, LinkOutlined } from "@ant-design/icons";
-import {
-  App,
-  Button,
-  ColorPicker,
-  Dropdown,
-  Input,
-  InputNumber,
-  Popover,
-  Space,
-  Tooltip,
-} from "antd";
+import { App, Button, Dropdown, Input, InputNumber, Popover, Space } from "antd";
 import type { MenuProps } from "antd";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { t, type MessageKey } from "../../../i18n";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { t } from "../../../i18n";
 import {
   applyStyleMark,
-  COLOR_PRESETS,
   inlineColorValue,
   insertLinkMark,
   INLINE_SIZE_STEPS,
@@ -59,10 +43,23 @@ import {
 import { useLocale } from "../../../i18n/i18nContext";
 import type { InlineMarkField } from "../editor/lastFocusedTextarea";
 import {
+  getInlineMarkStateVersion,
+  getPreviewRichSelection,
+  subscribeInlineMarkState,
+} from "../editor/lastFocusedTextarea";
+import {
   isInlineFormatPreviewEnabled,
   subscribeInlineFormatPreview,
 } from "../editor/inlineFormatPreviewStore";
-import PaletteGlyph from "./PaletteGlyph";
+import MarkButton from "./InlineMarkToolbarButton";
+import InlineMarkColorControl from "./InlineMarkColorControl";
+import {
+  clampToText,
+  HINT_KEYS,
+  previewPlaceholderText,
+  readToolbarView,
+  type Picked,
+} from "./inlineMarkToolbarView";
 
 export interface InlineMarkCommit {
   text: string;
@@ -82,56 +79,8 @@ interface Props {
   className?: string;
 }
 
-/** 失败原因 → 用户提示；三条文案都在 zh-CN.typography.ts。 */
-const HINT_KEYS: Record<"noTarget" | "selectFirst" | "invalidUrl", MessageKey> = {
-  noTarget: "typography.inline.noTarget",
-  selectFirst: "typography.inline.selectFirst",
-  invalidUrl: "typography.inline.invalidUrl",
-};
-
-/** 一次点击读到的编辑对象：文本 + 该用哪一段（可能是空区间 = 光标）。 */
-interface Picked {
-  text: string;
-  range: InlineRange;
-}
-
 function toCommit(edit: InlineEdit): InlineMarkCommit {
   return { text: edit.text, selection: { start: edit.start, end: edit.end } };
-}
-
-/** 把记忆里的区间夹到当前文本长度内（文本可能已经变短：撤销、AI 改写）。 */
-function clampToText(text: string, range: InlineRange): InlineRange {
-  const start = Math.max(0, Math.min(range.start, range.end, text.length));
-  const end = Math.max(start, Math.min(Math.max(range.start, range.end), text.length));
-  return { start, end };
-}
-
-function MarkButton({
-  labelKey,
-  ariaKey,
-  icon,
-  onClick,
-  disabled,
-}: {
-  labelKey: MessageKey;
-  ariaKey: MessageKey;
-  icon: ReactNode;
-  onClick?: () => void;
-  disabled: boolean;
-}) {
-  useLocale();
-  return (
-    <Tooltip title={t(labelKey)}>
-      <Button
-        size="small"
-        type="text"
-        icon={icon}
-        aria-label={t(ariaKey)}
-        disabled={disabled}
-        onClick={onClick}
-      />
-    </Tooltip>
-  );
 }
 
 /** Sample value shown in the custom size box. A number, not copy, so it is not translated. */
@@ -139,7 +88,7 @@ const CUSTOM_SIZE_HINT = 0.95;
 
 export default function InlineMarkButtons({
   getTarget,
-  getRememberedRange,
+  getRememberedRange: readRememberedRange,
   onCommit,
   disabled = false,
   className,
@@ -154,13 +103,26 @@ export default function InlineMarkButtons({
   const [sizeOpen, setSizeOpen] = useState(false);
   const [customMode, setCustomMode] = useState(false);
   const [customSize, setCustomSize] = useState<number | null>(null);
+  /**
+   * 与 `customMode` 同步的 ref：antd Dropdown 在菜单项点击的**同一拍**上报
+   * `onOpenChange(false)`，此时 `setCustomMode(true)` 还没重渲染，读 state 会拿到旧值
+   * 把刚展开的自定义输入区关掉（与 `InlineMarkContextMenu.linkModeRef` 完全同型）。
+   */
+  const customModeRef = useRef(false);
+
+  /** 订阅选区 / 焦点 / runs 变化（ISSUE-007），按当前选区实时计算图标状态。 */
+  useSyncExternalStore(
+    subscribeInlineMarkState,
+    getInlineMarkStateVersion,
+    getInlineMarkStateVersion,
+  );
+  const view = readToolbarView();
 
   const hint = (kind: keyof typeof HINT_KEYS) => message.info(t(HINT_KEYS[kind]));
 
   /**
-   * T01：开关打开时，编辑态是纯文本——点完「加粗 / 字号 / 颜色」当场什么都看不到。
-   * 这里给一条轻提示（同 key 覆盖，连续调字号不会叠成一列）。开关关着就不提示：
-   * 那条路径本来就不预览格式，没有"等待"可讲，也不该给默认路径加噪音。
+   * 开关打开时，格式提交后立即回预览（ISSUE-007）；这里给一条即时轻提示（同 key 覆盖，
+   * 连续调字号不会叠成一列）。开关关着不提示：那条路径本来就不预览格式，不加噪音。
    */
   const previewEnabled = useSyncExternalStore(
     subscribeInlineFormatPreview,
@@ -176,14 +138,30 @@ export default function InlineMarkButtons({
   };
 
   /**
-   * 读这次点击要编辑哪一段：实时选区 → 记忆选区 → 光标。没有目标输入框才提示。
+   * 读这次点击要编辑哪一段：预览选区 → 实时选区 → 记忆选区 → 光标。没有目标才提示。
    *
    * 只有"连目标都没有"算硬失败：`typography.inline.noTarget`。空选区不算失败——链接
    * 需要它当插入点，其余由调用方自己决定要不要提示。
    */
   const readPicked = (): Picked | null => {
+    // ISSUE-007：静态预览块里的选区优先（预览态没有文本域，旧路径只会报 noTarget）。
+    const preview = getPreviewRichSelection();
+    if (preview) {
+      const text = preview.target.read().text;
+      return { text, range: clampToText(text, preview.range), fromPreview: true };
+    }
     const target = getTarget?.() ?? null;
     if (!target) {
+      // 预览块在、但没选中文字：不当成硬失败（noTarget）；交一个折叠选区给调用方，
+      // requireSelection 会提示先选文字，链接也要求先选（预览里没有"光标处插入"）。
+      const previewText = previewPlaceholderText();
+      if (previewText !== null) {
+        return {
+          text: previewText,
+          range: { start: previewText.length, end: previewText.length },
+          fromPreview: true,
+        };
+      }
       hint("noTarget");
       return null;
     }
@@ -193,7 +171,7 @@ export default function InlineMarkButtons({
     if (rawStart !== rawEnd) {
       return { text, range: clampToText(text, { start: rawStart, end: rawEnd }) };
     }
-    const remembered = getRememberedRange?.() ?? null;
+    const remembered = readRememberedRange?.() ?? null;
     if (remembered) {
       const range = clampToText(text, remembered);
       if (range.start !== range.end) return { text, range };
@@ -216,7 +194,7 @@ export default function InlineMarkButtons({
 
   /**
    * 规则层返回"未改动"（如按钮贴着已成对的标记）时不制造空历史点。
-   * 返回是否真的改了（T01 用它决定要不要弹"已加粗 · 离开输入框后可看到效果"）。
+   * 返回是否真的改了（用它决定要不要弹即时提示）。
    */
   const commitIfChanged = (picked: { text: string }, edit: InlineEdit): boolean => {
     if (edit.text === picked.text) return false;
@@ -229,11 +207,11 @@ export default function InlineMarkButtons({
     if (!picked) return;
     // I-13：结构化字段先走 runs（落盘写 `rich.runs`）；没登记才退回标记串（兼容路径）。
     if (typeof patch.size === "number" && richToggleSize(picked.range, patch.size)) {
-      announce(t("typography.inline.size"));
+      announce(t("typography.inline.applied.size"));
       return;
     }
     if (typeof patch.color === "string" && richToggleColor(picked.range, patch.color)) {
-      announce(t("typography.inline.color"));
+      announce(t("typography.inline.applied.color"));
       return;
     }
     if (patch.size === null || patch.color === null) {
@@ -247,7 +225,9 @@ export default function InlineMarkButtons({
       }
     }
     if (commitIfChanged(picked, applyStyleMark(picked.text, picked.range, patch))) {
-      announce(patch.color ? t("typography.inline.color") : t("typography.inline.size"));
+      announce(
+        patch.color ? t("typography.inline.applied.color") : t("typography.inline.applied.size"),
+      );
     }
   };
 
@@ -255,11 +235,11 @@ export default function InlineMarkButtons({
     const picked = requireSelection();
     if (!picked) return;
     if (richToggleBold(picked.range)) {
-      announce(t("typography.inline.bold"));
+      announce(t("typography.inline.applied.bold"));
       return;
     }
     if (commitIfChanged(picked, toggleBoldMark(picked.text, picked.range))) {
-      announce(t("typography.inline.bold"));
+      announce(t("typography.inline.applied.bold"));
     }
   };
 
@@ -272,6 +252,11 @@ export default function InlineMarkButtons({
     // 链接允许空选区：URL 会被当成链接文字（insertLinkMark 的口径）。
     const picked = readPicked();
     if (!picked) return;
+    if (picked.range.start === picked.range.end && picked.fromPreview) {
+      // 预览块没有选区：链接只能套在选中的文字上（预览没有可插入 URL 的光标）。
+      hint("selectFirst");
+      return;
+    }
     setUrl("");
     setLinkSnapshot(picked);
   };
@@ -286,11 +271,11 @@ export default function InlineMarkButtons({
     setLinkSnapshot(null);
     // I-13：结构化字段写成 `link` run（URL 不需要合法之外的任何加工）。
     if (richSetLink(linkSnapshot.range, url.trim())) {
-      announce(t("typography.inline.link"));
+      announce(t("typography.inline.applied.link"));
       return;
     }
     onCommit(toCommit(edit));
-    announce(t("typography.inline.link"));
+    announce(t("typography.inline.applied.link"));
   };
 
   /**
@@ -313,16 +298,26 @@ export default function InlineMarkButtons({
     { key: "custom", label: t("typography.inline.sizeCustom") },
   ];
 
+  const resetCustomSize = () => {
+    customModeRef.current = false;
+    setCustomMode(false);
+    setCustomSize(null);
+  };
+
   const onSizeMenuClick: MenuProps["onClick"] = ({ key }) => {
     if (key === "clear") {
+      resetCustomSize();
       setSizeOpen(false);
       applyStyle({ size: null });
       return;
     }
     if (key === "custom") {
+      // 同步写 ref：同一拍里 onOpenChange(false) 会来，必须让它看到"自定义模式已开"。
+      customModeRef.current = true;
       setCustomMode(true);
       return;
     }
+    resetCustomSize();
     setSizeOpen(false);
     applyStyle({ size: Number(key) });
   };
@@ -337,11 +332,12 @@ export default function InlineMarkButtons({
       aria-label={t("typography.inline.groupAria")}
     >
       <MarkButton
-        labelKey="typography.inline.bold"
-        ariaKey="typography.inline.boldAria"
+        tooltip={view.bold.tooltip}
+        ariaLabel={view.bold.ariaLabel}
         icon={<BoldOutlined />}
         onClick={applyBold}
         disabled={disabled}
+        state={view.bold.state}
       />
       {/* R-11 / F22: inline font size and color. The mark wraps only the selection,
           it never restyles the rest of the paragraph. */}
@@ -352,13 +348,16 @@ export default function InlineMarkButtons({
         menu={{ items: sizeItems, onClick: onSizeMenuClick }}
         onOpenChange={(open, info) => {
           // 点「自定义字号」时菜单不该收起（自定义输入框就挂在菜单里）。
-          if (!open && customMode && info.source === "menu") return;
-          if (!open) setCustomMode(false);
+          // 用 ref 判断：同一拍里 setCustomMode 还没生效（ISSUE-008）。
+          if (!open && customModeRef.current && info.source === "menu") return;
+          if (!open) resetCustomSize();
           setSizeOpen(open);
         }}
         popupRender={(menu) => (
           <>
-            {menu}
+            {/* ISSUE-008：菜单项 mousedown 会夺走焦点并折叠选区；在菜单容器上拦住默认行为。
+                自定义字号输入区放在这层**外**，保持可聚焦、可输入。 */}
+            <div onMouseDown={(event) => event.preventDefault()}>{menu}</div>
             {customMode ? (
               <div style={{ display: "flex", gap: 6, padding: "6px 8px", alignItems: "center" }}>
                 <InputNumber
@@ -381,9 +380,10 @@ export default function InlineMarkButtons({
                   disabled={customSize === null}
                   onClick={() => {
                     if (customSize === null) return;
+                    const next = customSize;
+                    resetCustomSize();
                     setSizeOpen(false);
-                    setCustomMode(false);
-                    applyStyle({ size: customSize });
+                    applyStyle({ size: next });
                   }}
                 >
                   {t("typography.inline.sizeApply")}
@@ -395,39 +395,26 @@ export default function InlineMarkButtons({
       >
         <span>
           <MarkButton
-            labelKey="typography.inline.size"
-            ariaKey="typography.inline.sizeAria"
+            tooltip={view.size.tooltip}
+            ariaLabel={view.size.ariaLabel}
             icon={<FontSizeOutlined />}
             disabled={disabled}
-          />
+            state={view.size.state}
+          >
+            {view.size.badge ? (
+              <span className="rf-inline-mark-size-badge" aria-hidden="true">
+                {view.size.badge}
+              </span>
+            ) : null}
+          </MarkButton>
         </span>
       </Dropdown>
-      <Tooltip title={t("typography.inline.color")}>
-        <span>
-          {/* DF-5：触发器是中性图标按钮，不再是"恒显红块"的默认色块（那会被读成
-              "当前颜色 = 红"）。`defaultValue` 只决定取色面板的初值，取正文黑
-              `#111111`；保持非受控——本期不反推选区已有颜色。 */}
-          <ColorPicker
-            size="small"
-            disabled={disabled || undefined}
-            // ColorPicker 给的是 `AggregationColor`；颜色标记只认 hex，一律先 toHexString()。
-            defaultValue="#111111"
-            allowClear
-            disabledAlpha
-            presets={[{ label: t("typography.inline.colorPresets"), colors: [...COLOR_PRESETS] }]}
-            onChange={applyColor}
-            onClear={() => applyStyle({ color: null })}
-          >
-            <Button
-              size="small"
-              type="text"
-              icon={<PaletteGlyph />}
-              aria-label={t("typography.inline.color")}
-              disabled={disabled}
-            />
-          </ColorPicker>
-        </span>
-      </Tooltip>
+      <InlineMarkColorControl
+        view={view.color}
+        disabled={disabled}
+        onChange={applyColor}
+        onClear={() => applyStyle({ color: null })}
+      />
       <Popover
         open={linkSnapshot !== null}
         trigger="click"
@@ -458,11 +445,12 @@ export default function InlineMarkButtons({
       >
         <span>
           <MarkButton
-            labelKey="typography.inline.link"
-            ariaKey="typography.inline.linkAria"
+            tooltip={view.link.tooltip}
+            ariaLabel={view.link.ariaLabel}
             icon={<LinkOutlined />}
             onClick={openLink}
             disabled={disabled}
+            state={view.link.state}
           />
         </span>
       </Popover>

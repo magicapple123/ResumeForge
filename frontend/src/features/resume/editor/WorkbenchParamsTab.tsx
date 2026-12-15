@@ -285,6 +285,9 @@ export default function WorkbenchParamsTab({
           catalog={catalog}
           previewRef={previewRef}
           hasPhoto={hasPhoto}
+          // ISSUE-009：照片大小/边框统一只在下方「照片」分组出现一份；上方样式组
+          // 不再渲染照片合并格（默认 `showPhotoScale` 不变，生成配置页仍用它）。
+          showPhotoScale={false}
           showMarginSides
           defaultSidesOpen
           onChange={onChange}
@@ -329,6 +332,8 @@ export default function WorkbenchParamsTab({
         <PhotoTab
           document={document}
           layout={layout}
+          baseline={baseline}
+          previewRef={previewRef}
           disabled={relayouting || !editorEnabled}
           onDocumentChange={onDocumentChange}
           onLayoutChange={onChange}

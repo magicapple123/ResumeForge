@@ -328,6 +328,19 @@ const workbench = {
   "editor.custom-sections.label": "标签",
   "editor.custom-sections.value": "值",
 
+  // ── ISSUE-002：页签「+」→ 新建板块 / 从我的资料添加（2026-12-15）────────
+  /** 弹窗标题（同时是页签「+」打开的唯一弹窗）。 */
+  "editor.profile-section.title": "添加板块",
+  "editor.profile-section.tab-create": "新建板块",
+  "editor.profile-section.tab-profile": "从我的资料添加",
+  "editor.profile-section.loading": "正在读取我的资料",
+  "editor.profile-section.load-failed": "读取我的资料失败，请重试",
+  "editor.profile-section.empty": "当前方案没有可添加的板块",
+  "editor.profile-section.already-added": "已添加",
+  "editor.profile-section.carry-content": "携带该板块的具体内容",
+  "editor.profile-section.hint": "不勾选只加空板块，可稍后从资料填入",
+  "editor.profile-section.add": "添加",
+
   // ── F9（R1）：新建简历与"我的资料"当前方案同步（2026-10-26）────────────
   // 初始内容 = 当前方案投影内容（两种模式一致）；页签按当前方案板块清单过滤；打开期间
   // 资料被别的窗口改掉时，未编辑自动重同步、已编辑给内联提示二选一。

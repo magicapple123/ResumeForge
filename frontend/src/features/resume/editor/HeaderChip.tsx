@@ -276,6 +276,8 @@ export default function HeaderChip({
         >
           {canMove ? <HolderOutlined className="document-chip-drag" aria-hidden="true" /> : null}
           {label ? <span className="document-chip-label">{label}</span> : null}
+          {/* ISSUE-006：值 span 不挂原生 `title`——悬停不弹全文（与正文 ItemChip 一致），
+              查看/编辑完整值走双击 chip 或键盘 F2 展开。 */}
           {photo ? (
             <CroppedPhotoThumb
               photo={photo}
@@ -284,10 +286,7 @@ export default function HeaderChip({
               alt={t("document.photo.thumbnail")}
             />
           ) : (
-            <span
-              className={`document-chip-value${valueText ? "" : " document-chip-placeholder"}`}
-              title={valueText || undefined}
-            >
+            <span className={`document-chip-value${valueText ? "" : " document-chip-placeholder"}`}>
               {valueText || t("document.item.untitled")}
             </span>
           )}

@@ -64,13 +64,16 @@ const settingsPage = {
     "Features that may be incomplete or unstable. Off by default; turning a switch off hides the entry but keeps existing data.",
   "settings.experimental.title": "Experimental features",
   "settings.experimental.warning":
-    "These features are still being tested and may be incomplete or unstable. They are off by default and only appear in the external resume details once enabled.",
+    "These features are still being tested and may be incomplete or unstable. They are off by default; the related entries only appear once enabled.",
   "settings.experimental.edit.label": "Edit external resumes",
   "settings.experimental.edit.hint":
     "Edit text in the details view; every change saves a new version. Experimental, results may not be ideal.",
   "settings.experimental.revisions.label": "External resume version history",
   "settings.experimental.revisions.hint":
     "Browse and restore previous versions. Experimental and may be unstable.",
+  "settings.experimental.voiceMemo.label": "Dictate entries in the workbench",
+  "settings.experimental.voiceMemo.hint":
+    "Dictate one experience by voice in the resume workbench and turn it into an entry you can check. Experimental and may be unstable.",
   "settings.experimental.autoSaveHint": "Switching applies and saves instantly.",
   "settings.about.buildFull": "Built {time} · commit {commit}",
   "settings.about.buildTime": "Built {time}",

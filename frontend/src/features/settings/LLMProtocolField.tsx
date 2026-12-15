@@ -12,12 +12,12 @@
  * - 任何一次地址改写都给 toast（切过去与还原各用一条文案，见 i18n llmProtocol.toast.*）；
  * - 选中 Responses 时展示实验性提示条（多数已支持，Claude / Gemini / 硅基流动不支持）。
  */
-import { Alert, App, Form, Select, Space } from "antd";
+import { Alert, App, Form, Select } from "antd";
 import type { FormInstance } from "antd";
 import type { RecordFormValues } from "./useLLMRecordTools";
 import type { LLMApiStyle } from "../../types";
 import type { MessageKey } from "../../i18n";
-import HintDetail from "../../components/common/HintDetail";
+import { HintLabel } from "../../components/common/HintDetail";
 import {
   LLM_PRESETS,
   presetAnthropicBaseUrl,
@@ -86,17 +86,15 @@ export default function LLMProtocolField({ form }: Props) {
         // 移开就没了，188 字根本读不完。三段拼成一个字符串交给 `HintDetail`（`\n` 会被
         // `pre-line` 渲染成真实换行），点开是常驻 Popover，提示模式下原地展开。
         label={
-          <Space size={4} wrap={false}>
-            {t("llmRecord.field.protocol")}
-            <HintDetail
-              detail={[
-                t("llmRecord.hint.protocol"),
-                t("llmProtocol.hint.protocolExtra"),
-                t("llmProtocol.hint.anthropicAdaptive"),
-              ].join("\n")}
-              label={t("llmRecord.aria.protocol")}
-            />
-          </Space>
+          <HintLabel
+            text={t("llmRecord.field.protocol")}
+            detail={[
+              t("llmRecord.hint.protocol"),
+              t("llmProtocol.hint.protocolExtra"),
+              t("llmProtocol.hint.anthropicAdaptive"),
+            ].join("\n")}
+            hintLabel={t("llmRecord.aria.protocol")}
+          />
         }
       >
         <Select

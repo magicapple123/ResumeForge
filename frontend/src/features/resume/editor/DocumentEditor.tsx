@@ -213,12 +213,12 @@ export default function DocumentEditor({
   const report = (text: string, tone: "info" | "warning" = "info") => setNotice({ text, tone });
 
   /**
-   * 任务 11 返工：删除自建板块（`custom:` 前缀；系统板块只能隐藏/改标题，没有删除语义）。
-   * `section-remove` 是离散操作，`recordDraft` 会立刻 flush 成一步，Ctrl+Z 可整块还原。
+   * ISSUE-002：删除板块（系统板块与自建板块一视同仁；基本信息页眉页签不在 sections 里，
+   * 页签右键也在 `DocumentSectionTabs` 被挡掉）。删除只从本份简历移除，资料库不受影响；
+   * `section-remove` 是离散操作，`recordDraft` 立刻 flush 成一步，Ctrl+Z 可整块还原。
    * 删完把选中交给相邻板块：优先后一个，删的正好是最后一个就落到前一个，删空回「基本信息」。
    */
   const handleRemoveSection = (sectionKey: string) => {
-    if (!sectionKey.startsWith("custom:")) return;
     const index = document.sections.findIndex((section) => section.key === sectionKey);
     if (index < 0) return;
     const removed = document.sections[index];
@@ -227,7 +227,11 @@ export default function DocumentEditor({
     setActiveKey(neighbour ? neighbour.key : BASIC_TAB);
     select(neighbour ? neighbour.key : null);
     // 提示必须排在 `select` 之后：`select` 的第一件事就是清掉上一条提示。
-    const section = removed.layout.title_override || removed.title || sectionKey;
+    const section =
+      removed.layout.title_override ||
+      removed.title ||
+      catalogSectionOf(catalog, removed.key)?.title ||
+      sectionKey;
     report(t("document.section.removed", { section }));
   };
 

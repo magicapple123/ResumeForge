@@ -29,7 +29,7 @@ const voiceMemo = {
   // User-guide entry (I-18): written by the same hand as the UI copy above.
   "voiceMemo.guide.lead": "Dictate one item",
   "voiceMemo.guide.text":
-    "In the resume workbench, choose Dictate, speak one experience, then check and insert it as an editable entry.",
+    "Dictate an experience in the workbench, check it, then insert it as an editable entry. Off by default; turn it on in Settings → Experimental features.",
 
   // ── Transcribe provider preset: the DeepSeek tier (T08) ─────────────
   //

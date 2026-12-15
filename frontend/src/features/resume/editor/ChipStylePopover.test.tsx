@@ -6,15 +6,36 @@
  * 改动走 layout 通道（onLayoutChange），不碰 document（正文回流口）。
  */
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChipStylePopover, { type ChipStylePopoverState } from "./ChipStylePopover";
 import { DocumentExpandContext } from "./documentExpandContext";
 import type { ResumeDocument, ResumeEntry, ResumeSection } from "../../../types/resumeDocument";
-import type { ResumeLayout } from "../../../types";
+import type { ResumeLayout, ResumeTemplateCatalog } from "../../../types";
 import { defaultSectionLayout } from "../document";
 import I18nProvider from "../../../i18n/I18nProvider";
 import { t } from "../../../i18n";
+
+const { mockedUseTemplateCatalog } = vi.hoisted(() => ({ mockedUseTemplateCatalog: vi.fn() }));
+vi.mock("../../../hooks/useResumeTemplateCatalog", () => ({
+  useResumeTemplateCatalog: mockedUseTemplateCatalog,
+}));
+
+beforeEach(() => {
+  mockedUseTemplateCatalog.mockReset();
+  // 默认：目录未返回（等价旧测试的"缺省 catalog"），浮层按中性兜底渲染。
+  mockedUseTemplateCatalog.mockReturnValue({ catalog: undefined });
+});
+
+/** ISSUE-005：模板 CSS 默认粗体的角色（entry_title 等）由目录下发 bold: true。 */
+const BOLD_CATALOG = {
+  template_role_defaults: {
+    classic: {
+      entry_title: { font_scale: 1.07, bold: true },
+      body: { font_scale: 1 },
+    },
+  },
+} as unknown as ResumeTemplateCatalog;
 
 vi.mock("../../profile/library/fieldPlacement", () => ({
   useFieldPlacementCatalog: () => ({ catalog: null }),
@@ -71,7 +92,7 @@ function makeLayout(): ResumeLayout {
   } as unknown as ResumeLayout;
 }
 
-function renderPopover() {
+function renderPopover(catalog?: ResumeTemplateCatalog) {
   const onLayoutChange = vi.fn();
   render(
     <I18nProvider>
@@ -82,6 +103,7 @@ function renderPopover() {
           state={STATE}
           document={makeDoc()}
           layout={makeLayout()}
+          catalog={catalog}
           onClose={() => {}}
           onLayoutChange={onLayoutChange}
         />
@@ -193,6 +215,38 @@ describe("ChipStylePopover（#7 排版并入右键）", () => {
     // 关键：写的是条目 id，不是 "education.ob_entry001" 这种没人读的路径键。
     expect(objects).not.toHaveProperty("ob_entry001");
     expect(objects).not.toHaveProperty("education.ob_entry001");
+  });
+});
+
+describe("ChipStylePopover · ISSUE-005 模板默认字重", () => {
+  it("宿主没传 catalog（制作台中栏 DocumentEditor 路径）时自行取模板目录：条目标题加粗默认开且来自模板", async () => {
+    mockedUseTemplateCatalog.mockReturnValue({ catalog: BOLD_CATALOG });
+    renderPopover();
+
+    const boldSwitch = screen.getByRole("switch", { name: t("typography.prop.bold") });
+    await waitFor(() => expect(boldSwitch).toBeChecked());
+    expect(mockedUseTemplateCatalog).toHaveBeenCalledTimes(1);
+    const row = boldSwitch.closest(".resume-typography-row") as HTMLElement;
+    expect(row).not.toBeNull();
+    expect(within(row).getByText(t("typography.source.template"))).toBeInTheDocument();
+  });
+
+  it("已有 catalog prop 的宿主不触发兜底取数，并直接使用传入目录（无 bold 默认 → 开关关）", () => {
+    mockedUseTemplateCatalog.mockClear();
+    renderPopover({
+      template_role_defaults: {
+        classic: { entry_title: { font_scale: 1.07 } },
+      },
+    } as unknown as ResumeTemplateCatalog);
+
+    const boldSwitch = screen.getByRole("switch", { name: t("typography.prop.bold") });
+    expect(boldSwitch).not.toBeChecked();
+    expect(
+      within(boldSwitch.closest(".resume-typography-row") as HTMLElement).getByText(
+        t("typography.source.template"),
+      ),
+    ).toBeInTheDocument();
+    expect(mockedUseTemplateCatalog).not.toHaveBeenCalled();
   });
 });
 

@@ -27,6 +27,9 @@ import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import type { ResumeLayout } from "../../../types";
 import type { ResumeDocument } from "../../../types/resumeDocument";
+import type { RefObject } from "react";
+import type { ResumePreviewHandle } from "../preview/ResumePreview";
+import { formatKeysDiffer, restoreFormatKeys } from "../../../utils/paramRestore";
 import { isPhotoDataUrl } from "../document/headerOrder";
 import { headerPath } from "../document/paths";
 import { updateHeaderItem } from "../document/mutations";
@@ -49,6 +52,16 @@ interface Props {
   onDocumentChange: (next: ResumeDocument) => void;
   onLayoutChange: (next: ResumeLayout) => void;
   onNotice?: (text: string, tone?: "info" | "warning") => void;
+  /**
+   * ISSUE-009：制作台把预览句柄透传下来，拖动照片大小/边框时把探针 CSS 即时注入
+   * 预览（与上方 `ResumeMeasureControls` 同一通道）。不传 = 静默降级（无即时反馈）。
+   */
+  previewRef?: RefObject<ResumePreviewHandle | null>;
+  /**
+   * ISSUE-009：打开这份简历时的版式快照。传了才给照片大小滑杆「恢复到打开时的值」↺
+   * （与其它排版项同一口径）；不传的宿主行为与从前一致。
+   */
+  baseline?: ResumeLayout;
 }
 
 /**
@@ -68,6 +81,8 @@ export default function PhotoTab({
   onDocumentChange,
   onLayoutChange,
   onNotice,
+  previewRef,
+  baseline,
 }: Props) {
   useLocale();
   const located = locatePhoto(document);
@@ -92,6 +107,24 @@ export default function PhotoTab({
   const percent = toPhotoPercent(resolvePhotoScale(formatConfig));
   const customizedScale = configuredPhotoScale(formatConfig);
 
+  // ISSUE-009：并入下方照片组后补齐原先只在 `ResumeMeasureControls` 有的两条通道——
+  // 拖动中的即时探针（`setLiveProbe`，无预览句柄时静默忽略）与「恢复到打开时的值」↺
+  // （基线来自宿主传入的 `baseline`；不传 = 不提供 ↺，保持旧行为）。
+  const onProbe = (css: string) => {
+    previewRef?.current?.setLiveProbe(css);
+  };
+  const baseConfig = baseline?.format_config;
+  const restorePhotoScale = baseline
+    ? {
+        visible: formatKeysDiffer(formatConfig, baseConfig, ["photo_scale"]),
+        onReset: () =>
+          onLayoutChange({
+            ...layout,
+            format_config: restoreFormatKeys(formatConfig, baseConfig, ["photo_scale"]),
+          }),
+      }
+    : undefined;
+
   return (
     <div className="resume-photo-tab">
       <PhotoAssetEditor
@@ -113,6 +146,8 @@ export default function PhotoTab({
           hasPhoto={hasPhoto}
           disabled={disabled}
           defaultHint={t("resume.measure.hintTemplate")}
+          restore={restorePhotoScale}
+          onProbe={onProbe}
           onChange={(next) =>
             onLayoutChange({ ...layout, format_config: withPhotoScale(formatConfig, next) })
           }
@@ -124,6 +159,7 @@ export default function PhotoTab({
           formatConfig={formatConfig}
           hasPhoto={hasPhoto}
           disabled={disabled}
+          onProbe={onProbe}
           onChange={(next) => onLayoutChange({ ...layout, format_config: next })}
         />
       </div>

@@ -288,13 +288,19 @@ _LIST_INDENT_RE = re.compile(
 )
 
 
-def template_role_defaults(template: str) -> dict[str, dict[str, float]]:
+def template_role_defaults(template: str) -> dict[str, dict[str, float | bool]]:
     """模板的角色基准值（从 ``TEMPLATE_LAYOUT_DEFAULTS`` 既有比例字段投影，不新增数字）。
 
     投影关系（契约 §2.8）：``name_ratio → name.font_scale``、``section_title_ratio →
     section_title.font_scale``、``entry_title_ratio → entry_title.font_scale``、
     ``entry_meta_ratio → meta.font_scale``、``line_height → body.line_height``；
     body 的基准字号是 1.0（正文就是基准）。
+
+    ISSUE-005：模板 CSS 里默认粗体的三个角色（``.header .name`` / ``.section-title`` /
+    ``.entry-head .title`` 均为 ``font-weight: 600/700``）下发 ``"bold": True``，否则
+    前端「调整排版」在未覆盖时落到兜底 ``false``，出现"纸面是粗体、开关却显示关闭"。
+    其余角色（body/meta/field_label）模板默认不粗，**不写** bold（缺键 = 不粗）。
+    值由 ``tests/test_template_role_defaults.py`` 逐模板读 CSS 守卫，模板改了没跟上会红。
 
     R-34A 追加两项**间距基准**（只有这两项在模板 CSS 里有独立来源，其余不编）：
     · ``body.indent`` ← 模板 ``ul`` 的 ``padding-left`` 系数（解析 .j2 的 CSS）；
@@ -309,8 +315,8 @@ def template_role_defaults(template: str) -> dict[str, dict[str, float]]:
     defaults = template_layout_defaults(spec["name"])
     # 五个角色的 font_scale 一律写成**一行字面量**：`styleParity.test.ts` 用源码文本
     # 断言"每个角色都投影出了 font_scale"（它拿不到 Python 运行时），多行展开会让那条
-    # 判据失效。新增的间距基准在下面单独补键，不挤进这一行。
-    result: dict[str, dict[str, float]] = {
+    # 判据失效。新增的间距/字重基准在下面单独补键，不挤进这一行。
+    result: dict[str, dict[str, float | bool]] = {
         "name": {"font_scale": template_float(defaults["name_ratio"])},
         "section_title": {"font_scale": template_float(defaults["section_title_ratio"])},
         "entry_title": {"font_scale": template_float(defaults["entry_title_ratio"])},
@@ -318,6 +324,9 @@ def template_role_defaults(template: str) -> dict[str, dict[str, float]]:
         "meta": {"font_scale": template_float(defaults["entry_meta_ratio"])},
         "field_label": {"font_scale": template_float(defaults["entry_meta_ratio"])},
     }
+    # ISSUE-005：模板 CSS 的事实——这三个角色默认粗体（守卫测试逐模板读 CSS 核对）。
+    for bold_role in ("name", "section_title", "entry_title"):
+        result[bold_role]["bold"] = True
     # R-34A：两项有模板来源的间距基准（其余不编，见函数 docstring）。
     result["section_title"]["space_after"] = template_float(defaults["section_title_gap"])
     indent = _list_indent_ratio(spec["name"])

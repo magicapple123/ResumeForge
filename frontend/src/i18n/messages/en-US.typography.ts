@@ -137,6 +137,20 @@ const typography = {
   "typography.inline.colorClear": "Clear color",
   "typography.inline.link": "Link",
   "typography.inline.boldAria": "Bold the selected text",
+  /** ISSUE-007: the toolbar icon mirrors the current selection's formatting (all / mixed / none). */
+  "typography.inline.boldActive": "Bold · on (click to remove)",
+  "typography.inline.boldMixed": "Bold · partially applied",
+  "typography.inline.sizeValue": "Size · {value}",
+  "typography.inline.sizeMixed": "Size · mixed sizes",
+  "typography.inline.colorValue": "Color · {value}",
+  "typography.inline.colorMixed": "Color · mixed colors",
+  "typography.inline.linkValue": "Link · {value}",
+  "typography.inline.linkMixed": "Link · mixed links",
+  /** ISSUE-007: the `what` in the instant "Applied {what}" hint. */
+  "typography.inline.applied.bold": "bold",
+  "typography.inline.applied.size": "size",
+  "typography.inline.applied.color": "color",
+  "typography.inline.applied.link": "link",
   "typography.inline.linkAria": "Add a link to the selected text",
   /** Right-click menu (F22): same actions as the toolbar. */
   "typography.inline.linkMenu": "Insert link…",

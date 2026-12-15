@@ -120,6 +120,34 @@ describe("WorkbenchParamsColumnV2 · 分组归属（#7 / #13）", () => {
     // 模板 / 版面 / 样式 / 照片 —— 照片在最后。
     expect(groups[groups.length - 1]?.textContent).toContain(t("workbench.group.photo"));
   });
+
+  it("照片参数只在最后一个「照片」分组出现一份，上方样式组不再有照片行（ISSUE-009）", () => {
+    const { container } = render(
+      <AntdApp>
+        <RecordHarness />
+      </AntdApp>,
+    );
+    const groups = Array.from(container.querySelectorAll<HTMLElement>(".resume-wb-group"));
+    const styleGroup = groups[2] as HTMLElement;
+    const photoGroup = groups[groups.length - 1] as HTMLElement;
+    expect(styleGroup.textContent).toContain(t("workbench.group.style"));
+    expect(photoGroup.textContent).toContain(t("workbench.group.photo"));
+
+    // 上方「样式」组：没有照片合并格 / 边框与位置入口 / 「已调整」文案。
+    expect(styleGroup.querySelector(".resume-measure-photo")).toBeNull();
+    expect(within(styleGroup).queryByText(t("resume.photo.frame.entry"))).toBeNull();
+    expect(within(styleGroup).queryByText(t("resume.photo.frame.openCustom"))).toBeNull();
+
+    // 全栏只有一个照片大小滑杆，且它就在最后一个「照片」分组里。
+    const sliders = screen.getAllByRole("slider", {
+      name: t("resume.photo.scale.sliderLabel"),
+    });
+    expect(sliders).toHaveLength(1);
+    expect(photoGroup.contains(sliders[0])).toBe(true);
+    // 边框字段（粗细 / 颜色）在下方的照片组里仍完整铺开。
+    expect(within(photoGroup).getByText(t("resume.photo.frame.width"))).toBeInTheDocument();
+    expect(within(photoGroup).getByText(t("resume.photo.frame.color"))).toBeInTheDocument();
+  });
 });
 
 describe("WorkbenchParamsColumnV2 · 切页签回到顶部（R-28）", () => {

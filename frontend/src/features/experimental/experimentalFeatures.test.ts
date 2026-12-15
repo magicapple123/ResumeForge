@@ -12,7 +12,11 @@ import {
   type ExperimentalFeature,
 } from "./experimentalFeatures";
 
-const FEATURES: ExperimentalFeature[] = ["externalResumeEdit", "externalResumeRevisions"];
+const FEATURES: ExperimentalFeature[] = [
+  "externalResumeEdit",
+  "externalResumeRevisions",
+  "resumeVoiceMemo",
+];
 
 function storageKey(feature: ExperimentalFeature): string {
   return `resumeforge.experimental.${feature}`;
@@ -27,7 +31,7 @@ afterEach(() => {
 });
 
 describe("experimentalFeatures · 默认值与读取", () => {
-  it("未写入时两个开关默认关闭", () => {
+  it("未写入时全部开关默认关闭", () => {
     for (const feature of FEATURES) {
       expect(isExperimentalEnabled(feature)).toBe(false);
     }
@@ -45,6 +49,15 @@ describe("experimentalFeatures · 默认值与读取", () => {
 
     window.localStorage.removeItem(storageKey("externalResumeRevisions"));
     expect(isExperimentalEnabled("externalResumeRevisions")).toBe(false);
+
+    // ISSUE-004：口述一条实验开关落在独立键 `resumeforge.experimental.resumeVoiceMemo`。
+    expect(storageKey("resumeVoiceMemo")).toBe("resumeforge.experimental.resumeVoiceMemo");
+    window.localStorage.setItem("resumeforge.experimental.resumeVoiceMemo", "1");
+    expect(isExperimentalEnabled("resumeVoiceMemo")).toBe(true);
+    window.localStorage.setItem("resumeforge.experimental.resumeVoiceMemo", "0");
+    expect(isExperimentalEnabled("resumeVoiceMemo")).toBe(false);
+    window.localStorage.setItem("resumeforge.experimental.resumeVoiceMemo", "nope");
+    expect(isExperimentalEnabled("resumeVoiceMemo")).toBe(false);
   });
 });
 
@@ -68,13 +81,16 @@ describe("experimentalFeatures · 写入与订阅", () => {
   it("reset 清回默认关闭，并清掉 localStorage 残留", () => {
     setExperimentalFeature("externalResumeEdit", true);
     setExperimentalFeature("externalResumeRevisions", true);
+    setExperimentalFeature("resumeVoiceMemo", true);
 
     resetExperimentalFeaturesForTests();
 
     expect(isExperimentalEnabled("externalResumeEdit")).toBe(false);
     expect(isExperimentalEnabled("externalResumeRevisions")).toBe(false);
+    expect(isExperimentalEnabled("resumeVoiceMemo")).toBe(false);
     expect(window.localStorage.getItem(storageKey("externalResumeEdit"))).toBeNull();
     expect(window.localStorage.getItem(storageKey("externalResumeRevisions"))).toBeNull();
+    expect(window.localStorage.getItem(storageKey("resumeVoiceMemo"))).toBeNull();
   });
 });
 

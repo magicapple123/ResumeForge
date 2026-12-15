@@ -34,7 +34,10 @@ describe("styleCatalogExtensions · 读取", () => {
     ],
     template_role_defaults: {
       classic: {
-        name: { font_scale: 1.86 },
+        // ISSUE-005：模板默认粗体的三个角色由后端下发 bold: true（其余角色不带 bold）。
+        name: { font_scale: 1.86, bold: true },
+        section_title: { font_scale: 1.14, bold: true },
+        entry_title: { font_scale: 1.07, bold: true },
         body: { line_height: 1.7, bullet: "dot", indent: 99 },
         nope: { bold: true },
       },
@@ -52,10 +55,16 @@ describe("styleCatalogExtensions · 读取", () => {
     const parsed = readStyleCatalog(catalog);
     expect(parsed.hasTemplateDefaults).toBe(true);
     expect(parsed.templateDefaults.classic).toEqual({
-      name: { font_scale: 1.86 },
+      name: { font_scale: 1.86, bold: true },
+      section_title: { font_scale: 1.14, bold: true },
+      entry_title: { font_scale: 1.07, bold: true },
       body: { line_height: 1.7, bullet: "dot" },
     });
-    expect(templateRoleDefaults(parsed, "classic", "name")).toEqual({ font_scale: 1.86 });
+    expect(templateRoleDefaults(parsed, "classic", "name")).toEqual({
+      font_scale: 1.86,
+      bold: true,
+    });
+    expect(templateRoleDefaults(parsed, "classic", "body").bold).toBeUndefined();
     expect(templateRoleDefaults(parsed, "modern", "name")).toEqual({});
   });
 });

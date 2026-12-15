@@ -16,11 +16,16 @@ import { describe, expect, it } from "vitest";
 import {
   applyRunPatch,
   clearRunStyles,
+  colorIn,
+  formatStateIn,
+  isBoldIn,
+  linkIn,
   normalizeRuns,
   renderRichValue,
   replaceRichText,
   richSegments,
   setLinkRuns,
+  sizeIn,
   toggleBoldRuns,
   toggleColorRuns,
   toggleSizeRuns,
@@ -129,6 +134,82 @@ describe("toggle / clear", () => {
       { start: 0, end: 2, size: 1.2 },
       { start: 4, end: 6, size: 1.2 },
     ]);
+  });
+});
+
+describe("formatStateIn (full range coverage, all / mixed / none)", () => {
+  it("partial bold inside a wider selection is mixed, never all", () => {
+    const value: RichValue = { text: "abcdef", runs: [{ start: 0, end: 2, bold: true }] };
+    expect(formatStateIn(value, { start: 0, end: 4 }, "bold")).toEqual({ state: "mixed" });
+    expect(formatStateIn(value, { start: 0, end: 2 }, "bold")).toEqual({
+      state: "all",
+      value: true,
+    });
+    expect(formatStateIn(value, { start: 2, end: 4 }, "bold")).toEqual({ state: "none" });
+    expect(isBoldIn(value, { start: 0, end: 4 })).toBe(false);
+  });
+
+  it("toggleBoldRuns on a mixed selection bolds the whole range, then unbold clears it", () => {
+    const value: RichValue = { text: "abcdef", runs: [{ start: 0, end: 2, bold: true }] };
+    const bolded = toggleBoldRuns(value, { start: 0, end: 4 });
+    expect(bolded.runs).toEqual([{ start: 0, end: 4, bold: true }]);
+    expect(toggleBoldRuns(bolded, { start: 0, end: 4 }).runs).toEqual([]);
+  });
+
+  it("size / color / link are all only when every position shares one value", () => {
+    const value: RichValue = {
+      text: "abcdef",
+      runs: [
+        { start: 0, end: 2, size: 1.1, color: "#c0392b", link: "https://a.example" },
+        { start: 2, end: 4, size: 1.1, color: "#c0392b", link: "https://a.example" },
+      ],
+    };
+    expect(sizeIn(value, { start: 0, end: 4 })).toBe(1.1);
+    expect(colorIn(value, { start: 0, end: 4 })).toBe("#c0392b");
+    expect(linkIn(value, { start: 0, end: 4 })).toBe("https://a.example");
+    expect(sizeIn(value, { start: 0, end: 6 })).toBeNull();
+    expect(colorIn(value, { start: 0, end: 6 })).toBeNull();
+    expect(linkIn(value, { start: 0, end: 6 })).toBeNull();
+    expect(formatStateIn(value, { start: 0, end: 6 }, "size")).toEqual({ state: "mixed" });
+  });
+
+  it("multiple sizes / multiple links are mixed and toggles replace the whole range", () => {
+    const value: RichValue = {
+      text: "abcdef",
+      runs: [
+        { start: 0, end: 2, size: 1.1 },
+        { start: 2, end: 4, size: 1.25 },
+        { start: 4, end: 6, link: "https://a.example" },
+      ],
+    };
+    expect(formatStateIn(value, { start: 0, end: 4 }, "size")).toEqual({ state: "mixed" });
+    expect(toggleSizeRuns(value, { start: 0, end: 4 }, 1.1).runs).toEqual([
+      { start: 0, end: 4, size: 1.1 },
+      { start: 4, end: 6, link: "https://a.example" },
+    ]);
+    const linked: RichValue = {
+      text: "abcdef",
+      runs: [
+        { start: 0, end: 3, link: "https://a.example" },
+        { start: 3, end: 6, link: "https://b.example" },
+      ],
+    };
+    expect(formatStateIn(linked, { start: 0, end: 6 }, "link")).toEqual({ state: "mixed" });
+    expect(
+      toggleColorRuns({ text: "abcdef", runs: [] }, { start: 0, end: 6 }, "#C0392B").runs,
+    ).toEqual([{ start: 0, end: 6, color: "#c0392b" }]);
+  });
+
+  it("collapsed selections report none for every attribute", () => {
+    const value: RichValue = {
+      text: "abc",
+      runs: [
+        { start: 0, end: 3, bold: true, size: 1.1, color: "#111111", link: "https://a.example" },
+      ],
+    };
+    for (const key of ["bold", "size", "color", "link"] as const) {
+      expect(formatStateIn(value, { start: 1, end: 1 }, key)).toEqual({ state: "none" });
+    }
   });
 });
 

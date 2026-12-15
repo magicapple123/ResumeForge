@@ -38,19 +38,32 @@
  *    第一个 `*` 的瞬间文本域会被重挂 → 焦点与光标一起丢；
  * 3. **焦点时遮罩层不撤**：只有输入法组合期让位（预编辑串只画在文本域上，透明就看不见拼音）。
  *
- * ## T01：什么时候换成静态预览（`InlineMarkStatic`）
+ * ## ISSUE-007 显示模型（预览优先混合方案）
  *
- * 遮罩层**永远不画字号 / 字重 / 颜色**（会改字宽、与文本域错位，且"打字时字突然变大变色"
- * 正是这条待办要消除的干扰）。要看真实样式就换形态：开关
- * `editor_inline_format_preview`（默认关）+ **有格式** + **已失焦到条目编辑器之外**时，
- * 渲染静态富文本块；点它换回文本域并把光标落到点击处。
+ * | 开关 | 格式 | 状态 | 渲染 |
+ * |---|---|---|---|
+ * | 关 | 任意 | 任意 | 文本域 |
+ * | 开 | 无格式（runs 为空） | 任意 | 文本域 |
+ * | 开 | 有格式 | 常态 / 开关由关变开 / 提交格式后 | 静态富文本块（`InlineMarkStatic`） |
+ * | 开 | 有格式 | 点静态块 / 聚焦文本域 | 文本域（点静态块把光标落到点击处） |
  *
- * 判断"失焦"必须看下一拍的 `document.activeElement` 是否仍在同一个
- * `.document-item-editor` 里——点「加粗 / 字号 / 位置下拉 / 标签」都会让文本域先 blur，
- * 若在这里直接切预览，输入框会在用户眼前消失。
+ * - 焦点只是移到同一条目的工具条 / 开关 / 弹出层（`.document-item-editor` 内或
+ *   `.ant-dropdown` / `.ant-popover` / 取色面板）时**不切走**、也不清选区；
+ * - 真正离开（点画布、点别的字段）才清高亮并回到预览；
+ * - 静态块里的选区同样是格式目标（登记预览目标，见 `lastFocusedTextarea`），重渲染后按
+ *   `selection` 继续画 `.rf-inline-mark-selection`；
+ * - 文本域侧（ISSUE-010）：聚焦期间监听 `selectionchange` 同步遮罩选区、拦截 `dragstart`
+ *   防止把已选文字拖走重排；`commit` / `applyInlineEdit` 恢复选区后重新同步。
  */
 import { Input } from "antd";
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import InlineMarkOverlay from "./InlineMarkOverlay";
@@ -60,10 +73,21 @@ import {
   subscribeInlineFormatPreview,
 } from "./inlineFormatPreviewStore";
 import { hasInlineMarks } from "./inlineMarkRuns";
-import { visibleRangeOfSelection } from "./inlineMarkSelection";
-import { registerInlineMarkField, registerRichField } from "./useInlineMarkRange";
-import { normalizeRuns, replaceRichText, richSegments } from "../inline/richRuns";
+import { isInlineMarkToolbarLayer, sameInlineRange } from "./inlineMarkPreview";
+import { textareaSelectionRange, useInlineMarkSelectionEffects } from "./inlineMarkFieldEvents";
+import { registerInlineMarkField } from "./useInlineMarkRange";
+import {
+  clearPreviewField,
+  notifyInlineMarkState,
+  registerPreviewField,
+  registerRichField,
+  registerSelectionSync,
+  setPreviewFieldRange,
+  type RichFieldTarget,
+} from "./lastFocusedTextarea";
+import { clampRichRange, normalizeRuns, replaceRichText, richSegments } from "../inline/richRuns";
 import type { RichRun, RichValue } from "../inline/richRuns";
+import type { InlineRange } from "../layout/inlineMarks";
 
 interface Props {
   /** 当前值（受控）。结构化模式下是**纯文本**，否则是含行内标记的源串。 */
@@ -118,17 +142,25 @@ export default function InlineMarkTextArea({
   const [scroll, setScroll] = useState<ScrollOffset>({ top: 0, left: 0 });
   const [composing, setComposing] = useState(false);
   /**
-   * DF-4：选区按**可见文字**下标保存（`visibleRangeOfSelection` 把源串偏移换算过来）。
+   * DF-4：编辑态选区按**可见文字**下标保存（`visibleRangeOfSelection` 把源串偏移换算过来）。
    * 源串偏移直接画会在 `{@color=…}` 那 20 个隐形字符上拉出一条空蓝带。
    * 结构化模式下纯文本与可见文字 1:1，不需要换算。
    */
-  const [selection, setSelection] = useState<{ start: number; end: number } | null>(null);
+  const [selection, setSelection] = useState<InlineRange | null>(null);
+  const selectionRef = useRef<InlineRange | null>(null);
   /**
-   * T01：`editing` 只决定"用不用静态预览块"，**不改变文本域的受控值**。初始 `true`
-   * = 一进来就是可输入的文本域（旧行为）；只有"开关开 + 有格式 + 已失焦到编辑器外"
-   * 三者同时成立才切成静态块。
+   * ISSUE-007/010：静态预览块上记住的选区（纯文本下标）。既驱动静态块的
+   * `.rf-inline-mark-selection` 高亮，也交给模块注册表供工具条读取 / 提交后保留。
    */
-  const [editing, setEditing] = useState(true);
+  const [previewSelection, setPreviewSelection] = useState<InlineRange | null>(null);
+  const previewSelectionRef = useRef<InlineRange | null>(null);
+  const activePreviewElementRef = useRef<HTMLElement | null>(null);
+  /**
+   * ISSUE-007：`editing` 只决定"用不用静态预览块"，**不改变文本域的受控值**。
+   * 初始 `false` = 常态预览（开关开且有格式时一进来就是富文本块）；点静态块 / 聚焦
+   * 文本域进编辑态。无格式或开关关时 `showStatic` 恒为 false，仍是文本域。
+   */
+  const [editing, setEditing] = useState(false);
   const previewEnabled = useSyncExternalStore(
     subscribeInlineFormatPreview,
     isInlineFormatPreviewEnabled,
@@ -138,7 +170,8 @@ export default function InlineMarkTextArea({
   /** 静态块点击算出的光标位：`setEditing(true)` 之后在 layout effect 里落地。 */
   const pendingCaret = useRef<number | null>(null);
   const richMode = rich !== null;
-  /** 每次渲染后刷新：结构化写回的 `read()` 必须读到最新受控值（不是登记那一拍的快照）。
+  /**
+   * 每次渲染后刷新：结构化写回的 `read()` 必须读到最新受控值（不是登记那一拍的快照）。
    *
    * 用 `useLayoutEffect` 而不是在 render 里直接赋值——后者属于"render 期间写 ref"，
    * React 的编译期规则会报错，且并发渲染下可能写到被丢弃的那一版。
@@ -165,6 +198,51 @@ export default function InlineMarkTextArea({
    */
   const previewable = previewEnabled && !disabled && richMode && runs.length > 0;
   const showStatic = previewable && !editing;
+  const previewableRef = useRef(previewable);
+  useLayoutEffect(() => {
+    previewableRef.current = previewable;
+  }, [previewable]);
+
+  /** 开关由关变开：立刻切到预览（即使此前正在编辑）。 */
+  const prevPreviewEnabled = useRef(previewEnabled);
+  useLayoutEffect(() => {
+    const was = prevPreviewEnabled.current;
+    prevPreviewEnabled.current = previewEnabled;
+    if (!previewEnabled) {
+      // 关开关：清掉已记住的预览选区，避免再开时残留旧高亮。
+      if (previewSelectionRef.current !== null) {
+        previewSelectionRef.current = null;
+        setPreviewSelection(null);
+      }
+      return;
+    }
+    if (was) return;
+    pendingCaret.current = null;
+    selectionRef.current = null;
+    setSelection(null);
+    setEditing(false);
+  }, [previewEnabled]);
+
+  /**
+   * 只读 `currentTarget` 的 selectionStart/End：`document.getSelection()` 读不到 textarea。
+   * 同步遮罩层选区 state，并在选区真的变化时通知工具条刷新图标状态。
+   */
+  const syncSelection = useCallback(
+    (element: HTMLTextAreaElement) => {
+      // 优先读 DOM 值：`applyInlineEdit` 先写 DOM 再恢复选区，同步回调跑在 React 重渲染之前，
+      // 此时 `latest.current.value` 还是上一版，拿它换算可见区间会错位（ISSUE-008/010）。
+      const next = textareaSelectionRange(element, richMode, element.value);
+      if (sameInlineRange(selectionRef.current, next)) return;
+      selectionRef.current = next;
+      setSelection(next);
+      notifyInlineMarkState();
+    },
+    [richMode],
+  );
+  const syncSelectionRef = useRef(syncSelection);
+  useLayoutEffect(() => {
+    syncSelectionRef.current = syncSelection;
+  }, [syncSelection]);
 
   /**
    * 点静态块进入编辑：`focus()` + `setSelectionRange` 必须在**挂载之后**跑。
@@ -179,21 +257,101 @@ export default function InlineMarkTextArea({
     if (!area) return;
     area.focus();
     area.setSelectionRange(caret, caret);
+    syncSelectionRef.current(area);
   }, [editing, showStatic]);
 
-  /** 只读 `currentTarget` 的 selectionStart/End：`document.getSelection()` 读不到 textarea。 */
-  const syncSelection = (element: HTMLTextAreaElement, text: string) => {
-    if (richMode) {
-      const start = element.selectionStart ?? 0;
-      const end = element.selectionEnd ?? start;
-      setSelection(end > start ? { start, end } : null);
-      return;
-    }
-    if (!hasInlineMarks(text)) {
-      setSelection(null);
-      return;
-    }
-    setSelection(visibleRangeOfSelection(text, element.selectionStart, element.selectionEnd));
+  // ISSUE-010：聚焦期间 selectionchange 同步遮罩选区；ISSUE-008/010：点外部清高亮回预览。
+  useInlineMarkSelectionEffects({
+    hostRef,
+    syncSelectionRef,
+    selectionRef,
+    previewSelectionRef,
+    activePreviewElementRef,
+    previewableRef,
+    setSelection,
+    setPreviewSelection,
+    setEditing,
+  });
+
+  /** 读最新一份结构化值（预览目标与文本域目标共用）。 */
+  const readLatestRich = (): RichValue => {
+    const snapshot = latest.current;
+    const text = snapshot.value;
+    const baseRuns = snapshot.rich ? normalizeRuns(snapshot.rich.runs, text.length) : [];
+    return { text, runs: baseRuns };
+  };
+
+  /**
+   * 结构化写回：写回文档（runs）→ 立即退出编辑态回预览 → 保留刚提交的选区高亮
+   * （ISSUE-007：不再 `setTimeout` 把焦点抢回文本域；ISSUE-008：高亮按新范围恢复）。
+   */
+  const applyRichCommit = (next: RichValue, range: InlineRange) => {
+    latest.current.rich?.onChange(next);
+    const clamped = clampRichRange(next.text.length, range);
+    previewSelectionRef.current = clamped;
+    setPreviewSelection(clamped);
+    const previewElement = activePreviewElementRef.current;
+    if (previewElement) setPreviewFieldRange(previewElement, clamped);
+    pendingCaret.current = null;
+    selectionRef.current = null;
+    setSelection(null);
+    setEditing(false);
+    notifyInlineMarkState();
+  };
+
+  /**
+   * 静态预览块的登记目标（ISSUE-007）：与文本域同一份 read/commit，只是提交后保持在预览态。
+   * `useState` 惰性初始化保证引用稳定；闭包只碰 ref 与稳定 setter。
+   */
+  const [previewTarget] = useState<RichFieldTarget>(() => ({
+    read: () => readLatestRich(),
+    commit: (next, range) => applyRichCommit(next, range),
+  }));
+
+  /**
+   * 静态块挂载：登记为活动预览目标（总是在，才能在"预览块没有选区"时给出「先选文字」
+   * 而不是 `noTarget`）；若刚从编辑态提交回来（previewSelection 已设），补上高亮选区。
+   */
+  const handlePreviewReady = (element: HTMLElement) => {
+    activePreviewElementRef.current = element;
+    registerPreviewField(element, previewTarget);
+    const current = previewSelectionRef.current;
+    if (current) setPreviewFieldRange(element, current);
+  };
+
+  /**
+   * 静态块 DOM 选区变化（非空 = 选中了文字；`null` = 块内松手收起选区）。
+   *
+   * 只更新模块里的**记忆选区**（工具条 `readPicked` 读它），**不**改 React 的
+   * `previewSelection` 高亮状态——拖选期间如果跟着重渲染去拆分文本节点，会打断浏览器
+   * 正在进行的拖选（原生选区已经由浏览器画蓝底）。高亮状态只在提交格式后按提交范围重画。
+   */
+  const handlePreviewSelection = (element: HTMLElement, range: InlineRange | null) => {
+    activePreviewElementRef.current = element;
+    registerPreviewField(element, previewTarget);
+    setPreviewFieldRange(element, range);
+  };
+
+  /**
+   * 静态块卸载：只注销预览目标（不清 `previewSelection`——StrictMode 会"挂载→清理→再挂载"，
+   * 清掉刚提交的选区会让 dev 丢失提交后的高亮；清高亮的时机在 enterEdit / 点外部 / 关开关）。
+   */
+  const handlePreviewUnmount = (element: HTMLElement) => {
+    clearPreviewField(element);
+    if (activePreviewElementRef.current === element) activePreviewElementRef.current = null;
+  };
+
+  /** 进入编辑态：清预览选区/高亮，把光标落点交给 layout effect。 */
+  const enterEdit = (offset: number | null) => {
+    pendingCaret.current = offset;
+    previewSelectionRef.current = null;
+    setPreviewSelection(null);
+    const previewElement = activePreviewElementRef.current;
+    if (previewElement) clearPreviewField(previewElement);
+    activePreviewElementRef.current = null;
+    selectionRef.current = null;
+    setSelection(null);
+    setEditing(true);
   };
 
   const fieldClassName = [
@@ -209,27 +367,14 @@ export default function InlineMarkTextArea({
     .join(" ");
 
   /**
-   * I-13：登记结构化写回器。`read()` 走 ref（受控值每次渲染都可能是新的），
-   * `commit()` 先把新值交给宿主，再在新值落地后恢复选区——链接插入会改变文本长度，
-   * 同步 setSelectionRange 会被随后的一次重渲染冲回末尾。
+   * I-13：登记结构化写回器。`read()` 走 ref（受控值每次渲染都可能是新的）。
+   * `commit()` 写回文档后立即退出编辑回预览，并按提交后的范围恢复高亮（ISSUE-007/008）。
    */
   const registerRich = (element: HTMLTextAreaElement) => {
     if (!rich) return;
     registerRichField(element, {
-      read: () => {
-        const snapshot = latest.current;
-        const text = snapshot.value;
-        const baseRuns = snapshot.rich ? normalizeRuns(snapshot.rich.runs, text.length) : [];
-        return { text, runs: baseRuns };
-      },
-      commit: (next, range) => {
-        latest.current.rich?.onChange(next);
-        window.setTimeout(() => {
-          if (!element.isConnected) return;
-          element.focus();
-          element.setSelectionRange(range.start, range.end);
-        }, 0);
-      },
+      read: () => readLatestRich(),
+      commit: (next, range) => applyRichCommit(next, range),
     });
   };
 
@@ -242,10 +387,13 @@ export default function InlineMarkTextArea({
           ariaLabel={ariaLabel}
           className={className}
           enterHint={t("document.inlinePreview.enterHint")}
+          selection={previewSelection}
           onEnterEdit={(offset) => {
-            pendingCaret.current = Math.max(0, Math.min(offset, value.length));
-            setEditing(true);
+            enterEdit(Math.max(0, Math.min(offset, latest.current.value.length)));
           }}
+          onPreviewReady={handlePreviewReady}
+          onPreviewSelection={handlePreviewSelection}
+          onPreviewUnmount={handlePreviewUnmount}
         />
       ) : null}
       {/*
@@ -275,27 +423,38 @@ export default function InlineMarkTextArea({
             onFocus={(event) => {
               registerInlineMarkField(event);
               registerRich(event.currentTarget);
-              syncSelection(event.currentTarget, value);
+              registerSelectionSync(event.currentTarget, (element) => {
+                if (element instanceof HTMLTextAreaElement) syncSelection(element);
+              });
+              syncSelection(event.currentTarget);
+              setEditing(true);
             }}
             onBlur={() => {
-              setSelection(null);
-              if (!previewable) return;
-              const host = hostRef.current;
-              if (!host) return;
-              // **失焦 ≠ 离开字段**：点「加粗 / 字号 / 位置下拉 / 标签」时焦点会短暂离开文本域。
-              // 下一拍看焦点是否仍在同一个条目编辑器根里——在里面就保持编辑态，
-              // 否则点一下工具条输入框就消失（这正是 T01 要防的回归）。
+              // ISSUE-008：失焦 ≠ 离开字段。下一拍看焦点落在哪里：
+              // 同一条目编辑器内 / 工具条弹出层（字号菜单、链接弹层、取色面板）→ 保留选区；
+              // 真正离开（画布、别的字段、非可聚焦空白）→ 清高亮，有格式且预览开着则回预览。
               window.setTimeout(() => {
+                const host = hostRef.current;
+                if (!host) return;
                 const active = document.activeElement;
                 const root = host.closest(".document-item-editor");
-                if (active && root && root.contains(active)) return;
-                if (active && host.contains(active)) return;
-                setEditing(false);
+                if (active && ((root && root.contains(active)) || host.contains(active))) return;
+                if (active && isInlineMarkToolbarLayer(active)) return;
+                if (selectionRef.current !== null) {
+                  selectionRef.current = null;
+                  setSelection(null);
+                  notifyInlineMarkState();
+                }
+                if (previewableRef.current) setEditing(false);
               }, 0);
             }}
-            onSelect={(event) => syncSelection(event.currentTarget, value)}
-            onMouseUp={(event) => syncSelection(event.currentTarget, value)}
-            onKeyUp={(event) => syncSelection(event.currentTarget, value)}
+            onSelect={(event) => syncSelection(event.currentTarget)}
+            onMouseUp={(event) => syncSelection(event.currentTarget)}
+            onKeyUp={(event) => syncSelection(event.currentTarget)}
+            onDragStart={(event) => {
+              // ISSUE-010：禁止把已选中的文字原生拖走重排（遮罩态下会把正文与 runs 一起搞乱）。
+              event.preventDefault();
+            }}
             onScroll={(event) =>
               setScroll({
                 top: event.currentTarget.scrollTop,
@@ -306,7 +465,7 @@ export default function InlineMarkTextArea({
             onCompositionEnd={() => setComposing(false)}
             onChange={(event) => {
               // 值先回传再算选区：偏移必须按**新**源串换算，否则删字后高亮会错位。
-              syncSelection(event.target, event.target.value);
+              syncSelection(event.target);
               if (rich) {
                 const current = latest.current;
                 const text = current.value;

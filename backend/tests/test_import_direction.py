@@ -170,10 +170,7 @@ ALLOW_SERVICES_API: dict[tuple[str, str], str] = {}
 
 # 规则 models-schemas-no-services-api
 ALLOW_MODELS_SCHEMAS: dict[tuple[str, str], str] = {
-    # 两处均为函数内延迟导入（docstring 明示"延迟导入是刻意的"）：
-    # schemas 需要"某岗位能否投递"的判据，而判据唯一实现在 services.sites.registry；
-    # 为避免 schemas ← services.sites ← 浏览器/CDP 的导入期耦合，只做运行期按需导入。
-    # 判据唯一性优先于层方向；若 registry 未来拆出纯判据模块，可把导入改指过去并删这两条。
+    # 三处均为函数内延迟导入（避免 schemas 与 services 的导入期耦合/环）；判据唯一优先于层方向。
     (
         "schemas/apply/base.py",
         "app.services.sites.registry",
@@ -182,6 +179,8 @@ ALLOW_MODELS_SCHEMAS: dict[tuple[str, str], str] = {
         "schemas/job.py",
         "app.services.sites.registry",
     ): "can_apply 属性延迟导入注册表；判据唯一，docstring 已说明",
+    ("schemas/resume_document_ops.py", "app.services.resume.document_catalog"):
+        "normalize_document 需系统板块 key 的唯一来源；延迟导入避免环，目录仅静态数据与查询",
     # 偏好词表那条（``schemas/job_preference.py`` → ``app.services``）已在 RF-07a 消除：
     # 13 类闭集、中文标签、枚举选项与逐 kind 归一化规则下沉到
     # ``app/vocabulary/job_preference_kinds.py`` + ``job_preference_terms.py``，服务层的

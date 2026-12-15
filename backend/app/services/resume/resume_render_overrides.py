@@ -14,6 +14,7 @@ HTML / PDF / Word 三个渲染器消费。若每个渲染器自己 ``config.get(
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from .document_identity import ENTRY_FIELDS
@@ -73,15 +74,22 @@ def resolve_render_overrides(
     )
 
 
-def render_overrides_css(overrides: RenderOverrides) -> str:
+def render_overrides_css(
+    overrides: RenderOverrides,
+    *,
+    header_ratios: Mapping[str, float] | None = None,
+) -> str:
     """HTML 侧唯一 CSS 产出；四域全空返回空串（默认产物一个字符都不多）。
 
     ``base_px`` / ``template`` 不需要单独传：角色 CSS 以模板基准比例 + CSS 变量
     ``--fs`` 表达，与模板自己的写法同口径（契约 §2.2 HTML 列）。
+
+    ``header_ratios``（ISSUE-003）：``document_plan.header`` 字段路径 → 区域模板基准
+    比例；由调用方（``document_html.build_resume_html``）从 planner 投影传入，未传 = 旧行为。
     """
     blocks = [
         role_style_css(overrides.style),
-        entry_style_css(overrides.style),
+        entry_style_css(overrides.style, header_ratios=header_ratios),
         pagination_css(overrides.pagination),
     ]
     return "\n".join(block for block in blocks if block)

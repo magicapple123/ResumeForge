@@ -81,9 +81,9 @@ describe("normalizeDocument（读取/保存口径）", () => {
         },
       ],
     });
-    // 空板块应被删。
+    // 未知 key 的空板块应被删（系统板块 / 有标题的自建板块按 ISSUE-002 保留，见下方用例）。
     document.sections.push({
-      key: "skills",
+      key: "mystery_section",
       title: "",
       kind: "inline",
       layout: document.sections[0].layout,
@@ -150,6 +150,32 @@ describe("normalizeDocument（读取/保存口径）", () => {
     const normalized = normalizeDocument(document, createIdFactory("ob_"));
     // 第一条 entry 的三个空 item 全被清掉后整条消失；第二条 entry 仍有内容。
     expect(normalized.sections[0].entries.map((item) => item.id)).toEqual(["ob_entry002"]);
+  });
+
+  it("ISSUE-002 keeps empty system sections and titled custom sections, drops unknown ones", () => {
+    const document = makeDocument();
+    const layout = document.sections[0].layout;
+    document.sections.push(
+      { key: "skills", title: "", kind: "inline", layout, entries: [] },
+      { key: "languages", title: "", kind: "inline", layout, entries: [] },
+      { key: "custom:kept0001", title: "Custom kept", kind: "entries", layout, entries: [] },
+      { key: "custom:blank0001", title: "   ", kind: "entries", layout, entries: [] },
+      { key: "mystery_section", title: "Unknown", kind: "entries", layout, entries: [] },
+    );
+    const normalized = normalizeDocument(document, createIdFactory("ob_"));
+    expect(normalized.sections.map((item) => item.key)).toEqual([
+      "education",
+      "summary",
+      "skills",
+      "languages",
+      "custom:kept0001",
+    ]);
+    const skills = normalized.sections.find((item) => item.key === "skills");
+    expect(skills?.entries).toEqual([]);
+    expect(skills?.kind).toBe("inline");
+    // Idempotent: a second pass keeps the same empty sections and ids.
+    const again = normalizeDocument(normalized, createIdFactory("zz_"));
+    expect(again).toEqual(normalized);
   });
 
   it("contact_breaks 与语言原样保留", () => {

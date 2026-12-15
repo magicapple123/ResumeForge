@@ -28,7 +28,7 @@ import type { FormInstance } from "antd";
 import { useState } from "react";
 import type { LLMModelsResult, LLMTestResult, LLMThinkingResult } from "../../types";
 import DraftRestoreBar from "../../components/common/DraftRestoreBar";
-import { HintDetail, HintLabel } from "../../components/common/HintDetail";
+import { HintLabel } from "../../components/common/HintDetail";
 import { useFormDraft } from "../../hooks/useFormDraft";
 import { MaxLengthHint } from "../../components/common/MaxLengthHint";
 import ModelCatalogField from "./llm/ModelCatalogField";
@@ -320,13 +320,11 @@ export default function LLMRecordModal({
               name="temperature"
               // I-17：48 字的创意度解释从 `tooltip` 换成 `ⓘ`（见文件上方 3 条同批改动）。
               label={
-                <Space size={4} wrap={false}>
-                  {t("llmRecord.field.temperature")}
-                  <HintDetail
-                    detail={t("llmRecord.hint.temperature")}
-                    label={t("llmRecord.aria.temperature")}
-                  />
-                </Space>
+                <HintLabel
+                  text={t("llmRecord.field.temperature")}
+                  detail={t("llmRecord.hint.temperature")}
+                  hintLabel={t("llmRecord.aria.temperature")}
+                />
               }
             >
               {/* 两端 marks（严谨/发散）与手柄以轨道端点为中心渲染、会溢出 Slider 盒子
@@ -352,13 +350,11 @@ export default function LLMRecordModal({
               name="timeout_seconds"
               // I-17：57 字的超时解释从 `tooltip` 换成 `ⓘ`。
               label={
-                <Space size={4} wrap={false}>
-                  {t("llmRecord.field.timeout")}
-                  <HintDetail
-                    detail={t("llmRecord.hint.timeout")}
-                    label={t("llmRecord.aria.timeout")}
-                  />
-                </Space>
+                <HintLabel
+                  text={t("llmRecord.field.timeout")}
+                  detail={t("llmRecord.hint.timeout")}
+                  hintLabel={t("llmRecord.aria.timeout")}
+                />
               }
             >
               <InputNumber min={10} max={600} style={{ width: "100%" }} />
@@ -373,10 +369,10 @@ export default function LLMRecordModal({
               name="max_tokens"
               label={
                 <Space size={4} wrap={false}>
-                  {t("llmRecord.field.maxTokens")}
-                  <HintDetail
+                  <HintLabel
+                    text={t("llmRecord.field.maxTokens")}
                     detail={t("llmRecord.hint.maxTokens")}
-                    label={t("llmRecord.aria.maxTokens")}
+                    hintLabel={t("llmRecord.aria.maxTokens")}
                   />
                   <Checkbox
                     checked={unlimitedTokens}
@@ -385,10 +381,12 @@ export default function LLMRecordModal({
                     {t("llmRecord.label.unlimited")}
                   </Checkbox>
                   {/* 这一条的行为与直觉相反（"不限制"其实取决于服务商默认值，可能比
-                      手填的还小），所以解释跟在勾选框自己后面。 */}
-                  <HintDetail
+                      手填的还小），所以解释跟在勾选框自己后面。text 传 null：
+                      只要 `ⓘ`，文字仍在 label 里。 */}
+                  <HintLabel
+                    text={null}
                     detail={t("llmRecord.hint.unlimited")}
-                    label={t("llmRecord.aria.unlimited")}
+                    hintLabel={t("llmRecord.aria.unlimited")}
                   />
                 </Space>
               }

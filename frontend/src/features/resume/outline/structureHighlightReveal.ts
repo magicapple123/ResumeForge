@@ -6,8 +6,27 @@
  * keep importing from there.
  */
 
+/**
+ * 精确模式下草稿画布的「测量壳」标记（见 `ResumePreview`：`height:0; overflow:hidden`）。
+ *
+ * 壳里的 iframe 仍在排版（版面诊断的测量来源），但它不属于可见纸面：精确预览是逐页位图，
+ * 没有字段锚点。把它算进定位目标时，它的 frameRect 在内容底部附近，算出的 center 被夹到
+ * maxTop → 左栏一聚焦字段右栏就滚到底（ISSUE-001）。所以所有定位/高亮只消费过滤后的帧。
+ */
+export const MEASURING_SHELL_SELECTOR = '[data-resume-preview-measuring="true"]';
+
+function isMeasuringFrame(frame: HTMLIFrameElement): boolean {
+  return typeof frame.closest === "function" && frame.closest(MEASURING_SHELL_SELECTOR) !== null;
+}
+
+/**
+ * 容器内**参与可见纸面**的预览 iframe：排除精确模式下隐藏测量壳里的草稿 iframe。
+ * 草稿模式唯一可见 iframe 不在测量壳内，行为不变。
+ */
 export function framesOf(host: HTMLElement): HTMLIFrameElement[] {
-  return Array.from(host.querySelectorAll<HTMLIFrameElement>("iframe"));
+  return Array.from(host.querySelectorAll<HTMLIFrameElement>("iframe")).filter(
+    (frame) => !isMeasuringFrame(frame),
+  );
 }
 
 /**
@@ -87,8 +106,11 @@ function nearestVerticalScroller(start: Element | null): HTMLElement | null {
 export function revealPathInHost(host: HTMLElement | null | undefined, path: string): boolean {
   if (!host || !path) return false;
   const safe = path.replace(/"/g, "");
+  // 过滤后没有任何可见帧（例如精确模式只剩隐藏测量 iframe）：直接返回，绝不改 host.scrollTop。
+  const frames = framesOf(host);
+  if (frames.length === 0) return false;
   let revealed = false;
-  for (const frame of framesOf(host)) {
+  for (const frame of frames) {
     const doc = frame.contentDocument;
     const node = findPathNode(doc, safe);
     if (!node) continue;

@@ -21,12 +21,14 @@ import type {
   ResumeSection,
 } from "../../../types/resumeDocument";
 import { addSection } from "../document/mutations";
+import { addProfileSection, type ProfileSectionOption } from "../document/addProfileSection";
 import { defaultSectionLayout } from "../document/defaults";
 import { newObjectId } from "../document/identity";
-import AddSectionModal from "./AddSectionModal";
+import AddProfileSectionModal from "./AddProfileSectionModal";
 import DocumentEditor from "./DocumentEditor";
 import { EMPTY_FACT_ANNOTATIONS, FactSourceContext } from "./factSourceContext";
 import { VoiceMemoButton } from "../../interview-voice/VoiceMemoButton";
+import { useExperimentalFeature } from "../../experimental/experimentalFeatures";
 import type { FactAnnotation } from "../../../types";
 import "./workbench-v2.css";
 
@@ -75,9 +77,12 @@ export default function ResumeWorkbenchV2EditorColumn({
   factAnnotations = null,
 }: ResumeWorkbenchV2EditorColumnProps) {
   useLocale();
+  // ISSUE-004：「口述一条」改为实验性功能（设置→界面与操作→实验性功能，默认关）。
+  // 关闭时不挂载入口，避免在一般用户界面出现，也不会触发录制/转写相关请求。
+  const voiceMemoEnabled = useExperimentalFeature("resumeVoiceMemo");
   const [summaryOpen, setSummaryOpen] = useState(false);
   /**
-   * 任务 11：「新建板块（仅本份简历）」。
+   * 任务 11 / ISSUE-002：「添加板块」弹窗（新建自建板块 + 从我的资料添加）。
    *
    * 入口只有一个（页签末尾的「+」），所以状态放在中栏自己身上——宿主 `ResumeWorkbenchV2`
    * 已经在 500 行预算边缘，再往那里加一个 state + 一个弹窗就超了。
@@ -106,14 +111,30 @@ export default function ResumeWorkbenchV2EditorColumn({
     // 切到新板块：`DocumentEditor` 的页签跟随 `selectedPath` 所属板块自动切换。
     onSelectPath?.(section.key);
   };
+  /**
+   * ISSUE-002：从我的资料添加一个板块（`withContent` 决定携带条目还是只加空骨架）。
+   * 规则全在 `document/addProfileSection.ts`；同 key 已在文档里时返回原引用、不写历史。
+   */
+  const addFromProfile = (option: ProfileSectionOption, withContent: boolean) => {
+    const next = addProfileSection(document, option, { withContent });
+    if (next === document) return;
+    onChange(next);
+    onSelectPath?.(option.key);
+  };
   const warnings = conversion?.warnings ?? [];
   return (
     <div className="resume-wb-v2-editor">
-      <AddSectionModal
-        open={addSectionOpen}
-        onClose={() => setAddSectionOpen(false)}
-        onCreate={createSection}
-      />
+      {/* 按需挂载：每次打开都是全新弹窗（默认「新建板块」页签 + 复选框默认勾选）。 */}
+      {addSectionOpen ? (
+        <AddProfileSectionModal
+          open
+          document={document}
+          catalog={fieldCatalog}
+          onClose={() => setAddSectionOpen(false)}
+          onCreate={createSection}
+          onAddFromProfile={addFromProfile}
+        />
+      ) : null}
       {conversion ? (
         <Alert
           type="info"
@@ -168,15 +189,18 @@ export default function ResumeWorkbenchV2EditorColumn({
         {fillMenu}
         {/* 口述入口：整份文档级的全局入口（不属于某个字段），与「从资料填入」同一行。
             I-20：插入成功后把第一条新路径交给宿主选择——`selectPath` 会切页签、展开条目并
-            触发 reveal 滚动；多条插入只跳第一条，0 条时这里拿不到路径（组件已过滤）。 */}
-        <VoiceMemoButton
-          document={document}
-          onChange={onChange}
-          catalog={fieldCatalog}
-          onInserted={(paths) => {
-            if (paths.length > 0) onSelectPath?.(paths[0]);
-          }}
-        />
+            触发 reveal 滚动；多条插入只跳第一条，0 条时这里拿不到路径（组件已过滤）。
+            ISSUE-004：仅实验性功能开启时挂载（关闭不渲染，不发转写状态请求）。 */}
+        {voiceMemoEnabled ? (
+          <VoiceMemoButton
+            document={document}
+            onChange={onChange}
+            catalog={fieldCatalog}
+            onInserted={(paths) => {
+              if (paths.length > 0) onSelectPath?.(paths[0]);
+            }}
+          />
+        ) : null}
       </div>
       {/* #24 24E：标注走 context，而不是给 DocumentEditor 加 prop——那个文件正好 500 行，
           而 chip 在它下面三层，透传要改四处签名。空表用模块级常量（引用稳定，不会让

@@ -28,11 +28,10 @@ from io import BytesIO
 
 from fpdf.enums import XPos, YPos
 
-from ...schemas.resume_document_plan import HeaderPlan, Inline
+from ...schemas.resume_document_plan import HeaderPlan
 from ..resume.field_style_target import is_field_path
 from ..resume.resume_contact import (
     PDF_SEPARATOR,
-    contact_field_groups,
     contact_field_texts,
     pack_contact_lines,
 )
@@ -43,9 +42,9 @@ from ..resume.resume_style import RoleStyle as _RoleStyle
 from ..resume.resume_style import clamp_letter_spacing
 from .canvas import _ResumePDF
 from .document_fields import (
+    _contact_glyph_lines,
     _draw_lines,
-    _glyphs,
-    _lines,
+    _has_segment_field_style,
     draw_label_segments,
     has_styled_labels,
     label_height,
@@ -110,30 +109,6 @@ def _has_header_field_style(header: HeaderPlan, style: RoleStyle) -> bool:
             if style(segment.role, object_id=segment.path) != style(segment.role):
                 return True
     return False
-
-
-def _contact_glyph_lines(
-    pdf: _ResumePDF,
-    header: HeaderPlan,
-    *,
-    base: float,
-    style: RoleStyle,
-    width: float,
-    ratio: float,
-    separator: str,
-) -> list[list]:
-    """联系方式按**字段段**排版：同一字段的标签段与值段之间不插分隔符（QW-6）。"""
-    lines: list[list] = []
-    for line in header.contact_lines:
-        group: list[Inline] = []
-        for field in contact_field_groups(line):
-            if group:
-                group.append(Inline(text=separator, role="meta"))
-            group.extend(field)  # type: ignore[arg-type]
-        if not group:
-            continue
-        lines.extend(_lines(_glyphs(pdf, group, base, style, None, meta_ratio=ratio), width))
-    return lines
 
 
 def _pack_contact_lines(
@@ -274,6 +249,7 @@ def draw_header(
             contact_lines = _pack_contact_lines(pdf, contact_groups, text_width, separator)
 
     # 先量页头正文高度（不落笔）：modern 的底色块按它定尺寸、画在文字之下。
+    subtitle_glyph = False
     if name_text:
         name_plan = plan_name_gender(
             pdf,
@@ -291,14 +267,21 @@ def draw_header(
         name_plan = None
         text_height = 0.0
     if subtitle_text:
+        # ISSUE-003：PDF 实测原先只有字段**标签**（field_label）被单独设样式时才走逐段
+        # 路径，只设意向**字段值**（`:meta` 的 font_scale/color/bold）会被忽略；与联系方式
+        # 的 `_has_header_field_style` 口径对齐——任一字段级覆盖即走逐段 glyph 路径，
+        # 字号公式统一为 base × intent_ratio × font_scale（与 HTML 草稿同一基准）。
+        subtitle_glyph = has_styled_labels(header.subtitle, role_style) or _has_segment_field_style(
+            header.subtitle, style
+        )
         text_height += layout.gap_mm(layout.intent_gap)
-        if has_styled_labels(header.subtitle, role_style):
+        if subtitle_glyph:
             text_height += label_height(
                 label_lines(
                     pdf,
                     header.subtitle,
                     base=base,
-                    role_style=role_style,
+                    role_style=style,
                     width=text_width,
                     ratio=layout.intent_ratio,
                 ),
@@ -417,11 +400,12 @@ def draw_header(
             pdf,
             header.subtitle,
             base=base,
-            role_style=role_style,
+            role_style=style,
             width=text_width,
             left=text_left,
             ratio=layout.intent_ratio,
             align="center" if header_centered else "left",
+            force=subtitle_glyph,
         ):
             pdf.multi_cell(
                 text_width,
@@ -434,6 +418,8 @@ def draw_header(
     if contact_segment_lines is not None:
         if name_plan is not None or subtitle_text:
             pdf.ln(layout.gap_mm(layout.contact_gap))
+        # ISSUE-011：``_draw_lines`` 结束会把光标推进到最后一行的底边（此前停在行顶，
+        # header_bottom 少算整块联系方式高度，页眉底线因此穿过联系方式/首个板块标题）。
         _draw_lines(
             pdf,
             contact_segment_lines,

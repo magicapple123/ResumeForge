@@ -215,6 +215,20 @@ const typography = {
   "typography.inline.colorClear": "清除颜色",
   "typography.inline.link": "链接",
   "typography.inline.boldAria": "加粗所选文字",
+  /** ISSUE-007：工具条图标按选区当前格式反映状态（三态：整段具备 / 部分 / 无）。 */
+  "typography.inline.boldActive": "加粗 · 已加粗（再点取消）",
+  "typography.inline.boldMixed": "加粗 · 部分文字已加粗",
+  "typography.inline.sizeValue": "字号 · {value}",
+  "typography.inline.sizeMixed": "字号 · 多档或部分文字",
+  "typography.inline.colorValue": "颜色 · {value}",
+  "typography.inline.colorMixed": "颜色 · 多种颜色或部分文字",
+  "typography.inline.linkValue": "链接 · {value}",
+  "typography.inline.linkMixed": "链接 · 多个或部分链接",
+  /** ISSUE-007：即时提示「已{what}」的 what（如「已加粗」「已调整字号」「已调整颜色」「已插入链接」）。 */
+  "typography.inline.applied.bold": "加粗",
+  "typography.inline.applied.size": "调整字号",
+  "typography.inline.applied.color": "调整颜色",
+  "typography.inline.applied.link": "插入链接",
   "typography.inline.linkAria": "给所选文字加链接",
   /** 右键菜单（F22）：与工具条同一批动作。 */
   "typography.inline.linkMenu": "插入链接…",

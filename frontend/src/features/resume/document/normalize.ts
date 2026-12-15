@@ -30,7 +30,13 @@ import {
   ITEM_FORMATS as ITEM_FORMAT_VALUES,
   ITEM_PLACEMENTS,
 } from "../../../types/resumeDocument";
+import { FALLBACK_SECTIONS } from "./fieldCatalogData";
 import { newObjectId } from "./identity";
+
+/** 已知系统板块 key（与后端目录 `document_catalog.sections()` 同一口径）。 */
+const SYSTEM_SECTION_KEYS: ReadonlySet<string> = new Set(
+  FALLBACK_SECTIONS.map((section) => section.key),
+);
 
 /** 与后端 `OBJECT_ID_PATTERN` 同一口径：8–32 位字母、数字、下划线或连字符。 */
 export const OBJECT_ID_PATTERN = /^[A-Za-z0-9_-]{8,32}$/;
@@ -344,6 +350,18 @@ export function entryHasContent(entry: ResumeEntry): boolean {
 }
 
 /**
+ * ISSUE-002：空板块（`entries: []`）何时保留（与后端 `normalize_document` 同一口径）：
+ * - 自建板块（`custom:`）须有非空 title；
+ * - 已知系统板块（key 属于 `FALLBACK_SECTIONS` 系统目录）即使 title 为空也保留
+ *   （空骨架是合法中间态；显示 / 导出仍自动忽略空板块）。
+ * 其它未知 key 的空板块仍丢弃。
+ */
+export function keepsEmptySection(section: Pick<ResumeSection, "key" | "title">): boolean {
+  if (section.key.startsWith("custom:")) return section.title.trim() !== "";
+  return SYSTEM_SECTION_KEYS.has(section.key);
+}
+
+/**
  * 读取/保存口径的归一化：
  * 1. 防御性归一化结构（非法枚举落默认值、未知 item 丢弃）；
  * 2. 补 id；
@@ -366,7 +384,7 @@ export function normalizeDocument(
     const entries = section.entries
       .map((entry) => ({ ...entry, items: entry.items.filter(itemHasContent) }))
       .filter((entry) => entry.items.length > 0);
-    if (entries.length === 0) return [];
+    if (entries.length === 0 && !keepsEmptySection(section)) return [];
     return [{ ...section, entries }];
   });
   return ensureIds(

@@ -229,10 +229,10 @@ describe("DocumentEditor 板块形态与页眉", () => {
   });
 
   /**
-   * 任务 11 返工：删除自建板块的入口只挂在**自建板块的右键菜单**上。
-   * 系统板块不是"菜单项灰掉"，而是整个菜单都不出现（它们只能隐藏/改标题）。
+   * ISSUE-002：删除入口从"仅自建板块"扩到**所有正文板块**（页签右键）。
+   * 只有页眉「基本信息」页签（不是正文板块）、只读模式不弹菜单。
    */
-  it("任务 11 返工：自建板块页签右键有「删除这个板块」，系统板块没有", async () => {
+  it("ISSUE-002: right-click menu appears on both custom and system section tabs", async () => {
     const document = makeDocument();
     const custom = makeSection({});
     (custom as { title: string }).title = CUSTOM_TITLE;
@@ -243,10 +243,48 @@ describe("DocumentEditor 板块形态与页眉", () => {
     expect(await screen.findByText(t("editor.custom-sections.remove-section"))).toBeInTheDocument();
     customView.unmount();
 
-    // 系统板块（教育经历）右键：菜单根本不弹，所以文案查不到。
-    renderEditor(document);
+    renderEditor(makeDocument());
+    fireEvent.contextMenu(screen.getByRole("tab", { name: t("editor.section.education") }));
+    expect(await screen.findByText(t("editor.custom-sections.remove-section"))).toBeInTheDocument();
+  });
+
+  it("ISSUE-002: basic header tab has no delete menu", async () => {
+    renderEditor(makeDocument());
+    fireEvent.contextMenu(screen.getByRole("tab", { name: t("document.basic.title") }));
+    expect(screen.queryByText(t("editor.custom-sections.remove-section"))).toBeNull();
+  });
+
+  it("ISSUE-002: read-only mode shows no delete menu on system tabs", async () => {
+    renderEditor(makeDocument(), { readOnly: true });
     fireEvent.contextMenu(screen.getByRole("tab", { name: t("editor.section.education") }));
     expect(screen.queryByText(t("editor.custom-sections.remove-section"))).toBeNull();
+  });
+
+  /**
+   * ISSUE-002：系统板块确认删除后从文档移除，选中回退到后一个板块（删首条 → 后一个），
+   * 并给带板块名的「已删除」提示；资料库不受影响（这里只验证文档写入）。
+   */
+  it("ISSUE-002: confirming system section removal selects the neighbour tab", async () => {
+    const { onChange, onSelectPath } = renderEditor(makeDocument());
+    fireEvent.contextMenu(screen.getByRole("tab", { name: t("editor.section.education") }));
+    fireEvent.click(await screen.findByText(t("editor.custom-sections.remove-section")));
+
+    expect(
+      await screen.findByText(
+        t("document.section.removeBody", { section: t("editor.section.education") }),
+      ),
+    ).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+
+    const dialog = await screen.findByRole("dialog");
+    const dialogButtons = within(dialog).getAllByRole("button");
+    fireEvent.click(dialogButtons[dialogButtons.length - 1]);
+
+    expect(lastDocument(onChange).sections.map((section) => section.key)).toEqual(["summary"]);
+    expect(onSelectPath).toHaveBeenLastCalledWith("summary");
+    expect(
+      screen.getByText(t("document.section.removed", { section: t("editor.section.education") })),
+    ).toBeInTheDocument();
   });
 
   /**

@@ -28,7 +28,8 @@
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { Popover, Space } from "antd";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { registerHint, useHelpMode } from "../../features/help-mode/helpModeStore";
 import "./hint-detail.css";
 
@@ -218,10 +219,48 @@ export interface HintLabelProps {
  * （见 `i18n/guards/productCopyRules.ts`）。
  */
 export function HintLabel({ text, detail, hintLabel }: HintLabelProps) {
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
+
+  // 挂在 `Form.Item` 的 label 里时，把 `ⓘ` 移到 `<label>` 外面（同一列内紧跟
+  // label 之后）。原生 button 留在 `<label>` 里会成为第二个可标注控件：
+  // `getByLabelText` 报 multiple elements，读屏也会多读一次，点它还可能触发
+  // label 激活把焦点送进输入框。用 portal 而不是直接改调用方：label 仍是
+  // antd 渲染的那个，只多一个紧跟其后的兄弟节点承担 `ⓘ`。
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    const labelEl = anchor?.closest("label");
+    if (!labelEl?.parentElement || detail.trim() === "") return undefined;
+    const host = document.createElement("span");
+    host.className = "rf-hint-label-slot";
+    host.style.cssText = "display:inline-flex;align-items:center;margin-inline-start:4px;";
+    // 同一个 label 里可能有两个 `ⓘ`（最大输出 + 不限制）：依次插在已有槽位后面，
+    // 保持它们在 JSX 里的先后顺序。
+    let previous: Element = labelEl;
+    while (previous.nextElementSibling?.classList.contains("rf-hint-label-slot")) {
+      previous = previous.nextElementSibling;
+    }
+    previous.insertAdjacentElement("afterend", host);
+    // 与 label 自身等高：vertical 表单 label 约 22px、horizontal 是 32px，
+    // 等高 + 居中对齐让 `ⓘ` 与标签文字在同一条基线上不上下漂。
+    const height = labelEl.getBoundingClientRect().height;
+    if (height > 0) host.style.height = `${height}px`;
+    setSlot(host);
+    return () => {
+      setSlot(null);
+      host.remove();
+    };
+  }, [detail]);
+
+  const detailNode = <HintDetail detail={detail} label={hintLabel} />;
+
   return (
-    <Space size={4} wrap={false}>
-      {text}
-      <HintDetail detail={detail} label={hintLabel} />
-    </Space>
+    <>
+      <Space size={4} wrap={false}>
+        <span ref={anchorRef}>{text}</span>
+        {slot ? null : detailNode}
+      </Space>
+      {slot ? createPortal(detailNode, slot) : null}
+    </>
   );
 }

@@ -19,7 +19,7 @@ import { Button, Col, Form, InputNumber, Row, Select, Space } from "antd";
 import type { FormInstance } from "antd";
 import { useEffect, useState } from "react";
 import { getModelWindowReference } from "../../../api/settings";
-import { HintDetail } from "../../../components/common/HintDetail";
+import { HintLabel } from "../../../components/common/HintDetail";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import type { CurrentModelWindow } from "../../../types";
@@ -162,13 +162,11 @@ export default function ContextWindowField({ form }: Props) {
         <Form.Item
           name="context_window_tokens"
           label={
-            <Space size={4} wrap={false}>
-              {t("llmRecord.field.contextWindow")}
-              <HintDetail
-                detail={t("llmRecord.hint.contextWindow")}
-                label={t("llmRecord.aria.contextWindow")}
-              />
-            </Space>
+            <HintLabel
+              text={t("llmRecord.field.contextWindow")}
+              detail={t("llmRecord.hint.contextWindow")}
+              hintLabel={t("llmRecord.aria.contextWindow")}
+            />
           }
         >
           <ContextWindowInput reference={reference} />

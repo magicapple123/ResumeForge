@@ -5,21 +5,21 @@
  * 复用制作台既有的 `EditorTabStrip`：溢出时那颗三角按钮的层级、键盘方向键切换、
  * 指示条动画都已经处理过，不再造第二份。
  *
- * ## 删除自建板块（任务 11 返工）
+ * ## 删除板块（任务 11 返工 → ISSUE-002 扩到所有板块）
  *
  * 入口是**页签右键菜单**：页签条本身很窄（每栏就是一个板块名），塞不下逐项按钮；而中栏的
  * 字段 / 条目早就是「右键出菜单」的习惯，这里沿用同一套交互——一个 1px 定位点 + 受控
  * `Dropdown`，关闭路径与字段菜单共用 `useChipMenuDismiss`（点空白 / 滚动 / resize / 失焦）。
  *
- * 只有自建板块（key 以 `custom:` 开头）**才开菜单**：系统板块不是"把这一项灰掉"，而是整个
- * 菜单都不出现——系统板块只能隐藏 / 改标题，删除对它们没有语义（删了就等于让后端目录里
- * 那一栏凭空消失，重开还会被 `ensureIds` 之类的补全路径重新加回来）。
+ * 除页眉「基本信息」页签（key = `basic`，不是文档 sections 里的板块）外，系统板块与
+ * 自建板块**都开菜单**：删除只是把该板块从本份简历移除，不影响资料库，且走文档历史可撤销。
+ * 只读（外部流程接管正文）与宿主没接删除回调时，同样什么都不弹。
  *
  * 删除是结构操作里最容易误触的一个，所以菜单点完还要过一道确认弹窗；**确认后才**
  * `onRemoveSection(key)` 交回调用方（`DocumentEditor` 负责写文档、落选中、给提示）。
  * 弹窗刻意用受控的 antd Modal 而不是 `modal.confirm`：静态 `Modal.*` 被
  * `theme/antdStaticGuard.test.ts` 禁；`App.useApp().modal.confirm` 在没有 `<App>` 包裹的
- * 单元测试里拿到的是空 context（`.confirm` 不是函数）。写法与同一屏的 `AddSectionModal`
+ * 单元测试里拿到的是空 context（`.confirm` 不是函数）。写法与同一屏的 `AddProfileSectionModal`
  * 一致，那个弹窗已验收过"叠在制作台之上"的层级表现。
  */
 import { PlusOutlined } from "@ant-design/icons";
@@ -30,8 +30,8 @@ import { useI18n } from "../../../i18n/i18nContext";
 import EditorTabStrip from "./EditorTabStrip";
 import { useChipMenuDismiss } from "./useChipMenuDismiss";
 
-/** 自建板块的 key 前缀（`addSection` 的调用方生成 `custom:<object id>`）。 */
-const CUSTOM_SECTION_PREFIX = "custom:";
+/** 页眉「基本信息」页签的固定 key（与 `DocumentEditor` 的 `BASIC_TAB` 一致；不是正文板块）。 */
+const BASIC_SECTION_TAB_KEY = "basic";
 
 export interface DocumentSectionTabItem {
   key: string;
@@ -53,7 +53,7 @@ interface Props {
   onSelect: (key: string) => void;
   readOnly?: boolean;
   onAddSection?: () => void;
-  /** 删除自建板块。缺省 = 不提供删除入口（页签右键恢复浏览器默认）。 */
+  /** 删除板块（系统/自建均可，基本信息页眉页签除外）。缺省 = 不提供删除入口（页签右键恢复浏览器默认）。 */
   onRemoveSection?: (key: string) => void;
 }
 
@@ -76,12 +76,12 @@ export default function DocumentSectionTabs({
   const tabItems: TabsProps["items"] = items.map((item) => ({ key: item.key, label: item.label }));
 
   /**
-   * 右键某一栏：只给自建板块开菜单。
+   * 右键某一栏：除「基本信息」页眉页签外，系统板块与自建板块都开菜单。
    * 只读（外部流程接管正文）与宿主没接删除回调时，同样什么都不弹。
    */
   const openTabMenu = (key: string, position: { x: number; y: number }) => {
     if (readOnly || !onRemoveSection) return;
-    if (!key.startsWith(CUSTOM_SECTION_PREFIX)) return;
+    if (key === BASIC_SECTION_TAB_KEY) return;
     const target = items.find((item) => item.key === key);
     setMenu({ key, label: target?.label ?? key, x: position.x, y: position.y });
   };

@@ -2,8 +2,9 @@
 /**
  * 设置 · 界面与操作 · 实验性功能（Q4-C）。
  *
- * 两个默认关闭的测试开关：外部简历编辑、历史版本。即时保存、没有保存按钮（与语言卡、
- * 默认视图卡同一口径）；关闭只隐藏抽屉里的入口，不删除任何历史版本数据。
+ * 三个默认关闭的测试开关：外部简历编辑、历史版本、制作台口述一条（ISSUE-004）。
+ * 即时保存、没有保存按钮（与语言卡、默认视图卡同一口径）；关闭只隐藏入口，
+ * 不删除任何历史版本数据。
  */
 import { Alert, Card, Space, Switch, Tag, Typography } from "antd";
 import { t } from "../../i18n";
@@ -34,6 +35,12 @@ const ROWS: readonly ExperimentalRow[] = [
     labelKey: "settings.experimental.revisions.label",
     hintKey: "settings.experimental.revisions.hint",
     testId: "switch-external-resume-revisions",
+  },
+  {
+    feature: "resumeVoiceMemo",
+    labelKey: "settings.experimental.voiceMemo.label",
+    hintKey: "settings.experimental.voiceMemo.hint",
+    testId: "switch-resume-voice-memo",
   },
 ];
 

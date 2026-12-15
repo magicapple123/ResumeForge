@@ -452,6 +452,9 @@ const ResumePreview = forwardRef<ResumePreviewHandle, Props>(function ResumePrev
             // 精确模式下它只是"测量用的尸体"：看不见、不占位，但仍在排版。
             style={measuringOnly ? { height: 0, overflow: "hidden" } : undefined}
             aria-hidden={measuringOnly || undefined}
+            // ISSUE-001：显式标记给结构高亮/定位链路（`structureHighlightReveal.framesOf`）——这里面的
+            // iframe 只排版供测量，不参与纸面高亮与滚动定位（精确预览没有字段锚点，不应滚右栏）。
+            data-resume-preview-measuring={measuringOnly ? "true" : undefined}
           >
             <ResumePreviewCanvas
               isPanning={isPanning}

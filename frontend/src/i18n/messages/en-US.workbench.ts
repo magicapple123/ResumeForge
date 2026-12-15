@@ -185,6 +185,17 @@ const workbench = {
   "editor.custom-sections.lines": "Label lines",
   "editor.custom-sections.label": "Label",
   "editor.custom-sections.value": "Value",
+
+  "editor.profile-section.title": "Add Section",
+  "editor.profile-section.tab-create": "New Section",
+  "editor.profile-section.tab-profile": "From My Profile",
+  "editor.profile-section.loading": "Loading My Profile",
+  "editor.profile-section.load-failed": "Could not load My Profile; try again",
+  "editor.profile-section.empty": "No Sections available in the current Plan",
+  "editor.profile-section.already-added": "Added",
+  "editor.profile-section.carry-content": "Include this Section's content",
+  "editor.profile-section.hint": "Unchecked adds an empty Section; fill it from Profile later",
+  "editor.profile-section.add": "Add",
   "resume.manual.title.job": "Write a Resume for {title}",
   "resume.manual.title.general": "Write a general Resume from scratch",
   "resume.manual.description.job":
