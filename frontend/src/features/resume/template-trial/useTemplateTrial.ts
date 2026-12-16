@@ -57,6 +57,9 @@ export interface UseTemplateTrial {
   currentAvailable: boolean;
   useOverrides: boolean;
   setUseOverrides: (value: boolean) => void;
+  /** #7：采纳时是否保留旧模板绑定的照片偏移/裁剪（默认 false = 随模板重置）。 */
+  keepFineTuning: boolean;
+  setKeepFineTuning: (value: boolean) => void;
   left: string;
   right: string;
   setSideTemplate: (side: TrialSide, template: string) => void;
@@ -82,6 +85,7 @@ export function useTemplateTrial({
 
   const [mode, setModeState] = useState<TrialContentMode>("demo");
   const [useOverrides, setUseOverrides] = useState(true);
+  const [keepFineTuning, setKeepFineTuning] = useState(false);
   const [left, setLeft] = useState(layout.template);
   const [right, setRight] = useState(fallbackRight);
   const [retryTick, setRetryTick] = useState(0);
@@ -112,6 +116,7 @@ export function useTemplateTrial({
       setRight(initialRight);
       setModeState(resumeAvailable ? "current" : "demo");
       setUseOverrides(true);
+      setKeepFineTuning(false);
       setStates({
         left: emptySide(layout.template),
         right: emptySide(initialRight),
@@ -248,6 +253,8 @@ export function useTemplateTrial({
     currentAvailable: resumeAvailable,
     useOverrides,
     setUseOverrides,
+    keepFineTuning,
+    setKeepFineTuning,
     left,
     right,
     setSideTemplate,

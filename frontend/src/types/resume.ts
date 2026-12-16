@@ -153,12 +153,7 @@ export interface ResumeTemplateCatalog {
   };
   /** 系统里是否找到中文字体：决定「直接下载 PDF」是否可用。 */
   pdf_direct_available: boolean;
-  /**
-   * 每个内置模板的版式默认值（只含用户可调的三项：行距 / 页边距 / 区块间距）。
-   *
-   * 行距控件在"用户没设过覆盖"时要显示模板的真实默认值，否则滑块会停在一个与实际
-   * 渲染不同的数字上。旧后端不下发这一项时前端回退到 `DEFAULT_LINE_HEIGHT`。
-   */
+  /** 每个内置模板的版式默认值（行距 / 页边距 / 区块间距与 #7 绝对尺寸基准；缺字段时各自回退）。 */
   template_layouts?: Record<
     string,
     {
@@ -173,6 +168,12 @@ export interface ResumeTemplateCatalog {
        * 但**不能因此禁用控件**——缺字段不等于"没有线"（见 `FormatTemplateEditorModal`）。
        */
       header_border_width?: number;
+      /** #7：模板的绝对尺寸基准（旧系数换算/百分比读数用；旧后端不下发时前端回退经典默认）。 */
+      photo_width_ratio?: number;
+      photo_height_ratio?: number;
+      name_ratio?: number;
+      section_title_ratio?: number;
+      entry_gap?: number;
     }
   >;
   /** 模板市场预设（R-19）：映射既有模板 + 版式 + 建议字号。 */

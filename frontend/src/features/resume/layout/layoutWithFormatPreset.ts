@@ -34,6 +34,10 @@ const PRESET_OVERRIDABLE_KEYS = [
   "name_scale",
   "section_title_scale",
   "entry_gap",
+  // #7：绝对尺寸新键同样属于「版式会管」的手动覆盖——不清就会盖住新预设。
+  "name_size_em",
+  "section_title_size_em",
+  "entry_gap_em",
 ] as const;
 
 /**

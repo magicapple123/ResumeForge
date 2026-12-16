@@ -49,11 +49,14 @@ describe("buildPhotoLiveCss · 与 resume_template_format.format_css 逐字一�
     );
   });
 
-  it("照片系数只在 ≠1 时写 :root，且排在规则之前", () => {
-    expect(buildPhotoLiveCss({ photo_scale: 1 })).toBe("");
-    expect(buildPhotoLiveCss({ photo_scale: 1.14 })).toBe(":root { --photo-scale: 1.14; }");
-    expect(buildPhotoLiveCss({ photo_scale: 1.15, photo_radius: 8 })).toBe(
-      ":root { --photo-scale: 1.15; }\n.profile-photo { border: 1px solid var(--line); border-radius: 8px }",
+  it("照片绝对尺寸键写 :root 变量，且排在规则之前", () => {
+    // #7：只消费新绝对键；旧 photo_scale 不再由实时探针输出。
+    expect(buildPhotoLiveCss({ photo_scale: 1.14 })).toBe("");
+    expect(buildPhotoLiveCss({ photo_width_em: 6.3, photo_height_em: 8 })).toBe(
+      ":root { --photo-w-em: 6.3; --photo-h-em: 8; }",
+    );
+    expect(buildPhotoLiveCss({ photo_width_em: 7.25, photo_height_em: 9.2, photo_radius: 8 })).toBe(
+      ":root { --photo-w-em: 7.25; --photo-h-em: 9.2; }\n.profile-photo { border: 1px solid var(--line); border-radius: 8px }",
     );
   });
 
@@ -61,7 +64,9 @@ describe("buildPhotoLiveCss · 与 resume_template_format.format_css 逐字一�
     expect(buildPhotoLiveCss({ photo_border_width: 999 })).toBe(
       ".profile-photo { border: 16px solid var(--line); border-radius: 4px }",
     );
-    expect(buildPhotoLiveCss({ photo_scale: 5 })).toBe(":root { --photo-scale: 1.6; }");
+    expect(buildPhotoLiveCss({ photo_width_em: 99, photo_height_em: 1 })).toBe(
+      ":root { --photo-w-em: 15.12; --photo-h-em: 3.2; }",
+    );
   });
 
   it("非法颜色不当成「设过」（后端会丢弃这个键）；三位十六进制合法", () => {

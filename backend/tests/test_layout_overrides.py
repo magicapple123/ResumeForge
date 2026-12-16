@@ -76,6 +76,12 @@ def test_extra_keys_are_the_sides_the_photo_scale_and_the_three_scales():
         "page_padding_left",
         PHOTO_SCALE_KEY,
         *SCALE_KEYS,
+        # #7：与模板无关的绝对尺寸键（同时保留旧系数键兼容读取）。
+        "photo_width_em",
+        "photo_height_em",
+        "name_size_em",
+        "section_title_size_em",
+        "entry_gap_em",
     }
     assert {"name_scale", "section_title_scale", "entry_gap"} == SCALE_KEYS
     assert PAGE_MARGIN_SIDES == ("top", "right", "bottom", "left")
@@ -225,10 +231,17 @@ def test_photo_scale_defaults_to_one_and_is_invisible_in_css():
 
 
 def test_photo_scale_beyond_one_writes_the_root_variable():
+    # #7：format_css 只消费新绝对键；旧 `photo_scale` 由 `normalize_format_for_template`
+    # 按模板基准换算后以 `--photo-w-em` / `--photo-h-em` 输出（旧 `--photo-scale` 不再产出）。
     assert photo_scale_css_value({PHOTO_SCALE_KEY: 1.15}) == "1.15"
-    assert "--photo-scale: 1.15;" in format_css({PHOTO_SCALE_KEY: 1.15})
-    # 与其它 `:root` 变量同处一块，不额外开一个 <style>。
-    assert format_css({PHOTO_SCALE_KEY: 1.5}).startswith(":root { --photo-scale: 1.5; }")
+    assert "--photo-scale" not in format_css({PHOTO_SCALE_KEY: 1.15})
+    css = format_css({"photo_width_em": 7.245, "photo_height_em": 9.2})
+    assert css == ":root { --photo-w-em: 7.245; --photo-h-em: 9.2; }"
+
+    from app.services.resume.resume_absolute_sizes import normalize_format_for_template
+
+    converted = format_css(normalize_format_for_template({"photo_scale": 1.5}, "classic"))
+    assert converted == ":root { --photo-w-em: 9.45; --photo-h-em: 12; }"
 
 
 def test_photo_scale_clamps_defensively():
@@ -269,8 +282,10 @@ def test_validated_format_config_clamps_out_of_range_extras():
     """
     assert validated_format_config({"page_padding_top": 30}) == {"page_padding_top": 26.0}
     assert validated_format_config({"page_padding_left": -0.1}) == {"page_padding_left": 0.0}
-    assert validated_format_config({PHOTO_SCALE_KEY: 2.0}) == {PHOTO_SCALE_KEY: 1.6}
-    assert validated_format_config({PHOTO_SCALE_KEY: 0.2}) == {PHOTO_SCALE_KEY: 0.6}
+    assert validated_format_config({PHOTO_SCALE_KEY: 3.0}) == {PHOTO_SCALE_KEY: 2.4}
+    assert validated_format_config({PHOTO_SCALE_KEY: 2.41}) == {PHOTO_SCALE_KEY: 2.4}
+    assert validated_format_config({PHOTO_SCALE_KEY: 0.39}) == {PHOTO_SCALE_KEY: 0.4}
+    assert validated_format_config({PHOTO_SCALE_KEY: 0.2}) == {PHOTO_SCALE_KEY: 0.4}
     assert validated_format_config({"page_padding_right": "abc"}) == {}
     assert validated_format_config({"page_padding_bottom": None}) == {}
 

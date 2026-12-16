@@ -9,7 +9,7 @@
  * 换成用户自己的简历会让每开一次都触发一份大简历的排版（慢），也让人分不清
  * "这是模板的效果还是我内容的效果"。要看自己的内容，制作台右栏一直是实时预览。
  */
-import { App, Button, Modal, Segmented, Space, Tag, Typography } from "antd";
+import { App, Button, Checkbox, Modal, Segmented, Space, Tag, Typography } from "antd";
 import LoadingBlock from "../../../components/common/LoadingBlock";
 import EmptyState from "../../../components/common/EmptyState";
 import A4PreviewFrame from "../../templates/A4PreviewFrame";
@@ -28,6 +28,7 @@ import type { MessageKey } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { resumeTemplateDescription, resumeTemplateLabel } from "../../../i18n/enum/resumeCatalog";
 import { withHiddenScrollbar } from "../../../utils/iframeDocument";
+import type { TemplateSwitchOptions } from "../layout/layoutWithTemplate";
 import { templateCapability } from "./templateProfile";
 import TemplateTrialPanel from "./TemplateTrialPanel";
 import TemplateZoomModal from "./TemplateZoomModal";
@@ -46,7 +47,7 @@ interface Props {
    * 已存在的简历（那是"老简历不追溯改变"的前提）。
    */
   onFontScaleChange: (scale: ResumeFontScale) => void;
-  onSelect: (template: string) => void;
+  onSelect: (template: string, options?: TemplateSwitchOptions) => void;
   onClose: () => void;
   /**
    * 试用采纳通道（W10）：提供时"采用模板默认"才可用——它需要把**清空后的**
@@ -104,6 +105,15 @@ export default function TemplateGalleryModal({
   const previewScale = layout.font_scale ?? "standard";
   // 「查看大图」：单独一层弹窗（TemplateZoomModal），固定渲染一张 A4 纸。
   const [zoomTemplate, setZoomTemplate] = useState<ResumeTemplateOption | null>(null);
+  /** #7：切模板时是否保留旧模板的偏移/裁剪（默认不保留，随模板重置）。 */
+  const [keepFineTuning, setKeepFineTuning] = useState(false);
+  const selectTemplate = useCallback(
+    (name: string) => {
+      if (keepFineTuning) onSelect(name, { keepFineTuning: true });
+      else onSelect(name);
+    },
+    [keepFineTuning, onSelect],
+  );
   // 用户当前真实设定的格式覆盖（含 `font_scale_adjust` 字号系数）。缩略图必须带上它，
   // 否则"用户把字号拖到 14.3px、缩略图却仍是 14px"，选出来才发现不一样。
   const formatConfig = layout.format_config;
@@ -249,6 +259,12 @@ export default function TemplateGalleryModal({
             aria-label={t("gallery.fontScale.label")}
             onChange={(value) => onFontScaleChange(value as ResumeFontScale)}
           />
+          <Checkbox
+            checked={keepFineTuning}
+            onChange={(event) => setKeepFineTuning(event.target.checked)}
+          >
+            {t("gallery.keepFineTuning")}
+          </Checkbox>
           {/* W10：进入"试用与对比"视图（同一弹窗内切视图，不叠第二个 Modal）。 */}
           <Button
             size="small"
@@ -336,7 +352,7 @@ export default function TemplateGalleryModal({
                     size="small"
                     type={item.name === selectedName ? "default" : "primary"}
                     disabled={item.name === selectedName}
-                    onClick={() => onSelect(item.name)}
+                    onClick={() => selectTemplate(item.name)}
                   >
                     {item.name === selectedName
                       ? t("gallery.status.current")
@@ -355,7 +371,8 @@ export default function TemplateGalleryModal({
     failed,
     selectedName,
     previewScale,
-    onSelect,
+    selectTemplate,
+    keepFineTuning,
     onFontScaleChange,
     openZoom,
     cardCapability,
@@ -388,7 +405,7 @@ export default function TemplateGalleryModal({
               onTrialAdopt(request);
             } else {
               // 宿主没接试用通道：退回原有 onSelect（保留覆盖），不假装"采用模板默认"。
-              onSelect(request.template);
+              selectTemplate(request.template);
             }
             setView("gallery");
           }}
@@ -405,7 +422,7 @@ export default function TemplateGalleryModal({
         formatConfig={formatConfig}
         fontScale={previewScale}
         selectedName={selectedName}
-        onSelect={onSelect}
+        onSelect={(name) => selectTemplate(name)}
         onClose={() => setZoomTemplate(null)}
       />
     </Modal>

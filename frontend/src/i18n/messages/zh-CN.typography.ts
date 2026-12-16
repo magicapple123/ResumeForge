@@ -160,6 +160,15 @@ const typography = {
   "typography.entryStyle.source.field": "字段已调整",
   /** 恢复按钮：只清当前作用范围的键（整条 → objects；子范围 → object_roles）。 */
   "typography.entryStyle.restore": "恢复「{scope}」跟随模板",
+  /** 吸底页脚汇总：有覆盖时显示已调整项数，否则跟随模板。 */
+  "typography.entryStyle.summary.adjusted": "当前范围已调整 {count} 项",
+  /** 页脚恢复按钮的短文案；aria-label 仍带范围名（entryStyle.restore）。 */
+  "typography.entryStyle.restoreShort": "恢复跟随模板",
+  /** 行首来源圆点的 title / aria-label：已调整 / 跟随模板。 */
+  "typography.row.source.adjusted": "已调整",
+  "typography.row.source.template": "跟随模板",
+  /** 分组头右侧的覆盖计数徽标（N=0 不渲染）。 */
+  "typography.objectGroup.count": "已调整 {count}",
   /** 无关项说明（不是隐藏得莫名其妙）。 */
   "typography.entryStyle.noMeta": "这条没有日期或灰字字段，日期位置不适用",
   "typography.entryStyle.noBullets": "这条正文没有要点，项目符号不适用",
@@ -197,7 +206,6 @@ const typography = {
   "typography.capability.title": "格式支持",
   /** 精确 PDF：斜体不倾斜、字距不支持；其余属性已支持。 */
   "typography.capability.pdf": "精确 PDF：斜体已移除，字距按模板值，其余已支持",
-  "typography.capability.word": "Word 与 HTML 支持全部属性",
   "typography.capability.draft": "草稿预览为 CSS 近似，以精确 PDF 为准",
 
   // ── 字符级标记（斜体 / 链接；加粗沿用右键菜单的既有语义）────────

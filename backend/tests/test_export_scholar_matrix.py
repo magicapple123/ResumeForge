@@ -176,7 +176,12 @@ def _bullet_runs(content: bytes) -> list[tuple[float, float, float, str]]:
 
 
 def test_scholar_tag_columns_trace_back_to_each_template_css():
-    """注册表的 tag_columns 必须等于模板 .skill-list 的 grid 列数（其余模板没有 grid）。"""
+    """注册表 tag_columns：scholar 默认 3、其余模板 1；CSS 不再写死等分网格。
+
+    每行个数由 planner 分组口径（`skill_layout.effective_skill_columns`）决定，模板 CSS
+    只提供标签形状，不写 `display: grid` / `grid-template-columns`——等分网格会把长标签
+    压到单元格 1/N（#6 / §10.6）。
+    """
     from app.services.resume.resume_template_layout import TEMPLATE_LAYOUT_DEFAULTS
     from app.services.resume.resume_templates import RESUME_TEMPLATES, TEMPLATES_DIR
     from test_resume_layout_templates import _selector_block
@@ -184,8 +189,9 @@ def test_scholar_tag_columns_trace_back_to_each_template_css():
     for name, spec in RESUME_TEMPLATES.items():
         css = (TEMPLATES_DIR / spec["file"]).read_text(encoding="utf-8")
         block = _selector_block(css, ".skill-list")
-        match = re.search(r"grid-template-columns:\s*repeat\((\d+),", block)
-        expected = int(match.group(1)) if match else 1
+        assert "display: grid" not in block, name
+        assert "grid-template-columns" not in block, name
+        expected = 3 if name == "scholar" else 1
         assert TEMPLATE_LAYOUT_DEFAULTS[name]["tag_columns"] == expected, name
 
 

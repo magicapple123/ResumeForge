@@ -9,6 +9,8 @@ Head/Entry/Section/Header/DocumentPlan）。resume_document 仍 re-export 本文
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from .resume_document import (
@@ -29,6 +31,7 @@ __all__ = [
     "HeaderPlan",
     "Inline",
     "SectionPlan",
+    "SkillGroupPlan",
 ]
 
 
@@ -76,6 +79,17 @@ class EntryPlan(BaseModel):
     trail_rows: list[list[CellPlan]] = Field(default_factory=list)
 
 
+class SkillGroupPlan(BaseModel):
+    """inline 板块的一个行组（由 `skill_layout.group_skill_rows` 产出）。
+
+    * ``kind == "tags"``：标签行，组内条目最多 ``columns`` 个；
+    * ``kind == "long"``：长条目整行，单独成组、不参与每行 N 个计数。
+    """
+
+    kind: Literal["tags", "long"] = "tags"
+    rows: list[list[CellPlan]] = Field(default_factory=list)
+
+
 class SectionPlan(BaseModel):
     key: str = ""
     title: str = ""
@@ -86,6 +100,9 @@ class SectionPlan(BaseModel):
     # 连接；row_separator 由 planner 按语言给定，renderer 不写语言文案）。
     rows: list[list[CellPlan]] = Field(default_factory=list)
     row_separator: str = ""
+    # inline kind：按统一口径分组后的行组（tags 标签行 / long 长条目整行）。
+    # 非 inline 或旧路径时为空，渲染器回退到 `rows`。
+    skill_groups: list[SkillGroupPlan] = Field(default_factory=list)
 
 
 class HeaderPlan(BaseModel):

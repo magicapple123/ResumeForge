@@ -11,7 +11,8 @@
 1. 文件在 catalog 里、能渲染、且**共用片段**没被绕过（`data-resume-path` 是前端
    「点纸面字段定位编辑」的契约，必须由共用宏产出，不能在模板里自己写正文标记）；
 2. 标题形状是**加粗 + 整宽细线**，不是色块、不是左竖条（参考版式的核心特征）；
-3. 短条目是**三列项目符号列表**（`.skill-list` 的 grid + `li::before` 的「•」）；
+3. 短条目是**项目符号列表**（`li::before` 的「•」）；每行个数由 planner 分组决定
+   （scholar 默认 3 个一行），模板 CSS 不再写死三列等分网格；
 4. 纯黑白：CSS 里出现的每个十六进制颜色都是灰阶（r == g == b）。
 """
 
@@ -119,19 +120,21 @@ def test_section_titles_are_bold_with_a_full_width_rule():
     assert "display: inline-block" not in declarations
 
 
-# ===== 3. 三列项目符号列表 =====
+# ===== 3. 项目符号列表（每行个数由 planner 分组，模板不写死网格）=====
 
 
-def test_skill_list_is_a_three_column_bulleted_grid():
-    """短条目（技能 / 证书）三列并排，每项前面一个「•」。
+def test_skill_list_is_a_plain_bulleted_block_list():
+    """短条目（技能 / 证书）是项目符号列表，每项前面一个「•」。
 
-    这是本模板与其余 8 套最明显的差别：参考版式把「学生工作」「技能认证」这类一行一条的
-    短内容铺成三列，好在一页里塞进更多条目。
+    每行个数由 planner 分组决定（scholar 默认 3 个一行，用户设了 skill_columns 按 N 个
+    一行）；模板 CSS 不再写三列等分网格——等分网格会把长标签压到单元格 1/N，与「标签
+    自然宽度」的口径冲突（§10.6）。
     """
     css = _css()
     list_block = _selector_block(css, ".skill-list")
-    assert "display: grid" in list_block
-    assert "repeat(3, minmax(0, 1fr))" in list_block
+    assert "display: grid" not in list_block
+    assert "grid-template-columns" not in list_block
+    assert "padding-left: 0" in list_block
 
     item = _selector_block(css, ".skill-list li")
     assert "list-style: none" in item

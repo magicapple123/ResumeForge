@@ -14,11 +14,13 @@
  * 本组件只持有试用会话状态；`onBack`/`onAdopt` 之外没有任何写回。采纳由宿主的
  * `onTrialAdopt` 落一次 layout（进统一历史），返回图库即结束试用。
  */
-import { App, Button, Radio, Segmented, Space, Tooltip, Typography } from "antd";
+import { App, Button, Checkbox, Radio, Segmented, Space, Tooltip, Typography } from "antd";
 import type { ResumeDocument } from "../../../types/resumeDocument";
 import { useEffect, useState } from "react";
 import { t } from "../../../i18n";
 import type { ResumeFormatConfig, ResumeLayout, ResumeTemplateCatalog } from "../../../types";
+import { layoutWithTemplate } from "../layout/layoutWithTemplate";
+import { templateSizeDefaults } from "../../../utils/resumeAbsoluteSize";
 import { templateCapability } from "./templateProfile";
 import { useTemplateTrial } from "./useTemplateTrial";
 import type { TrialAdoptRequest } from "./types";
@@ -98,8 +100,16 @@ export default function TemplateTrialPanel({
     };
 
   const adopt = (template: string) => {
+    // #7：采纳时默认清掉旧模板绑定的偏移/裁剪；保留覆盖时仅保留与模板无关的键。
+    const templateDefaults = templateSizeDefaults(
+      layout.template,
+      (catalog?.template_layouts ?? undefined) as Record<string, unknown> | undefined,
+    );
     const formatConfig: ResumeFormatConfig = trial.useOverrides
-      ? { ...(layout.format_config ?? {}) }
+      ? (layoutWithTemplate(layout, template, {
+          keepFineTuning: trial.keepFineTuning,
+          templateDefaults,
+        }).format_config ?? {})
       : {};
     onAdopt({ template, formatConfig });
     message.success(t("trial.adopt.done", { name: resumeTemplateLabel(optionOf(template)) }));
@@ -151,6 +161,13 @@ export default function TemplateTrialPanel({
             </Radio.Button>
           </Tooltip>
         </Radio.Group>
+        <Checkbox
+          checked={trial.keepFineTuning}
+          disabled={!trial.useOverrides || !canResetOverrides}
+          onChange={(event) => trial.setKeepFineTuning(event.target.checked)}
+        >
+          {t("trial.keepFineTuning")}
+        </Checkbox>
         <Button size="small" onClick={onBack}>
           {t("trial.action.back")}
         </Button>

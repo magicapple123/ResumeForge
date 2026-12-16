@@ -28,18 +28,18 @@
   }
  .header { position: relative; display: flex; align-items: flex-start; gap: calc(var(--fs) * 1.4); margin-bottom: calc(var(--fs) * 0.9); }
  .header-main { flex: 1; min-width: 0; border-bottom: 1px solid var(--accent); padding-bottom: calc(var(--fs) * 0.7 + var(--header-rule-gap, 0mm)); }
- .header.has-photo .header-main { padding-right: calc(var(--fs) * 1.4 + var(--fs) * 5.4 * var(--photo-scale, 1)); }
-  .header .name { font-size: calc(var(--fs) * 1.6 * var(--name-scale, 1)); font-weight: 700; letter-spacing: 1px; }
+ .header.has-photo .header-main { padding-right: calc(var(--fs) * 1.4 + var(--fs) * var(--photo-w-em, 5.4)); }
+  .header .name { font-size: calc(var(--fs) * var(--name-em, 1.6)); font-weight: 700; letter-spacing: 1px; }
   .name-extra { font-size: calc(var(--fs) * 0.93); font-weight: 400; color: var(--muted); }
   .header .intent { font-size: calc(var(--fs) * 1); color: var(--muted); margin-top: calc(var(--fs) * 0.2); }
   .header .contact { font-size: calc(var(--fs) * 0.9); color: var(--muted); margin-top: calc(var(--fs) * 0.3); }
   .header .contact span { margin-right: var(--fs); white-space: nowrap; }
   /* QW-6：标签段与值段是同一个字段的两半，标签不再挂字段之间的那段间隔。 */
   .header .contact .contact-label { margin-right: 0; }
- .profile-photo { position: absolute; top: 0; right: 0; max-width: calc(var(--fs) * 5.4 * var(--photo-scale, 1)); max-height: calc(var(--fs) * 7 * var(--photo-scale, 1)); object-fit: contain; border: 1px solid var(--line); }
+ .profile-photo { position: absolute; top: 0; right: 0; max-width: calc(var(--fs) * var(--photo-w-em, 5.4)); max-height: calc(var(--fs) * var(--photo-h-em, 7)); object-fit: contain; border: 1px solid var(--line); }
   .section { margin-bottom: calc(var(--fs) * 0.85); }
-  .section-title { font-size: calc(var(--fs) * 1.05 * var(--section-title-scale, 1)); font-weight: 700; letter-spacing: 0.5px; border-bottom: 1px solid var(--line); padding-bottom: calc(var(--fs) * 0.14); margin-bottom: calc(var(--fs) * 0.5); }
-  .entry { margin-bottom: calc(var(--fs) * 0.5 * var(--entry-gap, 1)); }
+  .section-title { font-size: calc(var(--fs) * var(--section-title-em, 1.05)); font-weight: 700; letter-spacing: 0.5px; border-bottom: 1px solid var(--line); padding-bottom: calc(var(--fs) * 0.14); margin-bottom: calc(var(--fs) * 0.5); }
+  .entry { margin-bottom: calc(var(--fs) * var(--entry-gap-em, 0.5)); }
   .entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--fs); }
   .entry-head .title { font-size: var(--fs); font-weight: 600; }
   .entry-head .meta { font-size: calc(var(--fs) * 0.9); color: var(--muted); white-space: nowrap; }

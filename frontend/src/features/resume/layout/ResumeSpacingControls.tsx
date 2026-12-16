@@ -29,7 +29,6 @@ import type { ResumeLayout, ResumeTemplateCatalog } from "../../../types";
 import type { ResumePreviewHandle } from "../preview/ResumePreview";
 import { t } from "../../../i18n";
 import {
-  DEFAULT_SCALE,
   SCALE_BOUNDS,
   SECTION_GAP_FALLBACK_BOUNDS,
   catalogNumberBounds,
@@ -40,6 +39,12 @@ import {
   type ScaleBounds,
   type ScaleKey,
 } from "../../../utils/resumeScaleParams";
+import {
+  isScaleCustomized,
+  resolveScaleFactor,
+  scaleRestoreKeys,
+  templateSizeDefaults,
+} from "../../../utils/resumeAbsoluteSize";
 import { scaleProbeCss, sectionGapProbeCss } from "../../../utils/resumeFormatProbe";
 import { formatFieldLabelOf } from "../../../utils/resumeFormatLabels";
 import { formatKeysDiffer, restoreFormatKeys } from "../../../utils/paramRestore";
@@ -236,6 +241,12 @@ export default function ResumeSpacingControls({
     const raw = presetConfig?.[key];
     return typeof raw === "number" ? raw : null;
   };
+  // #7：系数的显示基准固定为经典模板默认（1.86 / 1.14 / 0.86）；当前模板默认只用于
+  // "未设过"时把真实生效尺寸折算成同一把尺子的读数（如 scholar 姓名 2.0 / 1.86 ≈ 1.08×）。
+  const sizeDefaults = templateSizeDefaults(
+    layout.template,
+    catalog?.template_layouts as Record<string, unknown> | undefined,
+  );
   const defaultHint = presetConfig
     ? t("resume.measure.hintPreset")
     : t("resume.measure.hintTemplate");
@@ -273,14 +284,15 @@ export default function ResumeSpacingControls({
     onChange({ ...current, format_config: rest });
   };
 
-  /** 三个系数：缺键 → `DEFAULT_SCALE`（= 没设过）；越界 → 夹紧。 */
+  /** 三个系数：读新键（旧系数按当前模板基准换算）→ 预设 → 模板默认；再夹进系数区间。 */
   const scaleValue = (key: ScaleKey): number => {
-    const own = config?.[key];
-    if (typeof own === "number") return clampScale(key, own);
-    return clampScale(key, presetNumber(key) ?? DEFAULT_SCALE);
+    const own = isScaleCustomized(config, key);
+    const fromPreset = presetConfig ? isScaleCustomized(presetConfig, key) : false;
+    const source = own ? config : fromPreset ? presetConfig : null;
+    return clampScale(key, resolveScaleFactor(source, key, sizeDefaults));
   };
 
-  /** 写系数：`null` 或 ≈1 = 删键（不写回 1），语义在 `withScale` 里只有一份。 */
+  /** 写系数：新绝对键 + 删旧键；`null` 才删键（1.0× 是经典基准大小，不等于随模板）。 */
   const writeScale = (key: ScaleKey, next: number | null) => {
     const current = layoutRef.current;
     onChange({ ...current, format_config: withScale(current.format_config, key, next) });
@@ -317,17 +329,21 @@ export default function ResumeSpacingControls({
    * 与"双击标题"的删键不同，这里是把打开时的取值（可能是覆盖）原样搬回来。
    */
   const baseConfig = baseline?.format_config;
-  const restoreFor = (key: string): { visible: boolean; onReset: () => void } | undefined =>
-    baseline
+  const restoreFor = (
+    keys: string | readonly string[],
+  ): { visible: boolean; onReset: () => void } | undefined => {
+    const list = typeof keys === "string" ? [keys] : [...keys];
+    return baseline
       ? {
-          visible: formatKeysDiffer(layout.format_config, baseConfig, [key]),
+          visible: formatKeysDiffer(layout.format_config, baseConfig, list),
           onReset: () =>
             onChange({
               ...layout,
-              format_config: restoreFormatKeys(layout.format_config, baseConfig, [key]),
+              format_config: restoreFormatKeys(layout.format_config, baseConfig, list),
             }),
         }
       : undefined;
+  };
 
   return (
     <div className="resume-wb-rows">
@@ -363,9 +379,9 @@ export default function ResumeSpacingControls({
         label={t("workbench.param.entry-gap")}
         value={scaleValue("entry_gap")}
         bounds={SCALE_BOUNDS["entry_gap"]}
-        customized={typeof config?.["entry_gap"] === "number"}
+        customized={isScaleCustomized(config, "entry_gap")}
         defaultHint={defaultHint}
-        restore={restoreFor("entry_gap")}
+        restore={restoreFor(scaleRestoreKeys("entry_gap"))}
         disabled={disabled}
         format={formatScale}
         probe={(value) => scaleProbeCss("entry_gap", value)}
@@ -377,9 +393,9 @@ export default function ResumeSpacingControls({
         label={t("workbench.param.name-scale")}
         value={scaleValue("name_scale")}
         bounds={SCALE_BOUNDS["name_scale"]}
-        customized={typeof config?.["name_scale"] === "number"}
+        customized={isScaleCustomized(config, "name_scale")}
         defaultHint={defaultHint}
-        restore={restoreFor("name_scale")}
+        restore={restoreFor(scaleRestoreKeys("name_scale"))}
         disabled={disabled}
         format={formatScale}
         probe={(value) => scaleProbeCss("name_scale", value)}
@@ -391,9 +407,9 @@ export default function ResumeSpacingControls({
         label={t("workbench.param.section-title-scale")}
         value={scaleValue("section_title_scale")}
         bounds={SCALE_BOUNDS["section_title_scale"]}
-        customized={typeof config?.["section_title_scale"] === "number"}
+        customized={isScaleCustomized(config, "section_title_scale")}
         defaultHint={defaultHint}
-        restore={restoreFor("section_title_scale")}
+        restore={restoreFor(scaleRestoreKeys("section_title_scale"))}
         disabled={disabled}
         format={formatScale}
         probe={(value) => scaleProbeCss("section_title_scale", value)}

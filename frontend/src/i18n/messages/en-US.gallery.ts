@@ -18,6 +18,7 @@ const gallery = {
   "gallery.zoom.titleWithName": "{name} · Full preview",
   "gallery.zoom.title": "Full preview",
   "gallery.zoom.frameTitle": "Full template preview",
+  "gallery.keepFineTuning": "Keep fine-tuning (photo offset / crop)",
 } as const;
 
 export default gallery;

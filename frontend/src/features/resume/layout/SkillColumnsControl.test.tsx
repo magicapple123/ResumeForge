@@ -2,8 +2,8 @@
 /**
  * 技能每行个数（R-08）：读写契约 + 控件写值。
  *
- * 后端侧断言在 `backend/tests/test_resume_skill_columns.py`（CSS 只出 max-width、
- * PDF 按数量装行）；这里只钉"控件写进 format_config 的形状"。
+ * 后端侧断言在 `backend/tests/test_resume_skill_columns.py`（planner 按数量分组、
+ * 无 CSS 限宽、PDF/Word 同一分组口径）；这里只钉"控件写进 format_config 的形状"。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";

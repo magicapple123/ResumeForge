@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 照片大小控件：60–160%，步进 2%，读数写百分比。
+ * 照片大小控件：40–240%，步进 2%，读数写百分比。
  *
- * ## 为什么是"系数"而不是"绝对尺寸"
+ * ## #7：读写绝对尺寸，读数仍是「经典基准百分比」
  *
- * 照片尺寸由模板自己决定（`calc(var(--fs) * 6.3)` 之类，8 个模板各不相同），这里只给一个
- * **系数**，落在 `format_config.photo_scale`：HTML 走 `--photo-scale` 变量，PDF/Word 由
- * `resolve_layout` 乘进 `photo_width_ratio / photo_height_ratio`。宽高同乘 → 宽高比不变 →
- * 8 个模板的取景裁剪结果一像素都不变，只有画框变大变小。
+ * 底层写 `format_config.photo_width_em / photo_height_em`（绝对 em，HTML 走
+ * `--photo-w-em / --photo-h-em`，PDF/Word 由 `resolve_layout` 直接当 ratio 用），
+ * 所以切模板实际尺寸不变。读数仍写百分比，但 100% 固定 = 经典模板 6.3×8.0em；
+ * 未设过时由父组件按当前模板默认宽折算成%展示（如 scholar ≈79%），来源提示「跟随模板」。
  *
  * ## 为什么读数写 `115%` 而不是 `1.15x`
  *
- * 用户想的是"照片多大"，不是"系数多少"。UI 层因此全程用**整数百分比**，落库时才 `/100`
- * ——顺带把 `0.02` 的浮点尾巴挡在界面之外（`1.1500000000000001` 不会上屏）。
+ * 用户想的是"照片多大"，不是"系数多少"。UI 层因此全程用**整数百分比**，提交前按模板
+ * 宽高比换算出宽高 em。
  *
  * ## 为什么不设"过大警告"
  *
- * `1.6×` 时经典模板的照片约 37×48mm，页头仍宽裕。写死一条警告只会变成噪音，而
+ * `2.4×` 时经典模板的照片约 56×71mm，页头由溢出提示兜底。写死一条警告只会变成噪音，而
  * "装不下就报溢出"这条既有口径已经兜住了真正的后果（§6.1：参数即呈现，不自动缩照片）。
  */
 import { MinusOutlined, PlusOutlined } from "@ant-design/icons";
@@ -25,30 +25,33 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import {
-  MAX_PHOTO_SCALE,
-  MIN_PHOTO_SCALE,
-  fromPhotoPercent,
-  toPhotoPercent,
-} from "../../../utils/pageMargins";
-import { photoScaleProbeCss } from "../../../utils/resumeFormatProbe";
+  ABSOLUTE_SIZE_BOUNDS,
+  CLASSIC_BASE_EM,
+  clampAbsoluteSize,
+} from "../../../utils/resumeAbsoluteSize";
+import { photoSizeProbeCss } from "../../../utils/resumeFormatProbe";
 import ParamResetButton from "./ParamResetButton";
 import "./resume-measure-photo.css";
 
 /**
  * 提交防抖（毫秒）。与页边距 / 行距同值：一次提交就要后端重渲染一次。
  *
- * 照片系数没有"本地即时缩放"的替代通道——预览里的照片尺寸由模板 CSS 的
- * `var(--photo-scale, 1)` 决定，所以探针（`:root` 变量）是拖动中唯一的反馈。
+ * #7：照片尺寸是**绝对 em**（`--photo-w-em` / `--photo-h-em`），探针按当前模板宽高比
+ * 换算两个变量，拖动中与松手后是同一套几何。
  */
 const COMMIT_DEBOUNCE_MS = 120;
 
-/** 滑杆的百分比区间与步长：由系数区间派生，保证"界面上的两端"就是"存储的两端"。 */
-const MIN_PERCENT = toPhotoPercent(MIN_PHOTO_SCALE);
-const MAX_PERCENT = toPhotoPercent(MAX_PHOTO_SCALE);
+/** 滑杆的百分比区间与步长（经典基准 6.3em = 100%）：40%–240%。 */
+const MIN_PERCENT = Math.round(
+  (ABSOLUTE_SIZE_BOUNDS.photo_width_em[0] / CLASSIC_BASE_EM.photoWidth) * 100,
+);
+const MAX_PERCENT = Math.round(
+  (ABSOLUTE_SIZE_BOUNDS.photo_width_em[1] / CLASSIC_BASE_EM.photoWidth) * 100,
+);
 const PERCENT_STEP = 2;
 
 interface Props {
-  /** 当前照片大小（整数百分比，60–160）。 */
+  /** 当前照片大小（整数百分比，40–240）。 */
   value: number;
   /** 用户是否设过覆盖：没设过时显示来源标签。 */
   customized: boolean;
@@ -64,8 +67,13 @@ interface Props {
   restore?: { visible: boolean; onReset: () => void };
   /** 传百分比 = 写入覆盖；传 `null` = 删掉覆盖（回到 100% 随模板）。 */
   onChange: (percent: number | null) => void;
-  /** 拖动中的即时反馈：`:root { --photo-scale: …; }`。空串 = 清掉探针。 */
+  /** 拖动中的即时反馈：`:root { --photo-w-em: …; --photo-h-em: …; }`。空串 = 清掉探针。 */
   onProbe?: (css: string) => void;
+  /**
+   * 当前模板的默认照片框 高/宽 比（如 classic 8/6.3、scholar 1）：拖动时按它把宽度换算成
+   * 高度（与后端 `withPhotoPercent` 同一规则）。不传时按经典比例兜底。
+   */
+  aspectRatio?: number;
   /**
    * WF-13：「边框与位置」按钮。传了就并进这一格，占第二行（左内边距对齐滑杆起点），
    * 于是左栏只出现一个「照片」标签；不传时这一格与旧版完全一致。
@@ -83,6 +91,7 @@ export default function PhotoScaleControl({
   onChange,
   onProbe,
   frameSlot,
+  aspectRatio = CLASSIC_BASE_EM.photoHeight / CLASSIC_BASE_EM.photoWidth,
 }: Props) {
   useLocale();
   const [dragging, setDragging] = useState<number | null>(null);
@@ -109,15 +118,12 @@ export default function PhotoScaleControl({
   );
 
   /**
-   * 夹进滑杆区间并取整到百分比。
+   * 夹进滑杆区间（40–240）并取整到百分比。
    *
-   * **刻意不"对齐到 2% 网格"**：`step = 2` 是拖动手感，不是存储契约。后端白名单只校验
-   * `0.6–1.6` 区间（`round(number, 3)`），所以 `1.15` 是一个合法值（设计 §8.2 就拿它举例）。
-   * 若在这里把 115 吸附到 116，界面上就会写着 116% 而纸面画的是 115%——正是"松手后跳一下"
-   * 那种最难解释的偏差。
+   * 读数以经典模板基准 6.3em 为 100%：同一读数在任何模板下对应同一绝对宽度。
    */
   const normalize = (value: number): number => {
-    if (!Number.isFinite(value)) return toPhotoPercent(1);
+    if (!Number.isFinite(value)) return 100;
     return Math.round(Math.min(MAX_PERCENT, Math.max(MIN_PERCENT, value)));
   };
 
@@ -127,9 +133,13 @@ export default function PhotoScaleControl({
     if (noPhoto) return;
     const rounded = normalize(next);
     setDragging(rounded);
-    // 即时反馈先于提交：探针写的就是后端 `format_css` 会写的那条 `:root` 声明。
-    // 100% 时探针返回空串（后端也不写），所以"拖回 100%"与"从没设过"完全等价。
-    onProbe?.(photoScaleProbeCss(fromPhotoPercent(rounded)));
+    // 即时反馈先于提交：探针写的就是后端 `format_css` 会写的那对 `:root` 变量。
+    const widthEm = clampAbsoluteSize(
+      "photo_width_em",
+      (CLASSIC_BASE_EM.photoWidth * rounded) / 100,
+    );
+    const heightEm = clampAbsoluteSize("photo_height_em", widthEm * aspectRatio);
+    onProbe?.(photoSizeProbeCss(widthEm, heightEm));
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       debounceRef.current = null;

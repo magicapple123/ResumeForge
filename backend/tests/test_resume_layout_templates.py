@@ -43,18 +43,10 @@ _RATIO_SELECTORS: dict[str, str] = {
 
 # 字号 / 间距的 `calc(var(--fs) * N ...)` 尾部允许挂**一个**系数变量（回退值都是 1）。
 #
-# 目前有四个：`--photo-scale`（照片宽高各乘一次）与新加的 `--name-scale` /
-# `--section-title-scale` / `--entry-gap`（"乘在模板基准上"的系数，见
-# `resume_layout_overrides.SCALE_CSS_VARS`）。回退值 `1` 让"没设过"与改动前完全等价，
-# 所以**取到的 N 仍是模板基准**——这条不能松，否则比例漂移守卫就失效了。
-#
-# 这四处必须**先**放宽再改模板：顺序反了会让 8 个模板 × 2 条断言一起红，
-# 而报错信息（"字号既不是 calc(var(--fs)*N) 也不是 var(--fs)"）会指向完全无关的地方。
-# 页眉线粗细要用"运行期增量"叠加在基准内边距上（`+ var(--header-rule-gap, 0mm)`，照片行
-# 改造后从 `.header` 挪到 `.header-main` 并接了这一项）。基准值仍是前面那个乘数，所以只把
-# 加法尾巴加进白名单，不改变"取到的是模板基准"这条性质。
-_SCALE_TAIL = (
-    r"(?:\s*\*\s*var\(--(?:photo-scale|name-scale|section-title-scale|entry-gap),\s*1\))?"
+# 绝对尺寸 CSS 变量回退到模板基准；旧相对系数写法也继续认，守卫取到的 N 始终是模板基准。
+# 页眉线粗细用运行期增量叠加在基准内边距上（`+ var(--header-rule-gap, 0mm)`）。
+_SCALE_VALUE = (
+    r"(?:var\(--[a-z-]+-em,\s*([\d.]+)\)|([\d.]+)(?:\s*\*\s*var\(--[a-z-]+,\s*1\))?)"
     r"(?:\s*\+\s*var\(--header-rule-gap,\s*0mm\))?"
 )
 
@@ -65,10 +57,10 @@ def _selector_font_size_ratio(css: str, selector: str) -> float:
     assert block, f"模板里没找到选择器 {selector}"
     declarations = block.group(1)
     scaled = re.search(
-        r"font-size:\s*calc\(var\(--fs\)\s*\*\s*([\d.]+)" + _SCALE_TAIL + r"\)", declarations
+        r"font-size:\s*calc\(var\(--fs\)\s*\*\s*" + _SCALE_VALUE + r"\)", declarations
     )
     if scaled:
-        return float(scaled.group(1))
+        return float(scaled.group(1) or scaled.group(2))
     assert re.search(r"font-size:\s*var\(--fs\)", declarations), (
         f"{selector} 的字号既不是 calc(var(--fs)*N) 也不是 var(--fs)"
     )
@@ -132,10 +124,9 @@ def _fs_scale(declarations: str, prop: str) -> float | None:
     所以**取到的 N 仍是模板基准**——这一点不能松，否则"默认尺寸/间距"的漂移守卫就失效了。
     """
     match = re.search(
-        re.escape(prop) + r":\s*calc\(var\(--fs\)\s*\*\s*([\d.]+)" + _SCALE_TAIL + r"\)",
-        declarations,
+        re.escape(prop) + r":\s*calc\(var\(--fs\)\s*\*\s*" + _SCALE_VALUE + r"\)", declarations
     )
-    return float(match.group(1)) if match else None
+    return float(match.group(1) or match.group(2)) if match else None
 
 
 def _section_title_style(declarations: str) -> str:
@@ -273,10 +264,13 @@ def test_template_vertical_gaps_and_title_style_match_the_template_files():
         # 1.9mm，联系方式在精确预览里折两行、草稿一行（页头连同分隔线一起下移）。
         head = _selector_block(css, ".header.has-photo .header-main")
         side = "padding-left" if defaults["header_photo_side"] == "left" else "padding-right"
-        pair = r"{}\s*:\s*calc\(var\(--fs\)\s*\*\s*([\d.]+)\s*\+\s*var\(--fs\)\s*\*\s*([\d.]+)"
+        pair = (
+            r"{}\s*:\s*calc\(var\(--fs\)\s*\*\s*([\d.]+)\s*\+\s*var\(--fs\)\s*\*\s*"
+            r"(?:var\(--photo-w-em,\s*([\d.]+)\)|([\d.]+))"
+        )
         gap = re.search(pair.format(re.escape(side)), head)
         assert gap and float(gap.group(1)) == defaults["header_photo_gap"], name
-        assert gap and float(gap.group(2)) == defaults["photo_width_ratio"], name
+        assert gap and float(gap.group(2) or gap.group(3)) == defaults["photo_width_ratio"], name
 
 
 def _normalize_hex(value: str) -> str:

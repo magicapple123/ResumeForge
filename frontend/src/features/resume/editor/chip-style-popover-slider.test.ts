@@ -25,6 +25,34 @@ function css(): string {
   );
 }
 
+describe("样式浮层里的紧凑高度与吸底页脚（#10）", () => {
+  it("段落与行间距在浮层内收紧（默认展开高度 ≤360）", () => {
+    const source = css();
+    const panel = /\.document-chip-style-popover \.resume-typography-panel\s*\{([^}]*)\}/.exec(
+      source,
+    )?.[1];
+    expect(panel).toContain("gap: 4px");
+    const hint =
+      /\.document-chip-style-popover \.resume-typography-panel > \.ant-typography\s*\{([^}]*)\}/.exec(
+        source,
+      )?.[1];
+    expect(hint).toContain("line-height: 18px");
+    const rows = /\.document-chip-style-popover \.resume-typography-rows\s*\{([^}]*)\}/.exec(
+      source,
+    )?.[1];
+    expect(rows).toContain("gap: 4px");
+  });
+
+  it("页脚吸底：sticky 贴住滚动视口底部并带不透明底色", () => {
+    const source = css();
+    const footer = /\.document-chip-style-popover-footer\s*\{([^}]*)\}/.exec(source)?.[1] ?? "";
+    expect(footer).toContain("position: sticky");
+    expect(footer).toContain("bottom: 0");
+    expect(footer).toContain("background:");
+    expect(footer).toContain("border-top: 0.5px solid");
+  });
+});
+
 describe("样式浮层里的滑杆", () => {
   it("给浮层内的滑杆一条自己的宽度约束（轨道不再被压成 0 宽）", () => {
     const source = css();
@@ -36,10 +64,10 @@ describe("样式浮层里的滑杆", () => {
     const minWidth = /min-width:\s*(\d+)px/.exec(block);
     expect(minWidth).not.toBeNull();
     const value = Number(minWidth?.[1] ?? "0");
-    // 太大会在 320px 视口里把两侧的「−/+」挤出浮层；80 在 300 宽的卡里已经顶出 6px
-    // （横滚条就是这么来的），56 是"仍够拖 + 不出条"的那一档。
-    expect(value).toBeGreaterThanOrEqual(48);
-    expect(value).toBeLessThanOrEqual(72);
+    // #10：卡宽 340，单行 `[label 50][−20][滑杆][+][值 42][↺16]`，滑杆 90px 下限；
+    // 再大在窄视口里会把两侧按钮挤出浮层。
+    expect(value).toBeGreaterThanOrEqual(84);
+    expect(value).toBeLessThanOrEqual(96);
     // 两侧外边距也要收掉：4px × 2 同样算进那一行的溢出。
     expect(block).toContain("margin-inline: 0");
   });

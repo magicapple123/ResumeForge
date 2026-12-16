@@ -137,7 +137,10 @@ describe("PhotoTab", () => {
     renderTab(docWithPhoto(PHOTO), layoutWith(false), { previewRef: ref });
 
     fireEvent.click(await screen.findByRole("button", { name: t("resume.photo.scale.increase") }));
-    expect(setLiveProbe).toHaveBeenLastCalledWith(":root { --photo-scale: 1.02; }");
+    // #7：探针写绝对 em 变量；默认 classic 宽高比 8/6.3 → 6.3×1.02=6.426、6.426×8/6.3=8.16。
+    expect(setLiveProbe).toHaveBeenLastCalledWith(
+      ":root { --photo-w-em: 6.426; --photo-h-em: 8.16; }",
+    );
 
     // 边框字段（`PhotoFrameFields`）走同一探针通道，不再只在旧的上方合并格里可用。
     const offsetX = screen.getByRole("spinbutton", { name: t("resume.photo.frame.offsetX") });

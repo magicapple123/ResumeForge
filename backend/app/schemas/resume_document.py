@@ -381,6 +381,7 @@ _PLAN_EXPORT_NAMES = frozenset(
         "HeaderPlan",
         "Inline",
         "SectionPlan",
+        "SkillGroupPlan",
     )
 )
 

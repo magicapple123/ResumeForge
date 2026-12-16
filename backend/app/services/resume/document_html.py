@@ -33,6 +33,7 @@ from ...schemas.resume_document import (
 from ...schemas.resume_document_plan import DocumentPlan
 from .column_geometry import resolved_column_geometry
 from .document_html_css import document_css
+from .resume_absolute_sizes import normalize_format_for_template
 from .resume_contact import CONTACT_BREAKS_KEY
 from .resume_header_field_ratio import header_field_ratios
 from .resume_html_csp import new_csp_nonce
@@ -377,15 +378,24 @@ def build_resume_html(
     render_overrides: RenderOverrides | None = None,
     template_html: str = "",
     template_config: dict | None = None,
+    template: str = "classic",
 ) -> str:
     """渲染 HTML（不含字体嵌入与 **加粗** 后处理，那两步是 exporter 的唯一收口）。
 
     template_html 非空时渲染用户自制模板（沙箱环境），并补回页数探针脚本；自制模板
     的正文契约是 include 正文片段（历史名 _resume_sections.j2，现在是
     _resume_document.j2 的别名）。
+
+    ``template``（模板名）：#7 起在出口把旧系数键（``photo_scale`` / ``name_scale`` /
+    ``section_title_scale`` / ``entry_gap``）按该模板基准换算成绝对 em 新键后再交给
+    ``format_css``；默认 classic 只为兼容直接调用（测试/旧入口）。
     """
     style_values = style_values if isinstance(style_values, dict) else {}
     format_values = format_values if isinstance(format_values, dict) else {}
+    # #7：旧键换算成新绝对键只在出口做一次（不原地改入参）；样式配置里夹带的同名字段
+    # 也走同一归一化，避免 `format_css(style_values)` 那条路漏掉。
+    style_values = normalize_format_for_template(style_values, template)
+    format_values = normalize_format_for_template(format_values, template)
     context = build_context(
         document,
         plan,

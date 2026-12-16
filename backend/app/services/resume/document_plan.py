@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ...schemas.resume_document import (
+    CellPlan,
     DocumentPlan,
     EntryLayout,
     EntryPlan,
@@ -28,10 +29,12 @@ from ...schemas.resume_document import (
     ResumeSection,
     RowLayout,
     SectionPlan,
+    SkillGroupPlan,
     TextItem,
     parse_document,
 )
 from . import document_catalog as catalog
+from .document_plan_format import plain_text
 from .document_plan_rows import (
     _body_blocks,
     _inline_rows,
@@ -50,6 +53,7 @@ from .resume_labels import (
     normalize_language,
 )
 from .resume_rich_marks import item_text
+from .skill_layout import effective_skill_columns, group_skill_rows
 
 #: I-02：照片 data URI 的前缀判据。只 match 前缀、不做 base64 解码——
 #: `validate_photo_data_url` 会 decode，5MB 照片每次渲染都解一遍，热路径不能用。
@@ -73,14 +77,20 @@ def build_document_plan(
     document: ResumeDocument | Mapping[str, Any],
     format_config: Mapping[str, Any] | None = None,
     language: str | None = None,
+    *,
+    template: str | None = None,
 ) -> DocumentPlan:
-    """v2 文档 -> DocumentPlan。**只接受 v2**（v1 先经 ensure_document_version 转换）。"""
+    """v2 文档 -> DocumentPlan。**只接受 v2**（v1 先经 ensure_document_version 转换）。
+
+    ``template`` 是本次渲染的模板名：只用于技能板块的默认每行个数（scholar 默认 3，
+    其余模板自然流式）；未传时按非 scholar 处理。
+    """
     doc = _as_document(document)
     lang = normalize_language(language or doc.language)
     sections = [
         plan
         for section in doc.sections
-        if (plan := plan_section(section, format_config, lang)) is not None
+        if (plan := plan_section(section, format_config, lang, template=template)) is not None
     ]
     separator = contact_separator_text(
         format_config.get(CONTACT_SEPARATOR_KEY) if isinstance(format_config, Mapping) else None
@@ -229,15 +239,40 @@ def plan_header(header: ResumeHeader, language: str, contact_separator: str = ""
     )
 
 
+def _skill_columns(format_config: Mapping[str, Any] | None) -> int | None:
+    """从格式配置读出用户选的「技能每行个数」；未设 / 非法返回 None。"""
+    if not isinstance(format_config, Mapping):
+        return None
+    raw = format_config.get("skill_columns")
+    if raw is None or raw == "":
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _row_plain_text(row: list[CellPlan]) -> str:
+    """inline 一行的纯文本（只用于长条目判定，不参与渲染）。"""
+    from .document_html import join_cell_texts
+
+    return join_cell_texts(plain_text(cell.segments) for cell in row)
+
+
 def plan_section(
     section: ResumeSection,
     format_config: Mapping[str, Any] | None,
     language: str,
+    *,
+    template: str | None = None,
 ) -> SectionPlan | None:
     if section.kind == "inline":
         rows = _inline_rows(section, language)
         if not rows:
             return None
+        columns = effective_skill_columns(_skill_columns(format_config), template=template or "")
+        groups = group_skill_rows(rows, columns=columns, text_of=_row_plain_text)
+        skill_groups = [SkillGroupPlan(kind=g.kind, rows=list(g.entries)) for g in groups]
         return SectionPlan(
             key=section.key,
             title=_section_title(section, language),
@@ -247,6 +282,7 @@ def plan_section(
             row_separator=_INLINE_ROW_SEPARATOR.get(
                 normalize_language(language), _INLINE_ROW_SEPARATOR["zh-CN"]
             ),
+            skill_groups=skill_groups,
         )
     entries: list[EntryPlan] = []
     for entry in section.entries:

@@ -14,6 +14,7 @@
  * portal 到 body + 先量后显（I-21 同法）+ 点外部 / Esc 关闭。关闭时先 `flush` 再清探针：
  * 最后 120ms 内的拖动不能丢。
  */
+import { CloseOutlined } from "@ant-design/icons";
 import Button from "antd/es/button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -39,8 +40,8 @@ interface Props {
   onChange: (next: ResumeFormatConfig) => void;
 }
 
-// 兜底：卡宽 300（外壳真源）+ 六行参数约 400 高。只在量不到真实尺寸时用。
-const ESTIMATED_SIZE = { width: 300, height: 400 };
+// 兜底：卡宽 340（外壳真源）+ 六行参数约 400 高。只在量不到真实尺寸时用。
+const ESTIMATED_SIZE = { width: 340, height: 400 };
 
 export default function PhotoFramePopover({
   state,
@@ -92,46 +93,54 @@ export default function PhotoFramePopover({
 
   if (!state) return null;
   const placement = placeMenu({ x: state.x, y: state.y }, size ?? ESTIMATED_SIZE);
-  const title = t("document.editor.stylePopoverTitle", {
-    scope: t("resume.photo.frame.label"),
-  });
+  const nameLabel = t("resume.photo.frame.label");
+  const close = () => {
+    flushRef.current?.();
+    writeLiveProbe("");
+    onClose();
+  };
 
   return createPortal(
     <div
       ref={rootRef}
-      className="document-chip-style-popover document-photo-frame-popover"
+      className="document-chip-style-popover"
       style={{
         left: placement.left,
         top: placement.top,
         visibility: measureState === "pending" ? "hidden" : undefined,
       }}
       role="dialog"
-      aria-label={title}
+      aria-label={nameLabel}
     >
-      <div className="document-chip-style-popover-head">
-        <span className="document-chip-style-popover-title">{title}</span>
+      <header className="document-chip-style-popover-head">
+        <span className="document-chip-style-popover-head-label">
+          {t("document.editor.styleEntry")}
+        </span>
+        <span className="document-chip-style-popover-head-name" title={nameLabel}>
+          {nameLabel}
+        </span>
+        <span className="document-chip-style-popover-head-scope">{nameLabel}</span>
         <Button
           size="small"
           type="text"
-          onClick={() => {
-            flushRef.current?.();
-            writeLiveProbe("");
-            onClose();
+          className="document-chip-style-popover-close"
+          aria-label={t("common.action.close")}
+          icon={<CloseOutlined />}
+          onClick={close}
+        />
+      </header>
+      <div className="document-chip-style-popover-body">
+        <PhotoFrameFields
+          formatConfig={formatConfig}
+          hasPhoto={hasPhoto}
+          disabled={disabled}
+          flushRef={flushRef}
+          onProbe={(css) => {
+            writeLiveProbe(css);
           }}
-        >
-          {t("common.action.close")}
-        </Button>
+          onChange={onChange}
+        />
       </div>
-      <PhotoFrameFields
-        formatConfig={formatConfig}
-        hasPhoto={hasPhoto}
-        disabled={disabled}
-        flushRef={flushRef}
-        onProbe={(css) => {
-          writeLiveProbe(css);
-        }}
-        onChange={onChange}
-      />
     </div>,
     globalThis.document.body,
   );

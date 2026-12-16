@@ -297,7 +297,7 @@ describe("ResumeMeasureControls · 四向页边距", () => {
     expect(screen.getByText(t("resume.photo.scale.noPhoto"))).toBeInTheDocument();
   });
 
-  it("照片大小拖动：只写 photo_scale（百分比 → 系数）", async () => {
+  it("照片大小拖动：写绝对 photo_width_em/photo_height_em（经典基准 100% → 102%）", async () => {
     const onChange = renderGroup({ hasPhoto: true });
 
     fireEvent.click(await screen.findByRole("button", { name: t("resume.photo.scale.increase") }));
@@ -305,7 +305,8 @@ describe("ResumeMeasureControls · 四向页边距", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     expect(lastLayout(onChange).format_config).toEqual({
       accent: "#123456",
-      photo_scale: 1.02,
+      photo_width_em: 6.426,
+      photo_height_em: 8.16,
     });
   });
 });

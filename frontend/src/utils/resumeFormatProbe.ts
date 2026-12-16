@@ -18,7 +18,8 @@
 // 所以这条依赖是单向的，不会形成循环。
 import type { PageMargins } from "./pageMargins";
 import { isFieldStylePath } from "../features/resume/layout/fieldStyleTarget";
-import { DEFAULT_SCALE, SCALE_CSS_VARS, type ScaleKey } from "./resumeScaleParams";
+import { SCALE_META, clampAbsoluteSize } from "./resumeAbsoluteSize";
+import type { ScaleKey } from "./resumeScaleParams";
 
 /**
  * 复刻 Python 的 `f"{value:g}"`：6 位有效数字，去掉无意义尾零与小数点。
@@ -74,20 +75,18 @@ export function pageMarginsProbeCss(margins: PageMargins): string {
 }
 
 /**
- * 照片系数探针：写 `:root { --photo-scale: …; }`，与后端 `format_css` 的 `:root` 声明同形。
+ * 照片尺寸探针：写 `:root { --photo-w-em: …; --photo-h-em: …; }`（#7 新绝对变量）。
  *
- * 为什么不是 `body { … }` 规则：照片尺寸由模板写成
- * `calc(var(--fs) * 6.3 * var(--photo-scale, 1))`，系数是**变量**，不是可覆盖的属性——
- * 只有改这个变量才能让"拖动中"和"松手后"是同一套几何。
- *
- * 等于 1 时返回空串（清掉探针）：后端 `photo_scale_css_value` 在 `= 1` 时返回 `None`，
- * 一个字符都不写；探针若写 `--photo-scale: 1;`，虽然视觉等价，但会让"没设过"与
- * "设成 1"在 DOM 上出现差别，属于无意义的漂移。
+ * 与后端 `resume_template_format.format_css` 归一化后的 `:root` 声明同形：按
+ * `photo_width_em` → `photo_height_em` 的固定顺序、`f"{value:g}"` 格式化、夹紧到
+ * 绝对尺寸区间。照片尺寸是**绝对 em 变量**（不再乘模板基准），所以拖动中与松手后
+ * 必须写同一对变量。
  */
-export function photoScaleProbeCss(scale: number): string {
-  const value = Number.isFinite(scale) ? scale : 1;
-  if (Math.abs(value - 1) < 1e-9) return "";
-  return `:root { --photo-scale: ${formatG(value)}; }`;
+export function photoSizeProbeCss(widthEm: number, heightEm: number): string {
+  if (!Number.isFinite(widthEm) || !Number.isFinite(heightEm)) return "";
+  const width = clampAbsoluteSize("photo_width_em", widthEm);
+  const height = clampAbsoluteSize("photo_height_em", heightEm);
+  return `:root { --photo-w-em: ${formatG(width)}; --photo-h-em: ${formatG(height)}; }`;
 }
 
 /** 照片框五项（未设过的键由调用方按模板默认填入）。 */
@@ -130,22 +129,17 @@ export function photoFrameProbeCss(frame: PhotoFrameProbeValues): string {
 }
 
 /**
- * 系数探针：`name_scale` / `section_title_scale` / `entry_gap` 各自写一条 `:root` 声明。
+ * 系数探针（#7）：滑杆系数（相对经典基准）→ 绝对 em 变量 `:root { --name-em: …; }`。
  *
- * 与后端 `resume_layout_overrides.scale_css_vars` **逐字一致**（`:root { --name-scale: 1.1; }`，
- * 数字走 `f"{value:g}"` ↔ `formatG`）。为什么不是 `body { … }` 规则：这三个系数乘在
- * **模板基准**上（`calc(var(--fs) * 1.86 * var(--name-scale, 1))`），只有改变量才能让
- * "拖动中"与"松手后"是同一套几何。
- *
- * ≈1 时返回空串：后端在 1 时一个字符都不写，探针若写 `--name-scale: 1;` 虽然视觉等价，
- * 但会让"没设过"与"设成 1"在 DOM 上出现差别（无意义的漂移）。
+ * 与后端 `format_css` 归一化后的产出逐字一致：`em = 经典基准 × 系数`，夹紧到新键区间，
+ * `formatG` 格式化。后端在没有新键时不输出任何变量，而这里只要在拖动就输出；
+ * 恢复默认时由调用方传空串清掉探针。
  */
-export function scaleProbeCss(key: ScaleKey, scale: number): string {
-  const cssVar = SCALE_CSS_VARS[key];
-  if (!cssVar) return "";
-  const value = Number.isFinite(scale) ? scale : DEFAULT_SCALE;
-  if (Math.abs(value - DEFAULT_SCALE) < 1e-9) return "";
-  return `:root { ${cssVar}: ${formatG(value)}; }`;
+export function scaleProbeCss(key: ScaleKey, factor: number): string {
+  const meta = SCALE_META[key];
+  if (!meta || !Number.isFinite(factor)) return "";
+  const em = clampAbsoluteSize(meta.newKey, meta.classicBase * factor);
+  return `:root { ${meta.cssVar}: ${formatG(em)}; }`;
 }
 
 /**

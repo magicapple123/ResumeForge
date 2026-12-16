@@ -58,8 +58,8 @@ describe("PhotoScaleControl · 交互", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: t("resume.photo.scale.increase") }));
 
-    // 探针写的是 :root 变量（照片尺寸由模板 CSS 的 var(--photo-scale, 1) 决定）。
-    expect(onProbe).toHaveBeenLastCalledWith(":root { --photo-scale: 1.02; }");
+    // #7：探针写绝对 em 变量（classic 宽高比 8/6.3；102% → 宽 6.426、高 8.16）。
+    expect(onProbe).toHaveBeenLastCalledWith(":root { --photo-w-em: 6.426; --photo-h-em: 8.16; }");
     // 拖动中不提交（一次拖动应折叠成一次请求）。
     expect(onChange).not.toHaveBeenCalled();
 
@@ -67,12 +67,25 @@ describe("PhotoScaleControl · 交互", () => {
     expect(onChange).toHaveBeenCalledWith(102);
   });
 
-  it("拖回 100% 时探针是空串（与「从没设过」等价）", async () => {
+  it("拖到 100% 仍写绝对 6.3×8.0em（100% 是经典基准大小，不等于「跟随模板」）", async () => {
     const { onProbe } = renderControl({ value: 102, customized: true });
 
     fireEvent.click(await screen.findByRole("button", { name: t("resume.photo.scale.decrease") }));
 
-    expect(onProbe).toHaveBeenLastCalledWith("");
+    expect(onProbe).toHaveBeenLastCalledWith(":root { --photo-w-em: 6.3; --photo-h-em: 8; }");
+  });
+
+  it("端点 40% / 240%：读数正确且对应方向的按钮禁用（步进 2%）", async () => {
+    renderControl({ value: 40, customized: true });
+    expect(await screen.findByText("40%")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("resume.photo.scale.decrease") })).toBeDisabled();
+    expect(screen.getByRole("button", { name: t("resume.photo.scale.increase") })).toBeEnabled();
+    cleanup();
+
+    renderControl({ value: 240, customized: true });
+    expect(await screen.findByText("240%")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("resume.photo.scale.increase") })).toBeDisabled();
+    expect(screen.getByRole("button", { name: t("resume.photo.scale.decrease") })).toBeEnabled();
   });
 
   it("双击标题 = 删键（传 null），并清掉探针", async () => {

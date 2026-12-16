@@ -31,19 +31,22 @@ import { useLocale } from "../../../i18n/i18nContext";
 import { RESUME_CATALOG_FONT_SCALE_LABEL_KEYS } from "../../../i18n/enum/resumeCatalog";
 import ParamResetButton from "./ParamResetButton";
 import {
-  configuredPhotoScale,
   hasMarginOverrides,
   marginsAreUniform,
   resolvePageMargins,
-  resolvePhotoScale,
   sidesDifferingFromMaster,
-  toPhotoPercent,
   withMarginSide,
-  withPhotoScale,
   withResetMarginSide,
   withUniformMargin,
   type MarginSide,
 } from "../../../utils/pageMargins";
+import {
+  PHOTO_SIZE_KEYS,
+  photoWidthEmToPercent,
+  resolvePhotoSize,
+  templateSizeDefaults,
+  withPhotoPercent,
+} from "../../../utils/resumeAbsoluteSize";
 import {
   FONT_ADJUST_KEY,
   PAGE_MARGIN_KEYS,
@@ -255,8 +258,10 @@ export default function ResumeMeasureControls({
   // 用"写过没有"判断会让四行同时长出复位图标（详见 `sidesDifferingFromMaster`）。
   const customizedSides = sidesDifferingFromMaster(layout.format_config, templatePagePadding);
 
-  const configuredPhotoPercent = configuredPhotoScale(layout.format_config);
-  const photoPercent = toPhotoPercent(resolvePhotoScale(layout.format_config));
+  const sizeDefaults = templateSizeDefaults(layout.template, catalog?.template_layouts);
+  const photoSize = resolvePhotoSize(layout.format_config, sizeDefaults);
+  const photoCustomized = photoSize.customized;
+  const photoPercent = photoWidthEmToPercent(photoSize.widthEm);
 
   /**
    * 拖动中的即时反馈通道（项 6）：控件把"与后端 `css_rule` 逐字一致"的 CSS 交出来，
@@ -299,12 +304,13 @@ export default function ResumeMeasureControls({
     });
   };
 
-  /** 照片大小：写 `photo_scale`（百分比 → 系数）；回到 100% 即删键（随模板）。 */
+  /** 照片大小：写绝对 `photo_width_em / photo_height_em`（百分比固定按经典基准 6.3em）；null 删键。 */
   const applyPhotoScale = (percent: number | null) => {
     const current = layoutRef.current;
+    const defaults = templateSizeDefaults(current.template, catalog?.template_layouts);
     onChange({
       ...current,
-      format_config: withPhotoScale(current.format_config, percent),
+      format_config: withPhotoPercent(current.format_config, percent, defaults),
     });
   };
 
@@ -334,9 +340,9 @@ export default function ResumeMeasureControls({
     ...current,
     format_config: restoreFormatKeys(current.format_config, baseConfig, PAGE_MARGIN_KEYS),
   }));
-  const restorePhoto = restoreFor(["photo_scale"], (current) => ({
+  const restorePhoto = restoreFor([...PHOTO_SIZE_KEYS], (current) => ({
     ...current,
-    format_config: restoreFormatKeys(current.format_config, baseConfig, ["photo_scale"]),
+    format_config: restoreFormatKeys(current.format_config, baseConfig, [...PHOTO_SIZE_KEYS]),
   }));
   const restoreFont = restoreFor(["font"], (current) => ({
     ...current,
@@ -449,10 +455,11 @@ export default function ResumeMeasureControls({
             presetConfig ? t("resume.measure.hintPreset") : t("resume.measure.hintTemplate")
           }
           value={photoPercent}
-          customized={configuredPhotoPercent !== null}
+          customized={photoCustomized}
           restore={restorePhoto}
           disabled={disabled}
           hasPhoto={hasPhoto}
+          aspectRatio={sizeDefaults.photoHeight / sizeDefaults.photoWidth}
           onProbe={applyProbe}
           onChange={applyPhotoScale}
           frameSlot={

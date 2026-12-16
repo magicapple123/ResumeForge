@@ -91,15 +91,14 @@ def group_resume_section_keys(db: Session) -> list[str]:
     return mapped
 
 
-def _header_border_width(defaults: Mapping[str, object]) -> float:
-    """页眉线粗细（0 = 该模板没有页眉线）。
+def _header_border_width(defaults: Mapping[str, object], key: str = "header_border_width") -> float:
+    """取模板默认值里的数值项（#7 起也用于照片宽高 / 姓名 / 小节标题 / 条目间距基准）。
 
     ``TEMPLATE_LAYOUT_DEFAULTS`` 的值是联合类型（数值 / 字符串 / 布尔 / 区间元组），
-    而这一项只可能是数值。非数值一律读成 0，与三个出口（HTML / Word / PDF）取不到
-    该键时的兜底一致——直接 ``float()`` 会让 pyright 报"元组不能转 float"，运行时
-    遇到元组也会抛 TypeError。
+    而这里需要的项只可能是数值。非数值一律读成 0，避免直接 ``float()`` 让 pyright
+    报"元组不能转 float"或运行时对元组抛 TypeError。
     """
-    value = defaults.get("header_border_width", 0.0)
+    value = defaults.get(key, 0.0)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 0.0
     return float(value)
@@ -130,6 +129,13 @@ def read_resume_templates(db: Session = Depends(get_db)):
                 # `header_rule_gap` 这一项能不能用（I-31 的 `requires: "header_border"`）。
                 # 与 PDF / Word / HTML 三个出口读的是同一张表里的同一个键。
                 "header_border_width": _header_border_width(defaults),
+                # #7：前端按当前模板基准换算旧系数键（百分比读数/旧数据迁移），必须拿到
+                # 真实基准；此前只下发前三项，前端只能回退经典基准 → scholar 下读数错。
+                "photo_width_ratio": _header_border_width(defaults, "photo_width_ratio"),
+                "photo_height_ratio": _header_border_width(defaults, "photo_height_ratio"),
+                "name_ratio": _header_border_width(defaults, "name_ratio"),
+                "section_title_ratio": _header_border_width(defaults, "section_title_ratio"),
+                "entry_gap": _header_border_width(defaults, "entry_gap"),
             }
             for name, defaults in TEMPLATE_LAYOUT_DEFAULTS.items()
         },

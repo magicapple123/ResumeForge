@@ -58,19 +58,19 @@ describe("两个探针与后端 FORMAT_FIELDS 的 css_rule 逐字一致", () => 
    * 后端那一侧由 `tests/test_export_format_config.py` 的
    * `test_scale_css_vars_emit_exact_declarations` 钉住（两端各钉一次）。
    */
-  it("三个系数（name / section-title / entry）", () => {
-    expect(scaleProbeCss("name_scale", 1.1)).toBe(":root { --name-scale: 1.1; }");
-    expect(scaleProbeCss("section_title_scale", 0.9)).toBe(":root { --section-title-scale: 0.9; }");
-    expect(scaleProbeCss("entry_gap", 1.25)).toBe(":root { --entry-gap: 1.25; }");
-    // 整数不带小数点，与 `f"{value:g}"` 一致。
-    expect(scaleProbeCss("name_scale", 1.2)).toBe(":root { --name-scale: 1.2; }");
+  it("三个系数（name / section-title / entry）：经典基准 × 系数 → 绝对 em 变量", () => {
+    // 1.86×1.1=2.046；1.14×0.9=1.026；0.86×1.25=1.075。
+    expect(scaleProbeCss("name_scale", 1.1)).toBe(":root { --name-em: 2.046; }");
+    expect(scaleProbeCss("section_title_scale", 0.9)).toBe(":root { --section-title-em: 1.026; }");
+    expect(scaleProbeCss("entry_gap", 1.25)).toBe(":root { --entry-gap-em: 1.075; }");
+    expect(scaleProbeCss("name_scale", 1.2)).toBe(":root { --name-em: 2.232; }");
   });
 
-  it("系数 ≈1 时返回空串：后端在 1 时一个字符都不写", () => {
-    expect(scaleProbeCss("name_scale", 1)).toBe("");
-    expect(scaleProbeCss("section_title_scale", 1 + 1e-12)).toBe("");
-    expect(scaleProbeCss("entry_gap", 1)).toBe("");
-    // 非有限值退回"没设过"，不是 NaN 字符串。
+  it("系数 1.0 也写变量（= 经典基准大小，不再等于「没设过」）", () => {
+    expect(scaleProbeCss("name_scale", 1)).toBe(":root { --name-em: 1.86; }");
+    expect(scaleProbeCss("section_title_scale", 1)).toBe(":root { --section-title-em: 1.14; }");
+    expect(scaleProbeCss("entry_gap", 1)).toBe(":root { --entry-gap-em: 0.86; }");
+    // 非有限值不产出 NaN 字符串。
     expect(scaleProbeCss("name_scale", Number.NaN)).toBe("");
   });
 });

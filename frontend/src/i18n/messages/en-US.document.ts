@@ -263,7 +263,6 @@ const document = {
   "document.field.publicUrl": "Public link",
   "document.field.customContent": "Content",
   "document.editor.styleEntry": "Adjust typography",
-  "document.editor.stylePopoverTitle": "Editing: {scope}",
 } as const;
 
 export default document;

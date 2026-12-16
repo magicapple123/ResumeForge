@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from .resume_absolute_sizes import absolute_size_css_parts
 from .resume_config_domains import DOMAIN_KEYS, HEX_COLOR_RE, domain_version, is_supported
 from .resume_contact import (
     CONTACT_BREAKS_KEY,
@@ -16,7 +17,6 @@ from .resume_layout_overrides import (
     PAGE_MARGIN_KEYS,
     PAGE_MARGIN_SIDES,
     PAGE_PADDING_KEY,
-    PHOTO_SCALE_CSS_VAR,
     PHOTO_SCALE_KEY,
     SCALE_CSS_VARS,
     SCALE_KEYS,
@@ -170,7 +170,8 @@ FORMAT_FIELDS: tuple[dict, ...] = (
         "min": 1,
         "max": 4,
         "step": 1,
-        "css": "--skill-columns",
+        # 行数分组由 planner（skill_layout）按每行 N 个产出，不再用 CSS max-width /
+        # --skill-columns 变量压窄标签（等分/限宽会把长标签压扁，见 §10.6）。
         "description": "技能标签一行最多排几个",
         "description_en": "Maximum skill tags per row",
     },
@@ -367,18 +368,10 @@ def format_css(config: dict | None) -> str:
             root_parts.append(f"{field['css']}: {value};")
         if field.get("css_rule"):
             extra_rules.append(field["css_rule"] % f"{value:g}")
-    # 技能标签的"每行最多 N 个"：`max-width` 让第 N+1 个标签必然换行。
-    # 用 flex/flow 的 max-width 而不是 `grid-template-columns: repeat(N,1fr)`——
-    # 后者强制等宽，长标签会被压扁到同一宽度里（2026-11 用户明确否决过 grid 方案）。
-    # 未设这个键时**一个字都不写**：存量简历的技能标签排版逐字节不变。
-    columns = values.get("skill_columns")
-    if isinstance(columns, (int, float)) and columns >= 1:
-        count = int(columns)
-        extra_rules.append(
-            f":root {{ --skill-columns: {count}; }}"
-            " .skill-list li { max-width: calc((100% - var(--fs) * (var(--skill-columns) - 1))"
-            " / var(--skill-columns)); }"
-        )
+    # 技能标签的"每行最多 N 个"由 planner 分组产出（skill_layout.group_skill_rows）：
+    # HTML 每个标签行一个 `ul.skill-list`，不再用 `max-width` 压窄单个标签——限宽/等分
+    # 网格会把长标签压扁到 1/N（2026-11 用户否决过 grid 方案，2026-12-16 §10.6 统一口径）。
+    # 未设这个键时一个字都不写：存量简历的技能标签排版逐字节不变。
     # 照片框（R-07/R-10）：边框粗细/颜色/圆角与 X/Y 偏移。
     # **只有用户设过这五项之一时才写规则**——模板自身已经是「1px + var(--line) + 4px」，
     # 默认态写一遍只会制造无意义 diff，也会让旧简历的 HTML 变成"另一份产物"。
@@ -407,15 +400,11 @@ def format_css(config: dict | None) -> str:
     padding = page_padding_rule(values)
     if padding is not None:
         extra_rules.append(padding)
-    # 照片系数只在真设过（≠1）时才写变量；`var(--photo-scale, 1)` 的回退值让"没设过"
-    # 与今天完全等价，也不依赖声明顺序。
-    photo_scale = photo_scale_css_value(values)
-    if photo_scale is not None:
-        root_parts.append(f"{PHOTO_SCALE_CSS_VAR}: {photo_scale};")
-    # 三个系数的顺序由 `SCALE_KEYS_ORDER` 固定（name → section-title → entry），且 ≈1 的键
-    # **一个字符都不写**——`format_css({"name_scale": 1})` 必须仍是空串。
-    for key, value in scale_css_vars(values):
-        root_parts.append(f"{SCALE_CSS_VARS[key]}: {value};")
+    # #7：照片宽高与三个层级尺寸是**绝对 em**（不再乘模板基准）。新键在调用前已由
+    # `normalize_format_for_template` 把旧系数换算成绝对 em；这里只读新键，未设任何新键时
+    # 一个字符都不写（`format_css({})` 仍为空串）。变量名/顺序由 `ABSOLUTE_CSS_ORDER` 固定。
+    for css_var, text in absolute_size_css_parts(values):
+        root_parts.append(f"{css_var}: {text};")
     blocks: list[str] = []
     if root_parts:
         blocks.append(":root { " + " ".join(root_parts) + " }")

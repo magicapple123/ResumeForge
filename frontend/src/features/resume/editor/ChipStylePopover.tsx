@@ -26,6 +26,7 @@
  * 子组件自行取一次目录；已有 `catalog` 的宿主（如 `WorkbenchParamsColumnV2`）不挂该
  * 分支，不会多发请求。
  */
+import { CloseOutlined } from "@ant-design/icons";
 import Button from "antd/es/button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -67,8 +68,8 @@ interface Props {
   onLayoutChange?: (next: ResumeLayout) => void;
 }
 
-/** 兜底尺寸（jsdom / 首帧量不到时按浮层 CSS 的 300×420 估算落位）。 */
-const ESTIMATED_SIZE = { width: 300, height: 420 };
+/** 兜底尺寸（jsdom / 首帧量不到时按浮层 CSS 的 340×420 估算落位）。 */
+const ESTIMATED_SIZE = { width: 340, height: 420 };
 
 function ChipStylePopoverView({
   state,
@@ -170,6 +171,7 @@ function ChipStylePopoverView({
   const scopeLabel = headerField
     ? t("typography.headerStyle.scope")
     : t(ENTRY_STYLE_SCOPE_LABELS[scope]);
+  const nameLabel = label || t("typography.object.untitled");
 
   return createPortal(
     <div
@@ -187,32 +189,42 @@ function ChipStylePopoverView({
         scope: scopeLabel,
       })}
     >
-      <div className="document-chip-style-popover-head">
-        <span className="document-chip-style-popover-title">
-          {t("document.editor.stylePopoverTitle", {
-            scope: scopeLabel,
-          })}
+      <header className="document-chip-style-popover-head">
+        <span className="document-chip-style-popover-head-label">
+          {t("document.editor.styleEntry")}
         </span>
-        <Button size="small" type="text" onClick={onClose}>
-          {t("common.action.close")}
-        </Button>
+        <span className="document-chip-style-popover-head-name" title={nameLabel}>
+          {nameLabel}
+        </span>
+        <span className="document-chip-style-popover-head-scope">{scopeLabel}</span>
+        <Button
+          size="small"
+          type="text"
+          className="document-chip-style-popover-close"
+          aria-label={t("common.action.close")}
+          icon={<CloseOutlined />}
+          onClick={onClose}
+        />
+      </header>
+      <div className="document-chip-style-popover-body">
+        <ObjectStylePanel
+          layout={layout}
+          catalog={catalog ?? undefined}
+          objectId={objectId}
+          objectLabel={label}
+          entry={entry}
+          headerField={headerField}
+          pickedPath={state.path}
+          defaultScope={scope}
+          fieldRole={fieldRole}
+          lockScope
+          collapsibleGroups
+          popoverChrome
+          disabled={disabled || undefined}
+          previewRef={previewRef}
+          onChange={onLayoutChange}
+        />
       </div>
-      <ObjectStylePanel
-        layout={layout}
-        catalog={catalog ?? undefined}
-        objectId={objectId}
-        objectLabel={label}
-        entry={entry}
-        headerField={headerField}
-        pickedPath={state.path}
-        defaultScope={scope}
-        fieldRole={fieldRole}
-        lockScope
-        collapsibleGroups
-        disabled={disabled || undefined}
-        previewRef={previewRef}
-        onChange={onLayoutChange}
-      />
     </div>,
     globalThis.document.body,
   );

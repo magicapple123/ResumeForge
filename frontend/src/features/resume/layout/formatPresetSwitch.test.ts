@@ -93,4 +93,27 @@ describe("layoutWithFormatPreset", () => {
     // 字号系数仍然保留：版式预设不管字号。
     expect(next.format_config?.font_scale_adjust).toBe(1.1);
   });
+
+  it("#7 绝对尺寸新键同样由版式预设接管（不清就会盖住新预设）", () => {
+    const next = layoutWithFormatPreset(
+      {
+        ...BASE,
+        format_config: {
+          ...BASE.format_config,
+          name_size_em: 2.05,
+          section_title_size_em: 1.02,
+          entry_gap_em: 1.03,
+          photo_width_em: 8,
+        },
+      },
+      "compact",
+      PRESETS,
+    );
+    for (const key of ["name_size_em", "section_title_size_em", "entry_gap_em"]) {
+      expect(next.format_config).not.toHaveProperty(key);
+    }
+    // 照片尺寸不属于版式预设（与旧 photo_scale 一样由用户保留）。
+    expect(next.format_config?.photo_width_em).toBe(8);
+    expect(next.format_config?.font_scale_adjust).toBe(1.1);
+  });
 });

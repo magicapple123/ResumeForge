@@ -264,7 +264,6 @@ const document = {
   "document.field.publicUrl": "公开链接",
   "document.field.customContent": "正文内容",
   "document.editor.styleEntry": "调整排版",
-  "document.editor.stylePopoverTitle": "正在改：{scope}",
 } as const;
 
 export default document;

@@ -13,7 +13,7 @@
 |---|---|---|---|
 | ``page_padding`` | float mm | 0 – 26 | 模板 ``padding_mm`` |
 | ``page_padding_top/right/bottom/left`` | float mm | 0 – 26 | ``page_padding`` → 模板 ``padding_mm`` |
-| ``photo_scale`` | float 系数 | 0.6 – 1.6 | ``1.0``（= 模板原尺寸） |
+| ``photo_scale`` | float 系数 | 0.4 – 2.4 | ``1.0``（= 模板原尺寸） |
 | ``name_scale`` | float 系数 | 0.8 – 1.3 | ``1.0``（= 模板基准 1.86/1.6/…） |
 | ``section_title_scale`` | float 系数 | 0.85 – 1.25 | ``1.0``（= 模板基准 1.14/1.05/…） |
 | ``entry_gap`` | float 系数 | 0.6 – 1.8 | ``1.0``（= 模板基准 0.86/0.5/…） |
@@ -44,6 +44,8 @@ Python 侧抄一份 1.86 / 1.14 / 0.86 必然与 8 套模板漂移——每个�
 """
 
 from __future__ import annotations
+
+from .resume_absolute_sizes import ABSOLUTE_BOUNDS, ABSOLUTE_SIZE_KEYS
 
 # ===== 键名 =====
 
@@ -108,7 +110,9 @@ DEFAULT_SCALE = 1.0
 
 # 需要白名单放行、但不进 ``FORMAT_FIELDS`` 的全部键：
 # 四条分边页边距 + ``photo_scale`` + 三个系数。
-EXTRA_FORMAT_KEYS = frozenset({*PAGE_MARGIN_KEYS.values(), PHOTO_SCALE_KEY, *SCALE_KEYS})
+EXTRA_FORMAT_KEYS = frozenset(
+    {*PAGE_MARGIN_KEYS.values(), PHOTO_SCALE_KEY, *SCALE_KEYS, *ABSOLUTE_SIZE_KEYS}
+)
 
 # ===== 区间（与 ``FORMAT_FIELDS["page_padding"]`` 完全一致）=====
 #
@@ -123,10 +127,10 @@ PAGE_MARGIN_MIN = 0.0
 PAGE_MARGIN_MAX = 26.0
 PAGE_MARGIN_STEP = 0.1
 
-# 照片系数：0.6 时 classic 照片约 14×18mm（还认得出脸）；1.6 时约 37×48mm，页头仍宽裕
-# （正文宽最少 158mm）。放到 2.0 会让页头比正文高出 60mm，把一页简历的头部吃掉五分之一。
-PHOTO_SCALE_MIN = 0.6
-PHOTO_SCALE_MAX = 1.6
+# 照片系数：0.4 时 classic 照片约 9.3×11.9mm（还认得出脸）；2.4 时约 56.0×71.1mm。
+# 不做页头自动封顶（§6.1 参数即呈现），挤占页头由溢出提示兜底。
+PHOTO_SCALE_MIN = 0.4
+PHOTO_SCALE_MAX = 2.4
 PHOTO_SCALE_STEP = 0.02
 
 # "没设过"时照片就是模板原尺寸。写成常量而不是各处 ``1.0``，是为了让"缺键 = 不变"这条
@@ -158,6 +162,8 @@ def extra_bounds(key: str) -> tuple[float, float]:
     未知键返回 ``page_padding`` 那一档区间——它不会发生（``EXTRA_FORMAT_KEYS`` 是唯一的
     调用来源），但宁可给一个合法区间也不要抛异常：白名单是"过滤"环节，不该成为崩溃点。
     """
+    if key in ABSOLUTE_BOUNDS:
+        return ABSOLUTE_BOUNDS[key]
     if key == PHOTO_SCALE_KEY:
         return PHOTO_SCALE_MIN, PHOTO_SCALE_MAX
     scale_bounds = _SCALE_MIN_MAX.get(key)
@@ -172,7 +178,7 @@ def clamp_page_margin(value: float) -> float:
 
 
 def clamp_photo_scale(value: float) -> float:
-    """把照片系数收进 ``[0.6, 1.6]``。"""
+    """把照片系数收进 ``[0.4, 2.4]``。"""
     return min(PHOTO_SCALE_MAX, max(PHOTO_SCALE_MIN, float(value)))
 
 
@@ -269,8 +275,10 @@ def resolve_page_margins(
         # 只有"一条支路都没有、没有总、也没有 legacy_margin_mm"这一种状态才认模板的分边：
         # "支路不全"那个兜底分支的语义是**整组作废、等价于没设过**，但它同时意味着调用方
         # 已经拿到过用户的输入，四边一律按老口径相等更安全（这条边界一个字节都不动）。
-        if not _has_any_side(values) and _as_float(values.get(PAGE_PADDING_KEY)) is None and (
-            legacy_margin_mm is None
+        if (
+            not _has_any_side(values)
+            and _as_float(values.get(PAGE_PADDING_KEY)) is None
+            and (legacy_margin_mm is None)
         ):
             side_pair = _template_side_pair(template_sides)
             if side_pair is not None:
@@ -282,7 +290,9 @@ def resolve_page_margins(
 
 def _has_any_side(values: dict) -> bool:
     """这份配置里**有没有任何一条**分边页边距键（``page_padding_top/right/bottom/left``）。"""
-    return any(_as_float(values.get(PAGE_MARGIN_KEYS[side])) is not None for side in PAGE_MARGIN_SIDES)
+    return any(
+        _as_float(values.get(PAGE_MARGIN_KEYS[side])) is not None for side in PAGE_MARGIN_SIDES
+    )
 
 
 def _template_side_pair(template_sides: object) -> tuple[float, float] | None:
@@ -301,7 +311,7 @@ def _template_side_pair(template_sides: object) -> tuple[float, float] | None:
 
 
 def resolve_photo_scale(config: dict | None) -> float:
-    """解析照片系数：缺键 = ``1.0``（模板原尺寸），越界值收进 ``[0.6, 1.6]``。
+    """解析照片系数：缺键 = ``1.0``（模板原尺寸），越界值收进 ``[0.4, 2.4]``。
 
     系数的落点只有两个：``format_css`` 的 ``--photo-scale`` 变量（HTML）与
     ``resolve_layout`` 里乘进 ``photo_width_ratio`` / ``photo_height_ratio``（PDF/Word）。

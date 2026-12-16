@@ -22,6 +22,13 @@
  * 两端各钉一次：后端 `tests/test_export_format_config.py`，前端 `resumeScaleParams.test.ts`。
  */
 import type { ResumeFormatConfig, ResumeTemplateCatalog } from "../types";
+import {
+  CLASSIC_TEMPLATE_SIZE_DEFAULTS,
+  isScaleCustomized as isAbsoluteScaleCustomized,
+  resolveScaleFactor,
+  withScaleFactor,
+  type TemplateSizeDefaults,
+} from "./resumeAbsoluteSize";
 
 /** 三个系数键。书写顺序就是 `:root` 声明的产出顺序（后端 `SCALE_KEYS_ORDER`）。 */
 export const SCALE_KEYS = ["name_scale", "section_title_scale", "entry_gap"] as const;
@@ -47,18 +54,15 @@ export const SCALE_BOUNDS: Record<ScaleKey, ScaleBounds> = {
   entry_gap: { min: 0.6, max: 1.8, step: 0.05 },
 };
 
-/** CSS 变量名：与后端 `SCALE_CSS_VARS` 和 8 个模板里的字面量逐字一致。 */
+/** 新绝对 CSS 变量名（#7：`--name-em` / `--section-title-em` / `--entry-gap-em`）。 */
 export const SCALE_CSS_VARS: Record<ScaleKey, string> = {
-  name_scale: "--name-scale",
-  section_title_scale: "--section-title-scale",
-  entry_gap: "--entry-gap",
+  name_scale: "--name-em",
+  section_title_scale: "--section-title-em",
+  entry_gap: "--entry-gap-em",
 };
 
 /** "没设过"的系数值。写成常量而不是各处 `1`，让"缺键 = 不变"只有一个出处。 */
 export const DEFAULT_SCALE = 1;
-
-/** 浮点比较容差：滑杆步长 0.02，序列化后可能出现 1.1500000000000001 这样的尾巴。 */
-const EPSILON = 1e-9;
 
 /** `section_gap` 的兜底区间：正常情况下取目录 `format_fields` 的值，这里只是旧目录的回落。 */
 export const SECTION_GAP_FALLBACK_BOUNDS: ScaleBounds = { min: 0.6, max: 2.2, step: 0.1 };
@@ -83,44 +87,36 @@ export function clampScale(key: ScaleKey, value: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** 读某个系数：缺键 / 非数字 → `DEFAULT_SCALE`；越界 → 夹紧。 */
+/** 读某个系数（相对经典基准的倍数）：新键优先 → 旧系数 × 模板默认 → 模板默认；越界夹紧。 */
 export function resolveScale(
   config: ResumeFormatConfig | Record<string, unknown> | undefined | null,
   key: ScaleKey,
+  defaults: TemplateSizeDefaults = CLASSIC_TEMPLATE_SIZE_DEFAULTS,
 ): number {
-  const raw = (config as Record<string, unknown> | undefined | null)?.[key];
-  if (typeof raw !== "number" || !Number.isFinite(raw)) return DEFAULT_SCALE;
-  return clampScale(key, raw);
+  return clampScale(key, resolveScaleFactor(config, key, defaults));
 }
 
 /**
- * 写某个系数：数值 = 写入（夹紧后落库）；`null` 或 ≈1 = **删键**（回到随模板）。
+ * 写某个系数：写入新绝对键 `*_size_em`（经典基准 × 系数），并删旧系数键；
+ * `null` = 新旧键一起删（回到随模板）。
  *
- * 删键而不是写回 1：存储里"没调过"与"调成 1"应当是同一形态，否则以后模板基准调整时，
- * 这些简历不会跟着变——与行距 / 页边距的"删键即随模板"是同一条语义。
+ * 注意：系数 = 1 不再等于「删键」——它表示"经典模板基准的绝对大小"（如姓名 1.86em），
+ * 在 scholar（默认 2.0em）下切去会真实变小，所以只由 `null` 表示恢复默认。
  */
 export function withScale(
   config: ResumeFormatConfig | undefined | null,
   key: ScaleKey,
   value: number | null,
 ): ResumeFormatConfig {
-  const next: ResumeFormatConfig = { ...(config ?? {}) };
-  if (value === null || Math.abs(value - DEFAULT_SCALE) <= EPSILON) {
-    delete next[key];
-    return next;
-  }
-  next[key] = clampScale(key, value);
-  return next;
+  return withScaleFactor(config, key, value === null ? null : clampScale(key, value));
 }
 
-/** 用户是否调过某个系数（决定"随模板"胶囊与复位按钮的可用性）。 */
+/** 用户是否调过某个系数（新键或旧系数键任一存在）。 */
 export function isScaleCustomized(
   config: ResumeFormatConfig | undefined | null,
   key: ScaleKey,
 ): boolean {
-  const raw = (config as Record<string, unknown> | undefined | null)?.[key];
-  if (typeof raw !== "number" || !Number.isFinite(raw)) return false;
-  return Math.abs(raw - DEFAULT_SCALE) > EPSILON;
+  return isAbsoluteScaleCustomized(config, key);
 }
 
 /**

@@ -26,6 +26,8 @@ import {
   resumeTemplateLabel,
 } from "../../../i18n/enum/resumeCatalog";
 import { layoutWithFormatPreset } from "./layoutWithFormatPreset";
+import { layoutWithTemplate } from "./layoutWithTemplate";
+import { templateSizeDefaults } from "../../../utils/resumeAbsoluteSize";
 import HintDetail from "../../../components/common/HintDetail";
 import { formatPresetLabelOf } from "./resumeTemplatePresetLabel";
 import ResumeLanguageSelect from "./ResumeLanguageSelect";
@@ -202,7 +204,19 @@ export default function ResumeTemplateControls({
         // 字号档位写回这份简历：所有者（预览 / 制作台 / 生成配置）负责重排，
         // 于是"在模板界面选字号"与"看到新字号"是同一次动作。
         onFontScaleChange={(font_scale) => onChange({ ...layout, font_scale })}
-        onSelect={(template) => onChange({ ...layout, template })}
+        // #7：切模板默认清旧模板绑定的偏移/裁剪（`{ keepFineTuning: true }` 时保留），
+        // 并把旧数据里的系数键按旧模板基准迁成绝对 em 再切（尺寸不随模板变）。
+        onSelect={(template, options) =>
+          onChange(
+            layoutWithTemplate(layout, template, {
+              ...options,
+              templateDefaults: templateSizeDefaults(
+                layout.template,
+                (catalog?.template_layouts ?? undefined) as Record<string, unknown> | undefined,
+              ),
+            }),
+          )
+        }
         resumeId={resumeId}
         content={content}
         onTrialAdopt={onTrialAdopt}

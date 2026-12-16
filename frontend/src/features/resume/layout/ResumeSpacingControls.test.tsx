@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 describe("ResumeSpacingControls · 系数", () => {
-  it("条目间距：拖动只注探针，静置后只写 entry_gap", async () => {
+  it("条目间距：拖动只注探针，静置后只写 entry_gap_em", async () => {
     const { ref, setLiveProbe } = makePreviewRef();
     const onChange = renderGroup({ previewRef: ref });
     const label = t("workbench.param.entry-gap");
@@ -64,13 +64,14 @@ describe("ResumeSpacingControls · 系数", () => {
       await screen.findByRole("button", { name: t("workbench.param.increaseAria", { label }) }),
     );
 
-    // 拖动中：探针立刻生效，一次请求都不发。
-    expect(setLiveProbe).toHaveBeenCalledWith(":root { --entry-gap: 1.05; }");
+    // 拖动中：探针立刻生效（#7 写绝对 em：0.86 × 1.05 = 0.903）。
+    expect(setLiveProbe).toHaveBeenCalledWith(":root { --entry-gap-em: 0.903; }");
     expect(onChange).not.toHaveBeenCalled();
 
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     const next = lastLayout(onChange);
-    expect(next.format_config?.entry_gap).toBe(1.05);
+    expect(next.format_config?.entry_gap_em).toBe(0.903);
+    expect(next.format_config?.entry_gap).toBeUndefined();
     // 强调色是另一项覆盖，不被这次提交吃掉。
     expect(next.format_config?.accent).toBe("#123456");
   });

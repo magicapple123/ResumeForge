@@ -66,6 +66,7 @@ const trial = {
   "trial.limit.serif":
     "Headings use a serif font; the exact PDF uses the built-in sans-serif font, so letterforms may differ",
   "trial.limit.none": "No known format differences",
+  "trial.keepFineTuning": "Keep photo offset/crop fine-tuning",
 } as const;
 
 export default trial;

@@ -52,6 +52,9 @@ _DOCUMENT_CSS = """
      的最小结构，内置 9 套模板自己的 .skill-list 规则仍然优先（Q26）。 */
   :where(.skill-list) { list-style: none; margin: 0; padding-left: 0; }
   :where(.skill-list > li) { display: inline-block; margin: 0 calc(var(--fs) * 0.57) calc(var(--fs) * 0.36) 0; }
+  /* 长技能条目：独占整行的正文样式，不套标签框（胶囊/描边/项目符号只属于 .skill-list li）。
+     字号跟随正文，行距与正文一致，底部留一行内边距。 */
+  .skill-long { font-size: var(--fs); line-height: inherit; margin: 0 0 calc(var(--fs) * 0.2) 0; }
   .body-paragraph { margin-bottom: calc(var(--fs) * 0.21); }
   .entry .body-paragraph:last-child { margin-bottom: 0; }
   /* 条目级分页（计划 §6.2）：只作用于打印/分页引擎。 */

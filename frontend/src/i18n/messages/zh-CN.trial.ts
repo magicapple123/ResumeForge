@@ -117,6 +117,7 @@ const trial = {
   "trial.limit.title": "已知差异",
   "trial.limit.serif": "标题为衬线字族，精确 PDF 用内置黑体，字形可能不同",
   "trial.limit.none": "没有已知格式差异",
+  "trial.keepFineTuning": "保留照片偏移/裁剪微调",
 } as const;
 
 export default trial;

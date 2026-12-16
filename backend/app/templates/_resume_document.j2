@@ -127,13 +127,28 @@
 {%- endif -%}
 {%- endmacro %}
 
-{# inline 板块（技能 / 语言）：SectionPlan.rows 每个元素是一个条目（一行），一行一个
-   <li>——9 套模板的标签观感全部来自 `.skill-list li` 的 CSS（填充/描边胶囊/项目符号…），
-   所以这里必须输出真正的 `ul.skill-list > li`，否则 9 套模板的标签样式全部失配（2026-10-31
-   Q26）。条目内多个字段用「 · 」分隔（计划 §6.4 的 inline 口径）；HTML 靠 <li> 分行，
-   不再输出「；」条目分隔符（row_separator 只留给 Word/Markdown 那种连续文本渲染器）。 #}
+{# inline 板块（技能 / 语言）：SectionPlan.skill_groups 由 planner 按统一口径分组——
+   tags 组是标签行（每组最多 N 个，N 来自 skill_columns / 模板默认），long 组是长条目
+   整行（不套标签框）。标签观感全部来自 `.skill-list li` 的 CSS（填充/描边胶囊/项目符号…），
+   所以 tags 组必须输出真正的 `ul.skill-list > li`，否则 9 套模板的标签样式全部失配
+   （2026-10-31 Q26）；条目内多个字段用「 · 」分隔（计划 §6.4 的 inline 口径）。
+   分组缺失时回退到 `rows` 输出单个 ul（旧路径兼容）。 #}
 {% macro inline_block(section) -%}
-{%- if section.rows %}
+{%- if section.skill_groups %}
+{%- for group in section.skill_groups %}
+{%- if group.kind == "long" %}
+{%- for row in group.rows %}
+<div class="skill-long" data-role="body">{% for cell in row %}{% if not loop.first and cell_needs_separator(cell) %} · {% endif %}{{ role_spans(cell.segments) }}{% endfor %}</div>
+{%- endfor %}
+{%- else %}
+<ul class="skill-list" data-role="body">
+{%- for row in group.rows %}
+<li>{% for cell in row %}{% if not loop.first and cell_needs_separator(cell) %} · {% endif %}{{ role_spans(cell.segments) }}{% endfor %}</li>
+{%- endfor %}
+</ul>
+{%- endif %}
+{%- endfor %}
+{%- elif section.rows %}
 <ul class="skill-list" data-role="body">
 {%- for row in section.rows %}
 <li>{% for cell in row %}{% if not loop.first and cell_needs_separator(cell) %} · {% endif %}{{ role_spans(cell.segments) }}{% endfor %}</li>

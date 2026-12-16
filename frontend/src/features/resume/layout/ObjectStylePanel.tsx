@@ -90,6 +90,11 @@ interface Props {
    * 视口空间限制，平铺 536px 会把触发内容压住；左栏参数面板有纵向空间，保持平铺。
    */
   collapsibleGroups?: boolean;
+  /**
+   * #10：浮层铬件——头部名称/范围胶囊与吸底页脚由外壳承载，面板内不再重复状态行与
+   * 来源大胶囊；行控件走紧凑单行变体。左栏平铺面板保持原有外观，不受此开关影响。
+   */
+  popoverChrome?: boolean;
   disabled?: boolean;
   previewRef?: RefObject<ResumePreviewHandle | null>;
   onChange: (layout: ResumeLayout) => void;
@@ -109,6 +114,7 @@ export default function ObjectStylePanel({
   headerField = null,
   lockScope = false,
   collapsibleGroups = false,
+  popoverChrome = false,
   disabled = false,
   previewRef,
   onChange,
@@ -175,6 +181,9 @@ export default function ObjectStylePanel({
     ? readObjectRoleStyle(domains, targetId, scopeRole)
     : readObjectStyle(domains, targetId);
   const ownCount = Object.keys(ownStyle).length;
+  /** #10：分组头右侧徽标——该组内已写成显式覆盖的属性数；N=0 不渲染。 */
+  const groupOwnCount = (groupRows: StylePropKey[]) =>
+    groupRows.filter((prop) => ownStyle[prop] !== undefined).length;
   // 对象级字号同样是"乘在对象基准（=1.0）上的系数"，显示值需要乘回基准。
   const baseRatio = roleBaseRatio(defaults);
   const basePx = catalog?.font_scales?.find((scale) => scale.name === layout.font_scale)?.base_px;
@@ -281,18 +290,21 @@ export default function ObjectStylePanel({
           commit(prop, next === null ? null : storedStyleValue(prop, next, baseRatio))
         }
         testId={`style-row-object-${prop}`}
+        compact={popoverChrome}
       />
     );
   };
 
   return (
     <section className="resume-typography-panel" aria-label={t("typography.object.more")}>
-      <Typography.Text type="secondary">
-        {t("typography.entryStyle.status", {
-          name,
-          scope: t(scopeLabelKey),
-        })}
-      </Typography.Text>
+      {!popoverChrome ? (
+        <Typography.Text type="secondary">
+          {t("typography.entryStyle.status", {
+            name,
+            scope: t(scopeLabelKey),
+          })}
+        </Typography.Text>
+      ) : null}
       {!lockScope && !headerMode && (
         <div className="resume-typography-scope" data-entry-style-scope="1">
           <Space size={6} wrap>
@@ -360,6 +372,11 @@ export default function ObjectStylePanel({
                   onClick={() => setOpenGroup(open ? "none" : group.id)}
                 >
                   <span className="resume-typography-group-name">{t(group.label)}</span>
+                  {groupOwnCount(groupRows) > 0 ? (
+                    <span className="resume-typography-group-count">
+                      {t("typography.objectGroup.count", { count: groupOwnCount(groupRows) })}
+                    </span>
+                  ) : null}
                   {open ? (
                     <DownOutlined className="resume-typography-group-caret" />
                   ) : (
@@ -385,49 +402,89 @@ export default function ObjectStylePanel({
         // 300px 宽这一句要吃两行 40px，正是超出 360 的那 40px。
         <Typography.Text type="secondary">{t("typography.object.levelHint")}</Typography.Text>
       ) : null}
-      <Space size={8} wrap>
-        <Tag
-          color={ownCount > 0 ? "blue" : undefined}
-          style={{ marginInlineEnd: 0 }}
-          data-entry-style-source={ownCount > 0 ? "object" : "template"}
-        >
-          {t(
-            ownCount > 0
-              ? ENTRY_STYLE_SCOPE_SOURCES[scope]
-              : "typography.entryStyle.source.template",
-          )}
-        </Tag>
-        {onFreeze ? (
-          <Tooltip title={t("typography.painter.freezeHint")}>
+      {popoverChrome ? (
+        // #10：吸底页脚——左汇总（覆盖数 / 跟随模板），右恢复按钮；onFreeze 在场时保留固定当前样式。
+        <footer className="document-chip-style-popover-footer">
+          <span
+            className="document-chip-style-popover-summary"
+            data-entry-style-source={ownCount > 0 ? "object" : "template"}
+          >
+            {ownCount > 0
+              ? t("typography.entryStyle.summary.adjusted", { count: ownCount })
+              : t("typography.entryStyle.source.template")}
+          </span>
+          <span className="document-chip-style-popover-actions">
+            {onFreeze ? (
+              <Tooltip title={t("typography.painter.freezeHint")}>
+                <Button
+                  size="small"
+                  icon={<BgColorsOutlined />}
+                  disabled={disabled || undefined}
+                  aria-label={t("typography.painter.freeze")}
+                  onClick={() => {
+                    applyProbe("");
+                    onFreeze(scope);
+                  }}
+                >
+                  {t("typography.painter.freeze")}
+                </Button>
+              </Tooltip>
+            ) : null}
             <Button
+              type="text"
               size="small"
-              icon={<BgColorsOutlined />}
-              disabled={disabled || undefined}
-              aria-label={t("typography.painter.freeze")}
-              onClick={() => {
-                applyProbe("");
-                onFreeze(scope);
-              }}
+              disabled={ownCount === 0 || disabled || undefined}
+              aria-label={restoreLabel}
+              onClick={restore}
             >
-              {t("typography.painter.freeze")}
+              {t("typography.entryStyle.restoreShort")}
             </Button>
-          </Tooltip>
-        ) : null}
-        <Typography.Link
-          role="button"
-          tabIndex={0}
-          aria-label={restoreLabel}
-          onClick={restore}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
-            restore();
-          }}
-        >
-          {restoreLabel}
-        </Typography.Link>
-        <Typography.Text type="secondary">{t("typography.capability.word")}</Typography.Text>
-      </Space>
+          </span>
+        </footer>
+      ) : (
+        <Space size={8} wrap>
+          <Tag
+            color={ownCount > 0 ? "blue" : undefined}
+            style={{ marginInlineEnd: 0 }}
+            data-entry-style-source={ownCount > 0 ? "object" : "template"}
+          >
+            {t(
+              ownCount > 0
+                ? ENTRY_STYLE_SCOPE_SOURCES[scope]
+                : "typography.entryStyle.source.template",
+            )}
+          </Tag>
+          {onFreeze ? (
+            <Tooltip title={t("typography.painter.freezeHint")}>
+              <Button
+                size="small"
+                icon={<BgColorsOutlined />}
+                disabled={disabled || undefined}
+                aria-label={t("typography.painter.freeze")}
+                onClick={() => {
+                  applyProbe("");
+                  onFreeze(scope);
+                }}
+              >
+                {t("typography.painter.freeze")}
+              </Button>
+            </Tooltip>
+          ) : null}
+          <Typography.Link
+            role="button"
+            tabIndex={0}
+            aria-label={restoreLabel}
+            onClick={restore}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              restore();
+            }}
+          >
+            {restoreLabel}
+          </Typography.Link>
+        </Space>
+      )}
     </section>
   );
 }

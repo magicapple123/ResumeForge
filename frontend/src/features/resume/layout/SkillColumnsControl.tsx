@@ -7,8 +7,8 @@
  * `withScale` / 探针注入逻辑多出一个特例。四种取值与后端 `FORMAT_FIELDS.skill_columns`
  * 的 min/max/step 逐项一致（1–4）。
  *
- * 「跟随默认」= 删键：没设过时一行排几个由模板 CSS 决定，写死一个 3 会让存量简历
- * 的标签突然重排。
+ * 「跟随默认」= 删键：没设过时一行排几个由 planner 分组口径决定（scholar 默认 3、
+ * 其余流式），写死一个 3 会让存量简历的标签突然重排。
  */
 import { Segmented } from "antd";
 import { t } from "../../../i18n";

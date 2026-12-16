@@ -24,8 +24,10 @@ from typing import TYPE_CHECKING
 
 from fpdf.enums import XPos, YPos
 
+from ..resume.skill_layout import effective_skill_columns, group_skill_rows
 from .fonts import FONT_FAMILY
 from .layout import _PX_TO_MM, _PX_TO_PT
+from .skill_long import draw_long_entry
 from .theme import _hex_to_rgb
 
 if TYPE_CHECKING:  # pragma: no cover - 只为类型检查，运行时不能真导入 canvas（会循环导入）
@@ -396,84 +398,97 @@ def draw_skill_tags(
     if style is not None and style.color is not None:
         text_color = _hex_to_rgb(style.color) or text_color
 
-    # 逐标签选字体后量宽度：等宽字体的字宽与正文字体不同，混着量会让折行算错。
-    # `str.isascii()` 对空串也返回 True，但空标签已在上面被过滤掉。
-    use_mono = [layout.tag_mono and item.isascii() for item in items]
+    # 统一分组口径（与 HTML 规划层 / Word 同一套 `skill_layout`）：长条目独占整行、不套框；
+    # 短标签按每行最多 `columns` 个装箱。columns = 用户合法值优先；未设时 scholar 3、
+    # 其余模板流式（None）。分组顺序即原条目顺序，长条目插在它本来的位置，不整体提前。
+    columns = effective_skill_columns(layout.skill_columns, template=layout.template)
+    groups = group_skill_rows(items, columns=columns, text_of=lambda text: text)
 
-    # ===== 多列网格（scholar 的三列技能）=====
-    # 三列是模板 CSS 真实存在的排版（`grid-template-columns`），不是"预览专属效果"。
-    # 只对 `plain` 形态生效：带框标签的多列模板尚未出现，出现时在 `_draw_tag_grid`
-    # 里补形状分支，而不是在这里静默丢掉框。
-    if layout.tag_columns > 1 and tag_style == "plain":
-        _draw_tag_grid(
-            pdf,
-            items,
-            metrics,
-            columns=layout.tag_columns,
-            text_color=text_color,
-            use_mono=use_mono,
-        )
-        pdf.set_text_color(*body_text)
-        return
+    def _draw_short_group(entries: list[str]) -> None:
+        # 逐标签选字体后量宽度：等宽字体的字宽与正文字体不同，混着量会让折行算错。
+        # `str.isascii()` 对空串也返回 True，但空标签已在上面被过滤掉。
+        use_mono = [layout.tag_mono and entry.isascii() for entry in entries]
 
-    text_widths: list[float] = []
-    for item, mono in zip(items, use_mono, strict=True):
-        _select_tag_font(pdf, metrics, mono=mono)
-        text_widths.append(pdf.get_string_width(item))
-
-    # 标签外框宽度（**不含** dot 模板的分隔符）。居中对齐要按它算整行宽度。
-    box_widths = [_tag_box_width(text_width, metrics, tag_style) for text_width in text_widths]
-    widths = list(box_widths)
-    separator_width = 0.0
-    if tag_style == "dot":
-        # `.skill-list li::after{ content:"·"; margin-left: .7em }` + li 的 `margin-right`：
-        # 分隔符 与 它右侧的间距都算进**前一项**的宽度里，折行才会和预览同口径
-        # （分隔符跟着前一项走，不会单独漂到下一行行首）。
-        separator_width = pdf.get_string_width(_TAG_SEPARATOR)
-        widths = [
-            width + (metrics.gap_x + separator_width if index < len(items) - 1 else 0.0)
-            for index, width in enumerate(widths)
-        ]
-
-    available = pdf.frame_width
-    center = layout.tag_align == "center"
-    columns = int(getattr(layout, "skill_columns", 0) or 0)
-    if columns >= 1:
-        # 「每行最多 N 个」（R-08）：每个标签至少按"一行的 N 等分"记账，
-        # 第 N+1 个必然换行；比 N 等分更长的标签按自身宽度记账，于是长标签会独占一行。
-        # **只压折行、不压绘制**——单个超长标签仍按自身宽度画出来并如实溢出，
-        # 与 HTML 侧 `max-width` 允许长标签独占一行同义。
-        packed_rows = pack_rows_by_columns(widths, available, metrics.gap_x, columns)
-    else:
-        packed_rows = wrap_skill_tags(widths, max_width=available, gap=metrics.gap_x)
-    for row in packed_rows:
-        pdf.ensure_space(metrics.height + metrics.gap_y)
-        top = pdf.get_y()
-        left = pdf.frame_left
-        if center:
-            # 行宽 = 各标签外框宽 + 之间的间距；超宽（单个标签比整栏还宽）时不动，保持左沿对齐，
-            # 与浏览器的 `text-align: center` 在溢出时的表现一致。
-            row_width = sum(box_widths[index] for index in row) + metrics.gap_x * (len(row) - 1)
-            left += max(0.0, (available - row_width) / 2.0)
-        for index in row:
-            width = widths[index]
-            _draw_tag_shape(
-                pdf, left, top, width, metrics, style=tag_style, fill=fill, accent=accent
+        # ===== 多列网格（scholar 默认三列；用户设了 N 列按 N 列）=====
+        # 列数来自分组口径（模板默认 + 用户覆盖），不再单独读 `layout.tag_columns`。
+        # 只对 `plain` 形态生效：带框标签的多列模板尚未出现，出现时在 `_draw_tag_grid`
+        # 里补形状分支，而不是在这里静默丢掉框。
+        if columns is not None and columns > 1 and tag_style == "plain":
+            _draw_tag_grid(
+                pdf,
+                entries,
+                metrics,
+                columns=columns,
+                text_color=text_color,
+                use_mono=use_mono,
             )
-            _select_tag_font(pdf, metrics, mono=use_mono[index])
-            pdf.set_text_color(*text_color)
-            pdf.set_xy(left + _text_offset(metrics, tag_style), top)
-            pdf.cell(text_widths[index], metrics.height, items[index])
+            return
 
-            if style == "dot" and index < len(items) - 1:
-                # 分隔符用模板 `--line` 的颜色，跟着前一项的右沿走。
-                pdf.set_text_color(*line_color)
-                pdf.set_xy(left + box_widths[index] + metrics.gap_x, top)
-                pdf.cell(separator_width, metrics.height, _TAG_SEPARATOR)
+        text_widths: list[float] = []
+        for entry, mono in zip(entries, use_mono, strict=True):
+            _select_tag_font(pdf, metrics, mono=mono)
+            text_widths.append(pdf.get_string_width(entry))
 
-            left += width + metrics.gap_x
-        pdf.set_y(top + metrics.height + metrics.gap_y)
-        pdf.set_x(pdf.frame_left)
+        # 标签外框宽度（**不含** dot 模板的分隔符）。居中对齐要按它算整行宽度。
+        box_widths = [_tag_box_width(text_width, metrics, tag_style) for text_width in text_widths]
+        widths = list(box_widths)
+        separator_width = 0.0
+        if tag_style == "dot":
+            # `.skill-list li::after{ content:"·"; margin-left: .7em }` + li 的 `margin-right`：
+            # 分隔符 与 它右侧的间距都算进**前一项**的宽度里，折行才会和预览同口径
+            # （分隔符跟着前一项走，不会单独漂到下一行行首）。
+            separator_width = pdf.get_string_width(_TAG_SEPARATOR)
+            widths = [
+                width + (metrics.gap_x + separator_width if index < len(entries) - 1 else 0.0)
+                for index, width in enumerate(widths)
+            ]
+
+        available = pdf.frame_width
+        center = layout.tag_align == "center"
+        if columns is not None:
+            # 「每行最多 N 个」（R-08）：每个标签至少按"一行的 N 等分"记账，
+            # 第 N+1 个必然换行；比 N 等分更长的标签按自身宽度记账，于是长标签会独占一行。
+            # **只压折行、不压绘制**——单个超长标签仍按自身宽度画出来并如实溢出，
+            # 与 HTML 侧"长标签独占一行"同义。
+            packed_rows = pack_rows_by_columns(widths, available, metrics.gap_x, columns)
+        else:
+            packed_rows = wrap_skill_tags(widths, max_width=available, gap=metrics.gap_x)
+        for row in packed_rows:
+            pdf.ensure_space(metrics.height + metrics.gap_y)
+            top = pdf.get_y()
+            left = pdf.frame_left
+            if center:
+                # 行宽 = 各标签外框宽 + 之间的间距；超宽（单个标签比整栏还宽）时不动，保持左沿对齐，
+                # 与浏览器的 `text-align: center` 在溢出时的表现一致。
+                row_width = sum(box_widths[index] for index in row) + metrics.gap_x * (len(row) - 1)
+                left += max(0.0, (available - row_width) / 2.0)
+            for index in row:
+                width = widths[index]
+                _draw_tag_shape(
+                    pdf, left, top, width, metrics, style=tag_style, fill=fill, accent=accent
+                )
+                _select_tag_font(pdf, metrics, mono=use_mono[index])
+                pdf.set_text_color(*text_color)
+                pdf.set_xy(left + _text_offset(metrics, tag_style), top)
+                pdf.cell(text_widths[index], metrics.height, entries[index])
+
+                if tag_style == "dot" and index < len(entries) - 1:
+                    # 分隔符用模板 `--line` 的颜色，跟着前一项的右沿走。
+                    pdf.set_text_color(*line_color)
+                    pdf.set_xy(left + box_widths[index] + metrics.gap_x, top)
+                    pdf.cell(separator_width, metrics.height, _TAG_SEPARATOR)
+
+                left += width + metrics.gap_x
+            pdf.set_y(top + metrics.height + metrics.gap_y)
+            pdf.set_x(pdf.frame_left)
+
+    for group in groups:
+        if group.kind == "long":
+            # 长条目：整行正文段落，不套标签外框（胶囊 / 描边 / 项目符号只属于短标签）。
+            for entry in group.entries:
+                draw_long_entry(pdf, entry, base, text_color)
+        else:
+            _draw_short_group(list(group.entries))
 
     # 标签用强调色 / 辅助色写字，用完必须把文字颜色还原，否则后面的正文也会跟着变色。
     pdf.set_text_color(*body_text)

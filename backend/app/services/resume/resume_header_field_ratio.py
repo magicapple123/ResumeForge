@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .resume_layout_overrides import resolve_scale
+from .resume_absolute_sizes import resolve_name_size_em
 from .resume_template_layout import template_layout_defaults
 
 #: 页眉区域 → 模板默认值字典里的比例键（与 PDF `draw_header` 逐项对应）。
@@ -54,20 +54,22 @@ def header_field_ratios(
         return {}
     defaults = template_layout_defaults(template)
     config = dict(format_config) if format_config is not None else None
-    name_mul = resolve_scale(config, "name_scale")
+    # #7：姓名基准就是绝对 `name_size_em`（新键；否则旧 `name_scale` × 模板基准；否则模板默认），
+    # 与 PDF `resolve_layout().name_ratio` / 模板 `--name-em` 同源。
+    name_size_em = resolve_name_size_em(config, template)
     ratios: dict[str, float] = {}
 
-    def collect(segments, area: str, *, multiplier: float = 1.0) -> None:
+    def collect(segments, area: str, *, ratio_override: float | None = None) -> None:
         value = defaults.get(_AREA_RATIO_KEYS[area])
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return
-        ratio = float(value) * multiplier
+        ratio = float(ratio_override) if ratio_override is not None else float(value)
         for segment in segments or []:
             path = getattr(segment, "path", "")
             if path:
                 ratios[path] = ratio
 
-    collect(getattr(header, "name", None), "name", multiplier=name_mul)
+    collect(getattr(header, "name", None), "name", ratio_override=name_size_em)
     collect(getattr(header, "name_meta", None), "name_meta")
     collect(getattr(header, "subtitle", None), "subtitle")
     for line in getattr(header, "contact_lines", None) or []:

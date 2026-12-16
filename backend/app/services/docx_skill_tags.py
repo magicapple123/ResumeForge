@@ -61,6 +61,7 @@ from .docx_rich import add_rich_runs
 from .pdf_exporter import _PX_TO_PT
 from .pdf_exporter.theme import _hex_to_rgb
 from .resume.document_html import join_cell_texts
+from .resume.skill_layout import effective_skill_columns, group_skill_rows
 
 # `w:rPr` 的子元素顺序由 schema 固定：… → bdr → shd → fitText → vertAlign → …
 # 顺序错了 Word 会判定文件损坏，所以把"排在自己后面的那些标签"一次写全。
@@ -197,9 +198,8 @@ def draw_inline_section(
     * ``dot``      —— 无底色，标签后跟「·」分隔（compact）；
     * ``plain``    —— 纯文字（minimal / scholar / editorial）。
 
-    不新增段落：整个分区的标签写在**同一段**里，由 Word 在标签之间的空格处自然折行
-    （见 `_add_gap_run`）。只用 `w:br` 强行分行会在标签宽度未知时提前/滞后断行，反而与
-    预览的换行位置差得更远。
+    标签行内由 Word 在标签之间的空格处自然折行（见 `_add_gap_run`）；长条目单独成段、
+    按正文样式排，不套标签块。分组口径与 HTML 规划层 / PDF 同一套 `skill_layout`。
     """
     labels = tag_labels(section)
     if not labels:
@@ -226,37 +226,50 @@ def draw_inline_section(
         box_border = accent
         box_sz = border_sz
 
-    node = paragraph(doc)
-    if style is not None and style.align is not None:
-        node.paragraph_format.alignment = align_value(style.align)
-    if style is not None and style.line_height:
-        node.paragraph_format.line_spacing = float(style.line_height)
     set_font = partial(set_run_font, font_name=theme.font_name)
-    for index, label in enumerate(labels):
-        if index:
-            _add_gap_run(
-                node,
-                gap_pt=gap_pt,
-                size_pt=size_pt,
-                text_color=text_color,
-                set_font=set_font,
-            )
-        start = len(node.runs)
-        if tag_style == "left_bar":
-            bar = node.add_run(_LEFT_BAR_GLYPH)
-            set_font(bar, size_pt=size_pt, color=accent)
-        add_rich_runs(node, label, set_font, size_pt=size_pt, color=text_color)
-        for run in node.runs[start:]:
-            decorate_run(
-                run,
-                fill=box_fill,
-                border_color=box_border,
-                border_sz=box_sz,
-                space_pt=pad_pt,
-            )
-        if tag_style == "dot" and index < len(labels) - 1:
-            separator = node.add_run(_TAG_SEPARATOR)
-            set_font(separator, size_pt=size_pt, color=theme.muted_text)
+    # 统一分组：长条目独占整行、不套框；短标签按每行最多 columns 个装箱（None = 流式）。
+    columns = effective_skill_columns(layout.skill_columns, template=layout.template)
+    groups = group_skill_rows(labels, columns=columns, text_of=lambda s: s)
+
+    for group in groups:
+        node = paragraph(doc)
+        if style is not None and style.align is not None:
+            node.paragraph_format.alignment = align_value(style.align)
+        if style is not None and style.line_height:
+            node.paragraph_format.line_spacing = float(style.line_height)
+
+        if group.kind == "long":
+            # 长条目：整行正文段落，不套标签块（字号跟随正文，不是标签比例）。
+            long_size_pt = base * _PX_TO_PT
+            for label in group.entries:
+                add_rich_runs(node, label, set_font, size_pt=long_size_pt, color=theme.body_text)
+            continue
+
+        for index, label in enumerate(group.entries):
+            if index:
+                _add_gap_run(
+                    node,
+                    gap_pt=gap_pt,
+                    size_pt=size_pt,
+                    text_color=text_color,
+                    set_font=set_font,
+                )
+            start = len(node.runs)
+            if tag_style == "left_bar":
+                bar = node.add_run(_LEFT_BAR_GLYPH)
+                set_font(bar, size_pt=size_pt, color=accent)
+            add_rich_runs(node, label, set_font, size_pt=size_pt, color=text_color)
+            for run in node.runs[start:]:
+                decorate_run(
+                    run,
+                    fill=box_fill,
+                    border_color=box_border,
+                    border_sz=box_sz,
+                    space_pt=pad_pt,
+                )
+            if tag_style == "dot" and index < len(group.entries) - 1:
+                separator = node.add_run(_TAG_SEPARATOR)
+                set_font(separator, size_pt=size_pt, color=theme.muted_text)
 
 
 __all__ = ["decorate_run", "draw_inline_section", "tag_labels", "tag_text_color"]

@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from .resume_absolute_sizes import normalize_format_for_template
 from .resume_layout import (
     _FONT_STEP,
     _LINE_HEIGHT_STEP,
@@ -223,7 +224,9 @@ def build_fit_ladder(
     def add(key: str, label: str, patch: dict[str, Any], probe_extra: str = "") -> None:
         accumulated.update(patch)
         config = dict(accumulated)
-        css = format_css(config) + ("\n" + probe_extra if probe_extra else "")
+        css = format_css(normalize_format_for_template(config, template)) + (
+            "\n" + probe_extra if probe_extra else ""
+        )
         ladder.append(FitCandidate(key=key, label=label, config=config, css=css))
 
     padding = current["page_padding"]

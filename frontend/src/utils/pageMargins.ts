@@ -69,17 +69,6 @@ export const MAX_PAGE_MARGIN = MAX_PAGE_PADDING;
 /** 单边的步长：与后端 `PAGE_MARGIN_STEP` 一致（0.1mm，与 `page_padding` 同精度）。 */
 export const PAGE_MARGIN_STEP = 0.1;
 
-/** 照片系数键名（与后端 `PHOTO_SCALE_KEY` 逐字一致）。 */
-export const PHOTO_SCALE_KEY = "photo_scale";
-/** 照片系数下限：0.6 时经典模板照片约 14×18mm，还认得出脸。 */
-export const MIN_PHOTO_SCALE = 0.6;
-/** 照片系数上限：1.6 时约 37×48mm，页头仍远宽裕（正文宽最少 158mm）。 */
-export const MAX_PHOTO_SCALE = 1.6;
-/** 照片系数步长：与后端 `PHOTO_SCALE_STEP` 一致（UI 层是整数百分比，步进 2%）。 */
-export const PHOTO_SCALE_STEP = 0.02;
-/** "没设过"时照片就是模板原尺寸。 */
-export const DEFAULT_PHOTO_SCALE = 1;
-
 /** 目录未下发 `padding_mm` 时的兜底（经典模板的 14mm，也是历史默认）。 */
 export const FALLBACK_TEMPLATE_PAGE_PADDING = 14;
 
@@ -126,17 +115,11 @@ function readNumber(config: MarginConfigLike, key: string): number | null {
  * 一个 `page_padding: "abc"` 在读的时候已经按"没设过"处理，不该再被复制进去。
  */
 function cloneConfig(config: MarginConfigLike): ResumeFormatConfig {
-  const next: ResumeFormatConfig = {};
-  if (!config) return next;
-  for (const [key, value] of Object.entries(config)) {
-    if (typeof value === "string" || typeof value === "number") {
-      next[key] = value;
-    } else if (Array.isArray(value)) {
-      // `section_order` 是唯一的数组键（字符串列表）；混进去的非字符串一律丢弃。
-      next[key] = value.filter((item): item is string => typeof item === "string");
-    }
-  }
-  return next;
+  // #7 复核：`format_config` 还装着 roles / objects / photo_crop 等域对象，必须原样带走；
+  // 旧实现只复制 string/number/数组，改一次页边距会把它们整块删掉。
+  const next: Record<string, unknown> = {};
+  if (config) for (const [key, value] of Object.entries(config)) next[key] = value;
+  return next as ResumeFormatConfig;
 }
 
 /** 删掉四条支路（原地改传入的副本）。 */
@@ -338,60 +321,6 @@ export function withResetMarginSide(
   return writeMargins(config, margins);
 }
 
-/**
- * 把照片系数收进 `[0.6, 1.6]` 并收口到 **2 位小数**；非有限值回落到 1.0（= 模板原尺寸）。
- *
- * 为什么是"收口到 2 位小数"而不是"量化到 2% 网格"：后端白名单只校验区间、不量化
- * （`validated_format_config` 里是 `round(number, 3)`），所以 `1.15` 是一个**合法**输入
- * （设计 §8.2 就拿它当例子）。把它量化到 1.14 会让探针说 114%、真实渲染画 115%——
- * 正是"松手后跳一下"那种最难解释的偏差。滑杆的 2% 步长只是 UI 手感，不该成为存储口径。
- */
-export function clampPhotoScale(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_PHOTO_SCALE;
-  const clamped = Math.min(MAX_PHOTO_SCALE, Math.max(MIN_PHOTO_SCALE, value));
-  return Math.round(clamped * 100) / 100;
-}
-
-/**
- * 解析照片系数：缺键 = `1.0`（与后端 `resolve_photo_scale` 一致），越界值夹紧。
- *
- * 注意它与页边距解析的差别：这里**夹紧**。原因是后端对 `photo_scale` 的越界值是"丢弃"
- * （退回 1.0），而 1.0 与夹紧到 1.6 的视觉差别巨大；前端夹紧保证"用户拖到哪就画到哪"，
- * 且 UI 永远写不出越界值，两者在合法输入上完全等价。
- */
-export function resolvePhotoScale(config: MarginConfigLike): number {
-  const raw = readNumber(config, PHOTO_SCALE_KEY);
-  if (raw === null) return DEFAULT_PHOTO_SCALE;
-  return clampPhotoScale(raw);
-}
-
-/** 系数 → 界面上的整数百分比（`1.15 → 115`）。UI 层只碰百分比，落库才 `/100`。 */
-export function toPhotoPercent(scale: number): number {
-  return Math.round(clampPhotoScale(scale) * 100);
-}
-
-/** 界面上的整数百分比 → 系数（`115 → 1.15`），会夹紧到 `[60, 160]`。 */
-export function fromPhotoPercent(percent: number): number {
-  if (!Number.isFinite(percent)) return DEFAULT_PHOTO_SCALE;
-  return clampPhotoScale(percent / 100);
-}
-
-/**
- * 写照片系数：`null` = 删键（回到 100% 随模板），数字 = 按百分比写入。
- *
- * 删键而不是写回 1.0：与行距/页边距同一语义——存储里"没调过"只有一种形态，
- * 以后模板若要改默认照片策略，这些简历才跟着变。
- */
-export function withPhotoScale(
-  config: MarginConfigLike,
-  percent: number | null,
-): ResumeFormatConfig {
-  const next = cloneConfig(config);
-  delete next[PHOTO_SCALE_KEY];
-  if (percent === null) return next;
-  return { ...next, [PHOTO_SCALE_KEY]: fromPhotoPercent(percent) };
-}
-
 // ===== 读取侧：控件需要知道"这个键设过没有"（不复用解析结果的形状） =====
 
 /**
@@ -431,14 +360,4 @@ export function sidesDifferingFromMaster(
     bottom: differs(margins.bottom),
     left: differs(margins.left),
   };
-}
-
-/** 用户是否设过照片系数（没设过 → `null`，读数显示「随模板」）。 */
-export function configuredPhotoScale(config: MarginConfigLike): number | null {
-  return readNumber(config, PHOTO_SCALE_KEY);
-}
-
-/** 系数 → 界面百分比。与 `toPhotoPercent` 同义，单独留一个命名是为了让控件读起来像"取显示值"。 */
-export function photoScalePercent(scale: number): number {
-  return toPhotoPercent(scale);
 }

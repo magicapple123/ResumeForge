@@ -254,9 +254,7 @@ def build_resume_docx(
     resolved_language = normalize_language(language)
     # 投递视角（W06 / v2 hidden）：隐藏项在排版前剔除；页数估算与文档正文因此同源。
     document = paper_document(
-        coerce_document(
-            content, language=resolved_language, format_config=format_config
-        )
+        coerce_document(content, language=resolved_language, format_config=format_config)
     )
     spec = template_spec(template)
     scale = FONT_SCALES.get(font_scale) or FONT_SCALES["standard"]
@@ -287,7 +285,7 @@ def build_resume_docx(
     # A4 长 CV：Word 只按 page_limit 估算 overflow、不截断内容，所以防御性上限用长 CV 的
     # 10 页（普通简历的 1–3 在调用方已按文档模式夹紧）。
     limit = max(1, min(int(page_limit), LONG_CV_MAX_PAGES))
-    plan = build_document_plan(document, format_config, resolved_language)
+    plan = build_document_plan(document, format_config, resolved_language, template=spec["name"])
 
     pages, overflow = _estimate_pages(
         document,

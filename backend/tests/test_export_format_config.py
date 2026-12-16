@@ -27,7 +27,6 @@ from app.services.export_pipeline import (
 from app.services.resume.resume_template_format import (
     FORMAT_FIELD_KEYS,
     FORMAT_FIELDS,
-    SCALE_CSS_VARS,
     SCALE_KEYS,
     SCALE_STEPS,
     SYSTEM_FONT,
@@ -175,6 +174,7 @@ def test_format_css_rules_match_frontend_probes():
     assert "body { padding: 14mm !important; }" in css
     assert "1.70000" not in css
 
+
 # ===== 三个"乘在模板基准上"的系数（name_scale / section_title_scale / entry_gap）=====
 #
 # 它们与 `photo_scale` 同构：**不是**绝对覆盖值，只往 `:root` 写一条变量，模板侧写
@@ -197,22 +197,34 @@ def test_scale_css_vars_are_silent_at_default():
 
 
 def test_scale_css_vars_emit_exact_declarations():
-    """值的形式与 `photo_scale` 一致（`f"{value:g}"`），变量名是连字符字面量。"""
-    assert SCALE_CSS_VARS == {
-        "name_scale": "--name-scale",
-        "section_title_scale": "--section-title-scale",
-        "entry_gap": "--entry-gap",
-    }
-    assert format_css({"name_scale": 1.1}) == ":root { --name-scale: 1.1; }"
-    assert format_css({"section_title_scale": 0.9}) == ":root { --section-title-scale: 0.9; }"
-    assert format_css({"entry_gap": 1.25}) == ":root { --entry-gap: 1.25; }"
+    """#7：format_css 只读新绝对键，输出 `--*-em` 变量（旧 `--*-scale` 不再出现）。"""
+    assert format_css({"name_size_em": 2.05}) == ":root { --name-em: 2.05; }"
+    assert format_css({"section_title_size_em": 1.07}) == ":root { --section-title-em: 1.07; }"
+    assert format_css({"entry_gap_em": 1.25}) == ":root { --entry-gap-em: 1.25; }"
+    assert format_css({"photo_width_em": 7.0, "photo_height_em": 9.0}) == (
+        ":root { --photo-w-em: 7; --photo-h-em: 9; }"
+    )
+    legacy = format_css({"name_scale": 1.1, "section_title_scale": 0.9, "entry_gap": 1.25})
+    assert legacy == ""
+    assert "--name-scale" not in legacy and "--section-title-scale" not in legacy
 
 
 def test_scale_css_vars_keep_a_fixed_order():
-    """`name → section-title → entry`：顺序参与字节对比，不能交给 dict 遍历顺序。"""
-    css = format_css({"entry_gap": 1.2, "section_title_scale": 0.9, "name_scale": 1.1})
+    """`photo-w → photo-h → name → section-title → entry`：顺序参与字节对比。"""
+    css = format_css(
+        {
+            "entry_gap_em": 1.2,
+            "section_title_size_em": 0.9,
+            "name_size_em": 1.5,
+            "photo_height_em": 8.0,
+            "photo_width_em": 6.3,
+        }
+    )
 
-    assert css == ":root { --name-scale: 1.1; --section-title-scale: 0.9; --entry-gap: 1.2; }"
+    assert css == (
+        ":root { --photo-w-em: 6.3; --photo-h-em: 8; --name-em: 1.5; "
+        "--section-title-em: 0.9; --entry-gap-em: 1.2; }"
+    )
 
 
 @pytest.mark.parametrize(
@@ -255,9 +267,9 @@ def test_scale_keys_do_not_disturb_existing_format_css():
     assert "--section-title-scale" not in legacy
     assert "--entry-gap" not in legacy
 
-    with_scales = format_css({"line_height": 1.7, "page_padding": 14, "name_scale": 1.1})
+    with_scales = format_css({"line_height": 1.7, "page_padding": 14, "name_size_em": 2.05})
     # `:root` 永远排在规则之前，既有两条规则原样跟在后面。
-    assert with_scales == ":root { --name-scale: 1.1; }\n" + legacy
+    assert with_scales == ":root { --name-em: 2.05; }\n" + legacy
 
 
 # ===== 项 14：每份简历选字体（不是 FORMAT_FIELDS 的一项）=====

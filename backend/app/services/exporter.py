@@ -168,7 +168,7 @@ def render_html(
     # v2：planner 是字段位置/顺序/分栏/条目头布局的唯一真相；模板不再认识任何字段。
     from .resume.document_plan import build_document_plan
 
-    plan = build_document_plan(document, format_config, resolved_language)
+    plan = build_document_plan(document, format_config, resolved_language, template=spec["name"])
     html = build_resume_html(
         document,
         plan,
@@ -182,6 +182,7 @@ def render_html(
         render_overrides=render_overrides,
         template_html=template_html,
         template_config=style_values,
+        template=spec["name"],
     )
     # 字体样式必须**最后**插：风格配置里的 body font-family 也带 !important，
     # 同优先级下后出现的声明生效，否则用户选的字体族会盖掉自定义字体。

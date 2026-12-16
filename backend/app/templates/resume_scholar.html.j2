@@ -33,8 +33,8 @@
   /* 页头不画横线：参考版式里姓名/联系方式与首段信息区之间只靠留白分开。 */
   .header { position: relative; display: flex; align-items: flex-start; gap: calc(var(--fs) * 1.1); margin-bottom: calc(var(--fs) * 0.6); }
   .header-main { flex: 1; min-width: 0; }
-  .header.has-photo .header-main { padding-right: calc(var(--fs) * 1.1 + var(--fs) * 5.0 * var(--photo-scale, 1)); }
-  .header .name { font-size: calc(var(--fs) * 2 * var(--name-scale, 1)); font-weight: 700; letter-spacing: 2px; line-height: 1.2; }
+  .header.has-photo .header-main { padding-right: calc(var(--fs) * 1.1 + var(--fs) * var(--photo-w-em, 5.0)); }
+  .header .name { font-size: calc(var(--fs) * var(--name-em, 2)); font-weight: 700; letter-spacing: 2px; line-height: 1.2; }
   .name-extra { font-size: calc(var(--fs) * 0.9); font-weight: 400; color: var(--muted); letter-spacing: 0; }
   .header .intent { font-size: calc(var(--fs) * 0.95); color: var(--muted); margin-top: calc(var(--fs) * 0.3); }
   .header .contact { font-size: calc(var(--fs) * 0.88); color: var(--muted); margin-top: calc(var(--fs) * 0.15); }
@@ -42,10 +42,10 @@
   /* QW-6：标签段与值段是同一个字段的两半，标签不再挂字段之间的那段间隔。 */
   .header .contact .contact-label { margin-right: 0; }
   /* 有照片时是右上角的方形块；没有照片时宏不渲染这个元素，所以不会留空洞。 */
-  .profile-photo { position: absolute; top: 0; right: 0; max-width: calc(var(--fs) * 5 * var(--photo-scale, 1)); max-height: calc(var(--fs) * 5 * var(--photo-scale, 1)); object-fit: contain; }
+  .profile-photo { position: absolute; top: 0; right: 0; max-width: calc(var(--fs) * var(--photo-w-em, 5)); max-height: calc(var(--fs) * var(--photo-h-em, 5)); object-fit: contain; }
   .section { margin-bottom: calc(var(--fs) * 0.75); }
-  .section-title { font-size: calc(var(--fs) * 1.06 * var(--section-title-scale, 1)); font-weight: 700; letter-spacing: 1px; border-bottom: 1px solid var(--line); padding-bottom: calc(var(--fs) * 0.14); margin-bottom: calc(var(--fs) * 0.35); }
-  .entry { margin-bottom: calc(var(--fs) * 0.42 * var(--entry-gap, 1)); }
+  .section-title { font-size: calc(var(--fs) * var(--section-title-em, 1.06)); font-weight: 700; letter-spacing: 1px; border-bottom: 1px solid var(--line); padding-bottom: calc(var(--fs) * 0.14); margin-bottom: calc(var(--fs) * 0.35); }
+  .entry { margin-bottom: calc(var(--fs) * var(--entry-gap-em, 0.42)); }
   /* 条目头：左侧「机构 + 角色」加粗，右侧日期右对齐在同一基线上。 */
   .entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--fs); }
   .entry-head .title { font-size: var(--fs); font-weight: 700; }
@@ -55,8 +55,10 @@
   li { margin-bottom: calc(var(--fs) * 0.1); }
   /* 首段信息区：浅灰底 + 内边距，对应参考图里那块「意向方向 + 三个小标题」的底色。 */
   .summary-text { font-size: calc(var(--fs) * 0.96); background: var(--accent-soft); padding: calc(var(--fs) * 0.55) calc(var(--fs) * 0.75); }
-  /* 技能 / 证书类是短条目：三列并排的项目符号列表（参考版式的特色）。 */
-  .skill-list { padding-left: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: calc(var(--fs) * 0.9); }
+  /* 技能 / 证书类是短条目：项目符号列表。每行个数由 planner 分组决定（scholar 默认 3 个
+     一行，用户设了 skill_columns 按 N 个一行）；这里不再写死三列网格——等分网格会把长
+     标签压到单元格 1/N，与「标签自然宽度」的口径冲突。 */
+  .skill-list { padding-left: 0; }
   .skill-list li { list-style: none; margin: 0 calc(var(--fs) * 0.5) calc(var(--fs) * 0.2) 0; font-size: calc(var(--fs) * 0.9); }
   .skill-list li::before { content: "•"; margin-right: calc(var(--fs) * 0.3); }
   @page { size: A4; margin: 0; }

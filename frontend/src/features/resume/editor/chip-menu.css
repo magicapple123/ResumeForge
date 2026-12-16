@@ -13,7 +13,7 @@
   pointer-events: none;
 }
 
-/* #7：右键「调整排版」浮层（fixed 定位在右键坐标；窄卡不超出视口由 max-width 兜底）。
+/* #10：右键「调整排版」浮层外壳（340px 三段式：固定头 / 滚动主体 / 吸底页脚）。
  *
  * I-21 实测（2026-11-18）：原来是 `z-index: 1200`，而制作台是个 antd Modal——它的
  * `.ant-modal-wrap` 是 `position: fixed; z-index: 3300`（起一个新 stacking context）。
@@ -26,68 +26,223 @@
 .document-chip-style-popover {
   position: fixed;
   z-index: calc(var(--rf-layer-popup-base, 3100) + 49);
-  width: 300px;
+  width: 340px;
   max-width: calc(100vw - 24px);
-  /* I-21：卡片高度上限 360（原来 70vh/560——点击点 y=522、视口 900 时下方只剩 378，
-     536 的卡只能上翻，正好压住左栏下半屏）。分组后对象范围最高 347（行距与缩进），
-     不需要滚动；字段范围最多 10 个属性（字号/加粗/颜色/段前/段后/行距/缩进/项目符号/
-     对齐/字距），展开「行距与缩进」约 447——这一档靠卡内滚动兜住，**不缩字号**。 */
-  max-height: min(70vh, 360px);
-  /* 显式 border-box：`max-height` 在 content-box 下不含上下 padding（10 + 12），
-     实测卡片会变成 382 而不是 360。 */
+  /* 三段 flex：头部与页脚固定，主体 `overflow-y: auto` 独占滚动；卡片高度上限 420。 */
+  max-height: min(70vh, 420px);
+  /* 显式 border-box：`max-height` 在 content-box 下不含上下 padding。 */
   box-sizing: border-box;
-  overflow: auto;
-  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: 8px;
   background: var(--rf-surface, #fff);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
 }
 
-/* 照片框右键卡（T02）：宽度沿用上面的 300（唯一的宽度真源）；高度**不套** 360 的通用上限
-   ——六行参数 + 越界说明在 300 宽下约 400 高，360 会把最后一条说明裁掉、逼出竖向滚动条。 */
-.document-photo-frame-popover {
-  max-height: calc(100vh - 24px);
+/* 固定头部：调整排版 + 目标名（截断）+ 范围胶囊 + ×。 */
+.document-chip-style-popover-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 8px;
 }
 
-.document-chip-style-popover-head {
+.document-chip-style-popover-head-label {
+  flex: none;
+  font-size: 11px;
+  color: var(--rf-text-tertiary, #626f7f);
+}
+
+.document-chip-style-popover-head-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-chip-style-popover-head-scope {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--rf-info-bg, #e6f4ff);
+  color: var(--rf-info, #1677ff);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.document-chip-style-popover-close {
+  flex: none;
+  padding: 4px;
+  color: var(--rf-text-secondary, #5f6b7a);
+}
+
+/* 主体：唯一滚动区，头与页脚不随卷走。 */
+.document-chip-style-popover-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 14px;
+}
+
+/* 吸底页脚：左汇总 + 右操作（恢复跟随模板 / 固定当前样式）。
+   页脚由 ObjectStylePanel 渲染在滚动主体末尾，用 sticky 贴住滚动视口底部，
+   背景遮住滚过的行；负外边距让分隔线横跨整张卡（与头部/主体内边距对齐）。 */
+.document-chip-style-popover-footer {
+  flex: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  gap: 8px;
+  margin: 0 -14px;
+  padding: 8px 14px;
+  border-top: 0.5px solid var(--rf-border, #e7ebf0);
+  background: var(--rf-surface, #fff);
 }
 
-.document-chip-style-popover-title {
+.document-chip-style-popover-summary {
+  min-width: 0;
   font-size: 12px;
-  color: var(--rf-text-secondary, #666);
+  color: var(--rf-text-secondary, #5f6b7a);
+  white-space: nowrap;
 }
 
-/*
- * 问题 15：样式浮层里的滑杆轨道整条消失（只剩「— ○ +」）。
- *
- * 根因：Slider 的内容宽度是 0（轨道 `.ant-slider-rail` 与握柄都是绝对定位），作为
- * flex 子项默认 `flex: 0 1 auto`，没有显式宽度就被压到极限；全项目唯一给它定宽的
- * 规则 `.resume-wb-col-params .ant-slider { flex: 0 0 88px }` 挂在**左栏参数栏**的
- * 祖先类上，而本浮层是 `position: fixed` 挂在 `.document-editor` 内部，祖先链里没有它，
- * 只剩 `.resume-wb-slider { min-width: 0 }` 这条豁免 —— 正好允许被压成 0。
- *
- * 所以这里必须给浮层内的滑杆自己的宽度约束：**能伸缩**（不能照抄左栏的 88px 定宽，
- * 浮层还有 `max-width: calc(100vw - 24px)`），且有 80px 下限（300px 浮层里控件行可用
- * 约 196px，减去两个 ± 按钮与两个 gap 还剩约 136px，80px 不会把 ± 挤出去）。
- */
+.document-chip-style-popover-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ===== #10：浮层内紧凑单行控件（左栏平铺面板不套这一段） ===== */
+/* 所有行统一单行 30px；数字行 `[label 50][−20][滑杆 flex≥90][+][值框 42][↺16]`，
+ * gap 5px。选择器全部前缀 `.document-chip-style-popover`，不波及 RoleStylePanel /
+ * ObjectStylePanel 的左栏两行布局。
+ * 浮层里段落与行间距同样收紧：标题字段的两句说明仍在，但默认展开高度 ≤360。 */
+.document-chip-style-popover .resume-typography-panel {
+  gap: 4px;
+}
+
+.document-chip-style-popover .resume-typography-panel > .ant-typography {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.document-chip-style-popover .resume-typography-rows {
+  gap: 4px;
+}
+
+.document-chip-style-popover .resume-typography-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+}
+
+.document-chip-style-popover .resume-typography-label {
+  flex: 0 0 50px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-chip-style-popover .resume-typography-controls {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.document-chip-style-popover .resume-typography-controls .ant-btn {
+  flex: 0 0 20px;
+  width: 20px;
+  padding: 0;
+}
+
+/* 滑杆：能伸缩（浮层有 max-width: calc(100vw - 24px)），90px 下限，两侧外边距收掉。 */
 .document-chip-style-popover .ant-slider {
-  flex: 1 1 60px;
-  /* 80px 下限 + 两侧 4px 外边距在 300 宽的卡里会顶出 6px（`.resume-typography-controls`
-     内容盒 196 = 两个 ± 16 + 数字框 76 + 三条 6px 间隙，滑杆只剩 70）。那 6px 溢出
-     就是用户看到的"没有用的横滚条"：卡本身 `overflow: auto`，多一像素就出一条。
-     56 仍远高于"被压成 0"的旧病（问题 15），拖起来也够长。 */
-  min-width: 56px;
+  flex: 1 1 90px;
+  min-width: 90px;
   margin-inline: 0;
 }
 
-/* I-21：滑杆的 antd 默认外边距（14px 上下）在浮层里没人清——左栏有一条
-   `.resume-wb-col-params .resume-typography-row .ant-slider { margin-block: 0 }`，
-   但浮层是 portal 到 body 的，祖先链里没有那个类。不清零时每条数字行的控件行是
-   40 而不是 30，两条数字行的组就多出 20px（实测 362 → 342）。 */
+/* I-21：滑杆的 antd 默认外边距（14px 上下）在浮层里没人清。 */
 .document-chip-style-popover .resume-typography-row .ant-slider {
   margin-block: 0;
+}
+
+.document-chip-style-popover .resume-typography-row .resume-typography-number {
+  flex: 0 0 42px;
+  width: 42px;
+}
+
+.document-chip-style-popover .resume-typography-tail {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+}
+
+/* 行首来源圆点：实心 = 已调整，空心描边 = 跟随模板（title / aria-label 在组件里）。 */
+.resume-source-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.resume-source-dot.is-set {
+  background: var(--rf-info, #1677ff);
+}
+
+.resume-source-dot.is-template {
+  background: transparent;
+  border: 1px solid var(--rf-text-tertiary, #626f7f);
+}
+
+/* ===== #10：浮层分组手风琴（30px 组头 / 展开组浅底块 / 计数徽标 / 收起组分隔线） ===== */
+.document-chip-style-popover .resume-typography-groups {
+  gap: 6px;
+}
+
+.document-chip-style-popover .resume-typography-group {
+  gap: 4px;
+}
+
+.document-chip-style-popover .resume-typography-group.is-open {
+  background: var(--rf-fill-secondary, #f6f8fb);
+  border-radius: 8px;
+  padding: 2px 8px 8px;
+}
+
+.document-chip-style-popover .resume-typography-group-head {
+  min-height: 30px;
+}
+
+.document-chip-style-popover .resume-typography-group:not(.is-open):not(:last-child) {
+  border-bottom: 0.5px solid var(--rf-border, #e7ebf0);
+}
+
+.resume-typography-group-count {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--rf-surface-alt, #f6f8fb);
+  color: var(--rf-text-tertiary, #626f7f);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
 }

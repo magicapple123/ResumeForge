@@ -332,6 +332,7 @@ export default function WorkbenchParamsTab({
         <PhotoTab
           document={document}
           layout={layout}
+          catalog={catalog}
           baseline={baseline}
           previewRef={previewRef}
           disabled={relayouting || !editorEnabled}

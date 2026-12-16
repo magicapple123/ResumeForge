@@ -144,6 +144,9 @@ class ResumeLayout:
     # 与 `tag_columns` 是两件事：后者是模板写死的网格列数（scholar 三列），
     # 前者是这次的格式覆盖，只影响"每行最多排几个"的折行上限。
     skill_columns: int
+    # 模板名（scholar / classic / …）：技能板块的默认每行个数按模板区分（scholar 3、
+    # 其余流式），由 `skill_layout.effective_skill_columns` 统一判定。
+    template: str
     # ===== 正文分栏（来自模板 `.resume-sections` 的 CSS）=====
     # 草稿侧 `split` 是两栏网格（`exporter.py` 把 `column_count` 置 2），其余模板单栏。
     # `column_gap` 是栏间距（× 基准字号，= CSS `column-gap: calc(var(--fs) * 1.2)`）。
@@ -245,7 +248,12 @@ def resolve_layout(
     ``margin_mm`` 才作为它的回落值；两者同时出现时以 ``page_padding`` 为准——否则
     旧客户端/手工请求能重新制造"预览 8mm、PDF 30mm"。
     """
-    from ..resume.resume_layout_overrides import resolve_photo_scale, resolve_scale
+    from ..resume.resume_absolute_sizes import (
+        resolve_entry_gap_em,
+        resolve_name_size_em,
+        resolve_photo_size,
+        resolve_section_title_size_em,
+    )
     from ..resume.resume_templates import (
         template_layout_defaults,
         validated_format_config,
@@ -263,10 +271,14 @@ def resolve_layout(
     margin_top, margin_right, margin_bottom, margin_left = _resolve_page_margins(
         overrides, defaults, margin_mm
     )
-    # 照片系数在这里就折进宽高比例：`render.py` / `docx_exporter.py` 的照片代码一行都
-    # 不用改——`gap_mm(ratio)` 与 contain 缩放自动跟随，宽高同乘所以宽高比不变：
-    # 9 个模板的取景（原图比例 / photo_crop 派生图比例）一像素都不变，只有画框变大变小。
-    photo_scale = resolve_photo_scale(overrides)
+    # #7：照片宽高与姓名/小节标题/条目间距的绝对 em 值（新键优先；旧系数键按当前
+    # 模板基准换算——见 `resume_absolute_sizes.normalize_format_for_template`）。
+    # 宽度直接作为 ratio（`gap_mm(ratio) = base_px * mm(ratio)`），不再乘模板基准：
+    # 切模板时同一份封面设置的实际尺寸保持不变。
+    photo_width_em, photo_height_em = resolve_photo_size(overrides, template)
+    name_size_em = resolve_name_size_em(overrides, template)
+    section_title_size_em = resolve_section_title_size_em(overrides, template)
+    entry_gap_em = resolve_entry_gap_em(overrides, template)
 
     return ResumeLayout(
         base_px=base_px,
@@ -276,17 +288,13 @@ def resolve_layout(
         margin_left=margin_left,
         line_height=pick("line_height", "line_height"),
         section_gap=pick("section_gap", "section_gap"),
-        # 姓名字号与小节标题字号是"模板基准 × 用户系数"——**与 HTML 侧同一个口径**：
-        # `format_css` 往 `:root` 写 `--name-scale` / `--section-title-scale`，模板 CSS 写
-        # `calc(var(--fs) * 1.86 * var(--name-scale, 1))`。只改模板不改这里，就会重现
-        # "预览缩小了、导出的 PDF 没变"——本轮 T02 与 T03 必须同批发布的原因。
-        # `resolve_scale` 缺键返回 1.0（= 模板基准原样），所以不传新键时 PDF 字节不变。
-        name_ratio=template_float(defaults["name_ratio"]) * resolve_scale(overrides, "name_scale"),
+        # 姓名 / 小节标题字号：直接取绝对 em（新键或旧系数 × 模板基准，缺省=模板默认），
+        # 与 HTML 侧 `var(--name-em, 模板默认)` / `var(--section-title-em, 模板默认)` 同源。
+        name_ratio=name_size_em,
         name_extra_ratio=template_float(defaults["name_extra_ratio"]),
         intent_ratio=template_float(defaults["intent_ratio"]),
         contact_ratio=template_float(defaults["contact_ratio"]),
-        section_title_ratio=template_float(defaults["section_title_ratio"])
-        * resolve_scale(overrides, "section_title_scale"),
+        section_title_ratio=section_title_size_em,
         entry_title_ratio=template_float(defaults["entry_title_ratio"]),
         # `.entry-head .meta`（条目头右侧）与 `.entry .sub`（条目下副行）是**两个**选择器，
         # 比例多数模板相同、technical 却是 0.86 / 0.9，所以各取各的，不合并。
@@ -295,12 +303,11 @@ def resolve_layout(
         tag_font_ratio=template_float(defaults["tag_font_ratio"]),
         # 垂直间距、区块标题形状与照片尺寸同样只来自模板——这些此前只存在于模板 CSS，
         # PDF 侧没有，于是排得比预览紧（"被压扁"的主要来源）。
-        # `entry_gap` 是唯一的例外：模板里它是 `calc(var(--fs) * 0.86 * var(--entry-gap, 1))`，
-        # 所以这里也要乘同一个系数（缺键 = 1.0）。
+        # `entry_gap` 是绝对 em（#7）：旧 `entry_gap` 系数在出口按模板基准换算。
         header_gap=template_float(defaults["header_gap"]),
         intent_gap=template_float(defaults["intent_gap"]),
         contact_gap=template_float(defaults["contact_gap"]),
-        entry_gap=template_float(defaults["entry_gap"]) * resolve_scale(overrides, "entry_gap"),
+        entry_gap=entry_gap_em,
         sub_gap_top=template_float(defaults["sub_gap_top"]),
         sub_gap_bottom=template_float(defaults["sub_gap_bottom"]),
         li_gap=template_float(defaults["li_gap"]),
@@ -329,8 +336,8 @@ def resolve_layout(
         section_title_gap=template_float(defaults["section_title_gap"]),
         section_title_pad_x=template_float(defaults["section_title_pad_x"]),
         section_title_pad_y=template_float(defaults["section_title_pad_y"]),
-        photo_width_ratio=template_float(defaults["photo_width_ratio"]) * photo_scale,
-        photo_height_ratio=template_float(defaults["photo_height_ratio"]) * photo_scale,
+        photo_width_ratio=photo_width_em,
+        photo_height_ratio=photo_height_em,
         # 照片与文字之间的留白**不跟 photo_scale**：模板 CSS 里它和照片宽是两段相加，
         # 只有照片那一半乘 `--photo-scale`（留白是固定的一段文字距离）。
         header_photo_gap=template_float(defaults["header_photo_gap"]),
@@ -353,6 +360,7 @@ def resolve_layout(
         tag_columns=template_int(defaults.get("tag_columns", 1)),
         # 用户覆盖：没设过就是 0（不改变任何折行行为）。
         skill_columns=template_int(overrides.get("skill_columns", 0)),
+        template=template,
         # 正文分栏：栏数决定 `_draw_resume` 走 `columns.render_sections` 还是顺序路径；
         # 栏间距参与半栏宽度的计算（见 `columns.column_frames`）。
         column_count=template_int(defaults["column_count"]),

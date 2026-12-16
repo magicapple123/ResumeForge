@@ -156,6 +156,79 @@ describe("ResumeTemplateControls · 最大篇幅", () => {
   });
 });
 
+describe("ResumeTemplateControls · 切模板重置照片偏移/裁剪（#7）", () => {
+  const LAYOUT_WITH_FINE_TUNING: ResumeLayout = {
+    ...BASE,
+    format_config: {
+      accent: "#123456",
+      photo_width_em: 8,
+      photo_height_em: 9,
+      photo_border_width: 2,
+      photo_radius: 6,
+      name_size_em: 2.05,
+      photo_offset_x: 1.5,
+      photo_offset_y: -2,
+      photo_crop: { version: 1, x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+    },
+  } as unknown as ResumeLayout;
+
+  const modernLabel = TEMPLATE_CATALOG.templates.find((item) => item.name === "modern")!.label;
+
+  async function pickModernInGallery() {
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("sections.templateControls.templateAriaLabel") }),
+    );
+    await screen.findByText(t("gallery.title"));
+    const card = (
+      await screen.findByText(modernLabel, { selector: ".template-gallery-title > span" })
+    ).closest(".template-gallery-card") as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: t("gallery.action.use") }));
+  }
+
+  it("默认清掉 photo_offset_x / photo_offset_y / photo_crop，保留 border/radius 与绝对尺寸", async () => {
+    const onChange = renderGroup({ layout: LAYOUT_WITH_FINE_TUNING });
+    await pickModernInGallery();
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+
+    const next = lastLayout(onChange);
+    expect(next.template).toBe("modern");
+    expect(next.format_config).toEqual({
+      accent: "#123456",
+      photo_width_em: 8,
+      photo_height_em: 9,
+      photo_border_width: 2,
+      photo_radius: 6,
+      name_size_em: 2.05,
+    });
+  });
+
+  it("图库勾选「保留全部微调」时偏移与裁剪一起保留（默认不勾）", async () => {
+    const onChange = renderGroup({ layout: LAYOUT_WITH_FINE_TUNING });
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("sections.templateControls.templateAriaLabel") }),
+    );
+    await screen.findByText(t("gallery.title"));
+    const keep = screen.getByRole("checkbox", { name: t("gallery.keepFineTuning") });
+    expect(keep).not.toBeChecked();
+    fireEvent.click(keep);
+    const card = (
+      await screen.findByText(modernLabel, { selector: ".template-gallery-title > span" })
+    ).closest(".template-gallery-card") as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: t("gallery.action.use") }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+
+    const next = lastLayout(onChange);
+    expect(next.template).toBe("modern");
+    expect(next.format_config).toMatchObject({
+      photo_offset_x: 1.5,
+      photo_offset_y: -2,
+      photo_crop: { version: 1, x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+      photo_width_em: 8,
+      photo_radius: 6,
+    });
+  });
+});
+
 /**
  * R-03：试用通道的三个入参（`resumeId` / `content` / `onTrialAdopt`）必须原样传到对比视图，
  * 少一个的表现是「我的内容」或「采用模板默认」在图库里静默变灰——用户只会觉得功能坏了。

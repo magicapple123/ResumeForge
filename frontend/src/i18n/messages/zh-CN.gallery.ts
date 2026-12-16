@@ -46,6 +46,7 @@ const gallery = {
   "gallery.zoom.title": "完整预览",
   /** 大图 iframe 的无障碍名。 */
   "gallery.zoom.frameTitle": "模板完整预览",
+  "gallery.keepFineTuning": "保留全部微调（照片偏移 / 裁剪）",
 } as const;
 
 export default gallery;

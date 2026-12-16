@@ -139,31 +139,26 @@ describe("ChipStylePopover（#7 排版并入右键）", () => {
     // 判据：浮层没有「作用范围」切换（锁定为推断值）——范围块整体不渲染。
     const scopeBlock = globalThis.document.querySelector('[data-entry-style-scope="1"]');
     expect(scopeBlock).toBeNull();
-    // 标题按右键命中的位置自动推断：title 位置 → 「正在改：条目头」。
+    // 头部：调整排版 + 目标名截断 + 范围胶囊；aria-label 仍带范围名。
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("aria-label") ?? "").toContain(
       t("typography.entryStyle.scope.field"),
     );
+    expect(screen.getByText(t("document.editor.styleEntry"), { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("Tsinghua University")).toBeInTheDocument();
     expect(
-      screen.getByText(
-        t("document.editor.stylePopoverTitle", {
-          scope: t("typography.entryStyle.scope.field"),
-        }),
-      ),
+      screen.getByText(t("typography.entryStyle.scope.field"), { exact: true }),
     ).toBeInTheDocument();
     expect(screen.queryByText(t("typography.object.levelHint"))).toBeNull();
   });
 
-  it("改动走 layout 通道（onLayoutChange），不碰 document", () => {
-    const { onLayoutChange } = renderPopover();
-    // 「恢复默认」在锁定范围内 = 清空该对象该角色的覆盖：点击应上报新 layout。
+  it("无覆盖时恢复按钮置灰（改动走 layout 通道由其余用例覆盖）", () => {
+    renderPopover();
     const restore = screen
       .getAllByRole("button")
       .find((button) => (button.textContent ?? "").includes("恢复"));
-    if (restore) {
-      fireEvent.click(restore);
-      expect(onLayoutChange).toHaveBeenCalled();
-    }
+    expect(restore).toBeDefined();
+    expect(restore).toBeDisabled();
   });
 
   it("layout 通道缺省时不渲染浮层（旧宿主/测试不受影响）", () => {
@@ -228,7 +223,8 @@ describe("ChipStylePopover · ISSUE-005 模板默认字重", () => {
     expect(mockedUseTemplateCatalog).toHaveBeenCalledTimes(1);
     const row = boldSwitch.closest(".resume-typography-row") as HTMLElement;
     expect(row).not.toBeNull();
-    expect(within(row).getByText(t("typography.source.template"))).toBeInTheDocument();
+    expect(within(row).getByText(t("typography.entryStyle.source.template"))).toBeInTheDocument();
+    expect(within(row).getByLabelText(t("typography.row.source.template"))).toBeInTheDocument();
   });
 
   it("已有 catalog prop 的宿主不触发兜底取数，并直接使用传入目录（无 bold 默认 → 开关关）", () => {
@@ -243,7 +239,7 @@ describe("ChipStylePopover · ISSUE-005 模板默认字重", () => {
     expect(boldSwitch).not.toBeChecked();
     expect(
       within(boldSwitch.closest(".resume-typography-row") as HTMLElement).getByText(
-        t("typography.source.template"),
+        t("typography.entryStyle.source.template"),
       ),
     ).toBeInTheDocument();
     expect(mockedUseTemplateCatalog).not.toHaveBeenCalled();

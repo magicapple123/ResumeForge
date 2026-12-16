@@ -36,11 +36,11 @@ describe("区间与步长与后端 _SCALE_MIN_MAX / SCALE_STEPS 逐键相等", (
     expect(SCALE_KEYS).toEqual(["name_scale", "section_title_scale", "entry_gap"]);
   });
 
-  it("CSS 变量名是连字符字面量，与 8 个模板里的写法一致", () => {
+  it("CSS 变量名是 #7 新绝对 em 变量（--name-em / --section-title-em / --entry-gap-em）", () => {
     expect(SCALE_CSS_VARS).toEqual({
-      name_scale: "--name-scale",
-      section_title_scale: "--section-title-scale",
-      entry_gap: "--entry-gap",
+      name_scale: "--name-em",
+      section_title_scale: "--section-title-em",
+      entry_gap: "--entry-gap-em",
     });
   });
 });
@@ -89,37 +89,37 @@ describe("resolveScale：缺键 = 1，越界夹紧", () => {
   });
 });
 
-describe("withScale：数值写入 / null 删键", () => {
-  it("写数值时保留其它覆盖", () => {
+describe("withScale：写新绝对键（经典基准 × 系数），null 删新旧键", () => {
+  it("写数值时保留其它覆盖，落库新键并删旧键", () => {
     const next = withScale({ accent: "#123456" }, "name_scale", 1.1);
 
-    expect(next).toEqual({ accent: "#123456", name_scale: 1.1 });
+    expect(next).toEqual({ accent: "#123456", name_size_em: 2.046 });
   });
 
-  it("null 与 1 都是删键（不是写回默认值）", () => {
-    expect(withScale({ name_scale: 1.2 }, "name_scale", null)).toEqual({});
-    expect(withScale({ name_scale: 1.2 }, "name_scale", 1)).toEqual({});
-    // 浮点尾巴也当 1 处理。
-    expect(withScale({ name_scale: 1.2 }, "name_scale", 1.0000000001)).toEqual({});
+  it("只有 null 是删键；1.0× 是经典基准大小（会真实写 name_size_em）", () => {
+    expect(withScale({ name_size_em: 2, name_scale: 1.2 }, "name_scale", null)).toEqual({});
+    expect(withScale({ name_scale: 1.2 }, "name_scale", 1)).toEqual({ name_size_em: 1.86 });
   });
 
-  it("写入前先夹紧，落库值一定在后端白名单里", () => {
-    expect(withScale({}, "entry_gap", 9)).toEqual({ entry_gap: 1.8 });
-    expect(withScale({}, "entry_gap", 0.1)).toEqual({ entry_gap: 0.6 });
+  it("写入前先夹紧系数，落库值一定在后端白名单里", () => {
+    expect(withScale({}, "entry_gap", 9)).toEqual({ entry_gap_em: 1.548 });
+    expect(withScale({}, "entry_gap", 0.1)).toEqual({ entry_gap_em: 0.516 });
+    expect(withScale({}, "name_scale", 0.5)).toEqual({ name_size_em: 1.488 });
   });
 });
 
 describe("isScaleCustomized：决定「随模板」胶囊与复位入口", () => {
-  it("没设过 / 设成 1 / 非数字都不算调过", () => {
+  it("没设过 / 非数字都不算调过", () => {
     expect(isScaleCustomized({}, "name_scale")).toBe(false);
-    expect(isScaleCustomized({ name_scale: 1 }, "name_scale")).toBe(false);
     expect(isScaleCustomized({ name_scale: "#fff" }, "name_scale")).toBe(false);
     expect(isScaleCustomized(undefined, "name_scale")).toBe(false);
   });
 
-  it("真调过才算", () => {
+  it("新旧键任一存在即算调过（1.0 也是设过）", () => {
+    expect(isScaleCustomized({ name_scale: 1 }, "name_scale")).toBe(true);
     expect(isScaleCustomized({ name_scale: 1.1 }, "name_scale")).toBe(true);
     expect(isScaleCustomized({ entry_gap: 1.8 }, "entry_gap")).toBe(true);
+    expect(isScaleCustomized({ name_size_em: 2.0 }, "name_scale")).toBe(true);
   });
 });
 

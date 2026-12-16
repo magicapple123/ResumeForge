@@ -71,6 +71,11 @@ interface Props {
   onCommit: (value: StyleValue | null) => void;
   /** 测试/宿主定位用（`style-row-body-font_scale` 这种形状）。 */
   testId?: string;
+  /**
+   * #10：浮层紧凑单行变体。只在 `.document-chip-style-popover` 内启用：行首来源圆点、
+   * 单行 30px、去掉来源大胶囊；左栏平铺面板仍走默认两行结构。
+   */
+  compact?: boolean;
 }
 
 export default function StyleValueRow({
@@ -85,6 +90,7 @@ export default function StyleValueRow({
   onProbe,
   onCommit,
   testId,
+  compact = false,
 }: Props) {
   useLocale();
   const kind = STYLE_PROP_KINDS[prop];
@@ -192,6 +198,21 @@ export default function StyleValueRow({
       className={`resume-wb-row resume-typography-row${bounds ? " is-numeric" : " is-inline"}`}
       data-testid={testId}
     >
+      {compact ? (
+        <span
+          className={`resume-source-dot${own !== undefined ? " is-set" : " is-template"}`}
+          title={
+            own !== undefined
+              ? t("typography.row.source.adjusted")
+              : t("typography.row.source.template")
+          }
+          aria-label={
+            own !== undefined
+              ? t("typography.row.source.adjusted")
+              : t("typography.row.source.template")
+          }
+        />
+      ) : null}
       <Tooltip title={t("typography.row.resetHint")}>
         <span
           className="resume-measure-label resume-typography-label"
@@ -313,16 +334,30 @@ export default function StyleValueRow({
 
       <span className="resume-measure-tail resume-typography-tail">
         {/* R-34C：数值只在输入框里出现一次；尾部只留"继承 / 来源 / 恢复"。 */}
-        {inherited ? (
-          <Typography.Text type="secondary" className="resume-measure-value">
-            {t("typography.row.inherited")}
-          </Typography.Text>
-        ) : kind === "color" && typeof value === "string" ? (
-          <Typography.Text type="secondary" className="resume-measure-value">
-            {value}
-          </Typography.Text>
-        ) : null}
-        <StyleSourceTag source={source} />
+        {compact ? (
+          own === undefined ? (
+            <Typography.Text type="secondary" className="resume-measure-value">
+              {t("typography.entryStyle.source.template")}
+            </Typography.Text>
+          ) : kind === "color" && typeof value === "string" ? (
+            <Typography.Text type="secondary" className="resume-measure-value">
+              {value}
+            </Typography.Text>
+          ) : null
+        ) : (
+          <>
+            {inherited ? (
+              <Typography.Text type="secondary" className="resume-measure-value">
+                {t("typography.row.inherited")}
+              </Typography.Text>
+            ) : kind === "color" && typeof value === "string" ? (
+              <Typography.Text type="secondary" className="resume-measure-value">
+                {value}
+              </Typography.Text>
+            ) : null}
+            <StyleSourceTag source={source} />
+          </>
+        )}
         {own !== undefined ? <ParamResetButton label={label} onReset={reset} /> : null}
       </span>
     </div>

@@ -14,27 +14,19 @@
 import { describe, expect, it } from "vitest";
 import {
   MARGIN_SIDES,
-  MAX_PHOTO_SCALE,
-  MIN_PHOTO_SCALE,
   PAGE_MARGIN_KEY,
   PAGE_MARGIN_STEP,
   clampPageMargin,
-  clampPhotoScale,
   configuredMarginSide,
-  configuredPhotoScale,
-  fromPhotoPercent,
   hasMarginOverrides,
   marginsAreUniform,
   resolvePageMargins,
-  resolvePhotoScale,
   sidesDifferingFromMaster,
-  toPhotoPercent,
   withMarginSide,
-  withPhotoScale,
   withResetMarginSide,
   withUniformMargin,
 } from "./pageMargins";
-import { pageMarginsProbeCss, pagePaddingProbeCss, photoScaleProbeCss } from "./resumeFormatProbe";
+import { pageMarginsProbeCss, pagePaddingProbeCss, photoSizeProbeCss } from "./resumeFormatProbe";
 
 const TEMPLATE = 14;
 
@@ -138,16 +130,11 @@ describe("探针 CSS · 与后端 page_padding_rule 逐字一致（§2.3 双形�
   });
 });
 
-describe("照片系数探针", () => {
-  it("等于 1 时返回空串（后端也不写这条声明）", () => {
-    expect(photoScaleProbeCss(1)).toBe("");
-    expect(photoScaleProbeCss(1.0000000001)).toBe("");
-  });
-
-  it("不为 1 时写 :root 变量，与后端 format_css 的 :root 形态一致", () => {
-    expect(photoScaleProbeCss(1.15)).toBe(":root { --photo-scale: 1.15; }");
-    expect(photoScaleProbeCss(1.5)).toBe(":root { --photo-scale: 1.5; }");
-    expect(photoScaleProbeCss(0.6)).toBe(":root { --photo-scale: 0.6; }");
+describe("照片尺寸探针（#7 绝对 em）", () => {
+  it("按固定顺序写绝对变量并夹到边界", () => {
+    expect(photoSizeProbeCss(6.3, 8)).toBe(":root { --photo-w-em: 6.3; --photo-h-em: 8; }");
+    expect(photoSizeProbeCss(99, 1)).toBe(":root { --photo-w-em: 15.12; --photo-h-em: 3.2; }");
+    expect(photoSizeProbeCss(Number.NaN, 8)).toBe("");
   });
 });
 
@@ -280,41 +267,5 @@ describe("页边距的边界与来源读取", () => {
       bottom: false,
       left: false,
     });
-  });
-});
-
-describe("照片系数", () => {
-  it("缺键 = 1.0；越界夹紧；非有限值回落到 1.0", () => {
-    expect(resolvePhotoScale({})).toBe(1);
-    expect(resolvePhotoScale({ photo_scale: 1.5 })).toBe(1.5);
-    expect(resolvePhotoScale({ photo_scale: 3 })).toBe(MAX_PHOTO_SCALE);
-    expect(resolvePhotoScale({ photo_scale: 0.1 })).toBe(MIN_PHOTO_SCALE);
-    expect(resolvePhotoScale({ photo_scale: "abc" })).toBe(1);
-    expect(clampPhotoScale(Number.NaN)).toBe(1);
-  });
-
-  it("1.15 这种「不在 2% 网格上」的值不被挪动（后端接受任何区间内的浮点）", () => {
-    expect(clampPhotoScale(1.15)).toBe(1.15);
-    expect(toPhotoPercent(1.15)).toBe(115);
-    expect(fromPhotoPercent(115)).toBe(1.15);
-  });
-
-  it("百分比 ↔ 系数是同一个收口（UI 只碰整数百分比）", () => {
-    expect(toPhotoPercent(1)).toBe(100);
-    expect(toPhotoPercent(0.6)).toBe(60);
-    expect(toPhotoPercent(1.6)).toBe(160);
-    expect(fromPhotoPercent(160)).toBe(1.6);
-    expect(fromPhotoPercent(200)).toBe(MAX_PHOTO_SCALE);
-    expect(fromPhotoPercent(10)).toBe(MIN_PHOTO_SCALE);
-  });
-
-  it("withPhotoScale：null = 删键；数值 = 百分比 / 100", () => {
-    expect(withPhotoScale({ accent: "#123", photo_scale: 1.4 }, null)).toEqual({ accent: "#123" });
-    expect(withPhotoScale({ accent: "#123" }, 150)).toEqual({
-      accent: "#123",
-      photo_scale: 1.5,
-    });
-    expect(configuredPhotoScale({ photo_scale: 1.5 })).toBe(1.5);
-    expect(configuredPhotoScale({})).toBeNull();
   });
 });

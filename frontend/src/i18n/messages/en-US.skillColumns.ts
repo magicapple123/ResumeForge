@@ -4,7 +4,7 @@ const skillColumns = {
   "skillColumns.label": "Skills per row",
   "skillColumns.auto": "Default",
   "skillColumns.hint":
-    "How many skill tags may share a row. “Default” follows the template; 2–4 wraps the (N+1)th tag, and a long tag still keeps its own row.",
+    "How many skill tags may share a row. Default follows the template; 2–4 wraps the next tag, and a long entry keeps its own full-width row without a tag box.",
   // I-17: accessible name for the ⓘ that now carries the sentence above.
   "skillColumns.hintAria": "About skills per row",
 };

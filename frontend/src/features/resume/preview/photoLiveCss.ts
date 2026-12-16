@@ -53,9 +53,11 @@ const PHOTO_LIVE_BOUNDS: Record<string, readonly [number, number]> = {
   photo_offset_y: [-40, 40],
 };
 
-/** 照片系数区间（后端 `PHOTO_SCALE_MIN/MAX`）。 */
-const PHOTO_SCALE_MIN = 0.6;
-const PHOTO_SCALE_MAX = 1.6;
+/** 照片绝对尺寸区间（后端 `resume_absolute_sizes.ABSOLUTE_BOUNDS`）。 */
+const PHOTO_SIZE_LIVE_BOUNDS: Record<string, readonly [number, number]> = {
+  photo_width_em: [2.52, 15.12],
+  photo_height_em: [3.2, 19.2],
+};
 
 /** 与后端 `resume_config_domains.HEX_COLOR_RE` 同口径：三位或六位十六进制。 */
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -83,16 +85,29 @@ function readHexColor(config: Config): string | null {
   return HEX_COLOR.test(text) ? text.toLowerCase() : null;
 }
 
-/** 照片系数：缺键 = 1；越界夹紧、保留三位小数。等于 1 时返回 `null`（一个字符都不写）。 */
-export function photoScaleLiveValue(config: Config): string | null {
-  const raw = config?.photo_scale;
+/** 读一个新绝对尺寸键：缺键 / 非数字 → `null`；越界夹紧并保留三位小数。 */
+function readPhotoEm(config: Config, key: string): number | null {
+  const raw = config?.[key];
   if (raw === null || raw === undefined || raw === "") return null;
   const value = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isFinite(value)) return null;
-  const clamped = Math.min(PHOTO_SCALE_MAX, Math.max(PHOTO_SCALE_MIN, value));
-  const rounded = Math.round(clamped * 1000) / 1000;
-  if (Math.abs(rounded - 1) <= 1e-9) return null;
-  return formatG(rounded);
+  const [low, high] = PHOTO_SIZE_LIVE_BOUNDS[key];
+  return Math.round(Math.min(high, Math.max(low, value)) * 1000) / 1000;
+}
+
+/**
+ * 照片宽高探针（#7）：只读新绝对键 `photo_width_em` / `photo_height_em`。
+ *
+ * 与后端 `format_css` 归一化后的 `:root` 声明同形：只输出存在的新键（按固定顺序），
+ * 不写旧 `--photo-scale`（旧数据拖动时由控件先写新键）。
+ */
+export function photoSizeLiveRootCss(config: Config): string {
+  const width = readPhotoEm(config, "photo_width_em");
+  const height = readPhotoEm(config, "photo_height_em");
+  const parts: string[] = [];
+  if (width !== null) parts.push(`--photo-w-em: ${formatG(width)};`);
+  if (height !== null) parts.push(`--photo-h-em: ${formatG(height)};`);
+  return parts.length ? `:root { ${parts.join(" ")} }` : "";
 }
 
 /**
@@ -132,8 +147,8 @@ export function photoFrameLiveRule(config: Config): string {
  */
 export function buildPhotoLiveCss(config: Config): string {
   const blocks: string[] = [];
-  const scale = photoScaleLiveValue(config);
-  if (scale !== null) blocks.push(`:root { --photo-scale: ${scale}; }`);
+  const root = photoSizeLiveRootCss(config);
+  if (root) blocks.push(root);
   const frame = photoFrameLiveRule(config);
   if (frame) blocks.push(frame);
   return blocks.join("\n");

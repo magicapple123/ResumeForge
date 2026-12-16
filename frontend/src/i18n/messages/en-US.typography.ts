@@ -102,6 +102,11 @@ const typography = {
   "typography.entryStyle.source.meta": "Metadata adjusted",
   "typography.entryStyle.source.field": "Field adjusted",
   "typography.entryStyle.restore": "Restore {scope} to template",
+  "typography.entryStyle.summary.adjusted": "{count} settings adjusted in this scope",
+  "typography.entryStyle.restoreShort": "Restore to template",
+  "typography.row.source.adjusted": "Adjusted",
+  "typography.row.source.template": "Follows template",
+  "typography.objectGroup.count": "Adjusted: {count}",
   "typography.entryStyle.noMeta": "This entry has no date or metadata fields",
   "typography.entryStyle.noBullets": "This entry body has no bullets",
   "typography.painter.freeze": "Fix this range's current style",
@@ -121,7 +126,6 @@ const typography = {
   "typography.capability.title": "Format support",
   "typography.capability.pdf":
     "Exact PDF: italic has been removed; letter-spacing uses template values, other properties are supported",
-  "typography.capability.word": "Word and HTML support all properties",
   "typography.capability.draft":
     "Draft preview uses a CSS approximation; exact PDF is authoritative",
   "typography.inline.groupAria": "Character formatting",

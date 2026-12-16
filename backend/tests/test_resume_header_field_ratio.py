@@ -239,9 +239,11 @@ def test_name_scale_override_is_folded_exactly_like_pdf_layout():
     path = f"header.{NAME_ID}"
     fc = {"name_scale": 1.06}
     css = _field_css("classic", path, "meta", extra_config=fc, font_scale=3)
-    assert "font-size: calc(var(--fs) * 3 * 1.9716);" in css
+    # #7：name_scale=1.06 先按模板基准换算成绝对 em（1.86 × 1.06 = 1.9716 → 3 位小数 1.972），
+    # 页眉字段规则与 PDF `layout.name_ratio` 读同一个 1.972。
+    assert "font-size: calc(var(--fs) * 3 * 1.972);" in css
     ratios = _header_ratios(template="classic", format_config=fc)
-    assert ratios[path] == pytest.approx(1.86 * 1.06)
+    assert ratios[path] == pytest.approx(1.972)
 
 
 @needs_font
