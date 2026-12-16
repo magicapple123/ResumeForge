@@ -81,6 +81,8 @@ describe("BrowserSettingsModal", () => {
     await waitFor(() => expect(apiMocks.updateApplyConfig).toHaveBeenCalled());
     const payload = apiMocks.updateApplyConfig.mock.calls[0][0] as Record<string, unknown>;
     expect(payload).not.toHaveProperty("defaults");
+    // `browser_port_effective` 是 2.6.4 新增的只读回显字段（当前实际生效端口），同样不可回传。
+    expect(payload).not.toHaveProperty("browser_port_effective");
   });
 
   it("整份提交：改浏览器不会把间隔、上限、招呼语、站点清空", async () => {
