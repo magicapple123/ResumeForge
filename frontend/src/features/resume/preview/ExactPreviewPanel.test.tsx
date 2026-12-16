@@ -46,7 +46,7 @@ afterEach(() => {
  * "expected 2 times, got 1"——那种失败看起来像状态机坏了，实际只是等得不够。
  */
 function waitForRequest() {
-  return new Promise((resolve) => setTimeout(resolve, 620));
+  return new Promise((resolve) => setTimeout(resolve, 300));
 }
 
 /**
@@ -92,10 +92,9 @@ function visiblePages(): HTMLImageElement[] {
   );
 }
 
-function pendingPages(): HTMLImageElement[] {
-  return Array.from(
-    document.querySelectorAll<HTMLImageElement>(".exact-preview-pages-pending img"),
-  );
+/** 解码中的新一版（逐页预解码的不可见 `<img>`）。 */
+function preloadPages(): HTMLImageElement[] {
+  return Array.from(document.querySelectorAll<HTMLImageElement>(".exact-preview-page-preload"));
 }
 
 describe("ExactPreviewPanel", () => {
@@ -154,32 +153,44 @@ describe("ExactPreviewPanel", () => {
     expect(screen.getByText(t("exact.status.pages", { pages: 1, limit: 1 }))).toBeTruthy();
   });
 
-  it("版式变化时旧图仍然可见，新图全部解码完才顶上来", async () => {
-    fetchPages.mockResolvedValueOnce(meta(1));
+  it("#12 版式变化时旧图仍然可见，对应页新图解码完才逐页换上来", async () => {
+    fetchPages.mockResolvedValueOnce(meta(2));
 
     const { rerender } = render(panel());
     await waitForRequest();
-    expect(visiblePages()[0].getAttribute("src")).toBe(previewPageImageUrl(7, "token-1", 0));
+    expect(visiblePages()[0].getAttribute("src")).toBe(previewPageImageUrl(7, "token-2", 0));
+    expect(visiblePages()[1].getAttribute("src")).toBe(previewPageImageUrl(7, "token-2", 1));
+    // jsdom 不会自己派发图片 load：手动置为"上一版已解码"（真实浏览器里由 onLoad 完成）。
+    fireEvent.load(visiblePages()[0]);
+    fireEvent.load(visiblePages()[1]);
+    await waitFor(() =>
+      expect(document.querySelectorAll(".exact-preview-page-skeleton")).toHaveLength(0),
+    );
 
-    fetchPages.mockResolvedValueOnce({ ...meta(1), token: "token-b" });
+    fetchPages.mockResolvedValueOnce({ ...meta(2), token: "token-b" });
     rerender(panel({ formatConfig: { page_padding: 18 } }));
     await waitForRequest();
 
     expect(fetchPages).toHaveBeenCalledTimes(2);
-    // 新图先挂在透明的待换层上：**旧图仍然可见**，用户不会看到一块白。
-    expect(visiblePages()[0].getAttribute("src")).toBe(previewPageImageUrl(7, "token-1", 0));
-    const pending = pendingPages();
-    expect(pending).toHaveLength(1);
-    expect(pending[0].getAttribute("src")).toBe(previewPageImageUrl(7, "token-b", 0));
-    // 遮罩与状态行都会说"正在重排"，这里只钉遮罩本身。
-    expect(document.querySelector(".exact-preview-overlay")).not.toBeNull();
+    // 新清单一到就换上来（不等全部位图解码）：两页都还显示旧图、不闪白。
+    expect(visiblePages()[0].getAttribute("src")).toBe(previewPageImageUrl(7, "token-2", 0));
+    expect(visiblePages()[1].getAttribute("src")).toBe(previewPageImageUrl(7, "token-2", 1));
+    const preload = preloadPages();
+    expect(preload).toHaveLength(2);
+    expect(preload[0].getAttribute("src")).toBe(previewPageImageUrl(7, "token-b", 0));
+    expect(preload[1].getAttribute("src")).toBe(previewPageImageUrl(7, "token-b", 1));
 
-    // 新图解码完才顶上来。
-    fireEvent.load(pending[0]);
+    // 第 0 页新图解码完 → 只换第 0 页；第 1 页仍保留旧图等自己的新图。
+    fireEvent.load(preload[0]);
     await waitFor(() =>
       expect(visiblePages()[0].getAttribute("src")).toBe(previewPageImageUrl(7, "token-b", 0)),
     );
-    expect(pendingPages()).toHaveLength(0);
+    expect(visiblePages()[1].getAttribute("src")).toBe(previewPageImageUrl(7, "token-2", 1));
+    fireEvent.load(preloadPages()[0]);
+    await waitFor(() =>
+      expect(visiblePages()[1].getAttribute("src")).toBe(previewPageImageUrl(7, "token-b", 1)),
+    );
+    expect(preloadPages()).toHaveLength(0);
   });
 
   it("正文变了（contentSignature 变）要重排：精确预览不能停在旧内容", async () => {
@@ -313,20 +324,75 @@ describe("ExactPreviewPanel", () => {
     await waitForRequest();
     expect(fetchPages).toHaveBeenCalledTimes(1);
 
-    // 切到另一组版式：这次的响应手动控制，先让它挂在"已拿到、图还在载"（pending）。
+    // 切到另一组版式：这次的响应手动控制，先挂着。
     let resolveB: (value: ReturnType<typeof meta>) => void = () => undefined;
     fetchPages.mockReturnValue(new Promise((resolve) => (resolveB = resolve)));
     rerender(panel({ formatConfig: { page_padding: 18 } }));
     await waitForRequest();
-    resolveB({ ...meta(1), token: "token-b" });
-    await waitFor(() => expect(pendingPages()).toHaveLength(1));
+    expect(fetchPages).toHaveBeenCalledTimes(2);
 
-    // 立刻切回原来那一版：命中已可见的 key，一次请求都不发——但"重排中"必须收回来，
-    // 且那份**另一个版本**的 pending 必须作废（否则它解码完仍会把旧版式顶上来）。
+    // 立刻切回原来那一版：命中已有那一版，不发第 3 次请求；"重排中"必须收回来。
     rerender(panel());
     await waitFor(() => expect(document.querySelector(".exact-preview-overlay")).toBeNull());
-    expect(pendingPages()).toHaveLength(0);
     expect(fetchPages).toHaveBeenCalledTimes(2);
+
+    // 被作废的那次响应晚到（已 abort）：不许把旧版式顶上来。
+    resolveB({ ...meta(1), token: "token-b" });
+    await waitForRequest();
+    expect(visiblePages()[0].getAttribute("src")).toBe(previewPageImageUrl(7, "token-1", 0));
+    expect(document.querySelector(".exact-preview-overlay")).toBeNull();
+  });
+
+  it("#11 首次加载（还没有任何一版）：占位高度=滚动容器可视高度，是吸顶锚点", async () => {
+    fetchPages.mockReturnValue(new Promise(() => undefined));
+
+    render(panel({ viewportHeight: 640 }));
+    await waitFor(() =>
+      expect(document.querySelector(".exact-preview-loading-anchor")).not.toBeNull(),
+    );
+
+    const anchor = document.querySelector<HTMLElement>(".exact-preview-loading-anchor")!;
+    expect(anchor.style.height).toBe("640px");
+    // 锚点在 .exact-preview 之外（那个框 overflow-y:hidden 会截住 sticky）。
+    expect(anchor.closest(".exact-preview")).toBeNull();
+    expect(anchor.querySelector("[role=status]")).not.toBeNull();
+    // 还没有纸面时 .exact-preview 没有内联高度（不再按整叠纸 0 页算高）。
+    const frame = document.querySelector<HTMLElement>(".exact-preview")!;
+    expect(frame.style.height).toBe("");
+  });
+
+  it("#11 已有旧图重排：吸顶胶囊在 .exact-preview 之外，且不靠绝对定位贴第一页", async () => {
+    fetchPages.mockResolvedValueOnce(meta(1));
+    const { rerender } = render(panel());
+    await waitForRequest();
+    expect(document.querySelector(".exact-preview-busy-anchor")).toBeNull();
+
+    fetchPages.mockReturnValue(new Promise(() => undefined));
+    rerender(panel({ formatConfig: { page_padding: 18 } }));
+    await waitForRequest();
+
+    const anchor = document.querySelector<HTMLElement>(".exact-preview-busy-anchor");
+    expect(anchor).not.toBeNull();
+    expect(anchor!.closest(".exact-preview")).toBeNull();
+    expect(anchor!.querySelector(".exact-preview-overlay")).not.toBeNull();
+  });
+
+  it("#12 草稿模式（active=false）不渲染精确纸面：位图不常驻，切回才按当前版画出来", async () => {
+    fetchPages.mockResolvedValue(meta(1));
+    const { rerender } = render(panel());
+    await waitForRequest();
+    expect(visiblePages()).toHaveLength(1);
+
+    rerender(panel({ active: false }));
+    await waitForRequest();
+    expect(document.querySelectorAll(".exact-preview-page-image")).toHaveLength(0);
+    expect(document.querySelectorAll(".exact-preview-page-shell")).toHaveLength(0);
+    // 仍然不发请求（切走不重排）。
+    expect(fetchPages).toHaveBeenCalledTimes(1);
+
+    rerender(panel({ active: true }));
+    await waitFor(() => expect(visiblePages()).toHaveLength(1));
+    expect(fetchPages).toHaveBeenCalledTimes(1);
   });
 
   it.each([

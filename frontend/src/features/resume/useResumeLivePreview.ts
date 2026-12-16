@@ -66,6 +66,13 @@ const BURST_BUDGET = 2;
 const DEFAULT_DEBOUNCE_MS = 600;
 
 /**
+ * #12：**只改版式**（字号 / 行距 / 页边距等）时的合并窗口。
+ * 排版参数是滑杆松手才提交的离散值，不值得等满 600ms；正文变化（打字 / 改内容）仍走
+ * `DEFAULT_DEBOUNCE_MS`，否则每敲一个字都会排一次。
+ */
+const LAYOUT_DEBOUNCE_MS = 120;
+
+/**
  * 从节点向上找真正的滚动容器（overflow-y 可滚且内容超出）。
  *
  * 制作台传给 hook 的 scrollRef 指向 .resume-wb-canvas-scroll——它自己 overflow:hidden，
@@ -168,6 +175,8 @@ export function useResumeLivePreview({
   /** `pump` / `rearm` 互相调用（完成后再跑末版 / 预算用完就重新防抖），只能靠 ref 打破环。 */
   const pumpRef = useRef<() => void>(() => undefined);
   const rearmRef = useRef<(job: ResumeLivePreviewJob | null) => void>(() => undefined);
+  /** #12：最近一次 `schedule` 选定的等待时长（内容 600ms / 仅版式 120ms），`rearm` 沿着它走。 */
+  const delayRef = useRef<number>(DEFAULT_DEBOUNCE_MS);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current === null) return;
@@ -251,7 +260,7 @@ export function useResumeLivePreview({
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null;
         pumpRef.current();
-      }, debounceRef.current);
+      }, delayRef.current);
     },
     [clearTimer],
   );
@@ -263,8 +272,9 @@ export function useResumeLivePreview({
     rearmRef.current = rearm;
   }, [rearm]);
 
-  const schedule = useCallback((job: ResumeLivePreviewJob) => {
+  const schedule = useCallback((job: ResumeLivePreviewJob, delayMs: number) => {
     pendingRef.current = job;
+    delayRef.current = delayMs;
     setState("typing");
     // 在飞期间不排队：只留最新一版，等这一版回来再跑（首版 + 末版）。
     if (inflightRef.current) return;
@@ -282,11 +292,16 @@ export function useResumeLivePreview({
     // 纸面于是停在旧一版（用户看到"隐藏了但纸面还在"）。基线只描述"真的排过的那一版"。
     // 模式暂停同理：精确模式期间改的内容要留给 `reconcile()` 判断。
     if (saveSuspendedRef.current || modePausedRef.current) return;
+    // #12：只改版式（content 引用没变）走 120ms；内容变了仍等满 600ms 合并连续输入。
+    const contentChanged = lastContentRef.current !== content;
     lastContentRef.current = content;
     lastLayoutRef.current = signature;
     // 首帧只记基线：宿主刚渲染过同一份内容，再发一次只是让 iframe 白屏一下。
     if (first) return;
-    schedule({ content, layout });
+    schedule(
+      { content, layout },
+      contentChanged ? debounceRef.current : Math.min(LAYOUT_DEBOUNCE_MS, debounceRef.current),
+    );
   }, [enabled, content, layout, schedule]);
 
   /**
@@ -332,9 +347,13 @@ export function useResumeLivePreview({
     if (!latest.content || !latest.layout) return;
     const signature = JSON.stringify(latest.layout);
     if (lastContentRef.current === latest.content && lastLayoutRef.current === signature) return;
+    const contentChanged = lastContentRef.current !== latest.content;
     lastContentRef.current = latest.content;
     lastLayoutRef.current = signature;
-    schedule({ content: latest.content, layout: latest.layout });
+    schedule(
+      { content: latest.content, layout: latest.layout },
+      contentChanged ? debounceRef.current : Math.min(LAYOUT_DEBOUNCE_MS, debounceRef.current),
+    );
   }, [schedule]);
 
   /** 保存结束：打开"保存闸门"并补排暂停期间的变化。 */

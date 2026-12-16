@@ -470,3 +470,28 @@ describe("预览刷新后的滚动位置", () => {
     host.remove();
   });
 });
+
+describe("制作台实时预览 · 仅版式变化的合并窗口（#12）", () => {
+  it("只改 layout：120ms 就发请求（不等满 600ms）；正文变化仍等 600ms", async () => {
+    const render = vi.fn(async () => "<html/>");
+    const nextLayout = { ...LAYOUT, page_limit: 2 };
+    const { rerender } = renderHook(
+      (props: UseResumeLivePreviewOptions) => useResumeLivePreview(props),
+      { initialProps: base({ render }) },
+    );
+    rerender(base({ render, layout: nextLayout }));
+    await advance(119);
+    expect(render).not.toHaveBeenCalled();
+    await advance(1);
+    await advance(0);
+    await advance(0);
+    await advance(0);
+    expect(render).toHaveBeenCalledTimes(1);
+
+    rerender(base({ render, content: B, layout: nextLayout }));
+    await advance(599);
+    expect(render).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+});

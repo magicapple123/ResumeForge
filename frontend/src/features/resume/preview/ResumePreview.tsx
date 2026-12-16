@@ -416,14 +416,8 @@ const ResumePreview = forwardRef<ResumePreviewHandle, Props>(function ResumePrev
       </div>
       {/* 纸张区域：制作台里**只有这一层滚动**——精确模式的多页 PDF 也在这里滚。 */}
       <div className="resume-preview-body" ref={bodyRef}>
-        {/*
-         * 精确面板**常驻**：草稿模式下只是把它藏起来（`hidden`），不卸载。
-         *
-         * 卸载会连同内嵌 PDF 查看器一起销毁，切回来等于重新开一个查看器——用户看到的
-         * 是一次几百毫秒的白屏，此前还会附赠一次完整的服务端重排（2026-10-21 用户实测：
-         * 「什么都没改，跳回精确却还要重排一次」）。`active=false` 时面板不发请求，
-         * 所以"常驻"的代价只是一个空 div。
-         */}
+        {/* 精确面板**常驻**：草稿模式下只是隐藏（`hidden`），不卸载——切回来不重排、不白屏
+            （卸载会把已渲染的纸面一起销毁）。`active=false` 时面板不发请求，只留一个空 div。 */}
         {canExactPreview ? (
           <div hidden={activeMode !== "exact"}>
             <ExactPreviewPanel
@@ -440,7 +434,9 @@ const ResumePreview = forwardRef<ResumePreviewHandle, Props>(function ResumePrev
               content={exactPreview!.content}
               headingSerif={exactPreview!.headingSerif}
               onStatus={setExactStatus}
-              height={Math.max(MIN_PREVIEW_HEIGHT, viewportHeight)}
+              // #11：这里只作量不到滚动容器（jsdom / 异常宿主）时的兜底，传 MIN 而不是
+              // 多页总高 `viewportHeight`（后者会把加载占位撑到整叠纸高、spinner 又跑出首屏）。
+              height={MIN_PREVIEW_HEIGHT}
               // 精确模式的缩放与草稿共用同一个 `zoom`：两边都从 100% 起，
               // 用户的心理模型只有"这张纸现在多大"，没有第二套比例。
               scale={zoom}
@@ -470,6 +466,8 @@ const ResumePreview = forwardRef<ResumePreviewHandle, Props>(function ResumePrev
               onIframeLoad={handleFrameLoad}
               clickToEdit={active}
               photoLiveCss={photoLiveCss}
+              measureOnly={measuringOnly}
+              onFrameRelayout={applyLayoutToFrame}
             />
           </div>
         ) : null}

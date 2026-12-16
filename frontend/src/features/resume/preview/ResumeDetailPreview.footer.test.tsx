@@ -122,7 +122,7 @@ describe("ResumeDetailPreview 底部按钮排满整行", () => {
     expect(dialog.closest(".ant-modal-wrap")).toHaveClass("resume-zoom-workbench-wrap");
   });
 
-  it("「简历制作台」与主预览共用同一份口径：切到精确，制作台也是精确", async () => {
+  it("「简历制作台」与主预览共用同一份口径：打开制作台时它沿用精确（被遮住的主预览退回草稿，避免两份同时排）", async () => {
     renderPreview();
 
     // 主预览切到精确 → 状态住在 ResumeDetailPreview，两个预览实例都读它。
@@ -132,9 +132,11 @@ describe("ResumeDetailPreview 底部按钮排满整行", () => {
     fireEvent.click(screen.getByRole("button", { name: /简历制作台/ }));
     expect(await screen.findByRole("dialog", { name: "简历制作台" })).toBeInTheDocument();
 
-    // 主预览 + 大图里的预览：口径一致，精确预览的上下文也一致（同一份简历 id）。
+    // #12：制作台打开时主预览被弹窗盖住，若两处同时按共享的精确模式活动，两边会用不同宽度
+    // 各发一次 preview-pages POST（PDF + 光栅化翻倍）；主预览期间退回草稿，制作台仍沿用精确，
+    // 精确预览上下文（同一份简历 id）两处一致。
     expect(screen.getAllByTestId("preview-mode").map((el) => el.textContent)).toEqual([
-      "exact",
+      "draft",
       "exact",
     ]);
     expect(screen.getAllByTestId("preview-exact-resume").map((el) => el.textContent)).toEqual([

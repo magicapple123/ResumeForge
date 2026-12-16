@@ -272,7 +272,11 @@ export default function ResumeDetailPreview({
         // 草稿值（页数/字号/版式）一并传进去——"拖完滑块还没保存"的版式正是最需要
         // 在导出里核对的东西，只传记录值就等于让它看不见。
         exactPreview={exactPreview}
-        previewMode={previewMode}
+        // #12：制作台打开时主预览被弹窗盖住，若两处同时按共享的精确模式活动，
+        // 两套面板会用不同宽度各发一次 preview-pages POST（PDF+光栅化翻倍）。
+        // 主预览在制作台打开期间退回草稿（不发精确请求）；关闭制作台后仍读共享的
+        // `previewMode`，自动回到用户选的精确视图。
+        previewMode={zoomOpen ? "draft" : previewMode}
         onPreviewModeChange={setPreviewMode}
         // 点纸面字段 → 打开「手动调整」并定位；右键加粗只在制作台提供（主预览没有保存入口）。
         warnings={fabricationWarnings}

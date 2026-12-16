@@ -20,6 +20,7 @@ import type { ExactPreviewOptions, ResumePreviewHandle } from "../preview/Resume
 import type { PreviewMode } from "../preview/config";
 import ResumeWorkbenchCanvas from "./ResumeWorkbenchCanvas";
 import { useDebouncedValue } from "./useDebouncedValue";
+import { contentSignature } from "../../../utils/contentSignature";
 
 /**
  * 精确预览合并窗口（Q05）。
@@ -31,12 +32,9 @@ import { useDebouncedValue } from "./useDebouncedValue";
  */
 const EXACT_PREVIEW_DEBOUNCE_MS = 600;
 
+/** #12：改用共享的短签名（FNV-1a + 长度前缀）：不再每次持久化整份 170KB JSON。 */
 function signatureOf(document: ResumeDocument): string {
-  try {
-    return JSON.stringify(document);
-  } catch {
-    return "";
-  }
+  return contentSignature(document);
 }
 
 export interface ResumeWorkbenchV2CanvasProps {

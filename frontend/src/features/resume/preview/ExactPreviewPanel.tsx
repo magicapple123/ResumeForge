@@ -33,6 +33,7 @@ import { A4_WIDTH_PX } from "./config";
 import { previewPagesHeight, previewPdfUrl } from "./previewPages";
 import { useDevicePixelRatio, usePreviewFrame } from "./usePreviewFrame";
 import { usePreviewPages } from "./usePreviewPages";
+import { useScrollViewportHeight } from "./useScrollViewportHeight";
 import { fetchPreviewFallbackPdf } from "./previewPagesApi";
 
 /**
@@ -44,9 +45,6 @@ import { fetchPreviewFallbackPdf } from "./previewPagesApi";
  * 那是草稿多页堆叠的未缩放间距，精确预览沿用它会让相框凭空长出两倍多的空白。
  */
 const FRAME_PAGE_GAP_PX = 8;
-
-/** 新一版的图迟迟不就绪时的兜底：宁可先换上去，也不要永远停在旧图。 */
-const SWAP_FALLBACK_MS = 4000;
 
 interface Props {
   resumeId: number;
@@ -73,8 +71,13 @@ interface Props {
    * 用签名而不是 `html` 本身：签名是稳定短串，既能当依赖又不至于每次渲染都新建引用。
    */
   contentSignature: string;
-  /** 首屏占位高度（还没有任何一版时用它撑住，避免下面内容跳一下）。 */
+  /** 首屏占位高度（jsdom / 量不到滚动容器时的兜底）。 */
   height: number;
+  /**
+   * #11：当前滚动容器的可视高度（`.ant-modal-body` / 制作台右栏滚动区）。
+   * 首次加载的加载态占位按它撑满一屏并吸顶，jsdom 量不到时回退 `height`。
+   */
+  viewportHeight?: number;
   /**
    * 这块是不是**当前可见**的口径。
    *
@@ -123,6 +126,7 @@ export default function ExactPreviewPanel({
   formatConfig,
   contentSignature,
   height,
+  viewportHeight,
   active = true,
   headingSerif = false,
   scale = 1,
@@ -133,7 +137,9 @@ export default function ExactPreviewPanel({
 
   const { frameRef, frameWidth } = usePreviewFrame();
   const dpr = useDevicePixelRatio();
-  const { shot, pending, loading, error, swapIn } = usePreviewPages({
+  // #11：量真正的滚动容器（弹窗正文 / 制作台右栏）的可视高度；量不到时回退 height。
+  const scrollViewportHeight = useScrollViewportHeight(frameRef);
+  const { shot, loading, error } = usePreviewPages({
     active,
     resumeId,
     template,
@@ -171,16 +177,15 @@ export default function ExactPreviewPanel({
   const stackGap = Math.max(0, Math.round(FRAME_PAGE_GAP_PX * stackScale));
   const stackHeight = shot ? previewPagesHeight(shot.pages, stackWidth, stackGap) : 0;
 
-  /** 请求在飞，或新一版还没顶上来——都算"正在重排"，界面必须一直有反馈。 */
-  const busy = loading || Boolean(pending);
-
-  // 兜底：某张图既不 load 也不 error（网络挂起）时也要把状态收回来。
-  // `swapIn` 随 `formatKey` 记忆化，所以这个定时器不会因为父组件重渲染而反复重置。
-  useEffect(() => {
-    if (!pending) return;
-    const timer = setTimeout(swapIn, SWAP_FALLBACK_MS);
-    return () => clearTimeout(timer);
-  }, [pending, swapIn]);
+  // #11：加载占位 / PDF 兜底 / 吸顶胶囊都用同一份"当前可视高度"口径；量不到时退回旧 height。
+  const loadingHeight =
+    viewportHeight && viewportHeight > 0
+      ? viewportHeight
+      : scrollViewportHeight > 0
+        ? scrollViewportHeight
+        : height;
+  /** 请求在飞 = 正在重排（#12 去掉了 pending 双缓冲，loading 回到单一出口）。 */
+  const busy = loading;
 
   /**
    * 状态行（实际页数 / 在新标签打开 / 字族与未保存说明）**由宿主决定放哪**：
@@ -212,6 +217,25 @@ export default function ExactPreviewPanel({
   return (
     <>
       {error ? null : <ExactPreviewAlerts current={shot} busy={busy} pageLimit={pageLimit} />}
+      {/* #11 首次加载（还没有任何一版）：吸顶占位，高度 = 滚动容器可视高度。
+          必须放在 `.exact-preview` **外面**——那个框有 `overflow-y: hidden`，是自成一体
+          的滚动容器；sticky 子元素会相对它定位（它自己不滚），于是又回到"贴在整个纸叠
+          顶部、首屏看不见"的老问题。放在外面的兄弟节点，sticky 才相对真正的滚动区
+          （主预览的 `.ant-modal-body` / 制作台右栏滚动区）生效。 */}
+      {!error && active && busy && !shot ? (
+        <div className="exact-preview-loading-anchor" style={{ height: loadingHeight }}>
+          <LoadingBlock tip={t("preview.exact.typesetting")} minHeight={0} />
+        </div>
+      ) : null}
+      {/* #11 已有旧图时重排：顶部居中的小胶囊，`position: sticky; top: 8px` 吸在可视区顶部，
+          滚到第 2、3 页也能看到"正在重排"，不再是贴在第一页纸头的绝对定位蒙层。 */}
+      {!error && active && shot && busy ? (
+        <div className="exact-preview-busy-anchor">
+          <div className="exact-preview-overlay" aria-busy="true">
+            <span className="exact-preview-overlay-text">{t("exact.status.busy")}</span>
+          </div>
+        </div>
+      ) : null}
       {/* `is-zoomed` 只在**放大**（scale > 1）时挂上：100% 时纸宽恰好等于相框宽，
           半像素误差会让 `overflow-x: auto` 凭空多出一条横向滚动条。放大时那一条横向滚动
           是**唯一允许**存在的滚动条，纵向永远交给按页数算好的高度（见 P3-3）。 */}
@@ -225,7 +249,7 @@ export default function ExactPreviewPanel({
             error={error}
             active={active}
             resumeId={resumeId}
-            height={height}
+            height={loadingHeight}
             options={{
               template,
               format_name: formatName,
@@ -237,21 +261,15 @@ export default function ExactPreviewPanel({
             }}
           />
         ) : null}
-        {/* 只在这个口径可见时才摆加载占位：草稿模式下这块是隐藏的，占位没有意义
-            （而且会让每份简历的弹窗里都多一个空壳）。 */}
-        {!error && active && busy && !shot ? (
-          <LoadingBlock tip={t("preview.exact.typesetting")} minHeight={height} />
-        ) : null}
-        {!error && shot ? (
+        {/* #12：草稿模式（active=false）**不渲染**精确纸面（不再只是 hidden 里常驻
+            N 张位图 + IntersectionObserver）：切回精确时按当前参数重新上屏（命中缓存零请求）。 */}
+        {!error && active && shot ? (
           <ExactPreviewPages
             resumeId={resumeId}
             current={shot}
-            pending={pending}
             pageWidth={pageWidth}
             gap={gap}
             stackHeight={stackHeight}
-            busy={busy}
-            onPendingReady={swapIn}
           />
         ) : null}
       </div>

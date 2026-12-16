@@ -79,7 +79,7 @@ describe("usePreviewPages 的节流窗口（#23 X2）", () => {
     expect(result.current.error).toBeNull();
   });
 
-  it("改参数要跨过 500ms 合并窗口：499ms 不发，第 500ms 发且只发一次", async () => {
+  it("改参数要跨过 120ms 合并窗口：119ms 不发，第 120ms 发且只发一次", async () => {
     const { rerender } = renderHook((props: PreviewPagesParams) => usePreviewPages(props), {
       initialProps: params(),
     });
@@ -91,8 +91,8 @@ describe("usePreviewPages 的节流窗口（#23 X2）", () => {
       rerender(params({ fontScale: "1.2" }));
     });
 
-    await advance(499);
-    // 还在窗口里：这是"拖停才发"的核心断言，改成 150ms 或 0 都会让这条变红。
+    await advance(119);
+    // 还在窗口里：这是"拖停才发"的核心断言，改成 0 或把窗口调没都会让这条变红。
     expect(fetchPages).toHaveBeenCalledTimes(1);
 
     await advance(1);
@@ -115,8 +115,75 @@ describe("usePreviewPages 的节流窗口（#23 X2）", () => {
       expect(fetchPages).toHaveBeenCalledTimes(1);
     }
 
-    // 最后一档落定后再等满窗口：整个过程只多出 1 次请求。
-    await advance(500);
+    // 最后一档落定后再等满窗口（#12：120ms）：整个过程只多出 1 次请求。
+    await advance(120);
     expect(fetchPages).toHaveBeenCalledTimes(2);
   });
+
+  it("#12 首开宽度未量到（0）→ 真实宽度到达只发一枪：不按 A4 宽补发第二枪", async () => {
+    const { rerender } = renderHook((props: PreviewPagesParams) => usePreviewPages(props), {
+      initialProps: params({ width: 0 }),
+    });
+    // 首帧相框还没量到宽度：先等短窗口，不能立刻按 A4 宽发一枪。
+    await advance(30);
+    expect(fetchPages).toHaveBeenCalledTimes(0);
+
+    await act(async () => {
+      rerender(params({ width: 494 }));
+    });
+    await advance(119);
+    expect(fetchPages).toHaveBeenCalledTimes(0);
+    await advance(1);
+    expect(fetchPages).toHaveBeenCalledTimes(1);
+    expect(fetchPages.mock.calls[0][1]).toMatchObject({ width: 494 });
+  });
+
+  it("#12 已有图后 resize 跨宽度桶才重排（120ms），桶内抖动不发请求", async () => {
+    const { rerender } = renderHook((props: PreviewPagesParams) => usePreviewPages(props), {
+      initialProps: params({ width: 912 }),
+    });
+    await advance(0);
+    expect(fetchPages).toHaveBeenCalledTimes(1);
+
+    // 912 → 1100 跨桶（64px 档）：等满 120ms 再发一次，宽度用新值。
+    await act(async () => {
+      rerender(params({ width: 1100 }));
+    });
+    await advance(119);
+    expect(fetchPages).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(fetchPages).toHaveBeenCalledTimes(2);
+    expect(fetchPages.mock.calls[1][1]).toMatchObject({ width: 1100 });
+
+    // 1100 → 1101 仍在同一桶：不重发。
+    await act(async () => {
+      rerender(params({ width: 1101 }));
+    });
+    await advance(200);
+    expect(fetchPages).toHaveBeenCalledTimes(2);
+  });
+
+  it("#12 多页只先发一页清单请求，元数据一到就上屏（不再等全部位图解码）", async () => {
+    fetchPages.mockResolvedValueOnce(meta3());
+    const { result } = renderHook(() => usePreviewPages(params({ pageLimit: 3 })));
+    await advance(0);
+    expect(fetchPages).toHaveBeenCalledTimes(1);
+    expect(result.current.shot).toEqual({ key: result.current.shot?.key, ...meta3() });
+    expect(result.current.loading).toBe(false);
+    expect("pending" in result.current).toBe(false);
+    expect("swapIn" in result.current).toBe(false);
+  });
 });
+
+function meta3() {
+  return {
+    token: "token-3",
+    pages: [
+      { index: 0, width: 1800, height: 2546 },
+      { index: 1, width: 1800, height: 2546 },
+      { index: 2, width: 1800, height: 2546 },
+    ],
+    pagesNeeded: 3,
+    overflow: false,
+  };
+}

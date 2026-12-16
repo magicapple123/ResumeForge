@@ -269,13 +269,13 @@ def test_same_request_renders_only_once(client, monkeypatch):
     body = {"page_limit": 3, "width": 900, "dpr": 1}
 
     calls: list[int] = []
-    original = pages._render_pages
+    original = pages._render_one_page
 
     def counting(*args, **kwargs):  # noqa: ANN002, ANN003 - 只数次数
         calls.append(1)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(pages, "_render_pages", counting)
+    monkeypatch.setattr(pages, "_render_one_page", counting)
     first = client.post(PAGES.format(id=resume_id), json=body)
     second = client.post(PAGES.format(id=resume_id), json=body)
 
@@ -330,6 +330,91 @@ def test_lookup_never_leaves_the_cache_root(tmp_path, monkeypatch, token):
 
     assert pages.lookup_page(token, 0) is None
     assert pages.lookup_pdf(token) is None
+
+
+def test_prepare_renders_only_first_page_and_returns_all_sizes(tmp_path, monkeypatch):
+    """#12：POST 只同步渲染第 0 页；其余页尺寸由 PDF 页盒算出，GET 时按需渲染。"""
+    monkeypatch.setattr(pages, "cache_root", lambda: tmp_path)
+    pdf_bytes = _a4_pdf(3)
+    rendered = pages.prepare_preview_pages(pdf_bytes, width_px=900, dpr=1.0)
+
+    assert rendered.page_count == 3
+    assert rendered.rendered == (0,)
+    assert pages.page_path(rendered.token, 0).is_file()
+    assert not pages.page_path(rendered.token, 1).exists()
+    assert not pages.page_path(rendered.token, 2).exists()
+    assert pages.pdf_path(rendered.token).read_bytes() == pdf_bytes
+
+    # 第二次 POST 命中 manifest：一次 `_render_one_page` 都不再跑。
+    calls: list[int] = []
+    original = pages._render_one_page
+
+    def counting(*args, **kwargs):  # noqa: ANN002, ANN003
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(pages, "_render_one_page", counting)
+    again = pages.prepare_preview_pages(pdf_bytes, width_px=900, dpr=1.0)
+    assert again.token == rendered.token
+    assert calls == []
+
+
+def test_page_pixel_size_matches_actual_render(tmp_path, monkeypatch):
+    """页盒算出的尺寸必须与真正渲染出的位图宽高一致（取整规则对齐 pypdfium2）。"""
+    monkeypatch.setattr(pages, "cache_root", lambda: tmp_path)
+    pdf_bytes = _a4_pdf(2)
+    for dpr in (1.0, 3.0):
+        token = pages.page_token(pdf_bytes, width_px=900, dpr=dpr)
+        target_px = pages.bucket_width(900) * pages.bucket_dpr(dpr) * pages.RENDER_SUPERSAMPLE
+        real = pages._render_one_page(pdf_bytes, 0, token=token, target_px=target_px)
+        measured = pages._measure_pages(pdf_bytes, target_px=target_px)
+        assert measured[0].width == real.width
+        assert measured[0].height == real.height
+
+
+def test_ensure_preview_page_renders_on_demand_and_is_cached(tmp_path, monkeypatch):
+    monkeypatch.setattr(pages, "cache_root", lambda: tmp_path)
+    pdf_bytes = _a4_pdf(3)
+    rendered = pages.prepare_preview_pages(pdf_bytes, width_px=900, dpr=1.0)
+
+    calls: list[int] = []
+    original = pages._render_one_page
+
+    def counting(pdf, index, **kwargs):  # noqa: ANN001, ANN003
+        calls.append(index)
+        return original(pdf, index, **kwargs)
+
+    monkeypatch.setattr(pages, "_render_one_page", counting)
+
+    first = pages.ensure_preview_page(rendered.token, 1)
+    assert first is not None and first.is_file()
+    assert calls == [1]
+    payload = first.read_bytes()
+    assert _webp_size(payload) == (rendered.pages[1].width, rendered.pages[1].height)
+
+    second = pages.ensure_preview_page(rendered.token, 1)
+    assert second == first
+    assert calls == [1]  # 命中文件，不再渲染
+
+    # manifest 的 rendered 已更新；越界 / 未知 token 返回 None（调用方 404）。
+    assert "1" in (tmp_path / rendered.token / "manifest.json").read_text(encoding="utf-8")
+    assert pages.ensure_preview_page(rendered.token, 99) is None
+    assert pages.ensure_preview_page(rendered.token, -1) is None
+    assert pages.ensure_preview_page("f" * 32, 0) is None
+
+
+def test_token_lru_evicts_by_total_bytes(tmp_path, monkeypatch):
+    """#12：token 目录 LRU 除条数上限外还受总字节上限约束（整目录回收）。"""
+    monkeypatch.setattr(pages, "cache_root", lambda: tmp_path)
+    monkeypatch.setattr(pages, "MAX_TOKENS", 100)
+    first = pages.prepare_preview_pages(_a4_pdf(1), width_px=900, dpr=1.0)
+    one_size = sum(p.stat().st_size for p in pages.cache_dir(first.token).rglob("*") if p.is_file())
+    assert one_size > 0
+    monkeypatch.setattr(pages, "MAX_CACHE_BYTES", one_size + 100)
+    second = pages.prepare_preview_pages(_a4_pdf(2), width_px=900, dpr=1.0)
+    assert second.token != first.token
+    assert pages.cache_dir(second.token).is_dir()
+    assert not pages.cache_dir(first.token).exists()
 
 
 def test_lookup_finds_a_real_bundle_and_404s_otherwise(tmp_path, monkeypatch, client):

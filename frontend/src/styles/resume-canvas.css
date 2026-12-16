@@ -270,20 +270,37 @@
   align-items: center;
 }
 
-/* 待换层绝对定位覆盖在可见层上：它**不参与**相框高度（高度按可见层的页数与页高算），
-   只是把新一版的图解码出来。`opacity: 0` 而不是 `visibility: hidden`——后者在高版本
-   Chromium 里会跳过后台解码，"换上来"的那一刻仍要等一次解码。 */
-.exact-preview-pages-pending {
+/* #12 逐页虚拟化：每页的占位壳（宽高由内联给，未挂载时里面是空的但仍占位）。 */
+.exact-preview-page-shell {
+  position: relative;
+  flex: none;
+}
+
+/* 新一版位图在就绪前用不可见的 `<img>` 预解码：不占布局、不抢点击，`onLoad` 后由本页
+   的可见图直接换上（逐页替换，旧图在此之前一直可见）。 */
+.exact-preview-page-preload {
   position: absolute;
   inset: 0;
   opacity: 0;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 该页首次加载（还没有旧图可留）时的骨架：白纸底垫在可见图下面，位图解码完成前不露底色。 */
+.exact-preview-page-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #fff;
 }
 
 /* 一页纸。**没有任何描边/阴影**：PDF 的纸边本身就是纯白，边上再画一圈只会被读成黑框
    （旧实现用 4px 白色内描边去盖查看器画的黑框，那是"遮"不是"治"；现在黑框的来源没了）。 */
 .exact-preview-page-image {
   display: block;
+  position: relative;
+  z-index: 1;
   background: #fff;
   border: 0;
   max-width: none;
@@ -292,16 +309,37 @@
   -webkit-user-drag: none;
 }
 
-/* 重排遮罩：半透明，让人知道"还在算"，同时仍能看见旧图的轮廓
-   （全遮住会变成一块白板，反而更像卡死）。 */
-.exact-preview-overlay {
-  position: absolute;
-  inset: 0;
+/* #11 首次加载（还没有任何一版）：占位块高度 = 滚动容器可视高度，`position: sticky; top: 0`
+   让它吸在**真正的滚动区**（主预览 `.ant-modal-body` / 制作台右栏滚动区）顶端。
+   它是 `.exact-preview` 的兄弟节点（那个框 `overflow-y: hidden` 自成滚动容器，sticky 子元素
+   只会相对它定位而失效）。`align-items: center` 让转圈落在可视区正中而不是整叠纸的中点。 */
+.exact-preview-loading-anchor {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding-top: 10px;
-  background: rgb(245 247 250 / 0.55);
+  width: 100%;
+  pointer-events: none;
+}
+
+/* #11 已有旧图时重排：顶部居中的小胶囊（`height: 0` 的锚点不参与布局，滚动时 sticky 吸顶）。 */
+.exact-preview-busy-anchor {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  height: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* 重排提示胶囊：不再铺满整叠纸的半透明蒙层（多页时它贴在第一页纸头，滚下去就看不见了）。 */
+.exact-preview-overlay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
 }
 

@@ -105,7 +105,8 @@ def create_preview_pages(
     pdf_response = preview_pdf_response(db, record, payload)
     pdf_bytes = bytes(pdf_response.body)
     try:
-        rendered = pages_service.render_preview_pages(
+        # #12：只同步渲染第 0 页（首屏先出图）；其余页由 GET 首次访问时按需渲染。
+        rendered = pages_service.prepare_preview_pages(
             pdf_bytes, width_px=payload.width, dpr=payload.dpr
         )
     except pages_service.PreviewPagesError as exc:
@@ -135,6 +136,9 @@ def get_preview_page(resume_id: int, token: str, index: int):
     （见 `preview_pages._find_bundle`）。
     """
     path = pages_service.lookup_page(token, index)
+    if path is None:
+        # #12：第 0 页之外按需渲染（single-flight）；目录已被 LRU 回收 / 越界仍回 404。
+        path = pages_service.ensure_preview_page(token, index)
     if path is None:
         # 目录可能已被 LRU 回收 / 服务重启后重建：前端拿到 404 会退回"重新请求清单"。
         raise HTTPException(status_code=404, detail="预览页不存在")

@@ -6,7 +6,7 @@
  * 桩 + PDF 请求桩"，与工具条/溢出/真实高度三组没有交集；单独成文件后每组仍能独立运行。
  * 断言、夹具与拆分前逐字一致。
  */
-import { cleanup, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import ResumePreview from "./ResumePreview";
@@ -100,16 +100,15 @@ describe("ResumePreview 预览口径切换（精确 / 草稿）", () => {
     act(() => {
       screen.getByRole("radio", { name: /草稿/ }).click();
     });
-    // 草稿模式下纸面回来了（精确面板只是隐藏，不是卸载）。
+    // 草稿模式下精确纸面不渲染（#12：位图不常驻 hidden 容器，切回再按当前版画出来）；
+    // 外层容器与已拿到的清单仍在，所以不会重新请求。
     expect(screen.getByTitle("简历预览")).toBeTruthy();
-    expect(screen.getByTitle("简历精确预览（导出 PDF）").closest("[hidden]")).not.toBeNull();
+    expect(screen.queryByTitle("简历精确预览（导出 PDF）")).toBeNull();
 
     act(() => {
       screen.getByRole("radio", { name: /精确/ }).click();
     });
-    await waitFor(() =>
-      expect(screen.getByTitle("简历精确预览（导出 PDF）").closest("[hidden]")).toBeNull(),
-    );
+    expect(await screen.findByTitle("简历精确预览（导出 PDF）")).toBeTruthy();
     expect(fetchPreviewPages).toHaveBeenCalledTimes(1);
   });
 

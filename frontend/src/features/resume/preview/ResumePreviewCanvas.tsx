@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, type RefObject, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { useResolvedTheme } from "../../theme/themeStore";
@@ -7,6 +7,11 @@ import { A4_HEIGHT_PX, A4_WIDTH_PX, OVERFLOW_PAGE_LABEL_KEY, PAGE_STACK_GAP_PX }
 import { UNLIMITED_PAGE_LIMIT } from "../../../types";
 import { paintLoadedPaperFrames, paintPaperTheme } from "./paperTheme";
 import { paintLoadedPhotoLiveFrames, paintPhotoLiveStyle } from "./photoLiveCss";
+import {
+  isStyleOnlyChange,
+  markServerStyleElements,
+  patchMountedPreviewStyles,
+} from "./previewHtmlPatch";
 
 interface Props {
   isPanning: boolean;
@@ -42,6 +47,13 @@ interface Props {
    * 它只是"松手前的过渡"，服务端 HTML 回来后必须再写一遍（见 `onLoad`）。
    */
   photoLiveCss?: string;
+  /**
+   * #12：精确模式下的「只测量」口径——只挂第 0 页 iframe（版面测量与探针只信它），
+   * 卸载其余页 iframe；纸面占位与页标签仍按 `totalVisualPages` 画。
+   */
+  measureOnly?: boolean;
+  /** #12：CSS 热更新后重新对齐页面列（`applyLayoutToFrame(frame, index)`）。 */
+  onFrameRelayout?: (frame: HTMLIFrameElement, index: number) => void;
 }
 
 /**
@@ -52,12 +64,13 @@ interface Props {
  * 一个 A4 的窗口并**横向滚动到第 i 列**（`scrollLeft = i × 794`），于是同一份排版结果
  * 被"裁"成 N 张独立的纸，再竖向摞起来。
  *
- * 这样断点口径一点没变（列宽 / 列间距仍按页边距算、`break-inside: avoid` 仍生效），
- * 变的只是观看方式：横向并排要看第 2 页得先横滚，而简历的阅读顺序是从上往下。
- *
- * 代价是同一份 HTML 被渲染 N 次（N = 纸张数，本批上限 3 页、超限时可到 8 页）：照片这类
- * 内嵌 data URL 会各存一份。换成"一个 iframe + JS 切分 DOM"能省内存，但那要自己复刻浏览器
- * 分页，断点必然漂移。
+ * #12 性能与内存：
+ * - **可见页虚拟化**：只有与视口相交的页及前后各 1 页挂 iframe，其余页只留等高占位
+ *   （第 0 页常驻——测量 / 探针 / `iframeRef` 依赖它）；jsdom 没有 IntersectionObserver
+ *   时退化为全部挂载。
+ * - **CSS 热更新**：html 变化若只是服务端 `<style>` 块内容变了（`isStyleOnlyChange`），
+ *   原地改写已挂载 iframe 的样式，不重载 `srcDoc`、不重解析 HTML、不重解码照片；结构或
+ *   正文变化才递增 `reloadVersion` 让已挂载 iframe 整页重载。
  */
 export default function ResumePreviewCanvas({
   isPanning,
@@ -73,6 +86,8 @@ export default function ResumePreviewCanvas({
   onIframeLoad,
   clickToEdit = false,
   photoLiveCss = "",
+  measureOnly = false,
+  onFrameRelayout,
 }: Props) {
   useLocale();
   /**
@@ -92,6 +107,77 @@ export default function ResumePreviewCanvas({
   useEffect(() => {
     paintLoadedPhotoLiveFrames(containerRef.current, photoLiveCss);
   }, [containerRef, photoLiveCss]);
+
+  const pageNodesRef = useRef<Array<HTMLDivElement | null>>([]);
+  /**
+   * 需要挂 iframe 的页号集合；null = 全部挂载（没有 IntersectionObserver / jsdom）。
+   * #12 复测：初始值不能是 null——那会在首帧真把全部页 iframe 挂上（srcDoc 每份 170KB
+   * 全部开始解析），等 effect 再卸掉已经晚了；有 IO 时首帧只给第 0、1 页。
+   */
+  const [mountedPages, setMountedPages] = useState<Set<number> | null>(() => {
+    if (measureOnly) return new Set([0]);
+    if (typeof IntersectionObserver === "undefined") return null;
+    return new Set([0, 1].filter((index) => index < totalVisualPages));
+  });
+
+  useEffect(() => {
+    if (measureOnly) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 精确模式只留第 0 页 iframe（测量用）
+      setMountedPages(new Set([0]));
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") {
+      setMountedPages(null);
+      return;
+    }
+    // 初始只认第 0 页可见（后续由 IO 的真实相交回调更新）；±1 由 compute 统一展开。
+    const intersecting = new Set<number>([0]);
+    const compute = () => {
+      const next = new Set<number>([0]);
+      for (const index of intersecting) {
+        for (const neighbor of [index - 1, index, index + 1]) {
+          if (neighbor >= 0 && neighbor < totalVisualPages) next.add(neighbor);
+        }
+      }
+      return next;
+    };
+    setMountedPages(compute());
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const index = Number((entry.target as HTMLElement).dataset.pageIndex) - 1;
+          if (entry.isIntersecting) intersecting.add(index);
+          else intersecting.delete(index);
+        }
+        setMountedPages(compute());
+      },
+      { root: null, rootMargin: "100% 0px", threshold: 0 },
+    );
+    for (const node of pageNodesRef.current) if (node) observer.observe(node);
+    return () => observer.disconnect();
+  }, [totalVisualPages, measureOnly]);
+
+  /**
+   * #12 样式热更新：`html` 变化时先判断是不是"只改样式块"。
+   * 是且改写成功 → 各 iframe 保留旧 `srcDoc` 属性（子组件 state 不变，不触发重载），
+   * 只把新样式写进文档；否则 `reloadVersion + 1` 让已挂载 iframe 更新 `srcDoc` 重载。
+   * 新挂载的页（虚拟化滚近）直接拿最新 `html` 当初始 `srcDoc`，不需要额外同步。
+   */
+  const previousHtmlRef = useRef(html);
+  const [reloadVersion, setReloadVersion] = useState(0);
+  useEffect(() => {
+    if (previousHtmlRef.current === html) return;
+    const previous = previousHtmlRef.current;
+    previousHtmlRef.current = html;
+    if (
+      isStyleOnlyChange(previous, html) &&
+      patchMountedPreviewStyles(containerRef.current, html, onFrameRelayout)
+    ) {
+      return;
+    }
+    setReloadVersion((version) => version + 1);
+  }, [containerRef, html, onFrameRelayout]);
+
   // 「不限篇幅」（`pageLimit === 0`）没有上限，因此**没有任何一页是"超额页"**：
   // 画上红实线 + 「超出上限，不计入导出」是假话——那时导出一个字节都不裁。
   const unlimited = pageLimit === UNLIMITED_PAGE_LIMIT;
@@ -118,37 +204,31 @@ export default function ResumePreviewCanvas({
               // 两条规则都在 `resume-canvas.css` 的 `.is-over-limit` 上——**不能写进 JSX**，
               // 内联样式优先级更高，会把样式表里的规则整条盖掉（问题 24）。
               const overLimit = !unlimited && index + 1 > limit;
+              const mounted = mountedPages === null || mountedPages.has(index);
               return (
                 <div
                   key={index}
-                  className={`resume-preview-page${overLimit ? " is-over-limit" : ""}`}
+                  ref={(node) => {
+                    pageNodesRef.current[index] = node;
+                  }}
+                  className={`resume-preview-page${overLimit ? " is-over-limit" : ""}${
+                    mounted ? "" : " is-unmounted"
+                  }`}
                   data-page-index={index + 1}
                   data-over-limit={overLimit ? "1" : undefined}
                   style={{ width: A4_WIDTH_PX, height: A4_HEIGHT_PX }}
                 >
-                  <iframe
-                    // 第 1 页挂外部 ref：版面测量与"字号 / 行距"探针只需要一份权威结果。
-                    ref={index === 0 ? iframeRef : undefined}
-                    title={
-                      index === 0
-                        ? t("preview.canvas.frameTitle")
-                        : t("preview.canvas.frameTitlePage", { page: index + 1 })
-                    }
-                    className={`resume-iframe${darkPaper ? " is-dark-paper" : ""}`}
-                    width={A4_WIDTH_PX}
-                    height={A4_HEIGHT_PX}
-                    srcDoc={html}
-                    sandbox="allow-same-origin"
-                    scrolling="no"
-                    onLoad={(event) => {
-                      // 先染色再交给宿主排版 / 测量：这里的 class 只改渲染，不影响任何盒子尺寸。
-                      paintPaperTheme(event.currentTarget.contentDocument, darkPaper);
-                      // 5.4：服务端 HTML 回来了，注入过的照片样式随旧文档一起丢了，必须重写。
-                      // 必须在 `onIframeLoad` 的测量之前写：让测量看到的是最终几何。
-                      paintPhotoLiveStyle(event.currentTarget.contentDocument, photoLiveCss);
-                      onIframeLoad(event, index);
-                    }}
-                  />
+                  {mounted ? (
+                    <CanvasFrame
+                      index={index}
+                      html={html}
+                      reloadVersion={reloadVersion}
+                      darkPaper={darkPaper}
+                      photoLiveCss={photoLiveCss}
+                      iframeRef={index === 0 ? iframeRef : undefined}
+                      onIframeLoad={onIframeLoad}
+                    />
+                  ) : null}
                   {totalVisualPages > 1 ? (
                     <span
                       className={`resume-preview-page-label${overLimit ? " is-over-limit" : ""}`}
@@ -171,5 +251,61 @@ export default function ResumePreviewCanvas({
         </div>
       </div>
     </>
+  );
+}
+
+/** 单页 iframe：`srcDoc` 只在整页重载时更新；样式热更新不碰它（见父组件说明）。 */
+function CanvasFrame({
+  index,
+  html,
+  reloadVersion,
+  darkPaper,
+  photoLiveCss,
+  iframeRef,
+  onIframeLoad,
+}: {
+  index: number;
+  html: string;
+  reloadVersion: number;
+  darkPaper: boolean;
+  photoLiveCss: string;
+  iframeRef?: RefObject<HTMLIFrameElement | null>;
+  onIframeLoad: (event: SyntheticEvent<HTMLIFrameElement>, index: number) => void;
+}) {
+  // 挂载时取当时的 html：虚拟化滚近再挂载的页直接拿最新 HTML。
+  const [docHtml, setDocHtml] = useState(html);
+  const seenReloadRef = useRef(reloadVersion);
+  useEffect(() => {
+    if (seenReloadRef.current === reloadVersion) return;
+    seenReloadRef.current = reloadVersion;
+    setDocHtml(html);
+  }, [html, reloadVersion]);
+  return (
+    <iframe
+      // 第 1 页挂外部 ref：版面测量与"字号 / 行距"探针只需要一份权威结果。
+      ref={iframeRef}
+      title={
+        index === 0
+          ? t("preview.canvas.frameTitle")
+          : t("preview.canvas.frameTitlePage", { page: index + 1 })
+      }
+      className={`resume-iframe${darkPaper ? " is-dark-paper" : ""}`}
+      width={A4_WIDTH_PX}
+      height={A4_HEIGHT_PX}
+      srcDoc={docHtml}
+      sandbox="allow-same-origin"
+      scrolling="no"
+      onLoad={(event) => {
+        const doc = event.currentTarget.contentDocument;
+        // 先给服务端样式打标，再做染色与照片样式注入（#12 热更新只改带标的那些）。
+        markServerStyleElements(doc);
+        // 先染色再交给宿主排版 / 测量：这里的 class 只改渲染，不影响任何盒子尺寸。
+        paintPaperTheme(doc, darkPaper);
+        // 5.4：服务端 HTML 回来了，注入过的照片样式随旧文档一起丢了，必须重写。
+        // 必须在 `onIframeLoad` 的测量之前写：让测量看到的是最终几何。
+        paintPhotoLiveStyle(doc, photoLiveCss);
+        onIframeLoad(event, index);
+      }}
+    />
   );
 }

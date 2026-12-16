@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 精确预览的**纸面**：相框里那一叠 A4 位图（可见层 + 透明的待换层 + 重排遮罩）。
+ * 精确预览的**纸面**：相框里那一叠 A4 位图（逐页 `<img>`）。
  *
- * 从 `ExactPreviewPanel` 拆出（单文件 500 行预算）：那边负责"什么时候要一版、旧的一版
- * 什么时候让位"，这边只把**已经算好的**值画成 DOM。
+ * 从 `ExactPreviewPanel` 拆出（单文件 500 行预算）：那边负责"什么时候要一版"，这边只把
+ * **已经算好的**值画成 DOM。
  *
- * 2026-11（P3-2）之前这里挂的是两个 `<iframe src="blob:…pdf">`。换成 `<img>` 之后：
- *
- * - 不再有查看器自己的两条滚动条（右侧竖向、底部横向）与纸边深色描边——那三样都画在
- *   查看器的**内部文档**里，外层 CSS 够不到；
- * - 相框高度 = 逐页高之和 + 页间距，不再需要 `VIEWER_CHROME_PX = 56` 去补工具栏；
- * - 无头 Chromium 也能截出完整页面（此前查看器在 headless 下不出图，CI 一直是盲区）。
- *
- * 两层分工没变：可见层在下（不透明），待换层在上（完全透明）——位图没有渐进渲染，
- * 换 `src` 的瞬间就是一片白，所以要等新的一版**每一张图都就绪**再一次性顶上来。
+ * #12 改造：
+ * - **去掉双缓冲两层**：不再等"全部页都解码完才一次性顶上"（多页时后面几页在视口外，等它们
+ *   解码完只会白白拖慢首屏）。改为**逐页替换**：每页保留自己上一张已加载的图，新 token 的
+ *   图解码完（`onLoad`）就换这一页——旧图在对应页新图就绪前一直可见（不会闪白）。
+ * - **按页虚拟化**：每页都有等高占位（纸不会塌、高度算式不变）；只有真正可见的页及前后
+ *   各 1 页挂 `<img>`（第 0 页常驻），滚近再挂载并直接加载当前 token 的图。
+ *   没有 `IntersectionObserver`（jsdom）时退化为全部挂载。
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import {
@@ -25,161 +23,180 @@ import {
   type PreviewShot,
 } from "./previewPages";
 
-/** 一叠纸：页序即导出 PDF 的页序。 */
-function PageStack({
+/** 单页：保留上一张已加载的图直到新图 `onLoad`；未挂载时只留等高占位。 */
+function PageSlot({
   resumeId,
   token,
-  pages,
+  page,
   pageWidth,
-  gap,
-  /** 读屏文案；`null` = 不念（待换层是 `aria-hidden` 的）。 */
-  altFor,
-  onPageSettled,
-  className,
+  height,
+  mounted,
+  shellRef,
 }: {
   resumeId: number;
   token: string;
-  pages: PreviewPageImage[];
+  page: PreviewPageImage;
   pageWidth: number;
-  gap: number;
-  altFor: ((page: PreviewPageImage) => string) | null;
-  /** 每张图就绪（或失败）回调；待换层用它数够了没有。 */
-  onPageSettled?: () => void;
-  className: string;
+  height: number;
+  mounted: boolean;
+  shellRef: (node: HTMLDivElement | null) => void;
 }) {
+  const targetUrl = previewPageImageUrl(resumeId, token, page.index);
+  // 上一次成功解码的图（可能是上一版 token 的）：新图没到之前它继续显示在这一页上。
+  // 挂载时为空 → 直接显示当前 token 的图；跨 token 时 state 保留旧地址直到新图 onLoad。
+  const [displaySrc, setDisplaySrc] = useState<string | null>(null);
+  const markLoaded = () => {
+    setDisplaySrc(targetUrl);
+  };
   return (
-    <div className={className} style={{ gap }}>
-      {pages.map((page) => {
-        const height = previewPageHeight(page, pageWidth);
-        return (
-          <img
-            key={page.index}
-            src={previewPageImageUrl(resumeId, token, page.index)}
-            alt={altFor ? altFor(page) : ""}
-            // 显式给宽高（属性 + 内联样式）：图没到之前也占好位置，相框不会先塌再撑开。
-            width={pageWidth}
-            height={height}
-            style={{ width: pageWidth, height }}
-            // 纸是"看"的，不是"拖"的：拖拽会画出半透明残影，把一页纸读成两张。
-            draggable={false}
-            className="exact-preview-page-image"
-            onLoad={onPageSettled}
-            onError={onPageSettled}
-          />
-        );
-      })}
+    <div
+      ref={shellRef}
+      className="exact-preview-page-shell"
+      data-page-index={page.index}
+      // 没挂载时也按同一宽高占位：滚动高度 / 纸序都不会因为虚拟化而变化。
+      style={{ width: pageWidth, height }}
+    >
+      {/* 可见图：有旧图先显示旧图（不闪白）；没有旧图时直接挂当前 token 的图（骨架垫底）。
+          未挂载（远离视口）时不挂 `<img>`，只留等高占位。 */}
+      {mounted ? (
+        <img
+          src={displaySrc ?? targetUrl}
+          alt={t("preview.exact.pageAlt", { page: page.index + 1 })}
+          // 显式给宽高（属性 + 内联样式）：图没到之前也占好位置，相框不会先塌再撑开。
+          width={pageWidth}
+          height={height}
+          style={{ width: pageWidth, height }}
+          // 纸是"看"的，不是"拖"的：拖拽会画出半透明残影，把一页纸读成两张。
+          draggable={false}
+          className="exact-preview-page-image"
+          onLoad={displaySrc ? undefined : markLoaded}
+        />
+      ) : null}
+      {!displaySrc ? (
+        <div
+          className="exact-preview-page-skeleton"
+          style={{ width: pageWidth, height }}
+          aria-hidden="true"
+        />
+      ) : null}
+      {/* 已有旧图、新 token 的图还没到：挂一层不可见 `<img>` 解码，`onLoad` 后换这一页。 */}
+      {mounted && displaySrc && displaySrc !== targetUrl ? (
+        <img
+          src={targetUrl}
+          alt=""
+          aria-hidden="true"
+          width={pageWidth}
+          height={height}
+          draggable={false}
+          className="exact-preview-page-preload"
+          style={{ width: pageWidth, height }}
+          onLoad={markLoaded}
+          // 单张失败不阻塞其它页：保留旧图，这一页停在旧版上。
+          onError={() => undefined}
+        />
+      ) : null}
     </div>
-  );
-}
-
-/**
- * 待换层：完全透明地先把新一版的图解码出来，数够了再让宿主顶上去。
- *
- * `key` 由宿主按 token 给：换一版就整块重建，内部计数器随之归零——不用手写重置逻辑，
- * 也就不会出现"上一版数到 3、新一版只有 1 页于是立刻判定就绪"的错位。
- */
-function PendingPages({
-  resumeId,
-  shot,
-  pageWidth,
-  gap,
-  onReady,
-}: {
-  resumeId: number;
-  shot: PreviewShot;
-  pageWidth: number;
-  gap: number;
-  onReady: () => void;
-}) {
-  const [settled, setSettled] = useState(0);
-  const total = shot.pages.length;
-
-  useEffect(() => {
-    if (total > 0 && settled >= total) onReady();
-  }, [settled, total, onReady]);
-
-  return (
-    <PageStack
-      resumeId={resumeId}
-      token={shot.token}
-      pages={shot.pages}
-      pageWidth={pageWidth}
-      gap={gap}
-      altFor={null}
-      // 单张失败也必须计数：否则永远等不到"全部就绪"，界面卡在忙碌态。
-      onPageSettled={() => setSettled((count) => count + 1)}
-      className="exact-preview-pages exact-preview-pages-pending"
-    />
   );
 }
 
 export default function ExactPreviewPages({
   resumeId,
   current,
-  pending,
   pageWidth,
   gap,
   stackHeight,
-  busy,
-  onPendingReady,
 }: {
   resumeId: number;
-  /** 当前可见的那一版。 */
+  /** 当前这一版（请求一回来就换上来；各页逐页替换位图）。 */
   current: PreviewShot;
-  /** 正在预加载、完全透明的那一版；图全部就绪后由宿主换上来。 */
-  pending: PreviewShot | null;
   /** 单页在屏幕上的 CSS 宽（相框宽 × 缩放，已取整）。 */
   pageWidth: number;
   /** 页与页之间的空隙（CSS px，已按缩放折算）。 */
   gap: number;
-  /** 相框高度 = 可见层所有页高 + 页间距。 */
+  /** 相框高度 = 所有页高 + 页间距。 */
   stackHeight: number;
-  /** 请求在飞或新一版还没顶上来——遮罩要与状态行同一口径。 */
-  busy: boolean;
-  /** 待换层的每一张图都就绪（或失败）：宿主此时才把它顶上来。 */
-  onPendingReady: () => void;
 }) {
   useLocale();
+  const shellsRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  /** 需要挂 `<img>` 的页号集合；`null` = 全部挂载（没有 IntersectionObserver / jsdom）。 */
+  const [mounted, setMounted] = useState<Set<number> | null>(() =>
+    // #12 复测：有 IO 时初始只挂第 0 页与相邻的第 1 页（规范允许的"第 0、1 页"首屏），
+    // 其余页由 IO 报告真实相交后按「可见页 ±1」加入——不在 IO 结果上再叠一层邻居。
+    typeof IntersectionObserver === "undefined"
+      ? null
+      : new Set([0, 1].filter((index) => index < current.pages.length)),
+  );
+  const pagesKey = current.pages.map((page) => page.index).join(",");
+  const pageCount = current.pages.length;
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 无 IO 环境（jsdom）退化为全部挂载
+      setMounted(null);
+      return;
+    }
+    const intersecting = new Set<number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const index = Number((entry.target as HTMLElement).dataset.pageIndex);
+          if (entry.isIntersecting) intersecting.add(index);
+          else intersecting.delete(index);
+        }
+        const next = new Set<number>([0]);
+        for (const index of intersecting) {
+          for (const neighbor of [index - 1, index, index + 1]) {
+            if (neighbor >= 0 && neighbor < pageCount) next.add(neighbor);
+          }
+        }
+        setMounted(next);
+      },
+      // rootMargin 0：只有真正可见的页才发页图请求（相邻页由下面的 ±1 一并挂上）。
+      { root: null, rootMargin: "0px 0px", threshold: 0 },
+    );
+    shellsRef.current.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [pagesKey, pageCount]);
+
+  /**
+   * 该页是否挂 `<img>`：`mounted` 已经是「可见页 ±1 ∪ 第 0 页」的完整集合，这里只做成员判断
+   * （#12 复测：此前这里再向外各扩 1 页，实际变成可见页 ±2，3 页首屏会把末页也请求掉）。
+   */
+  const isMounted = (index: number) => {
+    if (mounted === null) return true;
+    return index === 0 || mounted.has(index);
+  };
+
   return (
     <div className="exact-preview-paper-column" style={{ width: pageWidth }}>
       <div
         className="exact-preview-stack"
         style={{ width: pageWidth, height: stackHeight }}
-        // 预览区仍然要有一个整体名称：旧实现挂在 `<iframe title>` 上，改成逐页图片后
-        // 这层名字没了，读屏只会念一串"第 N 页"而不知道它们是什么。`role=group` 让它
-        // 成为一个有名字的区域；`title` 同时保留给"悬停可读"，两者共用同一条文案。
+        // 预览区整体名称：读屏把它读成一个有名字的区域；`title` 同时保留给"悬停可读"。
         role="group"
         aria-label={t("preview.exact.frameTitle")}
         title={t("preview.exact.frameTitle")}
         // jsdom 量不出像素：把"这版实际几页 / 相框多高"写进 data 属性供测试断言。
-        data-pages={current.pages.length}
+        data-pages={pageCount}
         data-frame-height={stackHeight}
       >
-        <PageStack
-          resumeId={resumeId}
-          token={current.token}
-          pages={current.pages}
-          pageWidth={pageWidth}
-          gap={gap}
-          // 读屏按"第 N 页"念：屏幕上的页序与导出 PDF 的页序一致。
-          altFor={(page) => t("preview.exact.pageAlt", { page: page.index + 1 })}
-          className="exact-preview-pages"
-        />
-        {pending ? (
-          <PendingPages
-            key={pending.token}
-            resumeId={resumeId}
-            shot={pending}
-            pageWidth={pageWidth}
-            gap={gap}
-            onReady={onPendingReady}
-          />
-        ) : null}
-        {busy ? (
-          <div className="exact-preview-overlay" aria-busy="true">
-            <span className="exact-preview-overlay-text">{t("exact.status.busy")}</span>
-          </div>
-        ) : null}
+        <div className="exact-preview-pages" style={{ gap }}>
+          {current.pages.map((page) => (
+            <PageSlot
+              key={page.index}
+              resumeId={resumeId}
+              token={current.token}
+              page={page}
+              pageWidth={pageWidth}
+              height={previewPageHeight(page, pageWidth)}
+              mounted={isMounted(page.index)}
+              shellRef={(node) => {
+                if (node) shellsRef.current.set(page.index, node);
+                else shellsRef.current.delete(page.index);
+              }}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
