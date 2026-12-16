@@ -86,6 +86,7 @@ const external = {
   "connections.toast.reset": "Restored the default for {name}",
   "connections.toast.copied": "Copied the current value of {name}",
   "connections.toast.copyFailed": "Could not copy. Select the text and copy it manually",
+  "connections.system.autoValue": "Automatic (currently {value})",
   "connections.system.factoryValue": "Factory value {value}",
   "connections.system.resetHint": "You can restore the default at any time",
   "connections.error.emptyValue": "The new key cannot be empty. Use Clear to remove it.",
@@ -129,7 +130,7 @@ const external = {
     "Root address for the local semantic-search model archive. Point at the directory, not a file.",
   "connections.item.system.browser_port.label": "Browser debug port",
   "connections.item.system.browser_port.hint":
-    "Debug port for the dedicated application browser, between 1024 and 65535. Web forms use 9334, so avoid it.",
+    "Debug port for the apply browser (1024–65535). Leave empty to derive one in 9000–9299 from the data directory; web forms use 9300–9899, keep clear of both ranges.",
 
   // ── Recognition engine ─────────────────────────────────────
   "ocrEngine.title": "Recognition engine",

@@ -228,10 +228,35 @@ def _credential_item(
     }
 
 
-def _system_item(source: system_sources.SystemSource) -> dict[str, Any]:
+def _effective_apply_port(db: Session | None) -> int | None:
+    """投递浏览器当前实际生效端口（派生 / 持久化复用 / 显式优先级）；读不到返回 None。
+
+    只读回显口径：不做网络探测与避让。延迟 import 避免本模块被设置页路径拉进 apply 链路。
+    """
+    if db is None:
+        return None
+    try:
+        from .apply._config import get_apply_config
+        from .apply.port_resolution import construction_port
+
+        return construction_port(get_apply_config(db))
+    except Exception:  # noqa: BLE001 - 回显取不到留空，不让整页 500
+        logger.warning("读取生效浏览器端口失败", exc_info=True)
+        return None
+
+
+def _system_item(source: system_sources.SystemSource, db: Session | None = None) -> dict[str, Any]:
     value = system_sources.get_value(source.item_id)
     default = system_sources.default_value(source.item_id)
     overridden = system_sources.is_overridden(source.item_id)
+    # 浏览器端口没有"固定出厂值"：未覆盖时生效端口是按数据目录派生（或上次避让持久化）的，
+    # 回显这个真实生效端口，而不是哨兵 9333；覆盖后对照值也用生效端口，不再回 9333。
+    if source.item_id == system_sources.ITEM_BROWSER_PORT:
+        effective = _effective_apply_port(db)
+        if effective is not None:
+            default = str(effective)
+            if not overridden:
+                value = str(effective)
     return {
         "id": source.item_id,
         "label": source.label,
@@ -385,7 +410,7 @@ def build_connections(db: Session | None) -> dict[str, Any]:
             "label": GROUP_LABELS[GROUP_SYSTEM],
             "kind": "system",
             "hint": GROUP_HINTS[GROUP_SYSTEM],
-            "items": [_system_item(source) for source in system_sources.SYSTEM_SOURCES],
+            "items": [_system_item(source, db) for source in system_sources.SYSTEM_SOURCES],
         }
     )
     return {

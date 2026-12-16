@@ -91,6 +91,7 @@ const external = {
   "connections.toast.reset": "已把 {name} 恢复默认",
   "connections.toast.copied": "已复制 {name} 的当前值",
   "connections.toast.copyFailed": "复制失败，请手动选中后复制",
+  "connections.system.autoValue": "自动（当前 {value}）",
   "connections.system.factoryValue": "出厂值 {value}",
   "connections.system.resetHint": "改错了可以随时恢复默认",
   "connections.error.emptyValue": "新 Key 不能为空；要移除请点「清除」",
@@ -131,7 +132,7 @@ const external = {
     "本地语义检索模型的整包下载根地址；填目录，不要填到具体文件。",
   "connections.item.system.browser_port.label": "浏览器调试端口",
   "connections.item.system.browser_port.hint":
-    "投递专用浏览器的调试端口，1024 到 65535 之间。网申填表固定用 9334，请避开。",
+    "投递专用浏览器的调试端口（1024–65535）；不填时按数据目录派生到 9000–9299，网申填表另占 9300–9899，请避开这两段。",
 
   // ── 识别引擎（档位文字由后端给，这里只有界面骨架）────────────
   "ocrEngine.title": "识别引擎",

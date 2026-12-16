@@ -89,12 +89,12 @@ def _raise(exc: apply_service.ApplyServiceError) -> None:
 
 @router.get("/config", response_model=ApplyConfigOut)
 def get_apply_config(db: Session = Depends(get_db)):
-    return apply_service.config_out(apply_service.get_apply_config(db))
+    return apply_service.config_out(apply_service.get_apply_config(db), db)
 
 
 @router.put("/config", response_model=ApplyConfigOut)
 def update_apply_config(payload: ApplyConfigIn, db: Session = Depends(get_db)):
-    return apply_service.config_out(apply_service.save_apply_config(db, payload))
+    return apply_service.config_out(apply_service.save_apply_config(db, payload), db)
 
 
 @collect_router.get("/config", response_model=CollectConfigOut)

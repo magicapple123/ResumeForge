@@ -106,15 +106,35 @@ afterEach(() => {
 });
 
 describe("SystemSourcesCard", () => {
-  it("shows the effective value next to the factory default", async () => {
+  it("shows the effective value next to the current auto value", async () => {
     renderCard();
     expect(await screen.findByText("9400")).toBeInTheDocument();
-    // 已偏离出厂值才补这句（出厂值行不重复渲染一份与当前值相同的文本）。
+    // #2：覆盖后的对照值显示「自动（当前 N）」，不再写「出厂值」。
     expect(
-      screen.getByText(t("connections.system.factoryValue", { value: "9333" })),
+      screen.getByText(t("connections.system.autoValue", { value: "9333" })),
     ).toBeInTheDocument();
     // 这四项不是密钥：存储标注是"明文配置文件"，不是 DPAPI 那一套。
     expect(screen.getAllByText(t("connections.protection.config_file")).length).toBe(2);
+  });
+
+  it("未覆盖的浏览器调试端口显示「自动（当前 N）」而不是裸端口号", async () => {
+    connMocks.getConnections.mockResolvedValue(
+      payload(
+        systemItem({
+          value: "9099",
+          default_value: "9099",
+          is_default: true,
+          status: "default",
+          status_label: "默认值",
+        }),
+      ),
+    );
+    renderCard();
+    expect(
+      await screen.findByText(t("connections.system.autoValue", { value: "9099" })),
+    ).toBeInTheDocument();
+    // 当前生效的 9099 应当来自后端；界面不再出现旧的哨兵 9333。
+    expect(screen.queryByText(/9333/)).toBeNull();
   });
 
   it("saves an edited value through the C-group endpoint", async () => {

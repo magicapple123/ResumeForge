@@ -67,11 +67,14 @@ EXPECTED_DECLARATION: dict[str, str] = {
 
 
 def test_indent_targets_the_block_that_carries_the_field() -> None:
-    """缩进写在 li / p 上：草稿里"整块右移"，不是只把 span 的文字推出去。"""
+    """缩进写在 li / p 上：草稿里"整块右移"（符号随文字一起移动），不是只把 span 的文字推出去。"""
     css = _css("body", {"indent": 8.0})
     # classic 模板 ul 的 padding-left 是 calc(var(--fs) * 1.43)：li 写差值 8 - 1.43。
-    assert f'  li[data-resume-path="{PATH}"] {{ padding-left: calc(var(--fs) * 6.57); }}' in css
+    # 正差也必须用 margin-left：padding-left 只推内容、会让 outside 的圆点留在原处（#8）。
+    assert f'  li[data-resume-path="{PATH}"] {{ margin-left: calc(var(--fs) * 6.57); }}' in css
     assert f'  p[data-resume-path="{PATH}"] {{ padding-left: calc(var(--fs) * 8); }}' in css
+    # li 上不出现 padding-left（那正是"文字动、圆点不动"的旧写法）。
+    assert f'  li[data-resume-path="{PATH}"] {{ padding-left' not in css
     # 行内 span 上不出现缩进（那是旧写法：只推文字、marker 留在原处）。
     assert (
         f'  [data-resume-path="{PATH}"]:not([data-resume-path] [data-resume-path]) {{ padding-left'
@@ -137,8 +140,8 @@ def test_two_field_paths_never_share_a_block_rule() -> None:
         },
     }
     first = entry_style_css(resolve_style(template="classic", format_config=config))
-    assert f'li[data-resume-path="{PATH}"] {{ padding-left: calc(var(--fs) * 6.57); }}' in first
-    assert f'li[data-resume-path="{SIBLING}"] {{ padding-left: calc(var(--fs) * 0.57); }}' in first
+    assert f'li[data-resume-path="{PATH}"] {{ margin-left: calc(var(--fs) * 6.57); }}' in first
+    assert f'li[data-resume-path="{SIBLING}"] {{ margin-left: calc(var(--fs) * 0.57); }}' in first
     assert ":has(" not in first
     # 确定性：同样的输入 → 同样的字节；规则顺序就是 key 的排序序（PATH < SIBLING）。
     assert first == entry_style_css(resolve_style(template="classic", format_config=config))
@@ -160,7 +163,7 @@ def test_paragraph_field_indent_and_bullet_share_the_same_rule_shape() -> None:
     """段落字段（body_style=paragraph）只有 p 块；li 规则存在但命中不到，不产生副作用。"""
     css = _css("body", {"indent": 2.0, "bullet": "none"})
     assert f'p[data-resume-path="{PATH}"] {{ padding-left: calc(var(--fs) * 2); }}' in css
-    assert f'li[data-resume-path="{PATH}"] {{ list-style-type: none; padding-left' in css
+    assert f'li[data-resume-path="{PATH}"] {{ list-style-type: none; margin-left' in css
 
 
 def test_field_scope_has_no_meta_align_at_all() -> None:

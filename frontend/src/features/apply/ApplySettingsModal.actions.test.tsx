@@ -13,7 +13,7 @@
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
 import { App as AntdApp } from "antd";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApplyConfig, ApplyConfigOut } from "../../types";
 import ApplySettingsModal from "./ApplySettingsModal";
@@ -51,7 +51,7 @@ const CONFIG: ApplyConfig = {
   browser_port: 9333,
 };
 
-const OUT: ApplyConfigOut = { ...CONFIG, defaults: CONFIG };
+const OUT: ApplyConfigOut = { ...CONFIG, defaults: CONFIG, browser_port_effective: null };
 
 function renderModal() {
   return render(
@@ -85,6 +85,21 @@ describe("ApplySettingsModal 底部操作条", () => {
     const form = actions.closest("form");
     expect(form).not.toBeNull();
     expect(form!.lastElementChild).toBe(actions);
+  });
+
+  it("回显生效端口；留空提交落回哨兵 9333", async () => {
+    apiMocks.getApplyConfig.mockResolvedValue({ ...OUT, browser_port_effective: 9099 });
+    renderModal();
+
+    const effective = await screen.findByTestId("apply-browser-port-effective");
+    expect(effective.textContent).toContain("9099");
+    const input = screen.getByPlaceholderText(/自动（当前 9099）/) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+
+    await waitFor(() => expect(apiMocks.updateApplyConfig).toHaveBeenCalled());
+    const payload = apiMocks.updateApplyConfig.mock.calls[0][0] as ApplyConfig;
+    expect(payload.browser_port).toBe(9333);
   });
 
   it("CSS 里是 sticky + 靠右 + 弹窗面底色", () => {

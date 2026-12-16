@@ -144,6 +144,13 @@ _EXEMPTIONS: dict[str, Exemption] = {
     "backend/app/services/llm/anthropic.py": Exemption(
         "过线 11 行，协议编排热点 + patch 落点密集", _STRUCTURED_BACKSTOP
     ),
+    # #1 启动期胶水：同 profile 进程预检 + 进程早退重试。端口三分类探测 / 避让扫描 /
+    # 持久化解析已分别拆到 browser/port_probe.py 与 apply/port_resolution.py；剩下的
+    # 预检与重试都要操作管理器持有的进程句柄，拆出会切断句柄归属。下批再增用例时先把
+    # 启动编排迁入独立模块并撤销本条。
+    "backend/app/services/browser/browser_manager.py": Exemption(
+        "启动期进程句柄胶水，探测/避让已拆分", _STRUCTURED_BACKSTOP
+    ),
     # ---- 2026-10-13 生产审计会话：多 PR 叠加增长的声明式豁免（到期 2026-11-15）----
     # 以下三文件在本审计会话被 PR-02/03/07/08/09/10/11/13 多批同时改大
     # （datasets：数据集身份贯穿；resume_generator：硬 deadline/用量汇总；

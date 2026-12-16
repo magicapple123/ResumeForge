@@ -118,6 +118,8 @@ def test_config_exposes_browser_and_site_fields(client, fake_runner):
     assert body["site_key"] == "boss"
     assert body["defaults"]["browser_choice"] == "auto"
     assert body["defaults"]["site_key"] == "boss"
+    # #2：只读回显的生效端口是派生值，不是表单里的哨兵 9333。
+    assert body["browser_port_effective"] == apply_browser_port()
 
 
 def test_browser_choice_roundtrip_and_validation(client, fake_runner):

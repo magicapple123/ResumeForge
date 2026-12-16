@@ -39,6 +39,8 @@ export interface ApplyConfig {
 
 export interface ApplyConfigOut extends ApplyConfig {
   defaults: ApplyConfig;
+  /** 当前实际生效的调试端口（派生 / 避让 / 持久化后），只读回显用；取不到为 null。 */
+  browser_port_effective: number | null;
 }
 
 export interface CollectConfig {

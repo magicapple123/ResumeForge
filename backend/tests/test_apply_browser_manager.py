@@ -204,12 +204,26 @@ def test_start_is_a_noop_when_already_running(tmp_path):
     assert status.state == "running"
 
 
+def test_start_refuses_when_a_window_already_uses_the_profile(tmp_path, monkeypatch):
+    """同 profile 已有窗口：第二次启动会被 Chromium 转交后立刻退出，句柄是死的，先拦下。"""
+    manager, popen = _manager(tmp_path)
+    monkeypatch.setattr(
+        "app.services.browser.browser_manager.find_profile_browser_processes",
+        lambda _dir: [1234],
+    )
+
+    with pytest.raises(BrowserError, match="同一个浏览器配置目录"):
+        manager.start()
+
+    assert popen.calls == []
+
+
 def test_start_fails_when_the_debug_port_never_opens(tmp_path):
     manager, popen = _manager(
         tmp_path, http_transport=_transport(listening=False), ready_timeout=0.1
     )
 
-    with pytest.raises(BrowserError, match="调试端口未就绪"):
+    with pytest.raises(BrowserError, match="调试端口迟迟未就绪"):
         manager.start()
 
     # 启动失败要把已经拉起的进程收回去，不能留一个半死的浏览器。

@@ -9,7 +9,6 @@ from typing import Any, get_args
 
 from sqlalchemy.orm import Session
 
-from ...config import DEFAULT_BROWSER_PORT, apply_browser_port
 from ...schemas.apply import (
     ApplyConfigIn,
     BrowserDockBounds,
@@ -41,6 +40,12 @@ from ..sites.registry import get_registry
 from ..ui_locale import get_ui_locale
 from ._base import ApplyConflict
 from ._config import get_apply_config
+from .port_resolution import (
+    construction_port,
+    occupied_message,
+    priority_port,
+    resolve_browser_port,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -189,27 +194,13 @@ _browser_manager_key: tuple[Any, ...] | None = None
 
 
 def _browser_port(config: ApplyConfigIn) -> int:
-    """投递浏览器的实际端口。优先级（高→低）：
-
-    1. 设置页「外部连接 → 浏览器调试端口」（``system_sources.browser_port`` 的覆盖）——
-       这台机器的"端口冲突"逃生口，放最前面，否则"端口被占用"在切换数据集后会复发；
-    2. 数据集里的 ``ApplyConfig.browser_port`` **显式值**；
-    3. ``config.apply_browser_port()`` 按数据目录派生的值（9000–9299）。
-
-    出厂默认值 ``DEFAULT_BROWSER_PORT``（9333）按"没配过"处理：它每次读写配置都会被原样
-    持久化，"存着 9333"分不清"就想要 9333"和"从没配过"；而两个后端进程都落 9333 就会
-    复用同一个 Chrome、串成另一套数据集的资料（[28]）。要固定成 9333 仍可用第 1 条。
-    """
-    from .. import system_sources
-
-    explicit = int(config.browser_port or 0)
-    configured = explicit if explicit and explicit != DEFAULT_BROWSER_PORT else 0
-    return system_sources.browser_port(configured or apply_browser_port())
+    """优先级端口（系统覆盖 > 数据集显式 > 派生）；探测 / 避让 / 持久化见 ``port_resolution``。"""
+    return priority_port(config)
 
 
 def _browser_cache_key(config: ApplyConfigIn) -> tuple[Any, ...]:
-    """浏览器单例的缓存键：端口、浏览器选择、自定义路径任一变化都要重建。"""
-    return (_browser_port(config), config.browser_choice, config.browser_path.strip())
+    """浏览器单例的缓存键：端口（含自动分支沿用的避让端口）、选择、路径任一变化都重建。"""
+    return (construction_port(config), config.browser_choice, config.browser_path.strip())
 
 
 def _build_browser_manager(config: ApplyConfigIn, port: int) -> BrowserManager:
@@ -236,8 +227,8 @@ def get_browser_manager(db: Session) -> BrowserManager:
     """按当前配置返回浏览器管理器单例；配置（端口 / 选择 / 路径）变更时先关旧实例再重建。"""
     global _browser_manager, _browser_manager_key
     config = get_apply_config(db)
-    key = _browser_cache_key(config)
-    port = key[0]
+    port = construction_port(config)
+    key: tuple[Any, ...] = (port, config.browser_choice, config.browser_path.strip())
     with _browser_lock:
         if _browser_manager is None or _browser_manager_key != key:
             previous = _browser_manager
@@ -302,12 +293,17 @@ def start_browser(
     对运行中的实例直接返回状态，不会导航）：这时浏览器里本来就有用户自己的标签页。
     """
     with _browser_operation_lock:
+        resolution = resolve_browser_port(db)
+        if resolution.explicit and resolution.probe.state == "occupied":
+            raise ApplyConflict(occupied_message(resolution.port, resolution.probe))
         manager = get_browser_manager(db)
         try:
             # 不带入口时传 None，窗口停在 about:blank。
             url = (default_entry_url(db) or None) if open_entry else None
             status = manager.start(
-                url=url, bounds=dict(bounds) if bounds else None, dock=get_browser_dock_setting(db).model_dump()
+                url=url,
+                bounds=dict(bounds) if bounds else None,
+                dock=get_browser_dock_setting(db).model_dump(),
             )
         except BrowserError as exc:
             raise ApplyConflict(str(exc)) from exc

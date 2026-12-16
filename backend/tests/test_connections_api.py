@@ -166,6 +166,9 @@ def test_system_items_expose_value_and_default(connections_client):
     assert port["status_label"] == "默认值"
     assert port["editable"] is True
     assert port["value"] == port["default_value"]
+    # #2：未覆盖时回显的是当前生效端口（派生 / 避让持久化后的结果），不是哨兵 9333。
+    assert port["value"] == str(apply_browser_port())
+    assert port["value"] != str(system_sources.default_value(system_sources.ITEM_BROWSER_PORT))
     # 这四项不是密钥：不借用 DPAPI 口径，也不出现在"三态"里。
     assert port["protection"] == "config_file"
     assert port["protection_label"] == "明文配置文件"

@@ -67,8 +67,18 @@ function ApplySettingsForm({ onClose, onSaved }: Omit<Props, "open">) {
     label: site.display_name,
   }));
 
+  // 后端哨兵值 9333 表示"没配过端口"，表单里按留空处理（自动分配）；与后端
+  // `config.DEFAULT_BROWSER_PORT` 保持一致。
+  const AUTO_PORT = 9333;
+
   useEffect(() => {
-    if (data) form.setFieldsValue(data);
+    if (data) {
+      form.setFieldsValue(data);
+      form.setFieldValue(
+        "browser_port",
+        data.browser_port === AUTO_PORT ? undefined : data.browser_port,
+      );
+    }
   }, [data, form]);
 
   const submit = async () => {
@@ -78,6 +88,8 @@ function ApplySettingsForm({ onClose, onSaved }: Omit<Props, "open">) {
     } catch {
       return;
     }
+    // 留空 = 自动分配：提交哨兵 9333，后端按"没配过"走派生 / 避让。
+    values.browser_port = values.browser_port ?? AUTO_PORT;
     setSaving(true);
     try {
       const saved = await updateApplyConfig(values);
@@ -188,9 +200,27 @@ function ApplySettingsForm({ onClose, onSaved }: Omit<Props, "open">) {
       <Form.Item
         name="browser_port"
         label={t("applySettings.browserPort.label")}
-        extra={defaults && defaultsHint(defaults.browser_port)}
+        extra={
+          <>
+            {data?.browser_port_effective != null ? (
+              <div data-testid="apply-browser-port-effective">
+                {t("applySettings.browserPort.effective", { port: data.browser_port_effective })}
+              </div>
+            ) : null}
+            <div>{t("applySettings.browserPort.extra")}</div>
+          </>
+        }
       >
-        <InputNumber min={1024} max={65535} style={{ width: 160 }} />
+        <InputNumber
+          min={1024}
+          max={65535}
+          style={{ width: 160 }}
+          placeholder={
+            data?.browser_port_effective != null
+              ? t("applySettings.browserPort.placeholder", { port: data.browser_port_effective })
+              : undefined
+          }
+        />
       </Form.Item>
 
       <Form.Item

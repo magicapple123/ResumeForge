@@ -48,6 +48,7 @@ const CONFIG: ApplyConfig = {
 const CONFIG_OUT: ApplyConfigOut = {
   ...CONFIG,
   defaults: { ...CONFIG, browser_choice: "auto" },
+  browser_port_effective: null,
 };
 
 beforeEach(() => {

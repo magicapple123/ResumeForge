@@ -47,4 +47,6 @@ class ApplyConfigOut(ApplyConfigIn):
     """当前生效的投递配置 + 出厂默认值回显。"""
 
     defaults: ApplyConfigIn = Field(default_factory=ApplyConfigIn)
-
+    # #2：当前**实际生效**的调试端口（派生 / 避让 / 持久化后的结果），不是表单里的配置值。
+    # 只读回显用；取不到为 None，前端据此不渲染回显行。
+    browser_port_effective: int | None = None

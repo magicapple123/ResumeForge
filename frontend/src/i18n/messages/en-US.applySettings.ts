@@ -39,6 +39,10 @@ const applySettings = {
 
   "applySettings.browser.label": "Browser used by the apply console",
   "applySettings.browserPort.label": "Debug port of the apply browser",
+  "applySettings.browserPort.effective": "Active: {port}",
+  "applySettings.browserPort.placeholder": "Auto (active {port})",
+  "applySettings.browserPort.extra":
+    "Leave empty to assign a 9000–9299 port from the data directory; if a fixed port is busy, you'll be told when the browser starts.",
 
   "applySettings.skipSameCompany.label": "Apply to only one job per company",
   "applySettings.skipSameCompany.extra":

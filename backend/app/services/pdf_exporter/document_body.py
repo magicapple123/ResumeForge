@@ -20,14 +20,37 @@ from fpdf.enums import XPos, YPos
 from ...schemas.resume_document_plan import BlockPlan
 from ..resume.field_style_target import is_field_path
 from ..resume.resume_style import RoleStyle
+from .bullet_dot import dot_circle_geometry
 from .canvas import _ResumePDF
 from .document_fields import draw_label_segments, has_styled_labels
 from .document_inline import inline_text
 from .fonts import FONT_FAMILY
-from .layout import _PX_TO_PT
-from .style_blocks import _bold, _color, _letter_spacing_mm, _line_height, _scale
+from .layout import _PX_TO_MM, _PX_TO_PT
+from .style_blocks import (
+    _BULLET_CHARS,
+    _BULLET_MARK,
+    _DOT_GLYPH,
+    _bold,
+    _bullet_font_size,
+    _color,
+    _letter_spacing_mm,
+    _line_height,
+    _scale,
+)
 
 _ALIGN = {"left": "L", "center": "C", "right": "R", "justify": "J"}
+
+
+def _styled_indent_mm(layout, style: RoleStyle | None, is_bullet: bool) -> float:
+    """带样式字段标签分支的行首缩进（毫米），与批量路径 ``draw_bullets`` 同口径。
+
+    ``indent`` 取**绝对**行首偏移，**不设下限**；未设置时列表项回落到模板 ``li_indent``，
+    段落块为 0。不再 ``max(indent, li_indent)`` 夹下限——夹 0 会让滑杆 0—li_indent 这段
+    拖了没反应（与草稿负 margin 同一缺陷）。
+    """
+    if style and style.indent is not None:
+        return layout.gap_mm(float(style.indent))
+    return layout.gap_mm(layout.li_indent) if is_bullet else 0.0
 
 
 def _draw_paragraph(
@@ -111,27 +134,50 @@ def _draw_body_blocks(
         if has_styled_labels(block.segments, role_style, object_id):
             flush()
             size = base * _scale(block_style)
+            line_height = _line_height(pdf, block_style, size)
             if previous_bullet:
                 pdf.ln(pdf.layout.gap_mm(pdf.layout.li_gap))
             if block_style and block_style.space_before is not None:
                 pdf.ln(pdf.layout.gap_mm(float(block_style.space_before)))
-            indent = (
-                pdf.layout.gap_mm(float(block_style.indent))
-                if block_style and block_style.indent is not None
-                else 0
+            is_bullet = block.kind == "bullet"
+            indent_mm = _styled_indent_mm(pdf.layout, block_style, is_bullet)
+            bullet = (
+                _BULLET_CHARS.get(block_style.bullet, _BULLET_MARK)
+                if block_style and block_style.bullet
+                else _BULLET_MARK
             )
-            if block.kind == "bullet":
-                indent = max(indent, pdf.layout.gap_mm(pdf.layout.li_indent))
+            text_left = pdf.frame_left + indent_mm
+            width = max(1.0, pdf.frame_width - indent_mm)
             pdf.ensure_space(pdf.line_advance(size))
             top = pdf.get_y()
-            if block.kind == "bullet" and (not block_style or block_style.bullet != "none"):
-                pdf.set_font(FONT_FAMILY, "", size * _PX_TO_PT)
+            if is_bullet and bullet.strip():
+                # 符号槽几何与 ``draw_bullets`` 一致：marker_width 按符号字号量、pad 取 c_margin，
+                # 正文左缘固定在 text_left，符号落 text_left - marker_width - pad。
+                marker_size = _bullet_font_size(size, bullet)
+                pdf.set_font(FONT_FAMILY, "", marker_size * _PX_TO_PT)
+                marker_width = float(pdf.get_string_width(bullet))
+                pad = float(pdf.c_margin)
                 pdf.set_text_color(*_color(block_style, pdf.body_text))
-                pdf.set_xy(pdf.frame_left, top)
-                pdf.cell(
-                    indent,
-                    pdf.line_advance(size),
-                    "–" if block_style and block_style.bullet == "dash" else "•",
+                if bullet.strip() == _DOT_GLYPH:
+                    center_x, center_y, radius = dot_circle_geometry(
+                        text_left, marker_width, pad, size, top, line_height
+                    )
+                    pdf.set_fill_color(*_color(block_style, pdf.body_text))
+                    pdf.circle(center_x, center_y, radius, style="F")
+                else:
+                    marker_baseline_gap = 0.3 * (marker_size - size) * _PX_TO_MM
+                    pdf.set_xy(text_left - marker_width - pad, top - marker_baseline_gap)
+                    pdf.cell(
+                        marker_width + 2 * pad,
+                        line_height,
+                        bullet,
+                        new_x=XPos.LEFT,
+                        new_y=YPos.TOP,
+                    )
+                pdf.set_font(
+                    FONT_FAMILY,
+                    "B" if _bold(pdf, block_style, False) else "",
+                    size * _PX_TO_PT,
                 )
                 pdf.set_y(top)
             draw_label_segments(
@@ -139,8 +185,8 @@ def _draw_body_blocks(
                 block.segments,
                 base=base,
                 role_style=role_style,
-                width=pdf.frame_width - indent,
-                left=pdf.frame_left + indent,
+                width=width,
+                left=text_left,
                 entry_id=object_id,
                 align=(block_style.align or "left") if block_style else "left",
             )

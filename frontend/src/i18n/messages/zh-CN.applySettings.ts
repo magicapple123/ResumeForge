@@ -48,6 +48,11 @@ const applySettings = {
   /** 传给 `BrowserChoiceFields` 的字段标签（默认值说的是两处通用的说法）。 */
   "applySettings.browser.label": "投递台使用的浏览器",
   "applySettings.browserPort.label": "投递专用浏览器调试端口",
+  /** #2：生效端口只读回显；留空（自动）时占位符里带上当前生效值。 */
+  "applySettings.browserPort.effective": "当前生效：{port}",
+  "applySettings.browserPort.placeholder": "自动（当前 {port}）",
+  "applySettings.browserPort.extra":
+    "留空则按数据目录自动分配 9000–9299 端口；填具体端口后若被占用会在启动时提示。",
 
   "applySettings.skipSameCompany.label": "同公司只投一个岗位",
   "applySettings.skipSameCompany.extra":

@@ -41,10 +41,11 @@ from .browser_discovery import (
 )
 from .browser_hooks import BrowserLifecycleHook, notify_running, notify_stopping
 from .browser_inputs import BrowserError, validated_browser_url
+from .browser_manager_i18n import EXISTING_PROFILE_MSG, STARTUP_TIMEOUT_MSG, login_hint
 from .browser_manager_i18n import LOGIN_HINT as _LOGIN_HINT
-from .browser_manager_i18n import login_hint
 from .browser_shutdown import request_browser_close, shutdown_browser
 from .cdp_client import DEFAULT_HOST, WebsocketCdpClient
+from .port_probe import find_profile_browser_processes
 from .profile_identity import prepare_profile_dir, profile_dir_or_root
 from .window_args import window_position_args
 
@@ -304,8 +305,12 @@ class BrowserManager:
     # ===== 启动 / 停止 =====
 
     def start(
-        self, url: str | None = None, *, background: bool = False,
-        bounds: dict[str, Any] | None = None, dock: dict[str, Any] | None = None,
+        self,
+        url: str | None = None,
+        *,
+        background: bool = False,
+        bounds: dict[str, Any] | None = None,
+        dock: dict[str, Any] | None = None,
     ) -> BrowserStatus:
         """拉起专用浏览器。
 
@@ -335,6 +340,9 @@ class BrowserManager:
             resolved_path=browser,
         )
         self._resolved_profile_dir = prepared.path
+        # 同 profile 已有窗口：第二次启动会被 Chromium 转交后立刻退出，句柄仍是死的。
+        if find_profile_browser_processes(str(self._resolved_profile_dir)):
+            raise BrowserError(EXISTING_PROFILE_MSG)
         # 参数用列表传递、shell=False：不经过 shell，路径含空格也不会被拆开。
         args = [
             str(browser),
@@ -347,20 +355,15 @@ class BrowserManager:
             *window_position_args(background, bounds=bounds, dock=dock),
             "about:blank",
         ]
-        try:
-            self._process = self._popen(args, shell=False)
-        except OSError as exc:
-            self._reset_process()
-            logger.warning("浏览器进程启动失败 error_type=%s", type(exc).__name__)
-            raise BrowserError("启动浏览器失败，请检查浏览器路径或系统权限") from exc
-        self._pid = getattr(self._process, "pid", None)
-        self._started_at = time.time()
-        self._browser_path = browser
-        logger.info("投递专用浏览器已拉起 pid=%s port=%s", self._pid, self._port)
-
+        self._launch(args, browser)
+        # 进程立刻退出（被转交 / 崩溃）：清理后短等重试一次；第二次仍早退再判失败。
+        if self._process is not None and self._process.poll() is not None:
+            self.stop()
+            time.sleep(0.25)
+            self._launch(args, browser)
         if not self._wait_until_ready():
             self.stop()
-            raise BrowserError("浏览器已启动但调试端口未就绪，请确认没有被安全软件拦截后重试")
+            raise BrowserError(STARTUP_TIMEOUT_MSG)
         # 挂钩在"端口已就绪"之后、入口导航之前挂上：入口页打不开时浏览器仍然可用，
         # 登录态续期不该因为一次导航失败就整段不生效。
         notify_running(self._hooks, self)
@@ -384,6 +387,18 @@ class BrowserManager:
                 return False
             time.sleep(self._ready_poll_interval)
         return False
+
+    def _launch(self, args: list[str], browser: Path) -> None:
+        try:
+            self._process = self._popen(args, shell=False)
+        except OSError as exc:
+            self._reset_process()
+            logger.warning("浏览器进程启动失败 error_type=%s", type(exc).__name__)
+            raise BrowserError("启动浏览器失败，请检查浏览器路径或系统权限") from exc
+        self._pid = getattr(self._process, "pid", None)
+        self._started_at = time.time()
+        self._browser_path = browser
+        logger.info("投递专用浏览器已拉起 pid=%s port=%s", self._pid, self._port)
 
     def _reset_process(self) -> None:
         self._process = None

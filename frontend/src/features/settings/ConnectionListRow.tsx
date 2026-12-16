@@ -129,8 +129,17 @@ export function ConnectionListRow({
     .join(" · ");
   const valueText = variant === "value" ? item.value : connectionMaskedText(item);
   const dirtyDraft = draft.trim() !== "";
+  // #2：浏览器调试端口未覆盖时后端把 value/default_value 填成"当前生效端口"；
+  // 界面必须显示「自动（当前 N）」而不是一个看起来像固定值的 9333/9099。
+  const isAutoBrowserPort =
+    variant === "value" && item.id === "system.browser_port" && item.is_default;
   /** 掩码之外的值（系统来源）保持原样：等宽字体本来就对，不做字形替换。 */
-  const shownValue = variant === "value" ? valueText : maskedDisplay(valueText);
+  const shownValue =
+    variant === "value"
+      ? isAutoBrowserPort
+        ? t("connections.system.autoValue", { value: item.value || item.default_value })
+        : valueText
+      : maskedDisplay(valueText);
   /** 凭据行没有可展示的值（未配置）时，值位交给引导文案，不再写「未填写」。 */
   const showEmptyGuidance = variant === "secret" && item.status === "not_configured";
   /** 未配置的行不谈存储方式：没配还写「DPAPI 加密」是自相矛盾。 */
@@ -397,7 +406,9 @@ export function ConnectionListRow({
           </span>
           {variant === "value" && !item.is_default ? (
             <span className="connection-row__tag-note" title={item.default_value}>
-              {t("connections.system.factoryValue", { value: item.default_value })}
+              {item.id === "system.browser_port"
+                ? t("connections.system.autoValue", { value: item.default_value })
+                : t("connections.system.factoryValue", { value: item.default_value })}
             </span>
           ) : null}
         </div>

@@ -20,6 +20,15 @@ LOGIN_HINT_EN = (
     "The session is kept in a dedicated profile and reused next time."
 )
 
+#: 调试端口迟迟未就绪：不把原因归到单一因素（安全软件 / 端口占用 / 冷启动慢都有可能）。
+STARTUP_TIMEOUT_MSG = (
+    "浏览器已启动但调试端口迟迟未就绪；可能是启动较慢，也可能被安全软件拦截或端口被占用，"
+    "请稍后重试或检查后再启动"
+)
+
+#: 同一个 user-data-dir 下已有浏览器窗口在跑（第二次启动会被转交后立刻退出）。
+EXISTING_PROFILE_MSG = "同一个浏览器配置目录下已有窗口在运行；请先关闭那个窗口，再点启动浏览器。"
+
 
 def login_hint(locale: str | None) -> str:
     """按界面语言给登录提示；未设置或中文一律用中文原文。"""
