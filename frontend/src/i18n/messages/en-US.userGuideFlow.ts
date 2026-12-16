@@ -13,7 +13,7 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.title": "Build a Resume",
   "userGuideFlow.resume.step1.heading": "Generate for a Job, or write a general one",
   "userGuideFlow.resume.step1.description":
-    "Enter the Resume flow from a Job, preview it, change just the spot you clicked or rewrite broadly with “Manual editing”, then keep a history record and export. The same center also holds Resumes made elsewhere: opening one lands on the original preview; you can read the extracted text, Job-tailored suggestions, and recognize text from scanned files into a new version. In-place editing and version history for external resumes are experimental, off by default: enable them in the “Experimental features” settings card, and turning them off hides the entries without deleting existing revisions.",
+    "From a Job, edit the clicked spot or use “Manual editing”, save history, then export. External resumes preview originals and turn scans into new versions.",
   "userGuideFlow.resume.step1.point1.lead": "Three ways in",
   "userGuideFlow.resume.step1.point1.text":
     "“AI generate” in this page's header is not tied to a Job and produces a general Resume (it takes the sections in the Current Plan, without filtering by direction); “New Resume” is the hand-written entry pre-filled from the Current Plan, and its tabs show only that Plan's sections; AI generation entered from a Job detail filters the Profile by that Job and lets you choose how much polish to apply.",
@@ -202,7 +202,7 @@ const userGuideFlow = {
     "Models with a thinking mode let you set “Thinking effort” on the right of the input; when it is on, a collapsed “Thinking process” appears below the reply. The current **model name (read-only)** is also shown left of the send button: hover it to see the record name and “switch at the top”; use the header dropdown to change models and this label follows.",
   "userGuideFlow.assistant.step1.point15.lead": "Multi-step tasks",
   "userGuideFlow.assistant.step1.point15.text":
-    "When it batch-rewrites a resume or reviews a job, it first lists the steps and estimated model calls; before writing it stops at “Waiting for you”, shows each before/after pair, and writes only once after you confirm. Panel reviews stay under “Finished” on the assistant page so you can reopen the report anytime.",
+    "Batch rewrites or job reviews list steps and calls; writes stop at “Waiting for you” with before/after pairs, once on confirm. Reports stay under “Finished”.",
   "userGuideFlow.assistant.step1.point16.lead": "Other runs stop too",
   "userGuideFlow.assistant.step1.point16.text":
     "Every AI run shows “Stop” too: it really halts the server, no more model calls; leave the page and “Background tasks” runs on, results waiting when you return.",
@@ -242,7 +242,7 @@ const userGuideFlow = {
     "The layout preset page has “Ask the Job assistant to build one”, so the assistant can create or edit a **preset** — you still save it in the Workbench; the assistant changes only the parameters you mention and cannot clear ones you already set.",
   "userGuideFlow.assistant.step2.point10.lead": "Overview, quiz, review",
   "userGuideFlow.assistant.step2.point10.text":
-    "The header's “Interview overview” sums up research, interview reviews, Q&A and follow-ups per company on one printable page; “Quiz yourself” flips through Q&A cards. The detail dialog marks whether the source still exists (Source to add / Source deleted); the “Review queue” reviews entries one by one as Remember it / Needs rewrite / Skip.",
+    "“Interview overview” prints one page per company; “Quiz yourself” flips Q&A cards; “Review queue” goes item by item as Remember / Rewrite / Skip.",
   "userGuideFlow.assistant.step2.actionLabel": "Open the material library",
   // ── Step 1 · Backup and updates (dataBackupSteps.ts) ──
   // ── Job mail center (2026-12, mailSteps.ts) ──
@@ -259,7 +259,7 @@ const userGuideFlow = {
     "First sync pulls the full 90-day inbox plus Sent / Drafts / Archive / Spam, then runs incrementally; default interval 5 minutes, manual sync always available.",
   "userGuideFlow.mail.step1.point3.lead": "Reading and reconciliation",
   "userGuideFlow.mail.step1.point3.text":
-    "Mail bodies keep the original styling (rendered in a sandboxed frame; scripts and remote images stay blocked), and older mail is refetched and re-sanitised when opened; list snippets are plain text. Remote deletion, read, star or reply state reconciles after sync, and local mail is removed only after a complete sync succeeds.",
+    "Bodies are styled in a sandboxed frame (scripts, remote images blocked); old mail refetches on open; snippets are plain text; local mail stays until full sync.",
   "userGuideFlow.mail.step1.point4.lead": "When reply-all appears",
   "userGuideFlow.mail.step1.point4.text":
     "Reply-all is hidden when this account is the only recipient and there is no Cc; otherwise it appears with your own address excluded and duplicates removed.",
@@ -268,7 +268,7 @@ const userGuideFlow = {
     "Reply and compose can mix an internal resume (real export), an external resume original, or any device file; a failed send keeps the body and attachments.",
   "userGuideFlow.mail.step1.point6.lead": "Check the evidence",
   "userGuideFlow.mail.step1.point6.text":
-    "A “Spam” tab is added (view and move back only — no marking as spam): a misclassified job mail also appears in All / Job mail / Unread / Starred with a source badge, and “Not spam” in the row menu moves it back to the inbox; evidence is shown per mail, and progress or reminders are written only after you confirm.",
+    "A Spam tab (view and move back only): misclassified job mail also shows in All / Job / Unread / Starred with a source badge; row menu “Not spam” moves it back.",
   "userGuideFlow.mail.step1.point7.lead": "AI drafts only",
   "userGuideFlow.mail.step1.point7.text":
     "Reply and compose can generate an editable draft with your own tone, length and instructions, behind the outbound preview; a draft is never sent automatically.",

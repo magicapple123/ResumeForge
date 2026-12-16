@@ -363,9 +363,6 @@ const copyBudgetBaseline: Record<string, string> = {
   "externalEdit.timeout.hint": "2026-12-15",
   "resumeSuggestions.budget.overLimitBody": "2026-12-15",
   "trackerForm.hint.resume": "2026-12-15",
-  "userGuideFlow.assistant.step1.point15.text": "2026-12-15",
-  "userGuideFlow.assistant.step2.point10.text": "2026-12-15",
-  "userGuideFlow.resume.step1.description": "2026-12-15",
 };
 
 export default copyBudgetBaseline;

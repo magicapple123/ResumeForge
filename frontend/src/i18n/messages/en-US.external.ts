@@ -130,7 +130,7 @@ const external = {
     "Root address for the local semantic-search model archive. Point at the directory, not a file.",
   "connections.item.system.browser_port.label": "Browser debug port",
   "connections.item.system.browser_port.hint":
-    "Debug port for the apply browser (1024–65535). Leave empty to derive one in 9000–9299 from the data directory; web forms use 9300–9899, keep clear of both ranges.",
+    "Debug port for the apply browser (1024–65535). Empty derives 9000–9299 from the data directory; web forms use 9300–9899, avoid both ranges.",
 
   // ── Recognition engine ─────────────────────────────────────
   "ocrEngine.title": "Recognition engine",
