@@ -162,8 +162,10 @@ def _draw_body_blocks(
                     center_x, center_y, radius = dot_circle_geometry(
                         text_left, marker_width, pad, size, top, line_height
                     )
-                    pdf.set_fill_color(*_color(block_style, pdf.body_text))
-                    pdf.circle(center_x, center_y, radius, style="F")
+                    # 圆点填色只在局部图形状态里改：若把全局 fill_color 留在正文色，紧随其后的
+                    # 正文片段会因与 fill_color 相同而省掉 `rg`，提取器/阅读器读到的仍是标签色。
+                    with pdf.local_context(fill_color=_color(block_style, pdf.body_text)):
+                        pdf.circle(center_x, center_y, radius, style="F")
                 else:
                     marker_baseline_gap = 0.3 * (marker_size - size) * _PX_TO_MM
                     pdf.set_xy(text_left - marker_width - pad, top - marker_baseline_gap)
