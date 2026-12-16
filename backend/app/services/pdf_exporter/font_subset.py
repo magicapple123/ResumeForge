@@ -46,7 +46,10 @@ _lock = threading.Lock()
 _charsets: OrderedDict[str, frozenset[str]] = OrderedDict()
 # 子集指纹 → (常规体路径, 粗体路径)。
 _subsets: OrderedDict[str, tuple[str, str]] = OrderedDict()
-# 正在后台裁剪中的指纹（防止同一份被两个线程重复裁）。
+# 正在裁剪中的指纹（后台预热或前台请求触发）。同一指纹同一时刻只能有一个裁剪者：
+# 过去后台预热与前台渲染会同时写同一个目标文件，Windows 上后一次 os.replace 撞到前一次
+# 刚被 fpdf2 打开的文件就 WinError 5，前台于是退回全量字体，一趟多付几百毫秒——这正是
+# 并发下 POST 变慢的根因。现在后来者直接 fail-open（本趟用全量字体），不等待也不重裁。
 _warming: set[str] = set()
 # 后台预热开关。测试里关掉：预热是异步的，`stats()` 的即时断言会变成抛硬币。
 _warm_enabled = True
@@ -154,7 +157,7 @@ def prewarm(fonts: tuple[str, str], chars: frozenset[str]) -> None:
 
 def _warm_worker(fonts: tuple[str, str], chars: frozenset[str], digest: str) -> None:
     try:
-        subset_font_paths(fonts, chars)
+        _build_and_cache_subset(fonts[0], fonts[1], chars, digest)
     except Exception as exc:  # noqa: BLE001 - 后台线程抛异常没人接，只能记日志
         logger.debug("后台预热字体子集失败：%s", exc)
     finally:
@@ -171,12 +174,11 @@ def pending_warmups() -> int:
 def subset_font_paths(fonts: tuple[str, str], chars: frozenset[str]) -> tuple[str, str] | None:
     """把两个字体裁到 ``chars``，返回可以交给 fpdf 的两个文件路径。
 
-    失败返回 ``None``（调用方用原字体照常排）——这个函数**永远不会抛异常**。
+    同一指纹只允许一个裁剪者；后台预热正在进行时，前台请求**直接退回全量字体**（不等待、
+    不重裁），等预热完成后下一次请求自然命中。失败返回 ``None``——这个函数**永远不会抛异常**。
     """
     regular, bold = fonts
     try:
-        # 指纹要 stat 字体文件，字体不存在时就在这里抛——必须留在 try 里，否则会逃出
-        # 上面承诺的 fail-open。
         digest = _digest(fonts, chars)
     except Exception as exc:  # noqa: BLE001 - 见模块 docstring
         logger.warning("字体预子集化失败（本次改用全量字体，仅影响速度）：%s", exc)
@@ -187,7 +189,25 @@ def subset_font_paths(fonts: tuple[str, str], chars: frozenset[str]) -> tuple[st
             _subsets.move_to_end(digest)
             return hit
         # 文件不在了（系统清理过临时目录，或者是并发 reset 之前裁的）：这份记录作废。
-        _subsets.pop(digest, None)
+        if hit is not None:
+            _subsets.pop(digest, None)
+        if digest in _warming:
+            return None  # 预热/别的请求正在裁：本趟退回全量字体，别等待也别重裁
+        _warming.add(digest)
+    try:
+        paths = _build_and_cache_subset(regular, bold, chars, digest)
+    finally:
+        with _lock:
+            _warming.discard(digest)
+    if paths is None:
+        return None
+    return paths  # type: ignore[return-value]
+
+
+def _build_and_cache_subset(
+    regular: str, bold: str, chars: frozenset[str], digest: str
+) -> tuple[str, str] | None:
+    """裁出两份字体并登记到 ``_subsets``；调用方须已把 ``digest`` 加入 ``_warming``。"""
     try:
         paths = tuple(
             str(_subset_file(source, style, digest, chars))
@@ -299,12 +319,12 @@ def _write_subset(source: str, target: Path, chars: frozenset[str]) -> None:
         temp.unlink(missing_ok=True)
 
 
-def _replace_with_retry(temp: Path, target: Path, attempts: int = 3) -> None:
+def _replace_with_retry(temp: Path, target: Path, attempts: int = 5) -> None:
     """改名失败重试几次。
 
-    本机 Windows + Defender 实测会抓到一次 ``[WinError 5] 拒绝访问``：文件刚写完就被实时
-    防护打开扫描，这一刻改名会被拒。重试三次（每次 30ms）就够躲过去；躲不过就让它抛，
-    上层照旧退回全量字体——加速失败不该变成导出失败。
+    本机 Windows + Defender 实测会抓到 ``[WinError 5] 拒绝访问``：文件刚写完就被实时防护
+    打开扫描，这一刻改名会被拒。重试五次（逐次拉长到 ~50ms）躲过扫描窗口；躲不过就让它
+    抛，上层照旧退回全量字体——加速失败不该变成导出失败。
     """
     for attempt in range(attempts):
         try:
@@ -313,4 +333,4 @@ def _replace_with_retry(temp: Path, target: Path, attempts: int = 3) -> None:
         except PermissionError:
             if attempt == attempts - 1:
                 raise
-            time.sleep(0.03)
+            time.sleep(0.03 + 0.01 * attempt)

@@ -1,17 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""精确预览的**逐页位图**（P3-2）：把导出 PDF 光栅化成 WebP，交给前端用 `<img>` 逐页铺开。
+"""精确预览的逐页位图：导出 PDF → WebP，前端 `<img>` 逐页铺开。
 
-- 分辨率口径：`width × dpr × 1.5`，单页长边封顶 `MAX_LONG_EDGE_PX`。**别再往 2× 调回去**。
-- 不复用 `services/pdf_page_images.py`（那是给模型视觉用的 150DPI / 长边 1600px，屏幕上看糊）。
-- 并发：PDFium 不支持并发，整趟渲染走 `pdfium_guard.run_locked` 共用进程锁，逐页串行。
-- 缓存：落在系统临时目录（`%TEMP%/resumeforge-preview-pages/<token>/`），不进数据集、不进备份。
-  token = `sha256(PDF 字节 + 宽高桶 + 超采样倍数)`，内容或版式一变 token 就变，无需失效逻辑；
-  宽高分桶（宽 64px、dpr 0.25），**前端 `previewPages.ts::previewWidthBucket` 必须用同一个 64**。
-  LRU（OrderedDict + 条数/总字节上限 + 整目录回收）与 `services/pdf_preview_cache.py` 同一套。
-- 写盘一律先写临时文件再 `os.replace`，避免半张图被 GET 到。
-
-#12 起 `prepare_preview_pages` 只同步渲染第 0 页并给出全部页尺寸，其余页由
-`ensure_preview_page` 在对应 `<img>` 首次被请求时按需渲染（manifest 的 `rendered` 记账）。
+- 分辨率：`width × dpr × 1.5`，长边封顶 `MAX_LONG_EDGE_PX`；宽 64px / dpr 0.25 分桶（前端必须同值）。
+- 并发：PDFium 不支持并发，整趟走 `pdfium_guard.run_locked` 进程锁串行。
+- 缓存：`%TEMP%/resumeforge-preview-pages/<token>/`；token = PDF 字节 + 宽高桶 + 超采样哈希。
+  按条数 + 总字节 LRU 整目录回收；写盘先临时文件再 `os.replace`。
+- #12：`prepare_preview_pages` 只同步渲染第 0 页，其余页由 `ensure_preview_page` 按需渲染。
 """
 
 from __future__ import annotations
@@ -46,9 +40,9 @@ logger = logging.getLogger(__name__)
 RENDER_SUPERSAMPLE = 1.5
 # 单页位图长边上限（px）。
 MAX_LONG_EDGE_PX = 3000
-# WebP 质量/档位（#23 P1）：82 + method 2 在 A4 文字页上肉眼无差、编码更快。
+# WebP 质量/档位：82 肉眼无差；method 0 是最快编码档（实测 43ms→30ms/页，体积 +~10%）。
 WEBP_QUALITY = 82
-WEBP_METHOD = 2
+WEBP_METHOD = 0
 # 宽度分桶 64px（#23 P3）：**前端 `previewWidthBucket` 必须同值**。
 WIDTH_BUCKET_PX = 64
 DPR_BUCKET = 0.25
@@ -98,6 +92,39 @@ class RenderedPreviewPages:
 
 _lock = threading.Lock()
 _tokens: OrderedDict[str, None] = OrderedDict()
+# token → 目录体积：`_remember` 不再每次递归扫整棵缓存根（实测 25ms/次），只算当前 token 目录。
+_sizes: dict[str, int] = {}
+_accounted_root: Path | None = None
+
+
+def _dir_bytes(directory: Path) -> int:
+    total = 0
+    if directory.is_dir():
+        for path in directory.rglob("*"):
+            if path.is_file():
+                with contextlib.suppress(OSError):
+                    total += path.stat().st_size
+    return total
+
+
+def _sync_accounting_locked() -> None:
+    """首次（或缓存根被替换）时扫一次磁盘，把已有 token 按 mtime 装入内存账本。"""
+    global _accounted_root
+    root = cache_root()
+    if _accounted_root == root:
+        return
+    _tokens.clear()
+    _sizes.clear()
+    entries: list[tuple[float, str]] = []
+    if root.is_dir():
+        for child in root.iterdir():
+            if child.is_dir() and _TOKEN_RE.fullmatch(child.name):
+                with contextlib.suppress(OSError):
+                    entries.append((child.stat().st_mtime, child.name))
+    for _, name in sorted(entries):
+        _tokens[name] = None
+        _sizes[name] = _dir_bytes(root / name)
+    _accounted_root = root
 
 
 def bucket_width(width_px: int) -> int:
@@ -121,11 +148,7 @@ def bucket_dpr(dpr: float) -> float:
 
 
 def page_token(pdf_bytes: bytes, *, width_px: int, dpr: float) -> str:
-    """内容寻址的 token：同一份 PDF 字节 + 同一个宽高桶 → 同一个 token。
-
-    不掺时间、不掺随机数：前端把 token 写进 `<img src>`，GET 必须能命中同一份；
-    版式一变 PDF 就变，token 自然跟着变（见模块 docstring 的「缓存」一节）。
-    """
+    """内容寻址 token：同一份 PDF 字节 + 同一宽高桶 → 同一 token（版式变则 token 变）。"""
     digest = hashlib.sha256()
     digest.update(pdf_bytes)
     digest.update(b"|")
@@ -203,42 +226,24 @@ def _write_atomic(target: Path, payload: bytes) -> None:
         raise
 
 
-def _cache_total_bytes() -> int:
-    """缓存根下所有文件的总字节数（LRU 按字节回收用；目录数很小，遍历代价可忽略）。"""
-    total = 0
-    root = cache_root()
-    if root.is_dir():
-        for path in root.rglob("*"):
-            if path.is_file():
-                with contextlib.suppress(OSError):
-                    total += path.stat().st_size
-    return total
-
-
 def _remember(token: str) -> None:
-    """登记 token 并按**条数 + 总字节**回收最久未用的整目录（LRU）。"""
+    """登记 token 并按**条数 + 总字节**回收最久未用的整目录（LRU）；体积走内存账本。"""
     with _lock:
+        root = cache_root()
+        _sync_accounting_locked()
         _tokens.pop(token, None)
         _tokens[token] = None
-        total = _cache_total_bytes()
+        _sizes[token] = _dir_bytes(root / token)
+        total = sum(_sizes.values())
         while len(_tokens) > 1 and (len(_tokens) > MAX_TOKENS or total > MAX_CACHE_BYTES):
             dropped, _ = _tokens.popitem(last=False)
-            dropped_dir = cache_dir(dropped)
-            dropped_size = 0
-            if dropped_dir.is_dir():
-                for path in dropped_dir.rglob("*"):
-                    if path.is_file():
-                        with contextlib.suppress(OSError):
-                            dropped_size += path.stat().st_size
-            shutil.rmtree(dropped_dir, ignore_errors=True)
+            dropped_size = _sizes.pop(dropped, 0)
+            shutil.rmtree(root / dropped, ignore_errors=True)
             total = max(0, total - dropped_size)
 
 
 def _read_manifest(token: str) -> RenderedPreviewPages | None:
-    """读 manifest；文件缺失/损坏/关键页不存在都按"没渲染过"处理。
-
-    旧版（v1）要求每一页文件都在；v2 只要求第 0 页在（其余页按需渲染）。
-    """
+    """读 manifest；缺失/损坏/关键页不在按未渲染处理（v1 全页、v2 只要求第 0 页）。"""
     manifest = cache_dir(token) / MANIFEST_NAME
     try:
         payload = json.loads(manifest.read_text(encoding="utf-8"))
@@ -380,16 +385,7 @@ def _render_pages(
 
 @run_locked
 def render_preview_pages(pdf_bytes: bytes, *, width_px: int, dpr: float) -> RenderedPreviewPages:
-    """把 PDF **全部页**渲染成逐页 WebP（命中缓存则 0 次光栅化）。
-
-    兼容入口：HTTP 端点（#12 起）走 `prepare_preview_pages`，只先渲染第 0 页，其余页由
-    `ensure_preview_page` 在首次访问时按需渲染。
-
-    :param pdf_bytes: 导出管线的产物字节（与「导出 PDF」逐字节相同）。
-    :param width_px: 前端相框的 CSS 像素宽（分桶后使用）。
-    :param dpr: 设备像素比（分桶并夹在 `[1, 3]`）。
-    :raises PreviewPagesError: PDF 打不开 / 渲染失败。
-    """
+    """把 PDF 全部页渲染成 WebP（兼容入口；HTTP 端点走 `prepare_preview_pages`）。"""
     token = page_token(pdf_bytes, width_px=width_px, dpr=dpr)
     cached = _read_manifest(token)
     if cached is not None:
@@ -409,11 +405,7 @@ def render_preview_pages(pdf_bytes: bytes, *, width_px: int, dpr: float) -> Rend
 
 @run_locked
 def prepare_preview_pages(pdf_bytes: bytes, *, width_px: int, dpr: float) -> RenderedPreviewPages:
-    """#12：返回**全部页**的尺寸清单，但只同步渲染第 0 页（首屏先出图）。
-
-    命中（manifest 完整 + 第 0 页在）直接返回；未命中则写 `document.pdf` → 量页盒 → 只渲染
-    第 0 页 → 写 manifest（`rendered: [0]`）。其余页由 `ensure_preview_page` 按需渲染。
-    """
+    """返回全部页尺寸清单，但只同步渲染第 0 页（命中 manifest 则直接返回）。"""
     token = page_token(pdf_bytes, width_px=width_px, dpr=dpr)
     cached = _read_manifest(token)
     if cached is not None:
@@ -482,13 +474,16 @@ def ensure_preview_page(token: str, index: int) -> Path | None:
 
 def clear_cache() -> None:
     """整份清掉：测试隔离用（也让"换数据集"将来有明确出口）。"""
+    global _accounted_root
     with _lock:
         _tokens.clear()
+        _sizes.clear()
+        _accounted_root = None
     shutil.rmtree(cache_root(), ignore_errors=True)
 
 
 def cache_stats() -> tuple[int, int]:
-    """(登记的 token 数, 目录总字节)：调试与测试断言用。"""
+    """(token 数, 缓存根总字节)：调试与测试断言用。"""
     with _lock:
         tokens = len(_tokens)
     total = 0

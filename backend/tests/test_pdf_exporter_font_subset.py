@@ -212,6 +212,58 @@ def test_an_empty_charset_is_not_remembered(text):
     font_subset.remember_charset("sig-empty", text)
     assert font_subset.charset_for("sig-empty") is None
 
+
+@needs_font
+def test_concurrent_subset_requests_only_build_once_and_other_fails_open(monkeypatch, tmp_path):
+    """同一指纹并发时只有一个裁剪者，另一个立刻 fail-open（不阻塞、不重复写文件）。
+
+    旧实现在后台 ``prewarm`` 与前台渲染同时写同一个目标文件，Windows 上后一次 ``os.replace``
+    会撞到前一次刚被 fpdf2 打开的文件（WinError 5），导致前程退回全量字体、一趟多付几百毫秒。
+    """
+    import threading
+    import time
+
+    fonts = _fonts()
+    chars = frozenset("甲乙丙丁")
+    monkeypatch.setattr(font_subset, "_root", tmp_path)
+    font_subset.reset()
+    original = font_subset._write_subset
+    entered = threading.Event()
+    release = threading.Event()
+    writes: list[str] = []
+
+    def slow_write(source, target, subset_chars):
+        writes.append(target.name)
+        if len(writes) == 1:
+            entered.set()
+        release.wait(3)
+        original(source, target, subset_chars)
+
+    monkeypatch.setattr(font_subset, "_write_subset", slow_write)
+    results: dict[str, object] = {}
+
+    def first_request():
+        results["first"] = font_subset.subset_font_paths(fonts, chars)
+
+    thread = threading.Thread(target=first_request)
+    thread.start()
+    try:
+        assert entered.wait(5), "第一个请求没有开始写子集"
+        started = time.perf_counter()
+        assert font_subset.subset_font_paths(fonts, chars) is None
+        assert time.perf_counter() - started < 0.5, "并发请求应当立刻 fail-open，而不是等锁或重裁"
+    finally:
+        release.set()
+        thread.join(10)
+
+    first = results.get("first")
+    assert first is not None
+    assert len(writes) == 2, "常规体 + 粗体各只应裁一次"
+    assert font_subset.subset_font_paths(fonts, chars) == first
+    assert len(writes) == 2
+    font_subset.reset()
+
+
 @needs_font
 def test_a_classic_first_render_does_not_lose_the_scholar_bullet(caplog, monkeypatch):
     """跨模板复用字符集时，模板专属装饰字符不能少（2026-10-24 真实缺陷）。
