@@ -27,6 +27,7 @@ export const MAIL_VIEW_KEYS: Record<MailView, MessageKey> = {
   unread: "mail.folder.unread",
   sent: "mail.folder.sent",
   drafts: "mail.folder.drafts",
+  spam: "mail.folder.spam",
 };
 
 export const MAIL_VIEW_ORDER: readonly MailView[] = [
@@ -36,6 +37,7 @@ export const MAIL_VIEW_ORDER: readonly MailView[] = [
   "unread",
   "sent",
   "drafts",
+  "spam",
 ];
 
 export const MAIL_CATEGORY_KEYS: Record<MailCategory, MessageKey> = {

@@ -37,7 +37,7 @@ MailAttachmentSource = Literal["remote", "internal_resume", "external_resume", "
 MailAttachmentStatus = Literal["pending", "cached", "missing"]
 MailDraftKind = Literal["reply", "reply_all", "forward", "compose"]
 MailDraftStatus = Literal["local", "sending", "sent", "failed"]
-MailView = Literal["all", "job", "starred", "unread", "sent", "drafts"]
+MailView = Literal["all", "job", "starred", "unread", "sent", "drafts", "spam"]
 MailMessageOrigin = Literal["remote", "local"]
 
 

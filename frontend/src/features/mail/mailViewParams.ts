@@ -11,6 +11,7 @@ export const MAIL_VIEWS: readonly MailView[] = [
   "unread",
   "sent",
   "drafts",
+  "spam",
 ];
 
 export function isMailView(value: string | null): value is MailView {

@@ -58,13 +58,24 @@ describe("MailReader surface contract", () => {
     expect(view.container.querySelectorAll("button[aria-pressed]")).toHaveLength(0);
   });
 
-  it("renders the body and reports blocked remote images", () => {
+  it("renders the body in a sandboxed iframe and reports blocked remote images", () => {
     renderReader({
       detail: makeDetail({
         body_html: '<p>Hello</p><img src="https://tracker.example.com/pixel.gif" alt="">',
       }),
     });
-    expect(screen.getByText("Hello")).toBeInTheDocument();
+    const frame = document.querySelector("iframe.rf-mail-body-frame");
+    expect(frame).not.toBeNull();
+    const sandbox = frame?.getAttribute("sandbox") ?? "";
+    expect(sandbox).not.toContain("allow-scripts");
+    expect(sandbox).not.toContain("allow-forms");
+    expect(sandbox).not.toContain("allow-top-navigation");
+    expect(frame?.getAttribute("title")).toBe(t("mail.reader.htmlFrameTitle"));
+    const srcdoc = frame?.getAttribute("srcDoc") ?? "";
+    expect(srcdoc).toContain("Hello");
+    expect(srcdoc).toContain("default-src 'none'");
+    expect(srcdoc).toContain("style-src 'unsafe-inline'");
+    expect(srcdoc).not.toContain("tracker.example.com");
     expect(screen.getByText(t("mail.reader.blockedImages", { count: 1 }))).toBeInTheDocument();
   });
 

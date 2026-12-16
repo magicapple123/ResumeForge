@@ -164,6 +164,142 @@ def test_html_to_text_drops_unclosed_script_content():
     assert "<" not in text
 
 
+def test_html_to_text_skips_doctype_comment_pi_cdata():
+    """摘要乱码：doctype/条件注释/PI/CDATA 的标记内部文字不得混进纯文本。"""
+    raw = (
+        "<!DOCTYPE html>\n"
+        "<!--[if gte mso 9]><![endif]-->\n"
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        "<![CDATA[<meta http-equiv=Content-Type>]]>\n"
+        "<p>您的验证码为99366</p>"
+    )
+    text = html_to_text(raw)
+    assert "您的验证码为99366" in text
+    assert "<" not in text
+    assert "DOCTYPE" not in text
+    assert "mso" not in text
+    assert "xml version" not in text
+    assert "CDATA" not in text
+    assert "Content-Type" not in text
+
+
 def test_sanitize_keeps_plain_paragraphs():
     cleaned = sanitize_html("<p>第一段</p><p>第二段</p>")
     assert cleaned == "<p>第一段</p><p>第二段</p>"
+
+
+def test_sanitize_keeps_safe_styles_and_layout_attributes():
+    html = (
+        '<head><meta charset="utf-8"><style>p{color:#222; margin:8px}</style></head>'
+        '<body><table width="600" align="center" cellpadding="8" cellspacing="0" border="1">'
+        '<tr><td colspan="2" valign="middle" style="font-size:14px; background:#f5f5f5">'
+        "正文</td></tr></table>"
+        '<p style="color:#333; margin:0 12px; text-align:center">段落</p>'
+        '<img src="data:image/png;base64,AAA"></body>'
+    )
+    cleaned = sanitize_html(html)
+    # 安全样式与布局属性保留
+    assert "color: #222" in cleaned
+    assert "margin: 8px" in cleaned
+    assert 'width="600"' in cleaned
+    assert 'align="center"' in cleaned
+    assert 'cellpadding="8"' in cleaned
+    assert 'colspan="2"' in cleaned
+    assert 'valign="middle"' in cleaned
+    assert "font-size: 14px" in cleaned
+    assert "background: #f5f5f5" in cleaned
+    assert 'src="data:image/png;base64,AAA"' in cleaned
+    # head 内的 meta 不进正文
+    assert "<meta" not in cleaned
+
+
+def test_sanitize_strips_dangerous_css_but_keeps_safe_declarations():
+    html = (
+        "<style>p{color:#222; behavior:url(evil.htc); -moz-binding:x; "
+        "background:url(https://remote.example/bg.png); margin:8px}</style>"
+        '<p style="color:#333; expression(alert(1)); width:120px">x</p>'
+    )
+    cleaned = sanitize_html(html)
+    assert "behavior:" not in cleaned
+    assert "-moz-binding" not in cleaned
+    assert "expression(" not in cleaned
+    assert "remote.example" not in cleaned
+    # 安全声明保留
+    assert "color: #222" in cleaned
+    assert "margin: 8px" in cleaned
+    assert "color: #333" in cleaned
+    assert "width: 120px" in cleaned
+
+
+def test_sanitize_drops_import_and_unsafe_data_url():
+    html = (
+        "<style>@import url(https://evil.example/evil.css); p{color:#111}</style>"
+        '<img src="data:text/html;base64,AAA">'
+    )
+    cleaned = sanitize_html(html)
+    assert "@import" not in cleaned
+    assert "evil.example" not in cleaned
+    assert 'src="data:text/html' not in cleaned
+    assert "color: #111" in cleaned
+
+
+def test_html_to_text_handles_unclosed_comment_lowercase_cdata_and_mixed_case():
+    text = html_to_text(
+        "<!DocType html><![cdata[<p>隐藏</p>]]>"
+        "<!-- 嵌套 <!-- 内层 --><p>正文A</p>"
+        "<?xml version='1.0'?><p>正文B</p>"
+        "<!-- 未闭合注释 <p>不应出现</p>"
+    )
+    assert "正文A" in text and "正文B" in text
+    for leaked in ("DocType", "隐藏", "内层", "xml version", "未闭合", "不应出现", "<"):
+        assert leaked not in text
+    tail = html_to_text("<p>正文</p><!未闭合")
+    assert "正文" in tail and "未闭合" not in tail and "<" not in tail
+
+
+def test_html_sanitize_blocks_active_tags_and_dangerous_schemes():
+    dirty = (
+        "<svg onload='alert(1)'><circle/></svg><math><mi>x</mi></math>"
+        "<link rel='stylesheet' href='https://evil.example/x.css'>"
+        "<meta http-equiv='refresh' content='0;url=https://evil.example'>"
+        "<base href='https://evil.example/'>"
+        "<a href='data:text/html;base64,PHNjcmlwdD4='>d1</a>"
+        "<a href='VBScript:msgbox(1)'>d2</a>"
+        "<a href='  JaVaScRiPt:alert(1)'>d3</a>"
+        "<a href='https://good.example/jobs'>good</a>"
+        "<p>保留正文</p>"
+    )
+    cleaned = sanitize_html(dirty)
+    lowered = cleaned.casefold()
+    for bad in (
+        "<svg",
+        "<math",
+        "<link",
+        "<meta",
+        "<base",
+        "onload",
+        "data:text/html",
+        "vbscript",
+        "javascript",
+        "evil.example",
+    ):
+        assert bad not in lowered
+    assert "保留正文" in cleaned
+    assert 'href="https://good.example/jobs"' in cleaned
+
+
+def test_sanitize_css_url_whitelist_keeps_data_and_cid_urls():
+    html = (
+        '<p style="background-image:url(data:image/png;base64,AAA); '
+        'background:url(javascript:alert(1)); color:#123456">x</p>'
+        "<style>.a{background:url(cid:inline-1)} "
+        ".b{background:url(//evil.example/x.png)}</style>"
+    )
+    cleaned = sanitize_html(html)
+    # data:/cid: 整体保留（`;base64,` 不被当成声明分隔符），远程 url 降级，危险项整条删除。
+    assert "url(data:image/png;base64,AAA)" in cleaned
+    assert "url(cid:inline-1)" in cleaned
+    assert "color: #123456" in cleaned
+    assert "javascript:" not in cleaned
+    assert "evil.example" not in cleaned
+    assert "url(none)" not in cleaned

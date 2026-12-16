@@ -19,6 +19,8 @@ import html as html_lib
 import re
 from html.parser import HTMLParser
 
+from .html_style_sanitize import filter_css
+
 MAX_HTML_CHARS = 2_000_000
 
 _ALLOWED_TAGS: frozenset[str] = frozenset(
@@ -31,6 +33,8 @@ _ALLOWED_TAGS: frozenset[str] = frozenset(
         "center",
         "cite",
         "code",
+        "col",
+        "colgroup",
         "dd",
         "div",
         "dl",
@@ -55,6 +59,7 @@ _ALLOWED_TAGS: frozenset[str] = frozenset(
         "small",
         "span",
         "strong",
+        "style",
         "sub",
         "sup",
         "table",
@@ -68,7 +73,7 @@ _ALLOWED_TAGS: frozenset[str] = frozenset(
         "ul",
     }
 )
-_VOID_TAGS: frozenset[str] = frozenset({"br", "hr", "img"})
+_VOID_TAGS: frozenset[str] = frozenset({"br", "col", "hr", "img"})
 #: 这些"丢弃元素"是 HTML void 元素（没有结束标签）：不能靠 skip depth 闭合，
 #: 否则一处 <embed> 会把后面所有正文都吞掉。
 _DROP_VOID_TAGS: frozenset[str] = frozenset({"base", "embed", "frame", "link", "meta"})
@@ -80,7 +85,6 @@ _DROP_WITH_CONTENT: frozenset[str] = frozenset(
         "form",
         "frame",
         "frameset",
-        "head",
         "iframe",
         "link",
         "math",
@@ -88,17 +92,28 @@ _DROP_WITH_CONTENT: frozenset[str] = frozenset(
         "noscript",
         "object",
         "script",
-        "style",
         "svg",
         "template",
         "title",
     }
 )
+#: `head` 不整体丢弃：内部 `<style>` 提取过滤后保留，其余 head 内容照旧忽略。
+_NON_EMIT_TAGS: frozenset[str] = frozenset({"head"})
+_COMMON_ATTRS: frozenset[str] = frozenset(
+    {"style", "class", "align", "valign", "width", "height", "bgcolor", "dir", "lang", "title"}
+)
+_TABLE_ATTRS: frozenset[str] = frozenset(
+    {"colspan", "rowspan", "cellpadding", "cellspacing", "border"}
+)
 _ALLOWED_ATTRS: dict[str, frozenset[str]] = {
-    "a": frozenset({"href", "title"}),
-    "img": frozenset({"src", "alt", "title", "width", "height"}),
-    "td": frozenset({"colspan", "rowspan"}),
-    "th": frozenset({"colspan", "rowspan"}),
+    "a": frozenset({"href"} | _COMMON_ATTRS),
+    "img": frozenset({"src", "alt"} | _COMMON_ATTRS),
+    "td": frozenset(_TABLE_ATTRS | _COMMON_ATTRS),
+    "th": frozenset(_TABLE_ATTRS | _COMMON_ATTRS),
+    "tr": frozenset({"align", "valign"} | _COMMON_ATTRS),
+    "table": frozenset(_TABLE_ATTRS | _COMMON_ATTRS),
+    "col": frozenset({"width"} | _COMMON_ATTRS),
+    "colgroup": frozenset(_TABLE_ATTRS | _COMMON_ATTRS),
 }
 _SAFE_LINK_PREFIXES = ("http://", "https://", "mailto:")
 #: 纯文本化时当作换行的块级标签。
@@ -123,12 +138,17 @@ def _safe_link(value: str) -> str:
 
 
 def _image_source(value: str) -> tuple[str, str]:
-    """图片地址归一：cid: 保留；远程/其它地址改成 data-blocked-src。"""
+    """图片地址归一：cid: / data: 图片保留；远程或危险 data: 类型改写为 data-blocked-src。"""
     text = (value or "").strip()
     if not text:
         return "", ""
-    if text.casefold().startswith("cid:"):
+    lowered = text.casefold()
+    if lowered.startswith("cid:"):
         return "src", text[:2000]
+    if lowered.startswith("data:"):
+        if lowered.startswith("data:image/"):
+            return "src", text[:2000]
+        return "", ""
     return "data-blocked-src", text[:2000]
 
 
@@ -137,6 +157,8 @@ class _Sanitizer(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self._skip_depth = 0
+        self._in_style = False
+        self._style_buf: list[str] = []
 
     def handle_starttag(self, tag: str, attrs) -> None:
         name = (tag or "").casefold()
@@ -145,6 +167,13 @@ class _Sanitizer(HTMLParser):
                 self._skip_depth += 1
             return
         if self._skip_depth:
+            return
+        if name in _NON_EMIT_TAGS:
+            # head 容器不输出；内部 <style> 由 style 分支提取，其余内容忽略。
+            return
+        if name == "style":
+            self._in_style = True
+            self._style_buf = []
             return
         if name not in _ALLOWED_TAGS:
             return
@@ -170,20 +199,32 @@ class _Sanitizer(HTMLParser):
             return
         if self._skip_depth:
             return
+        if name in _NON_EMIT_TAGS:
+            return
+        if name == "style":
+            css = filter_css("".join(self._style_buf))
+            if css:
+                self.parts.append(f"<style>{css}</style>")
+            self._in_style = False
+            self._style_buf = []
+            return
         if name in _ALLOWED_TAGS and name not in _VOID_TAGS:
             self.parts.append(f"</{name}>")
 
     def handle_data(self, data: str) -> None:
         if self._skip_depth:
             return
+        if self._in_style:
+            self._style_buf.append(data)
+            return
         self.parts.append(html_lib.escape(data))
 
     def _render_attrs(self, tag: str, attrs) -> str:
-        allowed = _ALLOWED_ATTRS.get(tag, frozenset())
+        allowed = _ALLOWED_ATTRS.get(tag, _COMMON_ATTRS)
         rendered: list[str] = []
         for raw_name, raw_value in attrs or ():
             name = (raw_name or "").casefold()
-            if name.startswith("on") or name == "style" or name not in allowed:
+            if name.startswith("on") or name not in allowed:
                 continue
             value = raw_value or ""
             if name == "href":
@@ -192,6 +233,10 @@ class _Sanitizer(HTMLParser):
                     continue
             elif name == "src":
                 name, value = _image_source(value)
+                if not value:
+                    continue
+            elif name == "style":
+                value = filter_css(value)
                 if not value:
                     continue
             else:
@@ -247,8 +292,38 @@ def _find_close_tag(value: str, name: str, search_from: int) -> int:
         search_from = close_lt + 2
 
 
+def _skip_declaration(value: str, lt: int) -> int | None:
+    """若 `<` 处是 doctype / 注释 / 处理指令 / CDATA，返回闭合标记之后的下标；否则返回 None。
+
+    全部用 `find` 有界扫描，不做回溯，保持与纯文本化主循环相同的线性复杂度。
+    """
+    length = len(value)
+    nxt = lt + 1
+    if nxt >= length:
+        return None
+    ch = value[nxt]
+    if ch == "!":
+        if value.startswith("<!--", lt):
+            end = value.find("-->", lt)
+            return length if end == -1 else end + 3
+        if value[lt : lt + 9].casefold() == "<![cdata[":
+            # CDATA 起始标记大小写不敏感（`<![cdata[` 与 `<![CDATA[` 等价）。
+            end = value.find("]]>", lt)
+            return length if end == -1 else end + 3
+        end = value.find(">", lt)
+        return length if end == -1 else end + 1
+    if ch == "?":
+        end = value.find("?>", lt)
+        return length if end == -1 else end + 2
+    return None
+
+
 def html_to_text(value: str) -> str:
-    """把 HTML 压成纯文本（只在没有 text/plain 正文时兜底）。"""
+    """把 HTML 压成纯文本（只在没有 text/plain 正文时兜底）。
+
+    doctype、注释、处理指令（PI）、CDATA 都不是给人看的正文，线性扫描时整段跳过，
+    不把标记内部文字混进摘要。
+    """
     source = (value or "")[:MAX_HTML_CHARS]
     parts: list[str] = []
     index = 0
@@ -259,6 +334,11 @@ def html_to_text(value: str) -> str:
             parts.append(source[index:])
             break
         parts.append(source[index:lt])
+        skip = _skip_declaration(source, lt)
+        if skip is not None:
+            parts.append(" ")
+            index = skip
+            continue
         name, after, closing = _tag_at(source, lt)
         if not name:
             # 不是标签：`<` 按普通字符保留，继续往后扫。

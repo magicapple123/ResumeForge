@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Defence in depth for mail HTML.
+ * Defence in depth for mail HTML (the reader renders it inside a sandboxed iframe).
  *
  * The backend already sanitizes HTML before storing `body_html`, but the reader is the
  * place where a bad sanitizer would become an XSS, so the frontend runs a second,
- * independent pass before the markup reaches `dangerouslySetInnerHTML`:
+ * independent pass:
  *
- * - drop active containers (`script`, `style`, `iframe`, `object`, `embed`, `form`...),
+ * - drop active containers (`script`, `iframe`, `object`, `embed`, `form`...),
  * - drop every `on*` handler and dangerous URL schemes,
+ * - keep safe inline/block styles and mail layout attributes (tables, sizes, align),
+ *   filtering out `expression(`, `behavior`, `-moz-binding`, `@import` and remote
+ *   CSS backgrounds,
  * - strip remote images (privacy: the sender must not learn that the mail was opened)
  *   and report how many were blocked so the reader can say so,
  * - force links to open in a new tab without `window.opener`.
@@ -17,7 +20,6 @@
 
 const DROP_TAGS = new Set([
   "script",
-  "style",
   "iframe",
   "object",
   "embed",
@@ -44,13 +46,19 @@ const DROP_TAGS = new Set([
 
 const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "xlink:href"]);
 
-function isDangerousUrl(value: string): boolean {
+const DANGEROUS_PROPS = new Set(["behavior", "behavior-url", "-moz-binding"]);
+const DANGEROUS_MARKERS = ["expression(", "javascript:", "vbscript:", "-moz-binding", "behavior("];
+
+function isDangerousUrl(value: string, allowDataImage = false): boolean {
   const compact = Array.from(value)
     .filter((char) => char.charCodeAt(0) > 32)
     .join("")
     .toLowerCase();
   if (compact.startsWith("javascript:") || compact.startsWith("vbscript:")) return true;
-  if (compact.startsWith("data:")) return !compact.startsWith("data:image/");
+  // `data:image/...` 只允许出现在 `<img src>`；链接等其它 URL 属性一律拒绝 data:。
+  if (compact.startsWith("data:")) {
+    return !(allowDataImage && compact.startsWith("data:image/"));
+  }
   return false;
 }
 
@@ -59,6 +67,80 @@ function isRemoteImage(source: string): boolean {
   return (
     compact.startsWith("http://") || compact.startsWith("https://") || compact.startsWith("//")
   );
+}
+
+function safeUrlTarget(target: string): boolean {
+  const token = target
+    .trim()
+    .replace(/^['"]|['"]$/g, "")
+    .toLowerCase();
+  return token.startsWith("data:") || token.startsWith("cid:");
+}
+
+function sanitizeUrls(value: string): string {
+  return value.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (match, _quote: string, target: string) =>
+    safeUrlTarget(target) ? match : "none",
+  );
+}
+
+function cleanDeclaration(declaration: string): string {
+  const colon = declaration.indexOf(":");
+  if (colon < 0) return "";
+  const prop = declaration.slice(0, colon).trim().toLowerCase();
+  const value = declaration.slice(colon + 1).trim();
+  if (DANGEROUS_PROPS.has(prop)) return "";
+  const lowered = value.toLowerCase();
+  if (DANGEROUS_MARKERS.some((marker) => lowered.includes(marker))) return "";
+  const safeValue = sanitizeUrls(value);
+  return safeValue ? `${prop}: ${safeValue}` : "";
+}
+
+/** Split CSS on top-level semicolons only (keeps `url(data:...;base64,...)` intact). */
+function splitTopLevel(css: string): string[] {
+  const parts: string[] = [];
+  let buffer = "";
+  let depth = 0;
+  let quote = "";
+  for (const char of css) {
+    if (quote) {
+      buffer += char;
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      buffer += char;
+      continue;
+    }
+    if (char === "(") depth += 1;
+    else if (char === ")") depth = Math.max(0, depth - 1);
+    if (char === ";" && depth === 0) {
+      parts.push(buffer);
+      buffer = "";
+      continue;
+    }
+    buffer += char;
+  }
+  parts.push(buffer);
+  return parts;
+}
+
+/** Filter a `<style>` block or an inline `style` attribute value; mirrors the backend. */
+export function filterCssText(css: string): string {
+  let text = (css || "").replace(/@import\b[^;{}]*;?/gi, "");
+  text = sanitizeUrls(text);
+  const cleaned: string[] = [];
+  for (const part of splitTopLevel(text)) {
+    if (part.includes("{")) {
+      const [selector, declaration] = part.split("{");
+      const declarationClean = cleanDeclaration(declaration ?? "");
+      cleaned.push(declarationClean ? `${selector} {${declarationClean}` : `${selector} {`);
+    } else {
+      const declarationClean = cleanDeclaration(part);
+      if (declarationClean) cleaned.push(declarationClean);
+    }
+  }
+  return cleaned.join(";").trim();
 }
 
 export interface SanitizedMailHtml {
@@ -79,6 +161,11 @@ export function sanitizeMailHtml(
   // `text/html` parsing never executes scripts; the document is detached.
   const parsed = new DOMParser().parseFromString(raw, "text/html");
   let blockedImages = 0;
+  // The parser hoists `<style>` into `<head>`; move them into the body so the pass
+  // below filters and keeps them (mirrors the backend head-style extraction).
+  for (const style of [...parsed.head.querySelectorAll("style")]) {
+    parsed.body.appendChild(style);
+  }
 
   for (const element of [...parsed.body.querySelectorAll("*")]) {
     const tag = element.tagName.toLowerCase();
@@ -94,7 +181,7 @@ export function sanitizeMailHtml(
       }
       if (URL_ATTRIBUTES.has(name)) {
         const value = attribute.value.trim();
-        if (isDangerousUrl(value)) {
+        if (isDangerousUrl(value, tag === "img" && name === "src")) {
           element.removeAttribute(attribute.name);
           continue;
         }
@@ -107,6 +194,11 @@ export function sanitizeMailHtml(
         }
       }
       if (tag === "img" && name === "srcset") element.removeAttribute(attribute.name);
+      if (name === "style") {
+        const safeStyle = filterCssText(attribute.value);
+        if (safeStyle) element.setAttribute("style", safeStyle);
+        else element.removeAttribute(attribute.name);
+      }
     }
     if (tag === "a") {
       const href = element.getAttribute("href");
@@ -125,13 +217,6 @@ export function sanitizeMailHtml(
     if (tag === "img") {
       element.setAttribute("referrerpolicy", "no-referrer");
       if (!element.getAttribute("alt")) element.setAttribute("alt", "");
-    }
-    // Newsletter layouts pin pixel sizes via HTML attributes; once inline styles are gone
-    // those attributes force horizontal scrolling. Let CSS (100% / max-width) own sizing.
-    if (tag === "table" || tag === "td" || tag === "th" || tag === "tr" || tag === "img") {
-      element.removeAttribute("width");
-      element.removeAttribute("height");
-      element.removeAttribute("nowrap");
     }
   }
 
@@ -153,16 +238,16 @@ export function sanitizeMailHtml(
     }
     if (!image.getAttribute("src")) image.remove();
   }
-  // Do not leave attacker-controlled inline styles around: email bodies are readable
-  // without them and they are the usual vehicle for full-page overlays.
-  for (const element of [...parsed.body.querySelectorAll("[style]")]) {
-    element.removeAttribute("style");
+
+  // Filter `<style>` blocks the same way as inline styles.
+  for (const style of [...parsed.body.querySelectorAll("style")]) {
+    const safeCss = filterCssText(style.textContent ?? "");
+    if (safeCss) style.textContent = safeCss;
+    else style.remove();
   }
 
-  // Senders pad layout with <p>&nbsp;</p> / <p><span>\u200b</span></p>. Once inline styles
-  // and spacer images are gone those become huge vertical gaps in the reader, so drop the
-  // invisible placeholders (and the zero-width characters themselves) while keeping any
-  // paragraph that carries text, media, lists or explicit line breaks.
+  // Drop zero-width padding characters; keep empty paragraphs (newsletter spacing is
+  // carried by margins/block layout, not by removed placeholders).
   const zeroWidth = /\u200b|\u200c|\u200d|\ufeff/g;
   const textWalker = parsed.createTreeWalker(parsed.body, NodeFilter.SHOW_TEXT);
   const textNodes: Text[] = [];
@@ -170,22 +255,6 @@ export function sanitizeMailHtml(
   for (const node of textNodes) {
     if (zeroWidth.test(node.data)) node.data = node.data.replace(zeroWidth, "");
     zeroWidth.lastIndex = 0;
-  }
-  for (const element of [...parsed.body.querySelectorAll("p, div")]) {
-    if (element.querySelector("img, table, ul, ol, hr, br, input, button")) continue;
-    const text = (element.textContent ?? "").replace(/\u00a0/g, " ").trim();
-    if (text) continue;
-    element.remove();
-  }
-
-  // Wide mail tables must scroll inside their own strip instead of stretching the
-  // reader (some newsletters use fixed pixel widths).
-  for (const table of [...parsed.body.querySelectorAll("table")]) {
-    if (!table.parentElement) continue;
-    const wrapper = parsed.createElement("div");
-    wrapper.className = "rf-mail-table-scroll";
-    table.replaceWith(wrapper);
-    wrapper.appendChild(table);
   }
 
   const html = parsed.body.innerHTML;
@@ -196,6 +265,26 @@ export function sanitizeMailHtml(
     return { html: "", blockedImages };
   }
   return { html, blockedImages };
+}
+
+/**
+ * Build the sandbox iframe document. The iframe runs with `sandbox` (no `allow-scripts`),
+ * so even a markup leak cannot execute; the CSP meta further blocks frames, objects and
+ * remote images unless the user opted in.
+ */
+export function buildMailSrcDoc(html: string, remoteAllowed: boolean): string {
+  const imgSource = remoteAllowed ? "data: blob: https: http:" : "data: blob:";
+  return [
+    "<!doctype html>",
+    "<html>",
+    "<head>",
+    '<meta charset="utf-8">',
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${imgSource}">`,
+    '<base target="_blank">',
+    "</head>",
+    `<body>${html}</body>`,
+    "</html>",
+  ].join("");
 }
 
 /** Plain-text fallback: keep the author's line breaks readable. */

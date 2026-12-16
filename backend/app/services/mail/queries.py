@@ -17,7 +17,13 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from ...models.external_resume import ExternalResume
-from ...models.mail_account import MAIL_FOLDER_SENT, MailAccount, MailCredential, MailFolder
+from ...models.mail_account import (
+    MAIL_FOLDER_SENT,
+    MAIL_FOLDER_SPAM,
+    MailAccount,
+    MailCredential,
+    MailFolder,
+)
 from ...models.mail_content import MailAttachment, MailMessage, MailThread
 from ...models.mail_sync import MailDraft, MailSyncRun
 from ...models.reminder import Reminder
@@ -26,7 +32,7 @@ from ...models.resume_delivery import ResumeDeliveryRecord
 from ...models.tracker import ApplicationTrackEvent
 from ...models.user_file import UserFile
 
-_VIEWS = {"all", "job", "starred", "unread", "sent", "drafts"}
+_VIEWS = {"all", "job", "starred", "unread", "sent", "drafts", "spam"}
 #: 列表排序（无效值回退 newest；非 newest 时忽略游标、next_cursor 为空）。
 MESSAGE_SORTS: tuple[str, ...] = (
     "newest",
@@ -35,8 +41,10 @@ MESSAGE_SORTS: tuple[str, ...] = (
     "sender",
     "category_priority",
 )
-#: "全部邮件"的文件夹范围：收件箱 + 归档 + 已发送（草稿单列）。
-#: job/unread/starred/sent 必须落在同一范围内，任何视图 total 不得超过 all。
+#: 公共视图范围：收件箱 + 归档 + 已发送；垃圾邮件夹里被识别为求职相关的邮件
+#: 也算进公共范围（招聘/面试邮件被误判进垃圾邮件时不能漏看），其余广告类只在
+#: 「垃圾邮件」页签出现。job/unread/starred/sent 必须落在同一范围内，任何视图
+#: total 不得超过 all。
 _ALL_SCOPE_ROLES: tuple[str, ...] = ("inbox", "archive", "sent")
 
 
@@ -185,13 +193,16 @@ def attachments_for_message(db: Session, message_id: int) -> list[MailAttachment
 def _apply_view(stmt, view: str):
     """视图过滤。
 
-    口径统一（本轮修复）：all = 非草稿的 收件箱+归档+已发送；job/unread/starred
-    必须落在同一文件夹范围内（否则 job total 可能大于 all）；sent 也限定在该范围内
-    （is_sent 标记 + 已发送文件夹），保证任何视图 total ≤ all total。草稿由 drafts
-    视图单列，自定义文件夹不进入任何列表视图。
+    口径统一：all = 非草稿的公共范围（收件箱+归档+已发送，外加 spam 且 job_related
+    的误判求职邮件）；job/unread/starred 必须落在同一范围内（否则 job total 可能
+    大于 all）；sent 也限定在该范围内（is_sent 标记 + 已发送文件夹），保证任何视图
+    total ≤ all total。spam 视图单列垃圾邮件夹全部邮件（不限 job_related）；草稿由
+    drafts 视图单列；自定义文件夹不进入任何列表视图。
     """
     not_draft = MailMessage.is_draft.is_(False)
-    in_scope = MailFolder.role.in_(_ALL_SCOPE_ROLES)
+    in_scope = MailFolder.role.in_(_ALL_SCOPE_ROLES) | (
+        (MailFolder.role == MAIL_FOLDER_SPAM) & MailMessage.job_related.is_(True)
+    )
     if view == "job":
         stmt = stmt.where(MailMessage.job_related.is_(True), not_draft, in_scope)
     elif view == "starred":
@@ -206,7 +217,9 @@ def _apply_view(stmt, view: str):
         )
     elif view == "drafts":
         stmt = stmt.where(MailMessage.is_draft.is_(True))
-    else:  # all：收件箱 + 归档 + 已发送（不含草稿）
+    elif view == "spam":
+        stmt = stmt.where(not_draft, MailFolder.role == MAIL_FOLDER_SPAM)
+    else:  # all：公共范围（不含草稿）
         stmt = stmt.where(not_draft, in_scope)
     return stmt
 
@@ -272,9 +285,7 @@ def query_messages(
     if exclude_sent and view != "sent":
         # sent 视图本身只含已发送，再排除即为空集；这里显式跳过而不是断言，
         # 因为前端切视图时可能沿用旧的开关状态（不持久化，但请求有先后）。
-        base = base.where(
-            MailMessage.is_sent.is_(False), MailFolder.role != MAIL_FOLDER_SENT
-        )
+        base = base.where(MailMessage.is_sent.is_(False), MailFolder.role != MAIL_FOLDER_SENT)
     if has_attachment is not None:
         base = base.where(MailMessage.has_attachment.is_(has_attachment))
     cleaned = keyword.strip()

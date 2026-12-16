@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from .mail_accounts import router as accounts_router
+from .mail_actions import router as actions_router
 from .mail_ai import router as ai_router
 from .mail_compose import router as compose_router
 from .mail_read import router as read_router
@@ -18,5 +19,6 @@ router = APIRouter(prefix="/api/mail", tags=["mail"])
 router.include_router(accounts_router)
 router.include_router(sync_router)
 router.include_router(read_router)
+router.include_router(actions_router)
 router.include_router(compose_router)
 router.include_router(ai_router)

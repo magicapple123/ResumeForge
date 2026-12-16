@@ -6,10 +6,10 @@
  * pure "item + action -> write" dispatch, so it only needs the write actions, the
  * current detail and the list patch helpers — no page layout state.
  */
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import type { ToastApi } from "../../hooks/useToast";
 import { t } from "../../i18n";
-import { updateFlags, updateJobView } from "./api";
+import { markMailNotSpam, updateFlags, updateJobView } from "./api";
 import type { MailRowMenuAction } from "./MailListItem";
 import type { MailMessageListItem } from "./types";
 import type { MailDetailState } from "./useMailDetail";
@@ -24,6 +24,7 @@ interface Params {
   actions: MailPageActions;
   detail: MailDetailState;
   list: MailListState;
+  accountId: number | null;
   /** Ids the user marked unread by hand; suppresses the auto-read on open. */
   manualUnreadIds: { current: Set<number> };
   openReplyFor: (id: number, mode: "reply" | "reply_all" | "forward") => Promise<void>;
@@ -39,6 +40,7 @@ export function useMailRowMenus({
   actions,
   detail,
   list,
+  accountId,
   manualUnreadIds,
   openReplyFor,
   toast,
@@ -46,6 +48,8 @@ export function useMailRowMenus({
   onLinkJob,
   selection,
 }: Params): (item: MailMessageListItem, action: MailRowMenuAction) => Promise<void> {
+  // 正在移回收件箱的行：菜单重复触发时直接忽略，避免同一封邮件重复写远端。
+  const pendingNotSpamIds = useRef<Set<number>>(new Set());
   return useCallback(
     async (item: MailMessageListItem, action: MailRowMenuAction) => {
       switch (action) {
@@ -87,6 +91,23 @@ export function useMailRowMenus({
           }
           return;
         }
+        case "not_spam": {
+          if (pendingNotSpamIds.current.has(item.id)) return;
+          pendingNotSpamIds.current.add(item.id);
+          try {
+            await markMailNotSpam(item.id);
+            toast.success(t("mail.toast.notSpamDone"));
+            await list.reloadCounts(accountId);
+            onRefresh();
+            // 当前打开的正是这封被移动的邮件时刷新详情（文件夹归属/「垃圾邮件」标识随之更新）。
+            if (detail.detail?.id === item.id) void detail.reload();
+          } catch (moveError) {
+            toast.error(t("mail.toast.notSpamFailed", { message: (moveError as Error).message }));
+          } finally {
+            pendingNotSpamIds.current.delete(item.id);
+          }
+          return;
+        }
         case "link_job":
           onLinkJob(item.id);
           return;
@@ -98,6 +119,18 @@ export function useMailRowMenus({
           return;
       }
     },
-    [actions, detail, list, manualUnreadIds, openReplyFor, selection, toast, onRefresh, onLinkJob],
+    [
+      actions,
+      detail,
+      list,
+      accountId,
+      manualUnreadIds,
+      openReplyFor,
+      selection,
+      toast,
+      onRefresh,
+      onLinkJob,
+      pendingNotSpamIds,
+    ],
   );
 }

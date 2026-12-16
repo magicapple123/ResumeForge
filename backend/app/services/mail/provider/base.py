@@ -187,6 +187,10 @@ class MailProvider(ABC):
             "当前邮箱不支持保存已发送副本", retryable=False, code="append_unsupported"
         )
 
+    def move(self, folder_name: str, uid: int, dest_folder_name: str) -> None:
+        """把一封邮件从源文件夹移动到目标文件夹（可选能力，默认不支持）。"""
+        raise MailProviderError("当前邮箱不支持移动邮件", retryable=False, code="move_unsupported")
+
     @abstractmethod
     def send(self, message: OutgoingMessage) -> SendReceipt:
         """通过 SMTP 发送一封邮件。"""

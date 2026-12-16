@@ -39,6 +39,7 @@ const api = vi.hoisted(() => ({
   getThread: vi.fn(),
   updateFlags: vi.fn(),
   updateJobView: vi.fn(),
+  markMailNotSpam: vi.fn(),
   confirmRecognition: vi.fn(),
   getReplyDraft: vi.fn(),
   saveDraft: vi.fn(),

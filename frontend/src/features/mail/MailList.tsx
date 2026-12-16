@@ -30,6 +30,7 @@ const EMPTY_BY_VIEW: Record<MailView, MessageKey> = {
   unread: "mail.empty.messages.unread",
   sent: "mail.empty.messages.sent",
   drafts: "mail.empty.messages.drafts",
+  spam: "mail.empty.messages.spam",
 };
 
 const SORT_KEYS: Record<MailSort, MessageKey> = {
@@ -226,6 +227,7 @@ export default function MailList({
             <MailListItem
               key={item.id}
               item={item}
+              view={view}
               active={item.id === selectedId}
               starPending={starPendingId === item.id}
               rowDetail={rowDetails[item.id]}

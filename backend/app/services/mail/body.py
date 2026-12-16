@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from ...models.mail_account import MailAccount, MailFolder
 from ...models.mail_content import MAIL_ORIGIN_REMOTE, MailMessage
 from . import sync_store
+from .html_style_sanitize import MAIL_BODY_RENDER_VERSION
 from .mime import parse_raw
 from .provider.base import MailProvider, MailProviderError
 
@@ -39,28 +40,48 @@ def _provider_for(db: Session, account: MailAccount, provider_factory) -> MailPr
 
 
 def ensure_body(db: Session, message: MailMessage, *, provider_factory=None) -> None:
-    """按需拉取一封远端邮件的正文与附件元数据（BODY.PEEK，不改已读）。"""
+    """按需拉取一封远端邮件的正文与附件元数据（BODY.PEEK，不改已读）。
+
+    正文版本落后（#4）时也走重拉：重新解析、重洗并升版本。重拉失败（邮件已删除 /
+    拉取异常 / MIME 解析异常）时保留旧正文与旧版本，只记日志返回，不覆盖已有内容。
+    """
     if message.origin != MAIL_ORIGIN_REMOTE:
         return
-    if message.body_text or message.body_html:
+    has_body = bool(message.body_text or message.body_html)
+    if has_body and message.body_render_version >= MAIL_BODY_RENDER_VERSION:
         return
+
     if message.remote_deleted_at is not None:
+        if has_body:
+            logger.info("原邮件已删除，保留旧正文 message_id=%s", message.id)
+            return
         raise MailBodyUnavailable("原邮件已删除", code="message_deleted")
     if message.remote_uid is None:
+        if has_body:
+            return
         raise MailBodyUnavailable("本地没有这封邮件的正文", code="body_unavailable")
     folder = db.get(MailFolder, message.folder_id)
     account = db.get(MailAccount, message.account_id)
     if folder is None or account is None:
+        if has_body:
+            logger.info("邮件所属账户或文件夹已删除，保留旧正文 message_id=%s", message.id)
+            return
         raise MailBodyUnavailable("邮件所属账户或文件夹已删除", code="account_missing")
     provider = _provider_for(db, account, provider_factory)
     try:
         raw = provider.fetch_raw(folder.remote_name, int(message.remote_uid))
     except MailProviderError as exc:
+        if has_body:
+            logger.warning("正文重拉失败，保留旧正文 message_id=%s code=%s", message.id, exc.code)
+            return
         raise MailBodyUnavailable(exc.message, code=exc.code) from exc
     finally:
         provider.close()
     parsed = parse_raw(raw)
     if parsed.parse_error:
+        if has_body:
+            logger.warning("正文重拉解析失败，保留旧正文 message_id=%s", message.id)
+            return
         raise MailBodyUnavailable("这封邮件的格式异常，无法解析正文", code="parse_error")
     sync_store.store_parsed_body(db, message, parsed)
     db.commit()

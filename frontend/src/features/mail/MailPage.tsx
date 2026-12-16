@@ -268,6 +268,7 @@ export default function MailPage() {
     actions,
     detail,
     list,
+    accountId: accountId === "all" ? null : accountId,
     manualUnreadIds,
     openReplyFor,
     toast,

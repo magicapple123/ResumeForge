@@ -178,6 +178,11 @@ export function updateFlags(
   });
 }
 
+/** 把误判进垃圾邮件夹的邮件移回收件箱（写回远端；成功返回 204）。 */
+export function markMailNotSpam(id: number): Promise<void> {
+  return request(`/mail/messages/${id}/not-spam`, { method: "POST" });
+}
+
 export function updateJobView(id: number, payload: MailJobViewIn): Promise<MailJobViewResult> {
   return request(`/mail/messages/${id}/job-view`, {
     method: "POST",

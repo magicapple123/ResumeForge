@@ -339,6 +339,20 @@
   background: var(--rf-surface-alt);
 }
 
+/* 来源徽标：邮件被服务器归进垃圾邮件夹，在其它页签看到时标注来源（警示语义色）。 */
+.rf-mail-spam-origin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 7px;
+  border: 1px solid var(--rf-warning-border);
+  border-radius: 999px;
+  color: var(--rf-warning-text);
+  background: var(--rf-warning-bg);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 /* ===== Local drafts / empty states ===== */
 .rf-mail-local-drafts {
   display: flex;

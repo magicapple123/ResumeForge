@@ -32,6 +32,7 @@ from ...models.mail_account import (
     MAIL_FOLDER_DRAFTS,
     MAIL_FOLDER_INBOX,
     MAIL_FOLDER_SENT,
+    MAIL_FOLDER_SPAM,
     MAIL_SYNCED_FOLDER_ROLES,
     MailAccount,
     MailFolder,
@@ -60,12 +61,13 @@ DEFAULT_PAGE_SIZE = 200
 MAX_PAGES_PER_FOLDER = 1000
 #: 每轮同步补正文的条数上限（超出的由详情页 ensure_body 按需补）。
 DEFAULT_BODY_LIMIT = 50
-#: 文件夹同步顺序：收件箱优先（列表页最常看），草稿最后（不参与列表主视图）。
+#: 文件夹同步顺序：收件箱优先（列表页最常看），草稿/垃圾邮件排在后面。
 _FOLDER_ORDER = {
     MAIL_FOLDER_INBOX: 0,
     MAIL_FOLDER_SENT: 1,
     MAIL_FOLDER_ARCHIVE: 2,
     MAIL_FOLDER_DRAFTS: 3,
+    MAIL_FOLDER_SPAM: 4,
 }
 
 
@@ -490,7 +492,6 @@ __all__ = [
     "MAX_PAGES_PER_FOLDER",
     "MailBodyUnavailable",
     "MailSyncError",
-    "ensure_body",
     "ensure_body",
     "reconcile_message_flags",
     "run_sync_run",

@@ -9,7 +9,7 @@ export type MailSecurity = "ssl" | "starttls" | "none";
 export type MailSyncTrigger = "startup" | "manual" | "scheduled";
 export type MailSyncMode = "full" | "incremental";
 export type MailSyncRunStatus = "running" | "succeeded" | "partial" | "failed";
-export type MailView = "all" | "job" | "starred" | "unread" | "sent" | "drafts";
+export type MailView = "all" | "job" | "starred" | "unread" | "sent" | "drafts" | "spam";
 export type MailSort = "newest" | "oldest" | "unread" | "sender" | "category_priority";
 export type MailAssistantScopeMode = "job" | "current_thread" | "accounts" | "all";
 

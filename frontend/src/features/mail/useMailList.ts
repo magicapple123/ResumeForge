@@ -113,20 +113,22 @@ export function useMailList(params: {
 
   const reloadCounts = useCallback(async (targetAccountId: number | null) => {
     const results = await Promise.all(
-      (["all", "job", "starred", "unread", "sent", "drafts"] as MailView[]).map(async (item) => {
-        try {
-          const page = await listMessages({
-            view: item,
-            accountId: targetAccountId,
-            keyword: "",
-            hasAttachment: false,
-            limit: 1,
-          });
-          return [item, page.total] as const;
-        } catch {
-          return null;
-        }
-      }),
+      (["all", "job", "starred", "unread", "sent", "drafts", "spam"] as MailView[]).map(
+        async (item) => {
+          try {
+            const page = await listMessages({
+              view: item,
+              accountId: targetAccountId,
+              keyword: "",
+              hasAttachment: false,
+              limit: 1,
+            });
+            return [item, page.total] as const;
+          } catch {
+            return null;
+          }
+        },
+      ),
     );
     setCounts((previous) => {
       const next: Record<string, number> = { ...previous };

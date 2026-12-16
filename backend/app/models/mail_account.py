@@ -88,12 +88,14 @@ MAIL_FOLDER_ROLES: tuple[str, ...] = (
     MAIL_FOLDER_CUSTOM,
 )
 
-#: 参与同步的文件夹角色（首次 90 天 + 增量）。垃圾箱/垃圾邮件只登记不拉正文。
+#: 参与同步的文件夹角色（首次 90 天 + 增量）。垃圾箱只登记不拉正文；
+#: 垃圾邮件夹照常同步头信息并参与求职识别，误判的求职邮件需要能被看到、移回收件箱。
 MAIL_SYNCED_FOLDER_ROLES: tuple[str, ...] = (
     MAIL_FOLDER_INBOX,
     MAIL_FOLDER_SENT,
     MAIL_FOLDER_DRAFTS,
     MAIL_FOLDER_ARCHIVE,
+    MAIL_FOLDER_SPAM,
 )
 
 

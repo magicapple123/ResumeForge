@@ -319,6 +319,42 @@ class ImapClientMixin:
         except (imaplib.IMAP4.error, OSError) as exc:
             raise map_imap_error(exc, "imap_flags") from exc
 
+    def move(self, folder_name: str, uid: int, dest_folder_name: str) -> None:
+        """把一封邮件从源文件夹移到目标文件夹。
+
+        优先 RFC 6851 `UID MOVE`（服务器能力含 MOVE 时，由服务器负责拷贝并清除
+        源件）；不支持时回退 `UID COPY` → `UID STORE \\Deleted` → `UID EXPUNGE`
+        （有 UIDPLUS 按 UID 精确清除，否则对当前选中的源文件夹整夹 EXPUNGE）。
+        """
+        conn = self._ensure_imap()
+        try:
+            self._select(conn, folder_name, readonly=False)
+            target = quote_mailbox(dest_folder_name)
+            capabilities = conn.capabilities or set()
+            if b"MOVE" in capabilities:
+                typ, _data = conn.uid("MOVE", str(int(uid)), target)
+                if typ != "OK":
+                    raise MailProviderError(
+                        "移动邮件失败，请稍后重试", retryable=True, code="protocol"
+                    )
+                return
+            typ, _data = conn.uid("COPY", str(int(uid)), target)
+            if typ != "OK":
+                raise MailProviderError("复制邮件到目标文件夹失败", retryable=True, code="protocol")
+            typ, _data = conn.uid("STORE", str(int(uid)), "+FLAGS.SILENT", r"(\Deleted)")
+            if typ != "OK":
+                raise MailProviderError("标记源邮件删除失败", retryable=True, code="protocol")
+            if b"UIDPLUS" in capabilities:
+                typ, _data = conn.uid("EXPUNGE", str(int(uid)))
+            else:
+                typ, _data = conn.expunge()
+            if typ != "OK":
+                raise MailProviderError("从源文件夹移除邮件失败", retryable=True, code="protocol")
+        except MailProviderError:
+            raise
+        except (imaplib.IMAP4.error, OSError) as exc:
+            raise map_imap_error(exc, "imap_move") from exc
+
     def append(self, folder_name: str, raw: bytes, *, flags: frozenset[str] = frozenset()) -> None:
         conn = self._ensure_imap()
         try:

@@ -36,6 +36,7 @@ from ..schemas.mail_content import (
 )
 from ..services import mail_links
 from ..services.mail import queries as mail_queries
+from ..services.mail.html_style_sanitize import MAIL_BODY_RENDER_VERSION
 from .mail_common import (
     account_of,
     current_dataset_key,
@@ -100,7 +101,7 @@ def list_messages(
     ),
     db: Session = Depends(get_db),
 ):
-    if view not in {"all", "job", "starred", "unread", "sent", "drafts"}:
+    if view not in {"all", "job", "starred", "unread", "sent", "drafts", "spam"}:
         raise HTTPException(status_code=400, detail="未知的邮件视图")
     effective_sort = mail_queries.normalize_sort(sort)
     marker = _decode_cursor(cursor) if effective_sort == "newest" else None
@@ -143,7 +144,9 @@ def _load_detail(db: Session, message: MailMessage) -> MailMessageDetailOut:
     if account is None:
         raise HTTPException(status_code=404, detail="邮箱账户不存在或已解绑")
     thread = get_thread(db, message.thread_id) if message.thread_id else None
-    if not message.body_text and not message.body_html and message.origin == "remote":
+    body_missing = not message.body_text and not message.body_html
+    version_stale = message.body_render_version < MAIL_BODY_RENDER_VERSION
+    if message.origin == "remote" and (body_missing or version_stale):
         _ensure_body(db, message)
     return message_detail_out(db, message, thread, account, folder)
 

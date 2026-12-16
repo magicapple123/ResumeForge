@@ -21,7 +21,7 @@ const DEFAULT_STATE: MailSessionState = {
   sort: "newest",
   selectedId: null,
 };
-const VIEWS: MailView[] = ["all", "job", "starred", "unread", "sent", "drafts"];
+const VIEWS: MailView[] = ["all", "job", "starred", "unread", "sent", "drafts", "spam"];
 const SORTS: MailSort[] = ["newest", "oldest", "unread", "sender", "category_priority"];
 
 export function readMailSession(): MailSessionState {

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useLocale } from "../../i18n/i18nContext";
 import { t } from "../../i18n";
 import { MAIL_CATEGORY_KEYS, formatMailListTime } from "./mailLabels";
-import type { MailCategory, MailMessageDetail, MailMessageListItem } from "./types";
+import type { MailCategory, MailMessageDetail, MailMessageListItem, MailView } from "./types";
 
 const CHIP_CLASS: Record<MailCategory, string> = {
   interview: "rf-mail-chip rf-mail-chip-interview",
@@ -31,11 +31,14 @@ export type MailRowMenuAction =
   | "job_exclude"
   | "job_reset"
   | "link_job"
+  /** 把误判的垃圾邮件移回收件箱。 */
+  | "not_spam"
   /** 进入多选：勾选框平时不露出来，从这里开一列（2026-12-14）。 */
   | "batch_select";
 
 interface Props {
   item: MailMessageListItem;
+  view: MailView;
   active: boolean;
   starPending: boolean;
   rowDetail: MailMessageDetail | undefined;
@@ -60,6 +63,7 @@ function isContextMenuKey(event: React.KeyboardEvent): boolean {
 
 export default function MailListItem({
   item,
+  view,
   active,
   starPending,
   rowDetail,
@@ -105,6 +109,7 @@ export default function MailListItem({
             : { key: "job_exclude", label: t("mail.rowMenu.exclude") },
         ]
       : [{ key: "link_job", label: t("mail.rowMenu.linkJob") }]),
+    ...(item.folder_role === "spam" ? [{ key: "not_spam", label: t("mail.rowMenu.notSpam") }] : []),
     // 多选入口放在最底：平时勾选框不露出来，从这里开一列并把这封先选上。
     ...(selectable
       ? [
@@ -175,6 +180,9 @@ export default function MailListItem({
                     {t(MAIL_CATEGORY_KEYS[displayCategory])}
                   </span>
                 )}
+                {view !== "spam" && item.folder_role === "spam" ? (
+                  <span className="rf-mail-spam-origin">{t("mail.reader.folder.spam")}</span>
+                ) : null}
                 {item.is_sent ? (
                   <span className="rf-mail-chip rf-mail-chip-neutral">
                     {t("mail.reader.folder.sent")}

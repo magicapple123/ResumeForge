@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
@@ -195,6 +195,10 @@ class MailMessage(Base):
     body_text: Mapped[str] = mapped_column(Text, default="")
     # 已经过服务端 HTML 清洗（移除脚本/事件属性/远程图片），入库即安全文本。
     body_html: Mapped[str] = mapped_column(Text, default="")
+    # 正文清洗/渲染版本（#4）：落后当前版本时打开详情会按需重拉重洗并升版本。
+    body_render_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     has_attachment: Mapped[bool] = mapped_column(default=False)
     is_read: Mapped[bool] = mapped_column(default=False, index=True)
     is_starred: Mapped[bool] = mapped_column(default=False, index=True)

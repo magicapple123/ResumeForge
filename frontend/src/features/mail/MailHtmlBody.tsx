@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * Controlled HTML body: the backend sanitizes mail HTML, the client sanitizes again
- * (scripts/event handlers/remote images) before it reaches the DOM, with a plain-text
- * fallback when there is no HTML part.
+ * (scripts/event handlers/remote images) and renders the markup inside a sandboxed
+ * iframe, with a plain-text fallback when there is no HTML part.
  *
  * Remote images are blocked by default (open-tracking privacy), but the reader shows the
  * "show images" control at the top of the body and remembers the choice in localStorage:
  * once the user asks for images on this machine, later mails open with them visible too.
  */
 import { Button } from "antd";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../i18n/i18nContext";
 import { t } from "../../i18n";
-import { sanitizeMailHtml, textToParagraphs } from "./sanitizeMailHtml";
+import { buildMailSrcDoc, sanitizeMailHtml, textToParagraphs } from "./sanitizeMailHtml";
+import "./mailBodyFrame.css";
 
 const REMOTE_IMAGES_KEY = "rf.mail.remoteImages";
+const FRAME_MIN_HEIGHT = 40;
+const FRAME_FALLBACK_HEIGHT = 320;
 
 function preferredRemoteImages(): boolean {
   try {
@@ -45,6 +48,35 @@ export default function MailHtmlBody({ html, text }: Props) {
     [html, remoteAllowed],
   );
   const paragraphs = useMemo(() => textToParagraphs(text), [text]);
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const [frameHeight, setFrameHeight] = useState(FRAME_FALLBACK_HEIGHT);
+
+  const measureFrame = useCallback(() => {
+    const frame = frameRef.current;
+    const doc = frame?.contentDocument;
+    if (!frame || !doc) return;
+    const measured = doc.documentElement.scrollHeight || doc.body.scrollHeight;
+    setFrameHeight(Math.max(FRAME_MIN_HEIGHT, measured || FRAME_FALLBACK_HEIGHT));
+  }, []);
+
+  useEffect(() => {
+    if (!sanitized.html) return;
+    measureFrame();
+    const frame = frameRef.current;
+    const body = frame?.contentDocument?.body ?? null;
+    if (!body) return;
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(measureFrame);
+      observer.observe(body);
+    }
+    const images = [...body.querySelectorAll("img")];
+    for (const image of images) image.addEventListener("load", measureFrame);
+    return () => {
+      observer?.disconnect();
+      for (const image of images) image.removeEventListener("load", measureFrame);
+    };
+  }, [sanitized.html, remoteAllowed, measureFrame]);
 
   const setRemote = (allow: boolean) => {
     setRemoteAllowed(allow);
@@ -70,12 +102,14 @@ export default function MailHtmlBody({ html, text }: Props) {
         </p>
       ) : null}
       {sanitized.html ? (
-        // Safe by construction: sanitizeMailHtml() strips active content and remote
-        // resources before serialization (see its unit test for the contract).
-        <div
-          className="rf-mail-body"
-          // Safe by construction: sanitizeMailHtml() stripped active content above.
-          dangerouslySetInnerHTML={{ __html: sanitized.html }}
+        <iframe
+          ref={frameRef}
+          className="rf-mail-body-frame"
+          title={t("mail.reader.htmlFrameTitle")}
+          sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          srcDoc={buildMailSrcDoc(sanitized.html, remoteAllowed)}
+          style={{ height: frameHeight }}
+          onLoad={measureFrame}
         />
       ) : paragraphs.length > 0 ? (
         <div className="rf-mail-body">
