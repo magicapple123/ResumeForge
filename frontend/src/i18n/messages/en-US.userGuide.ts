@@ -172,7 +172,7 @@ const userGuide = {
     "Start it on the Apply desk before applying — it is a separate window that opens the job site's home page, and you sign in once by scanning a code (sign-in is yours; the app stores neither password nor cookie). The page reads the browser state on first paint and polls it live; closing the window directly flips it back to not started, and “Refresh status” checks immediately; the circle-with-a-slash icon shown while the browser runs (hover for “Close browser”) only closes the window this app started.",
   "userGuide.workflow.step1.point19.lead": "Which browser",
   "userGuide.workflow.step1.point19.text":
-    "“Apply settings → Browser used by the Apply desk” offers prefer Chrome automatically / Chrome only / Edge only / custom path; when you name one it looks for that one only and says so plainly if it is not installed.",
+    "“Apply settings → Browser used by the Apply desk” offers prefer Chrome automatically / Chrome only / Edge only / custom path; when you name one it looks for that one only and says so plainly if it is not installed. Leave the debug port empty for automatic (assigned in 9000–9299, avoids busy ports and remembers the choice, showing the active port); a pinned port that is busy fails at once and names the program holding it.",
   "userGuide.workflow.step1.point20.lead": "Who sends the greeting",
   "userGuide.workflow.step1.point20.text":
     "For a Job **you have never messaged**, the job site first sends **the default greeting configured in your account on that site**, and the greeting this app wrote follows as the second message. So the recruiter receives two — the first comes from the site and is outside this app's control; change it in the job site's own settings.",
