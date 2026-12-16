@@ -15,11 +15,17 @@ from typing import Protocol
 
 
 class SizedDocument(Protocol):
-    """只用到的两件事：页数 + 第 i 页的点尺寸。"""
+    """只用到的三件事：页数、第 i 页的点尺寸、关闭句柄。
+
+    参数名 `i` 与 `close()` 返回 `object` 是照 pypdfium2 的 `PdfDocument` 标注写的：
+    协议兼容按位置参数名与返回类型判定，写成 `index` / `-> None` 会让真实句柄对不上。
+    """
 
     def __len__(self) -> int: ...
 
-    def __getitem__(self, index: int) -> SizedPage: ...
+    def __getitem__(self, i: int) -> SizedPage: ...
+
+    def close(self) -> object: ...
 
 
 class SizedPage(Protocol):
