@@ -330,6 +330,7 @@ def test_lookup_never_leaves_the_cache_root(tmp_path, monkeypatch, token):
 
     assert pages.lookup_page(token, 0) is None
     assert pages.lookup_pdf(token) is None
+    assert pages.ensure_preview_page(token, 0) is None
 
 
 def test_prepare_renders_only_first_page_and_returns_all_sizes(tmp_path, monkeypatch):
@@ -366,7 +367,9 @@ def test_page_pixel_size_matches_actual_render(tmp_path, monkeypatch):
     for dpr in (1.0, 3.0):
         token = pages.page_token(pdf_bytes, width_px=900, dpr=dpr)
         target_px = pages.bucket_width(900) * pages.bucket_dpr(dpr) * pages.RENDER_SUPERSAMPLE
-        real = pages._render_one_page(pdf_bytes, 0, token=token, target_px=target_px)
+        real = pages._render_one_page(
+            pdf_bytes, 0, bundle=pages.cache_dir(token), target_px=target_px
+        )
         measured = pages._measure_pages(pdf_bytes, target_px=target_px)
         assert measured[0].width == real.width
         assert measured[0].height == real.height

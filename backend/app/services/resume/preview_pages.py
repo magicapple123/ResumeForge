@@ -191,13 +191,18 @@ def _find_bundle(token: str) -> Path | None:
     return None
 
 
-def lookup_page(token: str, index: int) -> Path | None:
-    """GET 用：``(token, index)`` 对应的那页位图；不存在返回 ``None``（调用方回 404）。"""
-    bundle = _find_bundle(token)
-    if bundle is None:
+def _page_in_bundle(bundle: Path, index: int) -> Path | None:
+    """已解析缓存目录里的第 ``index`` 页位图；越界或缺失返回 ``None``。"""
+    if index < 0:
         return None
     page = bundle / f"{int(index)}.webp"
     return page if page.is_file() else None
+
+
+def lookup_page(token: str, index: int) -> Path | None:
+    """GET 用：``(token, index)`` 对应的那页位图；不存在返回 ``None``（调用方回 404）。"""
+    bundle = _find_bundle(token)
+    return None if bundle is None else _page_in_bundle(bundle, index)
 
 
 def lookup_pdf(token: str) -> Path | None:
@@ -226,14 +231,15 @@ def _write_atomic(target: Path, payload: bytes) -> None:
         raise
 
 
-def _remember(token: str) -> None:
-    """登记 token 并按**条数 + 总字节**回收最久未用的整目录（LRU）；体积走内存账本。"""
+def _remember(bundle: Path) -> None:
+    """登记 token 目录并按**条数 + 总字节**回收最久未用的整目录（LRU）；体积走内存账本。"""
     with _lock:
         root = cache_root()
         _sync_accounting_locked()
-        _tokens.pop(token, None)
-        _tokens[token] = None
-        _sizes[token] = _dir_bytes(root / token)
+        name = bundle.name
+        _tokens.pop(name, None)
+        _tokens[name] = None
+        _sizes[name] = _dir_bytes(bundle)
         total = sum(_sizes.values())
         while len(_tokens) > 1 and (len(_tokens) > MAX_TOKENS or total > MAX_CACHE_BYTES):
             dropped, _ = _tokens.popitem(last=False)
@@ -242,9 +248,9 @@ def _remember(token: str) -> None:
             total = max(0, total - dropped_size)
 
 
-def _read_manifest(token: str) -> RenderedPreviewPages | None:
+def _read_manifest(bundle: Path) -> RenderedPreviewPages | None:
     """读 manifest；缺失/损坏/关键页不在按未渲染处理（v1 全页、v2 只要求第 0 页）。"""
-    manifest = cache_dir(token) / MANIFEST_NAME
+    manifest = bundle / MANIFEST_NAME
     try:
         payload = json.loads(manifest.read_text(encoding="utf-8"))
         pages = tuple(
@@ -260,14 +266,15 @@ def _read_manifest(token: str) -> RenderedPreviewPages | None:
     if not pages:
         return None
     if version >= MANIFEST_VERSION:
-        if not page_path(token, pages[0].index).is_file():
+        if _page_in_bundle(bundle, pages[0].index) is None:
             return None
-    elif not all(page_path(token, page.index).is_file() for page in pages):
+    elif not all(_page_in_bundle(bundle, page.index) is not None for page in pages):
         return None
+    name = bundle.name
     with _lock:
-        if token in _tokens:
-            _tokens.move_to_end(token)
-    return RenderedPreviewPages(token=token, pages=pages, rendered=rendered)
+        if name in _tokens:
+            _tokens.move_to_end(name)
+    return RenderedPreviewPages(token=name, pages=pages, rendered=rendered)
 
 
 def _open_document(pdf_bytes: bytes) -> pdfium.PdfDocument:
@@ -312,9 +319,9 @@ def _measure_pages(pdf_bytes: bytes, *, target_px: float) -> tuple[PreviewPageSi
 
 
 def _render_one_page(
-    pdf_bytes: bytes, index: int, *, token: str, target_px: float
+    pdf_bytes: bytes, index: int, *, bundle: Path, target_px: float
 ) -> PreviewPageSize:
-    """在调用者持有的进程级 PDFium 锁内渲染一页并落盘。``target_px`` 已乘过超采样。"""
+    """在调用者持有的进程级 PDFium 锁内渲染一页并落盘。``bundle`` 是已解析的缓存目录。"""
     document = _open_document(pdf_bytes)
     try:
         page = document[index]
@@ -332,7 +339,7 @@ def _render_one_page(
             image = type(image).alpha_composite(background, canvas).convert("RGB")
         buffer = io.BytesIO()
         image.save(buffer, format="WEBP", quality=WEBP_QUALITY, method=WEBP_METHOD)
-        _write_atomic(page_path(token, index), buffer.getvalue())
+        _write_atomic(bundle / f"{int(index)}.webp", buffer.getvalue())
         return PreviewPageSize(index=index, width=image.width, height=image.height)
     except PreviewPagesError:
         raise
@@ -359,14 +366,14 @@ def _manifest_payload(
 
 
 def _render_pages(
-    pdf_bytes: bytes, *, token: str, width_px: int, dpr: float
+    pdf_bytes: bytes, *, bundle: Path, width_px: int, dpr: float
 ) -> RenderedPreviewPages:
     """在调用者持有的 PDFium 锁内按页串行渲染、编码并落盘（兼容入口：一次性渲染全部页）。"""
     target_px = bucket_width(width_px) * bucket_dpr(dpr) * RENDER_SUPERSAMPLE
     count = _page_count(pdf_bytes)
     try:
         sizes = [
-            _render_one_page(pdf_bytes, index, token=token, target_px=target_px)
+            _render_one_page(pdf_bytes, index, bundle=bundle, target_px=target_px)
             for index in range(count)
         ]
     except PreviewPagesError:
@@ -377,29 +384,29 @@ def _render_pages(
     rendered = tuple(page.index for page in sizes)
     # manifest 最后写：它是"这一组页已经渲染完"的唯一标志（见 `_read_manifest`）。
     _write_atomic(
-        cache_dir(token) / MANIFEST_NAME,
+        bundle / MANIFEST_NAME,
         _manifest_payload(width_px, dpr, tuple(sizes), rendered),
     )
-    return RenderedPreviewPages(token=token, pages=tuple(sizes), rendered=rendered)
+    return RenderedPreviewPages(token=bundle.name, pages=tuple(sizes), rendered=rendered)
 
 
 @run_locked
 def render_preview_pages(pdf_bytes: bytes, *, width_px: int, dpr: float) -> RenderedPreviewPages:
     """把 PDF 全部页渲染成 WebP（兼容入口；HTTP 端点走 `prepare_preview_pages`）。"""
     token = page_token(pdf_bytes, width_px=width_px, dpr=dpr)
-    cached = _read_manifest(token)
+    directory = cache_dir(token)
+    cached = _read_manifest(directory)
     if cached is not None:
         return cached
-    directory = cache_dir(token)
     # 半成品目录（上一趟崩在中途）：先清掉，避免 manifest 与图片错位。
     if directory.exists() and not (directory / MANIFEST_NAME).is_file():
         shutil.rmtree(directory, ignore_errors=True)
-    rendered = _render_pages(pdf_bytes, token=token, width_px=width_px, dpr=dpr)
+    rendered = _render_pages(pdf_bytes, bundle=directory, width_px=width_px, dpr=dpr)
     # 「在新标签打开」用同一份字节：落一份 PDF 进同一目录，GET 直接读，不再重排。
     pdf_target = pdf_path(token)
     if not pdf_target.is_file():
         _write_atomic(pdf_target, pdf_bytes)
-    _remember(token)
+    _remember(directory)
     return rendered
 
 
@@ -407,13 +414,13 @@ def render_preview_pages(pdf_bytes: bytes, *, width_px: int, dpr: float) -> Rend
 def prepare_preview_pages(pdf_bytes: bytes, *, width_px: int, dpr: float) -> RenderedPreviewPages:
     """返回全部页尺寸清单，但只同步渲染第 0 页（命中 manifest 则直接返回）。"""
     token = page_token(pdf_bytes, width_px=width_px, dpr=dpr)
-    cached = _read_manifest(token)
+    directory = cache_dir(token)
+    cached = _read_manifest(directory)
     if cached is not None:
         if not pdf_path(token).is_file():
             _write_atomic(pdf_path(token), pdf_bytes)
-        _remember(token)
+        _remember(directory)
         return cached
-    directory = cache_dir(token)
     # 半成品目录（上一趟崩在中途）：整目录清掉重建，避免新旧文件错位。
     if directory.exists():
         shutil.rmtree(directory, ignore_errors=True)
@@ -426,12 +433,9 @@ def prepare_preview_pages(pdf_bytes: bytes, *, width_px: int, dpr: float) -> Ren
         logger.warning("PDFium could not measure generated PDF", exc_info=True)
         raise PreviewPagesError(PDFIUM_ERROR_MESSAGE) from exc
     _write_atomic(pdf_path(token), pdf_bytes)
-    _render_one_page(pdf_bytes, 0, token=token, target_px=target_px)
-    _write_atomic(
-        cache_dir(token) / MANIFEST_NAME,
-        _manifest_payload(width_px, dpr, sizes, (0,)),
-    )
-    _remember(token)
+    _render_one_page(pdf_bytes, 0, bundle=directory, target_px=target_px)
+    _write_atomic(directory / MANIFEST_NAME, _manifest_payload(width_px, dpr, sizes, (0,)))
+    _remember(directory)
     return RenderedPreviewPages(token=token, pages=sizes, rendered=(0,))
 
 
@@ -440,14 +444,14 @@ def ensure_preview_page(token: str, index: int) -> Path | None:
     """按需渲染一页（single-flight：PDFium 全局锁 + 锁内二次检查）。不存在/越界返回 None。"""
     if index < 0:
         return None
-    existing = lookup_page(token, index)
-    if existing is not None:
-        return existing
-    cached = _read_manifest(token)
-    if cached is None or index >= len(cached.pages):
-        return None
     bundle = _find_bundle(token)
     if bundle is None:
+        return None
+    existing = _page_in_bundle(bundle, index)
+    if existing is not None:
+        return existing
+    cached = _read_manifest(bundle)
+    if cached is None or index >= len(cached.pages):
         return None
     manifest_file = bundle / MANIFEST_NAME
     try:
@@ -462,14 +466,14 @@ def ensure_preview_page(token: str, index: int) -> Path | None:
     pdf_bytes = document_file.read_bytes()
     target_px = width * dpr * RENDER_SUPERSAMPLE
     try:
-        _render_one_page(pdf_bytes, index, token=token, target_px=target_px)
+        _render_one_page(pdf_bytes, index, bundle=bundle, target_px=target_px)
     except PreviewPagesError:
         return None
     payload["rendered"] = sorted(set(cached.rendered) | {index})
     payload.setdefault("version", MANIFEST_VERSION)
     _write_atomic(manifest_file, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
-    _remember(token)
-    return page_path(token, index)
+    _remember(bundle)
+    return _page_in_bundle(bundle, index)
 
 
 def clear_cache() -> None:
