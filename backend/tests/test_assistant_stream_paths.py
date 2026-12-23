@@ -12,8 +12,8 @@ _stream_message_events 是近 400 行的 async generator，T1 要把它拆成 St
 
 边界：
 * 只钉事件 type 的完整有序列表与稳定字段；delta 分片数量由假 Provider 的脚本决定。
-* 预算路径给足建流开销的余量（1s 预算 / 1.3s 慢帧），保证"恰好一个 delta 后到期"
-  的序列是确定的，而不是靠调度抖动。
+* 预算路径用确定性时钟注入到期点（不靠墙钟睡眠），保证"恰好一个 delta 后到期"
+  的序列与机器快慢无关。
 * 取消路径真的调用 task.cancel()，因此走 asyncio.CancelledError 分支；浏览器断开时
   的 GeneratorExit 路径由 test_assistant.py 的既有用例守着。
 """
@@ -114,9 +114,12 @@ def test_budget_exhausted_yields_error_after_last_accepted_delta(client, monkeyp
     from app.services.llm.usage import build_usage
 
     _configure_llm(client)
-    # 1s 预算远大于建流开销，慢帧 1.3s：到期点必然落在"第一帧已收下、第二帧还没处理"
-    # 这个边界上，序列因此是确定的。
-    _stub_budget_seconds(monkeypatch, 1.0)
+    # 到期时机由用例显式注入（与 test_assistant_stream_budget.py 同一套确定性时钟）：
+    # 不再用"1s 预算 + 1.3s 慢帧"赌建流开销，慢 runner 上首帧前就可能超时。
+    from tests.test_assistant_stream_budget import _deterministic_budget, _expire_now
+
+    _stub_budget_seconds(monkeypatch, 600)
+    holder = _deterministic_budget(monkeypatch)
 
     class _SlowFrameProvider(_EventsProvider):
         def __init__(self):
@@ -128,7 +131,7 @@ def test_budget_exhausted_yields_error_after_last_accepted_delta(client, monkeyp
 
         async def stream_chat_events(self, messages, tools=None):
             yield LLMDelta(text="第一段")
-            await asyncio.sleep(1.3)  # 预算在等待下一帧时到期
+            _expire_now(holder)  # 第一帧已收下；下一帧边界必然到期
             yield LLMDelta(text="不会显示")  # pragma: no cover - 到期后不再处理
 
     monkeypatch.setattr("app.api.assistant.create_provider", lambda _config: _SlowFrameProvider())

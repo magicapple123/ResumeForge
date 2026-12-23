@@ -31,8 +31,9 @@ alembic==1.20.1
 pillow==13.0.0
 # 6.19.0 was flagged by pip-audit on 2026-10-22 for five known advisories
 # (CVE-2026-113786/113792/113793/113794/113795, fixed in 6.21.1 / 6.20.1).
-# The audit gate is blocking, so staying on 6.19.0 turns CI red.
-pypdf==6.21.4
+# 2026-12-22 GHSA-vxwm-8m4v-3m2w / CVE-2026-150312 (high, crafted CMap memory
+# exhaustion) is fixed in 7.2.0; the audit gate stays blocking, so stay on 7.x.
+pypdf==7.4.2
 pypdfium2==5.14.0
 # Per-glyph text and geometry for in-app editing of uploaded PDF resumes: pypdf extracts
 # text without coordinates, so it cannot say where a line sits or how big it is. Chosen
