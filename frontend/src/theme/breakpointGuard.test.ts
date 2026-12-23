@@ -50,6 +50,12 @@ const LEGACY: Record<string, number> = {
   "styles/guide-manual.css:825": 1,
   "styles/guide-manual.css:695": 3,
   "styles/guide-manual.css:610": 1,
+  // The tracker agenda timeline follows the approved handoff prototype's widths
+  // (tracker-timeline-handoff.css): 1160 = compact column track, 970 = dense columns
+  // with wrapped legend, 370 = tiny-phone font/button tweak.
+  "styles/tracker-agenda-responsive.css:1160": 1,
+  "styles/tracker-agenda-responsive.css:970": 1,
+  "styles/tracker-agenda-responsive.css:370": 1,
   // base-shell.css:1093 —— 英文侧栏手动收起断点：≤1092 侧栏是 64px 图标导轨，
   // ≥1093 才允许 252px 宽侧栏（1093 = 标准断点 1092 的"开区间"下沿，非标准值但语义上紧贴它）。
   "styles/base-shell.css:1093": 1,
