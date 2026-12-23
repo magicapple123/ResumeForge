@@ -1131,9 +1131,14 @@ jobs:
         # 接依赖，用户机器上真正装进去的是 requirements.runtime.lock.txt 的 40 个包。
         # 只审顶层会漏掉任何"顶层没变、传递依赖带进来"的漏洞（starlette / anyio /
         # httpcore 这类都在闭包里）。锁就是安装点用的那一份，所以审它等于审用户的机器。
+        #
+        # 2026-12-23 复审豁免（复审日 2027-03-23）：Pillow 13.0.0 已是 PyPI 最新版，
+        # GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 尚无修复版本。该漏洞要经过 ImageMath
+        # 的整数除法/取模（INT32_MIN / -1）；本仓库只使用 Image / ImageDraw / ImageOps /
+        # ImageFont，从不导入 ImageMath。上游发布修复版后立即移除本忽略。
         run: |
           python -m pip install pip-audit==2.10.1
-          python -m pip_audit --requirement backend/requirements.runtime.lock.txt --index-url https://pypi.org/simple
+          python -m pip_audit --requirement backend/requirements.runtime.lock.txt --index-url https://pypi.org/simple --ignore-vuln CVE-2026-137940
 
       - name: Audit development Python dependencies (advisory)
         continue-on-error: true
