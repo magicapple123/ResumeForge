@@ -136,7 +136,6 @@ import resumeFieldDiffView from "./en-US.resumeFieldDiffView";
 import resumes from "./en-US.resumes";
 import resumesPage from "./en-US.resumesPage";
 import sections from "./en-US.sections";
-import trackerImport from "./en-US.trackerImport";
 import writing from "./en-US.writing";
 import activationUi from "./en-US.activationUi";
 import analyticsPage from "./en-US.analyticsPage";
@@ -340,7 +339,6 @@ const enUS = {
   ...resumes,
   ...resumesPage,
   ...sections,
-  ...trackerImport,
   ...writing,
   ...activationUi,
   ...analyticsPage,

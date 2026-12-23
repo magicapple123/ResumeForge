@@ -144,7 +144,6 @@ import resumeFieldDiffView from "./zh-CN.resumeFieldDiffView";
 import resumes from "./zh-CN.resumes";
 import resumesPage from "./zh-CN.resumesPage";
 import sections from "./zh-CN.sections";
-import trackerImport from "./zh-CN.trackerImport";
 import writing from "./zh-CN.writing";
 import activationUi from "./zh-CN.activationUi";
 import analyticsPage from "./zh-CN.analyticsPage";
@@ -414,7 +413,6 @@ const namespaces = {
   ...resumes,
   ...resumesPage,
   ...sections,
-  ...trackerImport,
   ...writing,
   ...activationUi,
   ...analyticsPage,

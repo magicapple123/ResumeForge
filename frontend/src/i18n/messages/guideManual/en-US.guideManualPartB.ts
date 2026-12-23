@@ -118,7 +118,7 @@ export const GUIDE_MANUAL_PART_B: GuideManualSection[] = [
           [
             "Schedule",
             "Update progress",
-            "Import a recruiting notification, review the changes, and confirm.",
+            "Change status right on a schedule row, or quick-edit / view details from “⋯” or right-click.",
           ],
           [
             "Bell",
@@ -132,24 +132,24 @@ export const GUIDE_MANUAL_PART_B: GuideManualSection[] = [
             "Jobs successfully applied to through the Application Board automatically appear in the “Application Tracker”.",
           ],
           [
-            "How do I update progress from notifications?",
-            "Paste a recruiting email, text message, or in-app notification, or add a screenshot, PDF, or Word (DOCX) file.",
+            "How do I update application progress?",
+            "Change the status directly in the row's status menu, or use “⋯” / right-click for Quick edit and View details; you can also add a record manually with “Add progress” in the page header.",
           ],
           [
-            "Will recognition results directly change progress?",
-            "The system will list which records will be added or updated and explain why. They will be saved only after you check and confirm.",
+            "Can I click the stations on the route map?",
+            "Yes. Click a station to filter the schedule below and click again to clear; the “To confirm” and “Closed” buttons under the card work the same way.",
           ],
           [
             "Do I need to fill in the application channel?",
             'The channel and associated job are both optional. For the channel, you can choose referral, official website, job platform, etc. If you are not sure yet, you can keep "Unknown".',
           ],
           [
-            "Will earlier notifications overwrite newer progress?",
-            "Notifications for the same company and role are merged. If you have already advanced to interview, importing an earlier application receipt will still preserve the interview progress.",
+            "How far does the timeline reach?",
+            "Switch between 2 / 4 / 6 weeks and pan the date range with the left and right arrows; today and missing dates are both marked.",
           ],
           [
-            "What does receiving “Thank you for applying” mean?",
-            "A standard receipt only indicates that the employer received your application. Notifications whose progress cannot be determined are marked “Pending confirmation.”",
+            "How do I hide collected jobs?",
+            "Tick “Hide jobs collected from the Apply desk” in the filters; the route-map counts, the schedule and exports will leave them out.",
           ],
           [
             "How can I see only jobs in the interview stage?",

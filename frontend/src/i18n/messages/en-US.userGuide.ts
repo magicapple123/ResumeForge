@@ -224,24 +224,24 @@ const userGuide = {
   "userGuide.workflow.step2.point1.lead": "Automatic",
   "userGuide.workflow.step2.point1.text":
     "Jobs sent successfully from the Apply desk appear here automatically — no need to enter them again by hand.",
-  "userGuide.workflow.step2.point2.lead": "Import from a message",
+  "userGuide.workflow.step2.point2.lead": "Five-station route map",
   "userGuide.workflow.step2.point2.text":
-    "Paste a recruiting email, SMS or in-site notification and the progress is recognized; screenshots and pdf/docx uploads work too.",
-  "userGuide.workflow.step2.point3.lead": "Preview before writing",
+    "The route map shows counts: Applied, Screening, Assessment / test, Interview, Offer. Click a station or “To confirm / Closed” to filter the schedule.",
+  "userGuide.workflow.step2.point3.lead": "Today's to-dos",
   "userGuide.workflow.step2.point3.text":
-    "The result **shows you what will happen first**: every item states “new record / progress update / already up to date, unchanged” together with the reason, and nothing is written until you tick and confirm it.",
+    "The “Today's to-dos” button at the top-right of the route map gathers next steps due today or overdue; click an item to open its progress details.",
   "userGuide.workflow.step2.point4.lead": "Channel and Job link",
   "userGuide.workflow.step2.point4.text":
     "The edit form can set a **channel** (referral / company site / job platform and so on; leave it as “Unknown” when unsure) and the **linked Job** — both optional.",
-  "userGuide.workflow.step2.point5.lead": "Status only moves forward",
+  "userGuide.workflow.step2.point5.lead": "Parallel schedule timeline",
   "userGuide.workflow.step2.point5.text":
-    "Records are merged by “company + role”, and a later message overrides an earlier “Applied”; pasting an out-of-order “application received” from three months ago will not push a record that is already interviewing backwards.",
-  "userGuide.workflow.step2.point6.lead": "Auto-receipts",
+    "Each record is plotted by application date, status update and next-step deadline on the timeline; switch between 2 / 4 / 6 weeks and pan left or right. Today, missing dates, overdue items and out-of-range dates all have clear markers.",
+  "userGuide.workflow.step2.point6.lead": "Update in place",
   "userGuide.workflow.step2.point6.text":
-    "**An ordinary auto-receipt is never read as an interview or an Offer**: “thanks for applying” is recorded as “Applied” only, and anything undecidable is marked “needs confirmation” for you to settle.",
-  "userGuide.workflow.step2.point7.lead": "The funnel is clickable",
+    "Change status directly on a schedule row, or use “⋯” / right-click to view details, quick-edit or open the linked job; deleted records go to the trash and can be undone right away.",
+  "userGuide.workflow.step2.point7.lead": "Hide collected jobs",
   "userGuide.workflow.step2.point7.text":
-    "Every stage of the funnel can be clicked, and a click filters by that stage.",
+    "Tick “Hide jobs collected from the Apply desk” to leave live collected jobs out of the route map, schedule and export; it only changes what you see.",
   "userGuide.workflow.step2.point8.lead": "Deadlines",
   "userGuide.workflow.step2.point8.text":
     "“Next step” and the deadline are shown on every record, and overdue ones are marked in red.",

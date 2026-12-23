@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-11-28",
+  "generatedAt": "2026-12-23",
   "rule": "Legacy CJK ceilings plus language-independent AST product-copy fingerprints",
   "src": {
     "total": 192,
@@ -15,6 +15,8 @@
       "api/applyInsights.ts": 0,
       "api/assistant.ts": 0,
       "api/assistantPermission.ts": 0,
+      "api/assistantResume.ts": 0,
+      "api/assistantRuns.ts": 0,
       "api/ats.ts": 0,
       "api/attachments.ts": 0,
       "api/candidateJob.ts": 0,
@@ -40,6 +42,7 @@
       "api/jobPreferences.ts": 0,
       "api/jobs.ts": 0,
       "api/knowledge.ts": 0,
+      "api/loginKeepalive.ts": 0,
       "api/loginStatus.ts": 0,
       "api/material.ts": 0,
       "api/mcp.ts": 0,
@@ -57,13 +60,19 @@
       "api/resumeCreation.ts": 0,
       "api/resumeDocument.ts": 0,
       "api/resumeLayout.ts": 0,
+      "api/resumeSuggestionHistory.ts": 0,
       "api/resumeTemplates.ts": 0,
       "api/resumeWriting.ts": 0,
       "api/resumes.ts": 0,
       "api/search.ts": 0,
       "api/settings.ts": 0,
+      "api/settingsAssistantScope.ts": 0,
+      "api/settingsAssistantSearch.ts": 0,
+      "api/settingsAssistantTurn.ts": 0,
       "api/settingsBatch.ts": 0,
+      "api/settingsBrowserDock.ts": 0,
       "api/settingsNetwork.ts": 0,
+      "api/settingsWebFormLiveOrb.ts": 0,
       "api/sharePackages.ts": 0,
       "api/skill.ts": 0,
       "api/storage.ts": 0,
@@ -74,13 +83,17 @@
       "api/uiLocale.ts": 0,
       "api/userFiles.ts": 0,
       "api/webform.ts": 0,
+      "api/windowBounds.ts": 0,
       "api/writing.ts": 0,
       "appRoutes.tsx": 0,
+      "buildInfo.ts": 0,
       "components/common/AbortButton.tsx": 0,
       "components/common/AnnouncementBar.tsx": 0,
       "components/common/BatchActionBar.tsx": 0,
       "components/common/BatchDeleteButton.tsx": 0,
+      "components/common/CodeBlock.tsx": 0,
       "components/common/CountBadge.tsx": 0,
+      "components/common/CtrlClickJobLink.tsx": 0,
       "components/common/DraftRestoreBar.tsx": 0,
       "components/common/EmptyState.tsx": 0,
       "components/common/ErrorState.tsx": 0,
@@ -91,14 +104,19 @@
       "components/common/FormModal.tsx": 0,
       "components/common/FormModalFooter.tsx": 0,
       "components/common/HintDetail.tsx": 0,
+      "components/common/InlineConfirmBar.tsx": 0,
       "components/common/ListyItem.tsx": 0,
       "components/common/LoadingBlock.tsx": 0,
       "components/common/MarkdownBlock.tsx": 0,
       "components/common/MaxLengthHint.tsx": 0,
+      "components/common/NoteEditModal.tsx": 0,
       "components/common/PageSkeleton.tsx": 0,
       "components/common/RecordDetail.tsx": 0,
+      "components/common/ResumeFavoriteButton.tsx": 0,
       "components/common/RowActions.tsx": 0,
+      "components/common/codeHighlight.ts": 0,
       "components/common/copyMenu.tsx": 0,
+      "components/common/icons/SidebarPanelIcon.tsx": 0,
       "components/common/listyPadding.ts": 0,
       "components/common/recordDetailCore.ts": 0,
       "components/common/rowActionMenu.ts": 0,
@@ -107,9 +125,13 @@
       "config.ts": 0,
       "features/activation/FirstDeliveryPanel.tsx": 0,
       "features/activation/useActivationProgress.ts": 0,
+      "features/ai-polish/AiPolishActions.tsx": 0,
+      "features/ai-polish/AiPolishAlerts.tsx": 0,
       "features/ai-polish/AiPolishCard.tsx": 0,
       "features/ai-polish/AiPolishLayer.tsx": 0,
       "features/ai-polish/SelectionContextMenu.tsx": 0,
+      "features/ai-polish/aiPolishIntent.ts": 0,
+      "features/ai-polish/aiPolishStore.ts": 0,
       "features/ai-polish/measureSelectionRect.ts": 0,
       "features/ai-polish/overlayGeometry.ts": 0,
       "features/ai-polish/replaceSelection.ts": 0,
@@ -143,6 +165,7 @@
       "features/apply/ApplyFunnelBar.tsx": 0,
       "features/apply/ApplyGreetingImageSection.tsx": 0,
       "features/apply/ApplyGreetingTemplatesSection.tsx": 0,
+      "features/apply/ApplyJobDescription.tsx": 0,
       "features/apply/ApplyProgressPanel.tsx": 0,
       "features/apply/ApplyQueuePanel.tsx": 0,
       "features/apply/ApplyRecordDetailDrawer.tsx": 0,
@@ -166,6 +189,7 @@
       "features/apply/GreetingImageMultiSelectSlots.tsx": 0,
       "features/apply/GreetingImagePicker.tsx": 0,
       "features/apply/GreetingImageSingleSelect.tsx": 0,
+      "features/apply/LoginKeepaliveCard.tsx": 0,
       "features/apply/LoginStatusDrawer.tsx": 0,
       "features/apply/LoginStatusSiteTable.tsx": 0,
       "features/apply/applyRecordColumns.tsx": 0,
@@ -176,6 +200,7 @@
       "features/apply/collect/collectTaskSummary.ts": 0,
       "features/apply/greetingImageSelection.ts": 0,
       "features/apply/greetingImageUpload.ts": 0,
+      "features/apply/greetingPreviewStore.ts": 0,
       "features/apply/insights/ApplyJobInspectCard.tsx": 0,
       "features/apply/insights/ApplyResumeFitDrawer.tsx": 0,
       "features/apply/insights/ApplyStoppingPointTip.tsx": 0,
@@ -206,9 +231,11 @@
       "features/apply/resumeLinkLabel.ts": 0,
       "features/apply/useApplyQueueOperations.ts": 0,
       "features/apply/useGreetingImageUpload.ts": 0,
+      "features/apply/useQueueJobDetail.ts": 0,
       "features/assistant/AssistantBreadthPanel.tsx": 0,
       "features/assistant/assistantCommandBus.ts": 0,
       "features/assistant/assistantPermission.ts": 0,
+      "features/assistant/assistantTurnSettings.ts": 0,
       "features/assistant/assistantTypes.ts": 0,
       "features/assistant/assistantUtils.ts": 1,
       "features/assistant/clientContext.ts": 0,
@@ -218,29 +245,48 @@
       "features/assistant/components/AssistantEmptyState.tsx": 0,
       "features/assistant/components/AssistantGroupDialog.tsx": 0,
       "features/assistant/components/AssistantGroupModal.tsx": 0,
+      "features/assistant/components/AssistantMessageBubble.tsx": 0,
       "features/assistant/components/AssistantMessageContent.tsx": 0,
       "features/assistant/components/AssistantMessageList.tsx": 0,
+      "features/assistant/components/AssistantRunNotice.tsx": 0,
+      "features/assistant/components/AssistantScrollBottomButton.tsx": 0,
       "features/assistant/components/AssistantSelectBar.tsx": 0,
       "features/assistant/components/AssistantWorkspaceHeader.tsx": 0,
       "features/assistant/components/CompactionBoundary.tsx": 0,
+      "features/assistant/components/ConversationDoneCard.tsx": 0,
       "features/assistant/components/ConversationGroupSection.tsx": 0,
       "features/assistant/components/ConversationSidebar.tsx": 0,
       "features/assistant/components/ConversationSidebar.types.ts": 0,
       "features/assistant/components/ConversationSidebarRow.tsx": 0,
+      "features/assistant/components/ConversationSidebarSections.tsx": 0,
+      "features/assistant/components/ConversationSidebarSkeleton.tsx": 0,
+      "features/assistant/components/ConversationSidebarTop.tsx": 0,
+      "features/assistant/components/GlobalGeneratingIndicator.tsx": 0,
       "features/assistant/components/LegacySkillsNotice.tsx": 0,
+      "features/assistant/components/MailAnalysisNotice.tsx": 0,
       "features/assistant/components/MemoryReferenceNote.tsx": 0,
       "features/assistant/components/MessageActionsMore.tsx": 0,
       "features/assistant/components/MessageCollapse.tsx": 0,
       "features/assistant/components/MessageEditBox.tsx": 0,
+      "features/assistant/components/MessageFileCards.tsx": 0,
+      "features/assistant/components/MessagePlanCheck.tsx": 0,
+      "features/assistant/components/MessageProcess.tsx": 0,
       "features/assistant/components/MessageReferences.tsx": 0,
       "features/assistant/components/MessageRoundStats.tsx": 0,
+      "features/assistant/components/MessageSkills.tsx": 0,
       "features/assistant/components/MessageToolCallDetails.tsx": 0,
       "features/assistant/components/MessageToolCalls.tsx": 0,
       "features/assistant/components/ProposalResultNote.tsx": 0,
+      "features/assistant/components/ReplyProgress.tsx": 0,
       "features/assistant/components/ResumeUndoButton.tsx": 0,
       "features/assistant/components/RoundChangesCard.tsx": 0,
+      "features/assistant/components/SearchBudgetPausedCard.tsx": 0,
       "features/assistant/components/composer/AddMenu.tsx": 0,
+      "features/assistant/components/composer/CompactionDialogs.tsx": 0,
       "features/assistant/components/composer/CompactionThresholdControl.tsx": 0,
+      "features/assistant/components/composer/ComposerAttachments.tsx": 0,
+      "features/assistant/components/composer/ComposerQuoteChip.tsx": 0,
+      "features/assistant/components/composer/ComposerSendQueue.tsx": 0,
       "features/assistant/components/composer/ComposerToolbar.tsx": 0,
       "features/assistant/components/composer/ContextChips.tsx": 0,
       "features/assistant/components/composer/ContextUsageChip.tsx": 0,
@@ -252,27 +298,37 @@
       "features/assistant/components/composer/ReasoningChip.tsx": 0,
       "features/assistant/components/composer/SendUpIcon.tsx": 0,
       "features/assistant/components/composer/SkillChips.tsx": 0,
+      "features/assistant/components/composer/SlashDraftChip.tsx": 0,
       "features/assistant/components/composer/SlashMenu.tsx": 0,
       "features/assistant/components/composer/slashCommands.ts": 0,
       "features/assistant/components/composer/useAddMenuSkillFlyout.ts": 0,
+      "features/assistant/components/composer/useCompactionFlow.ts": 0,
+      "features/assistant/components/composer/useComposerSubmit.ts": 0,
       "features/assistant/components/composer/useContextLabels.ts": 0,
       "features/assistant/components/composer/useSkillFlyoutKeyboard.ts": 0,
+      "features/assistant/components/composer/useSlashCommandRunner.ts": 0,
       "features/assistant/components/composer/useSlashCommands.ts": 0,
+      "features/assistant/components/composer/useSlashDraft.ts": 0,
       "features/assistant/components/conversationGroups.ts": 0,
       "features/assistant/components/resumeUndoState.ts": 0,
       "features/assistant/components/roundChanges.ts": 0,
       "features/assistant/components/roundStats.ts": 0,
+      "features/assistant/components/toolLabels.ts": 0,
       "features/assistant/components/useMessageMenuItems.tsx": 0,
       "features/assistant/components/useSaveKnowledge.tsx": 0,
       "features/assistant/contextUsageFormat.ts": 0,
       "features/assistant/conversationContextState.ts": 0,
+      "features/assistant/conversationDoneNotice.ts": 0,
       "features/assistant/digest/AssistantDigestCard.tsx": 0,
       "features/assistant/digest/digestApi.ts": 0,
       "features/assistant/digest/useAssistantDigest.ts": 0,
       "features/assistant/digest/useDigestDisclosure.ts": 0,
       "features/assistant/greetingText.ts": 0,
+      "features/assistant/groups/groupDraft.ts": 0,
       "features/assistant/hooks/assistantQueueStore.ts": 0,
+      "features/assistant/hooks/assistantResumeSearch.ts": 0,
       "features/assistant/hooks/assistantStreamCore.ts": 0,
+      "features/assistant/hooks/assistantStreamRunReconnect.ts": 0,
       "features/assistant/hooks/assistantStreamStore.ts": 0,
       "features/assistant/hooks/useAssistantAttachments.ts": 0,
       "features/assistant/hooks/useAssistantAutoScroll.ts": 0,
@@ -280,18 +336,26 @@
       "features/assistant/hooks/useAssistantContextUsage.ts": 0,
       "features/assistant/hooks/useAssistantConversations.ts": 0,
       "features/assistant/hooks/useAssistantHistoryDrawer.ts": 0,
+      "features/assistant/hooks/useAssistantMailAnalysis.tsx": 0,
       "features/assistant/hooks/useAssistantMessageActions.ts": 0,
       "features/assistant/hooks/useAssistantMessageEditing.ts": 0,
       "features/assistant/hooks/useAssistantMessageSelection.ts": 0,
+      "features/assistant/hooks/useAssistantMidTurnMode.ts": 0,
+      "features/assistant/hooks/useAssistantPagePreferences.ts": 0,
       "features/assistant/hooks/useAssistantQueuedSend.ts": 0,
+      "features/assistant/hooks/useAssistantSendOnce.ts": 0,
       "features/assistant/hooks/useAssistantShortcuts.ts": 0,
       "features/assistant/hooks/useAssistantSidebarActions.ts": 0,
       "features/assistant/hooks/useAssistantSkills.ts": 0,
       "features/assistant/hooks/useAssistantStream.ts": 0,
       "features/assistant/hooks/useAssistantUrlBootstrap.ts": 0,
       "features/assistant/hooks/useConversationSkills.ts": 0,
+      "features/assistant/hooks/useConversationStreaming.ts": 0,
       "features/assistant/hooks/useRestoreStreamingConversation.ts": 0,
       "features/assistant/hooks/useThrottledStreamingText.ts": 0,
+      "features/assistant/mailAnalysis.ts": 0,
+      "features/assistant/mailAnalysisApi.ts": 0,
+      "features/assistant/memory/memoryDraft.ts": 0,
       "features/assistant/personas/PersonaSwitcher.tsx": 0,
       "features/assistant/personas/personaApi.ts": 0,
       "features/assistant/personas/personaDraft.ts": 0,
@@ -304,10 +368,13 @@
       "features/assistant/tasks/ReminderTaskRow.tsx": 0,
       "features/assistant/tasks/agentTaskView.ts": 0,
       "features/assistant/tasks/useAgentTasks.ts": 0,
+      "features/assistant/tools/AssistantMcpDrawer.tsx": 0,
       "features/assistant/tools/AssistantToolsCard.tsx": 0,
       "features/assistant/tools/AssistantToolsDrawer.tsx": 0,
       "features/assistant/tools/AssistantToolsEntryRow.tsx": 0,
+      "features/assistant/tools/useAssistantMcpServers.ts": 0,
       "features/assistant/tools/useAssistantTools.ts": 0,
+      "features/assistant/useAssistantDraftContent.ts": 0,
       "features/assistant/webSearchPref.ts": 0,
       "features/assistant/welcomeGate.ts": 0,
       "features/batch/BatchConfigModal.tsx": 0,
@@ -327,8 +394,11 @@
       "features/career-scenarios/useScenarioSelection.ts": 0,
       "features/claims/ClaimCard.tsx": 2,
       "features/claims/ClaimDraftModal.tsx": 0,
+      "features/claims/ClaimDraftRows.tsx": 0,
       "features/claims/ClaimFormModal.tsx": 0,
+      "features/claims/claimDraftStore.ts": 0,
       "features/claims/claimPresentation.ts": 8,
+      "features/claims/claimRowMenu.tsx": 0,
       "features/claims/entryOptions.ts": 0,
       "features/claims/form/ClaimEvidenceFields.tsx": 0,
       "features/claims/form/ClaimFactFields.tsx": 0,
@@ -340,6 +410,8 @@
       "features/context-menu/contextMenuContext.ts": 0,
       "features/context-menu/contextMenuStore.ts": 0,
       "features/context-menu/positioning.ts": 0,
+      "features/context-menu/rowMenuGroups.ts": 0,
+      "features/context-menu/rowMenuLayout.ts": 0,
       "features/context-menu/selectionGuard.ts": 0,
       "features/context-menu/useDropdownContextMenu.ts": 0,
       "features/context-menu/useMenuDismiss.ts": 0,
@@ -357,9 +429,19 @@
       "features/desktop/useDesktopMenuExport.ts": 0,
       "features/desktop/useDesktopMenuShortcuts.ts": 0,
       "features/desktop/useDesktopWindowState.ts": 0,
+      "features/experimental/experimentalFeatures.ts": 0,
       "features/external-resume/ExternalResumeDetailActions.tsx": 0,
+      "features/external-resume/ExternalResumeExportModal.tsx": 0,
       "features/external-resume/ExternalResumeFileCell.tsx": 0,
+      "features/external-resume/ExternalResumeGroupCell.tsx": 0,
+      "features/external-resume/ExternalResumeGroupToggle.tsx": 0,
       "features/external-resume/ExternalResumeJobLink.tsx": 0,
+      "features/external-resume/ExternalResumeNoteCell.tsx": 0,
+      "features/external-resume/ExternalResumeUnitRow.tsx": 0,
+      "features/external-resume/events.ts": 0,
+      "features/external-resume/exportFilename.ts": 0,
+      "features/external-resume/externalResumeUnits.ts": 0,
+      "features/external-resume/useExternalBatchDelete.ts": 0,
       "features/external-resume/useExternalResumes.ts": 0,
       "features/favorites/FavoriteJobsTable.tsx": 0,
       "features/favorites/FavoriteResumeTable.tsx": 0,
@@ -419,6 +501,7 @@
       "features/interview-voice/voicePrefs.ts": 0,
       "features/interview-voice/voiceSession.ts": 0,
       "features/interview-voice/voiceSettings.ts": 0,
+      "features/interview/InterviewExperienceDetailDrawer.tsx": 0,
       "features/interview/InterviewExperienceFormModal.tsx": 0,
       "features/interview/InterviewExperienceListItem.tsx": 0,
       "features/interview/InterviewExperiencePanel.tsx": 0,
@@ -430,6 +513,8 @@
       "features/interview/ReviewRecordHeader.tsx": 0,
       "features/interview/ReviewSetupCard.tsx": 0,
       "features/interview/SuggestionsCard.tsx": 0,
+      "features/interview/interviewReviewFixtures.ts": 0,
+      "features/interview/interviewTaskStore.ts": 0,
       "features/interview/materialPayload.ts": 0,
       "features/interview/normalizeReview.ts": 0,
       "features/interview/parseLinkedJobId.ts": 0,
@@ -437,6 +522,7 @@
       "features/interview/useInterviewTimer.ts": 0,
       "features/interview/useInterviewTurn.ts": 0,
       "features/interview/useQuestionBankAnswers.ts": 0,
+      "features/interview/useSetupCardWide.ts": 0,
       "features/job-preference/JobPreferenceCard.tsx": 0,
       "features/job-preference/JobPreferenceFormModal.tsx": 0,
       "features/job-preference/JobPreferenceRow.tsx": 0,
@@ -447,11 +533,20 @@
       "features/jobs/ImportFromUrlLauncher.tsx": 0,
       "features/jobs/ImportFromUrlModal.tsx": 0,
       "features/jobs/ImportFromUrlPreviewTable.tsx": 0,
+      "features/jobs/ImportUrlBatchList.tsx": 0,
+      "features/jobs/ImportUrlFooter.tsx": 0,
+      "features/jobs/ImportUrlForm.tsx": 0,
+      "features/jobs/ImportUrlPreviewMeta.tsx": 0,
+      "features/jobs/ImportUrlResultList.tsx": 0,
+      "features/jobs/ImportUrlSourceSummary.tsx": 0,
+      "features/jobs/ImportUrlSummaryBlock.tsx": 0,
+      "features/jobs/ImportUrlVisualReview.tsx": 0,
       "features/jobs/JobAnalysisModal.tsx": 0,
       "features/jobs/JobComparisonResult.tsx": 0,
       "features/jobs/JobCompletenessFilter.tsx": 0,
       "features/jobs/JobDetailDrawer.tsx": 0,
       "features/jobs/JobFormModal.tsx": 0,
+      "features/jobs/JobFormModal.types.ts": 0,
       "features/jobs/JobImportModal.tsx": 12,
       "features/jobs/JobMatchBatchPanel.tsx": 0,
       "features/jobs/JobMatchBatchResult.tsx": 0,
@@ -465,6 +560,7 @@
       "features/jobs/JobResearchHistory.tsx": 0,
       "features/jobs/JobTable.tsx": 0,
       "features/jobs/MultiJobDraftList.tsx": 0,
+      "features/jobs/MultiJobDraftPanel.tsx": 0,
       "features/jobs/RelatedKnowledgeBlock.tsx": 0,
       "features/jobs/SkillTags.tsx": 7,
       "features/jobs/candidate/CandidateCardGrid.tsx": 0,
@@ -476,21 +572,33 @@
       "features/jobs/candidate/useCandidateBatchTools.ts": 0,
       "features/jobs/candidate/useCandidateForm.ts": 0,
       "features/jobs/form/JobFormFields.tsx": 0,
-      "features/jobs/form/NoteImagesField.tsx": 0,
+      "features/jobs/form/JobNoteField.tsx": 0,
       "features/jobs/form/RecognitionSourceSection.tsx": 0,
       "features/jobs/form/jobFormOptions.ts": 0,
+      "features/jobs/form/noteImageLimits.ts": 0,
+      "features/jobs/form/useNoteImages.ts": 0,
       "features/jobs/form/useSequentialFill.ts": 0,
       "features/jobs/graph/JobResumeGraphModal.tsx": 0,
       "features/jobs/graph/jobResumeGraphLayout.ts": 0,
       "features/jobs/graph/useGraphViewport.ts": 0,
       "features/jobs/importFromUrlApi.ts": 0,
+      "features/jobs/importRowSource.ts": 0,
+      "features/jobs/importUrlQueue.ts": 0,
+      "features/jobs/jdParseStore.ts": 0,
       "features/jobs/jobAnalysisStore.ts": 0,
       "features/jobs/jobBulkAiRunner.ts": 0,
+      "features/jobs/jobColumnLayout.ts": 0,
       "features/jobs/jobMatchLabels.ts": 0,
       "features/jobs/jobMatchTextLevelApi.ts": 0,
       "features/jobs/jobRowCopyActions.tsx": 0,
       "features/jobs/jobStatusText.ts": 0,
+      "features/jobs/jobUrlImportStore.ts": 0,
+      "features/jobs/urlImportMerge.ts": 0,
+      "features/jobs/useDetailFill.ts": 0,
       "features/jobs/useJobExternalResumeUpload.tsx": 0,
+      "features/jobs/useJobTrackForm.ts": 0,
+      "features/jobs/useUrlImportBatch.ts": 0,
+      "features/jobs/useVisualRecapture.ts": 0,
       "features/knowledge/InterviewOverviewModal.tsx": 0,
       "features/knowledge/KnowledgeCardGrid.tsx": 0,
       "features/knowledge/KnowledgeFilterBar.tsx": 0,
@@ -502,6 +610,60 @@
       "features/knowledge/SemanticSearchPanel.tsx": 0,
       "features/knowledge/reviewWeek.ts": 0,
       "features/knowledge/useKnowledgeFilters.ts": 0,
+      "features/mail/MailAccountsModal.tsx": 0,
+      "features/mail/MailAiRequirementsPanel.tsx": 0,
+      "features/mail/MailAssistantScopeModal.tsx": 0,
+      "features/mail/MailAttachmentList.tsx": 0,
+      "features/mail/MailAttachmentPicker.tsx": 0,
+      "features/mail/MailBatchBar.tsx": 0,
+      "features/mail/MailBindAccountModal.tsx": 0,
+      "features/mail/MailCalendarInvite.tsx": 0,
+      "features/mail/MailClassifierInfoModal.tsx": 0,
+      "features/mail/MailComposeFields.tsx": 0,
+      "features/mail/MailComposeModal.tsx": 0,
+      "features/mail/MailContextPane.tsx": 0,
+      "features/mail/MailFilterBar.tsx": 0,
+      "features/mail/MailHtmlBody.tsx": 0,
+      "features/mail/MailLinkJobModal.tsx": 0,
+      "features/mail/MailList.tsx": 0,
+      "features/mail/MailListItem.tsx": 0,
+      "features/mail/MailModal.tsx": 0,
+      "features/mail/MailOutboundPreview.tsx": 0,
+      "features/mail/MailOverlays.tsx": 0,
+      "features/mail/MailPage.tsx": 0,
+      "features/mail/MailReader.tsx": 0,
+      "features/mail/MailRecognitionConfirmModal.tsx": 0,
+      "features/mail/MailSendConfirm.tsx": 0,
+      "features/mail/MailSyncStrip.tsx": 0,
+      "features/mail/MailToolbar.tsx": 0,
+      "features/mail/api.ts": 0,
+      "features/mail/composeHelpers.ts": 0,
+      "features/mail/mailAiClassifyStore.ts": 0,
+      "features/mail/mailAiDraftStore.ts": 0,
+      "features/mail/mailInline.ts": 0,
+      "features/mail/mailLabels.ts": 0,
+      "features/mail/mailOverlay.ts": 0,
+      "features/mail/mailSessionState.ts": 0,
+      "features/mail/mailViewParams.ts": 0,
+      "features/mail/parseCalendarInvite.ts": 0,
+      "features/mail/replyCompose.ts": 0,
+      "features/mail/sanitizeMailHtml.ts": 0,
+      "features/mail/types.ts": 0,
+      "features/mail/typesAccount.ts": 0,
+      "features/mail/typesCompose.ts": 0,
+      "features/mail/typesComposeShared.ts": 0,
+      "features/mail/typesContent.ts": 0,
+      "features/mail/useDebouncedValue.ts": 0,
+      "features/mail/useMailAccounts.ts": 0,
+      "features/mail/useMailAiClassify.ts": 0,
+      "features/mail/useMailAiDraft.ts": 0,
+      "features/mail/useMailCompose.ts": 0,
+      "features/mail/useMailDetail.ts": 0,
+      "features/mail/useMailList.ts": 0,
+      "features/mail/useMailOAuthResult.ts": 0,
+      "features/mail/useMailPageActions.ts": 0,
+      "features/mail/useMailRouteFilters.ts": 0,
+      "features/mail/useMailRowMenus.ts": 0,
       "features/materials/AttachmentList.tsx": 0,
       "features/materials/AttachmentPreviewModal.tsx": 0,
       "features/materials/MaterialCard.tsx": 0,
@@ -575,6 +737,7 @@
       "features/profile/profileBaselineContext.ts": 0,
       "features/profile/profileCompactDrag.ts": 0,
       "features/profile/profileFormData.ts": 0,
+      "features/profile/profileParseStore.ts": 0,
       "features/profile/profileReorderHarness.testkit.tsx": 0,
       "features/profile/profileSectionDragSession.ts": 0,
       "features/profile/profileSectionFocus.ts": 0,
@@ -591,15 +754,20 @@
       "features/profile/useProfileSectionReorder.ts": 0,
       "features/profile/useProfileWebFormBridge.tsx": 0,
       "features/profile/useWebformParse.ts": 0,
+      "features/profile/webformParseStore.ts": 0,
       "features/qa/copyBudgetBaseline.ts": 0,
       "features/questionbank/AnswerReviewView.tsx": 0,
       "features/questionbank/BankHistoryCard.tsx": 0,
       "features/questionbank/MyAnswerBlock.tsx": 0,
       "features/questionbank/QuestionAnswerView.tsx": 0,
+      "features/questionbank/QuestionBankGenerateForm.tsx": 0,
       "features/questionbank/QuestionBankMaterialBar.tsx": 0,
       "features/questionbank/QuestionBankPanel.tsx": 0,
       "features/questionbank/QuestionGroupCards.tsx": 0,
+      "features/questionbank/questionBankGroups.ts": 0,
+      "features/questionbank/questionBankTaskStore.ts": 0,
       "features/questionbank/splitParagraphs.ts": 0,
+      "features/questionbank/useQuestionBankGeneration.ts": 0,
       "features/questionbank/useQuestionBankHistoryView.ts": 0,
       "features/questionbank/useQuestionBankInterview.ts": 0,
       "features/questionbank/useQuestionBankMaterials.ts": 0,
@@ -615,6 +783,7 @@
       "features/research/ResearchCardList.tsx": 0,
       "features/research/ResearchHistoryDrawer.tsx": 0,
       "features/research/citations.ts": 0,
+      "features/research/researchRunStore.ts": 0,
       "features/resume/assets/PhraseCard.tsx": 0,
       "features/resume/assets/PhraseDiffPreview.tsx": 0,
       "features/resume/assets/PhraseEditorModal.tsx": 0,
@@ -682,6 +851,7 @@
       "features/resume/document/ProfileFillMenu.tsx": 0,
       "features/resume/document/ResumeCoverageNotes.tsx": 0,
       "features/resume/document/ResumeProfileUsage.tsx": 0,
+      "features/resume/document/addProfileSection.ts": 0,
       "features/resume/document/changeSummary.ts": 0,
       "features/resume/document/changeSummaryCopy.ts": 0,
       "features/resume/document/commands.ts": 0,
@@ -715,7 +885,7 @@
       "features/resume/document/useOpenLayoutBaseline.ts": 0,
       "features/resume/document/view.ts": 0,
       "features/resume/editor/AddFieldMenu.tsx": 0,
-      "features/resume/editor/AddSectionModal.tsx": 0,
+      "features/resume/editor/AddProfileSectionModal.tsx": 0,
       "features/resume/editor/AutoGrowValueTextArea.tsx": 0,
       "features/resume/editor/ChipStylePopover.tsx": 0,
       "features/resume/editor/CroppedPhotoThumb.tsx": 0,
@@ -768,6 +938,8 @@
       "features/resume/editor/factSourceContext.ts": 0,
       "features/resume/editor/inlineFormatPreviewStore.ts": 0,
       "features/resume/editor/inlineMarkClickOffset.ts": 0,
+      "features/resume/editor/inlineMarkFieldEvents.ts": 0,
+      "features/resume/editor/inlineMarkPreview.ts": 0,
       "features/resume/editor/inlineMarkRuns.ts": 0,
       "features/resume/editor/inlineMarkSegments.ts": 0,
       "features/resume/editor/inlineMarkSelection.ts": 0,
@@ -803,6 +975,7 @@
       "features/resume/external/ExternalResumeEditTab.tsx": 0,
       "features/resume/external/ExternalResumeEditor.tsx": 0,
       "features/resume/external/ExternalResumeEditorPanel.tsx": 0,
+      "features/resume/external/ExternalResumeQualityPanel.tsx": 0,
       "features/resume/external/ExternalResumeRecognizeEmptyState.tsx": 0,
       "features/resume/external/ExternalResumeRevisionTextView.tsx": 0,
       "features/resume/external/ExternalResumeRevisions.tsx": 0,
@@ -814,6 +987,9 @@
       "features/resume/external/ExternalVersionBar.tsx": 0,
       "features/resume/external/RevisionRow.tsx": 0,
       "features/resume/external/blockGeometry.ts": 0,
+      "features/resume/external/externalOcrStore.ts": 0,
+      "features/resume/external/externalRiskScanStore.ts": 0,
+      "features/resume/external/externalSuggestionScanStore.ts": 0,
       "features/resume/external/pdfDark.ts": 0,
       "features/resume/external/reflowText.ts": 0,
       "features/resume/external/revisionDiff.ts": 0,
@@ -848,7 +1024,9 @@
       "features/resume/layout/EntryLayoutShortFields.tsx": 0,
       "features/resume/layout/FontSizeControl.tsx": 0,
       "features/resume/layout/InlineMarkButtons.tsx": 0,
+      "features/resume/layout/InlineMarkColorControl.tsx": 0,
       "features/resume/layout/InlineMarkContextMenu.tsx": 0,
+      "features/resume/layout/InlineMarkToolbarButton.tsx": 0,
       "features/resume/layout/LineHeightControl.tsx": 0,
       "features/resume/layout/MultiStyleBar.tsx": 0,
       "features/resume/layout/ObjectStylePanel.testkit.tsx": 0,
@@ -891,10 +1069,13 @@
       "features/resume/layout/fieldMetaPosition.ts": 0,
       "features/resume/layout/fieldStyleTarget.ts": 0,
       "features/resume/layout/formatDomains.ts": 0,
+      "features/resume/layout/inlineMarkMenuItems.tsx": 0,
       "features/resume/layout/inlineMarkMenuMeasure.ts": 0,
+      "features/resume/layout/inlineMarkToolbarView.ts": 0,
       "features/resume/layout/inlineMarks.ts": 0,
       "features/resume/layout/layoutStatusSummary.ts": 0,
       "features/resume/layout/layoutWithFormatPreset.ts": 0,
+      "features/resume/layout/layoutWithTemplate.ts": 0,
       "features/resume/layout/objectStyleGroups.ts": 0,
       "features/resume/layout/photoFrame.ts": 0,
       "features/resume/layout/resumeLayoutDiagnosisKeys.ts": 0,
@@ -908,6 +1089,7 @@
       "features/resume/layout/usePanelNarrow.ts": 0,
       "features/resume/layout/usePanelScrollAnchor.ts": 0,
       "features/resume/layout/v2Selection.ts": 0,
+      "features/resume/list/ExternalBetaTabLabel.tsx": 0,
       "features/resume/list/ExternalResumeDetailDrawer.tsx": 0,
       "features/resume/list/ExternalResumeUploadModal.tsx": 0,
       "features/resume/list/ManualResumeModal.tsx": 0,
@@ -1005,6 +1187,7 @@
       "features/resume/preview/ResumeRiskPanel.tsx": 0,
       "features/resume/preview/ResumeSuggestionsModal.tsx": 0,
       "features/resume/preview/RichColorPickerPopover.tsx": 0,
+      "features/resume/preview/SuggestionList.tsx": 0,
       "features/resume/preview/WorkspacePresetControl.tsx": 0,
       "features/resume/preview/clickToEdit.ts": 0,
       "features/resume/preview/colorMath.ts": 0,
@@ -1028,6 +1211,7 @@
       "features/resume/preview/photoLiveCss.ts": 0,
       "features/resume/preview/preferences.ts": 0,
       "features/resume/preview/previewHtml.ts": 0,
+      "features/resume/preview/previewHtmlPatch.ts": 0,
       "features/resume/preview/previewOverlays.ts": 0,
       "features/resume/preview/previewPages.ts": 0,
       "features/resume/preview/previewPagesApi.ts": 0,
@@ -1054,6 +1238,7 @@
       "features/resume/preview/usePreviewZoomPair.ts": 0,
       "features/resume/preview/useProviewOverlaySync.ts": 0,
       "features/resume/preview/useReportedPageCount.ts": 0,
+      "features/resume/preview/useScrollViewportHeight.ts": 0,
       "features/resume/preview/useStablePreviewScale.ts": 0,
       "features/resume/preview/workspacePresets.ts": 0,
       "features/resume/preview/zoomAnchor.ts": 0,
@@ -1103,6 +1288,7 @@
       "features/resume/review/types.ts": 0,
       "features/resume/riskScanStore.ts": 0,
       "features/resume/suggestionScanStore.ts": 0,
+      "features/resume/suggestions/SuggestionHistoryView.tsx": 0,
       "features/resume/template-trial/TemplateGalleryModal.tsx": 1,
       "features/resume/template-trial/TemplateTrialPanel.tsx": 0,
       "features/resume/template-trial/TemplateZoomModal.tsx": 0,
@@ -1135,6 +1321,9 @@
       "features/resume/writing/activeResume.ts": 0,
       "features/settings/AgentTaskEventsCard.tsx": 0,
       "features/settings/AnnouncementSettingsCard.tsx": 0,
+      "features/settings/ArchivedConversationsCard.tsx": 0,
+      "features/settings/AssistantComposerCard.tsx": 0,
+      "features/settings/AssistantDataScopeCard.tsx": 0,
       "features/settings/AssistantLimitCard.tsx": 0,
       "features/settings/AssistantMemoryCard.tsx": 0,
       "features/settings/AssistantMemoryEditModal.tsx": 0,
@@ -1151,6 +1340,7 @@
       "features/settings/BatchGenerationFields.tsx": 0,
       "features/settings/BatchOperationCard.tsx": 0,
       "features/settings/BatchSaveStatus.tsx": 0,
+      "features/settings/BrowserDockCard.tsx": 0,
       "features/settings/BuiltinFontRow.tsx": 0,
       "features/settings/ConnectionListRow.tsx": 0,
       "features/settings/ConnectionMatrix.tsx": 0,
@@ -1171,6 +1361,7 @@
       "features/settings/EmbeddingProviderCard.tsx": 0,
       "features/settings/EmbeddingReadyPanel.tsx": 0,
       "features/settings/EmbeddingRemoteFields.tsx": 0,
+      "features/settings/ExperimentalFeaturesCard.tsx": 0,
       "features/settings/ExportSaveCard.tsx": 0,
       "features/settings/FontSampleModal.tsx": 0,
       "features/settings/HelpDiagnosticsCard.tsx": 0,
@@ -1190,12 +1381,14 @@
       "features/settings/PrivacyCard.tsx": 0,
       "features/settings/ReminderPopupCard.tsx": 0,
       "features/settings/RestoreGuideModal.tsx": 0,
+      "features/settings/ResumeCenterDefaultViewCard.tsx": 0,
       "features/settings/ResumeFontCard.tsx": 0,
       "features/settings/SearchCard.tsx": 0,
       "features/settings/SearchCustomFields.tsx": 0,
       "features/settings/SearchDepthField.tsx": 0,
       "features/settings/SearchKeyEditor.tsx": 0,
       "features/settings/SearchSourceTiles.tsx": 0,
+      "features/settings/SelectionAssistantCard.tsx": 0,
       "features/settings/SettingsConfig.ts": 0,
       "features/settings/SettingsField.tsx": 0,
       "features/settings/SettingsNav.tsx": 0,
@@ -1205,6 +1398,9 @@
       "features/settings/SettingsSearch.tsx": 0,
       "features/settings/ShortcutSettingsCard.tsx": 0,
       "features/settings/SkillsCard.tsx": 0,
+      "features/settings/StorageCategoryRow.tsx": 0,
+      "features/settings/StorageCleanupDialog.tsx": 0,
+      "features/settings/StorageItemList.tsx": 0,
       "features/settings/StorageStatsCard.tsx": 0,
       "features/settings/SystemSourcesCard.tsx": 0,
       "features/settings/UpdateCard.tsx": 0,
@@ -1232,10 +1428,12 @@
       "features/settings/llm/useUnlimitedTokens.ts": 0,
       "features/settings/llmConfigEvents.ts": 0,
       "features/settings/llmRecordFormValues.ts": 0,
+      "features/settings/mcp/McpLegacyRedirect.tsx": 0,
       "features/settings/mcp/McpServerForm.tsx": 0,
       "features/settings/mcp/McpServerRow.tsx": 0,
       "features/settings/mcp/McpServersCard.tsx": 0,
       "features/settings/mcp/McpToolWhitelist.tsx": 0,
+      "features/settings/mcp/mcpWorkbenchPath.ts": 0,
       "features/settings/mcp/serverFormValues.ts": 0,
       "features/settings/mcp/useMcpServers.ts": 0,
       "features/settings/mcpMessages.ts": 0,
@@ -1266,9 +1464,11 @@
       "features/shell/AppHeaderContext.tsx": 0,
       "features/shell/AppShell.tsx": 0,
       "features/shell/BackgroundTaskBar.tsx": 0,
+      "features/shell/BackgroundTaskProgress.tsx": 0,
       "features/shell/BackgroundTasksIndicator.tsx": 0,
       "features/shell/BulkAiFloatingBar.tsx": 0,
       "features/shell/DatasetScopeBoundary.tsx": 0,
+      "features/shell/FloatingAssistantHost.tsx": 0,
       "features/shell/GlobalFileDrop.tsx": 0,
       "features/shell/GlobalOverlays.tsx": 0,
       "features/shell/GlobalSearch.tsx": 0,
@@ -1285,6 +1485,7 @@
       "features/shell/headerVitals.ts": 0,
       "features/shell/navigationConfig.ts": 0,
       "features/shell/shellGestureMessages.ts": 0,
+      "features/shell/taskProgressRoute.ts": 0,
       "features/shell/useBrandMarkGesture.ts": 0,
       "features/shell/useNarrowViewport.ts": 0,
       "features/shell/viewRefresh.ts": 0,
@@ -1300,6 +1501,8 @@
       "features/skills/SkillInstallModal.tsx": 0,
       "features/skills/SkillLearningPanel.tsx": 0,
       "features/skills/skillLimits.ts": 0,
+      "features/tables/columnFit.ts": 0,
+      "features/tables/stretchColumns.ts": 0,
       "features/templates/A4PreviewFrame.tsx": 0,
       "features/templates/FormatTemplateEditorModal.tsx": 0,
       "features/templates/TemplateCustomTable.tsx": 0,
@@ -1323,14 +1526,17 @@
       "features/tou-tou/TouTouProfilePromptCard.tsx": 0,
       "features/tou-tou/TouTouProposalCard.tsx": 0,
       "features/tou-tou/TouTouProvider.tsx": 0,
+      "features/tou-tou/TouTouReminderModal.tsx": 0,
       "features/tou-tou/TouTouSaveCard.tsx": 0,
       "features/tou-tou/TouTouSelectionMenu.tsx": 0,
       "features/tou-tou/TouTouTip.tsx": 0,
       "features/tou-tou/anchoredCard.ts": 0,
+      "features/tou-tou/askAssistantSetting.ts": 0,
       "features/tou-tou/profileSaveBridge.ts": 0,
+      "features/tou-tou/selectionReminder.ts": 0,
       "features/tou-tou/touTouActions.ts": 0,
+      "features/tou-tou/touTouAskAssistant.ts": 0,
       "features/tou-tou/touTouCardGuards.ts": 0,
-      "features/tou-tou/touTouClipboard.ts": 0,
       "features/tou-tou/touTouContext.ts": 0,
       "features/tou-tou/touTouDuplicateCriteria.ts": 0,
       "features/tou-tou/touTouFaces.ts": 0,
@@ -1369,16 +1575,26 @@
       "features/tracker/TrackCard.tsx": 0,
       "features/tracker/TrackFormFields.tsx": 0,
       "features/tracker/TrackFormModal.tsx": 0,
-      "features/tracker/TrackImportModal.tsx": 0,
+      "features/tracker/TrackQuickEditCard.tsx": 0,
+      "features/tracker/TrackerAgenda.tsx": 0,
+      "features/tracker/TrackerDetailDrawer.tsx": 0,
+      "features/tracker/TrackerFilters.tsx": 0,
+      "features/tracker/TrackerRouteMap.tsx": 0,
+      "features/tracker/TrackerScheduleRow.tsx": 0,
       "features/tracker/TrackerSortMenu.tsx": 0,
       "features/tracker/TrackerSummary.tsx": 0,
+      "features/tracker/TrackerTodayDrawer.tsx": 0,
+      "features/tracker/contextMenuGuard.ts": 0,
       "features/tracker/linkValidation.ts": 0,
       "features/tracker/reminderFormDefaults.ts": 0,
       "features/tracker/reminderResumeLink.ts": 0,
       "features/tracker/reminderTimeRange.ts": 0,
+      "features/tracker/routeMap.ts": 0,
       "features/tracker/trackComposition.ts": 0,
       "features/tracker/trackDates.ts": 0,
       "features/tracker/trackSort.ts": 0,
+      "features/tracker/trackTimeline.ts": 0,
+      "features/tracker/useTrackQuickEdit.ts": 0,
       "features/tracker/useTrackResumeSelect.ts": 0,
       "features/tracker/useTrackStatusChange.ts": 0,
       "features/tracker/useTrackerDeepLink.ts": 0,
@@ -1388,16 +1604,25 @@
       "features/updates/DesktopUpdateCard.tsx": 0,
       "features/updates/DesktopUpdatePrompt.tsx": 0,
       "features/updates/StartupUpdatePrompt.tsx": 0,
+      "features/updates/UpdateInstalledToast.tsx": 0,
       "features/updates/desktopUpdateBridge.ts": 0,
       "features/updates/updateErrorText.ts": 0,
       "features/updates/updatePreferences.ts": 0,
+      "features/user-guide/CareerRoadmap.tsx": 0,
+      "features/user-guide/GuideManual.tsx": 0,
       "features/user-guide/UserGuideModal.tsx": 0,
       "features/user-guide/assistantSteps.ts": 0,
       "features/user-guide/dataBackupSteps.ts": 0,
+      "features/user-guide/guideManualContent.ts": 0,
+      "features/user-guide/guideManualTypes.ts": 0,
       "features/user-guide/guideTypes.ts": 0,
+      "features/user-guide/mailSteps.ts": 0,
       "features/user-guide/quickStartPaths.ts": 0,
       "features/user-guide/resumeSteps.ts": 0,
+      "features/user-guide/roadmapData.ts": 0,
+      "features/user-guide/roadmapStages.ts": 0,
       "features/user-guide/setupProfileSteps.ts": 0,
+      "features/user-guide/useGuideManual.ts": 0,
       "features/user-guide/userGuideSteps.ts": 0,
       "features/user-guide/workflowSteps.ts": 0,
       "features/webform/WebFormBrowserUrlBar.tsx": 0,
@@ -1429,6 +1654,7 @@
       "hooks/useClientPagination.ts": 0,
       "hooks/useDebouncedRemoteSearch.ts": 0,
       "hooks/useDependencyVersion.ts": 0,
+      "hooks/useElementWidth.ts": 0,
       "hooks/useFormDraft.ts": 0,
       "hooks/useFormHistory.ts": 0,
       "hooks/useInterviewResumeSelect.ts": 0,
@@ -1436,6 +1662,7 @@
       "hooks/useMediaQuery.ts": 0,
       "hooks/useMicMeter.ts": 0,
       "hooks/useNavigationVisibility.ts": 0,
+      "hooks/usePageSizePreference.ts": 0,
       "hooks/useRecognitionFiles.ts": 0,
       "hooks/useRemoteSearchSelect.ts": 0,
       "hooks/useResponsiveShell.ts": 0,
@@ -1497,6 +1724,7 @@
       "pages/InterviewPage.tsx": 0,
       "pages/JobsPage.tsx": 0,
       "pages/KnowledgePage.tsx": 0,
+      "pages/MailPage.tsx": 0,
       "pages/MaterialsPage.tsx": 0,
       "pages/ProfilePage.tsx": 0,
       "pages/ProfilePageNotices.tsx": 0,
@@ -1525,6 +1753,7 @@
       "pages/home/ShortcutsCard.tsx": 0,
       "pages/home/StatsCards.tsx": 0,
       "pages/home/TasksCard.tsx": 0,
+      "pages/home/shortcutStorage.ts": 0,
       "pages/interview/CameraReportSection.tsx": 0,
       "pages/interview/CompanyKnowledgeSection.tsx": 0,
       "pages/interview/Composer.tsx": 0,
@@ -1554,24 +1783,27 @@
       "pages/jobs/useJobBatchActions.ts": 0,
       "pages/jobs/useJobBulkActions.ts": 0,
       "pages/jobs/useJobFavorite.ts": 0,
+      "pages/jobs/useJobNoteEditor.tsx": 0,
       "pages/jobs/useJobPositionDeepLink.ts": 0,
       "pages/jobs/useJobQueue.ts": 0,
       "pages/jobs/useJobsDeepLinkEffects.ts": 0,
       "pages/jobs/useJobsPageState.ts": 0,
+      "pages/jobs/useRemoveJob.ts": 0,
       "pages/jobs/useSelectAllJobs.ts": 0,
       "pages/modals.ts": 0,
       "pages/registry.ts": 0,
+      "pages/resumes/CompanyFilterSelect.tsx": 0,
       "pages/resumes/ExternalResumeEntry.tsx": 0,
       "pages/resumes/ExternalResumeFileTable.tsx": 0,
       "pages/resumes/ExternalResumeFiltersBar.tsx": 0,
       "pages/resumes/ExternalResumePanel.tsx": 0,
       "pages/resumes/FavoritePendingProvider.tsx": 0,
       "pages/resumes/GroupExpandProvider.tsx": 0,
+      "pages/resumes/GroupFavoriteBadge.tsx": 0,
       "pages/resumes/JobFilterSelect.tsx": 0,
       "pages/resumes/ResumeBatchToolbar.tsx": 0,
       "pages/resumes/ResumeCardList.tsx": 0,
       "pages/resumes/ResumeDiffModal.tsx": 0,
-      "pages/resumes/ResumeFavoriteButton.tsx": 0,
       "pages/resumes/ResumeFilterBar.tsx": 0,
       "pages/resumes/ResumeGroupedTable.tsx": 0,
       "pages/resumes/ResumeNoteModal.tsx": 0,
@@ -1581,7 +1813,11 @@
       "pages/resumes/ResumeTable.tsx": 0,
       "pages/resumes/ResumeVersionList.tsx": 0,
       "pages/resumes/SelectionModeProvider.tsx": 0,
+      "pages/resumes/VersionsRegion.tsx": 0,
+      "pages/resumes/externalResumeFileColumns.tsx": 0,
       "pages/resumes/externalResumeRowActions.tsx": 0,
+      "pages/resumes/externalResumeSelectionColumn.tsx": 0,
+      "pages/resumes/externalResumeSort.ts": 0,
       "pages/resumes/favoritePendingContext.ts": 0,
       "pages/resumes/groupExpandContext.ts": 0,
       "pages/resumes/groupRowInteraction.tsx": 0,
@@ -1593,12 +1829,14 @@
       "pages/resumes/resumeRowCopyActions.tsx": 0,
       "pages/resumes/resumeTableActions.tsx": 0,
       "pages/resumes/resumeTableRow.tsx": 0,
+      "pages/resumes/resumeVersionNumbers.ts": 0,
       "pages/resumes/selectionModeContext.ts": 0,
       "pages/resumes/useExternalResumeDeepLink.ts": 0,
       "pages/resumes/useExternalResumeDetail.ts": 0,
       "pages/resumes/useResumeBatchActions.ts": 0,
       "pages/resumes/useResumesPageView.ts": 0,
       "pages/resumes/useSelectAllResumes.ts": 0,
+      "pages/skillsPageColumns.tsx": 0,
       "pages/webform/AiAssistCard.tsx": 0,
       "pages/webform/FillModePanel.tsx": 0,
       "pages/webform/FillRateTag.tsx": 0,
@@ -1637,7 +1875,10 @@
       "types/apply/tasks.ts": 19,
       "types/applyBatchItems.ts": 0,
       "types/assistant.ts": 0,
+      "types/assistantProposal.ts": 0,
+      "types/assistantSearch.ts": 0,
       "types/assistantStreamEvents.ts": 0,
+      "types/assistantToolTypes.ts": 0,
       "types/ats.ts": 0,
       "types/attachment.ts": 0,
       "types/claim.ts": 15,
@@ -1718,6 +1959,7 @@
       "utils/jobMatchBackgroundTasks.ts": 0,
       "utils/jobSort.ts": 0,
       "utils/jobSource.ts": 0,
+      "utils/mcpToolName.ts": 0,
       "utils/navigation.ts": 0,
       "utils/navigationVisibility.ts": 0,
       "utils/notificationPreferences.ts": 0,
@@ -1733,6 +1975,8 @@
       "utils/recognitionFileMeta.ts": 0,
       "utils/relativeTime.ts": 0,
       "utils/reminderDueLabel.ts": 0,
+      "utils/resumeAbsoluteSize.ts": 0,
+      "utils/resumeCenterDefaultView.ts": 0,
       "utils/resumeFieldDiff.ts": 0,
       "utils/resumeFieldPath.ts": 0,
       "utils/resumeFontScale.ts": 2,
@@ -1757,7 +2001,7 @@
     }
   },
   "tests": {
-    "total": 1353,
+    "total": 1286,
     "files": {
       "App.shortcuts.test.tsx": 8,
       "App.test.tsx": 11,
@@ -1776,8 +2020,10 @@
       "api/skill.test.ts": 0,
       "api/stream.test.ts": 0,
       "appRouterWiring.test.ts": 0,
+      "buildInfo.test.ts": 0,
       "components/common/AnnouncementBar.test.tsx": 0,
       "components/common/BatchActionBar.test.tsx": 1,
+      "components/common/CtrlClickJobLink.test.tsx": 0,
       "components/common/DraftRestoreBar.test.tsx": 0,
       "components/common/EmptyState.test.tsx": 2,
       "components/common/ErrorState.test.tsx": 1,
@@ -1792,13 +2038,17 @@
       "components/common/RecordDetail.drawer.test.tsx": 0,
       "components/common/RecordDetail.interaction.test.tsx": 1,
       "components/common/RowActions.test.tsx": 0,
+      "components/common/RowContextMenu.fit.test.tsx": 0,
+      "components/common/codeHighlight.test.ts": 0,
       "components/common/emptyStateUsage.test.ts": 0,
       "components/common/popupGuard.test.ts": 0,
       "components/common/popupStackGuard.test.ts": 0,
       "components/common/useDiscardGuard.test.ts": 0,
       "features/activation/FirstDeliveryPanel.test.tsx": 8,
       "features/activation/useActivationProgress.test.ts": 0,
-      "features/ai-polish/AiPolishCard.followUp.test.tsx": 4,
+      "features/ai-polish/AiPolishCard.followUp.test.tsx": 3,
+      "features/ai-polish/AiPolishLayer.intent.test.tsx": 0,
+      "features/ai-polish/AiPolishLayer.targets.test.tsx": 0,
       "features/ai-polish/AiPolishLayer.test.tsx": 0,
       "features/ai-polish/SelectionContextMenu.test.tsx": 0,
       "features/ai-polish/cardPosition.test.tsx": 0,
@@ -1820,6 +2070,7 @@
       "features/apply/ApplyFunnelBar.test.tsx": 0,
       "features/apply/ApplyGreetingImageSection.test.tsx": 0,
       "features/apply/ApplyGreetingTemplatesSection.test.tsx": 0,
+      "features/apply/ApplyJobDescription.test.tsx": 0,
       "features/apply/ApplyProgressPanel.test.tsx": 6,
       "features/apply/ApplyQueue.density.test.tsx": 0,
       "features/apply/ApplyQueuePanel.paging.test.tsx": 17,
@@ -1837,11 +2088,12 @@
       "features/apply/BrowserStatusBar.test.tsx": 6,
       "features/apply/CollectPanel.test.tsx": 10,
       "features/apply/CollectRecordsPanel.test.tsx": 19,
-      "features/apply/CollectResultPanel.test.tsx": 11,
+      "features/apply/CollectResultPanel.test.tsx": 10,
       "features/apply/CollectSiteFilters.test.tsx": 1,
       "features/apply/CurrentSiteBar.test.tsx": 6,
       "features/apply/GreetingImagePicker.paste.test.tsx": 0,
       "features/apply/GreetingImagePicker.test.tsx": 0,
+      "features/apply/LoginKeepaliveCard.test.tsx": 0,
       "features/apply/LoginStatusDrawer.test.tsx": 0,
       "features/apply/applyExternalResume.test.tsx": 0,
       "features/apply/applyStickyBar.test.ts": 0,
@@ -1858,6 +2110,7 @@
       "features/apply/queue/ApplyQueueGuide.test.tsx": 0,
       "features/apply/queue/ApplyQueuePreflightDrawer.ghost.test.tsx": 0,
       "features/apply/queue/QueueItemEditor.images.test.tsx": 0,
+      "features/apply/queue/QueueItemEditor.task.test.tsx": 0,
       "features/apply/queue/QueueTable.insights.test.tsx": 0,
       "features/apply/queue/QueueTable.score.test.tsx": 0,
       "features/apply/queue/QueueTable.test.tsx": 0,
@@ -1871,20 +2124,34 @@
       "features/assistant/components/AssistantComposer.permission.test.tsx": 0,
       "features/assistant/components/AssistantComposer.shortcuts.test.tsx": 0,
       "features/assistant/components/AssistantComposer.slash.test.tsx": 0,
+      "features/assistant/components/AssistantComposer.slashDraft.test.tsx": 0,
       "features/assistant/components/AssistantComposer.test.tsx": 3,
       "features/assistant/components/AssistantEmptyState.test.tsx": 0,
       "features/assistant/components/AssistantMessageList.actions.test.tsx": 0,
       "features/assistant/components/AssistantMessageList.compaction.test.tsx": 0,
+      "features/assistant/components/AssistantMessageList.replyProgress.test.tsx": 0,
+      "features/assistant/components/AssistantMessageList.selection.test.tsx": 0,
       "features/assistant/components/AssistantMessageList.skills.test.tsx": 0,
+      "features/assistant/components/AssistantMessageList.sources.test.tsx": 0,
       "features/assistant/components/AssistantWorkspaceHeader.test.tsx": 0,
+      "features/assistant/components/ConversationDoneCard.test.tsx": 0,
+      "features/assistant/components/ConversationSidebar.empty.test.tsx": 0,
       "features/assistant/components/ConversationSidebar.groups.test.tsx": 0,
-      "features/assistant/components/ConversationSidebar.test.tsx": 11,
+      "features/assistant/components/ConversationSidebar.test.tsx": 8,
+      "features/assistant/components/ConversationSidebarRow.marquee.test.tsx": 0,
+      "features/assistant/components/ConversationSidebarTop.collapse.test.tsx": 0,
+      "features/assistant/components/GlobalGeneratingIndicator.test.tsx": 0,
       "features/assistant/components/MessageCollapse.test.tsx": 0,
+      "features/assistant/components/MessageFileCards.test.tsx": 0,
+      "features/assistant/components/MessagePlanCheck.test.tsx": 0,
       "features/assistant/components/MessageReferences.test.tsx": 0,
       "features/assistant/components/MessageRoundStats.test.tsx": 0,
       "features/assistant/components/MessageToolCalls.details.test.tsx": 0,
+      "features/assistant/components/MessageToolCalls.mcp.test.tsx": 0,
+      "features/assistant/components/MessageToolCalls.quietDetails.test.tsx": 0,
       "features/assistant/components/ProposalResultNote.test.tsx": 0,
       "features/assistant/components/RoundChangesCard.test.tsx": 0,
+      "features/assistant/components/SearchBudgetPausedCard.test.tsx": 0,
       "features/assistant/components/composer/AddMenu.test.tsx": 0,
       "features/assistant/components/composer/ComposerToolbar.test.tsx": 0,
       "features/assistant/components/composer/ContextUsageChip.test.tsx": 0,
@@ -1900,11 +2167,15 @@
       "features/assistant/conversationContextState.test.tsx": 0,
       "features/assistant/digest/AssistantDigestCard.test.tsx": 0,
       "features/assistant/greetingText.test.ts": 0,
+      "features/assistant/groups/groupDraft.test.ts": 0,
+      "features/assistant/hooks/assistantStreamRunReconnect.test.ts": 0,
       "features/assistant/hooks/assistantStreamStore.test.ts": 0,
       "features/assistant/hooks/useAssistantContextSelection.test.tsx": 0,
       "features/assistant/hooks/useAssistantMessageEditing.test.tsx": 0,
       "features/assistant/hooks/useAssistantQueuedSend.slash.test.tsx": 0,
       "features/assistant/hooks/useAssistantQueuedSend.test.tsx": 0,
+      "features/assistant/hooks/useAssistantSendOnce.test.ts": 0,
+      "features/assistant/memory/memoryDraft.test.ts": 0,
       "features/assistant/personas/PersonaSwitcher.test.tsx": 0,
       "features/assistant/personas/personaDraft.test.tsx": 0,
       "features/assistant/starterPrompts.test.tsx": 0,
@@ -1919,6 +2190,7 @@
       "features/assistant/webSearchPref.test.ts": 0,
       "features/batch/BatchConfigModal.test.tsx": 0,
       "features/career-scenarios/GenerationScenarioControl.test.tsx": 0,
+      "features/career-scenarios/ResumeScenarioSuggestion.test.tsx": 0,
       "features/career-scenarios/ScenarioEditor.test.tsx": 0,
       "features/career-scenarios/ScenarioSelector.test.tsx": 0,
       "features/career-scenarios/scenarioSelectionStorage.test.ts": 0,
@@ -1928,15 +2200,19 @@
       "features/context-menu/ContextMenuSurface.test.tsx": 0,
       "features/context-menu/contextMenuStore.test.tsx": 0,
       "features/context-menu/positioning.test.ts": 0,
+      "features/context-menu/rowMenuLayout.test.ts": 0,
       "features/context-menu/selectionGuard.test.ts": 0,
       "features/context-menu/useDropdownContextMenu.test.tsx": 0,
+      "features/context-menu/useMenuDismiss.test.ts": 0,
       "features/desktop/DesktopMenu34.test.tsx": 0,
       "features/desktop/DesktopMenuExport.test.tsx": 0,
       "features/desktop/DesktopTitleBar.test.tsx": 0,
       "features/desktop/desktopDiagnostics.test.ts": 0,
       "features/desktop/desktopMenuContract.test.ts": 0,
       "features/desktop/desktopRouteMemory.test.ts": 0,
+      "features/experimental/experimentalFeatures.test.ts": 0,
       "features/external-resume/ExternalResumeDetailActions.test.tsx": 0,
+      "features/external-resume/ExternalResumeExportModal.test.tsx": 0,
       "features/external-resume/ExternalResumeJobLink.test.tsx": 0,
       "features/external-resume/useExternalResumes.test.tsx": 0,
       "features/followup/FollowupCard.test.tsx": 0,
@@ -1966,6 +2242,7 @@
       "features/interview-voice/speechPronunciation.test.ts": 0,
       "features/interview-voice/splitSentences.test.ts": 0,
       "features/interview-voice/telemetry.test.ts": 0,
+      "features/interview-voice/transcribe.task.test.ts": 0,
       "features/interview-voice/ttsVoices.test.ts": 0,
       "features/interview-voice/useInterviewVoice.lifecycle.test.tsx": 0,
       "features/interview-voice/vad.test.ts": 0,
@@ -1973,24 +2250,35 @@
       "features/interview-voice/voiceMemoDraft.test.ts": 0,
       "features/interview-voice/voiceOutput.test.ts": 0,
       "features/interview-voice/voiceSession.test.ts": 0,
+      "features/interview/InterviewExperienceDetailDrawer.test.tsx": 0,
+      "features/interview/InterviewExperienceFormModal.test.tsx": 0,
       "features/interview/InterviewExperiencePanel.test.tsx": 13,
       "features/interview/InterviewReviewPanel.history.test.tsx": 7,
+      "features/interview/InterviewReviewPanel.readonly.test.tsx": 0,
       "features/interview/InterviewReviewPanel.test.tsx": 13,
       "features/interview/SuggestionsCard.test.tsx": 0,
+      "features/interview/interviewTaskStore.test.ts": 0,
       "features/interview/normalizeReview.test.ts": 0,
       "features/interview/useInterviewTimer.test.ts": 0,
       "features/interview/useInterviewTurn.voice.test.tsx": 0,
+      "features/interview/useSetupCardWide.test.ts": 0,
       "features/job-preference/JobPreferenceCard.test.tsx": 0,
       "features/job-preference/jobPreferenceView.test.ts": 0,
       "features/jobs/CandidateBatchToolbar.test.tsx": 2,
       "features/jobs/CandidateJobsDrawer.test.tsx": 0,
       "features/jobs/ImportFromUrlLauncher.test.tsx": 0,
+      "features/jobs/ImportFromUrlModal.task.test.tsx": 0,
       "features/jobs/ImportFromUrlModal.test.tsx": 0,
       "features/jobs/ImportFromUrlPreviewTable.test.tsx": 0,
+      "features/jobs/ImportUrlVisualApply.test.tsx": 0,
+      "features/jobs/ImportUrlVisualQueue.test.tsx": 0,
       "features/jobs/JobAnalysisModal.test.tsx": 14,
       "features/jobs/JobComparisonResult.test.tsx": 0,
       "features/jobs/JobCompletenessFilter.test.tsx": 0,
       "features/jobs/JobDetailDrawer.test.tsx": 7,
+      "features/jobs/JobFormModal.note.test.tsx": 0,
+      "features/jobs/JobFormModal.parseResult.test.tsx": 0,
+      "features/jobs/JobFormModal.task.test.tsx": 0,
       "features/jobs/JobFormModal.test.tsx": 10,
       "features/jobs/JobImportModal.test.tsx": 9,
       "features/jobs/JobMatchBatchPanel.test.tsx": 7,
@@ -1999,20 +2287,43 @@
       "features/jobs/JobMatchResumeSelection.test.tsx": 0,
       "features/jobs/JobMatchTextLevelPanel.test.tsx": 0,
       "features/jobs/JobRequirementPanel.test.tsx": 6,
-      "features/jobs/JobTable.test.tsx": 1,
+      "features/jobs/JobTable.externalResume.test.tsx": 0,
+      "features/jobs/JobTable.test.tsx": 0,
+      "features/jobs/MultiJobDraftPanel.test.tsx": 0,
       "features/jobs/RelatedKnowledgeBlock.test.tsx": 0,
       "features/jobs/candidate/CandidateImportView.test.tsx": 0,
       "features/jobs/candidate/CandidateJobFormView.test.tsx": 0,
       "features/jobs/form/RecognitionSourceSection.test.tsx": 2,
       "features/jobs/graph/jobResumeGraphLayout.test.ts": 0,
       "features/jobs/graph/useGraphViewport.test.tsx": 0,
+      "features/jobs/importUrlQueue.test.ts": 0,
       "features/jobs/jobAnalysisStore.test.ts": 0,
       "features/jobs/jobRowCopyActions.test.tsx": 0,
+      "features/jobs/useJobTrackForm.test.tsx": 0,
+      "features/knowledge/InterviewOverviewModal.test.tsx": 0,
       "features/knowledge/KnowledgeFilterBar.test.tsx": 0,
       "features/knowledge/KnowledgeFormModal.accessibility.test.tsx": 1,
       "features/knowledge/KnowledgeFormModal.fields.test.tsx": 0,
+      "features/knowledge/QuizCardsDrawer.test.tsx": 0,
       "features/knowledge/ReviewPromptBanner.test.tsx": 0,
+      "features/knowledge/ReviewQueueDrawer.test.tsx": 0,
       "features/knowledge/SemanticSearchPanel.test.tsx": 0,
+      "features/mail/MailAssistantScopeModal.test.tsx": 0,
+      "features/mail/MailBindAccountModal.test.tsx": 0,
+      "features/mail/MailComposeModal.test.tsx": 0,
+      "features/mail/MailContextPane.test.tsx": 0,
+      "features/mail/MailFilterBar.test.tsx": 0,
+      "features/mail/MailList.test.tsx": 0,
+      "features/mail/MailPage.test.tsx": 0,
+      "features/mail/MailPageNotSpam.test.tsx": 0,
+      "features/mail/MailReader.test.tsx": 0,
+      "features/mail/MailRecognitionConfirmModal.test.tsx": 0,
+      "features/mail/MailSyncStrip.test.tsx": 0,
+      "features/mail/mailInline.test.ts": 0,
+      "features/mail/parseCalendarInvite.test.ts": 0,
+      "features/mail/replyCompose.test.ts": 0,
+      "features/mail/sanitizeMailHtml.test.ts": 0,
+      "features/mail/useMailList.test.ts": 0,
       "features/materials/AttachmentList.test.tsx": 0,
       "features/materials/AttachmentPreviewModal.test.tsx": 0,
       "features/materials/MaterialFormModal.test.tsx": 0,
@@ -2041,6 +2352,7 @@
       "features/profile/fields/useProfileItemListDrag.edge.test.tsx": 0,
       "features/profile/groups/ProfileGroupManagerModal.test.tsx": 0,
       "features/profile/library/ProfileEntrySection.contextMenu.test.tsx": 0,
+      "features/profile/library/ProfileEntrySection.emptyRow.test.tsx": 0,
       "features/profile/library/ProfileEntrySection.entryNaming.test.tsx": 0,
       "features/profile/library/ProfileFieldInputs.test.tsx": 0,
       "features/profile/library/ProfileFieldSettings.test.tsx": 0,
@@ -2059,11 +2371,14 @@
       "features/profile/useProfileSectionReorder.focus.test.tsx": 0,
       "features/profile/useProfileSectionReorder.perf.test.tsx": 0,
       "features/profile/useProfileSectionReorder.test.tsx": 0,
+      "features/profile/useWebformParse.test.tsx": 0,
       "features/qa/copyBudget.test.ts": 0,
+      "features/questionbank/QuestionBankPanel.actions.test.tsx": 0,
       "features/questionbank/QuestionBankPanel.history.test.tsx": 8,
       "features/questionbank/QuestionBankPanel.materials.test.tsx": 0,
       "features/questionbank/QuestionBankPanel.navigation.test.tsx": 0,
-      "features/questionbank/QuestionBankPanel.test.tsx": 14,
+      "features/questionbank/QuestionBankPanel.task.test.tsx": 0,
+      "features/questionbank/QuestionBankPanel.test.tsx": 13,
       "features/questionbank/questionBankPrefill.test.tsx": 0,
       "features/referral/ReferralPanel.test.tsx": 21,
       "features/research/CompanyResearchPage.test.tsx": 0,
@@ -2113,6 +2428,7 @@
       "features/resume/document/ProfileFillMenu.test.tsx": 3,
       "features/resume/document/ResumeCoverageNotes.test.tsx": 0,
       "features/resume/document/ResumeProfileUsage.test.tsx": 0,
+      "features/resume/document/addProfileSection.test.ts": 0,
       "features/resume/document/catalogConvert.test.ts": 0,
       "features/resume/document/changeSummary.test.ts": 0,
       "features/resume/document/commands.test.ts": 0,
@@ -2135,6 +2451,7 @@
       "features/resume/document/summarize.test.ts": 0,
       "features/resume/document/useDocumentSave.test.tsx": 0,
       "features/resume/editor/AddFieldMenu.test.tsx": 0,
+      "features/resume/editor/AddProfileSectionModal.test.tsx": 0,
       "features/resume/editor/AutoGrowValueTextArea.test.tsx": 0,
       "features/resume/editor/ChipStylePopover.test.tsx": 0,
       "features/resume/editor/DocumentEditor.chipLabels.test.tsx": 0,
@@ -2161,6 +2478,8 @@
       "features/resume/editor/ResumeWorkbenchOverallSave.test.tsx": 0,
       "features/resume/editor/ResumeWorkbenchSave.test.tsx": 0,
       "features/resume/editor/ResumeWorkbenchV2Canvas.test.tsx": 0,
+      "features/resume/editor/ResumeWorkbenchV2EditorColumn.profileSection.test.tsx": 0,
+      "features/resume/editor/ResumeWorkbenchV2EditorColumn.voiceMemo.test.tsx": 0,
       "features/resume/editor/ScenarioContextBar.test.tsx": 0,
       "features/resume/editor/WorkbenchLayoutStatusBar.test.tsx": 0,
       "features/resume/editor/WorkbenchLeftTabs.test.tsx": 0,
@@ -2176,6 +2495,7 @@
       "features/resume/editor/inlineFormatPreviewStore.test.ts": 0,
       "features/resume/editor/inlineFormatRichEntry.test.tsx": 0,
       "features/resume/editor/inlineMarkClickOffset.test.ts": 0,
+      "features/resume/editor/inlineMarkPreview.test.ts": 0,
       "features/resume/editor/inlineMarkRuns.test.ts": 0,
       "features/resume/editor/inlineMarkSelection.test.ts": 0,
       "features/resume/editor/inlineMarkWrite.test.ts": 0,
@@ -2192,6 +2512,7 @@
       "features/resume/external/ExternalResumeEditTab.test.tsx": 0,
       "features/resume/external/ExternalResumeEditor.test.tsx": 0,
       "features/resume/external/ExternalResumeEditorPanel.test.tsx": 0,
+      "features/resume/external/ExternalResumeRecognizeEmptyState.test.tsx": 0,
       "features/resume/external/ExternalResumeRevisions.test.tsx": 0,
       "features/resume/external/ExternalResumeSuggestionsTab.test.tsx": 0,
       "features/resume/external/ExternalResumeTextView.test.tsx": 0,
@@ -2269,6 +2590,7 @@
       "features/resume/layout/typographyRowLayoutContract.test.ts": 0,
       "features/resume/layout/usePanelScrollAnchor.test.tsx": 0,
       "features/resume/layout/v2Selection.test.ts": 0,
+      "features/resume/list/ExternalResumeDetailDrawer.quality.test.tsx": 0,
       "features/resume/list/ExternalResumeDetailDrawer.test.tsx": 0,
       "features/resume/list/ExternalResumeUploadModal.test.tsx": 0,
       "features/resume/list/ManualResumeModal.test.ts": 0,
@@ -2299,6 +2621,7 @@
       "features/resume/outline/scrollMemory.test.ts": 0,
       "features/resume/outline/search.test.ts": 0,
       "features/resume/outline/structureCommands.test.ts": 0,
+      "features/resume/outline/structureHighlight.measuring.test.ts": 0,
       "features/resume/outline/structureHighlight.test.ts": 0,
       "features/resume/outline/structureView.test.ts": 0,
       "features/resume/pagination/PageThumbnailStrip.test.tsx": 0,
@@ -2326,6 +2649,7 @@
       "features/resume/preview/BoldContextMenu.test.tsx": 0,
       "features/resume/preview/CommandPalette.test.tsx": 0,
       "features/resume/preview/ExactPreviewNotes.status.test.tsx": 0,
+      "features/resume/preview/ExactPreviewPages.test.tsx": 0,
       "features/resume/preview/ExactPreviewPanel.fallback.test.tsx": 0,
       "features/resume/preview/ExactPreviewPanel.serifNote.test.tsx": 0,
       "features/resume/preview/ExactPreviewPanel.test.tsx": 1,
@@ -2346,8 +2670,10 @@
       "features/resume/preview/ResumePreview.test.tsx": 13,
       "features/resume/preview/ResumePreview.unlimitedPageLimit.test.tsx": 0,
       "features/resume/preview/ResumePreview.zoomStability.test.tsx": 0,
+      "features/resume/preview/ResumePreviewCanvas.patch.test.tsx": 0,
       "features/resume/preview/ResumePreviewCanvas.test.tsx": 0,
       "features/resume/preview/ResumeRiskPanel.test.tsx": 20,
+      "features/resume/preview/ResumeSuggestionsModal.history.test.tsx": 0,
       "features/resume/preview/ResumeSuggestionsModal.test.tsx": 19,
       "features/resume/preview/RichColorPickerPopover.test.tsx": 0,
       "features/resume/preview/RiskScanWatcher.test.tsx": 0,
@@ -2436,6 +2762,8 @@
       "features/settings/AgentTaskEventsCard.test.tsx": 0,
       "features/settings/AnnouncementSettingsCard.test.tsx": 0,
       "features/settings/ArchivedConversationsCard.test.tsx": 8,
+      "features/settings/AssistantComposerCard.test.tsx": 0,
+      "features/settings/AssistantDataScopeCard.test.tsx": 0,
       "features/settings/AssistantLimitCard.test.tsx": 0,
       "features/settings/AssistantMemoryCard.test.tsx": 0,
       "features/settings/AssistantOrbCard.test.tsx": 0,
@@ -2444,6 +2772,7 @@
       "features/settings/BackupStatusCard.test.tsx": 11,
       "features/settings/BackupUsageGuide.test.tsx": 0,
       "features/settings/BatchOperationCard.test.tsx": 0,
+      "features/settings/BrowserDockCard.test.tsx": 0,
       "features/settings/BuiltinFontRow.test.tsx": 0,
       "features/settings/ConnectionMatrix.test.tsx": 0,
       "features/settings/ConnectionsCard.test.tsx": 0,
@@ -2451,6 +2780,7 @@
       "features/settings/EmbeddingProfileList.test.tsx": 0,
       "features/settings/EmbeddingProfileModal.test.tsx": 0,
       "features/settings/EmbeddingProviderCard.test.tsx": 0,
+      "features/settings/ExperimentalFeaturesCard.test.tsx": 0,
       "features/settings/ExportSaveCard.test.tsx": 6,
       "features/settings/FontSampleModal.test.tsx": 0,
       "features/settings/HelpDiagnosticsCard.test.tsx": 1,
@@ -2467,15 +2797,17 @@
       "features/settings/NotificationsCard.test.tsx": 0,
       "features/settings/OcrEngineCard.test.tsx": 0,
       "features/settings/PrivacyCard.test.tsx": 6,
+      "features/settings/ResumeCenterDefaultViewCard.test.tsx": 0,
       "features/settings/ResumeFontCard.test.tsx": 5,
       "features/settings/SearchCard.test.tsx": 1,
       "features/settings/SearchKeyEditor.test.tsx": 0,
       "features/settings/SearchSourceTiles.test.tsx": 0,
+      "features/settings/SelectionAssistantCard.test.tsx": 0,
       "features/settings/SettingsProvenanceSection.test.tsx": 0,
       "features/settings/SettingsResetButton.test.tsx": 0,
       "features/settings/ShortcutSettingsCard.test.tsx": 8,
       "features/settings/SkillsCard.test.tsx": 5,
-      "features/settings/StorageStatsCard.test.tsx": 13,
+      "features/settings/StorageStatsCard.test.tsx": 7,
       "features/settings/SystemSourcesCard.test.tsx": 0,
       "features/settings/UpdateCard.degrade.test.tsx": 0,
       "features/settings/UpdateCard.test.tsx": 15,
@@ -2486,6 +2818,7 @@
       "features/settings/llm/ContextWindowField.test.tsx": 0,
       "features/settings/llm/ModelCatalogField.test.tsx": 0,
       "features/settings/llmRecordFormValues.test.ts": 0,
+      "features/settings/mcp/McpLegacyRedirect.test.tsx": 0,
       "features/settings/mcp/McpServersCard.test.tsx": 0,
       "features/settings/mcp/serverFormValues.test.ts": 0,
       "features/settings/settingsFailure.test.ts": 0,
@@ -2501,8 +2834,9 @@
       "features/shell/BackgroundTasksIndicator.test.tsx": 0,
       "features/shell/BulkAiFloatingBar.test.tsx": 0,
       "features/shell/DatasetScopeBoundary.test.tsx": 1,
-      "features/shell/GlobalFileDrop.test.tsx": 9,
+      "features/shell/GlobalFileDrop.test.tsx": 0,
       "features/shell/GlobalSearch.test.tsx": 10,
+      "features/shell/GlobalShortcuts.test.tsx": 0,
       "features/shell/HeaderBadges.independence.test.tsx": 0,
       "features/shell/MySpaceMenu.test.tsx": 0,
       "features/shell/NotificationBell.test.tsx": 0,
@@ -2514,12 +2848,14 @@
       "features/shell/navigationConfig.test.tsx": 0,
       "features/shell/useBrandMarkGesture.test.tsx": 0,
       "features/shortcuts/matchShortcut.test.ts": 0,
+      "features/shortcuts/registry.test.ts": 0,
       "features/shortcuts/runtimeTargets.test.ts": 0,
       "features/shortcuts/storage.test.ts": 0,
       "features/shortcuts/useShortcutKeymap.selection.test.tsx": 0,
       "features/skills/SkillEditorModal.test.tsx": 0,
       "features/skills/SkillInstallModal.test.tsx": 0,
       "features/skills/SkillLearningPanel.test.tsx": 0,
+      "features/tables/columnFit.test.ts": 0,
       "features/templates/FormatTemplateEditorModal.test.tsx": 0,
       "features/templates/TemplateWorkbench.test.tsx": 5,
       "features/theme/ThemeLogo.test.tsx": 0,
@@ -2542,6 +2878,8 @@
       "features/tou-tou/TouTouTip.test.tsx": 0,
       "features/tou-tou/anchoredCard.test.ts": 0,
       "features/tou-tou/profileSaveBridge.test.ts": 0,
+      "features/tou-tou/selectionReminder.test.ts": 0,
+      "features/tou-tou/touTouAskAssistant.test.ts": 0,
       "features/tou-tou/touTouCardGuards.test.ts": 0,
       "features/tou-tou/touTouDuplicateCriteria.test.ts": 0,
       "features/tou-tou/touTouInteractiveSurfaces.test.ts": 0,
@@ -2556,25 +2894,41 @@
       "features/tracker/ReminderHints.test.tsx": 0,
       "features/tracker/ReminderPanel.resumeLink.test.tsx": 0,
       "features/tracker/ReminderPanel.test.tsx": 0,
+      "features/tracker/ReminderSnoozeMenu.test.tsx": 0,
+      "features/tracker/TrackCard.contextMenu.test.tsx": 0,
       "features/tracker/TrackCard.test.tsx": 0,
       "features/tracker/TrackFormModal.autoLink.test.tsx": 0,
+      "features/tracker/TrackFormModal.jobFields.test.tsx": 0,
       "features/tracker/TrackFormModal.resumeSelect.test.tsx": 0,
       "features/tracker/TrackFormModal.test.tsx": 0,
-      "features/tracker/TrackImportModal.test.tsx": 0,
+      "features/tracker/TrackQuickEditCard.test.tsx": 0,
+      "features/tracker/TrackerAgenda.test.tsx": 0,
+      "features/tracker/TrackerDetailDrawer.test.tsx": 0,
+      "features/tracker/TrackerFilters.test.tsx": 0,
+      "features/tracker/TrackerRouteMap.test.tsx": 0,
+      "features/tracker/TrackerScheduleRow.test.tsx": 0,
+      "features/tracker/TrackerSummary.test.tsx": 0,
+      "features/tracker/TrackerTodayDrawer.test.tsx": 0,
+      "features/tracker/contextMenuGuard.test.ts": 0,
       "features/tracker/linkValidation.test.ts": 0,
       "features/tracker/trackComposition.test.ts": 0,
       "features/tracker/trackDates.test.ts": 0,
       "features/tracker/trackSort.test.ts": 0,
+      "features/tracker/trackTimeline.test.ts": 0,
       "features/tracker/useTrackerTrackFocus.test.tsx": 0,
       "features/trash/trashType.test.ts": 0,
       "features/trash/useDeleteUndo.test.tsx": 0,
       "features/updates/DesktopUpdateCard.test.tsx": 0,
       "features/updates/DesktopUpdatePrompt.test.tsx": 0,
       "features/updates/StartupUpdatePrompt.test.tsx": 0,
+      "features/updates/UpdateInstalledToast.test.tsx": 0,
       "features/updates/desktopUpdateContract.test.ts": 0,
       "features/updates/updateErrorText.test.ts": 0,
       "features/updates/updatePreferences.test.ts": 0,
-      "features/user-guide/UserGuideModal.test.tsx": 40,
+      "features/user-guide/GuideContent.test.ts": 0,
+      "features/user-guide/GuideManual.locale.test.tsx": 0,
+      "features/user-guide/UserGuideModal.test.tsx": 35,
+      "features/user-guide/guideTopics.test.ts": 0,
       "features/user-guide/userGuideCopyRef.test.ts": 0,
       "features/webform/WebFormBrowserUrlBar.test.tsx": 1,
       "features/webform/WebFormLearningDialog.test.tsx": 6,
@@ -2591,9 +2945,11 @@
       "hooks/useBatchSelection.test.ts": 0,
       "hooks/useBrowserStatus.test.ts": 0,
       "hooks/useDependencyVersion.test.ts": 0,
+      "hooks/useElementWidth.test.ts": 0,
       "hooks/useFormDraft.test.tsx": 0,
       "hooks/useFormHistory.test.ts": 0,
       "hooks/useInterviewResumeSelect.test.tsx": 0,
+      "hooks/usePageSizePreference.test.tsx": 0,
       "hooks/useRecognitionFiles.test.tsx": 0,
       "hooks/useRemoteSearchSelect.test.ts": 0,
       "hooks/useResumeRefSelect.test.tsx": 0,
@@ -2625,11 +2981,14 @@
       "pages/ApplyPage.adversarial.test.tsx": 5,
       "pages/ApplyPage.test.tsx": 15,
       "pages/AssistantPage.conversation.test.tsx": 20,
+      "pages/AssistantPage.mailAnalysis.test.tsx": 0,
       "pages/AssistantPage.skills.test.tsx": 0,
       "pages/AssistantPage.streamLifecycle.test.tsx": 6,
       "pages/AssistantPage.streaming.test.tsx": 5,
       "pages/AssistantPage.test.tsx": 16,
-      "pages/AssistantPage.toolCalls.test.tsx": 10,
+      "pages/AssistantPage.toolCalls.test.tsx": 8,
+      "pages/AssistantSidebarSlot.test.tsx": 0,
+      "pages/ClaimsPage.deepLink.test.tsx": 0,
       "pages/ClaimsPage.test.tsx": 23,
       "pages/DrillPage.test.tsx": 30,
       "pages/ExternalResumesPage.filters.test.tsx": 0,
@@ -2665,9 +3024,11 @@
       "pages/ProfilePage.webform.test.tsx": 5,
       "pages/ResumesPage.batch.test.tsx": 0,
       "pages/ResumesPage.batchExport.test.tsx": 0,
+      "pages/ResumesPage.companyFilter.test.tsx": 0,
+      "pages/ResumesPage.favoritePending.test.tsx": 0,
       "pages/ResumesPage.folded.test.tsx": 0,
       "pages/ResumesPage.generalEntry.test.tsx": 0,
-      "pages/ResumesPage.jobFilter.test.tsx": 3,
+      "pages/ResumesPage.jobFilter.test.tsx": 0,
       "pages/ResumesPage.pagination.test.tsx": 0,
       "pages/ResumesPage.refresh.test.tsx": 0,
       "pages/ResumesPage.search.test.tsx": 0,
@@ -2681,11 +3042,10 @@
       "pages/SettingsPage.skills.test.tsx": 9,
       "pages/SettingsPage.tabs.test.tsx": 0,
       "pages/SettingsPage.test.tsx": 24,
-      "pages/SkillsPage.states.test.tsx": 4,
+      "pages/SkillsPage.states.test.tsx": 0,
       "pages/TrackerPage.deep-link.test.tsx": 0,
-      "pages/TrackerPage.import-modal.test.tsx": 16,
       "pages/TrackerPage.status.test.tsx": 0,
-      "pages/TrackerPage.test.tsx": 25,
+      "pages/TrackerPage.test.tsx": 10,
       "pages/TrackerPage.trackfocus.test.tsx": 0,
       "pages/TrashPage.test.tsx": 20,
       "pages/WebFormPage.live.test.tsx": 8,
@@ -2699,13 +3059,17 @@
       "pages/home/ReminderPopup.fallback.test.tsx": 0,
       "pages/home/ReminderPopup.row.test.tsx": 0,
       "pages/home/SearchCard.test.tsx": 0,
+      "pages/home/ShortcutsCard.test.tsx": 0,
       "pages/home/StatsCards.test.tsx": 0,
       "pages/home/TasksCard.test.tsx": 0,
+      "pages/home/shortcutStorage.test.ts": 0,
+      "pages/interview/CameraReportSection.test.tsx": 0,
       "pages/interview/CompanyKnowledgeSection.test.tsx": 0,
       "pages/interview/Composer.realtimeVoice.test.tsx": 0,
       "pages/interview/Composer.voice.test.tsx": 0,
       "pages/interview/FollowUpCard.test.tsx": 0,
       "pages/interview/FollowUpCard.voice.test.tsx": 0,
+      "pages/interview/InterviewSetupTabs.test.tsx": 0,
       "pages/interview/RoomHeader.companyKnowledge.test.tsx": 0,
       "pages/interview/RoomPause.test.tsx": 0,
       "pages/interview/SetupTab.material.test.tsx": 0,
@@ -2714,20 +3078,30 @@
       "pages/interview/janeFaces.test.ts": 0,
       "pages/jobs/BulkActionsMenu.test.tsx": 0,
       "pages/jobs/JobFilterBar.test.tsx": 0,
+      "pages/jobs/useJobNoteEditor.test.tsx": 0,
       "pages/jobs/useSelectAllJobs.test.tsx": 1,
       "pages/registry.test.ts": 0,
       "pages/resumes/ExternalResumeEntry.test.tsx": 0,
+      "pages/resumes/ExternalResumeFileTable.groups.test.tsx": 0,
       "pages/resumes/ExternalResumeFileTable.test.tsx": 0,
       "pages/resumes/ExternalResumePanel.jobLink.test.tsx": 0,
+      "pages/resumes/ExternalResumePanel.pagination.test.tsx": 0,
       "pages/resumes/ExternalResumePanel.test.tsx": 0,
+      "pages/resumes/GroupFavoriteBadge.test.tsx": 0,
       "pages/resumes/ResumeCardList.test.tsx": 0,
+      "pages/resumes/ResumeDiffModal.test.tsx": 0,
+      "pages/resumes/ResumeGroupedTable.alignment.test.tsx": 0,
       "pages/resumes/ResumeGroupedTable.columns.test.tsx": 0,
+      "pages/resumes/ResumeGroupedTable.regionState.test.tsx": 0,
       "pages/resumes/ResumeGroupedTable.selection.test.tsx": 0,
       "pages/resumes/ResumeGroupedTable.test.tsx": 0,
+      "pages/resumes/ResumeResultList.test.tsx": 0,
       "pages/resumes/ResumeSearchInput.test.tsx": 0,
       "pages/resumes/ResumeTable.selection.test.tsx": 0,
       "pages/resumes/ResumeTable.test.tsx": 0,
+      "pages/resumes/externalResumeRowActions.test.tsx": 0,
       "pages/resumes/resumeRowCopyActions.test.tsx": 0,
+      "pages/resumes/resumeVersionNumbers.test.ts": 0,
       "pages/resumes/resumeVersionRowAlign.test.ts": 0,
       "pages/resumes/useExternalResumeDeepLink.test.tsx": 0,
       "pages/resumes/useSelectAllResumes.test.tsx": 1,
@@ -2740,6 +3114,8 @@
       "styles/assistant-composer.test.ts": 0,
       "styles/assistant-empty-state.test.ts": 0,
       "styles/assistant-persona-menu.test.ts": 0,
+      "styles/assistant-sidebar-collapse.test.ts": 0,
+      "styles/assistant-sidebar-empty.test.ts": 0,
       "styles/assistant-skills.test.ts": 0,
       "styles/assistant-table-overflow.test.ts": 0,
       "styles/bilingual-sticky-actions.test.ts": 0,
@@ -2749,15 +3125,19 @@
       "styles/desktop-titlebar.test.ts": 0,
       "styles/document-editor-notice.test.ts": 0,
       "styles/error-state-spacing.test.ts": 0,
+      "styles/inline-mark-menu.test.ts": 0,
       "styles/input-focus-ring.test.ts": 0,
+      "styles/jobs-import-layout.test.ts": 0,
       "styles/modules-interview-setup.test.ts": 0,
       "styles/profile-disabled-select.test.ts": 0,
       "styles/profile-partial-date-width.test.ts": 0,
       "styles/profile-section-padding.test.ts": 0,
       "styles/provenance-selection-overflow.test.ts": 0,
       "styles/resume-dropdown-width.test.ts": 0,
+      "styles/tou-tou-assistant-composer.test.ts": 0,
       "styles/tou-tou-orb-glow.test.tsx": 0,
       "styles/tou-tou-tip-pointer-events.test.ts": 0,
+      "styles/tracker-quick-edit.test.ts": 0,
       "styles/tracker-redesign.test.ts": 0,
       "styles/tracker-resume-label.test.ts": 0,
       "styles/workbench-controls-wide.test.ts": 0,
@@ -2795,6 +3175,7 @@
       "utils/jobMatchBackgroundTasks.test.ts": 0,
       "utils/jobSort.test.ts": 0,
       "utils/jobSource.test.ts": 0,
+      "utils/mcpToolName.test.ts": 0,
       "utils/notificationPreferences.test.ts": 0,
       "utils/pageMargins.test.ts": 0,
       "utils/pdfToPng.test.ts": 0,
@@ -2805,6 +3186,8 @@
       "utils/profileToResume.groups.test.ts": 0,
       "utils/relativeTime.test.ts": 0,
       "utils/reminderDueLabel.test.ts": 0,
+      "utils/resumeAbsoluteSize.test.ts": 0,
+      "utils/resumeCenterDefaultView.test.ts": 0,
       "utils/resumeFieldDiff.f8.test.ts": 0,
       "utils/resumeFieldPath.test.ts": 0,
       "utils/resumeFontScale.test.ts": 0,
@@ -2830,7 +3213,7 @@
     }
   },
   "productCopy": {
-    "total": 97,
+    "total": 93,
     "files": {
       "api/agentTasks.ts": {
         "count": 0,
@@ -2865,6 +3248,14 @@
         "fingerprints": {}
       },
       "api/assistantPermission.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "api/assistantResume.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "api/assistantRuns.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -2972,6 +3363,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "api/loginKeepalive.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "api/loginStatus.ts": {
         "count": 0,
         "fingerprints": {}
@@ -3047,6 +3442,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "api/resumeSuggestionHistory.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "api/resumeTemplates.ts": {
         "count": 0,
         "fingerprints": {}
@@ -3063,11 +3462,31 @@
         "count": 0,
         "fingerprints": {}
       },
+      "api/settingsAssistantScope.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "api/settingsAssistantSearch.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "api/settingsAssistantTurn.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "api/settingsBatch.ts": {
         "count": 0,
         "fingerprints": {}
       },
+      "api/settingsBrowserDock.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "api/settingsNetwork.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "api/settingsWebFormLiveOrb.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3111,6 +3530,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "api/windowBounds.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "api/writing.ts": {
         "count": 0,
         "fingerprints": {}
@@ -3120,6 +3543,10 @@
         "fingerprints": {}
       },
       "appRoutes.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "buildInfo.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3139,11 +3566,23 @@
         "count": 0,
         "fingerprints": {}
       },
+      "components/common/CodeBlock.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "components/common/codeHighlight.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "components/common/copyMenu.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "components/common/CountBadge.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "components/common/CtrlClickJobLink.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3189,6 +3628,14 @@
         "count": 0,
         "fingerprints": {}
       },
+      "components/common/icons/SidebarPanelIcon.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "components/common/InlineConfirmBar.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "components/common/ListyItem.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -3209,6 +3656,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "components/common/NoteEditModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "components/common/PageSkeleton.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -3218,6 +3669,10 @@
         "fingerprints": {}
       },
       "components/common/recordDetailCore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "components/common/ResumeFavoriteButton.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3249,11 +3704,27 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/ai-polish/AiPolishActions.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/ai-polish/AiPolishAlerts.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/ai-polish/AiPolishCard.tsx": {
         "count": 0,
         "fingerprints": {}
       },
+      "features/ai-polish/aiPolishIntent.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/ai-polish/AiPolishLayer.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/ai-polish/aiPolishStore.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3396,6 +3867,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/apply/ApplyJobDescription.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/apply/ApplyProgressPanel.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -3520,6 +3995,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/apply/greetingPreviewStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/apply/insights/ApplyJobInspectCard.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -3553,6 +4032,10 @@
         "fingerprints": {}
       },
       "features/apply/insights/resumeTitles.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/apply/LoginKeepaliveCard.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3648,6 +4131,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/apply/useQueueJobDetail.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/AssistantBreadthPanel.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -3657,6 +4144,10 @@
         "fingerprints": {}
       },
       "features/assistant/assistantPermission.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/assistantTurnSettings.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3696,11 +4187,23 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/components/AssistantMessageBubble.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/components/AssistantMessageContent.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "features/assistant/components/AssistantMessageList.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/AssistantRunNotice.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/AssistantScrollBottomButton.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3720,7 +4223,23 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/components/composer/CompactionDialogs.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/components/composer/CompactionThresholdControl.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/composer/ComposerAttachments.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/composer/ComposerQuoteChip.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/composer/ComposerSendQueue.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3772,11 +4291,23 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/components/composer/SlashDraftChip.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/components/composer/SlashMenu.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "features/assistant/components/composer/useAddMenuSkillFlyout.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/composer/useCompactionFlow.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/composer/useComposerSubmit.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3788,7 +4319,19 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/components/composer/useSlashCommandRunner.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/components/composer/useSlashCommands.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/composer/useSlashDraft.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/ConversationDoneCard.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3812,7 +4355,27 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/components/ConversationSidebarSections.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/ConversationSidebarSkeleton.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/ConversationSidebarTop.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/GlobalGeneratingIndicator.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/components/LegacySkillsNotice.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/MailAnalysisNotice.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3832,11 +4395,27 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/components/MessageFileCards.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/MessagePlanCheck.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/MessageProcess.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/components/MessageReferences.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "features/assistant/components/MessageRoundStats.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/MessageSkills.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3849,6 +4428,10 @@
         "fingerprints": {}
       },
       "features/assistant/components/ProposalResultNote.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/ReplyProgress.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3872,6 +4455,14 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/components/SearchBudgetPausedCard.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/components/toolLabels.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/components/useMessageMenuItems.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -3885,6 +4476,10 @@
         "fingerprints": {}
       },
       "features/assistant/conversationContextState.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/conversationDoneNotice.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3908,11 +4503,23 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/groups/groupDraft.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/hooks/assistantQueueStore.ts": {
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/hooks/assistantResumeSearch.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/hooks/assistantStreamCore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/hooks/assistantStreamRunReconnect.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3944,6 +4551,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/hooks/useAssistantMailAnalysis.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/hooks/useAssistantMessageActions.ts": {
         "count": 0,
         "fingerprints": {}
@@ -3956,7 +4567,19 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/hooks/useAssistantMidTurnMode.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/hooks/useAssistantPagePreferences.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/hooks/useAssistantQueuedSend.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/hooks/useAssistantSendOnce.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -3984,11 +4607,27 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/hooks/useConversationStreaming.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/hooks/useRestoreStreamingConversation.ts": {
         "count": 0,
         "fingerprints": {}
       },
       "features/assistant/hooks/useThrottledStreamingText.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/mailAnalysis.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/mailAnalysisApi.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/memory/memoryDraft.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4040,6 +4679,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/tools/AssistantMcpDrawer.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/tools/AssistantToolsCard.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -4052,7 +4695,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/assistant/tools/useAssistantMcpServers.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/assistant/tools/useAssistantTools.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/assistant/useAssistantDraftContent.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4132,11 +4783,23 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/claims/ClaimDraftRows.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/claims/claimDraftStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/claims/ClaimFormModal.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "features/claims/claimPresentation.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/claims/claimRowMenu.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4181,6 +4844,14 @@
         "fingerprints": {}
       },
       "features/context-menu/positioning.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/context-menu/rowMenuGroups.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/context-menu/rowMenuLayout.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4252,7 +4923,23 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/experimental/experimentalFeatures.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/external-resume/events.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/external-resume/exportFilename.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/external-resume/ExternalResumeDetailActions.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/external-resume/ExternalResumeExportModal.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4260,7 +4947,31 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/external-resume/ExternalResumeGroupCell.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/external-resume/ExternalResumeGroupToggle.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/external-resume/ExternalResumeJobLink.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/external-resume/ExternalResumeNoteCell.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/external-resume/ExternalResumeUnitRow.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/external-resume/externalResumeUnits.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/external-resume/useExternalBatchDelete.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4312,6 +5023,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/interview/InterviewExperienceDetailDrawer.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/interview/InterviewExperienceFormModal.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -4328,7 +5043,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/interview/interviewReviewFixtures.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/interview/InterviewReviewPanel.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/interview/interviewTaskStore.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4381,6 +5104,10 @@
         "fingerprints": {}
       },
       "features/interview/useQuestionBankAnswers.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/interview/useSetupCardWide.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4640,11 +5367,19 @@
         "count": 0,
         "fingerprints": {}
       },
-      "features/jobs/form/NoteImagesField.tsx": {
+      "features/jobs/form/JobNoteField.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/form/noteImageLimits.ts": {
         "count": 0,
         "fingerprints": {}
       },
       "features/jobs/form/RecognitionSourceSection.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/form/useNoteImages.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4680,6 +5415,50 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/jobs/importRowSource.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/ImportUrlBatchList.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/ImportUrlFooter.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/ImportUrlForm.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/ImportUrlPreviewMeta.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/importUrlQueue.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/ImportUrlResultList.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/ImportUrlSourceSummary.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/ImportUrlSummaryBlock.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/ImportUrlVisualReview.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/jdParseStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/jobs/JobAnalysisModal.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -4689,6 +5468,10 @@
         "fingerprints": {}
       },
       "features/jobs/jobBulkAiRunner.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/jobColumnLayout.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4705,6 +5488,10 @@
         "fingerprints": {}
       },
       "features/jobs/JobFormModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/JobFormModal.types.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4772,7 +5559,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/jobs/jobUrlImportStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/jobs/MultiJobDraftList.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/MultiJobDraftPanel.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4784,7 +5579,27 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/jobs/urlImportMerge.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/useDetailFill.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/jobs/useJobExternalResumeUpload.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/useJobTrackForm.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/useUrlImportBatch.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/jobs/useVisualRecapture.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -4829,6 +5644,222 @@
         "fingerprints": {}
       },
       "features/knowledge/useKnowledgeFilters.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/api.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/composeHelpers.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailAccountsModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/mailAiClassifyStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/mailAiDraftStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailAiRequirementsPanel.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailAssistantScopeModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailAttachmentList.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailAttachmentPicker.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailBatchBar.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailBindAccountModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailCalendarInvite.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailClassifierInfoModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailComposeFields.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailComposeModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailContextPane.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailFilterBar.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailHtmlBody.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/mailInline.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/mailLabels.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailLinkJobModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailList.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailListItem.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailOutboundPreview.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/mailOverlay.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailOverlays.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailPage.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailReader.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailRecognitionConfirmModal.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailSendConfirm.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/mailSessionState.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailSyncStrip.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/MailToolbar.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/mailViewParams.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/parseCalendarInvite.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/replyCompose.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/sanitizeMailHtml.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/types.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/typesAccount.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/typesCompose.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/typesComposeShared.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/typesContent.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useDebouncedValue.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailAccounts.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailAiClassify.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailAiDraft.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailCompose.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailDetail.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailList.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailOAuthResult.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailPageActions.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailRouteFilters.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/mail/useMailRowMenus.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -5125,6 +6156,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/profile/profileParseStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/profile/profileReorderHarness.testkit.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -5193,6 +6228,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/profile/webformParseStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/qa/copyBudgetBaseline.ts": {
         "count": 0,
         "fingerprints": {}
@@ -5213,6 +6252,14 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/questionbank/QuestionBankGenerateForm.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/questionbank/questionBankGroups.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/questionbank/QuestionBankMaterialBar.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -5221,11 +6268,19 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/questionbank/questionBankTaskStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/questionbank/QuestionGroupCards.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "features/questionbank/splitParagraphs.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/questionbank/useQuestionBankGeneration.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -5286,6 +6341,10 @@
         "fingerprints": {}
       },
       "features/research/ResearchHistoryDrawer.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/research/researchRunStore.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -5545,6 +6604,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/document/addProfileSection.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/document/changeSummary.ts": {
         "count": 0,
         "fingerprints": {}
@@ -5705,7 +6768,7 @@
         "count": 0,
         "fingerprints": {}
       },
-      "features/resume/editor/AddSectionModal.tsx": {
+      "features/resume/editor/AddProfileSectionModal.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -5805,7 +6868,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/editor/inlineMarkFieldEvents.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/editor/InlineMarkOverlay.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/resume/editor/inlineMarkPreview.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -6041,6 +7112,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/external/externalOcrStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/external/ExternalOriginalPreview.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -6058,6 +7133,10 @@
         "fingerprints": {}
       },
       "features/resume/external/ExternalResumeEditTab.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/resume/external/ExternalResumeQualityPanel.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -6089,7 +7168,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/external/externalRiskScanStore.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/external/ExternalSuggestionLinkJob.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/resume/external/externalSuggestionScanStore.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -6293,7 +7380,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/layout/InlineMarkColorControl.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/layout/InlineMarkContextMenu.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/resume/layout/inlineMarkMenuItems.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -6305,11 +7400,23 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/layout/InlineMarkToolbarButton.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/resume/layout/inlineMarkToolbarView.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/layout/layoutStatusSummary.ts": {
         "count": 0,
         "fingerprints": {}
       },
       "features/resume/layout/layoutWithFormatPreset.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/resume/layout/layoutWithTemplate.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -6488,6 +7595,10 @@
         "fingerprints": {}
       },
       "features/resume/list/expandedGroups.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/resume/list/ExternalBetaTabLabel.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -6897,6 +8008,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/preview/previewHtmlPatch.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/preview/previewOverlays.ts": {
         "count": 0,
         "fingerprints": {}
@@ -7001,6 +8116,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/preview/SuggestionList.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/preview/types.ts": {
         "count": 0,
         "fingerprints": {}
@@ -7066,6 +8185,10 @@
         "fingerprints": {}
       },
       "features/resume/preview/useReportedPageCount.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/resume/preview/useScrollViewportHeight.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -7267,6 +8390,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/resume/suggestions/SuggestionHistoryView.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/resume/suggestionScanStore.ts": {
         "count": 0,
         "fingerprints": {}
@@ -7402,6 +8529,18 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/settings/ArchivedConversationsCard.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/settings/AssistantComposerCard.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/settings/AssistantDataScopeCard.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/settings/AssistantLimitCard.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -7471,6 +8610,10 @@
         "fingerprints": {}
       },
       "features/settings/BatchSaveStatus.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/settings/BrowserDockCard.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -7589,6 +8732,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/settings/ExperimentalFeaturesCard.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/settings/ExportSaveCard.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -7678,6 +8825,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/settings/mcp/McpLegacyRedirect.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/settings/mcp/McpServerForm.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -7691,6 +8842,10 @@
         "fingerprints": {}
       },
       "features/settings/mcp/McpToolWhitelist.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/settings/mcp/mcpWorkbenchPath.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -7742,6 +8897,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/settings/ResumeCenterDefaultViewCard.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/settings/ResumeFontCard.tsx": {
         "count": 2,
         "fingerprints": {
@@ -7766,6 +8925,10 @@
         "fingerprints": {}
       },
       "features/settings/SearchSourceTiles.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/settings/SelectionAssistantCard.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -7821,18 +8984,25 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/settings/StorageCategoryRow.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/settings/StorageCleanupDialog.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/settings/StorageItemList.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/settings/storageLabels.ts": {
         "count": 0,
         "fingerprints": {}
       },
       "features/settings/StorageStatsCard.tsx": {
-        "count": 4,
-        "fingerprints": {
-          "1d3d610e9c5c3fd16032c6619fcdfeb8448ba2eb2230f20fba3bf135e5c43721": 1,
-          "50b9346307c2b59994c6307c836c14eb23fc84659e8844e39be30a8a7bc6639d": 1,
-          "550e48f26d91bd21e0cc352c080c4d61d9d70945bdd93d4d58ea4ed9306cfd78": 1,
-          "b14979eab70593db5248cbfa1e720f690b5cfd7e0c22e1e572e31da3c14f673b": 1
-        }
+        "count": 0,
+        "fingerprints": {}
       },
       "features/settings/SystemSourcesCard.tsx": {
         "count": 0,
@@ -7950,6 +9120,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/shell/BackgroundTaskProgress.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/shell/BackgroundTasksIndicator.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -7959,6 +9133,10 @@
         "fingerprints": {}
       },
       "features/shell/DatasetScopeBoundary.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/shell/FloatingAssistantHost.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8023,6 +9201,10 @@
         "fingerprints": {}
       },
       "features/shell/TaskCompletionNotifier.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/shell/taskProgressRoute.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8092,6 +9274,14 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/tables/columnFit.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tables/stretchColumns.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/templates/A4PreviewFrame.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -8155,7 +9345,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/tou-tou/askAssistantSetting.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/tou-tou/profileSaveBridge.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tou-tou/selectionReminder.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8167,15 +9365,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/tou-tou/touTouAskAssistant.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/tou-tou/TouTouAssistantCard.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "features/tou-tou/touTouCardGuards.ts": {
-        "count": 0,
-        "fingerprints": {}
-      },
-      "features/tou-tou/touTouClipboard.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8242,6 +9440,10 @@
         "fingerprints": {}
       },
       "features/tou-tou/TouTouProvider.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tou-tou/TouTouReminderModal.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8329,6 +9531,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/tracker/contextMenuGuard.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/tracker/linkValidation.ts": {
         "count": 0,
         "fingerprints": {}
@@ -8377,6 +9583,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/tracker/routeMap.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/tracker/TrackCard.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -8389,11 +9599,35 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/tracker/TrackerAgenda.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tracker/TrackerDetailDrawer.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tracker/TrackerFilters.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tracker/TrackerRouteMap.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tracker/TrackerScheduleRow.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/tracker/TrackerSortMenu.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "features/tracker/TrackerSummary.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tracker/TrackerTodayDrawer.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8405,11 +9639,15 @@
         "count": 0,
         "fingerprints": {}
       },
-      "features/tracker/TrackImportModal.tsx": {
+      "features/tracker/TrackQuickEditCard.tsx": {
         "count": 0,
         "fingerprints": {}
       },
       "features/tracker/trackSort.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tracker/trackTimeline.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8418,6 +9656,10 @@
         "fingerprints": {}
       },
       "features/tracker/useTrackerTrackFocus.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/tracker/useTrackQuickEdit.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8459,6 +9701,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/updates/UpdateInstalledToast.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/updates/updatePreferences.ts": {
         "count": 0,
         "fingerprints": {}
@@ -8467,11 +9713,31 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/user-guide/CareerRoadmap.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/user-guide/dataBackupSteps.ts": {
         "count": 0,
         "fingerprints": {}
       },
+      "features/user-guide/GuideManual.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/user-guide/guideManualContent.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/user-guide/guideManualTypes.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/user-guide/guideTypes.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/user-guide/mailSteps.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8483,7 +9749,19 @@
         "count": 0,
         "fingerprints": {}
       },
+      "features/user-guide/roadmapData.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/user-guide/roadmapStages.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "features/user-guide/setupProfileSteps.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "features/user-guide/useGuideManual.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8615,6 +9893,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "hooks/useElementWidth.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "hooks/useFormDraft.ts": {
         "count": 0,
         "fingerprints": {}
@@ -8640,6 +9922,10 @@
         "fingerprints": {}
       },
       "hooks/useNavigationVisibility.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "hooks/usePageSizePreference.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -8938,6 +10224,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "pages/home/shortcutStorage.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "pages/home/StatsCards.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -9070,6 +10360,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "pages/jobs/useJobNoteEditor.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "pages/jobs/useJobPositionDeepLink.ts": {
         "count": 0,
         "fingerprints": {}
@@ -9086,6 +10380,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "pages/jobs/useRemoveJob.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "pages/jobs/useSelectAllJobs.ts": {
         "count": 0,
         "fingerprints": {}
@@ -9095,6 +10393,10 @@
         "fingerprints": {}
       },
       "pages/KnowledgePage.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "pages/MailPage.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -9122,7 +10424,15 @@
         "count": 0,
         "fingerprints": {}
       },
+      "pages/resumes/CompanyFilterSelect.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "pages/resumes/ExternalResumeEntry.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "pages/resumes/externalResumeFileColumns.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -9142,6 +10452,14 @@
         "count": 0,
         "fingerprints": {}
       },
+      "pages/resumes/externalResumeSelectionColumn.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "pages/resumes/externalResumeSort.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "pages/resumes/favoritePendingContext.ts": {
         "count": 0,
         "fingerprints": {}
@@ -9155,6 +10473,10 @@
         "fingerprints": {}
       },
       "pages/resumes/GroupExpandProvider.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "pages/resumes/GroupFavoriteBadge.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -9179,10 +10501,6 @@
         "fingerprints": {}
       },
       "pages/resumes/ResumeDiffModal.tsx": {
-        "count": 0,
-        "fingerprints": {}
-      },
-      "pages/resumes/ResumeFavoriteButton.tsx": {
         "count": 0,
         "fingerprints": {}
       },
@@ -9246,6 +10564,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "pages/resumes/resumeVersionNumbers.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "pages/resumes/selectionModeContext.ts": {
         "count": 0,
         "fingerprints": {}
@@ -9274,6 +10596,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "pages/resumes/VersionsRegion.tsx": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "pages/ResumesPage.tsx": {
         "count": 0,
         "fingerprints": {}
@@ -9289,6 +10615,10 @@
           "6a2ec017e9b7cbfeca83e8645d370d12ccfd08c67c7126d25005e6da535cb369": 1,
           "c07a1043637f7c64fdaa6df8cd60df9c94ea7ffb0509acbf21d244100a6253e6": 1
         }
+      },
+      "pages/skillsPageColumns.tsx": {
+        "count": 0,
+        "fingerprints": {}
       },
       "pages/TrackerPage.tsx": {
         "count": 0,
@@ -9488,7 +10818,19 @@
         "count": 0,
         "fingerprints": {}
       },
+      "types/assistantProposal.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "types/assistantSearch.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "types/assistantStreamEvents.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "types/assistantToolTypes.ts": {
         "count": 0,
         "fingerprints": {}
       },
@@ -9816,6 +11158,10 @@
         "count": 0,
         "fingerprints": {}
       },
+      "utils/mcpToolName.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
       "utils/navigation.ts": {
         "count": 0,
         "fingerprints": {}
@@ -9873,6 +11219,14 @@
         "fingerprints": {}
       },
       "utils/reminderDueLabel.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "utils/resumeAbsoluteSize.ts": {
+        "count": 0,
+        "fingerprints": {}
+      },
+      "utils/resumeCenterDefaultView.ts": {
         "count": 0,
         "fingerprints": {}
       },

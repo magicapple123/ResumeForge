@@ -221,23 +221,24 @@ const userGuide = {
     "一家公司一个岗位一条记录，走「已投递 → 筛选中 → 测评/笔试 → 面试 → Offer」。",
   "userGuide.workflow.step2.point1.lead": "自动记录",
   "userGuide.workflow.step2.point1.text": "投递台投成功的岗位会自动出现在这里，不必手工再录一遍。",
-  "userGuide.workflow.step2.point2.lead": "从通知导入",
+  "userGuide.workflow.step2.point2.lead": "五站线路图",
   "userGuide.workflow.step2.point2.text":
-    "把招聘邮件、短信或站内通知粘进来就能识别进展，也支持贴截图或上传 pdf/docx。",
-  "userGuide.workflow.step2.point3.lead": "先预览再写入",
+    "页面上方是求职线路图：已投递、筛选中、测评/笔试、面试、Offer 五站显示当前岗位数，点任一站或卡底「待确认 / 已结束」即可筛选下方日程，再点一次取消。",
+  "userGuide.workflow.step2.point3.lead": "今日待办",
   "userGuide.workflow.step2.point3.text":
-    "识别结果会**先给你看会发生什么**：每条写明「新增记录 / 更新进度 / 已是最新，未改动」以及原因，你勾选确认后才写入。",
+    "线路图右上角的「今日待办」汇总今天到期与已逾期的下一步，点条目直接打开进度详情。",
   "userGuide.workflow.step2.point4.lead": "渠道与关联",
   "userGuide.workflow.step2.point4.text":
     "编辑表单里可以选**投递渠道**（内推 / 官网 / 招聘平台等，不确定就留「未知」）和**关联岗位**，都是选填。",
-  "userGuide.workflow.step2.point5.lead": "状态只会前进",
+  "userGuide.workflow.step2.point5.lead": "并行日程时间轴",
   "userGuide.workflow.step2.point5.text":
-    "同一条记录按「公司 + 岗位」合并，后来的通知覆盖早期的「已投递」；乱序粘贴一封三个月前的「申请已收到」，不会把已在面试的进度打回去。",
-  "userGuide.workflow.step2.point6.lead": "自动回执",
+    "每条记录按投递日期、状态更新与下一步截止排在时间轴上，可切 2 周 / 4 周 / 6 周并左右移轴；今天、缺失日期、已过期和范围外日期都有明确标记。",
+  "userGuide.workflow.step2.point6.lead": "就地更新进度",
   "userGuide.workflow.step2.point6.text":
-    "**普通自动回执不会被读成面试或 Offer**：「感谢投递」只会记成「已投递」，判断不了的一律标成「待确认」等你自己确认。",
-  "userGuide.workflow.step2.point7.lead": "漏斗可点",
-  "userGuide.workflow.step2.point7.text": "漏斗图每一级都能点，点一下就是按那一级筛选。",
+    "在日程行上直接改状态，点「⋯」或右键可查看详情、快速编辑或打开关联岗位；删除进回收站后可立即撤销。",
+  "userGuide.workflow.step2.point7.lead": "隐藏采集岗位",
+  "userGuide.workflow.step2.point7.text":
+    "筛选栏勾选「隐藏投递台采集的岗位」后，线路图统计、日程与导出都不再计入在架的采集岗位；只影响当前查看，不改动数据。",
   "userGuide.workflow.step2.point8.lead": "别漏截止",
   "userGuide.workflow.step2.point8.text": "「下一步」和截止日期显示在每条记录上，过期的会标红。",
   "userGuide.workflow.step2.point9.lead": "导出留档",

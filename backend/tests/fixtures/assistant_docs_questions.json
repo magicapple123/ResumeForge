@@ -170,13 +170,13 @@
     {
       "id": "Q13",
       "kind": "rule",
-      "question": "求职进度的合并规则是什么？",
-      "expected_heading": "合并规则（两条是硬性的）",
+      "question": "求职进度里的状态更新与撤销怎么用？",
+      "expected_heading": "状态更新与撤销",
       "accepted_headings": [
-        "合并规则（两条是硬性的）"
+        "状态更新与撤销"
       ],
       "answer_phrases": [
-        "合并"
+        "撤销"
       ]
     },
     {

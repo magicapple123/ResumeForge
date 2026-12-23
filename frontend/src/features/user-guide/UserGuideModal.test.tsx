@@ -178,12 +178,11 @@ describe("UserGuideModal", () => {
     goToStep("跟进求职进度");
 
     expect(screen.getByText("投出去之后，对方走到哪一步了")).toBeInTheDocument();
-    // 用户最需要知道的是"自动回执不会被当成面试"和"状态只会前进"——
-    // 这两条不知道，就会误信一个错的进度。
-    expect(screen.getByText(/不会被读成面试或 Offer/)).toBeInTheDocument();
-    expect(screen.getByText(/状态只会前进/)).toBeInTheDocument();
-    // 预览这一步是这个功能的信任基础，必须说出来。
-    expect(screen.getByText(/先给你看会发生什么/)).toBeInTheDocument();
+    // 新版求职进度以五站线路图与并行日程承载：用户最需要知道的是站点能点来筛选、
+    // 时间轴可按 2/4/6 周切换，以及隐藏采集岗位只影响查看不改数据。
+    expect(screen.getByText(/五站线路图/)).toBeInTheDocument();
+    expect(screen.getByText(/2 周 \/ 4 周 \/ 6 周/)).toBeInTheDocument();
+    expect(screen.getByText(/只影响当前查看，不改动数据/)).toBeInTheDocument();
   });
 
   it("explains the layout diagnosis and auto-fit on the resume step", () => {
