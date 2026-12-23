@@ -16,6 +16,9 @@
 2. **左栏条目的头像 img 会污染图片统计**（``left_list_images`` 在发图后重排、懒加载变多）：
    ``_count_images`` 按脚本给的扫描根计数——脚本没限定右栏就按全文档数，于是头像被算成
    "图片气泡"。这正是"误报已发出"的形状，也是新用例要钉住它的方式。
+
+2026-12-24 起，左栏假件按**公司名**命中（岗位名交右栏核对），与 ``boss_conversation_match``
+的新口径一致。
 """
 
 from __future__ import annotations
@@ -31,11 +34,11 @@ JOB_URL = "https://www.zhipin.com/job_detail/57df41aff453cc9c0nFz3Nu4GVFT.html"
 CHAT_URL = "https://www.zhipin.com/web/geek/chat"
 COMPANY = "中科曙光"
 # 真站会话条目的文本形如「罗先生中科曙光HRBP + 最后一条消息」，条目本身没有 a/href、没有
-# data-id（实测），只能按文本找。
+# data-id（实测），只能按文本找。左栏条目不含岗位名（2026-12-24 回归确认）。
 ITEM_TEXT = "罗先生中科曙光HRBP 您好，我对该岗位很感兴趣"
 OTHER_ITEM = "李女士某某科技 在吗？"
 # 右侧会话容器里的标题文本（真站实测形如
-# ``杨女士 万事云 招聘人事 更多 PC 服务工具开发工程师 双休 六险一金 …``——含公司名）。
+# ``杨女士 万事云 招聘人事 更多 PC 服务工具开发工程师 双休 六险一金 …``——含公司名与岗位名）。
 TARGET_TITLE = (
     f"杨女士 {COMPANY} 招聘人事 更多 PC 服务工具开发工程师 双休 六险一金 年终奖金 补充医疗"
 )
@@ -48,6 +51,8 @@ FAST_WAIT = ReadyWait(timeout=0.05, poll_interval=0.001)
 # 与真实客户端同形：``set_file_input`` 内部发的就是这条 CDP 命令。
 FILE_INPUT_METHOD = "DOM.setFileInputFiles"
 _SEND_BUTTON_POINT = (700, 720)
+# 「继续沟通 / 立即沟通」入口坐标（路径 B：从岗位详情页进入会话）。
+_ENTRY_POINT = (700, 620)
 # 会话条目坐标的默认尺寸（只要非零即可：被测逻辑只要求 width/height > 0）。
 _ITEM_BOX = (220, 64)
 
@@ -60,7 +65,7 @@ def norm(text: str) -> str:
 def _string_const(expression: str, name: str) -> str:
     """从页面脚本里取出 ``const NAME = "…";`` 的字符串值（``_js`` 用的是 ``json.dumps``）。
 
-    假件必须真的去读脚本里的两个键，而不是复用调用方传进来的参数：否则"脚本里漏掉岗位名"
+    假件必须真的去读脚本里的键，而不是复用调用方传进来的参数：否则"脚本里漏掉公司名"
     这种回归在本地永远绿。
     """
     match = re.search(rf'const {name} = ("(?:[^"\\]|\\.)*");', expression)
@@ -94,12 +99,13 @@ class ChatCdp(CdpClient):
         left_list_images_after_upload: int | None = None,
         item_rects: list[tuple[int, int] | None] | None = None,
         item_titles: list[str] | None = None,
+        entry_present: bool = True,
     ) -> None:
         self.url = start_url
         self.conversations = list(conversations if conversations is not None else [ITEM_TEXT])
         self.item_rect = item_rect
         # 逐条目的点击坐标（None 的元素 = 该条目取不到坐标）。给了它就按条目区分，
-        # 否则所有条目共用 ``item_rect``——R23 的"选中第二条"必须按条目区分才能断言。
+        # 否则所有条目共用 ``item_rect``——"选中第二条"必须按条目区分才能断言。
         self.item_rects = list(item_rects) if item_rects is not None else None
         # 点开第 i 条之后右栏显示什么标题；不给就统一显示 ``TARGET_TITLE``（含公司名 + 岗位名）。
         self.item_titles = list(item_titles) if item_titles is not None else None
@@ -117,11 +123,13 @@ class ChatCdp(CdpClient):
         # 左栏会话条目上的头像 img 数（发图后列表重排 / 头像懒加载会变多）。
         self.left_list_images = left_list_images
         self.left_list_images_after_upload = left_list_images_after_upload
+        self.entry_present = entry_present
         # 按发生顺序记录"人看得懂"的动作：navigate:… / click:x,y / set_file_input:选择器
         self.log: list[str] = []
         self.methods: list[str] = []
         self.file_inputs: list[tuple[str, list[str]]] = []
         self.item_clicks = 0
+        self.entry_clicks = 0
 
     # ---- CdpClient 协议 ----
 
@@ -162,6 +170,10 @@ class ChatCdp(CdpClient):
             return json.dumps(self._conversation())
         if "rf:chat-user-list" in expression:
             return json.dumps(self._user_list(expression))
+        if "rf:entry-rect" in expression:
+            return json.dumps(self._entry_rect())
+        if "rf:chat-state" in expression:
+            return json.dumps(self._chat_state())
         if "rf:image-probe" in expression:
             return json.dumps(self._image_probe(expression))
         if "rf:image-bubble" in expression:
@@ -196,6 +208,12 @@ class ChatCdp(CdpClient):
 
     def _after_click(self, point: tuple[int, int]) -> None:
         """还原真站上点击的两种后果：可能不切换会话、点了发送图片会带出上传控件。"""
+        if point == _ENTRY_POINT:
+            self.entry_clicks += 1
+            # 点「继续沟通」后进入聊天页，右栏落在本次会话（假件取第一条候选标题）。
+            self.url = CHAT_URL
+            self.open_conversation = self._title_of(0)
+            return
         index = self._item_index_at(point)
         if index is not None:
             self.item_clicks += 1
@@ -240,34 +258,55 @@ class ChatCdp(CdpClient):
             "login_required": False,
         }
 
-    def _user_list(self, expression: str) -> dict:
-        """会话列表探针：与页面脚本**同一个口径**做「公司名 → 岗位名」两级筛。
+    def _entry_rect(self) -> dict:
+        """岗位详情页「继续沟通 / 立即沟通」入口坐标（路径 B）。"""
+        if not self.entry_present:
+            return {"ok": False, "found": False, "x": 0, "y": 0, "width": 0, "height": 0,
+                    "url": self.url, "title": "岗位详情", "captcha": False, "login_required": False}
+        return {
+            "ok": True,
+            "found": True,
+            "label": "继续沟通",
+            "x": _ENTRY_POINT[0],
+            "y": _ENTRY_POINT[1],
+            "width": 120,
+            "height": 36,
+            "url": self.url,
+            "title": "岗位详情",
+            "captcha": False,
+            "login_required": False,
+        }
 
-        R23 的关键点：命中几条要如实报 ``match_count``（不是"只留第一条"），``matched`` / ``rect``
-        只在恰好 1 条且坐标可用时才给。假件照抄这条规则，两个都命中 / 一个都不命中的用例才有意义。
-        """
+    def _chat_state(self) -> dict:
+        """点击入口后的聊天就绪状态（``_wait_chat_ready`` 读取）。"""
+        return {
+            "url": self.url,
+            "title": "聊天",
+            "on_chat": self.on_chat,
+            "found": self.chat_input_present,
+            "input_found": self.chat_input_present,
+            "dialog": "",
+            "captcha": False,
+            "login_required": False,
+        }
+
+    def _user_list(self, expression: str) -> dict:
+        """会话列表探针：与页面脚本**同一个口径**按**公司名**筛候选（岗位名交右栏）。"""
         company = norm(_string_const(expression, "COMPANY"))
-        job = norm(_string_const(expression, "JOB"))
         rects = self._item_rects()
-        hits: list[dict] = []
+        candidates: list[dict] = []
         for index, text in enumerate(self.conversations):
             squashed = norm(text)
             if not company or company not in squashed:
                 continue
-            if job and job not in squashed:
-                continue
             point = rects[index] if index < len(rects) else None
-            hits.append({"text": text[:60], "rect": _rect_of(point)})
-        only = hits[0] if len(hits) == 1 and hits[0]["rect"] else None
+            candidates.append({"text": text[:80], "rect": _rect_of(point)})
         return {
             "url": self.url,
             "item_count": len(self.conversations),
-            "matched": only is not None,
-            "matched_text": str(only["text"]) if only else "",
-            "rect": only["rect"] if only else None,
-            "match_count": len(hits),
-            "matches": hits[:5],
-            "samples": self.conversations[:5],
+            "match_count": len(candidates),
+            "candidates": candidates,
+            "samples": [text[:80] for text in self.conversations[:5]],
             "captcha": False,
             "login_required": False,
         }

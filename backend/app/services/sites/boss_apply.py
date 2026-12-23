@@ -377,6 +377,14 @@ class BossApplyMixin(BossGreetingImageMixin):
             ready=lambda item: bool(item.get("success")),
             expected="发送结果确认（已出现本人消息或“发送成功”提示）",
         )
+        # 记录本轮发送后停在哪种页面形态：聊天页 / 岗位详情页（对话框形态）。发图前
+        # ``_ensure_chat_conversation`` 据此决定是沿用当前会话还是点「继续沟通」进入会话；
+        # ``execute_item`` 每轮开始会清空这个提示，避免上一条的形态串到下一条。
+        result_url = str(result.get("url") or "")
+        self._last_chat_hint = {
+            "form": "chat" if CHAT_PAGE_PATH in result_url else "dialog",
+            "url": result_url,
+        }
         return classify_submit_state(result, greeting=greeting)
 
 

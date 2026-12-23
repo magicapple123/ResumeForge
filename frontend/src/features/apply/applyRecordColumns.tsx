@@ -76,7 +76,17 @@ export function buildApplyRecordColumns({
                 而不是另一种结果。文案与说明统一取 `applyQueue.image.*`
                 （同一件事在队列、记录、设置三处必须是同一句话）。 */}
             {record.image_status === "upload_failed" && (
-              <Tooltip title={record.image_detail || t("applyQueue.image.notDeliveredHint")}>
+              <Tooltip
+                placement="topLeft"
+                mouseEnterDelay={0.2}
+                classNames={{ root: "apply-record-image-detail-root" }}
+                styles={{ root: { maxWidth: 360 } }}
+                title={
+                  <div className="apply-record-image-detail">
+                    {record.image_detail || t("applyQueue.image.notDeliveredHint")}
+                  </div>
+                }
+              >
                 <Tag color="orange" icon={<PictureOutlined />}>
                   {t("applyQueue.image.notDelivered")}
                 </Tag>

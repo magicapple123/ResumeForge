@@ -26,6 +26,7 @@ import re
 import pytest
 from app.models.apply import FAILURE_FILE_UPLOAD_FAILED
 from app.services.sites.base import SiteFailure
+from app.services.sites.boss import BossAdapter
 from app.services.sites.boss_apply_image import _bubble_script, _image_probe_script
 from app.services.sites.boss_chat_image import _chat_shell_script
 from app.services.sites.boss_conversation_match import _user_list_script
@@ -37,10 +38,13 @@ from app.services.sites.boss_page import (
 from chat_image_support import (
     CHAT_URL,
     COMPANY,
+    FAST_WAIT,
     FILES,
     ITEM_TEXT,
     JOB_URL,
     OTHER_ITEM,
+    OTHER_TITLE,
+    TARGET_TITLE,
     ChatCdp,
     upload,
 )
@@ -52,7 +56,7 @@ from chat_image_support import (
 _PAGE_SCRIPTS = {
     "chat_shell": _chat_shell_script,
     # R23：选会话的脚本要吃两个键（公司名 + 岗位名），这里也按双键构造，语法前提才盖得住。
-    "chat_user_list": lambda: _user_list_script(COMPANY, "PC 服务工具开发工程师"),
+    "chat_user_list": lambda: _user_list_script(COMPANY),
     "image_probe": _image_probe_script,
     "image_bubble": _bubble_script,
 }
@@ -238,3 +242,56 @@ def test_the_item_text_is_used_to_find_the_conversation_not_the_first_entry() ->
 
     assert client.item_clicks == 1
     assert client.file_inputs == [(SELECTOR_CHAT_IMAGE_INPUT, FILES)]
+
+
+# ===== 5. 2026-12-24 回归修复：已在目标会话 / 对话框形态进入 / 全不符诊断 =====
+
+
+def test_already_in_the_target_conversation_does_not_touch_the_left_list() -> None:
+    """已在聊天页且右栏就是本次投递的会话：直接核对通过，不点左栏、不导航、不重选。"""
+    client = ChatCdp(start_url=CHAT_URL, open_conversation=TARGET_TITLE)
+
+    upload(client)
+
+    assert client.clicks() == []
+    assert [entry for entry in client.log if entry.startswith("navigate")] == []
+    assert client.file_inputs == [(SELECTOR_CHAT_IMAGE_INPUT, FILES)]
+
+
+def test_post_dialog_detail_page_enters_via_continue_entry() -> None:
+    """对话框形态发送后停在岗位详情页：点「继续沟通」进入本次会话，再核对右栏发图。"""
+    client = ChatCdp(start_url=JOB_URL)
+    adapter = BossAdapter(ready_wait=FAST_WAIT)
+    adapter._last_chat_hint = {"form": "dialog", "url": JOB_URL}
+
+    adapter.upload_greeting_images(client, FILES, company=COMPANY, job_title="")
+
+    assert client.entry_clicks == 1
+    assert [entry for entry in client.log if entry.startswith("navigate")] == []
+    assert client.file_inputs == [(SELECTOR_CHAT_IMAGE_INPUT, FILES)]
+
+
+def test_no_right_panel_match_fails_with_candidate_summary_and_actual_title() -> None:
+    """左栏有候选、但逐个点开右栏都不符：零上传，诊断附候选摘要与右栏实际标题。"""
+    client = ChatCdp(start_url=CHAT_URL, open_conversation=OTHER_TITLE, company_switch_after=None)
+
+    with pytest.raises(SiteFailure) as excinfo:
+        upload(client, company=COMPANY)
+
+    detail = excinfo.value.detail
+    assert COMPANY in detail
+    assert "张岩科技" in detail, "右栏实际标题必须写进诊断"
+    assert "中科曙光" in detail, "左栏候选摘要必须写进诊断"
+    assert "图片没有发送" in detail
+    assert client.file_inputs == []
+
+
+def test_diagnosis_samples_and_candidates_are_truncated_to_80_chars() -> None:
+    """诊断里的候选/样本文本逐条截断到 80 字，不把长消息摘要抄进记录。"""
+    long_text = "罗先生中科曙光HRBP " + "软件工程师正在沟通 " * 20
+    client = ChatCdp(conversations=[long_text])
+
+    state = client._user_list(_user_list_script(COMPANY))
+
+    assert len(state["samples"][0]) <= 80
+    assert len(state["candidates"][0]["text"]) <= 80

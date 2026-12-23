@@ -289,6 +289,7 @@ def execute_item(
     adapter = registry.resolve_for_job(job)
     if adapter is None:
         raise SiteFailure(FAILURE_SITE_UNSUPPORTED, apply_service.unsupported_site_message(job))
+    adapter._last_chat_hint = None  # 清空上一条残留的会话形态提示（适配器可能被多条复用）
     # T30：内部简历 / 外部简历原件都从 ``resume_plan`` 出（附件只记 external_resume.file_id）。
     plan = apply_service.resume_plan(session, job, item)
     if plan.resume is None and plan.file_id is None and adapter.requires_resume:
