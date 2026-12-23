@@ -9,7 +9,7 @@
 ### Fixed
 
 - **精确预览的逐页位图缓存不再用请求里的 token 直接拼路径（GitHub CodeQL 11 条 `py/path-injection` 告警清零）。** 预览图与 PDF 的缓存目录一律先按白名单查找解析，之后的读取、按需渲染与 LRU 回收都只在解析出的目录内进行；接口行为、缓存命中与返回内容不变。
-- **依赖安全：pypdf 6.21.4 → 7.4.2，修复 GHSA-vxwm-8m4v-3m2w / CVE-2026-150312（恶意 CMap 导致内存耗尽，高危）。** 两份带哈希锁文件同步重新编译，并通过运行时守卫与平台 wheel 覆盖守卫；公开接口与导出行为不变。Pillow 13.0.0 的 GHSA-rr9w-vmjp-9cg9（`ImageMath` 整数除/模 `INT32_MIN / -1` 触发硬件异常，中危）截至 2026-12-23 无已发布修复版本；全仓未使用 `ImageMath`（仅导入 `Image` / `ImageDraw` / `ImageOps` / `ImageFont` 等），4 条告警按 `vulnerable_code_not_present` 关闭，待上游发版再升级。
+- **依赖安全：pypdf 6.21.4 → 7.4.2，修复 GHSA-vxwm-8m4v-3m2w / CVE-2026-150312（恶意 CMap 导致内存耗尽，高危）。** 两份带哈希锁文件同步重新编译，并通过运行时守卫与平台 wheel 覆盖守卫；公开接口与导出行为不变。Pillow 13.0.0 的 GHSA-rr9w-vmjp-9cg9（`ImageMath` 整数除/模 `INT32_MIN / -1` 触发硬件异常，中危）截至 2026-12-23 无已发布修复版本；全仓未使用 `ImageMath`（仅导入 `Image` / `ImageDraw` / `ImageOps` / `ImageFont` 等），4 条告警按 `tolerable_risk`（漏洞代码路径不可达）关闭，待上游发版再升级。
 - **Windows 后端 CI 的预算耗尽用例不再靠墙钟睡眠。** 改用确定性时钟在收下第一帧后注入到期点，慢 runner 上不会在首帧前提前超时导致假失败。
 
 ### Changed
