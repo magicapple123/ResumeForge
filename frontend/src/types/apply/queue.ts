@@ -69,6 +69,11 @@ export interface ApplyQueueItem {
   jd_changed?: boolean;
   /** #15A 用户已经点过「忽略此岗位」：徽标不再渲染，分数本身仍留在数据里。 */
   ghost_ignored?: boolean;
+  /**
+   * ISSUE-005：这条岗位是「仅投递队列」（queue_only）——不进岗位广场、不在广场/搜索/收藏等
+   * 广场侧清单出现。队列行据此决定是否给出「转为岗位广场」入口。**可选**：旧响应缺失按 false。
+   */
+  queue_only?: boolean;
   created_at: string;
   updated_at: string;
 }

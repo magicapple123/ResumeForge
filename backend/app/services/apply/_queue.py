@@ -26,6 +26,7 @@ from ..sites.base import SiteAdapter
 from ..sites.registry import get_registry
 from ._base import ApplyConflict, ApplyNotFound, ApplyServiceError, _clip_greeting
 from ._config import get_apply_config
+from ._job_references import cleanup_queue_only_job, job_has_references
 from ._match import _admission_of_match, _blocking_gaps, _match_requires_confirm, latest_match
 from .blocklist import load_blocklist
 from .greeting_image import normalize_image_ids
@@ -176,6 +177,7 @@ def _queue_out(
         # 15A：忽略开关随行走（前端据此决定显示「忽略」还是「恢复」，以及徽标是否静音）。
         ghost_ignored=bool(getattr(job, "ghost_ignored", False)),
         jd_changed=history["jd_changed"],
+        queue_only=bool(getattr(job, "queue_only", False)),
         created_at=item.created_at,
         updated_at=item.updated_at,
     )
@@ -395,7 +397,14 @@ def remove_queue_item(db: Session, item_id: int) -> None:
     item = db.get(ApplyQueueItem, item_id)
     if item is None:
         raise ApplyNotFound("投递队列条目不存在或已被移除")
+    job_id = item.job_id
+    job = db.get(Job, job_id) if job_id is not None else None
     db.delete(item)
+    db.flush()
+    # ISSUE-005：隐藏岗位（queue_only=True）且已无任何业务记录引用时，一并清理这条仅队列用的
+    # job 行及其自动数据（匹配分析 / 浏览记录），不留孤儿；有引用或可见岗位一律保留。
+    if job is not None and job.queue_only and not job_has_references(db, job.id):
+        cleanup_queue_only_job(db, job)
     db.commit()
 
 

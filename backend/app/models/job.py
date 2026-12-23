@@ -76,3 +76,8 @@ class Job(Base):
     # 指纹在每次读取时与当前内容比对，不一致即标记"可能过期"，但**不自动作废**：
     # 用户可能只是补了个标签，旧解读仍值得看。
     analysis_cache: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    # 0042（ISSUE-005）：仅投递队列、不进岗位广场。置真后岗位广场的列表/筛选/搜索/统计/收藏/
+    # 导出/助手与首页计数全部不可见；投递队列、投递记录、匹配分析、JD 抽屉等按 id 读取照常。
+    queue_only: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )

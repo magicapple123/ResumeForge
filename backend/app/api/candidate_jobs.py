@@ -103,7 +103,7 @@ def import_candidate_jobs(payload: CandidateJobBulkImportRequest, db: Session = 
     但以后给 ``/{candidate_id}`` 加一个 POST 就会立刻踩中），返回的 422 看起来像前端传错、
     实际是路由顺序问题。
     """
-    return import_candidates(db, payload.candidate_ids)
+    return import_candidates(db, payload.candidate_ids, queue_only=payload.queue_only)
 
 
 @router.get("/ids", response_model=list[int])

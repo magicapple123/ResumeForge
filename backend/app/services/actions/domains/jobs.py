@@ -237,6 +237,25 @@ def job_actions() -> dict[str, ActionSpec]:
         preview=_preview_create_job,
         service_entry="job.job_service.create_job_record",
         tool_defaults=(("recognition_source", _TOOL_CREATE_RECOGNITION_SOURCE),),
+        # queue_only 是采集导入路径的内部标记，不进助理工具 schema（见 JobCreate 注释）。
+        tool_fields=(
+            "title",
+            "company",
+            "location",
+            "salary",
+            "job_type",
+            "description",
+            "requirements",
+            "additional_info",
+            "source_url",
+            "posted_at",
+            "status",
+            "note",
+            "note_images",
+            "recognition_source",
+            "origin_source",
+            "favorite",
+        ),
         # 历史行为：POST /api/jobs 会原样接收 parse-text 草稿里的额外字段（skill_tags 等），
         # 前端"解析→确认→创建"链路依赖这一点；契约层用开关保持旧客户端行为不变。
         ignore_unknown_arguments=True,

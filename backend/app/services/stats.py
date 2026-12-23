@@ -126,7 +126,7 @@ def dashboard_stats(db: Session) -> Stats:
     week_ago = utcnow() - timedelta(days=7)
     latest_jobs = (
         db.query(Job)
-        .filter(trash.live_only(Job))
+        .filter(trash.live_only(Job), Job.queue_only.is_(False))
         .order_by(Job.created_at.desc())
         .limit(_LATEST_LIMIT)
         .all()
@@ -163,9 +163,9 @@ def dashboard_stats(db: Session) -> Stats:
         apply_queue_count,
     ) = db.execute(
         select(
-            _live_count(Job),
-            _live_count(Job, Job.status == JOB_STATUS_OPEN),
-            _live_count(Job, Job.favorite.is_(True)),
+            _live_count(Job, Job.queue_only.is_(False)),
+            _live_count(Job, Job.queue_only.is_(False), Job.status == JOB_STATUS_OPEN),
+            _live_count(Job, Job.queue_only.is_(False), Job.favorite.is_(True)),
             # 三个简历计数都排除草稿：一份还没保存的空白简历算进"我有几份简历"是错的（0051）。
             _live_count(ResumeRecord, saved_only()),
             # "第一份交付"进度用的两个总量：关联了岗位的简历数与台账总数

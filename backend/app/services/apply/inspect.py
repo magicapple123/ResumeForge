@@ -169,7 +169,7 @@ def salary_inspect(db: Session, job: Job | None) -> ApplySalaryInspectOut:
         return ApplySalaryInspectOut()
     rows = (
         db.query(Job.title, Job.location, Job.salary)
-        .filter(trash.live_only(Job), Job.id != job.id, Job.salary != "")
+        .filter(trash.live_only(Job), Job.queue_only.is_(False), Job.id != job.id, Job.salary != "")
         .order_by(Job.id.desc())
         .limit(_MAX_SALARY_POOL)
         .all()

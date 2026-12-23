@@ -21,7 +21,8 @@
  */
 const collectResult = {
   "collectResult.title": "本次采集结果",
-  "collectResult.hint": "勾选要收进岗位广场的岗位，没勾的会留在备选岗位里，之后还能再来挑。",
+  "collectResult.hint":
+    "勾选岗位并选择去向：默认只加入投递队列、不进入岗位广场；勾选「导入岗位广场」才会收进岗位广场，没勾的留在备选岗位。",
   "collectResult.empty": "这次采集还没有待导入的岗位（可能都已导入，或一条都没采到）",
 
   "collectResult.column.title": "岗位",
@@ -50,13 +51,20 @@ const collectResult = {
   "collectResult.import.noneAdded": "没有新增岗位，原因见「有 {count} 个岗位没有新建」提示",
   "collectResult.import.failed": "导入失败",
 
+  /** ISSUE-005：两条去向复选框。默认勾「加入投递队列」，不勾「导入岗位广场」（仅入队）。 */
+  "collectResult.toSquare.label": "导入岗位广场",
+  "collectResult.toQueue.label": "加入投递队列",
+  "collectResult.submit.toQueueOnly": "加入投递队列",
+
   "collectResult.queue.tooltip":
-    "海投模式：先导入岗位广场，再直接加入投递队列（未分析的岗位会跳过确认直接入队，投递前仍会核对准入）",
+    "「加入投递队列」可单独使用：岗位只进投递队列、不进入岗位广场；与「导入岗位广场」同时勾选则先入广场再入队，未分析的岗位会跳过确认直接入队，投递前仍会核对准入",
   "collectResult.queue.label": "导入并加入投递队列",
   "collectResult.queue.aria": "导入选中的 {count} 个岗位并加入投递队列",
-  "collectResult.queue.nothingToQueue": "没有可加入投递队列的岗位（选中项没有成功导入岗位广场）",
+  "collectResult.queue.nothingToQueue": "没有可加入投递队列的岗位（选中项没有成功建成岗位）",
   "collectResult.queue.success": "已导入 {count} 个岗位，{summary}，",
   "collectResult.queue.successAction": "去投递队列查看",
+  "collectResult.queue.onlyQueueSuccess": "已加入投递队列（未进入岗位广场）",
+  "collectResult.queue.onlyQueueSummary": "，{summary}",
   "collectResult.queue.failed": "导入并加入投递队列失败",
 
   "collectResult.action.selectAll": "全选",

@@ -55,8 +55,11 @@ vi.mock("../../api/resumes", () => ({
 }));
 
 /** 问题 005：详情抽屉会按 `job_id` 取一次 JD 全文——不桩掉就会真发请求。 */
-const jobMocks = vi.hoisted(() => ({ getJob: vi.fn() }));
-vi.mock("../../api/jobs", () => ({ getJob: jobMocks.getJob }));
+const jobMocks = vi.hoisted(() => ({ getJob: vi.fn(), publishJobToSquare: vi.fn() }));
+vi.mock("../../api/jobs", () => ({
+  getJob: jobMocks.getJob,
+  publishJobToSquare: jobMocks.publishJobToSquare,
+}));
 
 /** #15C/#15D 的新接口：默认"有体检结论、没有更好的简历"，个别用例再覆盖。 */
 const insightsMocks = vi.hoisted(() => ({
@@ -99,6 +102,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   apiMocks.listQueue.mockResolvedValue(queueList([]));
   apiMocks.listResumes.mockResolvedValue({ items: [], total: 0 });
+  jobMocks.publishJobToSquare.mockResolvedValue({ id: BASE_ITEM.job_id });
   // 问题 005：详情抽屉会取 JD 全文；默认给一份两段的正文，JD 自身的四种边界在
   // `ApplyJobDescription.test.tsx` 里单独覆盖。
   jobMocks.getJob.mockResolvedValue({
@@ -344,6 +348,30 @@ describe("ApplyQueuePanel 右键菜单与操作按钮位置", () => {
     // 右键菜单出现编辑 / 移出队列。
     expect(await screen.findByText("编辑")).toBeInTheDocument();
     expect(screen.getByText("移出队列")).toBeInTheDocument();
+  });
+
+  it("仅投递队列的隐藏岗位给出「转为岗位广场」并调用发布接口", async () => {
+    apiMocks.listQueue.mockResolvedValue(queueList([{ ...BASE_ITEM, queue_only: true }]));
+
+    renderPanel();
+    const titleCell = await screen.findByText(BASE_ITEM.job_title);
+    fireEvent.contextMenu(titleCell.closest("tr") as HTMLElement);
+
+    const publish = await screen.findByText(t("applyQueue.action.publishToSquare"));
+    fireEvent.click(publish);
+
+    await waitFor(() => expect(jobMocks.publishJobToSquare).toHaveBeenCalledWith(11));
+  });
+
+  it("普通可见岗位不显示「转为岗位广场」入口", async () => {
+    apiMocks.listQueue.mockResolvedValue(queueList([{ ...BASE_ITEM, queue_only: false }]));
+
+    renderPanel();
+    const titleCell = await screen.findByText(BASE_ITEM.job_title);
+    fireEvent.contextMenu(titleCell.closest("tr") as HTMLElement);
+
+    expect(await screen.findByText(t("applyQueue.action.edit"))).toBeInTheDocument();
+    expect(screen.queryByText(t("applyQueue.action.publishToSquare"))).not.toBeInTheDocument();
   });
 
   it("右键菜单按 Esc 关闭，焦点归还触发行内元素", async () => {

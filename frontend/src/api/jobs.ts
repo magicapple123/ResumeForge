@@ -76,6 +76,14 @@ export function updateJob(id: number, payload: Partial<JobPayload>): Promise<Job
   return request(`/jobs/${id}`, { method: "PUT", body: JSON.stringify(payload) });
 }
 
+/**
+ * ISSUE-005：把「仅投递队列」的隐藏岗位重新发布到岗位广场（翻转 `queue_only=False`）。
+ * 幂等；岗位不存在或已被删时后端回 404。
+ */
+export function publishJobToSquare(id: number): Promise<Job> {
+  return request(`/jobs/${id}/publish-to-square`, { method: "POST" });
+}
+
 export function parseJobText(payload: {
   text: string;
   images?: ExtractionImageInput[];

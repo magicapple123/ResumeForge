@@ -171,6 +171,7 @@ def _worth_jobs(db: Session) -> dict[str, Any]:
         .join(Job, Job.id == JobMatchAnalysis.job_id)
         .filter(
             trash.live_only(Job),
+            Job.queue_only.is_(False),
             Job.status == JOB_STATUS_OPEN,
             Job.created_at >= cutoff,
         )
@@ -256,13 +257,13 @@ def _expired_jobs(db: Session) -> dict[str, Any]:
     """已过期/已下架：岗位状态是「已截止」。被动式统计，不额外抓取页面。"""
     total = (
         db.query(func.count(Job.id))
-        .filter(trash.live_only(Job), Job.status == JOB_STATUS_CLOSED)
+        .filter(trash.live_only(Job), Job.queue_only.is_(False), Job.status == JOB_STATUS_CLOSED)
         .scalar()
         or 0
     )
     rows = (
         db.query(Job)
-        .filter(trash.live_only(Job), Job.status == JOB_STATUS_CLOSED)
+        .filter(trash.live_only(Job), Job.queue_only.is_(False), Job.status == JOB_STATUS_CLOSED)
         .order_by(Job.updated_at.desc(), Job.id.desc())
         .limit(LIST_LIMIT)
         .all()
@@ -297,7 +298,7 @@ def _changes(db: Session, *, stale_count: int) -> dict[str, Any]:
     """异动 N 条 = JD 变更（15B 指纹）+ 无回音（14C）。排序口径与队列同一份实现。"""
     rows = (
         db.query(Job.id)
-        .filter(trash.live_only(Job), Job.status == JOB_STATUS_OPEN)
+        .filter(trash.live_only(Job), Job.queue_only.is_(False), Job.status == JOB_STATUS_OPEN)
         .order_by(Job.updated_at.desc(), Job.id.desc())
         .limit(ANOMALY_JOB_LIMIT)
         .all()

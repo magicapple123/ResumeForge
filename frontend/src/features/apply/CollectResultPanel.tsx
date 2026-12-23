@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 「本次采集结果」：一次采集采到的东西先陈列在这里，**勾选后才进岗位广场**。
+ * 「本次采集结果」：一次采集采到的东西先陈列在这里，**勾选后才进岗位广场/投递队列**。
  *
  * 为什么不让采集直接入库：采集条件（关键词 + 城市）本来就宽，噪声是常态。直接入库的代价是
  * 用户只能去岗位广场一条条删；"先陈列、再挑选"把这个决定权交还给用户，也让"这次到底采到了
  * 什么"有个地方可看。
  *
+ * ISSUE-005：去向是两条可独立勾选的复选框——「导入岗位广场」「加入投递队列」，默认只勾后者
+ * （仅入队）。仅入队的新建岗位标为 `queue_only`，不进岗位广场可见清单；两条都不勾时主按钮禁用。
+ *
  * 导入结果是**逐条**反馈的，而且用常驻提示而不是一条飘过的 toast：勾了 10 条、其中 3 条
  * 岗位广场里已经有了——用户需要知道是哪 3 条、以及为什么，否则他只会看到"导入了 7 条"，
  * 然后去岗位广场里数不出来。
  */
-import { LinkOutlined, SendOutlined, UploadOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Space, Table, Tag, Typography } from "antd";
+import { LinkOutlined, UploadOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Checkbox, Space, Table, Tag, Typography } from "antd";
 import EmptyState from "../../components/common/EmptyState";
 import type { TableColumnsType } from "antd";
 import { useState } from "react";
@@ -71,6 +74,9 @@ export default function CollectResultPanel({
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [importing, setImporting] = useState(false);
   const [lastResult, setLastResult] = useState<CandidateJobImportResult | null>(null);
+  // ISSUE-005：两条去向。默认仅入队（toQueue 勾、toSquare 不勾）。
+  const [toSquare, setToSquare] = useState(false);
+  const [toQueue, setToQueue] = useState(true);
 
   const { data, loading, error, reload } = useApi<CandidateJob[]>(
     () =>
@@ -80,13 +86,15 @@ export default function CollectResultPanel({
     [taskId, refreshKey],
   );
 
-  // 切换批次时不能保留上一批的候选 id 或导入反馈，否则可能误导入旧批次条目。
+  // 切换批次时不能保留上一批的候选 id、导入反馈或去向选择，否则可能误导入旧批次条目。
   // Compiler 规范：随 taskId 变化的重置用渲染期守卫式调整（哨兵 null 覆盖挂载场景）。
   const [prevTaskId, setPrevTaskId] = useState(taskId);
   if (prevTaskId !== taskId) {
     setPrevTaskId(taskId);
     setSelectedIds([]);
     setLastResult(null);
+    setToSquare(false);
+    setToQueue(true);
   }
 
   if (!taskId) return null;
@@ -99,93 +107,113 @@ export default function CollectResultPanel({
       ? t("collectResult.import.labelWithCount", { count })
       : t("collectResult.import.label");
 
-  const doImport = async () => {
-    if (selectedIds.length === 0) return;
-    setImporting(true);
-    try {
-      const result = await importCandidateJobs(selectedIds);
-      setLastResult(result);
-      if (result.imported > 0) {
-        // 带下一步动作的成功提示：导入的终点是岗位广场，直接给入口（message 的 content
-        // 支持 ReactNode；navigate 用的是本组件闭包里的引用，不依赖挂载点的 Router 上下文）。
-        message.success({
-          content: (
-            <span>
-              {t("collectResult.import.success", { count: result.imported })}
-              <Button
-                type="link"
-                size="small"
-                style={{ padding: 0 }}
-                onClick={() => navigate("/jobs")}
-              >
-                {t("collectResult.import.successAction")}
-              </Button>
-            </span>
-          ),
-          duration: 6,
-        });
-      } else {
-        message.warning(
-          t("collectResult.import.noneAdded", {
-            count: result.results.filter(isProblemOutcome).length,
-          }),
-        );
-      }
-      setSelectedIds([]);
-      await reload();
-      onImported?.(result);
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : t("collectResult.import.failed"));
-    } finally {
-      setImporting(false);
-    }
+  /** 主按钮文案随两条去向组合变化。 */
+  const submitLabel = (): string => {
+    if (toSquare && toQueue) return t("collectResult.queue.label");
+    if (toSquare) return importLabel(selectedIds.length);
+    return t("collectResult.submit.toQueueOnly");
   };
 
-  // 海投效率路径：导入岗位广场 + 立即加入投递队列，一步到位（用户实测反馈）。
-  // 只有 imported / duplicate 会带回 job_id（trashed/invalid/missing 没有岗位可入队），
-  // 这几条自动跳过并在结果里说明；入队带显式确认（未分析/真实缺口），投递前仍核对准入。
-  const doImportAndQueue = async () => {
-    if (selectedIds.length === 0) return;
+  const submitDisabled =
+    disabled || importing || selectedIds.length === 0 || (!toSquare && !toQueue);
+
+  const doSubmit = async () => {
+    if (selectedIds.length === 0 || (!toSquare && !toQueue)) return;
     setImporting(true);
     try {
-      const result = await importCandidateJobs(selectedIds);
+      // 不进岗位广场的条目标为仅入队（queue_only=True）；进广场的保持可见。
+      const result = await importCandidateJobs(selectedIds, { queueOnly: !toSquare });
       setLastResult(result);
       const jobIds = (result.results ?? [])
         .filter(
           (item) => (item.outcome === "imported" || item.outcome === "duplicate") && item.job_id,
         )
         .map((item) => item.job_id as number);
-      if (jobIds.length === 0) {
-        message.warning(t("collectResult.queue.nothingToQueue"));
-        await reload();
-        return;
+
+      if (toQueue) {
+        if (jobIds.length === 0) {
+          message.warning(t("collectResult.queue.nothingToQueue"));
+          setSelectedIds([]);
+          await reload();
+          onImported?.(result);
+          return;
+        }
+        const outcome = await bulkEnqueueJobs(jobIds);
+        if (toSquare) {
+          // 两条都勾：现有「导入并加入投递队列」提示。
+          const summary = t("collectResult.queue.success", {
+            count: result.imported,
+            summary: bulkEnqueueSummary(outcome),
+          });
+          message.success({
+            content: (
+              <span>
+                {summary}
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0 }}
+                  onClick={() => navigate("/apply?tab=queue")}
+                >
+                  {t("collectResult.queue.successAction")}
+                </Button>
+              </span>
+            ),
+            duration: 6,
+          });
+        } else {
+          // 仅入队：新建岗位不进岗位广场，成功提示如实标明。
+          const summary = bulkEnqueueSummary(outcome);
+          message.success({
+            content: (
+              <span>
+                {t("collectResult.queue.onlyQueueSuccess")}
+                {summary ? t("collectResult.queue.onlyQueueSummary", { summary }) : ""}
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0 }}
+                  onClick={() => navigate("/apply?tab=queue")}
+                >
+                  {t("collectResult.queue.successAction")}
+                </Button>
+              </span>
+            ),
+            duration: 6,
+          });
+        }
+      } else {
+        // 只进岗位广场：现有导入提示。
+        if (result.imported > 0) {
+          message.success({
+            content: (
+              <span>
+                {t("collectResult.import.success", { count: result.imported })}
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0 }}
+                  onClick={() => navigate("/jobs")}
+                >
+                  {t("collectResult.import.successAction")}
+                </Button>
+              </span>
+            ),
+            duration: 6,
+          });
+        } else {
+          message.warning(
+            t("collectResult.import.noneAdded", {
+              count: result.results.filter(isProblemOutcome).length,
+            }),
+          );
+        }
       }
-      const outcome = await bulkEnqueueJobs(jobIds);
-      const summary = t("collectResult.queue.success", {
-        count: result.imported,
-        summary: bulkEnqueueSummary(outcome),
-      });
-      message.success({
-        content: (
-          <span>
-            {summary}
-            <Button
-              type="link"
-              size="small"
-              style={{ padding: 0 }}
-              onClick={() => navigate("/apply?tab=queue")}
-            >
-              {t("collectResult.queue.successAction")}
-            </Button>
-          </span>
-        ),
-        duration: 6,
-      });
       setSelectedIds([]);
       await reload();
       onImported?.(result);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : t("collectResult.queue.failed"));
+      message.error(err instanceof Error ? err.message : t("collectResult.import.failed"));
     } finally {
       setImporting(false);
     }
@@ -291,26 +319,23 @@ export default function CollectResultPanel({
               }}
             />
             <Space size={8} wrap>
+              <Checkbox checked={toSquare} onChange={(event) => setToSquare(event.target.checked)}>
+                {t("collectResult.toSquare.label")}
+              </Checkbox>
+              <Checkbox checked={toQueue} onChange={(event) => setToQueue(event.target.checked)}>
+                {t("collectResult.toQueue.label")}
+              </Checkbox>
               <Button
                 type="primary"
                 icon={<UploadOutlined />}
                 loading={importing}
-                disabled={disabled || selectedIds.length === 0}
+                disabled={submitDisabled}
                 // 显式 aria-label：antd 会把图标名（"upload"）并进无障碍名称，两字中文按钮
                 // 还会被自动插入空格（"全 选"）。不写死名称，界面与测试都容易踩到这两个坑。
-                aria-label={importLabel(selectedIds.length)}
-                onClick={() => void doImport()}
+                aria-label={submitLabel()}
+                onClick={() => void doSubmit()}
               >
-                {importLabel(selectedIds.length)}
-              </Button>
-              <Button
-                icon={<SendOutlined />}
-                loading={importing}
-                disabled={disabled || selectedIds.length === 0}
-                aria-label={t("collectResult.queue.aria", { count: selectedIds.length })}
-                onClick={() => void doImportAndQueue()}
-              >
-                {t("collectResult.queue.label")}
+                {submitLabel()}
               </Button>
               <Button
                 aria-label={t("collectResult.action.selectAll")}

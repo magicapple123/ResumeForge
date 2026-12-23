@@ -124,6 +124,9 @@ class ApplyQueueItemOut(BaseModel):
     ghost_ignored: bool = False
     # 15B：重采时 JD 指纹变过。**被动式**——只有下次采集才会更新，UI 必须写明这点。
     jd_changed: bool = False
+    # 0042（ISSUE-005）：该岗位是否「仅投递队列、不进岗位广场」。队列行菜单据此决定是否显示
+    # 「转为岗位广场」；job 为空时回 False。
+    queue_only: bool = False
     created_at: datetime
     updated_at: datetime
 

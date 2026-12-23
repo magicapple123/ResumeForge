@@ -25,6 +25,15 @@ def _blank_text(column):
     return or_(column.is_(None), func.trim(column, " \t\r\n") == "")
 
 
+def square_visible_predicate() -> list:
+    """岗位广场可见谓词：未删除且不是「仅投递队列」隐藏岗位。
+
+    岗位广场的列表 / 筛选 / 全选共用；按 id 读取（详情、JD 抽屉、匹配分析）不要套这个谓词，
+    隐藏岗位仍要能按 id 取到。
+    """
+    return [trash.live_only(Job), Job.queue_only.is_(False)]
+
+
 def filtered_query(
     db: Session,
     keyword: str,
@@ -40,7 +49,7 @@ def filtered_query(
     ``incomplete_only``（CR-36）：只要公司、薪资、来源链接三列 trim 后都为空的行——
     采集失败留下的「首页」这类可疑条目。只做筛选，不判定真假、不自动删。
     """
-    query = db.query(Job).filter(trash.live_only(Job))
+    query = db.query(Job).filter(*square_visible_predicate())
     if incomplete_only:
         query = query.filter(
             _blank_text(Job.company),
@@ -97,4 +106,4 @@ def jobs_by_ids(db: Session, job_ids: list[int]) -> tuple[list[Job], list[int]]:
     return ordered, missing
 
 
-__all__ = ["filtered_query", "jobs_by_ids"]
+__all__ = ["filtered_query", "jobs_by_ids", "square_visible_predicate"]

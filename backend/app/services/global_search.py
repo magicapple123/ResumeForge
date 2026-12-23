@@ -347,7 +347,7 @@ def global_search(db: Session, term: str, *, scope: str, limit: int) -> SearchRe
     if scope in ("all", "jobs"):
         rows = (
             db.query(Job)
-            .filter(trash.live_only(Job))
+            .filter(trash.live_only(Job), Job.queue_only.is_(False))
             .filter(_keyword_filter(db, Job, "job", term, _JOBS_COLUMNS))
             .order_by(Job.created_at.desc(), Job.id.desc())
             .limit(limit)

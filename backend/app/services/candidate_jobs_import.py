@@ -26,8 +26,11 @@ RECOGNITION_SOURCE_COLLECT = "岗位采集"
 RECOGNITION_SOURCE_MANUAL = "备选岗位导入"
 
 
-def import_candidates(db: Session, candidate_ids: list[int]) -> dict:
+def import_candidates(db: Session, candidate_ids: list[int], *, queue_only: bool = False) -> dict:
     """把选中的候选导入岗位广场：服务端建岗位并回填关联，**逐条如实反馈结果**。
+
+    ``queue_only=True`` 时新建岗位打「仅投递队列」标记（不进岗位广场，供直接入队）；已有
+    在架岗位不修改它的 ``queue_only``（无论可见还是隐藏）。默认 False 与历史行为逐字节一致。
 
     为什么由服务端建岗位而不是让前端逐条调保存接口：那样"导入 10 条"会变成 10 次网络往返，
     而且中途失败会留下"导入了一半"的状态；这里一次事务做完，任一条的失败都只影响它自己。
@@ -125,6 +128,7 @@ def import_candidates(db: Session, candidate_ids: list[int]) -> dict:
                     if candidate.collect_task_id or candidate.source == RECOGNITION_SOURCE_OFFICIAL
                     else RECOGNITION_SOURCE_MANUAL
                 ),
+                queue_only=queue_only,
             ),
             # 把候选上的来源透传给岗位：采集导入的候选 source 是站点名（如「BOSS直聘」），
             # 与旧采集器直写 `job.source` 的口径一致；不传的话会落到模型默认值「手动添加」，

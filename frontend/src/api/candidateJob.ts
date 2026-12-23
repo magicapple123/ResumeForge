@@ -91,10 +91,23 @@ export function markCandidateJobImported(id: number, jobId: number): Promise<Can
  *
  * 一次请求而不是逐条调用：勾 10 条要 10 次往返，而且中途失败会留下"导入了一半"的状态。
  */
-export function importCandidateJobs(candidateIds: number[]): Promise<CandidateJobImportResult> {
+/**
+ * 把勾选的候选岗位批量导入岗位广场（ISSUE-005：可同时标为「仅投递队列」）。
+ *
+ * `queueOnly: true` 时新建岗位 `queue_only=True`：不进岗位广场可见清单，只随入队路径进入队列。
+ * 不传该选项时保持旧请求体形状（仅 `candidate_ids`），避免兼容/测试差异。
+ */
+export function importCandidateJobs(
+  candidateIds: number[],
+  options: { queueOnly?: boolean } = {},
+): Promise<CandidateJobImportResult> {
+  const body: Record<string, unknown> = { candidate_ids: candidateIds };
+  if (options.queueOnly !== undefined) {
+    body.queue_only = Boolean(options.queueOnly);
+  }
   return request("/candidate-jobs/import", {
     method: "POST",
-    body: JSON.stringify({ candidate_ids: candidateIds }),
+    body: JSON.stringify(body),
   });
 }
 

@@ -347,6 +347,8 @@ class CandidateJobBulkImportRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     candidate_ids: list[int] = Field(min_length=1, max_length=MAX_CANDIDATE_IMPORT_BATCH)
+    # ISSUE-005：True 时新建岗位仅入投递队列、不进岗位广场。默认 False 保持历史行为。
+    queue_only: bool = False
 
 
 class CandidateJobImportOutcome(BaseModel):

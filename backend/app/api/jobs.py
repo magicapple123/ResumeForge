@@ -11,6 +11,7 @@ from ..models.job import Job
 from ..runtime.blocking import run_sync
 from ..schemas.job import (
     JobMultiTextParseResult,
+    JobOut,
     JobTextParseRequest,
     JobTextParseResult,
 )
@@ -20,6 +21,7 @@ from ..services.actions.domains.jobs import job_actions
 from ..services.actions.pilots import pilot_actions
 from ..services.job.job_position import JobPositionOut, locate_job
 from ..services.job.job_queries import filtered_query as _filtered_query
+from ..services.job.job_service import publish_to_square
 from ..services.job.job_sorting import JobSort, JobSortOrder, job_order_by
 from ..services.job.job_text_parse_service import (
     JobParseInputError,
@@ -163,3 +165,15 @@ def delete_job(job_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="岗位不存在或已被删除")
     trash.soft_delete(db, "job", job)
     db.commit()
+
+
+@router.post("/{job_id}/publish-to-square", response_model=JobOut)
+def publish_job_to_square(job_id: int, db: Session = Depends(get_db)) -> JobOut:
+    """把「仅投递队列」的岗位转回岗位广场（队列行菜单调用，不登记为助手工具）。
+
+    幂等：已是可见岗位同样返回当前行；岗位不存在或已在回收站返回 404。
+    """
+    job = publish_to_square(db, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="岗位不存在或已被删除")
+    return JobOut.model_validate(job)

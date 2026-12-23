@@ -305,3 +305,58 @@ def test_import_endpoint_rejects_selection_over_batch_limit(client):
     )
 
     assert response.status_code == 422
+
+
+# ===== ISSUE-005：queue_only 仅投递队列标记 =====
+
+
+def test_import_queue_only_marks_the_new_job_hidden(db_session):
+    """仅入队导入：新建岗位标 queue_only=True，不进岗位广场可见清单。"""
+    candidate = _stage(db_session)
+
+    import_candidates(db_session, [candidate.id], queue_only=True)
+
+    job = db_session.query(Job).one()
+    assert job.queue_only is True
+
+
+def test_import_default_keeps_the_job_visible(db_session):
+    """不传 queue_only 时新建岗位仍是广场可见（向后兼容旧链路）。"""
+    candidate = _stage(db_session)
+
+    import_candidates(db_session, [candidate.id])
+
+    assert db_session.query(Job).one().queue_only is False
+
+
+def test_import_duplicate_keeps_existing_queue_only(db_session):
+    """命中已有岗位时不翻转它的 queue_only：隐藏岗位不会被二次导入误改成可见。"""
+    existing = Job(
+        title="后端开发（旧）",
+        company="A公司",
+        source_url="https://example.com/1",
+        queue_only=True,
+    )
+    db_session.add(existing)
+    db_session.commit()
+    candidate = _stage(db_session)
+
+    outcome = import_candidates(db_session, [candidate.id], queue_only=True)
+
+    assert outcome["duplicate"] == 1
+    assert db_session.query(Job).count() == 1
+    db_session.refresh(existing)
+    assert existing.queue_only is True
+
+
+def test_import_endpoint_passes_queue_only(db_session, client):
+    kept = _stage(db_session, title="仅入队岗位", company="B公司", source_url="https://example.com/9")
+
+    response = client.post(
+        "/api/candidate-jobs/import",
+        json={"candidate_ids": [kept.id], "queue_only": True},
+    )
+
+    assert response.status_code == 200, response.text
+    job = db_session.query(Job).one()
+    assert job.queue_only is True

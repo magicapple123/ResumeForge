@@ -12,6 +12,9 @@ const applyQueue = {
   "applyQueue.action.edit": "编辑",
   "applyQueue.action.remove": "移出队列",
   "applyQueue.action.removeShort": "移出",
+  "applyQueue.action.publishToSquare": "转为岗位广场",
+  "applyQueue.toast.publishToSquare": "已发布到岗位广场",
+  "applyQueue.toast.publishToSquareFailed": "发布到岗位广场失败",
   "applyQueue.confirm.removeTitle": "移出队列？",
   "applyQueue.confirm.removeBody": "只是从队列里拿掉，岗位与投递记录都不会被删除。",
 

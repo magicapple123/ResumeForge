@@ -6,6 +6,9 @@ const applyQueue = {
   "applyQueue.action.edit": "Edit",
   "applyQueue.action.remove": "Remove from queue",
   "applyQueue.action.removeShort": "Remove",
+  "applyQueue.action.publishToSquare": "Publish to Job Pool",
+  "applyQueue.toast.publishToSquare": "Published to Job Pool",
+  "applyQueue.toast.publishToSquareFailed": "Could not publish to Job Pool",
   "applyQueue.confirm.removeTitle": "Remove from the queue?",
   "applyQueue.confirm.removeBody":
     "This only takes it out of the queue; the Job and application records are kept.",

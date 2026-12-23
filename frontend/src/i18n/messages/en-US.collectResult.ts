@@ -10,7 +10,7 @@
 const collectResult = {
   "collectResult.title": "Results of this collection",
   "collectResult.hint":
-    "Select the jobs to add to your Job Pool. Anything you leave unselected stays in Candidate Jobs, so you can pick it later.",
+    'Pick jobs and where they go: Apply Queue stays checked by default; check "Add to Job Pool" to publish them there. Unselected entries stay in Candidate Jobs.',
   "collectResult.empty":
     "Nothing to import from this collection yet (everything may already be imported, or nothing was collected)",
 
@@ -41,14 +41,21 @@ const collectResult = {
     'No new jobs were added; see "{count} jobs were not created" for the reasons',
   "collectResult.import.failed": "Could not import the selected jobs",
 
+  /** ISSUE-005: two destination checkboxes. Default: "Add to Apply Queue" checked, "Add to Job Pool" unchecked. */
+  "collectResult.toSquare.label": "Add to Job Pool",
+  "collectResult.toQueue.label": "Add to Apply Queue",
+  "collectResult.submit.toQueueOnly": "Add to Apply Queue",
+
   "collectResult.queue.tooltip":
-    "Bulk-apply mode: import into Job Pool and add to the Apply Queue in one step (unanalyzed jobs are queued without a per-job confirmation; eligibility is still checked before applying)",
+    '"Add to Apply Queue" can stand alone: the job enters only the Apply Queue, not the Job Pool. Check it together with "Add to Job Pool" to publish first, then queue (unanalyzed jobs are queued without a per-job confirmation; eligibility is still checked before applying)',
   "collectResult.queue.label": "Import and add to Apply Queue",
   "collectResult.queue.aria": "Import {count} selected jobs and add them to the Apply Queue",
   "collectResult.queue.nothingToQueue":
-    "No jobs can be added to the Apply Queue (none of the selected jobs were imported into Job Pool)",
+    "No jobs can be added to the Apply Queue (none of the selected jobs were successfully created)",
   "collectResult.queue.success": "Imported {count} jobs, {summary}, ",
   "collectResult.queue.successAction": "View Apply Queue",
+  "collectResult.queue.onlyQueueSuccess": "Added to Apply Queue (not added to Job Pool)",
+  "collectResult.queue.onlyQueueSummary": ", {summary}",
   "collectResult.queue.failed": "Could not import and add to the Apply Queue",
 
   "collectResult.action.selectAll": "Select all",

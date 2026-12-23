@@ -123,6 +123,21 @@ def create_job_record(db: Session, payload: JobCreate, *, source: str = "") -> J
     return job
 
 
+def publish_to_square(db: Session, job_id: int) -> Job | None:
+    """把「仅投递队列」的岗位转回岗位广场：置回 ``queue_only=False``（幂等）。
+
+    已在架的可见岗位同样返回当前行（幂等成功）；岗位不存在或已在回收站返回 ``None``，由路由
+    映射 404。来源仍是「岗位采集」，不在此改写。
+    """
+    job = db.query(Job).filter(trash.live_only(Job), Job.id == job_id).first()
+    if job is None:
+        return None
+    job.queue_only = False
+    db.commit()
+    db.refresh(job)
+    return job
+
+
 def update_job_record(db: Session, job: Job, payload: JobUpdate) -> Job:
     """更新岗位记录：备注如实保存（不再追加来源行）、JD 内容变化时才重算技能标签。
 

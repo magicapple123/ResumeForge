@@ -65,7 +65,7 @@ def _tool_get_overview(db: Session, _arguments: dict) -> ToolResult:
     off = disabled_scopes(scopes)
     counts: dict[str, int] = {}
     if "jobs" in scopes:
-        counts["岗位"] = db.query(Job).filter(trash.live_only(Job)).count()
+        counts["岗位"] = db.query(Job).filter(trash.live_only(Job), Job.queue_only.is_(False)).count()
     if "resumes" in scopes:
         counts["简历"] = (
             db.query(ResumeRecord)
@@ -82,7 +82,7 @@ def _tool_get_overview(db: Session, _arguments: dict) -> ToolResult:
         [
             _job_brief(job)
             for job in db.query(Job)
-            .filter(trash.live_only(Job))
+            .filter(trash.live_only(Job), Job.queue_only.is_(False))
             .order_by(Job.updated_at.desc())
             .limit(5)
             .all()
@@ -127,7 +127,7 @@ def _tool_get_overview(db: Session, _arguments: dict) -> ToolResult:
 
 def _tool_list_jobs(db: Session, arguments: dict) -> ToolResult:
     limit = min(int(arguments.get("limit") or DEFAULT_LIST_LIMIT), MAX_LIST_LIMIT)
-    query = db.query(Job).filter(trash.live_only(Job))
+    query = db.query(Job).filter(trash.live_only(Job), Job.queue_only.is_(False))
     keyword = (arguments.get("keyword") or "").strip()
     if keyword:
         like = f"%{keyword}%"

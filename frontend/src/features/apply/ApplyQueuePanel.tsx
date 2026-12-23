@@ -11,13 +11,20 @@
  * 体检抽屉是 `ApplyQueuePreflightDrawer`、详情是 `ApplyQueueDetailDrawer`、批量套话术是
  * `BatchGreetingTemplateModal`。面板自己保留的只有状态、请求与"哪些条目可投"的判定。
  */
-import { DeleteOutlined, EditOutlined, EyeOutlined, SearchOutlined } from "@ant-design/icons";
+import {
+  DeleteOutlined,
+  EditOutlined,
+  EyeOutlined,
+  SearchOutlined,
+  UploadOutlined,
+} from "@ant-design/icons";
 import { App, Alert, Button, Modal, Space, Typography } from "antd";
 import PageSkeleton from "../../components/common/PageSkeleton";
 import EmptyState from "../../components/common/EmptyState";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { listQueue } from "../../api/apply";
+import { publishJobToSquare } from "../../api/jobs";
 import { useApi } from "../../hooks/useApi";
 import type { ApplyQueueItem, ApplyQueueList, ApplyTask, QueueStatus } from "../../types";
 import { type RowMenuItem } from "../../components/common/rowActionMenu";
@@ -135,6 +142,20 @@ export default function ApplyQueuePanel({
     onChanged?.();
   };
 
+  // ISSUE-005：把「仅投递队列」的隐藏岗位重新发布到岗位广场（后端翻转 queue_only=False）。
+  const publishToSquare = async (record: ApplyQueueItem) => {
+    if (record.job_id == null) return;
+    try {
+      await publishJobToSquare(record.job_id);
+      message.success(t("applyQueue.toast.publishToSquare"));
+      refresh();
+    } catch (err) {
+      message.error(
+        err instanceof Error ? err.message : t("applyQueue.toast.publishToSquareFailed"),
+      );
+    }
+  };
+
   const {
     busy,
     batchRemoving,
@@ -168,6 +189,17 @@ export default function ApplyQueuePanel({
    * 这里只声明 `confirm` + `confirmBody`，不自己调 `modal.confirm`。
    */
   const rowMenuItems = (record: ApplyQueueItem): RowMenuItem[] => [
+    // ISSUE-005：仅投递队列的隐藏岗位才给出「转为岗位广场」入口；可见岗位不显示。
+    ...(record.queue_only && record.job_id != null
+      ? [
+          {
+            key: "publish",
+            label: t("applyQueue.action.publishToSquare"),
+            icon: <UploadOutlined />,
+            onClick: () => void publishToSquare(record),
+          },
+        ]
+      : []),
     {
       key: "detail",
       label: t("applyQueue.action.viewDetail"),

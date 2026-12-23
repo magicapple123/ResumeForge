@@ -44,7 +44,9 @@ FAVORITE_SORTS = ("favorited_desc", "posted_desc", "match_desc")
 
 def _filtered_favorite_query(db: Session, *, keyword: str = "", status: str = ""):
     """收藏夹的共用筛选口径：未删除 + 已收藏，再叠加关键词/状态。"""
-    query = db.query(Job).filter(trash.live_only(Job), Job.favorite.is_(True))
+    query = db.query(Job).filter(
+        trash.live_only(Job), Job.queue_only.is_(False), Job.favorite.is_(True)
+    )
     term = (keyword or "").strip()
     if term:
         like = f"%{term}%"

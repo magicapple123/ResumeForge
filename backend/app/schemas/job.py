@@ -118,6 +118,9 @@ class JobCreate(BaseModel):
     # 清空——备注不再自动追加「来源：…」行，溯源信息住在这列里。
     origin_source: str = Field(default="", max_length=64)
     favorite: bool = False
+    # 0042（ISSUE-005）：仅投递队列、不进岗位广场。内部字段（采集导入路径使用），不暴露给
+    # 手动表单 / 助理工具参数；默认 False 与历史行为逐字节一致。
+    queue_only: bool = False
 
     @field_validator("status")
     @classmethod
@@ -322,6 +325,8 @@ class JobOut(JobCreate):
     # estimated 置真——updated_at 会被后续编辑刷新，界面必须对这类行显示「时间不详」。
     favorited_at: datetime | None = None
     favorited_at_estimated: bool = False
+    # 0042（ISSUE-005）：仅投递队列标记，读取回显（队列行菜单据此决定是否显示「转为岗位广场」）。
+    queue_only: bool = False
 
     @field_validator("status")
     @classmethod
