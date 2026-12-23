@@ -1,14 +1,25 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * 行内格式右键菜单（I-25）：宽度收口 + 长标签不换行。
+ * 行内格式右键菜单（I-25 / ISSUE-011）：宽度按内容自适应 + 紧凑行距。
  *
  * 2026-11-16 实测：这个菜单挂在 `Dropdown` 的 portal 里，没有任何宽度约束，
  * 一个长标签（「清除这段文字的行内格式」）就能把它撑到半屏。这里给上下限，
  * 并让菜单项单行显示——超长就省略号，不要把整块菜单拉宽。
+ *
+ * ISSUE-011：去掉 168px 的 `min-width` 硬下限（`width: max-content` 按内容收口），
+ * 项高收到约 26–28px、字号 13px / 行高 1.45；分隔线 margin 收到 2px。
  */
-.rf-inline-mark-menu .ant-dropdown-menu {
-  min-width: 168px;
-  max-width: 240px;
+/*
+ * 选择器特意把根上的 `.ant-dropdown` 与菜单层都带上（根 = `.rf-inline-mark-menu.ant-dropdown`，
+ * 下挂 `.ant-dropdown-menu`）：antd v6 cssinjs 的项级规则用 `:where(...)` 把 hash 类归零后
+ * 仍剩 `.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item`（3 类），只挂根类的 2 类
+ * 选择器会被它压过，紧凑字号 / 内边距 / 项高不生效。这里给到 4 类压过它。
+ */
+.rf-inline-mark-menu.ant-dropdown .ant-dropdown-menu {
+  min-width: 0;
+  width: max-content;
+  max-width: 200px;
+  padding: 4px;
   /* DF-3 / T09：限高 + 滚动**挂在菜单本身**。
      挂到父级 `.rf-inline-mark-popup` 时，父级的 `overflow-y: auto` 会把子元素
      （`.ant-dropdown-menu`，antd v6 的 boxShadow 宿主）的阴影裁掉——四边缺一条。
@@ -18,11 +29,48 @@
   overscroll-behavior: contain;
 }
 
-.rf-inline-mark-menu .ant-dropdown-menu-item,
-.rf-inline-mark-menu .ant-dropdown-menu-submenu-title {
+.rf-inline-mark-menu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item,
+.rf-inline-mark-menu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  padding-block: 3px;
+  padding-inline-start: 10px;
+  padding-inline-end: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  min-height: 26px;
+}
+
+/* 子菜单标题要给右侧「>」箭头留位：收紧 padding 后箭头不能压到文字。 */
+.rf-inline-mark-menu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title {
+  padding-inline-end: 24px;
+}
+
+.rf-inline-mark-menu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-divider {
+  margin: 2px 0;
+}
+
+/*
+ * 字号 / 颜色子菜单弹层被 portal 到 body、不在根菜单子树内（见 `inlineMarkMenuItems` 的
+ * SUBMENU_POPUP_CLASS 注释）。这里按挂上去的类同源收口；选择器给到 4 类，压过 antd v6
+ * 用 `:where(...)` 归零 hash 后剩的 3 类项级规则。
+ */
+.rf-inline-mark-menu-popup.ant-dropdown-menu {
+  min-width: 0;
+  width: max-content;
+  max-width: 200px;
+}
+
+.rf-inline-mark-menu-popup.ant-dropdown-menu .ant-dropdown-menu-item {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-block: 3px;
+  padding-inline: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  min-height: 26px;
 }
 
 /*

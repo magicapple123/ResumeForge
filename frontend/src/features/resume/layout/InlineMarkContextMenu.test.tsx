@@ -8,15 +8,41 @@
  * ④「清除行内格式」把样式标记与加粗一起去掉，可见文字不变。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import InlineMarkContextMenu, { menuRootStyle } from "./InlineMarkContextMenu";
 import { applyInlineEdit, resetInlineMarkFieldsForTests } from "../editor/lastFocusedTextarea";
 import { registerInlineMarkField } from "../editor/useInlineMarkRange";
+import { setActiveWritingResume } from "../writing/activeResume";
+import {
+  subscribeAiPolishIntent,
+  type AiPolishIntentKind,
+} from "../../ai-polish/aiPolishIntent";
+
+/** 桥接意图记录（ISSUE-010）：点菜单项后由 AiPolishLayer 消费，这里只断言意图本身。 */
+const intents: { kind: AiPolishIntentKind; x: number; y: number; text: string; start: number; end: number }[] = [];
+let unsubscribeIntents: (() => void) | null = null;
+
+beforeEach(() => {
+  intents.length = 0;
+  unsubscribeIntents = subscribeAiPolishIntent((kind, intent) => {
+    intents.push({
+      kind,
+      x: intent.x,
+      y: intent.y,
+      text: intent.target.text,
+      start: intent.target.start,
+      end: intent.target.end,
+    });
+  });
+});
 
 afterEach(() => {
+  unsubscribeIntents?.();
+  unsubscribeIntents = null;
+  act(() => setActiveWritingResume(null));
   cleanup();
   document.body.innerHTML = "";
   resetInlineMarkFieldsForTests();
@@ -319,5 +345,49 @@ describe("InlineMarkContextMenu", () => {
         screen.getByRole("textbox", { name: t("typography.inline.linkPlaceholder") }),
       ).toBeTruthy();
     });
+  });
+
+  // ISSUE-010：有简历作用域时，行内菜单带「写作增强」「AI 润色」；点菜单项发出对应意图。
+  it("有简历作用域：写作增强 / AI 润色入菜单，点击发出带选区的意图", async () => {
+    act(() => setActiveWritingResume(7));
+    render(<Harness initial="abcdef" />);
+    const input = screen.getByRole("textbox", { name: "字段值" }) as HTMLInputElement;
+    input.focus();
+    input.setSelectionRange(2, 4);
+    rightClick(input, 40, 20);
+
+    const writing = await screen.findByRole("menuitem", { name: t("writing.menu.entry") });
+    fireEvent.click(writing);
+
+    await waitFor(() => expect(intents).toHaveLength(1));
+    expect(intents[0].kind).toBe("writing");
+    expect(intents[0].text).toBe("cd");
+    expect(intents[0].start).toBe(2);
+    expect(intents[0].end).toBe(4);
+    expect(intents[0].x).toBe(40);
+    expect(intents[0].y).toBe(20);
+    await expectMenuClosed();
+
+    // 同一字段再开菜单：AI 润色意图同样带选区与落点。
+    rightClick(input, 60, 30);
+    fireEvent.click(await screen.findByRole("menuitem", { name: t("writing.contextMenu.aiPolish") }));
+    await waitFor(() => expect(intents).toHaveLength(2));
+    expect(intents[1].kind).toBe("aiPolish");
+    expect(intents[1].text).toBe("cd");
+    expect(intents[1].x).toBe(60);
+    expect(intents[1].y).toBe(30);
+  });
+
+  it("无简历作用域：写作增强不出现，AI 润色仍在", async () => {
+    render(<Harness initial="abcdef" />);
+    const input = screen.getByRole("textbox", { name: "字段值" }) as HTMLInputElement;
+    input.focus();
+    input.setSelectionRange(2, 4);
+    rightClick(input);
+
+    await screen.findByRole("menuitem", { name: t("writing.contextMenu.aiPolish") });
+    expect(screen.queryByRole("menuitem", { name: t("writing.menu.entry") })).toBeNull();
+    // 全局菜单不会因为行内字段再叠一张（意图未被消费前也不产生第二份浮层）。
+    expect(document.querySelectorAll(".rf-ctx-menu")).toHaveLength(0);
   });
 });

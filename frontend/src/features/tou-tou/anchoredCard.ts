@@ -27,6 +27,9 @@ const TAIL_HALF_WIDTH = 7;
 /** 卡片该从哪一侧长出来（决定 `transform-origin` 的水平分量）。 */
 export type AnchoredCardAlign = "left" | "right";
 
+/** 卡片相对球的纵向方位：上方（默认）或下方（吸顶 / 靠上放不下时翻下来）。 */
+export type AnchoredCardSide = "above" | "below";
+
 /** 小贴士当前贴在球的哪一边（决定它摆在球的左右还是上下）。 */
 export type AnchoredTipSide = "left" | "right" | "top" | "bottom";
 
@@ -143,4 +146,69 @@ export function clampTipLeft(input: ClampTipLeftInput): number {
     preferred = orbCenter - cardWidth / 2;
   }
   return clamp(preferred, margin, maxLeft);
+}
+
+/** 纵向夹取的输入（ISSUE-013）。 */
+export interface ClampAnchoredCardVerticalInput {
+  /** 球（= 壳）顶边的**视口**坐标。 */
+  orbTop: number;
+  /** 球直径（壳高，与宽度一致）。 */
+  orbSize: number;
+  /** 卡片实测高度。 */
+  cardHeight: number;
+  /** 视口高度（`window.innerHeight`）。 */
+  viewportHeight: number;
+  /** 与视口边缘的最小间距，默认 8。 */
+  margin?: number;
+  /** 卡片与球之间的纵向间隙，默认 12（与 CSS `calc(100% + 12px)` 同源）。 */
+  gap?: number;
+}
+
+export interface VerticalPlacement {
+  side: AnchoredCardSide;
+  /** 卡片顶边的**视口**坐标；上下都放不下时夹进视口。 */
+  top: number;
+}
+
+/**
+ * 算出球旁卡片的纵向方位与顶边（ISSUE-013）。
+ *
+ * 规则（按优先级）：
+ * 1. 优先**上方**（与旧 CSS 逐像素一致）：上方空间 ≥ 卡片高度就放上方；
+ * 2. 上方放不下、下方够 → 翻到下方；
+ * 3. 上下都不够 → 取空间更大的一侧，并把卡片顶边夹进 `[margin, viewportHeight - margin - cardHeight]`，
+ *    至少不被视口裁掉。
+ *
+ * 与横向 `clampAnchoredCard` 独立：横向用例零改动，这里只算纵向。
+ */
+export function clampAnchoredCardVertical(
+  input: ClampAnchoredCardVerticalInput,
+): VerticalPlacement {
+  const margin = input.margin ?? ANCHORED_CARD_MARGIN;
+  const gap = input.gap ?? 12;
+  const cardHeight = Math.max(0, input.cardHeight);
+  const orbBottom = input.orbTop + input.orbSize;
+
+  const spaceAbove = input.orbTop - gap - margin;
+  const spaceBelow = input.viewportHeight - orbBottom - gap - margin;
+
+  let side: AnchoredCardSide;
+  if (cardHeight <= spaceAbove) {
+    side = "above";
+  } else if (cardHeight <= spaceBelow) {
+    side = "below";
+  } else {
+    // 两侧都放不下：挑空间更大的一侧；持平仍按上方（默认方位）。
+    side = spaceBelow > spaceAbove ? "below" : "above";
+  }
+
+  const top =
+    side === "above"
+      ? input.orbTop - gap - cardHeight
+      : orbBottom + gap;
+
+  const minTop = margin;
+  const maxTop = Math.max(margin, input.viewportHeight - margin - cardHeight);
+  const clampedTop = Math.min(Math.max(top, minTop), maxTop);
+  return { side, top: clampedTop };
 }

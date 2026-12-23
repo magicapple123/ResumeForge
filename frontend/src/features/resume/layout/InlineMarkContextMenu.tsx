@@ -35,12 +35,11 @@ import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { anchoredPlacement, triggerTargetOffset } from "../../../utils/anchoredPlacement";
 import { FALLBACK_MENU_SIZE, MEASURE_RETRY_LIMIT } from "./inlineMarkMenuMeasure";
+import { buildFormatItems } from "./inlineMarkMenuItems";
 import {
   applyStyleMark,
   clearInlineMarks,
-  COLOR_PRESETS,
   insertLinkMark,
-  INLINE_SIZE_STEPS,
   toggleBoldMark,
   type InlineEdit,
   type InlineRange,
@@ -54,6 +53,9 @@ import {
   richToggleSize,
 } from "../editor/inlineMarkWrite";
 import type { InlineMarkCommit } from "./InlineMarkButtons";
+import { useActiveWritingResume } from "../writing/activeResume";
+import { requestAiPolish, requestWriting } from "../../ai-polish/aiPolishIntent";
+import { targetFromFieldSelection } from "../../ai-polish/selectionTarget";
 import "../../../styles/inline-mark-menu.css";
 
 /** DF-3：菜单与光标之间的间距（下方看下沿、上方看上沿，都不贴死指针）。 */
@@ -83,6 +85,7 @@ interface Props {
 }
 
 interface Snapshot {
+  element: HTMLInputElement | HTMLTextAreaElement;
   text: string;
   range: InlineRange;
 }
@@ -100,23 +103,13 @@ function liveRange(target: EventTarget | null): Snapshot | null {
     return null;
   const start = target.selectionStart ?? 0;
   const end = target.selectionEnd ?? start;
-  return end > start ? { text: target.value, range: { start, end } } : null;
-}
-
-function sizeItems(): NonNullable<MenuProps["items"]> {
-  const steps = INLINE_SIZE_STEPS.map((step) => ({
-    key: `size:${step}`,
-    label: `${Math.round(step * 100)}%`,
-  }));
-  return [
-    ...steps.slice(0, 2),
-    { key: "size:clear", label: t("typography.inline.sizeClear") },
-    ...steps.slice(2),
-  ];
+  return end > start ? { element: target, text: target.value, range: { start, end } } : null;
 }
 
 export default function InlineMarkContextMenu({ onCommit, disabled = false, children }: Props) {
   useLocale();
+  /** 当前打开的简历（写作增强需要 resume_id）；`null` 时这一项不出现。 */
+  const activeResumeId = useActiveWritingResume();
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [linkMode, setLinkMode] = useState(false);
@@ -308,6 +301,26 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
   const onClick: MenuProps["onClick"] = ({ key }) => {
     if (!snapshot) return;
     const { text, range } = snapshot;
+    // ISSUE-010：AI 润色 / 写作增强——构造写回目标后经意图桥接交给 AiPolishLayer。
+    // 菜单项 mousedown 已在容器上 preventDefault，快照 target 仍以元素 + 偏移为准，
+    // 即便焦点丢失也能由 `replaceSelection` 写回。
+    if (key === "writing" || key === "aiPolish") {
+      const target = targetFromFieldSelection(
+        snapshot.element,
+        snapshot.range.start,
+        snapshot.range.end,
+      );
+      if (!target) {
+        close();
+        return;
+      }
+      const x = anchor?.x ?? 0;
+      const y = anchor?.y ?? 0;
+      close();
+      if (key === "writing") requestWriting(target, x, y);
+      else requestAiPolish(target, x, y);
+      return;
+    }
     // I-13：结构化字段先走 runs（磁盘上落 `rich.runs`，不再拼接标记串）。
     if (key === "bold") {
       if (richToggleBold(range)) {
@@ -360,38 +373,13 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     }
   };
 
+  // ISSUE-010：格式项之后追加一条分隔线 + 写作增强（仅在简历详情作用域内）+ AI 润色。
+  // 与全局右键菜单同口径：写作增强四个动作都要 resume_id，没有归属简历时不摆出来。
   const items: MenuProps["items"] = [
-    { key: "bold", label: t("typography.inline.bold") },
-    { key: "size", label: t("typography.inline.size"), children: sizeItems() },
-    {
-      key: "color",
-      label: t("typography.inline.color"),
-      children: [
-        ...COLOR_PRESETS.map((hex) => ({
-          key: `color:${hex}`,
-          label: (
-            <span>
-              <span
-                aria-hidden="true"
-                style={{
-                  display: "inline-block",
-                  width: 10,
-                  height: 10,
-                  borderRadius: 2,
-                  marginRight: 6,
-                  background: hex,
-                }}
-              />
-              {hex}
-            </span>
-          ),
-        })),
-        { key: "color:clear", label: t("typography.inline.colorClear") },
-      ],
-    },
-    { key: "link", label: t("typography.inline.linkMenu") },
+    ...buildFormatItems(),
     { type: "divider" as const },
-    { key: "clear", label: t("typography.inline.clearMarks") },
+    ...(activeResumeId !== null ? [{ key: "writing", label: t("writing.menu.entry") }] : []),
+    { key: "aiPolish", label: t("writing.contextMenu.aiPolish") },
   ];
 
   const confirmLink = () => {

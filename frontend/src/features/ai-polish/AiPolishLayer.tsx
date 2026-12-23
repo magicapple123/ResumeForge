@@ -24,6 +24,7 @@ import { cardAnchor } from "./overlayGeometry";
 import type { Anchor, MenuState } from "./overlayGeometry";
 import { replaceSelection } from "./replaceSelection";
 import { getSelectionTarget, type SelectionTarget } from "./selectionTarget";
+import { subscribeAiPolishIntent } from "./aiPolishIntent";
 import "../../styles/aiPolish.css";
 
 /**
@@ -93,6 +94,9 @@ export default function AiPolishLayer() {
       }
       // I-25：行内格式字段有自己的右键菜单（InlineMarkContextMenu）。同一块输入框上
       // 两份菜单一起弹，正是「两张菜单打架」的同类问题。选区在行内字段里时交给它。
+      // ISSUE-010：这块字段的「AI 润色 / 写作增强」入口已并入行内菜单，点菜单项后经
+      // `aiPolishIntent` 意图桥接进入下面的卡片 / 写作弹窗链路；这里的让位护栏保持不变，
+      // 防止全局菜单再次与行内菜单叠出来。
       if (node instanceof Element && node.closest(".rf-inline-mark-host")) return;
 
       const selection = window.getSelection();
@@ -112,6 +116,24 @@ export default function AiPolishLayer() {
     document.addEventListener("contextmenu", onContextMenu);
     return () => document.removeEventListener("contextmenu", onContextMenu);
   }, []);
+
+  // ISSUE-010：行内格式菜单点「AI 润色 / 写作增强」后经意图桥接进来，复用现有卡片与弹窗链路。
+  useEffect(() => {
+    return subscribeAiPolishIntent((kind, intent) => {
+      const { target, x, y } = intent;
+      if (kind === "aiPolish") {
+        setCard({
+          target,
+          anchor: cardAnchor({ x, y, target, text: target.text }),
+          host: modalPortalHost(),
+        });
+        return;
+      }
+      // 写作增强需要简历作用域：行内菜单已按 activeResumeId 决定是否出这一项，这里再兜一道。
+      if (activeResumeId === null) return;
+      setWriting({ text: target.text, target });
+    });
+  }, [activeResumeId]);
 
   useEffect(() => {
     if (!card) return;

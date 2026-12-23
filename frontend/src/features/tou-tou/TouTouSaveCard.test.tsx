@@ -14,29 +14,42 @@ import TouTouSaveCard from "./TouTouSaveCard";
 /** jsdom 不做布局（rect 全 0），夹取要用的尺寸只能自己喂。 */
 const REAL_RECT = HTMLElement.prototype.getBoundingClientRect;
 
-function domRect(left: number, width: number): DOMRect {
+function domRect(left: number, width: number, top = 0, height = 0): DOMRect {
   return {
-    bottom: 0,
-    height: 0,
+    bottom: top + height,
+    height,
     left,
     right: left + width,
     toJSON: () => ({}),
-    top: 0,
+    top,
     width,
     x: left,
-    y: 0,
+    y: top,
   } as DOMRect;
 }
 
-/** 造一个有布局的环境：壳（= 球）与卡片各自有真实宽度。 */
-function stubLayout(options: { cardWidth: number; shellLeft: number; viewportWidth: number }) {
+/** 造一个有布局的环境：壳（= 球）与卡片各自有真实宽高与视口。 */
+function stubLayout(options: {
+  cardWidth: number;
+  shellLeft: number;
+  viewportWidth: number;
+  shellTop?: number;
+  cardHeight?: number;
+  viewportHeight?: number;
+}) {
   Object.defineProperty(window, "innerWidth", {
     configurable: true,
     value: options.viewportWidth,
   });
+  Object.defineProperty(window, "innerHeight", {
+    configurable: true,
+    value: options.viewportHeight ?? 768,
+  });
+  const shellTop = options.shellTop ?? 0;
+  const cardHeight = options.cardHeight ?? 0;
   HTMLElement.prototype.getBoundingClientRect = function rect(this: HTMLElement): DOMRect {
-    if (this.classList.contains("tt-shell")) return domRect(options.shellLeft, 64);
-    if (this.classList.contains("tt-card")) return domRect(options.shellLeft, options.cardWidth);
+    if (this.classList.contains("tt-shell")) return domRect(options.shellLeft, 64, shellTop, 64);
+    if (this.classList.contains("tt-card")) return domRect(options.shellLeft, options.cardWidth, shellTop, cardHeight);
     return domRect(0, 0);
   } as typeof REAL_RECT;
 }
@@ -46,6 +59,7 @@ afterEach(() => {
   HTMLElement.prototype.getBoundingClientRect = REAL_RECT;
   // jsdom 默认视口宽度：别的用例都按它算。
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -90,5 +104,26 @@ describe("TouTouSaveCard", () => {
     expect(24 + 240 - tailRight - 7).toBe(56);
 
     expect(card?.style.getPropertyValue("--tt-card-origin-x")).toBe("0%");
+  });
+
+  it("球吸顶时保存卡翻到球下方，原点落到上沿（ISSUE-013）", () => {
+    stubLayout({
+      cardWidth: 240,
+      shellLeft: 24,
+      shellTop: 2,
+      cardHeight: 80,
+      viewportWidth: 360,
+      viewportHeight: 800,
+    });
+    render(
+      <div className="tt-shell is-edge-top is-edge-left">
+        <TouTouSaveCard control={{ onCancel: vi.fn(), onSave: vi.fn() }} />
+      </div>,
+    );
+
+    const card = document.querySelector<HTMLElement>(".tt-card.tt-save-card");
+    expect(card?.dataset.ttCardSide).toBe("below");
+    expect(card?.style.getPropertyValue("--tt-card-origin-y")).toBe("0%");
+    expect(card?.style.bottom).toBe("auto");
   });
 });

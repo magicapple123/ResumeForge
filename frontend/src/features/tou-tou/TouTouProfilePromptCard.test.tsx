@@ -7,34 +7,47 @@ import TouTouProfilePromptCard from "./TouTouProfilePromptCard";
 /** jsdom 不做布局（rect 全 0），夹取要用的尺寸只能自己喂。 */
 const REAL_RECT = HTMLElement.prototype.getBoundingClientRect;
 
-function domRect(left: number, width: number): DOMRect {
+function domRect(left: number, width: number, top = 0, height = 0): DOMRect {
   return {
-    bottom: 0,
-    height: 0,
+    bottom: top + height,
+    height,
     left,
     right: left + width,
     toJSON: () => ({}),
-    top: 0,
+    top,
     width,
     x: left,
-    y: 0,
+    y: top,
   } as DOMRect;
 }
 
 /**
- * 造一个有布局的环境：壳（= 球）与卡片各自有真实宽度。
+ * 造一个有布局的环境：壳（= 球）与卡片各自有真实宽高。
  *
- * 球的位置只体现在壳的 `left` 上——这正是 8-A 的变量：旧实现把"球永远在右下角"
- * 写死在 CSS 里，球一贴左，写死右对齐的卡片就整块越出视口。
+ * 球的位置只体现在壳的 `left` / `top` 上——这正是 8-A 与 ISSUE-013 的变量：旧实现
+ * 把"球永远在右下角、卡片永远在上方"写死在 CSS 里，球一贴左 / 贴顶，卡片就越出视口。
  */
-function stubLayout(options: { cardWidth: number; shellLeft: number; viewportWidth: number }) {
+function stubLayout(options: {
+  cardWidth: number;
+  shellLeft: number;
+  viewportWidth: number;
+  shellTop?: number;
+  cardHeight?: number;
+  viewportHeight?: number;
+}) {
   Object.defineProperty(window, "innerWidth", {
     configurable: true,
     value: options.viewportWidth,
   });
+  Object.defineProperty(window, "innerHeight", {
+    configurable: true,
+    value: options.viewportHeight ?? 768,
+  });
+  const shellTop = options.shellTop ?? 0;
+  const cardHeight = options.cardHeight ?? 0;
   HTMLElement.prototype.getBoundingClientRect = function rect(this: HTMLElement): DOMRect {
-    if (this.classList.contains("tt-shell")) return domRect(options.shellLeft, 64);
-    if (this.classList.contains("tt-card")) return domRect(options.shellLeft, options.cardWidth);
+    if (this.classList.contains("tt-shell")) return domRect(options.shellLeft, 64, shellTop, 64);
+    if (this.classList.contains("tt-card")) return domRect(options.shellLeft, options.cardWidth, shellTop, cardHeight);
     return domRect(0, 0);
   } as typeof REAL_RECT;
 }
@@ -42,8 +55,9 @@ function stubLayout(options: { cardWidth: number; shellLeft: number; viewportWid
 afterEach(() => {
   cleanup();
   HTMLElement.prototype.getBoundingClientRect = REAL_RECT;
-  // jsdom 默认视口宽度：别的用例（与其它测试文件）都按它算。
+  // jsdom 默认视口：别的用例（与其它测试文件）都按它算。
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -174,6 +188,49 @@ describe("TouTouProfilePromptCard", () => {
     expect(card?.style.left).toBe("-176px");
     expect(card?.style.getPropertyValue("--tt-tail-right")).toBe("25px");
     expect(card?.style.getPropertyValue("--tt-card-origin-x")).toBe("100%");
+  });
+
+  it("球吸顶时卡片翻到球下方，尾巴向上指、原点落到上沿（ISSUE-013）", () => {
+    stubLayout({
+      cardWidth: 240,
+      shellLeft: 24,
+      shellTop: 2,
+      cardHeight: 90,
+      viewportWidth: 360,
+      viewportHeight: 800,
+    });
+    render(
+      <div className="tt-shell is-edge-top is-edge-left">
+        <TouTouProfilePromptCard control={{ onEdit: vi.fn(), onDismiss: vi.fn() }} />
+      </div>,
+    );
+
+    const card = document.querySelector<HTMLElement>(".tt-card.tt-profile-prompt-card");
+    expect(card?.dataset.ttCardSide).toBe("below");
+    expect(card?.style.getPropertyValue("--tt-card-origin-y")).toBe("0%");
+    // 翻到下方后清掉 CSS 默认的 bottom，内联 top 相对壳顶边（球底 66 + 间隙 12 − 壳顶 2 = 76）。
+    expect(card?.style.bottom).toBe("auto");
+    expect(card?.style.top).toBe("76px");
+  });
+
+  it("球在下方时卡片留在上方，原点仍落在下沿（ISSUE-013 回归）", () => {
+    stubLayout({
+      cardWidth: 240,
+      shellLeft: 1016,
+      shellTop: 700,
+      cardHeight: 90,
+      viewportWidth: 1280,
+      viewportHeight: 800,
+    });
+    render(
+      <div className="tt-shell is-edge-right">
+        <TouTouProfilePromptCard control={{ onEdit: vi.fn(), onDismiss: vi.fn() }} />
+      </div>,
+    );
+
+    const card = document.querySelector<HTMLElement>(".tt-card.tt-profile-prompt-card");
+    expect(card?.dataset.ttCardSide).toBe("above");
+    expect(card?.style.getPropertyValue("--tt-card-origin-y")).toBe("100%");
   });
 
   it("量不到尺寸时不写内联定位，沿用 CSS（避免闪一下再校正）", () => {

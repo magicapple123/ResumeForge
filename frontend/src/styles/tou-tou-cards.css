@@ -96,9 +96,23 @@
   /* 入场 / 退场都从贴球的那一侧（右下角）缩放上浮，像从球里长出来。
      球被拖到左边时卡片改向左展开，这一侧要跟着换：水平分量由 hook
      （useTouTouAnchoredCard）按夹取结果写进 --tt-card-origin-x——右对齐是 100%，
-     左对齐是 0%，兜底值保持"球在右下角"的老假设。 */
-  transform-origin: var(--tt-card-origin-x, 100%) 100%;
+     左对齐是 0%；纵向分量 --tt-card-origin-y 在翻到球下方时切到 0%。 */
+  transform-origin: var(--tt-card-origin-x, 100%) var(--tt-card-origin-y, 100%);
   animation: tt-card-in 220ms var(--tt-ease-pop);
+}
+
+/*
+ * ISSUE-013 首帧兜底：球吸顶（`.is-edge-top`）时，卡片在 JS 测量前也先摆在球下方，
+ * 避免一帧露出被视口顶边裁掉的位置。纵向方位的最终值由 hook 测量后写内联样式。
+ */
+.tt-shell.is-edge-top .tt-card {
+  top: calc(100% + 12px);
+  bottom: auto;
+}
+
+/* 翻到球下方：尾巴改到卡片顶部向上指，缩放原点落到上沿。 */
+.tt-card[data-tt-card-side="below"] {
+  transform-origin: var(--tt-card-origin-x, 100%) var(--tt-card-origin-y, 0%);
 }
 
 .tt-card:focus-within {
@@ -145,6 +159,15 @@
   border-left: 7px solid transparent;
   border-top: 7px solid var(--rf-border-subtle); /* 尾巴压在卡片下边框上，白色填充盖住接缝处的描边。 */
   filter: drop-shadow(0 2px 1px rgb(42 83 125 / 8%));
+}
+
+/* 卡片翻到球下方时，尾巴同步翻到顶部向上指（ISSUE-013）。 */
+.tt-card[data-tt-card-side="below"] .tt-card-tail {
+  top: -6px;
+  bottom: auto;
+  border-top: none;
+  border-bottom: 7px solid var(--rf-border-subtle);
+  filter: drop-shadow(0 -2px 1px rgb(42 83 125 / 8%));
 }
 
 @keyframes tt-card-in {

@@ -8,7 +8,12 @@
  * 与旧 CSS 逐像素一致"的证据。
  */
 import { describe, expect, it } from "vitest";
-import { clampAnchoredCard, clampTipLeft, type AnchoredTipSide } from "./anchoredCard";
+import {
+  clampAnchoredCard,
+  clampAnchoredCardVertical,
+  clampTipLeft,
+  type AnchoredTipSide,
+} from "./anchoredCard";
 
 /** 球直径：与 `.tt-shell` 的 `--tt-size` 一致（≤767px 时 CSS 会降到 56）。 */
 const ORB = 64;
@@ -242,5 +247,73 @@ describe("clampTipLeft：小贴士（.tt-tip）的三种摆法都夹在视口里
         viewportWidth: 360,
       }),
     ).toBe(MARGIN);
+  });
+});
+
+describe("球旁浮卡的纵向翻面夹取（ISSUE-013）", () => {
+  const ORB = 64;
+  const GAP = 12;
+
+  it("① 球在下方（orbTop 大）：卡片留在球上方", () => {
+    const placement = clampAnchoredCardVertical({
+      orbTop: 700,
+      orbSize: ORB,
+      cardHeight: 90,
+      viewportHeight: 800,
+    });
+    expect(placement.side).toBe("above");
+    // 顶边 = 球顶 - 间隙 - 卡高。
+    expect(placement.top).toBe(700 - GAP - 90);
+  });
+
+  it("② 球吸顶（orbTop=2）：上方不够，翻到球下方", () => {
+    const placement = clampAnchoredCardVertical({
+      orbTop: 2,
+      orbSize: ORB,
+      cardHeight: 90,
+      viewportHeight: 800,
+    });
+    expect(placement.side).toBe("below");
+    // 顶边 = 球底 + 间隙。
+    expect(placement.top).toBe(2 + ORB + GAP);
+  });
+
+  it("③ 贴左 / 右但球靠上：上方不够，同样翻到下方", () => {
+    const placement = clampAnchoredCardVertical({
+      orbTop: 40,
+      orbSize: ORB,
+      cardHeight: 90,
+      viewportHeight: 800,
+    });
+    expect(placement.side).toBe("below");
+    expect(placement.top).toBe(40 + ORB + GAP);
+  });
+
+  it("④ 上下都放不下（小视口）：取空间更大的一侧，并把卡片夹进视口", () => {
+    const placement = clampAnchoredCardVertical({
+      orbTop: 20,
+      orbSize: ORB,
+      cardHeight: 150,
+      viewportHeight: 200,
+    });
+    // 上方空间 0，下方空间 96 → 下方。
+    expect(placement.side).toBe("below");
+    // 裸顶边 96 越出视口（200 - 8 - 150 = 42），夹到 42。
+    expect(placement.top).toBe(42);
+    expect(placement.top).toBeGreaterThanOrEqual(MARGIN);
+    expect(placement.top).toBeLessThanOrEqual(200 - MARGIN - 150);
+  });
+
+  it("⑤ 临界：上方空间恰好等于卡高时仍放上方（不抢先翻面）", () => {
+    const cardHeight = 90;
+    const orbTop = cardHeight + GAP + MARGIN; // 110
+    const placement = clampAnchoredCardVertical({
+      orbTop,
+      orbSize: ORB,
+      cardHeight,
+      viewportHeight: 800,
+    });
+    expect(placement.side).toBe("above");
+    expect(placement.top).toBe(MARGIN);
   });
 });

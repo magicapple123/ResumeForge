@@ -27,7 +27,9 @@ import {
 import {
   ANCHORED_CARD_MARGIN,
   clampAnchoredCard,
+  clampAnchoredCardVertical,
   clampTipLeft,
+  type AnchoredCardSide,
   type AnchoredTipSide,
 } from "./anchoredCard";
 
@@ -50,6 +52,12 @@ interface AnchoredMeasurement {
   tailRight: number | null;
   /** `transform-origin` 的水平分量；小贴士不参与入场缩放，为 null。 */
   originX: string | null;
+  /** 纵向方位（上方 / 下方）；小贴士不参与纵向翻面，为 null。 */
+  side: AnchoredCardSide | null;
+  /** 相对壳顶边的纵向偏移（px）；未做纵向夹取时为 null。 */
+  top: number | null;
+  /** `transform-origin` 的纵向分量；小贴士不参与，为 null。 */
+  originY: string | null;
 }
 
 /** 从壳的贴边类名读出球当前贴哪一边（与吸附逻辑同源，`useTouTouCardDrag` 也这么读）。 */
@@ -82,7 +90,10 @@ export function useTouTouAnchoredCard<T extends HTMLElement>(
       previous &&
       previous.left === next.left &&
       previous.tailRight === next.tailRight &&
-      previous.originX === next.originX
+      previous.originX === next.originX &&
+      previous.side === next.side &&
+      previous.top === next.top &&
+      previous.originY === next.originY
         ? previous
         : next,
     );
@@ -97,23 +108,44 @@ export function useTouTouAnchoredCard<T extends HTMLElement>(
     const shellRect = shell.getBoundingClientRect();
     const cardRect = element.getBoundingClientRect();
     const cardWidth = cardRect.width;
+    const cardHeight = cardRect.height;
     const orbSize = shellRect.width;
     // 首帧 / jsdom：尺寸量不到就什么都不写，让 CSS 的默认定位先顶着（见文件头约定 2）。
     if (!(cardWidth > 0) || !(orbSize > 0)) return;
 
     const viewportWidth = window.innerWidth;
     if (withTail) {
-      const placement = clampAnchoredCard({
+      const horizontal = clampAnchoredCard({
         cardWidth,
         margin: ANCHORED_CARD_MARGIN,
         orbLeft: shellRect.left,
         orbSize,
         viewportWidth,
       });
+      // 卡片高度量不到（首帧 / jsdom）时不做纵向夹取，沿用 CSS 默认上方定位。
+      let side: AnchoredCardSide | null = null;
+      let top: number | null = null;
+      let originY: string | null = null;
+      if (cardHeight > 0) {
+        const vertical = clampAnchoredCardVertical({
+          orbTop: shellRect.top,
+          orbSize: shellRect.height,
+          cardHeight,
+          viewportHeight: window.innerHeight,
+        });
+        // 方向同时落到 dataset 与 `--tt-card-origin-y`：CSS 按它翻尾巴与缩放原点。
+        element.dataset.ttCardSide = vertical.side;
+        side = vertical.side;
+        top = vertical.top - shellRect.top;
+        originY = vertical.side === "above" ? "100%" : "0%";
+      }
       commit({
-        left: placement.left - shellRect.left,
-        originX: placement.align === "right" ? "100%" : "0%",
-        tailRight: placement.tailRight,
+        left: horizontal.left - shellRect.left,
+        originX: horizontal.align === "right" ? "100%" : "0%",
+        tailRight: horizontal.tailRight,
+        side,
+        top,
+        originY,
       });
       return;
     }
@@ -126,7 +158,14 @@ export function useTouTouAnchoredCard<T extends HTMLElement>(
       side: readTipSide(shell),
       viewportWidth,
     });
-    commit({ left: tipLeft - shellRect.left, originX: null, tailRight: null });
+    commit({
+      left: tipLeft - shellRect.left,
+      originX: null,
+      tailRight: null,
+      side: null,
+      top: null,
+      originY: null,
+    });
   }, [commit, ref, withTail]);
 
   // 刻意不给依赖数组：卡片是按需挂载的（`control` 为 null 时整块返回 null），首次渲染时
@@ -163,6 +202,14 @@ export function useTouTouAnchoredCard<T extends HTMLElement>(
       // 小贴士的水平居中已经由 left 精确算出，把 translateX(-50%) 退成 0（仍保留
       // 上下贴边用的 translateY），免得两者叠加把气泡推偏半个身位。
       style["--tt-tip-shift-x"] = "0px";
+    }
+    if (measurement.top !== null) {
+      // 纵向翻面：内联 top 相对壳顶边；同时清掉 CSS 默认的 bottom，否则 top/bottom 并存会拉伸卡片。
+      style.top = `${measurement.top}px`;
+      style.bottom = "auto";
+    }
+    if (measurement.originY !== null) {
+      style["--tt-card-origin-y"] = measurement.originY;
     }
     return style as CSSProperties;
   }, [measurement]);

@@ -145,6 +145,28 @@ export interface CaretInsertion {
 }
 
 /**
+ * 由 input / textarea 上的已知偏移构造写回目标（ISSUE-010）。
+ *
+ * 行内格式菜单（`InlineMarkContextMenu`）在右键那一刻已经从元素上读到了选区，不必再依赖
+ * `document.activeElement` / `window.getSelection()` 重新判定；这里直接用给定偏移拼装
+ * `SelectionTarget`，矩形量不到时退回元素自身矩形（与 `buildTarget` 同一兜底）。
+ */
+export function targetFromFieldSelection(
+  element: HTMLInputElement | HTMLTextAreaElement,
+  start: number,
+  end: number,
+): SelectionTarget | null {
+  if (end <= start) return null;
+  const text = element.value.slice(start, end);
+  // 纯空白没有可润色的内容，发给模型只会花钱换来一段同样空的结果。
+  if (!text.trim()) return null;
+  const kind: SelectionKind = element instanceof HTMLTextAreaElement ? "textarea" : "input";
+  const rect =
+    measureSelectionRect({ kind, element, start, end }) ?? toSelectionRect(element.getBoundingClientRect());
+  return { kind, element, start, end, text, rect };
+}
+
+/**
  * 元素的矩形（按视口坐标）。
  *
  * 给「只有光标、没有选区」的场景兜一个定位值：`SelectionTarget.rect` 必填，而光标

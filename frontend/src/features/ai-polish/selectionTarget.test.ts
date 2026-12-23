@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { getSelectionTarget, isEditableElement } from "./selectionTarget";
+import { getSelectionTarget, isEditableElement, targetFromFieldSelection } from "./selectionTarget";
 
 function mount<T extends HTMLElement>(element: T): T {
   document.body.append(element);
@@ -153,5 +153,38 @@ describe("getSelectionTarget", () => {
     expect(target?.text).toBe("负责");
     expect(target?.start).toBe(0);
     expect(target?.end).toBe(2);
+  });
+});
+
+describe("targetFromFieldSelection（ISSUE-010 行内菜单桥接）", () => {
+  it("按给定偏移拼装 textarea 目标，文本与偏移一致", () => {
+    const area = makeTextarea("负责后端接口开发");
+    const target = targetFromFieldSelection(area, 2, 6);
+
+    expect(target).not.toBeNull();
+    expect(target?.kind).toBe("textarea");
+    expect(target?.element).toBe(area);
+    expect(target?.start).toBe(2);
+    expect(target?.end).toBe(6);
+    expect(target?.text).toBe("后端接口");
+  });
+
+  it("input 判为 input 类型", () => {
+    const input = mount(document.createElement("input"));
+    input.type = "text";
+    input.value = "abcdef";
+
+    const target = targetFromFieldSelection(input, 2, 4);
+
+    expect(target?.kind).toBe("input");
+    expect(target?.text).toBe("cd");
+  });
+
+  it("折叠选区与纯空白选区返回 null", () => {
+    const area = makeTextarea("负责后端接口开发");
+    expect(targetFromFieldSelection(area, 3, 3)).toBeNull();
+
+    const padded = makeTextarea("   \n  ");
+    expect(targetFromFieldSelection(padded, 0, 5)).toBeNull();
   });
 });
