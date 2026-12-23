@@ -57,6 +57,7 @@ from .external_resume_queries import (  # noqa: F401  (re-export)
     ExternalResumeSortOrder,
     ExternalResumeUnit,
     get_external_resume,
+    job_companies,
     job_titles,
     list_external_resume_units,
     list_external_resumes,
@@ -252,7 +253,9 @@ def create_external_resume(
 # 这里转调导出，保持既有 `service.list_external_resumes` 等访问方式不变。
 
 
-def brief_of(row: ExternalResume, *, job_title: str = "", mime: str = "") -> ExternalResumeBrief:
+def brief_of(
+    row: ExternalResume, *, job_title: str = "", job_company: str = "", mime: str = ""
+) -> ExternalResumeBrief:
     return ExternalResumeBrief(
         id=int(row.id),
         file_id=int(row.file_id),
@@ -262,6 +265,7 @@ def brief_of(row: ExternalResume, *, job_title: str = "", mime: str = "") -> Ext
         has_text=bool((row.text or "").strip()),
         job_id=row.job_id,
         job_title=job_title,
+        job_company=job_company,
         favorite=bool(row.favorite),
         favorited_at=row.favorited_at,
         note=row.note or "",
@@ -274,12 +278,13 @@ def detail_of(
     row: ExternalResume,
     *,
     job_title: str = "",
+    job_company: str = "",
     mime: str = "",
     current_source: str = "",
     original_name: str = "",
 ) -> ExternalResumeDetail:
     return ExternalResumeDetail(
-        **brief_of(row, job_title=job_title, mime=mime).model_dump(),
+        **brief_of(row, job_title=job_title, job_company=job_company, mime=mime).model_dump(),
         text=row.text or "",
         current_source=current_source,
         original_name=original_name,
@@ -392,6 +397,7 @@ __all__ = [
     "detail_of",
     "extract_text",
     "get_external_resume",
+    "job_companies",
     "job_titles",
     "list_external_resume_units",
     "list_external_resumes",

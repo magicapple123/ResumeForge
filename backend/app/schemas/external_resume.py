@@ -51,6 +51,8 @@ class ExternalResumeBrief(BaseModel):
     has_text: bool
     job_id: int | None = None
     job_title: str = ""
+    # 关联岗位的公司名：岗位进回收站时为空串（与标题同口径，不绕过 live 条件）。
+    job_company: str = ""
     # ===== 收藏与备注（迁移 0031 / T28）=====
     # 是否收藏。收藏是**标记**不是编辑：写它不许刷新 `updated_at`（R2「点星星跳行」）。
     favorite: bool = False
@@ -98,6 +100,8 @@ class ExternalResumeUnitOut(BaseModel):
     kind: Literal["group", "file"]
     job_id: int | None = None
     job_title: str = ""
+    #: 组头岗位公司名（聚合自同岗位的有效 Job 行；回收站岗位不贡献）。
+    job_company: str = ""
     total_count: int
     matched_count: int
     #: 组头摘要：最近更新的那一份（独立文件就是它自己）。

@@ -16,10 +16,21 @@ const shortcutsCard = {
   "shortcutsCard.action.editAria": "编辑快捷入口",
 
   "shortcutsCard.modal.title": "自定义快捷入口",
-  "shortcutsCard.modal.hint": "勾选要在首页展示的入口（至少保留 1 项）。",
+  "shortcutsCard.modal.hint": "勾选要在首页展示的内置入口（至少保留 1 项），也可添加常用网站链接。",
 
   /** 把勾选恢复成默认 7 项（只改草稿，点「保存」才写入）。 */
   "shortcutsCard.action.restoreDefault": "恢复默认",
+
+  /** 自定义网站链接分区（独立存 `rf.home.shortcuts.custom`，与内置勾选互不影响）。 */
+  "shortcutsCard.custom.section": "网站链接",
+  "shortcutsCard.custom.add": "添加网站链接",
+  "shortcutsCard.custom.labelPlaceholder": "名称",
+  "shortcutsCard.custom.urlPlaceholder": "网址，如 https://…",
+  "shortcutsCard.custom.deleteAria": "删除该链接",
+  "shortcutsCard.custom.errorLabel": "名称不能为空，且不超过 20 个字",
+  "shortcutsCard.custom.errorUrl": "网址需以 http:// 或 https:// 开头",
+  "shortcutsCard.custom.errorDupUrl": "该网址已添加",
+  "shortcutsCard.custom.limit": "最多添加 12 条",
 } as const;
 
 export default shortcutsCard;

@@ -82,6 +82,47 @@
   font-weight: 500;
 }
 
+.home-shortcut-favicon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+/* 弹窗内自定义链接行：名称 + 网址 + 删除按钮，错误文案单独占一行。 */
+.home-shortcuts-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.home-shortcuts-custom-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-shortcuts-custom-label {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.home-shortcuts-custom-url {
+  flex: 2 1 220px;
+  min-width: 0;
+}
+
+.home-shortcuts-custom-error {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+
+.home-shortcuts-custom-limit {
+  font-size: 12px;
+}
+
 .home-shortcut-hint {
   color: var(--rf-text-description);
   font-size: 12px;

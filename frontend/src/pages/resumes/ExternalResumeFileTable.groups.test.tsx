@@ -377,6 +377,33 @@ describe("ExternalResumeFileTable · 换行与名称区分（006）", () => {
     const link = screen.getByRole("button", { name: "Data Engineer" });
     expect(link.className).toContain("external-resume-job-name");
   });
+
+  it("岗位格显示「岗位名 · 公司」；无公司不渲染分隔符", () => {
+    const { container } = renderTable({
+      units: [
+        fileUnit(
+          item(9, {
+            job_id: 5,
+            job_title: "Data Engineer",
+            job_company: "ByteDance",
+            name: "with-company.txt",
+          }),
+        ),
+        fileUnit(
+          item(10, { job_id: 6, job_title: "PM", job_company: "", name: "no-company.txt" }),
+        ),
+      ],
+    });
+
+    const withCompany = container.querySelector(".external-resume-job-name");
+    expect(withCompany).toHaveTextContent("Data Engineer · ByteDance");
+    expect(withCompany?.querySelector(".external-resume-job-company")).toHaveTextContent(
+      "ByteDance",
+    );
+    const noCompany = container.querySelectorAll(".external-resume-job-name")[1];
+    expect(noCompany).toHaveTextContent("PM");
+    expect(noCompany.querySelector(".external-resume-job-company")).toBeNull();
+  });
 });
 
 describe("ExternalResumeFileTable · 搜索态与默认折叠", () => {

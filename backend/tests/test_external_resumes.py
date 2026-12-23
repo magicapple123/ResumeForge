@@ -194,7 +194,12 @@ def test_list_search_patch_and_job_link(client, db_session):
     listing = client.get("/api/external-resumes").json()
     assert listing["total"] == 1
     assert listing["items"][0]["job_title"] == "后端工程师"
+    assert listing["items"][0]["job_company"] == "示例公司"
     assert client.get("/api/external-resumes", params={"keyword": "不存在"}).json()["total"] == 0
+
+    detail = client.get(f"/api/external-resumes/{created['id']}").json()
+    assert detail["job_title"] == "后端工程师"
+    assert detail["job_company"] == "示例公司"
 
     renamed = client.patch(
         f"/api/external-resumes/{created['id']}",
@@ -204,6 +209,7 @@ def test_list_search_patch_and_job_link(client, db_session):
     body = renamed.json()
     assert body["name"] == "投递用的简历"
     assert body["job_id"] is None and body["job_title"] == ""
+    assert body["job_company"] == ""
 
     detail = client.get(f"/api/external-resumes/{created['id']}").json()
     assert detail["text"] == RESUME_TXT

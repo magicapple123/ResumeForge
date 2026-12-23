@@ -20,6 +20,8 @@ export interface ExternalResumeItem {
   has_text: boolean;
   job_id: number | null;
   job_title: string;
+  /** 关联岗位公司名；老后端 / 夹具缺省时按空串处理，不显示分隔符。 */
+  job_company?: string;
   /**
    * 是否收藏（T28，迁移 0031）。
    *
@@ -68,6 +70,8 @@ export interface ExternalResumeUnit {
   kind: "group" | "file";
   job_id: number | null;
   job_title: string;
+  /** 组头岗位公司名；缺省 = 空串。 */
+  job_company?: string;
   total_count: number;
   matched_count: number;
   /** 组头摘要：最近更新的那一份（独立文件就是它自己）。 */

@@ -103,6 +103,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 岗位名后跟的公司名：次要色、小一号、400 字重，不抢岗位名；长名按现有折行规则换行。 */
+.external-resume-job-company {
+  color: var(--rf-text-secondary, rgb(0 0 0 / 65%));
+  font-size: 12px;
+  font-weight: 400;
+}
+
 /* ── 岗位名（006：从蓝色 Tag 改成深色纯文本）────────────────────────────────
  *
  * 一列里挤两个蓝色元素（文件名 + 岗位标签）会互相稀释"哪个能点"，而岗位名在列表里

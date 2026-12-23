@@ -24,14 +24,12 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models.external_resume import ExternalResume
 from ..models.user_file import UserFile
 from ..runtime.blocking import run_sync
 from ..schemas.external_resume import (
     MAX_EXTERNAL_RESUME_BYTES,
     MAX_NAME_CHARS,
     ExternalResumeAnalysisOut,
-    ExternalResumeBrief,
     ExternalResumeDetail,
     ExternalResumeFavoriteInput,
     ExternalResumeListOut,
@@ -48,7 +46,7 @@ from ..services import external_resume_actions as actions
 from ..services import external_resume_versions as versions
 from ..services import external_resumes as service
 from ..services.exporter import sanitize_filename
-from .external_resume_shared import NOT_FOUND_DETAIL, detail_of, get_or_404, revision_out
+from .external_resume_shared import NOT_FOUND_DETAIL, briefs_of, detail_of, get_or_404, revision_out
 
 logger = logging.getLogger(__name__)
 
@@ -149,20 +147,6 @@ async def upload_external_resume(
     )
 
 
-def _briefs_of(db: Session, rows: list[ExternalResume]) -> list[ExternalResumeBrief]:
-    """把 ORM 行批量拼成回显 DTO（标题 / MIME 各一次查询，避免 N+1）。"""
-    titles = service.job_titles(db, [row.job_id for row in rows if row.job_id is not None])
-    mimes = service.user_file_mimes(db, [row.file_id for row in rows])
-    return [
-        service.brief_of(
-            row,
-            job_title=titles.get(row.job_id, "") if row.job_id else "",
-            mime=mimes.get(row.file_id, ""),
-        )
-        for row in rows
-    ]
-
-
 def _grouped_listing(
     db: Session,
     *,
@@ -190,7 +174,7 @@ def _grouped_listing(
         order=order,
     )
     flat = [row for unit in units for row in unit.files]
-    briefs = _briefs_of(db, flat)
+    briefs = briefs_of(db, flat)
     # 一个文件在一个组里只出现一次，按下标切段即可（顺序与 `flat` 一致）。
     brief_by_id = {brief.id: brief for brief in briefs}
     items = [brief_by_id[int(row.id)] for row in flat]
@@ -205,6 +189,7 @@ def _grouped_listing(
                 kind=unit.kind,
                 job_id=unit.job_id,
                 job_title=unit.job_title,
+                job_company=unit.job_company,
                 total_count=unit.total_count,
                 matched_count=unit.matched_count,
                 latest_name=unit.latest_name,
@@ -270,7 +255,7 @@ def list_external_resumes(
         order=order,
     )
     return ExternalResumeListOut(
-        items=_briefs_of(db, rows), total=total, page=page, page_size=page_size
+        items=briefs_of(db, rows), total=total, page=page, page_size=page_size
     )
 
 

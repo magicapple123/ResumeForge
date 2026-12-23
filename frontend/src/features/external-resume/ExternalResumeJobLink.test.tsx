@@ -84,6 +84,22 @@ describe("ExternalResumeJobLink · 已关联", () => {
     expect(screen.getByTestId("external-job-chip")).not.toHaveTextContent("23");
   });
 
+  it("有公司名时 chip 显示「岗位名 · 公司」，title 挂完整文案", () => {
+    renderLink({ job_id: 23, job_title: "Backend Engineer", job_company: "Acme" });
+
+    const chip = screen.getByTestId("external-job-chip");
+    expect(chip).toHaveTextContent("Backend Engineer · Acme");
+    expect(chip.getAttribute("title")).toBe("Backend Engineer · Acme");
+  });
+
+  it("公司名为空 / 缺省时不显示分隔符", () => {
+    renderLink({ job_id: 23, job_title: "Backend Engineer", job_company: "" });
+
+    const chip = screen.getByTestId("external-job-chip");
+    expect(chip).toHaveTextContent("Backend Engineer");
+    expect(chip.textContent).not.toContain("·");
+  });
+
   it("岗位被删（标题空串）时回退成「目标岗位 #id（可能已删除）」，不留空白", () => {
     renderLink({ job_id: 9, job_title: "" });
 

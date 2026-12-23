@@ -177,6 +177,8 @@ class ExternalResumeUnit:
     matched_count: int
     latest_name: str
     latest_updated_at: datetime | None
+    #: 组头岗位公司名（聚合自同岗位的有效 Job 行；回收站岗位不贡献）。
+    job_company: str = ""
     #: 组内已收藏份数（**全量口径**，不受 keyword 影响）；独立文件取自身（0 / 1）。
     #: 组头收藏列是只读聚合徽标，靠它画"三态星"，不能从 `files` 里数——`files` 只是
     #: 命中的那几份，搜索时数出来的是"命中的收藏数"，不是"这个岗位收了几份"。
@@ -223,6 +225,7 @@ def list_external_resume_units(
             func.max(ExternalResume.updated_at).label("max_updated"),
             func.max(ExternalResume.text_chars).label("max_chars"),
             func.max(func.coalesce(Job.title, "")).label("job_title"),
+            func.max(func.coalesce(Job.company, "")).label("job_company"),
         )
         .group_by(unit)
         .subquery()
@@ -259,6 +262,7 @@ def list_external_resume_units(
             agg.c.max_created,
             agg.c.max_updated,
             agg.c.job_title,
+            agg.c.job_company,
             ranked.c.name.label("latest_name"),
             ranked.c.updated_at.label("latest_updated_at"),
         )
@@ -338,6 +342,7 @@ def list_external_resume_units(
                 kind=kind,
                 job_id=job_pk,
                 job_title=str(row.job_title or ""),
+                job_company=str(row.job_company or ""),
                 total_count=total_count,
                 matched_count=int(row.matched),
                 latest_name=str(row.latest_name or ""),
@@ -363,6 +368,15 @@ def job_titles(db: Session, job_ids: list[int]) -> dict[int, str]:
         return {}
     rows = db.query(Job.id, Job.title).filter(Job.id.in_(wanted)).filter(trash.live_only(Job)).all()
     return {int(job_id): str(title or "") for job_id, title in rows}
+
+
+def job_companies(db: Session, job_ids: list[int]) -> dict[int, str]:
+    """批量取关联岗位公司名（口径同 :func:`job_titles`：回收站岗位不贡献公司）。"""
+    wanted = [job_id for job_id in set(job_ids) if job_id]
+    if not wanted:
+        return {}
+    rows = db.query(Job.id, Job.company).filter(Job.id.in_(wanted)).filter(trash.live_only(Job)).all()
+    return {int(job_id): str(company or "") for job_id, company in rows}
 
 
 def user_file_mimes(db: Session, file_ids: list[int]) -> dict[int, str]:

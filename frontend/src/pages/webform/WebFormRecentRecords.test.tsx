@@ -148,6 +148,24 @@ describe("WebFormRecentRecords", () => {
     expect(onUseUrl).toHaveBeenCalledWith(HISTORY[0]);
   });
 
+  it("50 条历史全部渲染在限高菜单内，弹层根带收口类名", async () => {
+    const fifty: WebFormUrlHistory[] = Array.from({ length: 50 }, (_, index) => ({
+      id: index + 1,
+      url: `https://example.com/company-${index + 1}/jobs?query=frontend`,
+      title: "",
+      last_used_at: "",
+    }));
+    renderCard({ urlHistory: fifty });
+
+    const entry = await screen.findByRole("button", { name: zh["webFormPage.recent.urls"] });
+    fireEvent.click(entry);
+
+    const menu = await screen.findByRole("menu");
+    expect(menu).toBeInTheDocument();
+    expect(menu.querySelectorAll(".ant-dropdown-menu-item")).toHaveLength(50);
+    expect(menu.closest(".rf-webform-url-history-menu")).not.toBeNull();
+  });
+
   it("the URL history entry is disabled when there is nothing to show", async () => {
     renderCard();
     const entry = await screen.findByRole("button", { name: zh["webFormPage.recent.urls"] });

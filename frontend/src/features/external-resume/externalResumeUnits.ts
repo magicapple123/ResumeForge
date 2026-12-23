@@ -15,6 +15,7 @@ export function fileUnit(item: ExternalResumeItem): ExternalResumeUnit {
     kind: "file",
     job_id: item.job_id,
     job_title: item.job_title,
+    job_company: item.job_company,
     total_count: 1,
     matched_count: 1,
     latest_name: item.name,

@@ -403,3 +403,23 @@
   align-items: center;
   gap: 8px;
 }
+
+/* ===== 空态「看看打开过的网址」下拉（ISSUE-012） =====
+   50 条历史一次性渲染在 Menu 里，菜单自身限高内部纵向滚动（背景/圆角/阴影在
+   `.ant-dropdown-menu` 这一层，滚动放外层会裁掉阴影）；`overscroll-behavior: contain`
+   滚到底不带动页面。宽度给上限，超长 URL 单行省略，悬停 `title` 看全。 */
+.rf-webform-url-history-menu .ant-dropdown-menu {
+  max-height: min(60vh, 320px);
+  max-width: min(300px, calc(100vw - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rf-webform-url-history-menu .ant-dropdown-menu-item .ant-dropdown-menu-title-content {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.rf-webform-url-history-menu .rf-webform-url-history-label {
+  max-width: min(280px, calc(100vw - 56px));
+}

@@ -365,7 +365,7 @@ describe("ExternalResumeSuggestionsTab · Q-29 复制建议", () => {
   });
 });
 
-describe("ExternalResumeSuggestionsTab · Q-32 页签空态居中容器", () => {
+describe("ExternalResumeSuggestionsTab · Q-32 页签空态状态容器（顶部起排）", () => {
   it("未绑岗位：引导块包在 .rf-ext-tab-empty 里", () => {
     renderTab({ job_id: null });
     const wrapper = document.querySelector(".rf-ext-tab-empty");
@@ -373,7 +373,7 @@ describe("ExternalResumeSuggestionsTab · Q-32 页签空态居中容器", () => 
     expect(wrapper?.querySelector(".ant-empty")).not.toBeNull();
   });
 
-  it("说明卡：居中容器包裹 intro 卡片", async () => {
+  it("说明卡：状态容器包裹 intro 卡片", async () => {
     renderTab({ job_id: 23, job_title: "AI 产品经理" });
     await screen.findByTestId("external-suggestions-intro");
     expect(
@@ -381,7 +381,7 @@ describe("ExternalResumeSuggestionsTab · Q-32 页签空态居中容器", () => 
     ).not.toBeNull();
   });
 
-  it("错误态：居中容器包裹重试出口", async () => {
+  it("错误态：状态容器包裹重试出口", async () => {
     renderTab({ job_id: 23, job_title: "AI 产品经理" });
     await startGeneration();
     await act(async () => {
@@ -394,7 +394,7 @@ describe("ExternalResumeSuggestionsTab · Q-32 页签空态居中容器", () => 
     expect(wrapper?.querySelector('[role="alert"]')).not.toBeNull();
   });
 
-  it("无建议空态：居中容器包裹 EmptyState", async () => {
+  it("无建议空态：状态容器包裹 EmptyState", async () => {
     renderTab({ job_id: 23, job_title: "AI 产品经理" });
     await startGeneration();
     await act(async () => {

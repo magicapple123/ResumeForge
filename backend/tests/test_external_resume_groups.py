@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 import pytest
 from app.models.external_resume import ExternalResume
 from app.models.job import Job
+from app.services import trash
 
 BASE = datetime(2026, 12, 1, 9, 0, 0)
 
@@ -83,6 +84,13 @@ def test_groups_by_job_and_keeps_single_and_unbound_as_files(client, records):
     assert group["key"] == f"group:{jobs[0].id}"
     assert {row["id"] for row in group["files"]} == {rows[0]["id"], rows[1]["id"]}
     assert group["total_count"] == 2 and group["matched_count"] == 2
+    assert group["job_title"] == "Agent manager"
+    assert group["job_company"] == "ByteDance"
+    # 独立文件行同样带公司；未关联岗位的公司为空串。
+    single = next(unit for unit in body["units"] if unit["kind"] == "file" and unit["job_id"] == jobs[1].id)
+    assert single["job_company"] == "Other"
+    unbound = next(unit for unit in body["units"] if unit["job_id"] is None)
+    assert unbound["job_company"] == ""
     # 组的平铺 `items` 与 units 里的文件是同一批（旧调用方读 items 不会读错）。
     assert {row["id"] for row in body["items"]} == {row["id"] for row in rows}
 
@@ -179,6 +187,20 @@ def test_default_mode_keeps_the_flat_contract(client, records):
     body = client.get("/api/external-resumes").json()
     assert body["units"] == [] and body["top_total"] is None
     assert body["total"] == len(body["items"]) == 4
+
+
+def test_trashed_job_contributes_neither_title_nor_company(client, db_session, records):
+    jobs, rows = records
+    trash.soft_delete(db_session, "job", jobs[0])
+    db_session.commit()
+
+    body = _units(client)
+    group = next(unit for unit in body["units"] if unit["kind"] == "group")
+    # 岗位进回收站后外连接取不到 Job 行：标题与公司都回落空串，不绕过 live 条件。
+    assert group["job_title"] == ""
+    assert group["job_company"] == ""
+    flat = next(row for row in body["items"] if row["id"] == rows[0]["id"])
+    assert flat["job_title"] == "" and flat["job_company"] == ""
 
 
 def test_invalid_group_value_is_422(client):

@@ -105,14 +105,19 @@ export function ExternalResumeJobLink({
   }, [record.id, onRecordChange, toast]);
 
   const title = record.job_title?.trim() ?? "";
-  const chipLabel =
-    title || t("resumesPage.external.jobLink.fallbackTitle", { id: record.job_id ?? 0 });
+  const company = record.job_company?.trim() ?? "";
+  const chipLabel = title
+    ? company
+      ? `${title} · ${company}`
+      : title
+    : t("resumesPage.external.jobLink.fallbackTitle", { id: record.job_id ?? 0 });
 
   const trigger =
     record.job_id != null ? (
       <Tag
         className="rf-ext-job-chip"
         data-testid="external-job-chip"
+        title={chipLabel}
         closable
         closeIcon={<CloseOutlined />}
         onClose={unlinkJob}

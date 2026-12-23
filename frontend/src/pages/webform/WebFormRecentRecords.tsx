@@ -133,7 +133,11 @@ export function WebFormRecentRecords({
   const historyItems: MenuProps["items"] = urlHistory.map((item) => ({
     key: String(item.id),
     label: (
-      <Typography.Text ellipsis style={{ maxWidth: 300 }} title={item.url}>
+      <Typography.Text
+        ellipsis
+        className="rf-webform-url-history-label"
+        title={item.url}
+      >
         {item.title || item.url}
       </Typography.Text>
     ),
@@ -176,6 +180,7 @@ export function WebFormRecentRecords({
             trigger={["click"]}
             disabled={urlHistory.length === 0}
             menu={{ items: historyItems }}
+            classNames={{ root: "rf-webform-url-history-menu" }}
           >
             <Button type="link" size="small" disabled={urlHistory.length === 0}>
               {t("webFormPage.recent.urls")}

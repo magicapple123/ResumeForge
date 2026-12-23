@@ -130,6 +130,8 @@ export function buildPrimaryActions(
 export interface JobCellSource {
   job_id: number | null;
   job_title: string;
+  /** 关联岗位公司名；缺省 / 空串时不显示分隔符。 */
+  job_company?: string;
 }
 
 export function jobCell(item: JobCellSource, onOpenJob: (jobId: number) => void, isGroup = false) {
@@ -141,6 +143,7 @@ export function jobCell(item: JobCellSource, onOpenJob: (jobId: number) => void,
       </Tooltip>
     );
   }
+  const company = (item.job_company ?? "").trim();
   return (
     <CtrlClickJobLink
       jobId={item.job_id}
@@ -148,6 +151,9 @@ export function jobCell(item: JobCellSource, onOpenJob: (jobId: number) => void,
       className={isGroup ? "external-resume-group-title" : "external-resume-job-name"}
     >
       {item.job_title}
+      {company ? (
+        <span className="external-resume-job-company"> · {company}</span>
+      ) : null}
     </CtrlClickJobLink>
   );
 }

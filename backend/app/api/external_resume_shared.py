@@ -24,7 +24,11 @@ from sqlalchemy.orm import Session
 
 from ..models.external_resume import ExternalResume, ExternalResumeRevision
 from ..models.user_file import UserFile
-from ..schemas.external_resume import ExternalResumeDetail, ExternalResumeRevisionOut
+from ..schemas.external_resume import (
+    ExternalResumeBrief,
+    ExternalResumeDetail,
+    ExternalResumeRevisionOut,
+)
 from ..services import external_resumes as service
 
 NOT_FOUND_DETAIL = "外部简历不存在或已删除"
@@ -44,13 +48,31 @@ def job_title(db: Session, row: ExternalResume) -> str:
     return service.job_titles(db, [row.job_id]).get(row.job_id, "")
 
 
+def briefs_of(db: Session, rows: list[ExternalResume]) -> list[ExternalResumeBrief]:
+    """把 ORM 行批量拼成列表回显 DTO（标题 / 公司 / MIME 各一次查询，避免 N+1）。"""
+    titles = service.job_titles(db, [row.job_id for row in rows if row.job_id is not None])
+    companies = service.job_companies(db, [row.job_id for row in rows if row.job_id is not None])
+    mimes = service.user_file_mimes(db, [row.file_id for row in rows])
+    return [
+        service.brief_of(
+            row,
+            job_title=titles.get(row.job_id, "") if row.job_id else "",
+            job_company=companies.get(row.job_id, "") if row.job_id else "",
+            mime=mimes.get(row.file_id, ""),
+        )
+        for row in rows
+    ]
+
+
 def detail_of(db: Session, row: ExternalResume) -> ExternalResumeDetail:
-    """详情回显：关联岗位标题 + 原件 MIME + 当前版本来源一起带上（前端据此选预览形态）。"""
+    """详情回显：关联岗位标题 + 公司 + 原件 MIME + 当前版本来源一起带上（前端据此选预览形态）。"""
+    company = service.job_companies(db, [row.job_id]).get(row.job_id, "") if row.job_id else ""
     mime = service.user_file_mimes(db, [row.file_id]).get(row.file_id, "")
     original_name = service.user_file_original_names(db, [row.file_id]).get(row.file_id, "")
     return service.detail_of(
         row,
         job_title=job_title(db, row),
+        job_company=company,
         mime=mime,
         current_source=service.current_revision_source(db, row),
         original_name=original_name,
