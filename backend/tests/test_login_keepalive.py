@@ -23,6 +23,14 @@ from app.services.browser.browser_inputs import BrowserError
 NOW_TS = 1_700_000_000.0
 
 
+@pytest.fixture(autouse=True)
+def _isolate_browser_port_file(tmp_path, monkeypatch):
+    """端口解析的自动分支会把避让结果写进 DATA_DIR；测试里改到 tmp_path，别污染仓库 data/。"""
+    from app.services.apply import port_resolution
+
+    monkeypatch.setattr(port_resolution.config, "DATA_DIR", tmp_path)
+
+
 def _cookie(
     name: str,
     *,

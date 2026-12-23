@@ -27,10 +27,12 @@ def start_browser_background(
     :class:`ApplyConflict`，由调用方记录脱敏原因并按需进入退避。
     """
     with _browser_operation_lock:
-        resolution = resolve_browser_port(db)
-        if resolution.explicit and resolution.probe.state == "occupied":
-            raise ApplyConflict(occupied_message(resolution.port, resolution.probe))
+        # 注入 manager（测试替身/调用方自带实例）时不做端口解析：自动分支会持久化
+        # 端口文件到 DATA_DIR，测试里并无真实浏览器要起，不该落盘污染数据目录。
         if manager is None:
+            resolution = resolve_browser_port(db)
+            if resolution.explicit and resolution.probe.state == "occupied":
+                raise ApplyConflict(occupied_message(resolution.port, resolution.probe))
             manager = _site_browser.get_browser_manager(db)
         if manager.is_running():
             return manager, False
