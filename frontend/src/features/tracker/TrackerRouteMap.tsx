@@ -215,7 +215,7 @@ export default function TrackerRouteMap({
                 aria-pressed={selected}
                 onClick={() => onSelectStatus(selected ? "" : def.status)}
               >
-                <span className="tracker-route-stop-name">{label}</span>
+                <span className="tracker-route-stop-name">{label}</span>{" "}
                 <span className="tracker-route-count">{count}</span>
               </button>
               {sample ? (

@@ -793,24 +793,18 @@ sequenceDiagram
 ```
 投递成功 ──(task_runner)──▶ 落一条「已投递」
                                    │
-邮件/短信/截图 ──(application_status.md)──▶ 识别草稿
+手动添加 / 完整编辑 / 快捷编辑 / 状态菜单 ──▶ application_track（公司+岗位 唯一）
                                    │
-                          /parse 只算不写：返回合并预览
-                                   │ 用户勾选确认
-                          /apply 执行同一份计划
+                     状态字段（resolve_status）+ application_track_event 跟进记录
                                    ▼
-                        application_track（公司+岗位 唯一）
-                                   │
-                    漏斗统计 / 筛选 / CSV·JSON 导出
+              五站线路图 / 并行日程时间轴 / 漏斗统计 / 筛选 / CSV·JSON 导出
 ```
 
-- **合并规则只写一遍**：`services/tracker.plan_merges()` 算出每条会新增还是更新、为什么；`/parse` 把它原样返回，`/apply` 执行同一份计划。两处各写一遍判断是这类功能最容易出的错——预览说"会更新"、点了确认却没更新（或反过来），用户再也不会相信那个预览（`test_tracker_api.py` 钉住两者一致）。
 - **状态取舍收口在 `models/tracker.resolve_status()`**：**只能前进，拒信除外**。乱序粘贴旧通知不该把进度打回去；拒信是决定性的，任何时候都覆盖。当前是「待确认」时任何明确状态都能覆盖它。界面与接口都从这里取结论。
 - **不做推断**：普通自动回执只能落到「已投递」，不能推断出面试或 Offer；识别不出来就是「待确认」。这是本模块唯一会误导用户的失误来源——用户会照着一个错的「面试中」去准备，所以本地降级（`local_tracker_records`）也只在**同一段里同时找到公司名、岗位名和状态信号**时才产出记录，宁可少给。
-- **同一批先折叠再规划**：一次粘贴整段邮箱记录时，同一个岗位往往连着出现好几封（已投递 → 筛选 → 面试）。`_fold_batch()` 先按合并键折叠成一条（以进展最靠后的那条为代表），再对数据库规划——不折叠的话，后一条会相对前一条（还没落库）判成"更新"，而计划里的"更新"找不到可更新的对象。
-- **归一化只做不会误合并的事**：去空白、统一大小写、全角转半角。加"去掉「有限公司」后缀"之类的规则看着聪明，实际会把两家不同的公司合并到一起，而用户没法撤销一次错误合并。
 - **合并键有唯一约束兜底**：`UniqueConstraint(company_key, title_key)`——"漏斗只有一个口径"由结构保证，而不是只靠服务层的自觉。
-- **识别接口只算不写**：`/parse` 全程不提交任何事务（有测试断言预览后列表仍为空）。
+- **通知导入已下线（ISSUE-002）**：`/parse`、`/apply` 端点与 `prompts/application_status.md` 已删除；邮件识别写进度、助手工具、`local_tracker_records` 等共用件保留，历史 `ai_task` 行不迁移不删除。
+- **统一过滤口径（ISSUE-001/015）**：列表、`/overview`、`/today`、`/stats` 与导出共用 `_filtered_query()`；`hide_collected_jobs` 仅在显式 `job_id` 关联到在架岗位且 `recognition_source == "岗位采集"` 时隐藏，`job_id IS NULL` 放行。
 
 ## 核心数据流：外部简历、公司调研与助手记忆（2026-11）
 
@@ -1161,7 +1155,7 @@ flowchart LR
 8. **调整匹配分析或招呼语提示词**：改 `prompts/job_match.md` / `prompts/apply_greeting.md`；若输出结构变化，需同步 `schemas/job_match.py` 的校验 schema 与 `frontend/src/types/apply/` 的类型镜像（前端类型与 `models/apply.py` 常量逐字对应）。
 9. **扩展面试深挖**：证据状态、追问类型、复练题型的取值只在 `models/drill.py` 定义一次，新增要同步 `frontend/src/types/drill.ts`（前端枚举逐字对应）。**改状态机只改 `should_promote()` 一处**——判定、界面、复盘都走它；"有证据才 verified"那道闸门在 `services/drill.parse_verdict`。四个提示词（`drill_contract.md` / `drill_evaluate.md` / `drill_review.md` / 共用的 `drill_common.md`）与 `preflight.py` 的完整性清单要一起维护，漏登记会被测试拦下。
 10. **调整版面诊断规则**：阈值与下限集中在 `services/resume/resume_layout.py` 顶部（`FILL_*` / `MIN_*`），建议文案在 `_suggestions()`，改完补 `tests/test_resume_layout.py`。**模板的版式默认值必须与模板文件一致**——`TEMPLATE_LAYOUT_DEFAULTS` 与 `TEMPLATES_DIR` 下的 CSS 由 `test_resume_templates.py` / `test_resume_layout.py` 逐项核对，改了模板不更新会直接测试失败。新增样式模板要同时加：模板文件、`RESUME_TEMPLATES` 条目、`TEMPLATE_LAYOUT_DEFAULTS` 条目（三处缺一不可，测试会指出来）。
-11. **扩展求职进度**：状态与来源的取值只在 `models/tracker.py` 定义一次，新增要同步 `frontend/src/types/tracker.ts`（前端枚举逐字对应）并在 `api/tracker.py` 的筛选校验里放行。**改合并规则只改 `resolve_status()` 一处**——预览、执行、投递台回写都走它。识别提示词改 `prompts/application_status.md`；本地降级的状态信号表在 `services/tracker_extract.py` 的 `_STATUS_SIGNALS`，顺序是"越明确越优先"，调整时注意别让「感谢投递…安排面试」这类自动回执被判成面试邀请。
+11. **扩展求职进度**：状态与来源的取值只在 `models/tracker.py` 定义一次，新增要同步 `frontend/src/types/tracker.ts`（前端枚举逐字对应）并在 `api/tracker.py` 的筛选校验里放行。**改状态合并规则只改 `resolve_status()` 一处**——手动状态、邮件识别回写、投递台回写都走它。通知导入（`/parse`、`/apply` 与 `prompts/application_status.md`）已下线；本地降级的状态信号表在 `services/tracker_extract.py` 的 `_STATUS_SIGNALS`，顺序是"越明确越优先"，调整时注意别让「感谢投递…安排面试」这类自动回执被判成面试邀请。
 12. **扩展事实台账**：核实状态、承担程度、分类的取值只在 `models/claim.py` 定义一次；新增取值要同步 `frontend/src/types/claim.ts`（前端枚举逐字对应）并在 `api/claims.py` 的过滤校验里放行。改进建议规则集中在 `services/claims.py` 的 `claim_warnings()`——它是单选函数，新增规则不影响其它链路。新增**未完成标记**要同时改 `models/claim.py` 的 `PLACEHOLDER_MARKERS` 与前端同名常量，否则界面不会高亮、导出也不会拦。草拟提示词改 `prompts/claim_draft.md` 与 `schemas/claim.py` 的对应字段。
 13. **新增匹配参考分维度**：在 `services/match_scoring.py` 的 `MATCH_SCORE_DIMENSIONS` 追加一条 `DimensionSpec` 并给 `_SUB_SCORERS` 注册同 key 的打分函数；维度权重与总分口径集中在这一处。参考分**只读、不落库、不参与准入**，新增维度不得改 `admission_of`。
 14. **扩展导出管线 / 水印 / 脱敏**：新增导出格式在 `services/export_pipeline.py` 的格式渲染注册表加一行（渲染函数消费 `DocumentPlan`），并给 `watermark.apply_watermark` 与 `privacy.redact` 声明支持范围（无版面概念的格式报明确错误）；`schemas/export.py` 的 `ExportFormat` 与前端 `types/export.ts` 逐字一致。

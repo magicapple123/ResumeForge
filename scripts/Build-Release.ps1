@@ -93,7 +93,6 @@ $RequiredFiles = @(
     "backend/app/data/skills.json",
     "backend/app/data/ats_keywords.json",
     "backend/app/data/rag-assets.json",
-    "backend/app/prompts/application_status.md",
     "backend/app/prompts/apply_greeting.md",
     "backend/app/prompts/assistant_system.md",
     # Session-title prompts: the app summarises a conversation title on first save
