@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: Apache-2.0 */
 /**
  * 并行日程时间轴响应式断点与动效（ISSUE-015 · 015-08）。
  * 基础布局规则见 tracker-agenda.css；本分片只放媒体查询，便于把基础样式控制在单行预算内。

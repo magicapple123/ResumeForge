@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: Apache-2.0 */
 /**
  * 并行日程时间轴基础样式（ISSUE-015 · 015-04 / 015-08）。仅用 `--rf-*` token / color-mix，无 hex。
  * 桌面 5 列网格（公司/岗位 · 时间轴 · 当前阶段 · 下一步 · ⋯），时间轴独占一列，刻度 / 竖网格 /
