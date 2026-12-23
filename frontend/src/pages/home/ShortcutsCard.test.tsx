@@ -79,7 +79,9 @@ describe("ShortcutsCard · custom website links", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
 
     const stored = JSON.parse(localStorage.getItem(CUSTOM_SHORTCUT_STORAGE_KEY) ?? "[]");
-    expect(stored).toEqual([expect.objectContaining({ label: "BOSS", url: "https://www.zhipin.com" })]);
+    expect(stored).toEqual([
+      expect.objectContaining({ label: "BOSS", url: "https://www.zhipin.com" }),
+    ]);
     expect(JSON.parse(localStorage.getItem("rf.home.shortcuts") ?? "[]")).toBeInstanceOf(Array);
   });
 
@@ -94,7 +96,9 @@ describe("ShortcutsCard · custom website links", () => {
 
     await openModal();
     const inputs = customSection().querySelectorAll("input");
-    expect(Array.from(inputs).every((input) => (input as HTMLInputElement).value === "")).toBe(true);
+    expect(Array.from(inputs).every((input) => (input as HTMLInputElement).value === "")).toBe(
+      true,
+    );
   });
 
   it("invalid URL (javascript:) is blocked and an inline error shows", async () => {

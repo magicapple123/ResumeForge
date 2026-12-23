@@ -162,7 +162,8 @@ export function targetFromFieldSelection(
   if (!text.trim()) return null;
   const kind: SelectionKind = element instanceof HTMLTextAreaElement ? "textarea" : "input";
   const rect =
-    measureSelectionRect({ kind, element, start, end }) ?? toSelectionRect(element.getBoundingClientRect());
+    measureSelectionRect({ kind, element, start, end }) ??
+    toSelectionRect(element.getBoundingClientRect());
   return { kind, element, start, end, text, rect };
 }
 

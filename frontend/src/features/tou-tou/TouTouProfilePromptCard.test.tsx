@@ -47,7 +47,8 @@ function stubLayout(options: {
   const cardHeight = options.cardHeight ?? 0;
   HTMLElement.prototype.getBoundingClientRect = function rect(this: HTMLElement): DOMRect {
     if (this.classList.contains("tt-shell")) return domRect(options.shellLeft, 64, shellTop, 64);
-    if (this.classList.contains("tt-card")) return domRect(options.shellLeft, options.cardWidth, shellTop, cardHeight);
+    if (this.classList.contains("tt-card"))
+      return domRect(options.shellLeft, options.cardWidth, shellTop, cardHeight);
     return domRect(0, 0);
   } as typeof REAL_RECT;
 }

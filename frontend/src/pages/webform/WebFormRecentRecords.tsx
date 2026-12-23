@@ -133,11 +133,7 @@ export function WebFormRecentRecords({
   const historyItems: MenuProps["items"] = urlHistory.map((item) => ({
     key: String(item.id),
     label: (
-      <Typography.Text
-        ellipsis
-        className="rf-webform-url-history-label"
-        title={item.url}
-      >
+      <Typography.Text ellipsis className="rf-webform-url-history-label" title={item.url}>
         {item.title || item.url}
       </Typography.Text>
     ),

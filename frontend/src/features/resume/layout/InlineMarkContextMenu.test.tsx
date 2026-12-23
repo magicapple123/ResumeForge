@@ -16,13 +16,17 @@ import InlineMarkContextMenu, { menuRootStyle } from "./InlineMarkContextMenu";
 import { applyInlineEdit, resetInlineMarkFieldsForTests } from "../editor/lastFocusedTextarea";
 import { registerInlineMarkField } from "../editor/useInlineMarkRange";
 import { setActiveWritingResume } from "../writing/activeResume";
-import {
-  subscribeAiPolishIntent,
-  type AiPolishIntentKind,
-} from "../../ai-polish/aiPolishIntent";
+import { subscribeAiPolishIntent, type AiPolishIntentKind } from "../../ai-polish/aiPolishIntent";
 
 /** 桥接意图记录（ISSUE-010）：点菜单项后由 AiPolishLayer 消费，这里只断言意图本身。 */
-const intents: { kind: AiPolishIntentKind; x: number; y: number; text: string; start: number; end: number }[] = [];
+const intents: {
+  kind: AiPolishIntentKind;
+  x: number;
+  y: number;
+  text: string;
+  start: number;
+  end: number;
+}[] = [];
 let unsubscribeIntents: (() => void) | null = null;
 
 beforeEach(() => {
@@ -370,7 +374,9 @@ describe("InlineMarkContextMenu", () => {
 
     // 同一字段再开菜单：AI 润色意图同样带选区与落点。
     rightClick(input, 60, 30);
-    fireEvent.click(await screen.findByRole("menuitem", { name: t("writing.contextMenu.aiPolish") }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: t("writing.contextMenu.aiPolish") }),
+    );
     await waitFor(() => expect(intents).toHaveLength(2));
     expect(intents[1].kind).toBe("aiPolish");
     expect(intents[1].text).toBe("cd");

@@ -73,9 +73,10 @@ describe("validateCustomShortcut", () => {
       ok: false,
       issue: "label",
     });
-    expect(
-      validateCustomShortcut({ ...SAMPLE, label: "a".repeat(21) }, []),
-    ).toMatchObject({ ok: false, issue: "label" });
+    expect(validateCustomShortcut({ ...SAMPLE, label: "a".repeat(21) }, [])).toMatchObject({
+      ok: false,
+      issue: "label",
+    });
   });
 
   it("网址非法判 url 问题", () => {
@@ -101,9 +102,7 @@ describe("validateCustomShortcut", () => {
 describe("saveCustomShortcuts 闭环", () => {
   it("写回后读取得到同样的条目（trim 名称、规范化网址）", () => {
     saveCustomShortcuts([{ id: "1", label: "  站点 ", url: "https://Example.com/" }]);
-    expect(loadCustomShortcuts()).toEqual([
-      { id: "1", label: "站点", url: "https://example.com" },
-    ]);
+    expect(loadCustomShortcuts()).toEqual([{ id: "1", label: "站点", url: "https://example.com" }]);
   });
 
   it("上限常量为 12", () => {

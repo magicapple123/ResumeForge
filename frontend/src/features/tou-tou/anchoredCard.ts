@@ -202,10 +202,7 @@ export function clampAnchoredCardVertical(
     side = spaceBelow > spaceAbove ? "below" : "above";
   }
 
-  const top =
-    side === "above"
-      ? input.orbTop - gap - cardHeight
-      : orbBottom + gap;
+  const top = side === "above" ? input.orbTop - gap - cardHeight : orbBottom + gap;
 
   const minTop = margin;
   const maxTop = Math.max(margin, input.viewportHeight - margin - cardHeight);

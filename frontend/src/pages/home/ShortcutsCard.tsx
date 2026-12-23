@@ -8,12 +8,7 @@
  * 内置入口存旧键 `rf.home.shortcuts`（路由 key 数组）；自定义链接独立存
  * `rf.home.shortcuts.custom`（见 ./shortcutStorage.ts），两套数据互不影响。
  */
-import {
-  DeleteOutlined,
-  EditOutlined,
-  LinkOutlined,
-  PlusOutlined,
-} from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, LinkOutlined, PlusOutlined } from "@ant-design/icons";
 import { Button, Card, Checkbox, Input, Modal, Typography } from "antd";
 import { Link } from "react-router-dom";
 import { useState } from "react";

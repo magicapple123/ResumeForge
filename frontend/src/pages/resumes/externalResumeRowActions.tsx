@@ -151,9 +151,7 @@ export function jobCell(item: JobCellSource, onOpenJob: (jobId: number) => void,
       className={isGroup ? "external-resume-group-title" : "external-resume-job-name"}
     >
       {item.job_title}
-      {company ? (
-        <span className="external-resume-job-company"> · {company}</span>
-      ) : null}
+      {company ? <span className="external-resume-job-company"> · {company}</span> : null}
     </CtrlClickJobLink>
   );
 }

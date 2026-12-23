@@ -389,9 +389,7 @@ describe("ExternalResumeFileTable · 换行与名称区分（006）", () => {
             name: "with-company.txt",
           }),
         ),
-        fileUnit(
-          item(10, { job_id: 6, job_title: "PM", job_company: "", name: "no-company.txt" }),
-        ),
+        fileUnit(item(10, { job_id: 6, job_title: "PM", job_company: "", name: "no-company.txt" })),
       ],
     });
 
