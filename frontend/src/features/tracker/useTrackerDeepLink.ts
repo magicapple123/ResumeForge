@@ -39,6 +39,12 @@ export interface TrackerDeepLinks {
 /** 可以被单独清除的深链键。 */
 export type TrackerDeepLinkKey = "job_id" | "reminder" | "track" | "reminders" | "create_reminder";
 
+/**
+ * 筛选态键（`status` / `keyword` / `sort` / `order` / `hide_collected_jobs`）不属于
+ * 深链：`clear()` 只删上面登记的深链键，筛选键由页面的 URL effect 自己写/删，绝不在
+ * 这里被清掉。
+ */
+
 /** URL 参数里出现的键名（与后端的 deep_link 逐字对应，不许改名）。 */
 export const TRACKER_DEEP_LINK_KEYS: readonly TrackerDeepLinkKey[] = [
   "job_id",

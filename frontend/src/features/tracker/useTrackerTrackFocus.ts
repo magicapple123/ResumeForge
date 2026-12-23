@@ -16,6 +16,11 @@
  *    并打高亮，`TRACK_FOCUS_HIGHLIGHT_MS` 后自动摘掉（`setTimeout`，卸载时清理）。
  *    **临时底色，不是常驻左色条**（那条已按用户意见砍掉）。
  *
+ * ## 不在当前页（015-05）
+ *
+ * 收窄到该岗位后，这条记录仍不在当前加载集合里（已被筛选/分页排除）：页面不强行高亮，
+ * 而是经 `onOutside` 打开详情抽屉并标「当前未显示在日程中」，保留用户原有筛选。
+ *
  * ## 404 是正常分支
  *
  * 记录可能已被删：这时只提示一句、把 `track` 参数去掉，**保持用户原来的视图**
@@ -25,6 +30,7 @@ import { useEffect, useRef, useState } from "react";
 import { getTrack } from "../../api/tracker";
 import { t } from "../../i18n";
 import { useToast } from "../../hooks/useToast";
+import type { Track } from "../../types";
 
 /** 高亮保留时长：够看清"就是这一条"，又不至于一直亮着。 */
 export const TRACK_FOCUS_HIGHLIGHT_MS = 2000;
@@ -38,12 +44,23 @@ export interface TrackFocusOptions {
   onFilterJob: (jobId: number) => void;
   /** 记录不存在/已删（404）：清掉 `track` 参数，页面留在列表。 */
   onMissing: () => void;
+  /** 解析成功回调：带上完整记录，页面据此回写深链状态。 */
+  onResolved?: (track: Track) => void;
+  /** 收窄筛选后仍不在当前加载集合：页面开详情抽屉并标「未显示在日程中」。 */
+  onOutside?: (track: Track) => void;
+}
+
+export interface TrackFocusResult {
+  /** 当前要高亮的行 id（`null` = 没有高亮）。 */
+  highlightedId: number | null;
+  /** 已解析成功的那条记录；`null` = 没有深链或解析未成功。 */
+  resolvedTrack: Track | null;
 }
 
 /**
- * 返回**当前要高亮的行 id**（`null` = 没有高亮）。
+ * 返回当前高亮行 id 与已解析记录。
  *
- * 依赖里的三个回调必须稳定（页面用 `useCallback` 给），否则每次渲染都会取消上一次
+ * 依赖里的回调必须稳定（页面用 `useCallback` 给），否则每次渲染都会取消上一次
  * 正在飞的请求。
  */
 export function useTrackerTrackFocus({
@@ -51,10 +68,13 @@ export function useTrackerTrackFocus({
   loadedIds,
   onFilterJob,
   onMissing,
-}: TrackFocusOptions): number | null {
+  onResolved,
+  onOutside,
+}: TrackFocusOptions): TrackFocusResult {
   const toast = useToast();
   const [target, setTarget] = useState<{ id: number; jobId: number | null } | null>(null);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const [resolvedTrack, setResolvedTrack] = useState<Track | null>(null);
   /**
    * 已经**解析成功**的 trackId（用于避免重复请求同一条）。
    *
@@ -74,6 +94,8 @@ export function useTrackerTrackFocus({
    * ref 记住"这一条点过了"，清除 action 才不会被自己撤销。
    */
   const appliedFor = useRef<number | null>(null);
+  /** 已经报过"不在当前页"的行 id：避免 loadedIds 反复刷新时重复回调。 */
+  const outsideFor = useRef<number | null>(null);
 
   // 阶段一：id → (行 id, 岗位 id)。
   //
@@ -84,8 +106,10 @@ export function useTrackerTrackFocus({
     if (trackId === null) {
       resolvedFor.current = null;
       appliedFor.current = null;
+      outsideFor.current = null;
       setTarget(null);
       setHighlightedId(null);
+      setResolvedTrack(null);
       return;
     }
     if (resolvedFor.current === trackId) return;
@@ -96,6 +120,8 @@ export function useTrackerTrackFocus({
         // 成功后才占位（见上面 resolvedFor 的注释）。
         resolvedFor.current = trackId;
         setTarget({ id: track.id, jobId: track.job_id ?? null });
+        setResolvedTrack(track);
+        onResolved?.(track);
         // 先收窄到该岗位：同一岗位多条进度时列表仍能命中这一条。
         if (track.job_id != null) onFilterJob(track.job_id);
       })
@@ -107,7 +133,7 @@ export function useTrackerTrackFocus({
     return () => {
       cancelled = true;
     };
-  }, [trackId, onFilterJob, onMissing, toast]);
+  }, [trackId, onFilterJob, onMissing, onResolved, toast]);
 
   // 阶段二：等这一行真的在列表里，才把它点亮（"行到位"是外部数据的变化，不是渲染期
   // 能算出来的东西：列表是异步分页拉的）。
@@ -118,6 +144,15 @@ export function useTrackerTrackFocus({
     appliedFor.current = target.id;
     setHighlightedId(target.id);
   }, [target, loadedIds]);
+
+  // 不在当前页：收窄筛选后这条仍没进加载集合，交页面开详情抽屉 + 未在日程中的提示。
+  useEffect(() => {
+    if (target === null || resolvedTrack === null) return;
+    if (loadedIds.includes(target.id)) return;
+    if (outsideFor.current === target.id) return;
+    outsideFor.current = target.id;
+    onOutside?.(resolvedTrack);
+  }, [target, resolvedTrack, loadedIds, onOutside]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // 滚动 + 到点摘掉高亮。timer 在卸载时清理（不留一个 2 秒后才炸的 setState）。
@@ -132,5 +167,5 @@ export function useTrackerTrackFocus({
     return () => clearTimeout(timer);
   }, [highlightedId]);
 
-  return highlightedId;
+  return { highlightedId, resolvedTrack };
 }

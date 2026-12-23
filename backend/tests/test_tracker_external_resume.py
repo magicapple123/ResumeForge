@@ -209,29 +209,3 @@ def test_internal_link_still_freezes_a_delivery_snapshot(client, db_session):
     track_id = client.post("/api/tracker", json={**VALID, "resume_id": internal_id}).json()["id"]
 
     assert _delivery_count(db_session, track_id) == 1
-
-
-# ===== 识别合并不带入外部关联 =====
-
-
-def test_recognized_import_does_not_carry_the_external_link(client):
-    """合并走 ``_merge_into``（只改通知带来的字段）：手选的外部关联不该被导入抹掉。"""
-    external_id = _upload_external(client, "外部简历 A")
-    track_id = client.post(
-        "/api/tracker", json={**VALID, "external_resume_id": external_id}
-    ).json()["id"]
-
-    applied = client.post(
-        "/api/tracker/apply",
-        json={
-            "items": [{"company": "示例科技", "title": "后端开发实习生", "status": "interview"}],
-            "source": "recognized",
-        },
-    )
-    assert applied.status_code == 200, applied.text
-    assert applied.json()["updated"] == 1
-
-    detail = client.get(f"/api/tracker/{track_id}").json()
-    assert detail["status"] == "interview"
-    assert detail["external_resume_id"] == external_id
-    assert detail["resume_title"] == "外部简历 A"

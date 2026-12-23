@@ -67,16 +67,6 @@ export const TRACK_CHANNELS = [
 ] as const;
 export type TrackChannel = (typeof TRACK_CHANNELS)[number];
 
-/** 合并结论：这次识别对这条记录做了什么。 */
-export const MERGE_ACTIONS = ["created", "updated", "unchanged"] as const;
-export type MergeAction = (typeof MERGE_ACTIONS)[number];
-
-export const MERGE_ACTION_COLORS: Record<MergeAction, string> = {
-  created: "green",
-  updated: "blue",
-  unchanged: "default",
-};
-
 export interface TrackRecord {
   company: string;
   title: string;
@@ -160,33 +150,38 @@ export interface TrackList {
  */
 export type TrackStats = Omit<TrackList, "items" | "total">;
 
-/** 一条识别结果的合并预览：会新增、会更新，还是没变化。 */
-export interface TrackMergePreview {
-  record: TrackRecord;
-  action: MergeAction;
-  reason: string;
-  current_status: string;
-}
-
-export interface TrackParseResult {
-  items: TrackMergePreview[];
-  parse_engine: "ai" | "local";
-  notes: string[];
-}
-
-export interface TrackApplyResultItem {
+/**
+ * 线路图/今日待办的代表样本：概览接口返回的精简记录，只含渲染与打开详情所需字段，
+ * 不带 `note` / `evidence` 全文。
+ */
+export interface TrackSampleOut {
+  id: number;
   company: string;
   title: string;
-  action: string;
-  status: string;
-  reason: string;
+  status: TrackStatus;
+  applied_at: string;
+  status_date: string;
+  next_action: string;
+  next_action_date: string;
+  stage_note: string;
 }
 
-export interface TrackApplyResult {
-  items: TrackApplyResultItem[];
-  created: number;
-  updated: number;
-  unchanged: number;
+/**
+ * 顶部概览（基础范围：`keyword` + `job_id` + `hide_collected_jobs`，**不带 `status`**）。
+ * 顶部指标、`status_counts`、线路图五站样本、今日待办数量与预览都按这一份口径聚合。
+ */
+export interface TrackOverviewOut {
+  total: number;
+  status_counts: Partial<Record<TrackStatus, number>>;
+  active_count: number;
+  offer_count: number;
+  rejected_count: number;
+  month_count: number;
+  /** 每站最多一条代表样本；该状态 0 条时为 `null`（前端显示「暂无岗位」）。 */
+  stage_samples: Partial<Record<TrackStatus, TrackSampleOut | null>>;
+  today_count: number;
+  /** 今日待办预览（最多 6 条）。 */
+  today_items: TrackSampleOut[];
 }
 
 export function emptyTrack(): TrackPayload {

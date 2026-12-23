@@ -3,7 +3,7 @@
 
 tracker_extract.local_tracker_records 要求"公司 + 岗位 + 状态信号"三者齐了才
 产出条目，非常适合做**建议状态**；邮件识别只取它的结论当 suggested_status，
-绝不写 tracker（写进度必须走 API 的"预览 → 勾选 → 确认"）。
+不在这里写 tracker。
 """
 
 from __future__ import annotations

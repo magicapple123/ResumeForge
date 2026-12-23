@@ -17,6 +17,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Query, Session
 
 from ..models.followup import ApplicationFollowUp
+from ..models.job import Job
 from ..models.tracker import (
     STATUS_OFFER,
     STATUS_REJECTED,
@@ -24,6 +25,7 @@ from ..models.tracker import (
     ApplicationTrack,
     is_active,
 )
+from ..schemas.job import RECOGNITION_SOURCE_COLLECT
 from ..vocabulary.followup import FOLLOWUP_DECISION_CONTACTED
 from . import trash
 
@@ -52,19 +54,39 @@ def existing_track_ids(db: Session, track_ids: list[int]) -> set[int]:
 
 
 def _filtered_query(
-    db: Session, *, status: str = "", keyword: str = "", job_id: int | None = None
+    db: Session,
+    *,
+    status: str = "",
+    keyword: str = "",
+    job_id: int | None = None,
+    hide_collected_jobs: bool = False,
 ) -> Query[ApplicationTrack]:
     """list / summarize / iter_tracks **共用的过滤口径**：软删过滤 + 状态 + 关键词 + 岗位。
 
     抽出来是为了让统计永远跟列表同一口径——两处各写一遍过滤条件，迟早会改漏一边。
     ``job_id``（PR-13）：岗位深链时列表、统计与导出三处都按它过滤，否则会出现
     "列表是一家公司的岗位，漏斗和下载却是全部岗位"的口径分裂。None 表示不过滤。
+
+    ``hide_collected_jobs``（ISSUE-001）：为真时隐藏显式关联到「岗位采集」在架岗位的
+    进度记录。**必须显式放行 ``job_id IS NULL``**：SQL 三值逻辑下 ``NULL NOT IN (...)``
+    为未知，不放行的话未关联岗位的记录会被一并藏掉。岗位已软删不参与隐藏（``live_only``）。
     """
     query = db.query(ApplicationTrack).filter(trash.live_only(ApplicationTrack))
     if status:
         query = query.filter(ApplicationTrack.status == status)
     if job_id is not None:
         query = query.filter(ApplicationTrack.job_id == job_id)
+    if hide_collected_jobs:
+        collected_job_ids = select(Job.id).where(
+            Job.recognition_source == RECOGNITION_SOURCE_COLLECT,
+            trash.live_only(Job),
+        )
+        query = query.filter(
+            or_(
+                ApplicationTrack.job_id.is_(None),
+                ApplicationTrack.job_id.notin_(collected_job_ids),
+            )
+        )
     target = (keyword or "").strip()
     if target:
         like = f"%{target}%"
@@ -184,6 +206,7 @@ def list_tracks(
     status: str = "",
     keyword: str = "",
     job_id: int | None = None,
+    hide_collected_jobs: bool = False,
     limit: int | None = MAX_LIST_LIMIT,
 ) -> list[ApplicationTrack]:
     """按状态 / 关键词 / 岗位检索。
@@ -196,7 +219,15 @@ def list_tracks(
     不限量——**导出与助手工具必须传 None**：导出截断等于丢用户数据，助手工具自己
     有一层 limit 语义（见 tracker_tools），两层各管各的。
     """
-    query = _stage_ordered(_filtered_query(db, status=status, keyword=keyword, job_id=job_id))
+    query = _stage_ordered(
+        _filtered_query(
+            db,
+            status=status,
+            keyword=keyword,
+            job_id=job_id,
+            hide_collected_jobs=hide_collected_jobs,
+        )
+    )
     if limit is not None:
         query = query.limit(limit)
     return query.all()
@@ -210,6 +241,7 @@ def list_tracks_page(
     page: int = 1,
     page_size: int = 20,
     job_id: int | None = None,
+    hide_collected_jobs: bool = False,
     sort: str = DEFAULT_TRACK_SORT,
     order: str = "",
 ) -> tuple[list[ApplicationTrack], int]:
@@ -227,7 +259,13 @@ def list_tracks_page(
     20 条一页，本地排序只能排当页。缺省 ``stage`` 等于改造前的次序。
     """
     key, direction = normalize_track_sort(sort, order)
-    base = _filtered_query(db, status=status, keyword=keyword, job_id=job_id)
+    base = _filtered_query(
+        db,
+        status=status,
+        keyword=keyword,
+        job_id=job_id,
+        hide_collected_jobs=hide_collected_jobs,
+    )
     total = base.count()
     rows = (
         base.order_by(*track_order_by(key, direction))
@@ -251,7 +289,13 @@ _STATUS_ORDER = {
 
 
 def summarize(
-    db: Session, *, status: str = "", keyword: str = "", job_id: int | None = None
+    db: Session,
+    *,
+    status: str = "",
+    keyword: str = "",
+    job_id: int | None = None,
+    hide_collected_jobs: bool = False,
+    date_value: date | None = None,
 ) -> dict[str, Any]:
     """列表接口的统计部分：漏斗各阶段计数 + 几个一眼要看到的数字。
 
@@ -260,8 +304,17 @@ def summarize(
     只数返回的那一页。状态计数沿用旧行为：目录之外的状态也会出现在 ``status_counts``。
     ``job_id``（PR-13）：岗位深链时统计与列表同口径，不再出现"列表是一家公司、
     漏斗是全部岗位"的分裂。
+
+    ``date_value``：「本月投递」的基准日；缺省 ``date.today()``（旧 `/stats` 口径）。
+    overview 显式传入客户端本机日期，避免 UTC 偏差把月初记录算到上个月。
     """
-    base = _filtered_query(db, status=status, keyword=keyword, job_id=job_id)
+    base = _filtered_query(
+        db,
+        status=status,
+        keyword=keyword,
+        job_id=job_id,
+        hide_collected_jobs=hide_collected_jobs,
+    )
     rows = (
         base.with_entities(ApplicationTrack.status, func.count(ApplicationTrack.id))
         .group_by(ApplicationTrack.status)
@@ -274,7 +327,7 @@ def summarize(
     # 拿 UTC 去比会让月初的头八个小时落在上个月里，和用户看到的日历对不上。
     # SQL 用 LIKE 前缀匹配（applied_at 形如 YYYY-MM-DD）；NULL 与空串不命中，
     # 与旧实现 ``(applied_at or "").startswith(...)`` 语义一致。
-    month_prefix = date.today().strftime("%Y-%m")
+    month_prefix = (date_value or date.today()).strftime("%Y-%m")
     month_count = base.filter(ApplicationTrack.applied_at.like(f"{month_prefix}%")).count()
     return {
         "total": sum(counts.values()),
@@ -323,22 +376,48 @@ def latest_contacted_at(db: Session, track_ids: list[int]) -> dict[int, Any]:
 
 
 def iter_tracks(
-    db: Session, *, status: str = "", keyword: str = "", job_id: int | None = None
+    db: Session,
+    *,
+    status: str = "",
+    keyword: str = "",
+    job_id: int | None = None,
+    hide_collected_jobs: bool = False,
 ) -> Iterator[ApplicationTrack]:
     """按状态 / 关键词 / 岗位检索的**惰性**版本：排序与 :func:`list_tracks` 完全一致。
 
     导出（``limit=None`` 全量）专用：``yield_per`` 让 DBAPI 按批取行，端点不再
     fetchall 把万级记录一次性拖进内存。非导出路径（列表、统计）不经过这里。
     """
-    query = _stage_ordered(_filtered_query(db, status=status, keyword=keyword, job_id=job_id))
+    query = _stage_ordered(
+        _filtered_query(
+            db,
+            status=status,
+            keyword=keyword,
+            job_id=job_id,
+            hide_collected_jobs=hide_collected_jobs,
+        )
+    )
     return iter(query.yield_per(200))
 
 
 def count_tracks(
-    db: Session, *, status: str = "", keyword: str = "", job_id: int | None = None
+    db: Session,
+    *,
+    status: str = "",
+    keyword: str = "",
+    job_id: int | None = None,
+    hide_collected_jobs: bool = False,
 ) -> int:
     """当前筛选下的记录总数（排序无关）：导出文件名与流式读取各查一次，口径一致。"""
-    return int(_filtered_query(db, status=status, keyword=keyword, job_id=job_id).count())
+    return int(
+        _filtered_query(
+            db,
+            status=status,
+            keyword=keyword,
+            job_id=job_id,
+            hide_collected_jobs=hide_collected_jobs,
+        ).count()
+    )
 
 
 __all__ = [

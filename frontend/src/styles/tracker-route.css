@@ -1,0 +1,453 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 求职线路图（015-03 / 015-07）：五站渐变线路 + 代表岗位 + 今日待办 / 卡底筛选。
+   约束：本文件不写字面量颜色（只用 --rf-* token 与 color-mix），见 color-regression.test.ts。
+   汇总 @import 由 tracker-timeline.css（T-core）登记，本文件不挂入口。 */
+
+.tracker-route {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── 线路图画布 ─────────────────────────────────────────────────────────── */
+
+.tracker-route-map {
+  position: relative;
+  height: 176px;
+  margin: 7px 0 0;
+  isolation: isolate;
+  /* 淡网格点背景：不加大面积彩条 / 渐变卡。 */
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--rf-brand) 12%, transparent) 0.8px,
+    transparent 1px
+  );
+  background-size: 15px 15px;
+  background-position: 50% 5px;
+}
+
+.tracker-route-track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 176px;
+  z-index: -1;
+  overflow: visible;
+}
+
+.tracker-route-track path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.tracker-route-under {
+  stroke: color-mix(in srgb, var(--rf-brand) 10%, var(--rf-surface));
+  stroke-width: 13px;
+}
+
+.tracker-route-line {
+  stroke: url(#rf-route-colors);
+  stroke-width: 4.6px;
+}
+
+.tracker-route-tip {
+  stroke: var(--rf-stage-bar-offer);
+  stroke-width: 4.6px;
+}
+
+/* 渐变 stop 与五站横向位置一一对应（10/30/50/70/90%），相邻色平滑过渡。 */
+.tracker-route-track stop[data-stage="applied"] {
+  stop-color: var(--rf-stage-bar-applied);
+}
+
+.tracker-route-track stop[data-stage="screening"] {
+  stop-color: var(--rf-stage-bar-screening);
+}
+
+.tracker-route-track stop[data-stage="assessment"] {
+  stop-color: var(--rf-stage-bar-assessment);
+}
+
+.tracker-route-track stop[data-stage="interview"] {
+  stop-color: var(--rf-stage-bar-interview);
+}
+
+.tracker-route-track stop[data-stage="offer"] {
+  stop-color: var(--rf-stage-bar-offer);
+}
+
+/* ── 顶部 caption：主线岗位计数 + 今日待办 ────────────────────────────────── */
+
+.tracker-route-caption {
+  position: absolute;
+  top: 6px;
+  left: 2px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  line-height: 22px;
+  background: var(--rf-surface);
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+  padding: 0 6px;
+}
+
+.tracker-route-overall {
+  display: inline-flex;
+  gap: 6px;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-route-overall b {
+  font-weight: 600;
+  color: var(--rf-text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.tracker-route-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-route-today b {
+  font-weight: 600;
+  color: var(--rf-text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.tracker-route-today-caret {
+  font-size: 9px;
+}
+
+.tracker-route-today:disabled {
+  opacity: 0.6;
+}
+
+/* ── 五站 ─────────────────────────────────────────────────────────────── */
+
+.tracker-route-station[data-stage="applied"] {
+  --rf-stage: var(--rf-stage-bar-applied);
+}
+
+.tracker-route-station[data-stage="screening"] {
+  --rf-stage: var(--rf-stage-bar-screening);
+}
+
+.tracker-route-station[data-stage="assessment"] {
+  --rf-stage: var(--rf-stage-bar-assessment);
+}
+
+.tracker-route-station[data-stage="interview"] {
+  --rf-stage: var(--rf-stage-bar-interview);
+}
+
+.tracker-route-station[data-stage="offer"] {
+  --rf-stage: var(--rf-stage-bar-offer);
+}
+
+.tracker-route-station {
+  position: absolute;
+  left: var(--at-x);
+  top: var(--at-y);
+  width: 19.5%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tracker-route-stop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  position: absolute;
+  /* 圆环中心对齐站点锚点（--at-y）：stop 高 64、圆环 38，顶边上抬 45px。 */
+  top: -45px;
+  height: 64px;
+  padding: 0 8px;
+  gap: 5px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  overflow: visible;
+  color: var(--rf-text-body);
+  cursor: pointer;
+  /* 站点圆环压在样本层之上：避免透明 stop 盒被下方样本按钮盖住导致点到详情。 */
+  z-index: 2;
+}
+
+.tracker-route-stop-name {
+  line-height: 19px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--rf-surface);
+  padding: 0 4px;
+}
+
+.tracker-route-count {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 3px solid var(--rf-stage);
+  box-shadow: 0 0 0 3px var(--rf-surface);
+  background: var(--rf-surface);
+  font-size: 17px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--rf-stage);
+  transition:
+    transform 0.16s ease-out,
+    box-shadow 0.16s,
+    background-color 0.16s,
+    color 0.16s,
+    border-color 0.16s;
+}
+
+/* 选中：实心品牌环 + 阶段色 soft ring；零条站点淡化但仍可点。 */
+.tracker-route-station.is-picked .tracker-route-count {
+  background: var(--rf-brand-fill);
+  border-color: var(--rf-brand-fill);
+  color: var(--rf-on-brand);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--rf-stage) 23%, var(--rf-surface));
+}
+
+.tracker-route-station.is-vacant .tracker-route-count {
+  border-color: var(--rf-border-strong);
+  color: var(--rf-text-tertiary);
+}
+
+/* 悬停只放大圆环：不出现矩形边框 / 默认按钮框 / 闪框。 */
+.tracker-route-stop:hover .tracker-route-count {
+  transform: scale(1.065);
+}
+
+.tracker-route-stop:active .tracker-route-count {
+  transform: scale(0.96);
+  transition-duration: 70ms;
+}
+
+.tracker-route-stop:focus-visible .tracker-route-count,
+.tracker-route-sample:focus-visible,
+.tracker-route-filter:focus-visible {
+  outline: 2px solid var(--rf-info);
+  outline-offset: 3px;
+}
+
+/* ── 代表岗位 ─────────────────────────────────────────────────────────── */
+
+.tracker-route-sample {
+  position: relative;
+  margin-top: 28px;
+  padding: 0 7px;
+  height: 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  max-width: 100%;
+  font-size: 12px;
+  background: var(--rf-surface);
+  color: var(--rf-text-secondary);
+  line-height: 18px;
+  border: 0;
+  box-shadow: none;
+  z-index: 1;
+}
+
+.tracker-route-sample::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  height: 8px;
+  left: 50%;
+  border-left: 1px dashed var(--rf-border-strong);
+}
+
+.tracker-route-sample > span {
+  display: block;
+  white-space: pre;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.tracker-route-sample-company {
+  font-weight: 600;
+  color: var(--rf-text-body);
+  font-size: 13px;
+}
+
+.tracker-route-sample-due {
+  color: var(--rf-text-secondary);
+}
+
+.tracker-route-sample-due.is-due {
+  color: var(--rf-warning-text);
+  font-weight: 600;
+}
+
+.tracker-route-sample-due.is-overdue {
+  color: var(--rf-danger);
+  font-weight: 600;
+}
+
+.tracker-route-none {
+  padding-top: 31px;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+/* ── 卡底：说明 + 待确认 / 已结束 ──────────────────────────────────────── */
+
+.tracker-route-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  border-top: 1px solid var(--rf-border);
+  padding-top: 6px;
+}
+
+.tracker-route-filters {
+  display: flex;
+  gap: 4px;
+}
+
+.tracker-route-filter {
+  display: inline-flex;
+  gap: 6px;
+  height: auto;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-route-filter.is-chosen {
+  background: var(--rf-brand-tint);
+  color: var(--rf-brand);
+  font-weight: 600;
+}
+
+.tracker-route-filter-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 移动端：纵向五站（结构不变，纯 CSS 重排） ──────────────────────────── */
+
+@media (max-width: 767px) {
+  .tracker-route-map {
+    height: auto;
+    padding: 0 0 5px;
+    background: none;
+  }
+
+  .tracker-route-caption {
+    position: static;
+    justify-content: space-between;
+    background: none;
+    margin: 0 0 6px;
+    padding: 0 3px;
+  }
+
+  .tracker-route-track {
+    display: none;
+  }
+
+  .tracker-route-station {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    transform: none;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 7px;
+  }
+
+  .tracker-route-stop {
+    position: static;
+    flex-direction: row-reverse;
+    flex: none;
+    gap: 11px;
+    height: 54px;
+    padding: 0 3px;
+  }
+
+  .tracker-route-stop::after {
+    content: "";
+    position: absolute;
+    width: 3px;
+    top: -2px;
+    bottom: -2px;
+    left: 18px;
+    background: var(--rf-stage);
+    z-index: -1;
+  }
+
+  .tracker-route-count {
+    width: 33px;
+    height: 33px;
+    border-width: 2px;
+    font-size: 15px;
+  }
+
+  .tracker-route-sample {
+    margin: 0;
+    align-items: flex-end;
+    max-width: 55%;
+    padding-inline: 3px;
+    min-width: 0;
+  }
+
+  .tracker-route-sample::before {
+    display: none;
+  }
+
+  .tracker-route-none {
+    padding: 0 4px;
+  }
+
+  .tracker-route-station:nth-of-type(2) .tracker-route-stop::after {
+    top: 26px;
+  }
+
+  .tracker-route-station:last-of-type .tracker-route-stop::after {
+    bottom: 26px;
+  }
+
+  .tracker-route-bottom {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+
+  .tracker-route-filter {
+    padding-inline: 4px;
+  }
+}
+
+/* ── 减弱动效：只留颜色反馈，去掉位移与过渡 ─────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .tracker-route-count,
+  .tracker-route-stop,
+  .tracker-route-sample,
+  .tracker-route-filter {
+    transition: none;
+  }
+
+  .tracker-route-stop:hover .tracker-route-count,
+  .tracker-route-stop:active .tracker-route-count {
+    transform: none;
+  }
+}

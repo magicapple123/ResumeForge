@@ -176,7 +176,6 @@ _TASK_ROUTES: tuple[tuple[str, str | None], ...] = (
     (r"^/api/job-match", TASK_JOB_MATCH),
     (r"^/api/webform", TASK_WEBFORM),
     (r"^/api/claims/draft$", TASK_CLAIMS),
-    (r"^/api/tracker/parse$", TASK_TRACKER),
     (r"^/api/profile/parse-text$", TASK_PROFILE_PARSE),
     (r"^/api/drill", TASK_DRILL),
     (r"^/api/apply/greeting", TASK_APPLY),

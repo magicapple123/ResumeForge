@@ -141,14 +141,18 @@ def test_no_candidate_stays_text(client, db_session):
 
 
 def test_derived_link_is_not_written_back(client, db_session):
-    """派生字段只影响一次显示：库里的 `job_id` 必须还是空的。"""
+    """派生字段只影响一次显示：库里的 `job_id` 必须还是空的。
+
+    015 起详情同样按单条记录下发派生链（唯一命中 → ``job_link_id``），但派生结果
+    绝不写回 ``application_track.job_id`` 列。
+    """
     job = _job(db_session)
     track_id = client.post("/api/tracker", json=BASE).json()["id"]
     _page(client)
 
     detail = client.get(f"/api/tracker/{track_id}").json()
     assert detail["job_id"] is None
-    assert detail["job_link_id"] is None  # 单条详情不做匹配（列表才是批量场景）
+    assert detail["job_link_id"] == job.id
     assert job.id is not None
 
 

@@ -39,8 +39,8 @@ const apiMocks = vi.hoisted(() => ({
   createTrack: vi.fn(),
   updateTrack: vi.fn(),
   deleteTrack: vi.fn(),
-  parseTracks: vi.fn(),
-  applyTracks: vi.fn(),
+  getTrackOverview: vi.fn(),
+  listTodayTracks: vi.fn(),
   exportTracks: vi.fn(),
 }));
 
@@ -68,6 +68,7 @@ vi.mock("../api/settings", () => settingsMocks);
 const LINKED_TITLE = "Board interview with Acme";
 const ARCHIVED_TITLE = "Old notice from last week";
 const OTHER_TITLE = "Send the portfolio";
+const JOB_LABEL = "市场运营专员 · 示例科技";
 
 function makeReminder(id: number, title: string, status = "active") {
   return {
@@ -184,8 +185,8 @@ describe("TrackerPage 的 ?reminder= 深链", () => {
   it("非法值当作没有深链：不弹提示、不开任何浮层、URL 原样保留", async () => {
     renderPage(["/tracker?reminder=abc"], <LocationProbe />);
 
-    // 等首屏取数完成（统计接口被调用）之后再看有没有多余的浮层/提示。
-    await waitFor(() => expect(apiMocks.listTrackStats).toHaveBeenCalled());
+    // 等首屏取数完成（概览/日程接口被调用）之后再看有没有多余的浮层/提示。
+    await waitFor(() => expect(apiMocks.getTrackOverview).toHaveBeenCalled());
     expect(drawerTitle()).toBeNull();
     expect(panelOpen()).toBe(false);
     expect(screen.queryByText(t("trackerPage.reminder.notFound"))).toBeNull();
@@ -270,7 +271,91 @@ describe("?reminders=1 打开全部提醒面板（Q-24）", () => {
 
   it("?reminders=0 / 缺省 都不打开面板（开关而不是 id）", async () => {
     renderPage(["/tracker?reminders=0"], <LocationProbe />);
-    await waitFor(() => expect(apiMocks.listTrackStats).toHaveBeenCalled());
+    await waitFor(() => expect(apiMocks.getTrackOverview).toHaveBeenCalled());
     expect(panelOpen()).toBe(false);
+  });
+});
+
+/**
+ * ?job_id= 岗位深链（RF-11）：从原 TrackerPage.import-modal.test.tsx 迁入。
+ * ISSUE-002 下线通知导入链路后，导入预览用例随文件删除，这 4 条深链行为仍需保留覆盖。
+ */
+describe("TrackerPage ?job_id= 深链（RF-11）", () => {
+  it("带 job_id 进入：按其过滤并显示带岗位名的筛选标签", async () => {
+    jobApiMocks.getJob.mockResolvedValue({ id: 7, title: "市场运营专员", company: "示例科技" });
+    renderPage(["/tracker?job_id=7"]);
+
+    await waitFor(() =>
+      expect(apiMocks.listTracksPage).toHaveBeenCalledWith(
+        expect.objectContaining({ jobId: 7 }),
+        1,
+        20,
+        undefined,
+        undefined,
+      ),
+    );
+    const expectedTag = t("trackerPage.linkedJob.prefix", { label: JOB_LABEL });
+    await waitFor(() =>
+      expect(document.querySelector(".tracker-job-filter-tag")?.textContent).toContain(expectedTag),
+    );
+  });
+
+  it("清除按钮：移除 job_id 参数并重拉（不再带过滤）", async () => {
+    jobApiMocks.getJob.mockResolvedValue({ id: 7, title: "市场运营专员", company: "示例科技" });
+    renderPage(["/tracker?job_id=7"]);
+    await waitFor(() => expect(document.querySelector(".tracker-job-filter-tag")).not.toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: t("trackerPage.action.clearJobFilter") }));
+
+    await waitFor(() =>
+      expect(apiMocks.listTracksPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ jobId: undefined }),
+        1,
+        20,
+        undefined,
+        undefined,
+      ),
+    );
+    expect(document.querySelector(".tracker-job-filter-tag")).toBeNull();
+  });
+
+  it("岗位已删除：标签仍显示但写明实话，仍可清除", async () => {
+    jobApiMocks.getJob.mockRejectedValue(new Error("404"));
+    renderPage(["/tracker?job_id=7"]);
+
+    await waitFor(() =>
+      expect(document.querySelector(".tracker-job-filter-tag")?.textContent).toContain(
+        t("trackerPage.linkedJob.deleted"),
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: t("trackerPage.action.clearJobFilter") }));
+    await waitFor(() => expect(document.querySelector(".tracker-job-filter-tag")).toBeNull());
+  });
+
+  it("非法 job_id（非数字/≤0）一律忽略：不过滤、不出标签", async () => {
+    renderPage(["/tracker?job_id=abc"]);
+    await waitFor(() =>
+      expect(apiMocks.listTracksPage).toHaveBeenCalledWith(
+        expect.objectContaining({ jobId: undefined }),
+        1,
+        20,
+        undefined,
+        undefined,
+      ),
+    );
+    expect(document.querySelector(".tracker-job-filter-tag")).toBeNull();
+
+    cleanup();
+    renderPage(["/tracker?job_id=-3"]);
+    await waitFor(() =>
+      expect(apiMocks.listTracksPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ jobId: undefined }),
+        1,
+        20,
+        undefined,
+        undefined,
+      ),
+    );
+    expect(document.querySelector(".tracker-job-filter-tag")).toBeNull();
   });
 });

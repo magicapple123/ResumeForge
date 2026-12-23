@@ -5,13 +5,11 @@
 那个入口链接留在记录上。因为它会被渲染成 ``<a href target="_blank">``，校验是安全边界而
 不是格式洁癖——放行 ``javascript:`` 等于把用户输入变成可执行脚本。
 
-钉四件事：
+钉三件事：
 
 1. 创建 / 更新 / 列表都真的带回 ``link``（漏一处就是"保存后链接消失"）；
 2. 提交前 ``trim``，空串合法（两个字段都是选填，"清空"是正常动作）；
-3. 只放行 http/https 且有 host；``javascript:`` / ``file:`` / ``ftp:`` / 无 host 一律 422；
-4. **识别导入的更新保留已有 link**：导入走 ``_merge_into``（只改通知带来的字段），
-   不经过 ``_apply_payload``，所以不会把用户手填的链接抹掉。
+3. 只放行 http/https 且有 host；``javascript:`` / ``file:`` / ``ftp:`` / 无 host 一律 422。
 """
 
 from __future__ import annotations
@@ -130,27 +128,3 @@ def test_apply_payload_writes_the_link_onto_the_record(db_session):
     # 再写一次空串（用户清空）：必须跟着变空，不能"只写非空"。
     _apply_payload(record, TrackUpdate(**VALID, link=""))
     assert record.link == ""
-
-
-# ===== 识别导入不吞掉手填的链接 =====
-
-
-def test_recognized_import_update_keeps_the_link_the_user_typed(client):
-    """导入的更新走 ``_merge_into``，只改通知带来的字段——手填的链接不该被抹掉。"""
-    track_id = client.post(
-        "/api/tracker", json={**VALID, "link": "https://jobs.example.com/a/1"}
-    ).json()["id"]
-
-    applied = client.post(
-        "/api/tracker/apply",
-        json={
-            "items": [
-                {"company": "示例科技", "title": "后端开发实习生", "status": "interview"},
-            ],
-            "source": "recognized",
-        },
-    )
-    assert applied.status_code == 200
-    assert applied.json()["updated"] == 1
-
-    assert client.get(f"/api/tracker/{track_id}").json()["link"] == "https://jobs.example.com/a/1"

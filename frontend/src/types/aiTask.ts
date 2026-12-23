@@ -24,7 +24,6 @@ export type AiTaskKind =
   | "mail_ai_classify"
   | "jd_parse"
   | "greeting_preview"
-  | "tracker_parse"
   | "question_bank"
   | "ai_polish"
   // Q10 面试域：一轮问答与「改文字重问」的结果落会话消息表，分析只随 `result_ref` 回来。

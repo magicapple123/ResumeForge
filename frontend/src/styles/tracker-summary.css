@@ -59,6 +59,24 @@
   padding-inline-end: 0;
 }
 
+/* 窄屏：指标带收为 5 列网格，数字与标签纵向居中，不随线路图纵向折叠隐藏。 */
+@media (max-width: 767px) {
+  .tracker-metric-band {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    width: 100%;
+    row-gap: 8px;
+  }
+
+  .tracker-metric {
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    border-left: 0;
+    gap: 0;
+  }
+}
+
 .tracker-metric-value {
   color: var(--rf-text-body);
   font-size: 18px;

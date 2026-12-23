@@ -58,7 +58,7 @@ describe("useTrackerTrackFocus（#18）", () => {
 
     rerender({ onMissing: () => {} });
 
-    await waitFor(() => expect(result.current).toBe(TRACK.id));
+    await waitFor(() => expect(result.current.highlightedId).toBe(TRACK.id));
     // 关键：被取消的那次之后还发了一次（旧实现这里会一直是 1 次，且永远不高亮）。
     expect(apiMocks.getTrack.mock.calls.length).toBeGreaterThanOrEqual(2);
     // 顺手钉住"收窄筛选"这一步也没丢。
@@ -80,12 +80,12 @@ describe("useTrackerTrackFocus（#18）", () => {
       { wrapper },
     );
 
-    await waitFor(() => expect(result.current).toBe(TRACK.id));
+    await waitFor(() => expect(result.current.highlightedId).toBe(TRACK.id));
     const callsAfterResolve = apiMocks.getTrack.mock.calls.length;
 
     // 同一条深链引起的重渲染（父级刷新）不该再打一次接口。
     rerender();
-    await waitFor(() => expect(result.current).toBe(TRACK.id));
+    await waitFor(() => expect(result.current.highlightedId).toBe(TRACK.id));
     expect(apiMocks.getTrack.mock.calls.length).toBe(callsAfterResolve);
   });
 });

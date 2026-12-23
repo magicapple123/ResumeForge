@@ -227,17 +227,26 @@ def _run_list_application_tracks(db: Session, payload: ListApplicationTracksInpu
 def _run_get_application_track(db: Session, payload: GetApplicationTrackInput) -> ActionOutcome:
     from ...assistant_tools.tracker_tools import _tool_get_application_track
     from ...tracker import track_or_none, track_out
+    from ...tracker_job_link import resolve_job_links
+    from ...tracker_query import latest_contacted_at
 
     record = track_or_none(db, payload.track_id)
     if record is None:
         raise ActionError("not_found", f"求职进度 {payload.track_id} 不存在")
     # 工具文本沿用既有 handler（详情字段的拼装只此一份），路由侧用既有 track_out。
     legacy = _tool_get_application_track(db, {"track_id": payload.track_id})
+    detail = track_out(record)
+    # 详情补齐两个只读派生字段（与列表同一份批查询 helper）：最近一次「已联系」时刻、
+    # 岗位深链 id；note / evidence 仍走 track_out 全文，不做列表预览截断。
+    contacted = latest_contacted_at(db, [int(record.id)])
+    job_links = resolve_job_links(db, [record])
+    detail.latest_followup = contacted.get(int(record.id))
+    detail.job_link_id = job_links.get(int(record.id))
     return ActionOutcome(
         summary=legacy.summary,
         text=legacy.text,
         link=legacy.link,
-        data=track_out(record),
+        data=detail,
     )
 
 

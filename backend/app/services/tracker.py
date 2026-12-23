@@ -8,9 +8,8 @@
   monkeypatch ``freeze_delivery`` / ``record_status_change``，落点必须留在本模块；
 - 查询/过滤/统计口径在 ``tracker_query.py``（list/page/summarize/iter/count）；
 - CSV/JSON 导出在 ``tracker_csv.py``；
-- 合并（识别通知 → 计划 → 预览/确认）与 track 字段写入的单一实现在
-  ``tracker_merge.py``：``plan_merges`` 算出"每条会新增还是更新、为什么"，预览接口
-  原样返回，确认接口执行同一份计划（"预览=执行"契约）。
+- track 字段写入的共用辅助（``_find_by_key`` / ``_apply_payload``）在
+  ``tracker_merge.py``；识别通知的计划 / 预览 / 确认合并已随导入链路整条下线。
 
 本文件是对外门面：以下 re-export 保证既有消费方（``api/tracker.py``、
 ``assistant_tools/tracker_tools.py``）与测试的 import 路径与 ``__all__`` 契约不变。
@@ -38,13 +37,7 @@ from . import trash
 from .resume.resume_delivery import freeze_delivery, list_track_deliveries
 from .track_events import record_status_change, write_source
 from .tracker_csv import export_rows, iter_csv_chunks, to_csv, to_json
-from .tracker_merge import (
-    _apply_payload,
-    _find_by_key,
-    apply_merges,
-    plan_merges,
-    preview_merges,
-)
+from .tracker_merge import _apply_payload, _find_by_key
 from .tracker_query import (
     MAX_LIST_LIMIT,
     count_tracks,
@@ -59,7 +52,6 @@ from .tracker_query import (
 
 __all__ = [
     "MAX_LIST_LIMIT",
-    "apply_merges",
     "count_tracks",
     "create_track",
     "delete_track",
@@ -71,8 +63,6 @@ __all__ = [
     "list_track_deliveries",
     "list_tracks",
     "list_tracks_page",
-    "plan_merges",
-    "preview_merges",
     "record_applied",
     "save_track_record",
     "set_track_quick_fields",

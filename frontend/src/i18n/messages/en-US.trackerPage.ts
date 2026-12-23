@@ -10,12 +10,14 @@
 const trackerPage = {
   "trackerPage.title": "Job tracker",
   "trackerPage.subtitle":
-    "One record per company and role, moved forward as their messages arrive. Jobs sent from the apply console are recorded as Applied automatically; for anything later, paste in the message you received.",
+    "One record per company and role. Jobs sent from the apply console are recorded automatically, and you can add or update progress manually.",
   "trackerPage.action.reminders": "Reminders",
-  "trackerPage.action.import": "Import from messages",
   "trackerPage.action.export": "Export",
   "trackerPage.action.create": "Add entry",
   "trackerPage.action.clearJobFilter": "Clear the Job filter",
+  "trackerPage.action.viewDetail": "View details",
+  "trackerPage.action.viewJob": "Open linked Job",
+  "trackerPage.action.quickEdit": "Quick edit",
   "trackerPage.export.csv": "Export CSV (opens directly in Excel)",
   "trackerPage.export.json": "Export JSON",
   "trackerPage.error.deleteFailed": "Delete failed",
@@ -31,6 +33,8 @@ const trackerPage = {
   "trackerPage.filter.statusAria": "Tracker status filter",
   "trackerPage.filter.allStatuses": "All statuses",
   "trackerPage.filter.searchPlaceholder": "Search company, role, notes or next step",
+  "trackerPage.filter.hideCollectedJobs": "Hide roles collected from the apply console",
+  /** R13 sort menu: field + direction; "stage first" is a fixed order with no direction. */
   "trackerPage.sort.stage": "Stage first",
   "trackerPage.sort.fixed": "fixed",
   "trackerPage.sort.updated": "Recently updated",
@@ -53,11 +57,73 @@ const trackerPage = {
   "trackerPage.trackFocus.missing": "That progress entry is gone (it may have been deleted)",
   "trackerPage.empty.filtered": "No entry matches the filters",
   "trackerPage.empty.initial":
-    "No tracker entries yet. Jobs sent from the apply console show up here automatically; you can also use Import from messages to bring in progress from your inbox.",
+    "No tracker entries yet. Jobs sent from the apply console show up here automatically; you can also add one manually with Add entry.",
   "trackerPage.pagination.total": "{count} in total",
   "trackerPage.modal.reminderTitle": "Calendar reminders",
   /** Deep link `?reminder=N` points at a reminder that is no longer in the list. */
   "trackerPage.reminder.notFound": "That reminder is gone - it may be deleted",
+
+  /** Detail drawer (015-05). */
+  "trackerPage.detail.title": "Entry details",
+  "trackerPage.detail.edit": "Edit",
+  "trackerPage.detail.nextAction": "Next step",
+  "trackerPage.detail.datesTitle": "Key dates",
+  "trackerPage.detail.dateApplied": "Applied date",
+  "trackerPage.detail.dateStatus": "Status updated",
+  "trackerPage.detail.dateNextAction": "Next step due",
+  "trackerPage.detail.dateEmpty": "No date",
+  "trackerPage.detail.resume": "Resume used",
+  "trackerPage.detail.followup": "Latest follow-up",
+  "trackerPage.detail.link": "Linked URL",
+  "trackerPage.detail.note": "Notes",
+  "trackerPage.detail.evidence": "Evidence",
+  "trackerPage.detail.linkedOutside": "Not shown in the current schedule",
+  "trackerPage.detail.loading": "Loading entry details…",
+  "trackerPage.detail.error": "Could not load the details. Please retry.",
+  "trackerPage.detail.resumeExternal": " (external)",
+  "trackerPage.detail.resumeHistorical": " (historical)",
+  /** Today's to-do drawer (015-05). */
+  "trackerPage.today.title": "Today's to-dos",
+  "trackerPage.today.empty": "No follow-ups due today",
+  "trackerPage.today.count": "{count} in total",
+  "trackerPage.today.viewAll": "View all",
+
+  /** Parallel schedule timeline (015-04): title, count, legend, span and header. */
+  "trackerPage.agenda.title": "Parallel schedule",
+  "trackerPage.agenda.totals": "{count} jobs",
+  "trackerPage.agenda.legend.applied": "Applied",
+  "trackerPage.agenda.legend.status": "Status update",
+  "trackerPage.agenda.legend.next": "Next step",
+  "trackerPage.agenda.span2": "2 weeks",
+  "trackerPage.agenda.span4": "4 weeks",
+  "trackerPage.agenda.span6": "6 weeks",
+  "trackerPage.agenda.moveEarlier": "View earlier dates",
+  "trackerPage.agenda.moveLater": "View later dates",
+  "trackerPage.agenda.today": "Today",
+  "trackerPage.agenda.head.company": "Company / Role",
+  "trackerPage.agenda.head.stage": "Stage",
+  "trackerPage.agenda.head.next": "Next step",
+  "trackerPage.agenda.foot":
+    "A double ring means application and status updated on the same day; arrows mark dates outside the current range.",
+
+  /** Schedule row (015-04): date short labels and entry aria. */
+  "trackerPage.row.today": "Today",
+  "trackerPage.row.tomorrow": "Tomorrow",
+  "trackerPage.row.yesterday": "Yesterday",
+  "trackerPage.row.addAction": "+ Next step",
+  "trackerPage.row.detailAria": "View progress details for {name}",
+  "trackerPage.row.plotAria": "{company} schedule {dates}",
+
+  /** Job route map (015-03): region, counts, sample jobs, today's to-do entry. */
+  "trackerPage.route.regionAria": "Job route map",
+  "trackerPage.route.overallLabel": "Main-line jobs",
+  "trackerPage.route.overallLabelScoped": "Matching main-line jobs",
+  "trackerPage.route.emptySample": "No job yet",
+  "trackerPage.route.caption": "Stations show current counts · click to filter the schedule below",
+  "trackerPage.route.stationAria": "{stage}: {count} jobs",
+  "trackerPage.route.todayAria": "{count} today's to-dos",
+  "trackerPage.route.todayMore": "View all {count} today's to-dos",
+  "trackerPage.route.tooltipNext": "{date}: {action}",
 } as const;
 
 export default trackerPage;

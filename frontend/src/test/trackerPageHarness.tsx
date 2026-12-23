@@ -2,11 +2,8 @@
 /**
  * TrackerPage 测试共用的夹具、渲染与 mock 重置脚手架。
  *
- * 2026-10-22（行数预算审计 A10）：TrackerPage.test.tsx 按自身豁免的触发条件拆分为
- * 「页面通用行为 + 统计卡配色」（TrackerPage.test.tsx）与「导入预览 + ?job_id= 深链」
- * （TrackerPage.import-modal.test.tsx）两个文件。vi.mock 声明必须留在各测试文件内
- * （vitest 的 mock 注册是文件级的），但 Track 夹具、渲染辅助与 mock 重置逻辑只有
- * 一份实现——就是本文件。
+ * vi.mock 声明必须留在各测试文件内（vitest 的 mock 注册是文件级的），但 Track 夹具、
+ * 渲染辅助与 mock 重置逻辑只有一份实现——就是本文件。
  *
  * 命名遵循 src/test/ 下既有共享测试基建的约定（profilePageHarness.tsx /
  * assistantPageHarness.tsx 同款），不带 `.test.` 后缀（不会被 vitest 收集、也不会被
@@ -18,7 +15,7 @@ import { StrictMode } from "react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import type { Mock } from "vitest";
-import type { Track, TrackList } from "../types";
+import type { Track, TrackList, TrackOverviewOut, TrackSampleOut } from "../types";
 import type { Page } from "../types/common";
 import TrackerPage from "../pages/TrackerPage";
 
@@ -31,14 +28,18 @@ export interface TrackerApiMocks {
   createTrack: Mock;
   updateTrack: Mock;
   deleteTrack: Mock;
-  parseTracks: Mock;
-  applyTracks: Mock;
+  /** 顶部概览（基础范围，不带 status）。 */
+  getTrackOverview: Mock;
+  /** 今日待办分页。 */
+  listTodayTracks: Mock;
   exportTracks: Mock;
   /**
    * 状态就地改（整改 #15）。可选：2026-11-26 之前写的用例不关心这条端点，
    * 它们的 `vi.hoisted` 里没有这个 mock（`resetTrackerApiMocks` 只复位给了的键）。
    */
   patchTrackStatus?: Mock;
+  /** 就地改阶段说明 / 下一步 / 截止日期。可选，同 `patchTrackStatus`。 */
+  patchTrackQuickFields?: Mock;
 }
 
 /** 测试文件里 `vi.hoisted` 创建的那组 ../api/jobs mock 的形状。 */
@@ -98,6 +99,50 @@ export function makePage(items: Track[], total = items.length): Page<Track> {
   return { items, total };
 }
 
+/** 概览响应（基础范围）：统计字段从记录推导，样本/今日项默认空，用例按需覆盖。 */
+export function makeOverview(items: Track[]): TrackOverviewOut {
+  const counts: Record<string, number> = {};
+  for (const item of items) counts[item.status] = (counts[item.status] ?? 0) + 1;
+  return {
+    total: items.length,
+    status_counts: counts,
+    active_count: items.filter((item) => item.status !== "offer" && item.status !== "rejected")
+      .length,
+    offer_count: counts.offer ?? 0,
+    rejected_count: counts.rejected ?? 0,
+    month_count: items.filter((item) => item.applied_at.startsWith("2026-09")).length,
+    stage_samples: {},
+    today_count: 0,
+    today_items: [],
+  };
+}
+
+/** 把完整记录压成概览/今日接口返回的精简样本。 */
+export function makeSample(track: Track): TrackSampleOut {
+  const {
+    id,
+    company,
+    title,
+    status,
+    applied_at,
+    status_date,
+    next_action,
+    next_action_date,
+    stage_note,
+  } = track;
+  return {
+    id,
+    company,
+    title,
+    status,
+    applied_at,
+    status_date,
+    next_action,
+    next_action_date,
+    stage_note,
+  };
+}
+
 /**
  * 渲染整页（与拆分前逐字节等价的挂载方式：MemoryRouter + AntdApp 包裹一并下沉）。
  *
@@ -134,6 +179,8 @@ export function resetTrackerApiMocks(mocks: TrackerApiMocks, jobs: TrackerJobApi
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listTrackStats.mockResolvedValue(makeStats([]));
   mocks.listTracksPage.mockResolvedValue(makePage([]));
+  mocks.getTrackOverview?.mockResolvedValue(makeOverview([]));
+  mocks.listTodayTracks?.mockResolvedValue(makePage([]));
   jobs.listJobs.mockReset().mockRejectedValue(new Error("jobs unavailable"));
   jobs.getJob.mockReset().mockRejectedValue(new Error("job unavailable"));
 }

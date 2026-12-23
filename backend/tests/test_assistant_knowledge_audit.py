@@ -126,7 +126,7 @@ README_FEATURE_KEYS: dict[str, tuple[str, ...]] = {
     "网申填表": ("web_form_fill", "web_form_browser", "web_form_records"),
     "放宽模式": ("web_form_fill",),
     "填表时学到的": ("web_form_learning",),
-    "求职进度": ("tracker", "tracker_import"),
+    "求职进度": ("tracker",),
     "日历提醒": ("reminders",),
     "内推管理": ("referral",),
     "求职数据看板": ("analytics",),

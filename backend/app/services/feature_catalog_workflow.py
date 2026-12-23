@@ -124,12 +124,6 @@ PROGRESS_AND_ASSISTANT: tuple[FeatureEntry, ...] = (
         ("list_application_tracks", "get_application_track"),
     ),
     FeatureEntry(
-        "tracker_import",
-        "求职进度",
-        "从通知导入",
-        "求职进度 → 「从通知导入」：粘贴文字 / 截图 / pdf / docx → 识别后**先预览**「新增记录 / 更新进度 / 已是最新，未改动」及依据，确认后才写入",
-    ),
-    FeatureEntry(
         "reminders",
         "求职进度",
         "日历提醒",

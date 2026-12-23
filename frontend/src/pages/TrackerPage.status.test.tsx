@@ -16,6 +16,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import { TRACK_STATUS_LABEL_KEYS } from "../i18n/enum/tracker";
+import { todayStamp } from "../features/tracker/trackDates";
 import {
   cleanupTrackerPage,
   makePage,
@@ -33,8 +34,8 @@ const apiMocks = vi.hoisted(() => ({
   createTrack: vi.fn(),
   updateTrack: vi.fn(),
   deleteTrack: vi.fn(),
-  parseTracks: vi.fn(),
-  applyTracks: vi.fn(),
+  getTrackOverview: vi.fn(),
+  listTodayTracks: vi.fn(),
   exportTracks: vi.fn(),
   patchTrackStatus: vi.fn(),
 }));
@@ -77,6 +78,17 @@ beforeEach(() => {
   const track = makeTrack({ id: 5, company: COMPANY, title: JOB, status: "applied" });
   apiMocks.listTracksPage.mockResolvedValue(makePage([track]));
   apiMocks.listTrackStats.mockResolvedValue(makeStats([track]));
+  apiMocks.getTrackOverview.mockResolvedValue({
+    total: 1,
+    status_counts: {},
+    active_count: 1,
+    offer_count: 0,
+    rejected_count: 0,
+    month_count: 1,
+    stage_samples: [],
+    today_count: 0,
+    today_items: [],
+  });
   apiMocks.patchTrackStatus.mockResolvedValue({ ...track, status: "interview" });
 });
 
@@ -87,23 +99,24 @@ describe("TrackerPage 的状态就地改（#15）", () => {
     renderPage();
     await screen.findByText(COMPANY);
     const listCalls = apiMocks.listTracksPage.mock.calls.length;
-    const statsCalls = apiMocks.listTrackStats.mock.calls.length;
+    const overviewCalls = apiMocks.getTrackOverview.mock.calls.length;
 
     await openStatusMenu();
     fireEvent.click(await statusMenuItem("interview"));
 
     await waitFor(() => expect(apiMocks.patchTrackStatus).toHaveBeenCalledTimes(1));
-    expect(apiMocks.patchTrackStatus).toHaveBeenCalledWith(5, "interview");
+    // 015-05：快速改状态显式带当天 `status_date`（后端"传了才写"契约不变）。
+    expect(apiMocks.patchTrackStatus).toHaveBeenCalledWith(5, "interview", todayStamp());
     // toast 里说清改成了哪一格（不是"保存成功"这种没有信息量的话）。
     expect(
       await screen.findByText(
         t("trackerUi.card.statusChanged", { status: t(TRACK_STATUS_LABEL_KEYS.interview) }),
       ),
     ).toBeInTheDocument();
-    // 漏斗与列表同一份筛选：只刷一边会让数字停在旧值。
+    // 概览与列表同一份筛选：只刷一边会让顶部数字停在旧值。
     await waitFor(() => {
       expect(apiMocks.listTracksPage.mock.calls.length).toBeGreaterThan(listCalls);
-      expect(apiMocks.listTrackStats.mock.calls.length).toBeGreaterThan(statsCalls);
+      expect(apiMocks.getTrackOverview.mock.calls.length).toBeGreaterThan(overviewCalls);
     });
   });
 
@@ -118,8 +131,8 @@ describe("TrackerPage 的状态就地改（#15）", () => {
     fireEvent.click(await screen.findByRole("button", { name: t("toast.undo.label") }));
 
     await waitFor(() => expect(apiMocks.patchTrackStatus).toHaveBeenCalledTimes(2));
-    // 第二次是"改回来"：目标状态是这一行原来的 applied。
-    expect(apiMocks.patchTrackStatus).toHaveBeenLastCalledWith(5, "applied");
+    // 第二次是"改回来"：目标状态是这一行原来的 applied；撤销同样记当天日期。
+    expect(apiMocks.patchTrackStatus).toHaveBeenLastCalledWith(5, "applied", todayStamp());
   });
 
   it("提交未完成时连点：不会写第二条事件", async () => {

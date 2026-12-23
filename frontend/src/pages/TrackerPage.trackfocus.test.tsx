@@ -36,8 +36,8 @@ const apiMocks = vi.hoisted(() => ({
   createTrack: vi.fn(),
   updateTrack: vi.fn(),
   deleteTrack: vi.fn(),
-  parseTracks: vi.fn(),
-  applyTracks: vi.fn(),
+  getTrackOverview: vi.fn(),
+  listTodayTracks: vi.fn(),
   exportTracks: vi.fn(),
 }));
 
@@ -95,6 +95,7 @@ beforeEach(() => {
   apiMocks.listTracksPage.mockResolvedValue(makePage([TRACK]));
   apiMocks.listTrackStats.mockResolvedValue(makeStats([TRACK]));
   apiMocks.getTrack.mockResolvedValue(TRACK);
+  jobApiMocks.getJob.mockResolvedValue({ id: JOB_ID, title: JOB, company: COMPANY });
   // jsdom 没有 scrollIntoView：补一个探针，用来断言"真的滚过去了"。
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -116,6 +117,8 @@ describe("TrackerPage 的 ?track= 深链（#18）", () => {
       expect.objectContaining({ jobId: JOB_ID }),
       1,
       20,
+      undefined,
+      undefined,
     );
     expect(trackNode(TRACK_ID)?.className).toContain("is-highlighted");
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
@@ -159,7 +162,7 @@ describe("TrackerPage 的 ?track= 深链（#18）", () => {
     expect(await screen.findByText(t("trackerPage.trackFocus.missing"))).toBeInTheDocument();
     // 不崩、不空高亮：列表照常可用。
     expect(await screen.findByText(COMPANY)).toBeInTheDocument();
-    expect(document.querySelector(".track-card.is-highlighted")).toBeNull();
+    expect(document.querySelector(".agenda-row.is-highlighted")).toBeNull();
     // 参数被 clean 掉，避免用户刷新又踩一次同一个 404。
     await waitFor(() => expect(currentUrl()).not.toContain("track="));
   });
@@ -169,7 +172,7 @@ describe("TrackerPage 的 ?track= 深链（#18）", () => {
 
     await screen.findByText(COMPANY);
     expect(apiMocks.getTrack).not.toHaveBeenCalled();
-    expect(document.querySelector(".track-card.is-highlighted")).toBeNull();
+    expect(document.querySelector(".agenda-row.is-highlighted")).toBeNull();
     // 非法值不静默删参数（可能是别人拼错的链接），页面照常可用。
     expect(currentUrl()).toContain("track=0");
   });

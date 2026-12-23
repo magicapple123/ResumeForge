@@ -59,8 +59,6 @@ AI_TASK_KIND_MAIL_AI_CLASSIFY = "mail_ai_classify"
 AI_TASK_KIND_JD_PARSE = "jd_parse"
 #: 求职信预览（#26）：按岗位生成招呼语预览，不创建投递任务。
 AI_TASK_KIND_GREETING_PREVIEW = "greeting_preview"
-#: 求职进度解析（#25）：从粘贴文本 / URL 解析投递进度条目。
-AI_TASK_KIND_TRACKER_PARSE = "tracker_parse"
 #: 题库生成（#17）：按岗位 + 简历 + 台账生成面试题库。
 AI_TASK_KIND_QUESTION_BANK = "question_bank"
 #: AI 润色（#16）：润色一段选中文字，结果落 result_ref 供切页回来回填。
@@ -107,7 +105,6 @@ AI_TASK_KINDS: tuple[str, ...] = (
     AI_TASK_KIND_MAIL_AI_CLASSIFY,
     AI_TASK_KIND_JD_PARSE,
     AI_TASK_KIND_GREETING_PREVIEW,
-    AI_TASK_KIND_TRACKER_PARSE,
     AI_TASK_KIND_QUESTION_BANK,
     AI_TASK_KIND_AI_POLISH,
     AI_TASK_KIND_EXTERNAL_OCR,
@@ -213,7 +210,6 @@ __all__ = [
     "AI_TASK_KIND_RESUME_GENERATE",
     "AI_TASK_KIND_RESUME_REWRITE",
     "AI_TASK_KIND_RESUME_RISK",
-    "AI_TASK_KIND_TRACKER_PARSE",
     "AI_TASK_KIND_WEBFORM_FILL",
     "AI_TASK_KINDS",
     "AI_TASK_STATUSES",

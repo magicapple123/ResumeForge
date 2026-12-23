@@ -26,7 +26,6 @@ from ..models.ai_task import (
     AI_TASK_KIND_GREETING_PREVIEW,
     AI_TASK_KIND_MAIL_AI_DRAFT,
     AI_TASK_KIND_QUESTION_BANK,
-    AI_TASK_KIND_TRACKER_PARSE,
 )
 from ..schemas.claim import ClaimDraftRequest
 from ..services import trash
@@ -36,7 +35,6 @@ from ..services.llm import create_provider
 from ..services.llm.base import BaseLLMProvider, LLMError
 from ..services.mail_ai import drafts as mail_drafts
 from ..services.settings_service import get_llm_config
-from ..services.tracker_extract import extract_tracker_records
 from .ai_task_registry import AiTaskHandlerError, handler_payload_field, register_ai_task_handler
 
 logger = logging.getLogger(__name__)
@@ -244,86 +242,6 @@ def handle_greeting_preview(ctx: Any) -> None:
     ctx.set_result({"greeting": greeting, "source": "generated"})
 
 
-# ===== #25 求职进度解析 =====
-
-
-def handle_tracker_parse(ctx: Any) -> None:
-    """从粘贴文本 / 截图解析投递进度条目，**连合并预览一起带回**，不写库。
-
-    payload：``{"source_text": str, "image_data_urls": list[str]}``。
-    结果：``result_ref = {"items": [...], "notes": [...], "parse_engine": "ai" | "local"}``。
-
-    ``items`` 与同步端点 ``POST /tracker/parse`` 同形（``TrackMergePreview``：
-    ``record`` / ``action`` / ``reason`` / ``current_status``）：合并计划只有
-    ``preview_merges`` 一份实现，预览说什么、``/tracker/apply`` 就做什么；任务化不该让
-    用户失去"会新增 / 会更新 / 没变化"这条判断依据。
-
-    ``parse_engine`` 用同步端点的取值（``"ai"`` / ``"local"``，不是 ``"llm"``）——前端据此
-    决定"本地规则的结果不直接写入"。模型未配置或调用失败时回退本地关键词匹配，与同步
-    端点逐字一致（含回退原因 note）。
-
-    **不支持 PDF / DOCX**：任务入参只有 ``source_text`` 与图片 data URL，文档的本地抽取
-    不在这一层（同步端点才有 ``documents``）。前端对这两类文件明确报错，不静默丢内容。
-    """
-    source_text = _text(handler_payload_field(ctx.payload, "source_text"))
-    images = handler_payload_field(ctx.payload, "image_data_urls")
-    image_data_urls = [_text(item) for item in (images or []) if _text(item)]
-    if not source_text and not image_data_urls:
-        raise AiTaskHandlerError("缺少招聘进度文本或截图")
-
-    from ..services.tracker_extract import local_tracker_records
-
-    notes: list[str] = []
-    engine = "local"
-    records: list[Any] = []
-    provider = _provider_for_session(ctx)
-    if provider is None:
-        records, extra = local_tracker_records(source_text)
-        notes.extend(extra)
-    else:
-        ctx.check_canceled()
-        ctx.set_progress(40, "正在调用模型解析投递进度")
-        box: dict[str, Any] = {}
-        try:
-
-            async def run() -> None:
-                box["records"], box["extra"] = await extract_tracker_records(
-                    provider, source_text, image_data_urls
-                )
-
-            ctx.drive(run())
-        except LLMError as exc:
-            # 与同步端点同一条回退路径与同一句 note：AI 挂了不等于这次识别白做。
-            logger.warning("求职进度识别失败，已回退本地规则：%s", exc)
-            records, extra = local_tracker_records(source_text)
-            notes.append(f"AI 识别失败（{exc}），已改用本地关键词匹配。")
-            notes.extend(extra)
-        else:
-            records = box.get("records") or []
-            notes.extend(box.get("extra") or [])
-            engine = "ai"
-
-    if not records:
-        notes.append(
-            "这段材料里没有识别出同时包含公司和岗位的进度记录。"
-            "如果确实是一封进度通知，可以手动添加，或把邮件正文完整一些再试。"
-        )
-
-    ctx.check_canceled()
-    from ..services.tracker_merge import preview_merges
-
-    ctx.set_progress(80, "正在计算合并预览")
-    items = preview_merges(ctx.session, records)
-    ctx.set_progress(100, "求职进度解析已完成")
-    ctx.set_result(
-        {
-            "items": [item.model_dump() for item in items],
-            "notes": notes,
-            "parse_engine": engine,
-        }
-    )
-
-
 # ===== #17 题库生成 =====# ===== #17 题库生成 =====
 
 
@@ -463,6 +381,5 @@ def handle_ai_polish(ctx: Any) -> None:
 register_ai_task_handler(AI_TASK_KIND_CLAIMS_DRAFT, handle_claims_draft)
 register_ai_task_handler(AI_TASK_KIND_MAIL_AI_DRAFT, handle_mail_ai_draft)
 register_ai_task_handler(AI_TASK_KIND_GREETING_PREVIEW, handle_greeting_preview)
-register_ai_task_handler(AI_TASK_KIND_TRACKER_PARSE, handle_tracker_parse)
 register_ai_task_handler(AI_TASK_KIND_QUESTION_BANK, handle_question_bank)
 register_ai_task_handler(AI_TASK_KIND_AI_POLISH, handle_ai_polish)

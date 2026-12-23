@@ -11,7 +11,7 @@
  * `guards/equalityExemptions.ts` 登记，本批不改守卫数据），复用它不改变任何渲染结果。
  */
 import type { MessageKey } from "../../i18n";
-import type { MergeAction, TrackChannel, TrackSource, TrackStatus } from "../../types";
+import type { TrackChannel, TrackSource, TrackStatus } from "../../types";
 
 /** 漏斗的七个状态，顺序与协议值一致。 */
 export const TRACK_STATUS_LABEL_KEYS: Record<TrackStatus, MessageKey> = {
@@ -39,11 +39,4 @@ export const TRACK_CHANNEL_LABEL_KEYS: Record<TrackChannel, MessageKey> = {
   job_platform: "enumsTracker.channel.job_platform",
   headhunter: "enumsTracker.channel.headhunter",
   other: "enumsTracker.channel.other",
-};
-
-/** 合并结论：这次识别对记录做了什么。 */
-export const MERGE_ACTION_LABEL_KEYS: Record<MergeAction, MessageKey> = {
-  created: "enumsTracker.mergeAction.created",
-  updated: "enumsTracker.mergeAction.updated",
-  unchanged: "enumsTracker.mergeAction.unchanged",
 };

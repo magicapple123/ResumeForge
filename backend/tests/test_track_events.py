@@ -12,6 +12,7 @@
    特别地，"没有到过测评的面试记录"不会被当成笔试通过——转化只看事件里
    真的到过那个阶段。
 """
+
 from datetime import timedelta
 
 from app.models.profile import utcnow
@@ -26,7 +27,7 @@ from app.models.tracker import (
     ApplicationTrack,
     ApplicationTrackEvent,
 )
-from app.schemas.tracker import TrackCreate, TrackRecordIn, TrackUpdate
+from app.schemas.tracker import TrackCreate, TrackUpdate
 from app.services import tracker as tracker_service
 from app.services.track_events import (
     SMALL_SAMPLE_THRESHOLD,
@@ -118,28 +119,6 @@ def test_same_status_resave_does_not_spam_events(db_session):
     assert len(_events(db_session, track.id)) == 1
 
 
-def test_apply_merges_records_events_for_created_and_updated(db_session):
-    tracker_service.apply_merges(
-        db_session,
-        [TrackRecordIn(company="甲公司", title="后端", status=STATUS_APPLIED, status_date="2026-10-01")],
-        source="recognized",
-    )
-    tracker_service.apply_merges(
-        db_session,
-        [TrackRecordIn(company="甲公司", title="后端", status=STATUS_INTERVIEW, status_date="2026-10-08")],
-        source="recognized",
-    )
-    track = db_session.query(ApplicationTrack).filter_by(company="甲公司").one()
-    events = _events(db_session, track.id)
-    assert [(e.from_status, e.to_status) for e in events] == [
-        ("", STATUS_APPLIED),
-        (STATUS_APPLIED, STATUS_INTERVIEW),
-    ]
-    # 识别导入：程序写入（system），但经过了用户确认页勾选。
-    assert all(e.source == EVENT_SOURCE_SYSTEM and e.user_confirmed for e in events)
-    assert events[1].status_date == "2026-10-08"
-
-
 def test_record_applied_marks_system_unconfirmed(db_session):
     tracker_service.record_applied(
         db_session, company="乙公司", title="前端", applied_on="2026-10-02"
@@ -174,20 +153,14 @@ def test_cohort_metrics_numerator_denominator_and_small_sample(db_session):
     metrics = track_cohort_metrics(db_session)
 
     assert metrics["event_track_count"] == 2
-    applied = next(
-        c for c in metrics["conversions"] if c["from_status"] == STATUS_APPLIED
-    )
+    applied = next(c for c in metrics["conversions"] if c["from_status"] == STATUS_APPLIED)
     assert applied["denominator"] == 2  # 到过「已投递」的：甲、乙
     assert applied["numerator"] == 0  # 到过「筛选中」的：0 条（甲直接到了面试）
     # 甲从「测评/笔试」到「面试」：分母 1（甲到过测评吗？没有——甲的事件是
     # applied→interview，没到过 assessment），所以这对的分子分母都是 0。
-    assessment = next(
-        c for c in metrics["conversions"] if c["from_status"] == STATUS_ASSESSMENT
-    )
+    assessment = next(c for c in metrics["conversions"] if c["from_status"] == STATUS_ASSESSMENT)
     assert assessment["denominator"] == 0
-    interview = next(
-        c for c in metrics["conversions"] if c["from_status"] == STATUS_INTERVIEW
-    )
+    interview = next(c for c in metrics["conversions"] if c["from_status"] == STATUS_INTERVIEW)
     assert interview["denominator"] == 1  # 到过「面试」的：甲
     assert interview["numerator"] == 0  # 到过「Offer」的：0
     assert applied["small_sample"] is True  # 分母 < 阈值

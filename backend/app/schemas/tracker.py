@@ -18,13 +18,6 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .extraction import (
-    MAX_EXTRACTION_DOCUMENT_COUNT,
-    MAX_EXTRACTION_IMAGE_COUNT,
-    ExtractionDocumentInput,
-    ExtractionImageInput,
-)
-
 MAX_TRACK_COMPANY_CHARS = 128
 MAX_TRACK_TITLE_CHARS = 128
 MAX_TRACK_STAGE_NOTE_CHARS = 64
@@ -40,9 +33,6 @@ MAX_TRACK_LINK_CHARS = 2048
 # note 上限 4000 字，不截断的话求职看板的主读路径要白拖几百 KB。
 TRACK_NOTE_PREVIEW_CHARS = 200
 TRACK_EVIDENCE_PREVIEW_CHARS = 120
-# 一次最多处理多少条识别结果：一封邮件通常只对应一条，一次粘贴几十条已经很多了。
-MAX_TRACK_RECORDS = 30
-MAX_TRACK_TEXT_CHARS = 50_000
 
 _DATE_RE = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
 
@@ -336,77 +326,43 @@ class TrackStatsOut(BaseModel):
     month_count: int
 
 
-class TrackMergePreview(BaseModel):
-    """一条识别结果合并后会怎样——**不写库**，只回答"会发生什么"。"""
+class TrackSampleOut(BaseModel):
+    """线路图代表岗位 / 今日待办的精简行：只带渲染与打开详情所需字段。
 
-    record: TrackRecordIn
-    action: str
-    # 面向用户的原因，例如"已有记录处于「面试」，这条更早，保留现有进度"。
-    reason: str
-    # 合并前该条记录的当前状态；新建时为空串。
-    current_status: str = ""
+    不带 ``note`` / ``evidence`` 全文（详情才走 ``GET /{track_id}``），与列表预览
+    同一口径：概览接口一次最多下发 5 条代表样本 + 6 条今日待办。
+    """
 
+    model_config = ConfigDict(from_attributes=True)
 
-class TrackParseRequest(BaseModel):
-    """粘贴的通知文本、通知截图或邮件导出文档（可同时给）。"""
-
-    model_config = ConfigDict(extra="forbid")
-
-    text: str = Field(default="", max_length=MAX_TRACK_TEXT_CHARS)
-    images: list[ExtractionImageInput] = Field(
-        default_factory=list, max_length=MAX_EXTRACTION_IMAGE_COUNT
-    )
-    documents: list[ExtractionDocumentInput] = Field(
-        default_factory=list, max_length=MAX_EXTRACTION_DOCUMENT_COUNT
-    )
-
-    @model_validator(mode="after")
-    def require_text_or_attachments(self) -> TrackParseRequest:
-        if not self.text.strip() and not self.images and not self.documents:
-            raise ValueError("请粘贴通知内容，或上传至少一张截图或一份文档")
-        return self
-
-
-class TrackParseOut(BaseModel):
-    items: list[TrackMergePreview]
-    # ai / local：如实告诉用户这次是靠模型还是靠本地关键词匹配。
-    parse_engine: str
-    notes: list[str] = Field(default_factory=list)
-
-
-class TrackApplyRequest(BaseModel):
-    """用户确认后的写入。只提交勾选的条目。"""
-
-    model_config = ConfigDict(extra="forbid")
-
-    items: list[TrackRecordIn] = Field(default_factory=list, max_length=MAX_TRACK_RECORDS)
-    # 这些条目的来源标记，默认「识别导入」；投递台自动记录时不走这个接口。
-    source: str = Field(default="recognized", max_length=16)
-
-    @field_validator("source")
-    @classmethod
-    def source_must_be_known(cls, value: str) -> str:
-        from ..vocabulary.tracker import SOURCES
-
-        cleaned = (value or "").strip() or "recognized"
-        if cleaned not in SOURCES:
-            raise ValueError(f"未知的记录来源「{cleaned}」")
-        return cleaned
-
-
-class TrackApplyItemResult(BaseModel):
+    id: int
     company: str
     title: str
-    action: str
     status: str
-    reason: str = ""
+    applied_at: str
+    status_date: str
+    next_action: str
+    next_action_date: str
+    stage_note: str
 
 
-class TrackApplyOut(BaseModel):
-    items: list[TrackApplyItemResult]
-    created: int
-    updated: int
-    unchanged: int
+class TrackOverviewOut(BaseModel):
+    """顶部概览：基础范围（关键词 + 岗位 + 采集开关，**不带 status**）的聚合与代表样本。
+
+    点某阶段筛选日程后，五站计数仍可互相切换，不会"点一站其余归零"——所以统计口径
+    与日程范围（``/page``，含 status）刻意分开。
+    """
+
+    total: int
+    status_counts: dict[str, int] = Field(default_factory=dict)
+    active_count: int
+    offer_count: int
+    rejected_count: int
+    month_count: int
+    #: 主线五状态各一条代表样本；该状态 0 条 → null（前端显示「暂无岗位」，站点仍可点）。
+    stage_samples: dict[str, TrackSampleOut | None] = Field(default_factory=dict)
+    today_count: int
+    today_items: list[TrackSampleOut] = Field(default_factory=list)
 
 
 # ===== 申请状态回读（R-15 C）已整条移除 =====
@@ -416,19 +372,14 @@ class TrackApplyOut(BaseModel):
 
 
 __all__ = [
-    "MAX_TRACK_RECORDS",
     "RETIRED_TRACK_FAILURE_KEYS",
-    "TrackApplyItemResult",
-    "TrackApplyOut",
-    "TrackApplyRequest",
     "TrackCreate",
     "TrackListOut",
-    "TrackMergePreview",
     "TrackOut",
-    "TrackParseOut",
-    "TrackParseRequest",
+    "TrackOverviewOut",
     "TrackQuickFieldsPatch",
     "TrackRecordIn",
+    "TrackSampleOut",
     "TrackStatsOut",
     "TrackStatusPatch",
     "TrackUpdate",

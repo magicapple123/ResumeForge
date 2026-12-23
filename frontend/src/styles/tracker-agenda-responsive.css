@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * 并行日程时间轴响应式断点与动效（ISSUE-015 · 015-08）。
+ * 基础布局规则见 tracker-agenda.css；本分片只放媒体查询，便于把基础样式控制在单行预算内。
+ * 仅用 `--rf-*` token / color-mix，无 hex。
+ */
+
+@media (max-width: 1160px) {
+  .agenda-head,
+  .agenda-row {
+    grid-template-columns: 145px minmax(215px, 1fr) 110px 130px 30px;
+    column-gap: 5px;
+    padding-inline: 12px;
+  }
+  .agenda-head-plot {
+    font-size: 11px;
+  }
+  .agenda-zoom {
+    gap: 8px;
+  }
+  .agenda-toolbar {
+    gap: 8px;
+    padding-inline: 13px;
+  }
+  .agenda-legend {
+    gap: 12px;
+    margin-left: 0;
+    padding-left: 10px;
+  }
+}
+
+@media (max-width: 970px) {
+  .agenda-head,
+  .agenda-row {
+    grid-template-columns: 132px minmax(174px, 1fr) 105px 125px 24px;
+    padding-inline: 10px;
+  }
+  .agenda-legend {
+    order: 3;
+    width: 100%;
+    border: none;
+    padding: 0;
+  }
+  .agenda-head-plot .agenda-head-tick:not(.is-today):nth-child(even) {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .agenda {
+    padding: 11px;
+  }
+  .agenda-toolbar {
+    gap: 8px;
+  }
+  .agenda-zoom {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .agenda-head {
+    grid-template-columns: minmax(0, 1fr) auto 38px;
+    min-height: 36px;
+  }
+  .agenda-head-cell:not(.agenda-head-actions) {
+    display: none;
+  }
+  .agenda-head-plot {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .agenda-row {
+    grid-template-columns: minmax(0, 1fr) auto 38px;
+    grid-template-rows: auto auto auto;
+    column-gap: 4px;
+    padding-inline: 10px;
+    min-height: 0;
+  }
+  .agenda-row-ident {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0;
+  }
+  .agenda-row-stage {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 80px;
+  }
+  .agenda-row-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .agenda-row-next {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .agenda-plot {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    height: 36px;
+    min-height: 36px;
+  }
+  .agenda-markers {
+    margin: 0;
+  }
+  .agenda-guide:not(.is-today) {
+    display: none;
+  }
+  .agenda-row-next .agenda-date {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 370px) {
+  .agenda-row-ident .agenda-company {
+    font-size: 13px;
+  }
+  .agenda-row-actions .agenda-more {
+    min-width: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agenda-line,
+  .agenda-dot,
+  .agenda-diamond,
+  .agenda-head-tick {
+    transition:
+      left 0.19s ease,
+      width 0.19s ease;
+  }
+  .agenda-row {
+    transition: background 0.14s ease;
+  }
+}

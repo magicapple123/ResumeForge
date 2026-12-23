@@ -1,0 +1,500 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * 并行日程时间轴基础样式（ISSUE-015 · 015-04 / 015-08）。仅用 `--rf-*` token / color-mix，无 hex。
+ * 桌面 5 列网格（公司/岗位 · 时间轴 · 当前阶段 · 下一步 · ⋯），时间轴独占一列，刻度 / 竖网格 /
+ * 节点共用同一 pct 坐标与两侧内缩量；表头 sticky 贴顶栏，日程内部不新增纵向滚动容器。
+ * 响应式断点与动效见 tracker-agenda-responsive.css。
+ */
+
+.agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 18px;
+  background: var(--rf-surface);
+  border: 1px solid var(--rf-border);
+  border-radius: 12px;
+  overflow: visible;
+  scroll-margin-top: 10px;
+}
+
+.agenda-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  color: var(--rf-text-body);
+}
+
+.agenda-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rf-text-body);
+}
+
+.agenda-filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--rf-brand-tint);
+  color: var(--rf-info-strong, var(--rf-info));
+  font-size: 13px;
+}
+
+.agenda-filter-tag-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.agenda-totals,
+.agenda-legend,
+.agenda-next-empty,
+.agenda-date,
+.agenda-more,
+.agenda-foot {
+  color: var(--rf-text-secondary);
+}
+
+.agenda-totals {
+  margin: 0;
+  font-size: 12px;
+}
+
+.agenda-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 15px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  list-style: none;
+  font-size: 12px;
+  border-left: 1px solid var(--rf-border);
+}
+
+.agenda-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agenda-legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.agenda-legend-dot.agenda-dot--applied {
+  background: var(--rf-surface);
+  border: 2px solid var(--rf-text-secondary);
+}
+
+.agenda-legend-dot.agenda-dot--status {
+  background: var(--rf-info);
+  box-shadow: 0 0 0 1.6px var(--rf-surface);
+}
+
+.agenda-legend-diamond {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  border: 1.8px solid var(--rf-warning-text);
+  background: var(--rf-warning-bg);
+}
+
+.agenda-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+
+/* 网格骨架：表头与行共用同一套列模板 */
+.agenda-head,
+.agenda-row {
+  display: grid;
+  grid-template-columns:
+    minmax(152px, 18%) minmax(230px, 1fr) minmax(112px, 11%) minmax(158px, 16%)
+    32px;
+  column-gap: 8px;
+  align-items: center;
+  padding: 0 14px 0 18px;
+  min-width: 0;
+}
+
+.agenda-head {
+  position: sticky;
+  top: calc(-1 * var(--rf-content-pad, 24px));
+  z-index: 3;
+  min-height: 38px;
+  background: var(--rf-surface-alt);
+  border-bottom: 1px solid var(--rf-border);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.agenda-head-plot {
+  position: relative;
+  min-width: 0;
+  height: 20px;
+  margin: 0 24px;
+}
+
+.agenda-head-tick {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.agenda-head-tick.is-today {
+  color: var(--rf-on-brand);
+  background: var(--rf-brand-fill);
+  padding: 1px 9px;
+  border-radius: 5px;
+}
+
+.agenda-body {
+  position: relative;
+  isolation: isolate;
+}
+
+.agenda-row {
+  --agenda-stage: var(--rf-text-secondary);
+  min-height: 62px;
+  border-bottom: 1px solid var(--rf-border);
+  transition: background 0.12s ease;
+}
+
+.agenda-row:hover,
+.agenda-row:focus-within {
+  background: color-mix(in srgb, var(--rf-brand) 3%, transparent);
+}
+
+.agenda-row.is-highlighted {
+  background: var(--rf-info-bg);
+  outline: 1px solid var(--rf-info);
+  outline-offset: -1px;
+}
+
+.agenda-row.is-group-start {
+  border-top: 2px solid var(--rf-border-strong);
+}
+
+/* 阶段色映射（data-hi-stage 为协议状态值；unknown 回落默认 secondary） */
+.agenda-row[data-hi-stage="applied"] {
+  --agenda-stage: var(--rf-stage-applied);
+}
+.agenda-row[data-hi-stage="screening"] {
+  --agenda-stage: var(--rf-stage-screening);
+}
+.agenda-row[data-hi-stage="assessment"] {
+  --agenda-stage: var(--rf-stage-assessment);
+}
+.agenda-row[data-hi-stage="interview"] {
+  --agenda-stage: var(--rf-stage-interview);
+}
+.agenda-row[data-hi-stage="offer"] {
+  --agenda-stage: var(--rf-stage-offer);
+}
+.agenda-row[data-hi-stage="rejected"] {
+  --agenda-stage: var(--rf-stage-rejected);
+}
+
+/* 公司 / 岗位列 */
+.agenda-row-ident {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  width: 100%;
+}
+
+.agenda-idline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+
+.agenda-company {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--rf-text-body);
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agenda-external-link {
+  display: inline-flex;
+  flex: none;
+  color: var(--rf-text-secondary);
+}
+
+.agenda-job-link {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+/* 时间轴列（独占一列，刻度 / 网格 / 节点同坐标系） */
+.agenda-plot {
+  position: relative;
+  min-width: 0;
+  height: 56px;
+  cursor: pointer;
+  /* 硬裁剪兜底：轨道/节点/箭头不出时间轴列 */
+  overflow: hidden;
+}
+
+.agenda-markers {
+  position: relative;
+  display: block;
+  height: 100%;
+  margin: 0 24px;
+  pointer-events: none;
+}
+
+.agenda-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  border-left: 1px dashed var(--rf-border);
+}
+
+.agenda-line {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.agenda-line--elapsed {
+  height: 7px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--agenda-stage) 18%, var(--rf-surface));
+}
+
+.agenda-line--elapsed::after {
+  content: "";
+  position: absolute;
+  inset: 3px 0 auto;
+  border-top: 1px solid var(--agenda-stage);
+}
+
+.agenda-line--planned {
+  height: 0;
+  border-top: 1.6px dashed color-mix(in srgb, var(--agenda-stage) 65%, var(--rf-surface));
+}
+
+.agenda-markers .agenda-dot,
+.agenda-markers .agenda-diamond {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.agenda-dot {
+  height: 10px;
+  width: 10px;
+  border-radius: 50%;
+}
+
+.agenda-dot--applied {
+  background: var(--rf-surface);
+  border: 2px solid var(--agenda-stage);
+}
+
+.agenda-dot--status {
+  height: 11px;
+  width: 11px;
+  background: var(--agenda-stage);
+  box-shadow: 0 0 0 1.6px var(--rf-surface);
+}
+
+.agenda-dot--double {
+  height: 19px;
+  width: 19px;
+  border-width: 1.5px;
+}
+
+.agenda-diamond {
+  height: 9px;
+  width: 9px;
+  rotate: 45deg;
+  border: 1.8px solid var(--rf-warning-text);
+  background: var(--rf-warning-bg);
+}
+
+.agenda-diamond--multi {
+  top: calc(50% - 16px);
+}
+
+.agenda-edge {
+  position: absolute;
+  top: 50%;
+  height: 8px;
+  width: 8px;
+  transform: translateY(-50%);
+  border-left: 2px solid var(--agenda-stage);
+  border-bottom: 2px solid var(--agenda-stage);
+  rotate: 45deg;
+}
+
+.agenda-edge--before {
+  left: -10px;
+}
+.agenda-edge--after {
+  left: calc(100% + 10px);
+  rotate: 225deg;
+}
+
+.agenda-plot-empty {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 0;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+/* 当前阶段列 */
+.agenda-row-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 0;
+  text-align: center;
+}
+
+.agenda-status-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--agenda-stage);
+  text-align: left;
+}
+
+.agenda-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agenda-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--agenda-stage);
+}
+
+.agenda-stage-note {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.agenda-stage-note .track-stage-note::before {
+  display: none;
+}
+
+.agenda-stage-note .track-quick-trigger {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 17px;
+}
+
+/* 下一步列 */
+.agenda-row-next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  color: var(--rf-text-body);
+  font-size: 13px;
+}
+
+.agenda-row-next .track-quick-trigger {
+  display: block;
+  max-width: 100%;
+  line-height: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agenda-date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  line-height: 20px;
+  font-size: 12px;
+}
+
+.agenda-date .track-quick-chip {
+  padding: 0;
+  font-size: 12px;
+  color: inherit;
+  min-height: auto;
+  line-height: 20px;
+}
+
+.agenda-next-overdue {
+  color: var(--rf-error-text);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.agenda-row-next.is-overdue .agenda-next-empty {
+  color: var(--rf-warning-text);
+}
+
+.agenda-row-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.agenda-foot {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}

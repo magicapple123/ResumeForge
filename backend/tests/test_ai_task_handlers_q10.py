@@ -25,7 +25,6 @@ from app.models.ai_task import (
     AI_TASK_KIND_GREETING_PREVIEW,
     AI_TASK_KIND_MAIL_AI_DRAFT,
     AI_TASK_KIND_QUESTION_BANK,
-    AI_TASK_KIND_TRACKER_PARSE,
 )
 from app.models.job import Job
 from app.schemas.setting import LLMConfig
@@ -229,57 +228,6 @@ def test_greeting_preview_handler_cancel_interrupts_model_call(monkeypatch, clie
     _cancel_and_wait(client, task_id)
 
 
-# ===== #25 求职进度解析 =====
-
-
-def test_tracker_parse_handler_returns_previews(monkeypatch, client, db_session):
-    provider = _JsonProvider(
-        {
-            "records": [
-                {
-                    "company": "甲公司",
-                    "title": "后端工程师",
-                    "status": "applied",
-                    "evidence": "感谢投递",
-                }
-            ],
-            "notes": [],
-        }
-    )
-    _configured(monkeypatch, provider)
-
-    task_id = _create_task(
-        client,
-        AI_TASK_KIND_TRACKER_PARSE,
-        {"source_text": "甲公司 后端工程师 感谢投递", "image_data_urls": []},
-        "进度解析",
-    )
-    done = _wait(client, task_id, "succeeded")
-
-    ref = done["result_ref"]
-    # 结果与同步端点 ``POST /tracker/parse`` 同形：合并预览 + 引擎标识。
-    assert ref["parse_engine"] == "ai"
-    assert len(ref["items"]) == 1
-    item = ref["items"][0]
-    assert item["record"]["company"] == "甲公司"
-    assert item["action"] == "created"
-    assert item["reason"], "预览必须说明为什么新增"
-    # 兼容旧字段名不再存在：只剩一种形状，前端不会读到两套。
-    assert "records" not in ref
-
-
-def test_tracker_parse_handler_cancel_interrupts_model_call(monkeypatch, client, db_session):
-    _configured(monkeypatch, _HangingProvider())
-
-    task_id = _create_task(
-        client,
-        AI_TASK_KIND_TRACKER_PARSE,
-        {"source_text": "甲公司 后端工程师 感谢投递"},
-    )
-    _wait_progress(client, task_id, 25)
-    _cancel_and_wait(client, task_id)
-
-
 # ===== #17 题库生成 =====
 
 
@@ -382,6 +330,5 @@ def test_q10_kinds_are_registered():
         AI_TASK_KIND_GREETING_PREVIEW,
         AI_TASK_KIND_MAIL_AI_DRAFT,
         AI_TASK_KIND_QUESTION_BANK,
-        AI_TASK_KIND_TRACKER_PARSE,
     ):
         assert get_ai_task_handler(kind) is not None, kind

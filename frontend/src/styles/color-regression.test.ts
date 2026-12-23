@@ -90,6 +90,10 @@ describe("颜色回归：求职进度不写字面量颜色（T9）", () => {
     ["styles", "tracker-board.css"],
     ["styles", "tracker-summary.css"],
     ["styles", "tracker-form.css"],
+    ["styles", "tracker-route.css"],
+    ["styles", "tracker-agenda.css"],
+    ["styles", "tracker-agenda-responsive.css"],
+    ["styles", "tracker-timeline.css"],
   ];
 
   it("tracker.css 的全部分片里除白字外没有 hex 字面量", () => {

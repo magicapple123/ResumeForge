@@ -25,6 +25,7 @@ import { t } from "../../i18n";
 import { TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
 import { useToast } from "../../hooks/useToast";
 import type { Track, TrackStatus } from "../../types";
+import { todayStamp } from "./trackDates";
 
 export interface TrackStatusChangeApi {
   /** 正在提交的行 id（`null` = 没有进行中的提交）。该行的胶囊进 pending 态。 */
@@ -64,7 +65,9 @@ export function useTrackStatusChange({
       inFlight.current.add(track.id);
       setPendingId(track.id);
       try {
-        await patchTrackStatus(track.id, next);
+        // 显式带当天业务日期：新时间轴以 `status_date` 画实心圆，不传会缺节点/留旧日期。
+        // 后端契约不变——`status_date` 传了才写、不传不写（见 015-05 状态日期口径）。
+        await patchTrackStatus(track.id, next, todayStamp());
         await onChanged();
         toast.undo(
           t("trackerUi.card.statusChanged", { status: t(TRACK_STATUS_LABEL_KEYS[next]) }),
@@ -72,7 +75,8 @@ export function useTrackStatusChange({
             label: t("toast.undo.label"),
             onClick: async () => {
               try {
-                await patchTrackStatus(track.id, track.status);
+                // 撤销同样记当天：恢复旧状态不是"回到历史节点"，时间轴按当天落节点。
+                await patchTrackStatus(track.id, track.status, todayStamp());
                 await onChanged();
                 toast.success(
                   t("trackerUi.card.statusChanged", {
