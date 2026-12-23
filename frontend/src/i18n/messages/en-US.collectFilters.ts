@@ -31,7 +31,7 @@ const collectFilters = {
   "collectFilters.launch.title":
     "Start the dedicated browser to read the full option list your account can see",
   "collectFilters.launch.body":
-    "Some options differ per account (for example, student accounts see internships under job type), and they can only be read from a browser where you are signed in. The current list is the site-wide one: usable, but not necessarily complete.",
+    "The generic list already includes the three official types (full-time, part-time, internship); options only some accounts see can only be read from a browser where you are signed in.",
   "collectFilters.intro.hintAria": "About the site filters",
   "collectFilters.status.failed": "Read failed, retry available",
   "collectFilters.result.partial": "{count} conditions could not take effect",
@@ -48,7 +48,7 @@ const collectFilters = {
     "These are the options your account can really see on the job site, so they are the most accurate.",
   "collectFilters.source.public.text": "Site-wide option list",
   "collectFilters.source.public.hint":
-    "The browser is not running, so this is the generic list you can get without signing in. A few options (such as internships, which only some accounts have) may be missing; once the browser starts, it is replaced with the full list your own account can see.",
+    "The browser is not running, so this is the generic list you can get without signing in; it already includes the three official types (full-time, part-time, internship). Once the browser starts, it is replaced with the full list your own account can see.",
   "collectFilters.source.snapshot.text": "Built-in snapshot (offline)",
   "collectFilters.source.snapshot.hint":
     "Reading from the site over the network failed, so this is a built-in snapshot. Its codes may be out of date; reconnect to the internet and reload before collecting.",

@@ -26,6 +26,7 @@ from app.services.sites.boss_filters import (
     parse_industries,
     snapshot_catalogue,
 )
+from app.services.sites.boss_filters_catalog import ensure_official_job_types
 
 
 def conditions_payload(job_types: list[dict] | None = None) -> dict:
@@ -241,3 +242,80 @@ def test_fetch_catalogue_uses_the_session_bar_even_when_the_fetch_failed():
     job_type = next(group for group in catalogue if group.key == "jobType")
     assert [item.label for item in job_type.options] == ["不限", "全职", "兼职", "实习"]
     assert job_type.source == SOURCE_SESSION
+
+
+# ===== ISSUE-004：兜底清单补齐官方「实习」档（1902） =====
+
+
+def test_snapshot_includes_the_internship_option():
+    """离线快照的求职类型必须含官方「实习」档，不能只靠登录浏览器补。"""
+    by_key = {group.key: group for group in snapshot_catalogue()}
+    codes = [item.code for item in by_key["jobType"].options]
+    assert "1902" in codes
+    internship = next(item for item in by_key["jobType"].options if item.code == "1902")
+    assert internship.label == "实习"
+
+
+def test_ensure_appends_internship_when_missing():
+    """免登录清单缺 1902 时，兜底补齐到末尾；已有项顺序与其它分组不动。"""
+    parsed = parse_conditions(conditions_payload())
+    assert "1902" not in [item.code for item in parsed["jobType"]]
+    ensured = ensure_official_job_types(parsed)
+    job_type = ensured["jobType"]
+    assert [item.code for item in job_type][-1] == "1902"
+    assert job_type[-1].label == "实习"
+    # 已有项原样保留，没被重排或改名。
+    assert [item.code for item in job_type[:-1]] == ["0", "1901", "1903"]
+    # 其它分组一并保留。
+    assert ensured["salary"] == parsed["salary"]
+
+
+def test_ensure_keeps_existing_internship():
+    """清单里已有 1902 时不重复追加，顺序保持原样。"""
+    parsed = parse_conditions(
+        conditions_payload(
+            [
+                {"code": 0, "name": "不限"},
+                {"code": 1902, "name": "实习"},
+                {"code": 1901, "name": "全职"},
+            ]
+        )
+    )
+    ensured = ensure_official_job_types(parsed)
+    job_type = ensured["jobType"]
+    internships = [item for item in job_type if item.code == "1902"]
+    assert len(internships) == 1
+    assert [item.code for item in job_type] == ["0", "1902", "1901"]
+
+
+def test_ensure_does_not_invent_job_type_group():
+    """整份清单都没有 jobType 分组时，不凭空新建这一组。"""
+    parsed = parse_conditions(conditions_payload())
+    parsed.pop("jobType")
+    ensured = ensure_official_job_types(parsed)
+    assert "jobType" not in ensured
+
+
+def test_public_fetch_injects_internship():
+    """免登录（PUBLIC）路径的兜底清单要带上 1902。"""
+    getter = fake_fetcher(
+        {CONDITIONS_ENDPOINT: conditions_payload(), INDUSTRY_ENDPOINT: industry_payload()}
+    )
+    catalogue = fetch_catalogue(fetcher=getter)
+    job_type = next(group for group in catalogue if group.key == "jobType")
+    assert job_type.source == SOURCE_PUBLIC
+    assert "1902" in [item.code for item in job_type.options]
+
+
+def test_session_fetch_does_not_inject_internship():
+    """session 路径不注入账号看不到的档：页面/会话清单缺 1902 时就保持缺席。"""
+    getter = fake_fetcher(
+        {CONDITIONS_ENDPOINT: conditions_payload(), INDUSTRY_ENDPOINT: industry_payload()}
+    )
+    catalogue = fetch_catalogue(
+        fetcher=getter,
+        session_values={CONDITIONS_ENDPOINT: conditions_payload()},
+    )
+    job_type = next(group for group in catalogue if group.key == "jobType")
+    assert job_type.source == SOURCE_SESSION
+    assert "1902" not in [item.code for item in job_type.options]

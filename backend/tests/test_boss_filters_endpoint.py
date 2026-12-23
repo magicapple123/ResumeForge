@@ -20,7 +20,7 @@ class _BarOnlyClient:
     """停在**岗位详情页**的浏览器：页面上没有筛选栏，只有带登录态的 fetch 能拿到清单。
 
     这正是"采集开始那一刻"的真实状态——上一轮采集的最后一个动作是打开岗位详情。免登录的
-    公开清单里没有「实习」这类只对某些账号可见的档，所以第一次校验必然判它"没能生效"。
+    公开清单已含官方全职/兼职/实习三档；账号额外可见的选项要等去搜索页读筛选栏才拿得到。
     """
 
     def __init__(self, public_job_types: list[dict] | None = None) -> None:
@@ -46,8 +46,8 @@ class _BarOnlyClient:
         return None
 
 
-def test_prepare_opens_the_search_page_when_the_public_list_is_not_enough():
-    """选了公开清单里没有的档（「实习」）时，才去搜索页读一次筛选栏，然后就能生效。"""
+def test_prepare_passes_without_navigating_when_public_list_includes_internship():
+    """公开清单已补入实习档（1902）：第一次校验就通过，不为它多开页面。"""
     getter = fake_fetcher(
         {CONDITIONS_ENDPOINT: conditions_payload(), INDUSTRY_ENDPOINT: industry_payload()}
     )
@@ -57,7 +57,20 @@ def test_prepare_opens_the_search_page_when_the_public_list_is_not_enough():
     assert resolved.params == {"jobType": "1902"}
     assert resolved.applied == ["求职类型：实习"]
     assert resolved.unapplied == []
+    assert client.navigated == []
+
+
+def test_prepare_opens_the_search_page_when_the_code_is_absent_everywhere():
+    """编码在公开清单和页面筛选栏里都不存在时，才去搜索页读一次，随后仍如实报未生效。"""
+    getter = fake_fetcher(
+        {CONDITIONS_ENDPOINT: conditions_payload(), INDUSTRY_ENDPOINT: industry_payload()}
+    )
+    client = _BarOnlyClient()
+    adapter = BossAdapter(filter_fetcher=getter)
+    resolved = adapter.prepare_collect_filters({"jobType": ["1909"]}, client)
     assert client.navigated == ["https://www.zhipin.com/web/geek/jobs"]
+    assert resolved.params == {}
+    assert resolved.unapplied
 
 
 def test_prepare_does_not_open_any_page_when_the_public_list_already_answers():

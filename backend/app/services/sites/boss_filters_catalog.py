@@ -8,9 +8,10 @@
 三条来源，按可信度排序（``Source`` 常量）：
 
 1. ``SESSION``——在用户**已登录**的浏览器页面上发一次带凭据的请求，拿到**这个账号可见**的
-   清单。**这一条是必需的**：2026-09-20 实测，「求职类型」的选项因人而异（登录账号能看到
-   「实习」，未登录看不到），写死一份就等于替所有用户决定了他们能选什么。
-2. ``PUBLIC``——同一批接口的**免登录**版本。全网一致的公共清单，浏览器没启动时用它。
+   清单。这一条是必需的：账号可能看到额外的档位（例如部分学生账号才有的「实习」），session
+   路径原样采用页面读到的清单，不替账号补看不到的选项。
+2. ``PUBLIC``——同一批接口的**免登录**版本。浏览器没启动时用它；兜底层已把官方三档
+   （全职 / 兼职 / 实习）补齐，账号额外可见的选项仍以登录浏览器读到的为准。
 3. ``SNAPSHOT``——内置快照，联网失败时的兜底。**只覆盖 6 个短清单**；行业有 134 条，
    放进代码里是纯粹的体积负担，拿不到就如实标 ``UNAVAILABLE``。
 
@@ -71,7 +72,12 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 # 离线兜底快照：值取自 2026-09-20 对上面两个接口的**真实响应**（免登录那版）。
 # 只放 6 个短清单——行业 134 条放进来是纯粹的体积负担，拿不到就如实标不可用。
 _SNAPSHOT: dict[str, tuple[tuple[str, str], ...]] = {
-    "jobTypeList": (("0", "不限"), ("1901", "全职"), ("1903", "兼职")),
+    "jobTypeList": (
+        ("0", "不限"),
+        ("1901", "全职"),
+        ("1903", "兼职"),
+        ("1902", "实习"),
+    ),
     "salaryList": (
         ("0", "不限"),
         ("402", "3K以下"),
@@ -212,6 +218,30 @@ def _option_list(values: Any) -> tuple[FilterOption, ...]:
         if code and label:
             result.append(FilterOption(code=code, label=label))
     return tuple(result)
+
+
+# 官方「实习」档编码（1902）：免登录清单与离线快照缺它（实习档只对部分登录账号可见）。
+# 兜底路径由 ``ensure_official_job_types`` 补到末尾；session 路径不注入——账号看不到该档时
+# 不给它提供会被站点拒绝的选项。
+OFFICIAL_JOB_TYPE_INTERNSHIP = FilterOption(code="1902", label="实习")
+
+
+def ensure_official_job_types(
+    conditions: Mapping[str, Sequence[FilterOption]],
+) -> dict[str, tuple[FilterOption, ...]]:
+    """兜底清单里补齐官方「实习」档（1902）：jobType 清单存在但缺 1902 时追加到末尾。
+
+    不改已有项的顺序与编码；已有 1902 时原样保留。jobType 分组缺失时不凭空新建——
+    拿不到整份求职类型清单就保持缺席，由上层退回下一层来源。
+    """
+    job_type = tuple(conditions.get("jobType", ()))
+    if not job_type or any(
+        item.code == OFFICIAL_JOB_TYPE_INTERNSHIP.code for item in job_type
+    ):
+        return {key: tuple(values) for key, values in conditions.items()}
+    merged: dict[str, Sequence[FilterOption]] = dict(conditions)
+    merged["jobType"] = tuple(job_type) + (OFFICIAL_JOB_TYPE_INTERNSHIP,)
+    return {key: tuple(values) for key, values in merged.items()}
 
 
 def parse_conditions(payload: Any) -> dict[str, tuple[FilterOption, ...]]:

@@ -29,7 +29,7 @@ const collectFilters = {
   "collectFilters.intro.breadth": "选得越多，单批覆盖越杂，也更容易重复。",
   "collectFilters.launch.title": "启动投递专用浏览器，读取你账号可见的完整选项",
   "collectFilters.launch.body":
-    "个别选项因人而异（例如学生账号在「求职类型」里能看到「实习」），只有在你已登录的浏览器里才读得到。当前用的是全网通用清单，够用但不一定全。",
+    "通用清单已含官方全职/兼职/实习三档；账号额外可见的选项，只有在你已登录的浏览器里才读得到。",
   "collectFilters.intro.hintAria": "站点筛选说明",
   "collectFilters.status.failed": "读取失败，可重试",
   "collectFilters.result.partial": "有 {count} 项条件没能生效",
@@ -45,7 +45,7 @@ const collectFilters = {
   "collectFilters.source.session.hint": "这是你这个账号在招聘网站上真实能看到的选项，最准。",
   "collectFilters.source.public.text": "全网通用清单",
   "collectFilters.source.public.hint":
-    "浏览器没启动，用的是不需要登录就能拿到的通用清单。个别选项（例如部分账号才有的「实习」）可能不在里面；启动浏览器后会被换成你自己账号可见的完整清单。",
+    "浏览器没启动，用的是不需要登录就能拿到的通用清单，已含官方全职/兼职/实习三档；账号额外可见的选项，启动浏览器后会换成你自己账号的完整清单。",
   "collectFilters.source.snapshot.text": "内置快照（离线）",
   "collectFilters.source.snapshot.hint":
     "联网读取失败，用的是内置的一份快照。编码可能已经过期，采集前建议连上网重读一次。",

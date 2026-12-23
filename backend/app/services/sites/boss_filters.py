@@ -75,6 +75,9 @@ from .boss_filters_catalog import (
     build_catalogue as build_catalogue,
 )
 from .boss_filters_catalog import (
+    ensure_official_job_types as ensure_official_job_types,
+)
+from .boss_filters_catalog import (
     parse_conditions as parse_conditions,
 )
 from .boss_filters_catalog import (
@@ -164,6 +167,8 @@ def fetch_catalogue(
 
     conditions, industries = _fetch_public(fetcher or default_fetcher, timeout)
     if conditions or industries:
+        # 仅兜底（免登录）路径补官方「实习」档；session 路径保留账号实际可见的清单，不注入。
+        conditions = ensure_official_job_types(conditions)
         return build_catalogue(conditions=conditions, industries=industries, source=SOURCE_PUBLIC)
     return snapshot_catalogue()
 
