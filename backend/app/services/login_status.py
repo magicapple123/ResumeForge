@@ -238,13 +238,20 @@ def set_probe_url(db: Session, source: str, url: str) -> None:
 
 
 def _parse_status_record(
-    raw: str, *, current_probe_url: str | None, reset_legacy: bool
+    raw: str,
+    *,
+    current_probe_url: str | None,
+    reset_legacy: bool,
+    invalidate_on_url_change: bool = True,
 ) -> dict[str, Any]:
     """一份状态 JSON → 对外结构（含"探测地址变了就作废"的失效判定）。
 
     F12 的旧缓存失效：记下当次探测地址，读取时不一致 → `unchecked`（detail 写原因）。
     老数据（改动前写的 JSON）没有这个键：只重置 `webform_browser`，
     `apply_browser` 不动——它的默认地址一直是同一套（投递站点入口），没必要清掉。
+
+    `invalidate_on_url_change=False`（网申站点按 host 保留状态，ISSUE-008 B）：
+    同一 host 换岗位链接不清空；地址只作展示 / 重新登录用。
     """
     empty = {"status": "unchecked", "checked_at": "", "detail": ""}
     if not raw:
@@ -262,7 +269,7 @@ def _parse_status_record(
     if "probe_url" not in parsed:
         if reset_legacy:
             return {**empty, "detail": "探测地址已变化"}
-    elif current_probe_url and recorded and recorded != current_probe_url:
+    elif invalidate_on_url_change and current_probe_url and recorded and recorded != current_probe_url:
         return {**empty, "detail": "探测地址已变化"}
     return {
         "status": status,
@@ -295,36 +302,8 @@ def _save_status(
     return payload
 
 
-def _aggregate_sites(sites: list[dict[str, Any]]) -> dict[str, Any]:
-    """父行状态由站点聚合：`logged-out` > `expired` > 全 `ok` > `unknown`。
-
-    未登录必须压过"已失效"：前者是可操作状态（去登录就行），后者是故障。
-    """
-    statuses = [site["status"] for site in sites]
-    if "logged-out" in statuses:
-        status: LoginStatusValue = "logged-out"
-    elif "expired" in statuses:
-        status = "expired"
-    elif statuses and all(value == "ok" for value in statuses):
-        status = "ok"
-    else:
-        status = "unknown"
-    ok_count = sum(1 for value in statuses if value == "ok")
-    out_count = sum(1 for value in statuses if value == "logged-out")
-    detail = f"{len(sites)} 个站点 · {ok_count} 正常"
-    if out_count:
-        # 不写这一截，父行会永远是「无法判断」，而子行明明已经确定。
-        detail += f" · {out_count} 未登录"
-    checked = [str(site["checked_at"]) for site in sites if site["checked_at"]]
-    return {
-        "status": status,
-        "checked_at": max(checked) if checked else "",
-        "detail": detail,
-    }
-
-
 def list_statuses(db: Session) -> list[dict[str, Any]]:
-    from .login_status_sites import site_probe_url, webform_sites
+    from .login_status_sites import aggregate_sites, site_probe_url, webform_sites
 
     items: list[dict[str, Any]] = []
     sites = webform_sites(db)
@@ -341,7 +320,7 @@ def list_statuses(db: Session) -> list[dict[str, Any]]:
         if source["id"] == "webform_browser" and sites:
             # 有站点清单时父行只做汇总，**不再单独探测**（F07）：一个笼统的"正常"对
             # "Moka 还登着、北森掉了"这种局面没有意义。
-            row.update(_aggregate_sites(sites))
+            row.update(aggregate_sites(sites))
             row["sites"] = sites
             row["probe_url"] = site_probe_url(db)
             # 汇总行没有"自己的"账号：备注是按 host 的，逐站点各自带着（见 `sites`）。
@@ -432,6 +411,24 @@ def judge_probe_state(state: dict[str, Any]) -> tuple[LoginStatusValue, str]:
     )
 
 
+def judge_probe_state_for_host(
+    state: dict[str, Any], host: str
+) -> tuple[LoginStatusValue, str]:
+    """按 host 叠加站点专属可见标记判定（ISSUE-007/008 共用）。
+
+    通用判定先跑：已识别的未登录优先，不被头部标记翻盘；站点标记只补一条 fail-closed
+    的可见账号标记证据。
+    """
+    from .sites.login_markers import marker_ok_for
+
+    status, detail = judge_probe_state(state)
+    if status == "logged-out":
+        return status, detail
+    if marker_ok_for(host, state):
+        return "ok", "检测到可见账号标记"
+    return status, detail
+
+
 def _probe_browser(db: Session, source: str, url: str) -> tuple[LoginStatusValue, str]:
     if not url:
         return "unknown", "没有可用的探测地址"
@@ -439,14 +436,22 @@ def _probe_browser(db: Session, source: str, url: str) -> tuple[LoginStatusValue
         from .login_status_sites import _probe_webform_site
 
         return _probe_webform_site(db, url)
+    from .sites.login_markers import marker_script_for
+
+    host = _host_of(url)
     try:
         with open_apply_target(db, url) as client:
             state = read_probe_state(
-                client, url, has_evidence=lambda state: judge_probe_state(state)[0] != "unknown"
+                client,
+                url,
+                has_evidence=lambda s: judge_probe_state_for_host(s, host)[0] != "unknown",
+                extra_script=marker_script_for(host),
             )
     except Exception as error:  # noqa: BLE001 - 起不来就是"无法判断"，不是"已失效"
         return "unknown", f"浏览器没能打开探测页（{type(error).__name__}）"
-    return ("unknown", state) if isinstance(state, str) else judge_probe_state(state)
+    if isinstance(state, str):
+        return "unknown", state
+    return judge_probe_state_for_host(state, host)
 
 
 def check(db: Session, source: str) -> dict[str, Any]:

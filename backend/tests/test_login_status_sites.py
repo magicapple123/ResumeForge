@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from app.services import login_status, login_status_sites
 from tests.login_status_fixtures import _fill, _stub_state, _visit
@@ -48,15 +50,15 @@ def test_webform_sites_merge_dedupe_and_sort(db_session):
     assert by_host["c.example.com"]["label"] == "智联"
 
 
-def test_webform_sites_cap_and_truncated_payload(db_session):
+def test_webform_sites_return_all_hosts_without_truncation(db_session):
     for index in range(14):
         _visit(db_session, f"https://site{index}.example.com/jobs", f"站点{index}", minutes=index)
 
     payload = login_status_sites.webform_sites_payload(db_session)
 
-    assert len(payload["items"]) == login_status_sites.MAX_WEBFORM_SITES
+    assert len(payload["items"]) == 14
     assert payload["total"] == 14
-    assert payload["truncated"] == 2
+    assert payload["truncated"] == 0  # ISSUE-008 D：全部展示，不再截断前 12 个
 
 
 def test_check_site_rejects_host_outside_inventory(db_session):
@@ -110,6 +112,33 @@ def test_judge_site_matrix(state, expected):
     assert login_status_sites._judge_site(state)[0] == expected
 
 
+def test_boss_marker_is_ok_on_zhipin_host():
+    state = {
+        "href": "https://www.zhipin.com/",
+        "text": "消息 简历 黄岑果",
+        "hasPassword": False,
+        "bossMarker": True,
+    }
+    assert login_status_sites._judge_site(state, "www.zhipin.com")[0] == "ok"
+
+
+def test_hidden_boss_template_is_not_ok():
+    state = {
+        "href": "https://www.zhipin.com/",
+        "text": "岗位列表 " * 40,
+        "hasPassword": False,
+        "bossMarker": False,
+    }
+    assert login_status_sites._judge_site(state, "www.zhipin.com")[0] != "ok"
+
+
+def test_unregistered_host_unknown_has_explicit_reason():
+    state = {"href": "https://plain.example.com/jobs", "text": "岗位列表 " * 40}
+    status, detail = login_status_sites._judge_site(state, "plain.example.com")
+    assert status == "unknown"
+    assert detail == login_status_sites.UNREGISTERED_SITE_DETAIL
+
+
 def test_check_site_writes_kv_and_respects_cooldown(db_session, monkeypatch):
     _visit(db_session, "https://known.example.com/jobs", "已知站", minutes=1)
     monkeypatch.setattr(login_status_sites, "_probe_webform_site", lambda db, url: ("ok", ""))
@@ -125,18 +154,43 @@ def test_check_site_writes_kv_and_respects_cooldown(db_session, monkeypatch):
         login_status_sites.check_webform_site(db_session, "known.example.com")
 
 
-def test_webform_site_status_is_invalidated_when_probe_url_changes(db_session):
-    _visit(db_session, "https://known.example.com/jobs", "已知站", minutes=1)
+def test_webform_site_status_is_kept_when_job_url_changes_same_host(db_session):
+    """ISSUE-008 B：同一 host 换岗位链接不清空状态；probe_url 仅作展示/重登用。"""
+    _visit(db_session, "https://known.example.com/jobs/1", "已知站", minutes=1)
     login_status_sites._save_site_status(
-        db_session, "known.example.com", "ok", "", "https://old.example.com/x"
+        db_session, "known.example.com", "ok", "", "https://known.example.com/jobs/1"
     )
 
     row = login_status_sites._read_site_status(
+        db_session, "known.example.com", "https://known.example.com/jobs/2?share=1"
+    )
+
+    assert row["status"] == "ok"
+    assert row["checked_at"]
+
+
+def test_webform_site_status_is_invalidated_when_rule_version_changes(db_session):
+    """规则版本（受限路径/标记脚本）变化时旧缓存作废，不沿用陈旧判定。"""
+    _visit(db_session, "https://known.example.com/jobs", "已知站", minutes=1)
+    login_status_sites._save_site_status(
+        db_session, "known.example.com", "ok", "", "https://known.example.com/jobs"
+    )
+    # 模拟旧版本：把记录里的 rule 改回旧值。
+    from app.models.setting import AppSetting
+
+    old = login_status_sites._SITE_STATUS_KEY.format(host="known.example.com")
+    row = db_session.get(AppSetting, old)
+    payload = json.loads(row.value)
+    payload["rule"] = "0"
+    row.value = json.dumps(payload, ensure_ascii=False)
+    db_session.commit()
+
+    stale = login_status_sites._read_site_status(
         db_session, "known.example.com", "https://known.example.com/jobs"
     )
 
-    assert row["status"] == "unchecked"
-    assert "探测地址" in row["detail"]
+    assert stale["status"] == "unchecked"
+    assert "规则" in stale["detail"]
 
 
 def test_parent_row_aggregates_sites_and_stops_solo_probing(db_session, monkeypatch):
@@ -181,7 +235,7 @@ def test_parent_row_reports_logged_out_over_other_states(db_session):
     )
 
     assert row["status"] == "logged-out"
-    assert row["detail"] == "5 个站点 · 0 正常 · 1 未登录"
+    assert row["detail"] == "5 个站点 · 0 正常 · 1 未登录 · 4 未检测"
 
 
 # ===== I-29：受限页探测（GATED_PROBE）与回退路径 =====

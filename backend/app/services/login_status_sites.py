@@ -36,12 +36,18 @@ from .login_status import (
     read_account_note,
 )
 from .login_status_probe import page_failure, read_probe_state
+from .sites.login_markers import has_site_rule, marker_ok_for, marker_script_for
 
-#: 清单上限：超出按最近使用截断，界面提示"还有 N 个没列出来"。
-MAX_WEBFORM_SITES = 12
-
-#: 一个 host 一行状态；值里带 `probe_url`，地址变了就作废旧结论。
+#: 一个 host 一行状态；值里带 `probe_url`（仅展示 / 重登用）与规则版本。
 _SITE_STATUS_KEY = "login_status.webform_site.{host}"
+
+#: 站点判定规则版本：登记规则 / 受限页路径变化时 bumped，旧缓存据此作废。
+SITE_RULE_VERSION = "1"
+
+#: 未登记站点的 ``unknown`` 原因：fail-closed，能识别未登录，但不能凭公开页判已登录。
+UNREGISTERED_SITE_DETAIL = (
+    "该站点暂未配置登录后才可见的探测页，无法确认是否已登录（能识别未登录）"
+)
 
 #: host → **登录后才可见**的受限页相对路径。
 #:
@@ -68,11 +74,10 @@ def _site_label(title: str, host: str) -> str:
 
 
 def webform_sites(db: Session) -> list[dict[str, Any]]:
-    """按 host 去重出网申站点清单。
+    """按 host 去重出网申站点清单（ISSUE-008 D：全部展示，不再按 12 个截断）。
 
     两张表合并：`WebFormFillRecord`（真的填过，带页面标题）与 `WebFormUrlHistory`
-    （打开过）。显示名优先 `page_title`，探测 URL 优先最新填充记录；按最近使用排序，
-    上限 `MAX_WEBFORM_SITES`，超出部分由 :func:`webform_sites_payload` 报给界面。
+    （打开过）。显示名优先 `page_title`，探测 URL 优先最新填充记录；按最近使用排序。
     """
     from .webform import history as webform_history
     from .webform import url_history
@@ -108,7 +113,7 @@ def webform_sites(db: Session) -> list[dict[str, Any]]:
     ordered = sorted(candidates.values(), key=lambda item: item["latest"] or datetime.min)
     ordered.reverse()
     sites: list[dict[str, Any]] = []
-    for item in ordered[:MAX_WEBFORM_SITES]:
+    for item in ordered:
         host = item["host"]
         sites.append(
             {
@@ -123,11 +128,42 @@ def webform_sites(db: Session) -> list[dict[str, Any]]:
     return sites
 
 
+def aggregate_sites(sites: list[dict[str, Any]]) -> dict[str, Any]:
+    """父行状态由站点聚合：`logged-out` > `expired` > 全 `ok` > `unknown`。
+
+    未登录必须压过"已失效"；detail 必须同时报出未检测数（ISSUE-008 C），
+    否则父行只剩"正常/未登录"，容易被读成"其余全挂了"。
+    """
+    statuses = [site["status"] for site in sites]
+    if "logged-out" in statuses:
+        status: LoginStatusValue = "logged-out"
+    elif "expired" in statuses:
+        status = "expired"
+    elif statuses and all(value == "ok" for value in statuses):
+        status = "ok"
+    else:
+        status = "unknown"
+    ok_count = sum(1 for value in statuses if value == "ok")
+    out_count = sum(1 for value in statuses if value == "logged-out")
+    unchecked_count = sum(1 for value in statuses if value in ("unknown", "unchecked"))
+    detail = f"{len(sites)} 个站点 · {ok_count} 正常"
+    if out_count:
+        detail += f" · {out_count} 未登录"
+    if unchecked_count:
+        detail += f" · {unchecked_count} 未检测"
+    checked = [str(site["checked_at"]) for site in sites if site["checked_at"]]
+    return {
+        "status": status,
+        "checked_at": max(checked) if checked else "",
+        "detail": detail,
+    }
+
+
 def webform_sites_payload(db: Session) -> dict[str, Any]:
-    """清单 + 截断信息（界面要能说"还有 N 个没列出来"）。"""
+    """清单 + 截断信息（ISSUE-008 D：全量展示，`truncated` 恒 0，字段保留兼容）。"""
     sites = webform_sites(db)
     total = len(_all_webform_hosts(db))
-    return {"items": sites, "total": total, "truncated": max(0, total - len(sites))}
+    return {"items": sites, "total": total, "truncated": 0}
 
 
 def _all_webform_hosts(db: Session) -> set[str]:
@@ -153,29 +189,56 @@ def _site_status_key(host: str) -> str:
 
 
 def _read_site_status(db: Session, host: str, probe: str) -> dict[str, Any]:
+    """按 host 读缓存：同一 host 换岗位链接不清空（ISSUE-008 B）。
+
+    只在规则版本变化时作废；旧记录无 `probe_url` 也不再误清。`probe_url` 仅作展示 /
+    重新登录用，不参与状态比对。
+    """
+    raw = _read_setting(db, _site_status_key(host))
+    try:
+        parsed = json.loads(raw) if raw else None
+    except ValueError:
+        parsed = None
+    if isinstance(parsed, dict) and parsed.get("rule") and str(parsed["rule"]) != SITE_RULE_VERSION:
+        return {"status": "unchecked", "checked_at": "", "detail": "探测规则已更新，请重新检测"}
     return _parse_status_record(
-        _read_setting(db, _site_status_key(host)),
+        raw,
         current_probe_url=probe,
-        reset_legacy=True,
+        reset_legacy=False,
+        invalidate_on_url_change=False,
     )
 
 
 def _save_site_status(
     db: Session, host: str, status: LoginStatusValue, detail: str, probe: str
 ) -> dict[str, Any]:
-    payload = {"status": status, "checked_at": _now(), "detail": detail, "probe_url": probe}
+    payload = {
+        "status": status,
+        "checked_at": _now(),
+        "detail": detail,
+        "probe_url": probe,
+        "rule": SITE_RULE_VERSION,
+    }
     _write_setting(db, _site_status_key(host), json.dumps(payload, ensure_ascii=False))
     db.commit()
     return payload
 
 
-def _judge_site(state: dict[str, Any]) -> tuple[LoginStatusValue, str]:
-    """站点判定＝与 Cookie / 投递浏览器**同一份** ``_judge``（I-29）。
+def _judge_site(state: dict[str, Any], host: str = "") -> tuple[LoginStatusValue, str]:
+    """站点判定＝通用 ``_judge`` 叠加站点专属可见标记（ISSUE-008 A）。
 
-    公开页即使正文完整也不会再给 `ok`：`ok` 只能来自账号标记，或受限页可访问
-    （见 :func:`_probe_gated_site`）。
+    公开页即使正文完整也不会再给 `ok`：`ok` 只能来自账号标记、站点专属可见标记或
+    受限页可访问（见 :func:`_judge_gated_state`）。未登记站点的 ``unknown`` 给一句
+    明确原因，不沿用通用的「页面没有账号标记」。
     """
-    return judge_probe_state(state)
+    status, detail = judge_probe_state(state)
+    if status == "logged-out":
+        return status, detail
+    if marker_ok_for(host, state):
+        return "ok", "检测到可见账号标记"
+    if status == "unknown" and host and not (host in GATED_PROBE or has_site_rule(host)):
+        return "unknown", UNREGISTERED_SITE_DETAIL
+    return status, detail
 
 
 def _read_state(db: Session, url: str) -> dict[str, Any] | str:
@@ -197,15 +260,17 @@ def _read_state(db: Session, url: str) -> dict[str, Any] | str:
             if target_id
             else webform_browser.get_browser_manager(db).client()
         )
+        host = _host_of(url)
         try:
-            restricted = urlsplit(url).path == GATED_PROBE.get(_host_of(url))
+            restricted = urlsplit(url).path == GATED_PROBE.get(host)
             return read_probe_state(
                 client,
                 url,
                 has_evidence=lambda state: (
-                    (_judge_gated_state(state, url) if restricted else _judge_site(state))[0]
-                    != "unknown"
-                ),
+                    _judge_gated_state(state, url) if restricted else _judge_site(state, host)
+                )[0]
+                != "unknown",
+                extra_script=marker_script_for(host),
             )
         finally:
             client.close()
@@ -218,7 +283,7 @@ def _probe_webform_site(db: Session, url: str) -> tuple[LoginStatusValue, str]:
     state = _read_state(db, url)
     if isinstance(state, str):
         return "unknown", state
-    return _judge_site(state)
+    return _judge_site(state, _host_of(url))
 
 
 def _gated_url(probe_url: str, host: str, path: str) -> str:
@@ -240,7 +305,7 @@ def site_relogin_url(site: dict[str, Any]) -> str:
 def _judge_gated_state(state: dict[str, Any], url: str) -> tuple[LoginStatusValue, str]:
     if failure := page_failure(state):
         return "unknown", failure
-    status, detail = _judge_site(state)
+    status, detail = _judge_site(state, _host_of(url))
     if status == "logged-out":
         return status, detail
     href = str(state.get("href") or "")
@@ -288,7 +353,9 @@ def check_webform_site(db: Session, host: str) -> dict[str, Any]:
 
 __all__ = [
     "GATED_PROBE",
-    "MAX_WEBFORM_SITES",
+    "SITE_RULE_VERSION",
+    "UNREGISTERED_SITE_DETAIL",
+    "aggregate_sites",
     "check_webform_site",
     "find_webform_site",
     "site_probe_url",

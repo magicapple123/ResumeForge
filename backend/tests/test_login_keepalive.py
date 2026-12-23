@@ -201,12 +201,12 @@ def test_ensure_browser_translates_start_failure_to_conflict(db_session):
 # ===== 立即保活：历史与关闭语义 =====
 
 
-def _patch_visit(monkeypatch, result: str) -> list[Any]:
+def _patch_visit(monkeypatch, result: str, reason: str = "测试原因") -> list[Any]:
     calls: list[Any] = []
 
-    def fake_visit(manager: Any) -> str:
+    def fake_visit(manager: Any) -> tuple[str, str]:
         calls.append(manager)
-        return result
+        return result, reason
 
     monkeypatch.setattr(boss_keepalive, "visit_once", fake_visit)
     return calls
@@ -232,6 +232,8 @@ def test_keepalive_now_records_every_result(db_session, monkeypatch, result, exp
     assert state.history[0].result == expected
     assert state.history[0].trigger == "manual"
     assert state.history[0].days_left == 5
+    assert state.history[0].reason == "测试原因"
+    assert state.boss.last_reason == "测试原因"
     assert manager.stop_calls == 1  # 本次亲手拉起的实例，结束后关闭
 
 
@@ -278,6 +280,21 @@ def test_keepalive_records_start_failure_and_reraises(db_session):
     stored = login_keepalive._read_history(db_session)
     assert stored[-1]["result"] == "error"
     assert stored[-1]["trigger"] == "auto"
+    assert stored[-1]["reason"]  # 失败原因落库（脱敏短原因）
+    # 自动拉起失败进入退避：调度器在退避期内不再反复拉起。
+    assert login_keepalive.launch_backoff_active(db_session) is True
+
+
+def test_manual_failure_does_not_enter_backoff(db_session):
+    manager = FakeManager(start_error=BrowserError("no browser"))
+
+    with pytest.raises(login_keepalive.ApplyServiceError):
+        login_keepalive.keepalive_now(db_session, trigger="manual", manager=manager)
+
+    assert login_keepalive.launch_backoff_active(db_session) is False
+    stored = login_keepalive._read_history(db_session)
+    assert stored[-1]["result"] == "error"
+    assert stored[-1]["reason"]
 
 
 def test_history_is_capped_and_read_returns_latest_twenty(db_session):
@@ -285,6 +302,8 @@ def test_history_is_capped_and_read_returns_latest_twenty(db_session):
 
     stored = login_keepalive._read_history(db_session)
     assert len(stored) == login_keepalive.MAX_HISTORY
+    # 旧历史条目缺 reason 字段：归一为 ""，不崩。
+    assert stored[-1]["reason"] == ""
 
     state = login_keepalive.read_state(db_session, manager=FakeManager())
     assert len(state.history) == login_keepalive.RETURN_HISTORY

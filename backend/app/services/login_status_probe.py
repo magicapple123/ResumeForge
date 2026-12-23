@@ -120,13 +120,23 @@ def read_probe_state(
     *,
     has_evidence: Callable[[dict[str, Any]], bool],
     config: ReadyWait | None = None,
+    extra_script: str = "",
 ) -> dict[str, Any] | str:
     """Wait for stable login evidence, including content that renders after document load.
 
     ``config`` 可选覆盖等待预算（如保活按自己的超时调用）；缺省走模块内
-    :data:`_PROBE_WAIT`。
+    :data:`_PROBE_WAIT`。``extra_script`` 是站点专属可见标记探针（见
+    :mod:`app.services.sites.login_markers`），结果合并进通用探针状态；未登记站点传空串。
     """
     previous_url = ""
+
+    def read_once() -> Any:
+        state = client.evaluate(PROBE_SCRIPT, timeout=_READ_TIMEOUT)
+        if extra_script and isinstance(state, dict):
+            extra = client.evaluate(extra_script, timeout=_READ_TIMEOUT)
+            if isinstance(extra, dict):
+                state = {**state, **extra}
+        return state
 
     def is_ready(state: dict[str, Any]) -> bool:
         nonlocal previous_url
@@ -143,7 +153,7 @@ def read_probe_state(
 
     try:
         state = wait_for_page_state(
-            lambda: client.evaluate(PROBE_SCRIPT, timeout=_READ_TIMEOUT),
+            read_once,
             is_ready=is_ready,
             on_timeout=_ProbeTimeout,
             config=config or _PROBE_WAIT,

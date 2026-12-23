@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ import pytest
 from app.services.browser.browser_manager import BrowserManager
 from app.services.browser.cdp_client import CdpClient
 from app.services.browser.session_cookie_keepalive import (
+    SESSION_COOKIE_SCAN_SECONDS,
     SessionCookieKeepalive,
     SessionCookiePolicy,
     cookie_key,
@@ -388,8 +390,13 @@ def test_stop_order_is_stop_thread_then_promote_then_browser_close(tmp_path):
 
     manager.stop()
 
-    assert events.index("stop-thread") < events.index("Storage.getCookies")
-    assert events.index("Network.setCookie") < events.index("Browser.close")
+    # 启动即先扫一次（ISSUE-008 E）会产生两次 getCookies；关闭顺序断言针对 stop()
+    # 触发的最后一次续期：stop-thread 必须在它之前。
+    stop_idx = events.index("stop-thread")
+    last_get = max(i for i, e in enumerate(events) if e == "Storage.getCookies")
+    last_set = max(i for i, e in enumerate(events) if e == "Network.setCookie")
+    assert stop_idx < last_get
+    assert last_set < events.index("Browser.close")
 
 
 def test_thread_is_not_running_after_stop(tmp_path):
@@ -404,6 +411,21 @@ def test_thread_is_not_running_after_stop(tmp_path):
     manager.stop()
 
     assert keepalive.running is False
+
+
+def test_first_scan_runs_immediately_after_start(tmp_path):
+    """启动即先扫一次会话 Cookie：周期固定 20s，且不等满周期（ISSUE-008 E）。"""
+    assert SESSION_COOKIE_SCAN_SECONDS == 20.0
+    events: list[str] = []
+    keepalive = SessionCookieKeepalive(policy=lambda: SessionCookiePolicy(), interval_seconds=3600)
+    keepalive.events = events
+    manager = _manager(tmp_path, client=FakeCookieClient([SESSION_COOKIE], events=events), hooks=[keepalive])
+    manager.start()
+    try:
+        time.sleep(0.3)
+        assert "Storage.getCookies" in events
+    finally:
+        manager.stop()
 
 
 def test_disabled_policy_makes_zero_cdp_calls():

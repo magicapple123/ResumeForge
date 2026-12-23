@@ -20,7 +20,7 @@ Cookie 从此变成持久 Cookie，关浏览器 / 关应用 / 重启系统都还
 2. **``__Secure-`` 前缀**：``secure`` 必须为真。
 3. **``partitionKey`` 必须原样带回**：漏了它会写成一条**新的普通 Cookie**，分区 Cookie
    既没被续期、还多出一条影子 Cookie——这是最容易漏、也最难在日志里看出来的一条。
-4. **同一条 Cookie 只写一次**：60 秒是**扫描**频率，不是写入频率。每分钟重写一遍
+4. **同一条 Cookie 只写一次**：20 秒是**扫描**频率，不是写入频率。每分钟重写一遍
    Cookie 库既磨损 profile（SQLite 写放大），也没有任何额外收益。判重键是
    ``(domain, name, value)``。
 5. **任何异常都不能阻断关闭**：这里是"关浏览器"链路上的一环，抛出去就会让
@@ -50,8 +50,8 @@ from .cookie_migration import cookie_transfer_params
 
 logger = logging.getLogger(__name__)
 
-#: 扫描频率（秒）。**不是**写入频率，见模块说明第 4 条。
-SESSION_COOKIE_SCAN_SECONDS = 60.0
+#: 扫描频率（秒）。**不是**写入频率，见模块说明第 4 条。启动即先扫一次，再按此周期轮询。
+SESSION_COOKIE_SCAN_SECONDS = 20.0
 #: 续期后的有效期（天）默认值与允许值。只接受这三档，其余一律落回默认。
 DEFAULT_SESSION_COOKIE_DAYS = 90
 ALLOWED_SESSION_COOKIE_DAYS: tuple[int, ...] = (30, 90, 365)
@@ -383,10 +383,11 @@ class SessionCookieKeepalive:
         self._record("stop-thread")
 
     def _loop(self, manager: Any) -> None:
-        while not self._stop.wait(self._interval):
-            if self._stop.is_set():  # pragma: no cover - wait 已返回 True
-                break
+        # 启动即先扫一次：短会话可能在第一个等待周期内就被丢弃（ISSUE-008 E）。
+        while not self._stop.is_set():
             self._promote(manager)
+            if self._stop.wait(self._interval):
+                break
 
     def scan_once(self, manager: Any) -> SessionCookiePromotion:
         """同步跑一次扫描（测试与手动触发用）。设置关闭时**零 CDP 调用**。"""

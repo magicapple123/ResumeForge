@@ -98,16 +98,23 @@ def test_apply_probe_waits_for_the_target_and_async_content(db_session, monkeypa
         signed_in,
         signed_in,
     ]
+    pointer = {"i": 0}
+
+    def evaluate(script, **kwargs):
+        # 通用探针脚本读快照；站点标记脚本只是叠加，不推进快照。
+        if "readyState" in str(script):
+            pointer["i"] = min(pointer["i"] + 1, len(pages) - 1)
+        return pages[pointer["i"]]
+
     client = SimpleNamespace(
         navigate=lambda *args, **kwargs: {},
-        evaluate=lambda *args, **kwargs: pages.pop(0),
+        evaluate=evaluate,
         close=lambda: None,
     )
     manager = SimpleNamespace(start=lambda *args, **kwargs: None, client=lambda: client)
     monkeypatch.setattr(apply, "get_browser_manager", lambda _db: manager)
 
     assert login_status._probe_browser(db_session, "apply_browser", url)[0] == "ok"
-    assert pages == []
 
 
 def test_apply_relogin_navigates_running_browser_and_allows_manual_recheck(
@@ -282,4 +289,4 @@ def test_fallback_site_api_reports_a_reason_not_only_a_status(db_session, client
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "unknown"
-    assert body["detail"] == "页面没有账号标记（公开页无法证明登录态）"
+    assert body["detail"] == login_status_sites.UNREGISTERED_SITE_DETAIL

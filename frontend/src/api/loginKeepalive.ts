@@ -31,6 +31,8 @@ export interface BossKeepaliveState {
   auto_launch: boolean;
   last_at: string;
   last_result: KeepaliveResult;
+  /** 最近一次结果的脱敏短原因（ISSUE-007 B）；空串 = 旧记录 / 未记录。 */
+  last_reason: string;
   /** 下次到期时刻（ISO）；关闭或从未执行过时为 null。 */
   due: string | null;
   browser_running: boolean;
@@ -43,6 +45,8 @@ export interface KeepaliveHistoryItem {
   trigger: KeepaliveTrigger;
   duration_ms: number;
   days_left: number | null;
+  /** 脱敏短原因（ISSUE-007 B）；空串 = 旧记录 / 未记录。 */
+  reason: string;
 }
 
 export interface LoginKeepaliveState {

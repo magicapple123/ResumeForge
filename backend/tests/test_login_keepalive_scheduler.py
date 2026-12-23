@@ -114,6 +114,28 @@ def test_busy_lock_skips_without_queueing(db_session):
     assert calls == []
 
 
+def test_backoff_skips_until_expired(db_session):
+    _enroll(db_session, hours_ago=48)
+    # 手动写入一段尚未到期的拉起失败退避。
+    login_keepalive._set_launch_backoff(db_session, now=datetime.now())
+    scheduler, calls = _scheduler(FakeManager(running=False))
+
+    assert scheduler.check_once(db_session) == "backoff"
+    assert calls == []
+
+
+def test_expired_backoff_does_not_block(db_session):
+    _enroll(db_session, hours_ago=48)
+    # 直接写入一段已经过期的退避时刻。
+    past = (datetime.now() - timedelta(minutes=1)).isoformat(timespec="seconds")
+    login_keepalive._write(db_session, login_keepalive.KEY_LAUNCH_BACKOFF_UNTIL, past)
+    db_session.commit()
+    scheduler, calls = _scheduler(FakeManager(running=False))
+
+    assert scheduler.check_once(db_session) == "ran"
+    assert calls == [(db_session, "auto")]
+
+
 def test_runner_failure_is_swallowed(db_session):
     _enroll(db_session, hours_ago=48)
 

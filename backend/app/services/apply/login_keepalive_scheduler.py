@@ -118,7 +118,7 @@ class LoginKeepaliveScheduler:
 
     def check_once(self, db: Session | None = None) -> str:
         """检查一次，返回判定：``disabled`` / ``auto-launch-off`` / ``not-enrolled`` /
-        ``not-due`` / ``busy`` / ``browser-running`` / ``ran`` / ``error``。"""
+        ``not-due`` / ``backoff`` / ``busy`` / ``browser-running`` / ``ran`` / ``error``。"""
         if db is not None:
             return self._check(db)
         factory = self._session_factory or _default_session
@@ -140,6 +140,9 @@ class LoginKeepaliveScheduler:
             return self._done("not-enrolled")
         if not state.is_due(now=self._clock()):
             return self._done("not-due")
+        if login_keepalive.launch_backoff_active(db, now=self._clock()):
+            # 上一次自动拉起失败退避期内：跳过本轮，不反复拉起（ISSUE-007 C）。
+            return self._done("backoff")
         if login_keepalive.keepalive_in_progress():
             return self._done("busy")
         getter = self._manager_getter or _default_manager

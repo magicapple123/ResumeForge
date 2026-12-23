@@ -44,6 +44,7 @@ from sqlalchemy.orm import Session
 from ...models.setting import AppSetting
 from ..login_status import judge_probe_state
 from ..login_status_probe import read_probe_state
+from ..sites.login_markers import marker_ok_for, marker_script_for
 from .page_ready import ReadyWait
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,10 @@ RESULT_UNKNOWN = "unknown"
 KEY_BOSS_KEEPALIVE = "apply.boss_keepalive"
 KEY_LAST_AT = "apply.boss_keepalive.last_at"
 KEY_LAST_RESULT = "apply.boss_keepalive.last_result"
+#: 最近一次结果的脱敏短原因（ISSUE-007 B）；空串 = 旧记录 / 未记录。
+KEY_LAST_REASON = "apply.boss_keepalive.last_reason"
+#: 原因字段长度上限：不含 Cookie / token / 完整正文。
+MAX_REASON_LENGTH = 160
 #: 一次性说明：值 = 首次真实访问的时刻（ISO）。
 KEY_NOTICE_FIRST_VISIT = "apply.boss_keepalive.notice"
 KEY_NOTICE_DELIVERED = "apply.boss_keepalive.notice_delivered"
@@ -91,6 +96,7 @@ class BossKeepaliveState:
     enabled: bool = True
     last_at: str = ""
     last_result: str = ""
+    last_reason: str = ""
 
     def last_at_dt(self) -> datetime | None:
         raw = (self.last_at or "").strip()
@@ -139,10 +145,12 @@ def read_state(db: Session) -> BossKeepaliveState:
     enabled = _read_json(db, KEY_BOSS_KEEPALIVE, True)
     last_at = db.get(AppSetting, KEY_LAST_AT)
     last_result = db.get(AppSetting, KEY_LAST_RESULT)
+    last_reason = db.get(AppSetting, KEY_LAST_REASON)
     return BossKeepaliveState(
         enabled=enabled is not False,
         last_at=last_at.value if last_at is not None else "",
         last_result=last_result.value if last_result is not None else "",
+        last_reason=last_reason.value if last_reason is not None else "",
     )
 
 
@@ -153,8 +161,13 @@ def write_enabled(db: Session, enabled: bool) -> BossKeepaliveState:
     return read_state(db)
 
 
-def write_result(db: Session, result: str, *, now: datetime | None = None) -> BossKeepaliveState:
-    """记一次访问结果。失败也记：节流按"上次访问"算，不是按"上次成功"算。"""
+def write_result(
+    db: Session, result: str, reason: str = "", *, now: datetime | None = None
+) -> BossKeepaliveState:
+    """记一次访问结果。失败也记：节流按"上次访问"算，不是按"上次成功"算。
+
+    ``reason`` 是脱敏短原因（ISSUE-007 B），落库并随状态 / 历史下发给界面。
+    """
     if result not in {
         RESULT_OK,
         RESULT_LOGIN_REQUIRED,
@@ -164,8 +177,10 @@ def write_result(db: Session, result: str, *, now: datetime | None = None) -> Bo
     }:
         raise ValueError(f"未知的保活结果：{result!r}")
     stamp = (now or datetime.now()).isoformat(timespec="seconds")
+    reason = str(reason or "").strip()[:MAX_REASON_LENGTH]
     _write(db, KEY_LAST_AT, stamp)
     _write(db, KEY_LAST_RESULT, result)
+    _write(db, KEY_LAST_REASON, reason)
     db.commit()
     return read_state(db)
 
@@ -231,34 +246,48 @@ def _parse_blocker(value: Any) -> dict[str, bool]:
     }
 
 
-def classify(state: dict[str, Any], *, blocker: dict[str, bool] | None = None) -> str:
-    """页面状态 → 保活结果码。
+def classify_with_reason(
+    state: dict[str, Any], *, blocker: dict[str, bool] | None = None
+) -> tuple[str, str]:
+    """页面状态 → (保活结果码, 脱敏短原因)。
 
-    登录态判定的唯一来源是 :func:`login_status.judge_probe_state`（fail-closed）：
-    ``ok`` 只能来自账号标记；公开页没有标记时落 :data:`RESULT_UNKNOWN`，**绝不记成功**。
+    判定顺序（ISSUE-007 A）：验证码可见 → ``captcha``；登录弹窗可见或共享判定
+    ``logged-out`` → ``login_required``；通用账号标记或 BOSS 可见头部标记 →
+    ``ok``；其余（无账号标记、判不出）→ ``unknown``；探针没拿到页面状态 → ``error``。
     ``blocker`` 是 BOSS 站点的可见性二次确认（验证码 / 登录弹窗）。
-
-    映射：验证码可见 → ``captcha``；登录弹窗可见或共享判定 ``logged-out`` →
-    ``login_required``；共享判定 ``ok`` → ``ok``；其余（无账号标记、判不出）→
-    ``unknown``；探针没拿到页面状态 → ``error``。
     """
     if not state:
-        return RESULT_ERROR
+        return RESULT_ERROR, "探针未拿到页面状态"
     flags = blocker or {}
     if flags.get("captcha"):
-        return RESULT_CAPTCHA
+        return RESULT_CAPTCHA, "页面出现验证码"
     status, _detail = judge_probe_state(state)
     if flags.get("login_required") or status == "logged-out":
-        return RESULT_LOGIN_REQUIRED
-    if status == "ok":
-        return RESULT_OK
-    return RESULT_UNKNOWN
+        return RESULT_LOGIN_REQUIRED, "页面显示登录入口"
+    if status == "ok" or marker_ok_for("www.zhipin.com", state):
+        return RESULT_OK, "已加载 BOSS 首页并检测到登录态"
+    return RESULT_UNKNOWN, "页面未找到可见账号标记"
 
 
-def visit_once(manager: Any, *, timeout_seconds: float = READY_TIMEOUT_SECONDS) -> str:
+def classify(state: dict[str, Any], *, blocker: dict[str, bool] | None = None) -> str:
+    """结果码口径（兼容既有调用方 / 测试）；原因见 :func:`classify_with_reason`。"""
+    return classify_with_reason(state, blocker=blocker)[0]
+
+
+def sanitize_error_reason(exc: BaseException) -> str:
+    """把异常压成脱敏短原因：优先对外 detail，否则只留异常类型名。"""
+    detail = getattr(exc, "detail", None)
+    if isinstance(detail, str) and detail.strip():
+        return detail.strip()[:MAX_REASON_LENGTH]
+    return type(exc).__name__
+
+
+def visit_once(
+    manager: Any, *, timeout_seconds: float = READY_TIMEOUT_SECONDS
+) -> tuple[str, str]:
     """在已运行的投递浏览器里开一个**后台**标签访问 BOSS 首页，读完就关。
 
-    返回 ``ok`` / ``login_required`` / ``captcha`` / ``unknown`` / ``error``。
+    返回 ``(ok|login_required|captcha|unknown|error, 脱敏短原因)``。
     **不抛异常**：保活失败只是记一个结果，不能影响投递任务，也不能让调用线程死掉。
     """
     target_id = ""
@@ -267,30 +296,32 @@ def visit_once(manager: Any, *, timeout_seconds: float = READY_TIMEOUT_SECONDS) 
         client = manager.client()
         if client is None:
             # 管理器可能还没连上（窗口刚关/正在重启）：当成一次失败的访问，不抛。
-            return RESULT_ERROR
+            return RESULT_ERROR, "浏览器管理器尚未连接"
         created = client.send("Target.createTarget", {"url": boss_entry_url(), "background": True})
         target_id = str((created or {}).get("targetId") or "")
         if not target_id:
-            return RESULT_ERROR
+            return RESULT_ERROR, "打开后台标签失败"
         page = manager.client_for_target(target_id)
         try:
             state = read_probe_state(
                 page,
                 boss_entry_url(),
-                has_evidence=lambda probe_state: judge_probe_state(probe_state)[0] != "unknown",
+                has_evidence=lambda probe_state: classify_with_reason(probe_state)[0]
+                != RESULT_UNKNOWN,
                 config=ReadyWait(timeout=timeout_seconds),
+                extra_script=marker_script_for("www.zhipin.com"),
             )
             if isinstance(state, str):
                 # 页面没就绪 / 跳站 / 错误页：访问失败，记 error，不冒充登录态。
-                return RESULT_ERROR
+                return RESULT_ERROR, state
             blocker = _parse_blocker(page.evaluate(_blocker_script()))
         finally:
             with contextlib.suppress(Exception):
                 page.close()
-        return classify(state, blocker=blocker)
+        return classify_with_reason(state, blocker=blocker)
     except Exception as exc:  # noqa: BLE001 - 访问失败只记结果
-        logger.debug("BOSS 保活访问失败 error=%s", type(exc).__name__)
-        return RESULT_ERROR
+        logger.info("BOSS 保活访问失败 error=%s", type(exc).__name__)
+        return RESULT_ERROR, f"页面脚本异常：{type(exc).__name__}"
     finally:
         if client is not None:
             if target_id:
@@ -312,12 +343,12 @@ def _state_from_database() -> BossKeepaliveState:
         return BossKeepaliveState()
 
 
-def _write_result_to_database(result: str, now: datetime | None = None) -> None:
+def _write_result_to_database(result: str, reason: str = "", now: datetime | None = None) -> None:
     try:
         from ...database import SessionLocal
 
         with SessionLocal() as db:
-            write_result(db, result, now=now)
+            write_result(db, result, reason, now=now)
             if db.get(AppSetting, KEY_NOTICE_FIRST_VISIT) is None:
                 _write(
                     db,
@@ -336,7 +367,7 @@ class BossKeepalive:
         self,
         *,
         state_reader: Callable[[], BossKeepaliveState] | None = None,
-        result_writer: Callable[[str], None] | None = None,
+        result_writer: Callable[..., None] | None = None,
         interval_seconds: float = CHECK_INTERVAL_SECONDS,
         timeout_seconds: float = READY_TIMEOUT_SECONDS,
         clock: Callable[[], datetime] = datetime.now,
@@ -398,9 +429,9 @@ class BossKeepalive:
         if not state.is_due(now=self._clock()):
             self._record("not-due")
             return "not-due"
-        result = visit_once(manager, timeout_seconds=self._timeout)
+        result, reason = visit_once(manager, timeout_seconds=self._timeout)
         try:
-            self._write_result(result)
+            self._write_result(result, reason)
         except Exception:  # noqa: BLE001 - 写结果失败不影响本次判定
             logger.debug("记录 BOSS 保活结果失败", exc_info=True)
         self._record(f"result:{result}")
@@ -439,9 +470,11 @@ __all__ = [
     "CHECK_INTERVAL_SECONDS",
     "KEY_BOSS_KEEPALIVE",
     "KEY_LAST_AT",
+    "KEY_LAST_REASON",
     "KEY_LAST_RESULT",
     "KEY_NOTICE_DELIVERED",
     "KEY_NOTICE_FIRST_VISIT",
+    "MAX_REASON_LENGTH",
     "MIN_VISIT_INTERVAL",
     "RESULT_CAPTCHA",
     "RESULT_ERROR",
@@ -452,9 +485,11 @@ __all__ = [
     "BossKeepaliveState",
     "boss_entry_url",
     "classify",
+    "classify_with_reason",
     "mark_notice_delivered",
     "read_notice",
     "read_state",
+    "sanitize_error_reason",
     "visit_once",
     "write_enabled",
     "write_result",

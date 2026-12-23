@@ -57,6 +57,12 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** 非成功结果带上后端脱敏原因；旧记录/未记录原因时保留兜底文案（ISSUE-007 B）。 */
+function withReason(base: string, reason: string): string {
+  const trimmed = reason.trim();
+  return trimmed ? `${base}: ${trimmed}` : base;
+}
+
 export default function LoginKeepaliveCard() {
   useLocale();
   const { message } = App.useApp();
@@ -118,6 +124,7 @@ export default function LoginKeepaliveCard() {
       setData(next);
       const result = next.boss.last_result;
       const days = next.boss.credential.days_left;
+      const reason = next.boss.last_reason;
       if (result === "ok") {
         message.success(
           days === null
@@ -125,13 +132,13 @@ export default function LoginKeepaliveCard() {
             : t("applyUi.loginStatus.keepalive.runOkDays", { days }),
         );
       } else if (result === "login_required") {
-        message.warning(t("applyUi.loginStatus.keepalive.runLoginRequired"));
+        message.warning(withReason(t("applyUi.loginStatus.keepalive.runLoginRequired"), reason));
       } else if (result === "captcha") {
-        message.warning(t("applyUi.loginStatus.keepalive.runCaptcha"));
+        message.warning(withReason(t("applyUi.loginStatus.keepalive.runCaptcha"), reason));
       } else if (result === "unknown") {
-        message.warning(t("applyUi.loginStatus.keepalive.runUnknown"));
+        message.warning(withReason(t("applyUi.loginStatus.keepalive.runUnknown"), reason));
       } else {
-        message.error(t("applyUi.loginStatus.keepalive.runError"));
+        message.error(withReason(t("applyUi.loginStatus.keepalive.runError"), reason));
       }
     } catch (error) {
       message.error(errorText(error));
@@ -264,6 +271,11 @@ export default function LoginKeepaliveCard() {
               </Tag>
             ) : null}
           </Typography.Text>
+          {boss.last_reason ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12, wordBreak: "break-word" }}>
+              {boss.last_reason}
+            </Typography.Text>
+          ) : null}
           <Typography.Text style={{ fontSize: 12 }}>{credentialText}</Typography.Text>
           <Typography.Text style={{ fontSize: 12 }}>
             {boss.due
@@ -325,25 +337,38 @@ export default function LoginKeepaliveCard() {
                   key={`${item.at}-${index}`}
                   style={{
                     display: "flex",
-                    alignItems: "center",
-                    gap: 6,
+                    flexDirection: "column",
+                    alignItems: "flex-start",
+                    gap: 2,
                     fontSize: 12,
                     padding: "2px 0",
                   }}
                 >
-                  <Typography.Text style={{ fontSize: 12 }}>{isoTimeText(item.at)}</Typography.Text>
-                  <Tag color={RESULT_COLOR[item.result]} style={{ marginInlineEnd: 0 }}>
-                    {t(RESULT_KEY[item.result])}
-                  </Tag>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {item.trigger === "auto"
-                      ? t("applyUi.loginStatus.keepalive.trigger.auto")
-                      : t("applyUi.loginStatus.keepalive.trigger.manual")}
-                    {" · "}
-                    {item.days_left === null
-                      ? t("applyUi.loginStatus.keepalive.history.daysUnknown")
-                      : t("applyUi.loginStatus.keepalive.history.days", { days: item.days_left })}
-                  </Typography.Text>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <Typography.Text style={{ fontSize: 12 }}>
+                      {isoTimeText(item.at)}
+                    </Typography.Text>
+                    <Tag color={RESULT_COLOR[item.result]} style={{ marginInlineEnd: 0 }}>
+                      {t(RESULT_KEY[item.result])}
+                    </Tag>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {item.trigger === "auto"
+                        ? t("applyUi.loginStatus.keepalive.trigger.auto")
+                        : t("applyUi.loginStatus.keepalive.trigger.manual")}
+                      {" · "}
+                      {item.days_left === null
+                        ? t("applyUi.loginStatus.keepalive.history.daysUnknown")
+                        : t("applyUi.loginStatus.keepalive.history.days", { days: item.days_left })}
+                    </Typography.Text>
+                  </div>
+                  {item.reason ? (
+                    <Typography.Text
+                      type="secondary"
+                      style={{ fontSize: 12, wordBreak: "break-word" }}
+                    >
+                      {item.reason}
+                    </Typography.Text>
+                  ) : null}
                 </div>
               ))}
             </div>

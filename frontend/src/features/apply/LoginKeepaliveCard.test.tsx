@@ -38,6 +38,7 @@ function state(overrides: Partial<LoginKeepaliveState> = {}): LoginKeepaliveStat
       auto_launch: true,
       last_at: "",
       last_result: "",
+      last_reason: "",
       due: null,
       browser_running: false,
       credential: { days_left: null, as_of: "", live: false },
@@ -55,6 +56,7 @@ function historyItem(index: number) {
     trigger: "auto" as const,
     duration_ms: 1200,
     days_left: 5,
+    reason: "",
   };
 }
 
@@ -212,6 +214,26 @@ describe("Q10 登录保持卡片", () => {
     expect(
       screen.getAllByText(t("applyUi.loginStatus.keepalive.result.unknown")).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("失败/历史/上次保活都带出后端脱敏原因，旧记录无原因不崩", async () => {
+    // 原因用 ASCII：断言的是"后端下发的 reason 原样展示"，语言与用例无关。
+    const reason = "returned an error or access-restricted page (HTTP 4xx)";
+    const next = state({
+      boss: { ...state().boss, last_result: "error", last_reason: reason },
+      history: [{ ...historyItem(4), result: "error", reason }],
+    });
+    apiMocks.runLoginKeepalive.mockResolvedValue(next);
+    renderCard();
+    await screen.findByText(t("applyUi.loginStatus.keepalive.title"));
+
+    fireEvent.click(screen.getByRole("button", { name: "立即保活" }));
+
+    expect(
+      await screen.findByText(`${t("applyUi.loginStatus.keepalive.runError")}: ${reason}`),
+    ).toBeTruthy();
+    // 上次保活行 + 历史条目各展示一次原因。
+    expect(screen.getAllByText(reason)).toHaveLength(2);
   });
 
   it("打开 BOSS 登录：这是唯一会显示窗口的动作", async () => {

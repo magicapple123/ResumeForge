@@ -27,6 +27,7 @@ from app.services.browser.boss_keepalive import (
     _blocker_script,
     boss_entry_url,
     classify,
+    classify_with_reason,
     mark_notice_delivered,
     read_notice,
     read_state,
@@ -46,8 +47,7 @@ from sqlalchemy.orm import Session
 # / `test_reminder_occurrence.py`（后者只在验本机墙钟语义的局部用例里保留钉死时钟）。
 NOW = datetime.now().replace(microsecond=0)
 
-#: 共享探针（``login_status_probe.PROBE_SCRIPT``）读到的页面状态。
-#: 已登录：正文带账号标记（``退出登录``），判定 ``ok``。
+#: 共享探针读到的页面状态。通用路径：正文带账号标记（``退出登录``），判定 ``ok``。
 SIGNED_IN_PROBE: dict[str, Any] = {
     "href": "https://www.zhipin.com/",
     "ready": True,
@@ -55,13 +55,23 @@ SIGNED_IN_PROBE: dict[str, Any] = {
     "text": "我的投递\n退出登录",
     "hasPassword": False,
 }
-#: 掉登录首页：正文没有账号标记（真实掉登录的 BOSS 首页只有页头入口），判定 ``unknown``。
+#: 真实 BOSS 已登录首页：可见头部用户名标记（隐藏下拉里才有「退出登录」，innerText 不含）。
+BOSS_VISIBLE_MARKER_PROBE: dict[str, Any] = {
+    "href": "https://www.zhipin.com/",
+    "ready": True,
+    "responseStatus": 200,
+    "text": "消息 简历 黄岑果",
+    "hasPassword": False,
+    "bossMarker": True,
+}
+#: 掉登录首页：正文没有账号标记、头部标记也没命中，判定 ``unknown``。
 LOGGED_OUT_PROBE: dict[str, Any] = {
     "href": "https://www.zhipin.com/",
     "ready": True,
     "responseStatus": 200,
     "text": "岗位列表 " * 40,
     "hasPassword": False,
+    "bossMarker": False,
 }
 #: 未就绪：探针拿不到地址 / 就绪标记，访问失败记 ``error``。
 NOT_READY_PROBE: dict[str, Any] = {"href": "", "ready": False, "text": "Loading"}
@@ -90,10 +100,11 @@ class FakePage:
         self.owner.log.append("evaluate")
         if isinstance(self.probe_state, BaseException):
             raise self.probe_state
-        # 拦截脚本里有 ``captcha`` 字段；共享探针脚本里没有。
-        # 共享探针按 returnByValue 直接拿回对象；拦截脚本返回 JSON 字符串（与生产一致）。
+        # 拦截脚本里有 ``captcha`` 字段；站点标记脚本里有 ``header-username``。
         if "captcha" in expression:
             return json.dumps(self.blocker_state)
+        if "header-username" in expression:
+            return {"bossMarker": bool(self.probe_state.get("bossMarker"))}
         return self.probe_state
 
     def close(self) -> None:
@@ -154,9 +165,13 @@ class FakeBrowser:
 
 def _keepalive(**overrides: Any) -> BossKeepalive:
     """默认：到期待访问、时间固定、结果写进内存。"""
-    written: list[str] = []
+    written: list[tuple[str, str]] = []
+
+    def _writer(result: str, reason: str = "") -> None:
+        written.append((result, reason))
+
     overrides.setdefault("state_reader", lambda: BossKeepaliveState())
-    overrides.setdefault("result_writer", written.append)
+    overrides.setdefault("result_writer", _writer)
     overrides.setdefault("clock", lambda: NOW)
     overrides.setdefault("timeout_seconds", 0.2)
     keepalive = BossKeepalive(**overrides)
@@ -232,7 +247,8 @@ def test_due_visit_opens_one_background_tab_and_closes_it():
     assert params["background"] is True  # 不抢焦点、不新开窗口
     assert params["url"] == boss_entry_url()
     assert browser.calls[1][1]["targetId"] == "target-1"
-    assert keepalive.written == [RESULT_OK]  # type: ignore[attr-defined]
+    assert keepalive.written[0][0] == RESULT_OK  # type: ignore[attr-defined]
+    assert keepalive.written[0][1]  # type: ignore[attr-defined]  # 原因非空
 
 
 def test_visit_only_loads_the_homepage():
@@ -249,22 +265,40 @@ def test_logged_out_session_is_recorded_unknown_not_success():
     """掉登录首页（无账号标记）→ ``unknown``，绝不 fail-open 成 ``ok``。"""
     browser = FakeBrowser(probe_state=LOGGED_OUT_PROBE)
 
-    result = visit_once(browser, timeout_seconds=0.2)
+    result, reason = visit_once(browser, timeout_seconds=0.2)
 
     assert result == RESULT_UNKNOWN
     assert result != RESULT_OK
+    assert reason  # unknown 也带可读原因
 
 
 def test_signed_in_session_is_recorded_ok():
     browser = FakeBrowser(probe_state=SIGNED_IN_PROBE)
 
-    assert visit_once(browser, timeout_seconds=0.2) == RESULT_OK
+    assert visit_once(browser, timeout_seconds=0.2)[0] == RESULT_OK
+
+
+def test_boss_visible_marker_is_recorded_ok():
+    """真实 BOSS 首页：innerText 无账号标记，仅可见头部用户名标记 → ``ok``（ISSUE-007 A）。"""
+    browser = FakeBrowser(probe_state=BOSS_VISIBLE_MARKER_PROBE)
+
+    result, reason = visit_once(browser, timeout_seconds=0.2)
+
+    assert result == RESULT_OK
+    assert reason == "已加载 BOSS 首页并检测到登录态"
+
+
+def test_hidden_template_is_not_recorded_ok():
+    """反证：头部标记不可见（bossMarker=False）时不能凭隐藏模板判 ``ok``。"""
+    browser = FakeBrowser(probe_state={**BOSS_VISIBLE_MARKER_PROBE, "bossMarker": False})
+
+    assert visit_once(browser, timeout_seconds=0.2)[0] != RESULT_OK
 
 
 def test_login_form_visible_means_login_required():
     browser = FakeBrowser(probe_state=SIGNED_IN_PROBE, blocker_state=BLOCKER_LOGIN)
 
-    assert visit_once(browser, timeout_seconds=0.2) == RESULT_LOGIN_REQUIRED
+    assert visit_once(browser, timeout_seconds=0.2)[0] == RESULT_LOGIN_REQUIRED
 
 
 def test_captcha_wins_over_login_form():
@@ -274,15 +308,16 @@ def test_captcha_wins_over_login_form():
     result = keepalive.check_once(browser)
 
     assert result == RESULT_CAPTCHA
-    assert keepalive.written == [RESULT_CAPTCHA]  # type: ignore[attr-defined]
+    assert keepalive.written[0][0] == RESULT_CAPTCHA  # type: ignore[attr-defined]
 
 
 def test_tab_is_closed_even_when_the_probe_fails():
     browser = FakeBrowser(probe_state=RuntimeError("cdp boom"))
 
-    result = visit_once(browser, timeout_seconds=0.2)
+    result, reason = visit_once(browser, timeout_seconds=0.2)
 
     assert result == RESULT_ERROR
+    assert reason.startswith("页面脚本异常")
     # 关不掉就是用户窗口里多出一个他没开的页，比"结果没记上"更糟。
     assert "Target.closeTarget" in browser.methods()
 
@@ -290,9 +325,10 @@ def test_tab_is_closed_even_when_the_probe_fails():
 def test_unready_page_times_out_into_error():
     browser = FakeBrowser(probe_state=NOT_READY_PROBE)
 
-    result = visit_once(browser, timeout_seconds=0.05)
+    result, reason = visit_once(browser, timeout_seconds=0.05)
 
     assert result == RESULT_ERROR
+    assert reason  # error 带可读原因
     assert "Target.closeTarget" in browser.methods()
 
 
@@ -303,7 +339,8 @@ def test_create_target_failure_is_recorded_as_error():
     result = keepalive.check_once(browser)
 
     assert result == RESULT_ERROR
-    assert keepalive.written == [RESULT_ERROR]  # type: ignore[attr-defined]
+    assert keepalive.written[0][0] == RESULT_ERROR  # type: ignore[attr-defined]
+    assert keepalive.written[0][1]  # type: ignore[attr-defined]  # 失败原因落库
 
 
 # ===== 判定与设置 =====
@@ -318,6 +355,16 @@ def test_classify_precedence():
     assert classify(LOGGED_OUT_PROBE, blocker=BLOCKER_LOGIN) == RESULT_LOGIN_REQUIRED
     # 验证码优先于登录弹窗。
     assert classify(SIGNED_IN_PROBE, blocker=BLOCKER_CAPTCHA) == RESULT_CAPTCHA
+
+
+def test_classify_with_reason_returns_readable_reason():
+    code, reason = classify_with_reason(BOSS_VISIBLE_MARKER_PROBE)
+    assert code == RESULT_OK
+    assert reason
+    code, reason = classify_with_reason(LOGGED_OUT_PROBE)
+    assert code == RESULT_UNKNOWN
+    assert reason
+    assert classify_with_reason({}) == (RESULT_ERROR, "探针未拿到页面状态")
 
 
 def test_blocker_script_keeps_visibility_check():
@@ -375,9 +422,10 @@ def test_settings_roundtrip_in_the_database(db_session: Session):
     assert read_state(db_session).enabled is True
     assert read_state(db_session).last_at == ""
 
-    write_result(db_session, RESULT_OK, now=NOW)
+    write_result(db_session, RESULT_OK, reason="已加载 BOSS 首页并检测到登录态", now=NOW)
     state = read_state(db_session)
     assert state.last_result == RESULT_OK
+    assert state.last_reason == "已加载 BOSS 首页并检测到登录态"
     # 期望值从 NOW 推导（原来是写死的 "2026-11-23T22:30"）：仍是精确到分钟的前缀比对。
     assert state.last_at.startswith(f"{NOW:%Y-%m-%dT%H:%M}")
 

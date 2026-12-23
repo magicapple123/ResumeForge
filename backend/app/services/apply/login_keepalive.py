@@ -29,7 +29,7 @@ import math
 import threading
 import time
 from collections.abc import Iterator, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, cast
 
 from sqlalchemy.orm import Session
@@ -45,7 +45,6 @@ from ...schemas.apply.login_keepalive import (
     LoginKeepaliveOut,
 )
 from ..browser import boss_keepalive, session_cookie_keepalive
-from ..browser.browser_inputs import BrowserError
 from ._base import ApplyConflict, ApplyServiceError
 
 logger = logging.getLogger(__name__)
@@ -54,6 +53,10 @@ logger = logging.getLogger(__name__)
 KEY_AUTO_LAUNCH = "apply.boss_keepalive.auto_launch"
 #: 保活历史（JSON 列表，最旧在前）。
 KEY_HISTORY = "apply.boss_keepalive.history"
+#: 后台拉起失败退避截止时刻（ISO 秒）：退避期内调度器跳过，不再反复拉起（ISSUE-007 C）。
+KEY_LAUNCH_BACKOFF_UNTIL = "apply.boss_keepalive.launch_backoff_until"
+#: 退避窗口 45 分钟：介于"下一次 6h 检查"与"30–60 分钟"之间。
+LAUNCH_BACKOFF_SECONDS = 45 * 60
 #: 最多保留 / 最多下发多少条。
 MAX_HISTORY = 50
 RETURN_HISTORY = 20
@@ -118,6 +121,36 @@ def read_auto_launch(db: Session) -> bool:
     return _read_json(db, KEY_AUTO_LAUNCH, True) is not False
 
 
+def _read_backoff_until(db: Session) -> datetime | None:
+    row = db.get(AppSetting, KEY_LAUNCH_BACKOFF_UNTIL)
+    raw = str(row.value if row is not None else "")
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
+def launch_backoff_active(db: Session, *, now: datetime | None = None) -> bool:
+    """后台拉起失败的退避期内是否仍未到期（ISSUE-007 C）。"""
+    until = _read_backoff_until(db)
+    return until is not None and (now or datetime.now()) < until
+
+
+def _set_launch_backoff(db: Session, *, now: datetime | None = None) -> None:
+    stamp = (now or datetime.now()) + timedelta(seconds=LAUNCH_BACKOFF_SECONDS)
+    _write(db, KEY_LAUNCH_BACKOFF_UNTIL, stamp.isoformat(timespec="seconds"))
+    db.commit()
+
+
+def _clear_launch_backoff(db: Session) -> None:
+    row = db.get(AppSetting, KEY_LAUNCH_BACKOFF_UNTIL)
+    if row is not None:
+        db.delete(row)
+        db.commit()
+
+
 def _read_history(db: Session) -> list[dict[str, Any]]:
     raw = _read_json(db, KEY_HISTORY, [])
     if not isinstance(raw, list):
@@ -130,6 +163,7 @@ def _read_history(db: Session) -> list[dict[str, Any]]:
         trigger = str(entry.get("trigger") or "manual")
         days = entry.get("days_left")
         duration = entry.get("duration_ms")
+        reason = str(entry.get("reason") or "").strip()[:boss_keepalive.MAX_REASON_LENGTH]
         items.append(
             {
                 "at": str(entry.get("at") or ""),
@@ -139,6 +173,7 @@ def _read_history(db: Session) -> list[dict[str, Any]]:
                 "days_left": int(days)
                 if isinstance(days, int) and not isinstance(days, bool)
                 else None,
+                "reason": reason,
             }
         )
     return items
@@ -274,6 +309,7 @@ def read_state(
                 KeepaliveResult,
                 boss.last_result if boss.last_result in _RESULT_CODES else "",
             ),
+            last_reason=boss.last_reason,
             due=_next_due(boss, now=current),
             browser_running=running,
             credential=credential,
@@ -317,22 +353,21 @@ def ensure_browser_for_keepalive(db: Session, *, manager: Any | None = None) -> 
 
     已在运行 → 直接复用（``started_by_us=False``，**绝不关闭**）；没运行 → 以
     ``background=True`` 拉起隐藏实例（``started_by_us=True``，调用方负责收尾时关闭）。
+    端口解析 / 占用检查 / 互斥锁复用手动路径（:func:`start_browser_background`）。
     """
-    if manager is None:
-        from ._site_browser import get_browser_manager
+    from ._background_browser import start_browser_background
 
-        manager = get_browser_manager(db)
-    if manager.is_running():
-        return manager, False
-    try:
-        manager.start(background=True)
-    except BrowserError as exc:
-        raise ApplyConflict(f"后台启动投递浏览器失败：{exc}") from exc
-    return manager, True
+    return start_browser_background(db, manager=manager)
 
 
 def _entry(
-    *, result: str, trigger: str, duration_ms: int, days_left: int | None, at: datetime
+    *,
+    result: str,
+    trigger: str,
+    duration_ms: int,
+    days_left: int | None,
+    at: datetime,
+    reason: str = "",
 ) -> dict[str, Any]:
     return {
         "at": at.isoformat(timespec="seconds"),
@@ -340,6 +375,7 @@ def _entry(
         "trigger": trigger if trigger in {"auto", "manual"} else "manual",
         "duration_ms": max(0, int(duration_ms)),
         "days_left": days_left,
+        "reason": str(reason or "").strip()[:boss_keepalive.MAX_REASON_LENGTH],
     }
 
 
@@ -357,10 +393,15 @@ def keepalive_now(
     if not state.enabled:
         raise ApplyConflict("BOSS 保活已关闭，请先开启再立即保活")
     stamp = datetime.now()
+    active: Any = None
     with _exclusive():
         try:
             active, started_by_us = ensure_browser_for_keepalive(db, manager=manager)
-        except ApplyServiceError:
+        except ApplyServiceError as exc:
+            reason = boss_keepalive.sanitize_error_reason(exc)
+            # 仅自动拉起失败进退避；手动调用如实报错、不进退避（ISSUE-007 C）。
+            if trigger == "auto":
+                _set_launch_backoff(db, now=stamp)
             _append_history(
                 db,
                 _entry(
@@ -369,12 +410,13 @@ def keepalive_now(
                     duration_ms=0,
                     days_left=None,
                     at=stamp,
+                    reason=reason,
                 ),
             )
             raise
         started = time.monotonic()
         try:
-            result = boss_keepalive.visit_once(active)
+            result, reason = boss_keepalive.visit_once(active)
             days_left = credential_expiry_days(active)
         finally:
             duration_ms = int((time.monotonic() - started) * 1000)
@@ -383,7 +425,9 @@ def keepalive_now(
                     active.stop()
                 except Exception:  # noqa: BLE001 - 关闭失败只记日志
                     logger.warning("关闭后台保活浏览器失败", exc_info=True)
-        boss_keepalive.write_result(db, result, now=stamp)
+        # 浏览器成功拉起并访问过：清掉之前的拉起失败退避。
+        _clear_launch_backoff(db)
+        boss_keepalive.write_result(db, result, reason, now=stamp)
         _append_history(
             db,
             _entry(
@@ -392,6 +436,7 @@ def keepalive_now(
                 duration_ms=duration_ms,
                 days_left=days_left,
                 at=stamp,
+                reason=reason,
             ),
         )
     return read_state(db, manager=active)
