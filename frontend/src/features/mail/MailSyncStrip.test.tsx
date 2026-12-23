@@ -65,6 +65,12 @@ describe("MailSyncStrip paused state", () => {
     expect(screen.getByText(t("mail.sync.autoEvery", { minutes: 5 }))).toBeInTheDocument();
   });
 
+  it("shows the off caption when auto sync is disabled despite a positive interval", () => {
+    renderStrip(makeSyncStatus({ interval_minutes: 15, auto_sync_enabled: false }));
+    expect(screen.getByText(t("mail.sync.autoOff"))).toBeInTheDocument();
+    expect(screen.queryByText(t("mail.sync.autoEvery", { minutes: 15 }))).not.toBeInTheDocument();
+  });
+
   it("still surfaces a failed last run when nothing is paused", () => {
     renderStrip(
       makeSyncStatus({

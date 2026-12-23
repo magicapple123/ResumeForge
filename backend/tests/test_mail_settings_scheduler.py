@@ -3,9 +3,14 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime
+
 import pytest
+from app.models.setting import AppSetting
 from app.services.mail import scheduler
 from app.services.mail.settings import (
+    MAIL_SETTINGS_KEY,
     MailSettingsError,
     get_ai_classify_enabled,
     get_assistant_scope,
@@ -15,6 +20,11 @@ from app.services.mail.settings import (
     save_draft_preferences,
     save_mail_settings,
 )
+
+
+def _store_raw_settings(db_session, payload: dict) -> None:
+    db_session.add(AppSetting(key=MAIL_SETTINGS_KEY, value=json.dumps(payload)))
+    db_session.commit()
 
 
 def test_defaults_when_no_settings(db_session):
@@ -55,6 +65,63 @@ def test_interval_zero_disables_auto_sync(db_session):
     saved = save_mail_settings(db_session, {"sync_interval_minutes": 0})
     assert saved["sync_interval_minutes"] == 0
     assert saved["auto_sync_enabled"] is False
+
+
+def test_historical_contradictory_record_self_heals_to_enabled(db_session):
+    """历史矛盾记录（间隔 15 却存关闭标志）读取时自愈为开启。"""
+    _store_raw_settings(db_session, {"sync_interval_minutes": 15, "auto_sync_enabled": False})
+    settings = get_mail_settings(db_session)
+    assert settings["sync_interval_minutes"] == 15
+    assert settings["auto_sync_enabled"] is True
+
+
+def test_save_positive_interval_without_explicit_flag_enables(db_session):
+    saved = save_mail_settings(db_session, {"sync_interval_minutes": 5})
+    assert saved["sync_interval_minutes"] == 5
+    assert saved["auto_sync_enabled"] is True
+
+
+def test_save_explicit_false_with_positive_interval_stays_off(db_session):
+    saved = save_mail_settings(
+        db_session, {"sync_interval_minutes": 5, "auto_sync_enabled": False}
+    )
+    assert saved["auto_sync_enabled"] is False
+
+
+def test_explicit_close_record_is_not_self_healed(db_session):
+    """显式关闭的记录带标记，读取时不被自愈逻辑重新打开。"""
+    _store_raw_settings(
+        db_session,
+        {"sync_interval_minutes": 15, "auto_sync_enabled": False, "auto_sync_explicit": True},
+    )
+    settings = get_mail_settings(db_session)
+    assert settings["auto_sync_enabled"] is False
+
+
+def test_wake_scheduler_only_wakes_force_flag_unchanged():
+    scheduler.reset_for_tests()
+    scheduler._force_next = True
+    scheduler.wake_scheduler()
+    assert scheduler._wake_event.is_set() is True
+    assert scheduler._force_next is True
+    scheduler.reset_for_tests()
+
+
+def test_next_wait_seconds_computed_from_next_due():
+    now = datetime(2026, 12, 24, 10, 0, 0)
+    enabled = {"auto_sync_enabled": True, "sync_interval_minutes": 15}
+    last = datetime(2026, 12, 24, 9, 50, 0)  # 10 分钟前 → 剩余 5 分钟
+    assert scheduler._next_wait_seconds(enabled, last, now, check_seconds=300) == 5 * 60
+    # 已到期：1 秒兜底。
+    past = datetime(2026, 12, 24, 9, 0, 0)
+    assert scheduler._next_wait_seconds(enabled, past, now, 300) == 1.0
+    # 关闭：退化为固定检查间隔。
+    disabled = {"auto_sync_enabled": False, "sync_interval_minutes": 15}
+    assert scheduler._next_wait_seconds(disabled, last, now, 300) == 300
+    # 没有历史运行：取 min(上限, 间隔)。
+    assert scheduler._next_wait_seconds(enabled, None, now, 300) == 300
+    # 读设置失败（None）：固定上限兜底。
+    assert scheduler._next_wait_seconds(None, None, now, 300) == 300
 
 
 def test_draft_preferences_saved_and_truncated(db_session):

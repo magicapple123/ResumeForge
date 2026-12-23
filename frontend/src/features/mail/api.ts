@@ -262,6 +262,12 @@ export async function fetchAttachmentText(id: number): Promise<string> {
   return response.text();
 }
 
+/** Read the attachment bytes as a Blob (used to render inline `cid:` images in the body). */
+export async function fetchAttachmentBlob(id: number): Promise<Blob> {
+  const response = await requestRaw(`/mail/attachments/${id}/preview`, { budget: "export" });
+  return response.blob();
+}
+
 /** Attachment id -> a download URL the browser can open directly (preview/new tab). */
 export function attachmentUrl(id: number): string {
   return `/api/mail/attachments/${id}/preview`;

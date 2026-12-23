@@ -157,7 +157,10 @@ export function useMailAccounts(): MailAccountsState {
   const saveSyncInterval = useCallback(
     async (minutes: number) => {
       try {
-        await updateMailSettings({ sync_interval_minutes: minutes });
+        await updateMailSettings({
+          sync_interval_minutes: minutes,
+          auto_sync_enabled: minutes > 0,
+        });
         await settingsApi.reload();
         await reloadSync();
         toast.success(t("mail.sync.intervalSaved"));

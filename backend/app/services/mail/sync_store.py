@@ -242,7 +242,10 @@ def apply_summary(
     if row.sent_at is None and role == MAIL_FOLDER_SENT:
         row.sent_at = received_at
     row.size_bytes = int(summary.size or 0)
-    row.has_attachment = bool(summary.has_attachment) or bool(row.has_attachment)
+    # 正文已解析过的消息，附件标记以解析结果为准；头解析启发式只用于尚未解析
+    # 正文的新消息，避免下一次增量同步把解析出的 False 又 OR 回 True。
+    if not (row.body_text or row.body_html):
+        row.has_attachment = bool(summary.has_attachment) or bool(row.has_attachment)
     row.is_read = MAIL_FLAG_SEEN in flags
     row.is_starred = MAIL_FLAG_FLAGGED in flags
     row.is_draft = role == MAIL_FOLDER_DRAFTS or MAIL_FLAG_DRAFT in flags

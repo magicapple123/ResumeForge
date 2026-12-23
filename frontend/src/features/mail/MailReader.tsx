@@ -10,6 +10,7 @@ import {
   SwapLeftOutlined,
 } from "@ant-design/icons";
 import { Button, Tooltip } from "antd";
+import { useMemo, useState } from "react";
 import ErrorState from "../../components/common/ErrorState";
 import EmptyState from "../../components/common/EmptyState";
 import LoadingBlock from "../../components/common/LoadingBlock";
@@ -69,6 +70,17 @@ export default function MailReader({
   replyPending,
 }: Props) {
   useLocale();
+  // 已在正文渲染的内联图不重复出现在附件区；取图失败的仍留在列表里。
+  const [hiddenAttachmentIds, setHiddenAttachmentIds] = useState<ReadonlySet<number>>(new Set());
+  const [lastDetailId, setLastDetailId] = useState<number | undefined>(detail?.id);
+  if (lastDetailId !== detail?.id) {
+    setLastDetailId(detail?.id);
+    setHiddenAttachmentIds(new Set());
+  }
+  const visibleAttachments = useMemo(
+    () => detail?.attachments.filter((item) => !hiddenAttachmentIds.has(item.id)) ?? [],
+    [detail, hiddenAttachmentIds],
+  );
   // 无错误、非加载、且未选中邮件才是空态；`is-empty` 加在 pane 根节点（不是空态本身）。
   const isEmpty = !error && !loading && !detail;
   return (
@@ -185,9 +197,14 @@ export default function MailReader({
               attachments={detail.attachments}
               onDownload={onDownloadAttachment}
             />
-            <MailHtmlBody html={detail.body_html} text={detail.body_text} />
-            <MailAttachmentList
+            <MailHtmlBody
+              html={detail.body_html}
+              text={detail.body_text}
               attachments={detail.attachments}
+              onInlineReady={(resolved) => setHiddenAttachmentIds(new Set(resolved))}
+            />
+            <MailAttachmentList
+              attachments={visibleAttachments}
               onDownload={onDownloadAttachment}
             />
           </article>

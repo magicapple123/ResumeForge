@@ -7,12 +7,18 @@
  * Remote images are blocked by default (open-tracking privacy), but the reader shows the
  * "show images" control at the top of the body and remembers the choice in localStorage:
  * once the user asks for images on this machine, later mails open with them visible too.
+ *
+ * Inline `cid:` images are fetched as Blobs and substituted by blob URL; the reader hides
+ * only the ones that actually rendered. Failed ones stay visible in the attachment list.
  */
 import { Button } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../i18n/i18nContext";
 import { t } from "../../i18n";
+import { fetchAttachmentBlob } from "./api";
+import { matchInlineAttachments, substituteCids } from "./mailInline";
 import { buildMailSrcDoc, sanitizeMailHtml, textToParagraphs } from "./sanitizeMailHtml";
+import type { MailAttachment } from "./typesContent";
 import "./mailBodyFrame.css";
 
 const REMOTE_IMAGES_KEY = "rf.mail.remoteImages";
@@ -38,14 +44,56 @@ function rememberRemoteImages(allow: boolean): void {
 interface Props {
   html: string;
   text: string;
+  attachments: MailAttachment[];
+  /** Reports attachment ids rendered inline (hidden from the list) vs. still in the list. */
+  onInlineReady?: (resolvedIds: number[], failedIds: number[]) => void;
 }
 
-export default function MailHtmlBody({ html, text }: Props) {
+export default function MailHtmlBody({ html, text, attachments, onInlineReady }: Props) {
   useLocale();
   const [remoteAllowed, setRemoteAllowed] = useState(preferredRemoteImages);
+  const inlineMap = useMemo(() => matchInlineAttachments(html, attachments), [html, attachments]);
+  const [blobByCid, setBlobByCid] = useState<Map<string, string>>(new Map());
+  const readyCallback = useRef(onInlineReady);
+  useEffect(() => {
+    readyCallback.current = onInlineReady;
+  }, [onInlineReady]);
+
+  useEffect(() => {
+    if (inlineMap.size === 0) return undefined;
+    let cancelled = false;
+    const collectedUrls: string[] = [];
+    const resolved: number[] = [];
+    const failed: number[] = [];
+    const nextBlob = new Map<string, string>();
+    const fetches = [...inlineMap.entries()].map(async ([cid, attachment]) => {
+      try {
+        const blob = await fetchAttachmentBlob(attachment.id);
+        if (cancelled) return;
+        const url = URL.createObjectURL(blob);
+        nextBlob.set(cid, url);
+        collectedUrls.push(url);
+        resolved.push(attachment.id);
+      } catch {
+        if (cancelled) return;
+        failed.push(attachment.id);
+      }
+    });
+    void Promise.all(fetches).then(() => {
+      if (cancelled) return;
+      setBlobByCid(nextBlob);
+      readyCallback.current?.([...resolved], [...failed]);
+    });
+    return () => {
+      cancelled = true;
+      for (const url of collectedUrls) URL.revokeObjectURL(url);
+    };
+  }, [inlineMap]);
+
+  const resolvedHtml = useMemo(() => substituteCids(html, blobByCid), [html, blobByCid]);
   const sanitized = useMemo(
-    () => sanitizeMailHtml(html, { allowRemoteImages: remoteAllowed }),
-    [html, remoteAllowed],
+    () => sanitizeMailHtml(resolvedHtml, { allowRemoteImages: remoteAllowed }),
+    [resolvedHtml, remoteAllowed],
   );
   const paragraphs = useMemo(() => textToParagraphs(text), [text]);
   const frameRef = useRef<HTMLIFrameElement | null>(null);

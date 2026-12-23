@@ -89,6 +89,15 @@ describe("sanitizeMailHtml", () => {
     expect(html).not.toContain("rf-mail-table-scroll");
   });
 
+  it("keeps blob: and cid: image sources intact", () => {
+    const result = sanitizeMailHtml(
+      '<img src="blob:00000000-0000-0000-0000-000000000000"><img src="cid:1.png">',
+    );
+    expect(result.html).toContain('src="blob:');
+    expect(result.html).toContain('src="cid:1.png"');
+    expect(result.blockedImages).toBe(0);
+  });
+
   it("keeps remote images only when the user explicitly allows them", () => {
     const allowed = sanitizeMailHtml('<img src="https://img.example.com/a.png" alt="photo">', {
       allowRemoteImages: true,

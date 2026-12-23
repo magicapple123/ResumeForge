@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ...models.mail_sync import MAIL_SYNC_TRIGGER_SCHEDULED
 from ...models.profile import utcnow
@@ -97,6 +97,33 @@ def trigger_sync_now() -> None:
     _wake_event.set()
 
 
+def wake_scheduler() -> None:
+    """唤醒后台线程按最新设置重算等待时机（只唤醒、不强制同步）。"""
+    _wake_event.set()
+
+
+def _next_wait_seconds(
+    settings: dict | None,
+    last_run_at: datetime | None,
+    now: datetime,
+    check_seconds: float,
+) -> float:
+    """距下一次到期的等待秒数；关闭/未配置时退化为固定检查间隔。"""
+    if settings is None:
+        return check_seconds
+    enabled = bool(settings.get("auto_sync_enabled"))
+    interval_minutes = int(settings.get("sync_interval_minutes") or 0)
+    if not enabled or interval_minutes <= 0:
+        return check_seconds
+    interval_seconds = interval_minutes * 60
+    if last_run_at is None:
+        return min(check_seconds, interval_seconds)
+    remaining = (last_run_at + timedelta(seconds=interval_seconds) - now).total_seconds()
+    if remaining <= 0:
+        return 1.0
+    return min(check_seconds, max(1.0, remaining))
+
+
 def scheduler_status() -> dict:
     with _lock:
         running = _thread is not None and _thread.is_alive()
@@ -108,11 +135,23 @@ def scheduler_status() -> dict:
     }
 
 
-def _loop(interval: int) -> None:
-    # 第一轮由 start_scheduler 的初始唤醒触发（启动补齐）；之后每轮按周期等待。
+def _loop(check_seconds: int) -> None:
+    # 第一轮由 start_scheduler 的初始唤醒触发（启动补齐）；之后每轮按最新设置
+    # 算出的 next_due 精确等待（check_seconds 只是等待上限，兜底防卡死）。
     force = False
     while not _stop_event.is_set():
-        _wake_event.wait(interval)
+        settings: dict | None = None
+        session = None
+        try:
+            session = _get_session()
+            settings = get_mail_settings(session)
+        except Exception:  # noqa: BLE001 - 读设置失败不影响调度线程存活
+            logger.warning("邮件调度读取设置失败，按默认检查间隔等待", exc_info=True)
+        finally:
+            if session is not None:
+                session.close()
+        wait = _next_wait_seconds(settings, _last_run_at, utcnow(), check_seconds)
+        _wake_event.wait(wait)
         _wake_event.clear()
         if _stop_event.is_set():
             return
@@ -190,4 +229,5 @@ __all__ = [
     "start_scheduler",
     "stop_scheduler",
     "trigger_sync_now",
+    "wake_scheduler",
 ]

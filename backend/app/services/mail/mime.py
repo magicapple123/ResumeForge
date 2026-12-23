@@ -15,12 +15,14 @@
 from __future__ import annotations
 
 import email
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from email.header import decode_header, make_header
 from email.message import Message
 from email.policy import default as default_policy
 from email.utils import getaddresses, parsedate_to_datetime
+from urllib.parse import unquote
 
 from .common import normalize_message_id, snippet_from, to_naive_utc
 from .html_sanitize import html_to_text, sanitize_html
@@ -28,6 +30,25 @@ from .html_sanitize import html_to_text, sanitize_html
 MAX_BODY_CHARS = 2_000_000
 MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 _ATTACHMENT_NAME_LIMIT = 200
+
+#: 正文里 `src="cid:..."` 与 CSS `url(cid:...)` 两种引用形态。
+_CID_RE = re.compile(r"cid\s*:\s*([^\s\"'<>()]+)", re.IGNORECASE)
+
+
+def _normalize_cid(value: str) -> str:
+    """归一化 Content-ID / cid 引用：去尖括号与引号、URL 解码、大小写不敏感。"""
+    token = unquote(str(value or "")).strip().strip("<>").strip("\"'").strip()
+    return token.casefold()
+
+
+def _collect_cid_references(html: str) -> set[str]:
+    """从正文 HTML 提取全部被引用的 cid（归一化后）。"""
+    referenced: set[str] = set()
+    for match in _CID_RE.finditer(html or ""):
+        normalized = _normalize_cid(match.group(1))
+        if normalized:
+            referenced.add(normalized)
+    return referenced
 
 
 @dataclass(frozen=True)
@@ -134,11 +155,25 @@ def _parse_message(parsed: Message, result: ParsedMessage) -> ParsedMessage:
     body_text = "\n\n".join(part.strip() for part in text_parts if part.strip())
     if not body_text and raw_html:
         body_text = html_to_text(raw_html)
+    # 被正文 `cid:` 引用的图片 part 即内联图：不论其 Content-Disposition 是
+    # attachment / inline / 缺失，都从普通附件里识别出来（飞书模板常把内联图
+    # 标成 attachment  disposition）。未被引用的图片仍按普通附件。
+    referenced_cids = _collect_cid_references(raw_html)
+    resolved: list[ParsedAttachment] = []
+    for item in attachments:
+        inline = item.is_inline
+        if (
+            not inline
+            and item.content_type.startswith("image/")
+            and _normalize_cid(item.content_id) in referenced_cids
+        ):
+            inline = True
+        resolved.append(replace(item, is_inline=inline))
     result.body_text = body_text[:MAX_BODY_CHARS]
     # 本地副本也要存安全 HTML：界面读的是这一列，不能赌前端一定再清洗一次。
     result.body_html = sanitize_html(raw_html)[:MAX_BODY_CHARS]
-    result.attachments = tuple(attachments)
-    result.has_attachment = any(not item.is_inline for item in attachments)
+    result.attachments = tuple(resolved)
+    result.has_attachment = any(not item.is_inline for item in resolved)
     result.snippet = snippet_from(result.body_text or html_to_text(raw_html), 200)
     return result
 

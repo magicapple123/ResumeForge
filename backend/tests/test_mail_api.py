@@ -417,3 +417,14 @@ def test_sync_status_not_paused_when_all_active(client, db_session):
     payload = response.json()
     assert payload["auto_sync_paused"] is False
     assert payload["paused_accounts"] == []
+
+
+def test_settings_put_wakes_scheduler(client, monkeypatch):
+    """保存间隔/开关后唤醒后台线程按最新设置重算等待时机。"""
+    calls: list[int] = []
+    monkeypatch.setattr("app.services.mail.scheduler.wake_scheduler", lambda: calls.append(1))
+    response = client.put("/api/mail/settings", json={"sync_interval_minutes": 5})
+    assert response.status_code == 200, response.text
+    assert calls == [1]
+    assert response.json()["sync_interval_minutes"] == 5
+    assert response.json()["auto_sync_enabled"] is True

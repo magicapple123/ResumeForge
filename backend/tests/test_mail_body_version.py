@@ -4,9 +4,15 @@
 from __future__ import annotations
 
 from datetime import datetime
+from email.message import EmailMessage
 
 from app.models.mail_account import MailAccount, MailFolder
-from app.models.mail_content import MAIL_ORIGIN_REMOTE, MailMessage
+from app.models.mail_content import (
+    MAIL_ORIGIN_REMOTE,
+    MailAttachment,
+    MailMessage,
+    MailThread,
+)
 from app.services.mail import sync_store
 from app.services.mail.body import ensure_body
 from app.services.mail.html_style_sanitize import MAIL_BODY_RENDER_VERSION
@@ -90,3 +96,67 @@ def test_store_parsed_body_records_current_render_version(db_session):
 
     assert message.body_render_version == MAIL_BODY_RENDER_VERSION
     assert "落库正文" in message.body_text
+
+
+def _cid_raw() -> bytes:
+    message = EmailMessage()
+    message.set_content("body")
+    message.add_alternative('<div><img src="cid:1.png"></div>', subtype="html")
+    message.add_attachment(
+        b"\x89PNG\r\n\x1a\n" + b"0" * 64,
+        maintype="image",
+        subtype="png",
+        filename="logo.png",
+        disposition="attachment",
+    )
+    image = list(message.iter_attachments())[-1]
+    image["Content-ID"] = "<1.png>"
+    return message.as_bytes()
+
+
+def test_ensure_body_reparse_recomputes_inline_flag_and_attachment(db_session):
+    """旧版本重拉重解析后：cid 图标记为内联，普通附件位与会话标志随之重算。"""
+    message = _seed(
+        db_session,
+        body_text="旧正文",
+        body_html='<div><img src="cid:1.png"></div>',
+        version=1,
+    )
+    old_attachment = MailAttachment(
+        message_id=message.id,
+        filename="logo.png",
+        content_type="image/png",
+        content_id="1.png",
+        is_inline=False,
+        source="remote",
+        status="pending",
+    )
+    db_session.add(old_attachment)
+    thread = MailThread(
+        account_id=message.account_id,
+        subject_key="x",
+        subject="x",
+        has_attachment=True,
+    )
+    db_session.add(thread)
+    db_session.flush()
+    message.thread_id = thread.id
+    db_session.flush()
+
+    ensure_body(db_session, message, provider_factory=lambda _account: _OkProvider(_cid_raw()))
+
+    db_session.refresh(message)
+    assert message.body_render_version == MAIL_BODY_RENDER_VERSION
+    assert message.has_attachment is False
+    active = [
+        item
+        for item in db_session.query(MailAttachment).filter(
+            MailAttachment.message_id == message.id
+        )
+        if item.status != "missing"
+    ]
+    assert len(active) == 1
+    assert active[0].is_inline is True
+    assert active[0].content_id == "1.png"
+    db_session.refresh(thread)
+    assert thread.has_attachment is False

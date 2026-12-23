@@ -265,10 +265,20 @@ def write_settings(payload: MailSettingsUpdate, db: Session = Depends(get_db)):
     service = _settings_service()
     patch = payload.model_dump(exclude_none=True)
     preferences = patch.pop("draft_preferences", None)
+    settings_changed = False
     if patch:
         service.save_mail_settings(db, patch)
+        settings_changed = True
     if preferences is not None:
         service.save_draft_preferences(db, preferences)
+    if settings_changed:
+        # 保存后唤醒后台线程按最新间隔重算等待时机；唤醒失败不影响设置保存。
+        try:
+            from ..services.mail.scheduler import wake_scheduler
+
+            wake_scheduler()
+        except Exception:  # noqa: BLE001
+            logger.info("邮件调度唤醒失败（不影响设置保存）", exc_info=True)
     return _mail_settings_out(db)
 
 

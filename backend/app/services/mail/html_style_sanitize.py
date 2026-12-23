@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 
 #: 当前正文清洗/渲染版本。存量邮件版本落后时打开详情会按需重拉重洗并升版本。
-MAIL_BODY_RENDER_VERSION = 1
+MAIL_BODY_RENDER_VERSION = 2
 
 #: 这些属性名本身就是危险入口（行为样式 / 旧版绑定），整条声明删除。
 _DANGEROUS_PROPS = frozenset(

@@ -123,8 +123,14 @@ def get_mail_settings(db: Session) -> dict:
     except MailSettingsError:
         first_sync_days = _default_first_sync_days()
     auto_sync_enabled = stored.get("auto_sync_enabled")
+    # 显式关闭标记：新口径保存的 explicit False 必须尊重；缺标记的历史矛盾记录才自愈。
+    explicit_close = stored.get("auto_sync_explicit") is True
     if not isinstance(auto_sync_enabled, bool):
         auto_sync_enabled = interval > 0
+    elif interval > 0 and auto_sync_enabled is False and not explicit_close:
+        # 历史矛盾记录自愈：间隔已大于 0 却存了关闭标志，按开启处理，
+        # 不再要求用户把开关手动拨一遍才恢复定时同步。
+        auto_sync_enabled = True
     return {
         "sync_interval_minutes": interval,
         "auto_sync_enabled": auto_sync_enabled and interval > 0,
@@ -147,6 +153,7 @@ def save_mail_settings(db: Session, patch: dict) -> dict:
     merged = {
         "sync_interval_minutes": current["sync_interval_minutes"],
         "auto_sync_enabled": current["auto_sync_enabled"],
+        "auto_sync_explicit": False,
         "first_sync_days": current["first_sync_days"],
     }
     if "sync_interval_minutes" in patch and patch["sync_interval_minutes"] is not None:
@@ -155,10 +162,15 @@ def save_mail_settings(db: Session, patch: dict) -> dict:
         if not isinstance(patch["auto_sync_enabled"], bool):
             raise MailSettingsError("自动同步开关必须是布尔值")
         merged["auto_sync_enabled"] = patch["auto_sync_enabled"]
+        merged["auto_sync_explicit"] = True
     if "first_sync_days" in patch and patch["first_sync_days"] is not None:
         merged["first_sync_days"] = _normalize_first_sync_days(patch["first_sync_days"])
     if merged["sync_interval_minutes"] <= 0:
         merged["auto_sync_enabled"] = False
+    elif "auto_sync_enabled" not in patch:
+        # 间隔 >0 且本次没显式传开关：按开启保存（间隔与开关口径一致）。
+        merged["auto_sync_enabled"] = True
+        merged["auto_sync_explicit"] = False
     from ...models.profile import utcnow
 
     payload = {

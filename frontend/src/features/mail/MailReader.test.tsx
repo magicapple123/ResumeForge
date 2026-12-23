@@ -1,10 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 import { App as AntdApp } from "antd";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import MailReader from "./MailReader";
 import { makeDetail } from "../../test/mailFixtures";
+import type { MailAttachment } from "./typesContent";
+
+vi.mock("./api", () => ({ fetchAttachmentBlob: vi.fn() }));
+import * as mailApi from "./api";
+
+function inlineAttachment(overrides: Partial<MailAttachment> = {}): MailAttachment {
+  return {
+    id: 91,
+    filename: "logo.png",
+    content_type: "image/png",
+    size_bytes: 100,
+    source: "remote",
+    status: "pending",
+    is_inline: true,
+    content_id: "1.png",
+    resume_id: null,
+    external_resume_id: null,
+    user_file_id: null,
+    can_download: true,
+    ...overrides,
+  };
+}
 
 function buttonByText(label: string): HTMLElement {
   const node = screen.getByText(label).closest("button");
@@ -113,5 +135,31 @@ describe("MailReader surface contract", () => {
     renderReader();
     const pane = screen.getByLabelText(t("mail.a11y.reader"));
     expect(pane).not.toHaveClass("is-empty");
+  });
+});
+
+describe("MailReader inline image attachments", () => {
+  it("hides a successfully rendered cid image from the attachment list", async () => {
+    vi.mocked(mailApi.fetchAttachmentBlob).mockResolvedValue(
+      new Blob(["0"], { type: "image/png" }),
+    );
+    renderReader({
+      detail: makeDetail({
+        body_html: '<div><img src="cid:1.png"></div>',
+        attachments: [inlineAttachment()],
+      }),
+    });
+    await waitFor(() => expect(screen.queryByText("logo.png")).not.toBeInTheDocument());
+  });
+
+  it("keeps a failed inline image in the attachment list", async () => {
+    vi.mocked(mailApi.fetchAttachmentBlob).mockRejectedValue(new Error("missing"));
+    renderReader({
+      detail: makeDetail({
+        body_html: '<div><img src="cid:1.png"></div>',
+        attachments: [inlineAttachment({ id: 92, filename: "logo-failed.png" })],
+      }),
+    });
+    await waitFor(() => expect(screen.getByText("logo-failed.png")).toBeInTheDocument());
   });
 });

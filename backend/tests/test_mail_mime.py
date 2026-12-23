@@ -303,3 +303,77 @@ def test_sanitize_css_url_whitelist_keeps_data_and_cid_urls():
     assert "javascript:" not in cleaned
     assert "evil.example" not in cleaned
     assert "url(none)" not in cleaned
+
+
+def _cid_raw(html: str, *, image_cid: str, image_filename: str = "logo.png",
+             image_disposition: str = "attachment") -> bytes:
+    """构造 multipart/mixed：HTML 正文 + 带 Content-ID 的图片 part（仿飞书模板）。"""
+    message = EmailMessage()
+    message["From"] = "HR <hr@feishu.example.test>"
+    message["To"] = "me@example.test"
+    message["Subject"] = "应聘登记表"
+    message.set_content("body")
+    message.add_alternative(html, subtype="html")
+    image_bytes = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+    message.add_attachment(
+        image_bytes,
+        maintype="image",
+        subtype="png",
+        filename=image_filename,
+        disposition=image_disposition,
+    )
+    image = list(message.iter_attachments())[-1]
+    image["Content-ID"] = f"<{image_cid}>"
+    return message.as_bytes()
+
+
+def test_cid_referenced_image_is_inline_even_when_disposition_is_attachment():
+    """飞书模板：内联图被标成 attachment disposition，仍按内联图识别。"""
+    parsed = parse_raw(_cid_raw('<div><img src="cid:1.png"><p>body</p></div>', image_cid="1.png"))
+    assert len(parsed.attachments) == 1
+    attachment = parsed.attachments[0]
+    assert attachment.is_inline is True
+    assert attachment.content_id == "1.png"
+    assert attachment.content_type == "image/png"
+    # 内联图不计入普通附件。
+    assert parsed.has_attachment is False
+
+
+def test_cid_reference_matches_casefolded_and_bracketed_content_id():
+    parsed = parse_raw(
+        _cid_raw('<div><img src="cid:1.PNG"></div>', image_cid="1.png")
+    )
+    assert parsed.attachments[0].is_inline is True
+    assert parsed.has_attachment is False
+
+
+def test_unreferenced_image_stays_a_normal_attachment():
+    message = EmailMessage()
+    message["From"] = "HR <hr@feishu.example.test>"
+    message["To"] = "me@example.test"
+    message["Subject"] = "应聘登记表"
+    message.set_content("<div><p>body</p></div>", subtype="html")
+    message.add_attachment(
+        b"0" * 64,
+        maintype="image",
+        subtype="png",
+        filename="other.png",
+        disposition="attachment",
+    )
+    unreferenced = list(message.iter_attachments())[-1]
+    unreferenced["Content-ID"] = "<2.png>"
+    parsed = parse_raw(message.as_bytes())
+    assert len(parsed.attachments) == 1
+    assert parsed.attachments[0].is_inline is False
+    assert parsed.has_attachment is True
+
+
+def test_cid_in_css_url_marks_image_inline():
+    parsed = parse_raw(
+        _cid_raw(
+            "<style>.banner{background:url(cid:banner.png)}</style><div>body</div>",
+            image_cid="banner.png",
+        )
+    )
+    assert parsed.attachments[0].is_inline is True
+    assert parsed.has_attachment is False

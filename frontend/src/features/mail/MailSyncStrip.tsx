@@ -33,6 +33,7 @@ export default function MailSyncStrip({
 }: Props) {
   useLocale();
   const interval = status?.interval_minutes ?? 5;
+  const autoOn = Boolean(status?.auto_sync_enabled) && interval > 0;
   const pausedAccounts = status?.paused_accounts ?? [];
   const pausedCount = pausedAccounts.length;
   const paused = pausedCount > 0;
@@ -83,9 +84,7 @@ export default function MailSyncStrip({
         </Button>
       ) : (
         <span className="rf-mail-sync-auto">
-          {interval === 0
-            ? t("mail.sync.autoOff")
-            : t("mail.sync.autoEvery", { minutes: interval })}
+          {autoOn ? t("mail.sync.autoEvery", { minutes: interval }) : t("mail.sync.autoOff")}
         </span>
       )}
       <Tooltip title={t("mail.sync.intervalAria")}>
