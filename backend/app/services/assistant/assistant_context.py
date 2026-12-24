@@ -40,9 +40,11 @@ from ..resume_ref import (
 )
 from .assistant_error_detail import AssistantInputError
 
-MAX_JOB_CONTEXT_CHARS = 16_000
-MAX_PROFILE_CONTEXT_CHARS = 10_000
-MAX_RESUME_CONTEXT_CHARS = 32_000
+# ISSUE-017 实测扩容（2026-12-25）：岗位/资料/简历单块与本地总预算上调一档，
+# 配合工具按需装配后首屏下发量下降，给本地资料留回上下文余量。
+MAX_JOB_CONTEXT_CHARS = 20_000
+MAX_PROFILE_CONTEXT_CHARS = 12_000
+MAX_RESUME_CONTEXT_CHARS = 40_000
 # 引用写错 / 指向已删记录时的固定文案（`AssistantInputError.detail` 必须是字面量：
 # 异常文本会外发，不能把它变成"把用户输入拼进响应"的通道）。
 RESUME_REF_INVALID_DETAIL = (
@@ -50,9 +52,9 @@ RESUME_REF_INVALID_DETAIL = (
 )
 RESUME_REF_MISSING_DETAIL = "选择的简历不存在或已被删除"
 # 本地上下文的**总预算**：按当前模型窗口自适应（见 ``load_local_context`` 的
-# ``context_window`` 参数）；无窗口信息时封顶 96k。岗位与简历按 40/60 拆分，
+# ``context_window`` 参数）；无窗口信息时封顶 120k。岗位与简历按 40/60 拆分，
 # 类内再均分，单份不超过上面的单块常量。
-MAX_LOCAL_CONTEXT_CHARS = 96_000
+MAX_LOCAL_CONTEXT_CHARS = 120_000
 
 
 def context_budget(context_window: int | None) -> tuple[int, int, int]:

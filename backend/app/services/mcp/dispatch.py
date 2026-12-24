@@ -139,6 +139,46 @@ def _collect_definitions(
     return definitions, report
 
 
+def _visible_entries(db: Session):
+    """遍历当前可见（启用 ∩ 白名单 ∩ 只读）的 MCP 工具，``(server, payload)`` 逐对产出。"""
+    from . import registry
+
+    for server in registry.list_servers(db):
+        for payload in visible_tool_payloads(server):
+            yield server, payload
+
+
+def tool_catalog(db: Session) -> list[dict[str, Any]]:
+    """ISSUE-017 按需发现：可见 MCP 工具的检索目录（不进字符预算裁剪）。
+
+    只返回 ``{name, description, group}``，供 ``search_tools`` 匹配；完整定义由
+    :func:`definitions_by_names` 按名取。权限判定复用 ``visible_tool_payloads``，
+    不在这里复制第二份白名单/只读逻辑。
+    """
+    catalog: list[dict[str, Any]] = []
+    for server, payload in _visible_entries(db):
+        catalog.append(
+            {
+                "name": tool_names.tool_full_name(server.name, str(payload.get("name") or "")),
+                "description": str(payload.get("description") or ""),
+                "group": f"mcp:{server.name}",
+            }
+        )
+    return catalog
+
+
+def definitions_by_names(db: Session, names: list[str]) -> list[dict[str, Any]]:
+    """ISSUE-017 按需发现：按名取仍可见的 MCP 工具完整声明（顺序跟随 ``names``）。"""
+    wanted = set(names)
+    by_name: dict[str, dict[str, Any]] = {}
+    for server, payload in _visible_entries(db):
+        definition = _definition_for(server, payload)
+        name = definition["function"]["name"]
+        if name in wanted:
+            by_name[name] = definition
+    return [by_name[name] for name in names if name in by_name]
+
+
 def tool_definitions(
     db: Session, *, char_budget: int = MCP_TOOL_CHAR_BUDGET
 ) -> list[dict[str, Any]]:
@@ -380,8 +420,10 @@ __all__ = [
     "MCP_TOOL_CHAR_BUDGET",
     "UNTRUSTED_NOTICE",
     "call_tool",
+    "definitions_by_names",
     "is_mcp_tool",
     "mcp_tool_report",
+    "tool_catalog",
     "merge_into",
     "run_mcp_tool_call",
     "tool_definition_report",

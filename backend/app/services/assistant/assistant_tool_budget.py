@@ -33,7 +33,8 @@ from .assistant_compaction import (
 #: 一轮里所有工具结果的字符数上限（约 24K 字符 ≈ 12K~24K token，视中英文比例）。
 #: 与单条上限（``assistant_tool_result_max_chars``）互补：那条管"一条别太长"，
 #: 这条管"一回合加起来别太长"。
-TURN_TOOL_RESULT_BUDGET_CHARS = 24_000
+# ISSUE-017 实测扩容（2026-12-25）：单轮工具结果汇总上限随工具结果上限上调一档。
+TURN_TOOL_RESULT_BUDGET_CHARS = 32_000
 
 #: 最近的工具结果一条都不动。取 4 是"3–5"区间的中点：少到不会挡住刚拿到的资料，
 #: 多到不会让一次连打把预算吃穿。

@@ -31,6 +31,7 @@ from app.services.assistant_tools._tools_specs_report import REPORT_TOOLS
 from app.services.assistant_tools._tools_specs_search import SEARCH_TOOLS
 from app.services.assistant_tools._tools_specs_tasks import TASK_TOOLS
 from app.services.assistant_tools._tools_specs_web import WEB_TOOLS
+from app.services.assistant_tools.tool_discovery import DISCOVERY_TOOLS
 
 # 名字前缀 → 一定是写工具。``delete_`` 目前一条都没有（助手不提供删除工具，
 # test_assistant_coverage 另有一条守卫），留着它是因为这个前缀一旦出现就必须是写。
@@ -110,6 +111,8 @@ EXPECTED_TOOL_ORDER = (
     *(tool.name for tool in EXTERNAL_RESUME_TOOLS),
     # 求职邮件中心只读组（搜索/读信/会话/汇总，追加在末尾，不重排既有分组）。
     *(tool.name for tool in MAIL_TOOLS),
+    # ISSUE-017 工具按需发现元工具组（追加在末尾，不重排既有分组）。
+    *(tool.name for tool in DISCOVERY_TOOLS),
 )
 
 

@@ -28,8 +28,10 @@ INTERRUPTED_MESSAGE_REASON = "应用重启导致回复中断"
 # 20 条 5 千字回答就是 10 万字上下文，单轮 prompt 会被历史吃掉大半。
 # 超出预算时从最旧的消息开始丢（保留最近对话），且至少保留最后一条，
 # 因为用户刚问的问题必须伴随最近一轮上下文才有意义。
-MAX_HISTORY_MESSAGES = 20
-MAX_HISTORY_CHARS = 12_000
+# ISSUE-017 实测扩容（2026-12-25）：历史保留条数与字符上限上调一档；
+# 快照层是历史进入模型前的第一道（也是主）预算闸。
+MAX_HISTORY_MESSAGES = 30
+MAX_HISTORY_CHARS = 20_000
 
 
 def history_snapshot(

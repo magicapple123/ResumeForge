@@ -37,6 +37,9 @@ async def finish_success(run: StreamRun) -> AsyncGenerator[str, None]:
     # 没有这个字段——用 getattr 兜底取空，有 metadata 时行为完全不变。
     metadata = getattr(run, "metadata", None) or {}
     run.assistant_context["sources"] = list(metadata.get("sources") or [])
+    # ISSUE-017：已发现工具集合随助手消息上下文落库，下一轮续答/重新生成从这里种子恢复；
+    # 本轮没有工具调用时流循环在无调用轮直接 break，也必须在这里写入。
+    run.assistant_context["discovered_tools"] = list(getattr(run, "discovered_tools", []) or [])
     # 第 10 项：成功回答表示助手已完成它提出的计划；没有独立工具记录的步骤也要完成。
     # 工具异常与中断由 _finalize_run 收尾，那里保留失败步骤和未执行步骤的状态。
     if run.assistant_context.get("plan"):

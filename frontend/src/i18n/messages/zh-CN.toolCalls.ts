@@ -104,6 +104,8 @@ const toolCalls = {
   "toolLabel.export_resume": "导出简历成文件",
   "toolLabel.write_text_file": "生成文本文件",
   "toolLabel.write_document_pdf": "生成 PDF 文件",
+  "toolLabel.search_tools": "检索可用工具",
+  "toolLabel.load_tool_schema": "加载工具定义",
   "toolCalls.pendingHeading": "待确认改动（{count}）",
   "toolCalls.header": "助手做了什么（{count}）",
   "toolCalls.changed": "· 改动了 {count} 项",

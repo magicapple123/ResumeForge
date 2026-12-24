@@ -24,8 +24,8 @@ from ..assistant_limits import (
     get_tool_result_max_chars,
 )
 from ..assistant_tools import policy as tool_policy
-from ..assistant_tools import tool_definitions
 from ..assistant_tools.data_scope import get_enabled_scopes
+from ..assistant_tools.tool_discovery import assemble_turn_tools
 from ..llm.base import BaseLLMProvider
 from ..llm.tool_messages import assistant_tool_call_message
 from ..mcp import dispatch as mcp_dispatch
@@ -98,6 +98,8 @@ def _open_stream_run(
         conversation_id=conversation_id,
     )
     run.metadata = dict(context_metadata)
+    # ISSUE-017：续答/重新生成沿用本会话已发现的工具集合（从消息上下文种子恢复）。
+    run.discovered_tools = list(run.metadata.get("discovered_tools") or [])
     run.model_context = list(context_blocks)
     # 助手这条消息的 context：思考内容与工具记录都挂在这里，供历史回看。
     # 用**同一个** dict 累积再整体写回——`update_message_context` 是整体替换而非合并，
@@ -231,15 +233,15 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             writable=run.payload.allow_write,
             scopes=data_scopes,
         )
-        # 写类工具按需下发（AI 提速）：闲聊轮只带查询类工具，用户消息命中写入
-        # 意图（或放宽模式）才全量下发——写工具的描述体积大，常驻每轮请求会
-        # 白白拉长首字延迟。每轮循环重建时重新判定。
-        # MCP（台账 #28）：紧跟内置工具之后合并；"启用 ∩ 白名单 ∩ 只读"的筛选在 merge_into 里。
-        tools = tool_policy.tools_for_turn(
-            mcp_dispatch.merge_into(run.factory, tool_definitions(ctx)),
+        # ISSUE-017 工具按需装配：常驻核心 + 本轮已发现工具；其余内置/MCP 工具由
+        # search_tools → load_tool_schema 按需加载。写工具按需规则在 assemble 末尾统一过。
+        tools = assemble_turn_tools(
+            ctx=ctx,
+            factory=run.factory,
+            discovered=run.discovered_tools,
             latest_user_text=run.payload.content or "",
-            session_used_writes=False,
             relaxed=relaxed_now,
+            session_used_writes=False,
         )
         # L-15b：被字符预算挡下的 MCP 工具数；只在 >0 时随用量回传，旧客户端/旧断言
         # 不多出一个 0 字段。面板在 tools 桶旁据此如实提示。
@@ -355,6 +357,15 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             truncate_tool_result=truncate_tool_result,
         ):
             yield format_sse(payload)
+        # ISSUE-017：合并本轮 load_tool_schema 回执的已发现工具；落进消息上下文元数据，
+        # 续答/重新生成从这里种子恢复。
+        for record in run.tool_records:
+            for name in record.get("discovered_tools") or []:
+                if name not in run.discovered_tools:
+                    run.discovered_tools.append(name)
+        run.metadata["discovered_tools"] = list(run.discovered_tools)
+        # 落进助手消息上下文，下一轮续答从这里种子恢复（收尾随 assistant_context 落库）。
+        run.assistant_context["discovered_tools"] = list(run.discovered_tools)
         # 工具记录属于**助手这条消息**：它描述的是助手做了什么，历史回看时挂在
         # 助手回复下最自然（来源则属于用户那条消息，见上面的来源分支）。
         run.assistant_context["tool_calls"] = run.tool_records

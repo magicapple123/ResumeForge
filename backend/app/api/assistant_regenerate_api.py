@@ -161,6 +161,9 @@ def _prepare_regeneration(
     if original_context.get("skill_prompt"):
         context_metadata["skill_prompt"] = original_context["skill_prompt"]
         context_metadata["skills"] = list(original_context.get("skills") or [])
+    # ISSUE-017：重新生成沿用本会话已发现的工具集合（存在上一条助手消息上下文里）。
+    target_context = target.context if isinstance(target.context, dict) else {}
+    context_metadata["discovered_tools"] = list(target_context.get("discovered_tools") or [])
     # 历史只取原问题**之前**的消息：问题本身要作为"本轮输入"，不能再进历史一遍。
     history = history_snapshot(db, conversation_id, before_id=user_message.id)
     attachments = list(user_message.attachments or [])

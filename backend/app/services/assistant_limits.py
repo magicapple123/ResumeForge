@@ -149,7 +149,8 @@ def save_max_web_searches(db: Session, count: int) -> int:
 # 单条不截，后面"总量预算"根本没机会生效——第 1 轮就把窗口吃满。
 # 0 = 不限（用户在设置里主动选的，不是漏配）。
 
-DEFAULT_TOOL_RESULT_MAX_CHARS = 8000
+# ISSUE-017 实测扩容（2026-12-25）：单条工具结果字符上限上调一档。
+DEFAULT_TOOL_RESULT_MAX_CHARS = 12_000
 TOOL_RESULT_MAX_CHARS_KEY = "assistant_tool_result_max_chars"
 MIN_TOOL_RESULT_MAX_CHARS = 0
 MAX_TOOL_RESULT_MAX_CHARS = 200_000

@@ -291,7 +291,7 @@ def test_brief_updated_at_aware_value_is_idempotent():
 
 @pytest.mark.parametrize(
     ("window", "expected_budget"),
-    [(32_000, 22_400), (128_000, 89_600), (1_000_000, 96_000), (None, 96_000)],
+    [(32_000, 22_400), (128_000, 89_600), (1_000_000, 120_000), (None, 120_000)],
 )
 def test_context_budget_scales_with_window_and_caps(window, expected_budget):
     budget, job_budget, resume_budget = context_budget(window)

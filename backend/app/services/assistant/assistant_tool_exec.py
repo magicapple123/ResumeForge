@@ -174,6 +174,7 @@ async def run_tool_call(
         "result_text": "",
         "changed": False,
         "sources": [],
+        "discovered_tools": [],
     }
     try:
         arguments = _parse_tool_arguments(function.get("arguments") or "")
@@ -238,6 +239,8 @@ async def run_tool_call(
         # 这里统一做白名单投影，绝不把 path 等内部定位信息带出去。
         record["preview"] = _sanitize_preview(result.preview)
         record["file"] = result.file
+        # ISSUE-017：按需发现工具名回执，流层合并进本次运行的已发现集合。
+        record["discovered_tools"] = list(result.discovered_tools)
     except Exception as exc:  # noqa: BLE001 - 工具失败不能拖垮整轮回复
         record["ok"] = False
         # **不要把异常原文写进 record**：工具结果会随 SSE 流回给模型和界面，

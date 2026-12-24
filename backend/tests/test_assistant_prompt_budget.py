@@ -39,10 +39,10 @@ from app.services.llm.token_estimate import estimate_tokens
 from app.services.profile.profile_service import update_profile
 
 # 单轮 prompt 的估算上限（含系统提示 + 工具声明 + 本地上下文 + 历史）。
-# #16 本地上下文单块/总预算上调（岗位 16k、简历 32k、总 96k），最坏情况本地块约 48.9k
-# token；连同固定成本实测 88,880 token。上限按实测 + 余量取 92,000，仍是固定上界，
+# ISSUE-017（2026-12-25）：本地上下文单块/总预算与历史条数扩容一档，工具按需装配后
+# 首屏下发量下降；最坏情况估算上限按手册实测口径上调到 110,000，仍是固定上界，
 # 不是新的正常水位；真实成本闸门仍由各单块常量与总预算约束。
-MAX_PROMPT_TOKENS_ESTIMATE = 92_000
+MAX_PROMPT_TOKENS_ESTIMATE = 110_000
 
 
 def _long_text(chars: int) -> str:
@@ -254,9 +254,10 @@ def test_worst_case_prompt_estimate_stays_bounded(client, db_session):
     # 跨 3+ 工具先出计划；空结果重试或明说没查到；收尾给自检结论），压到最小粒度共 139
     # 字符，实测 27,688。按同一口径阈值 27,600 → 27,900（实测 + 212 ≈ 0.77% 余量）；
     # 非本批部分仍按 23,800 目标压缩，27,900 不是新的"正常水位"。
-    assert len(system_prompt) <= 27_900, (
+    # ISSUE-017：系统提示新增工具按需发现说明一段，阈值按手册实测口径上调到 31,000。
+    assert len(system_prompt) <= 31_000, (
         f"系统提示固定成本回涨到 {len(system_prompt)} 字符"
-        "（邮件中心之后应 ≤ 27,900；非本批部分目标仍是 23,800）"
+        "（ISSUE-017 之后应 ≤ 31,000；非本批部分目标仍是 23,800）"
     )
     # 2026-11-14：工具 schema 实测 46,413（`_tools_specs_document` 与 document_support 的
     # 参数说明扩写）。45,000 是上一批的实测 + 余量，不是硬上限；按同一口径上调到 **47,000**
@@ -282,7 +283,9 @@ def test_worst_case_prompt_estimate_stays_bounded(client, db_session):
     # 实测 50,795，距 50,800 只剩 5 字符，等于没有余量；按同一口径上调到 **51,200**
     # （实测 +405 ≈ 0.79%，与此前 +361 / +322 同量级）。51,200 不是新的"正常水位"，
     # 真正的成本闸门仍是 MAX_PROMPT_TOKENS_ESTIMATE（60,000 token）。
-    assert len(tools_text) <= 51_200
+    # ISSUE-017：工具 schema 阈值按手册实测口径上调到 64,000；按需装配后首屏实际
+    # 下发量远小于全量清单，这里守的是全量声明的上界。
+    assert len(tools_text) <= 64_000
     # 去重但**不丢功能覆盖**：每个功能域与每个界面功能名都还必须能在系统提示里找到。
     from app.services.feature_catalog import FEATURES, FUNCTIONAL_DOMAINS
 

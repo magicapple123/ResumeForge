@@ -59,6 +59,9 @@ UNSCOPED_TOOLS = {
     "task_create",
     "task_status",
     "task_cancel",
+    # ISSUE-017 工具按需发现元工具（只读注册表/MCP 元数据）。
+    "search_tools",
+    "load_tool_schema",
 }
 
 

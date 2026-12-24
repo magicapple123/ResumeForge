@@ -38,7 +38,7 @@ from ..ui_locale import get_ui_locale
 from ..user_files import save_from_data_url
 from .assistant_context import load_local_context
 from .assistant_conversations import DEFAULT_TITLE, conversation_or_404
-from .assistant_persistence import history_snapshot
+from .assistant_persistence import history_snapshot, latest_assistant_message
 from .assistant_service import conversation_title, normalize_attachments_for_api
 from .assistant_skill_prompt import _compose_skill_prompt
 from .assistant_skills import (
@@ -222,6 +222,15 @@ def prepare_message_dispatch(
 
     history = history_snapshot(db, conversation_id)
     had_messages = bool(history)
+    # ISSUE-017：续答沿用本会话已发现的工具集合（存在上一条助手消息的上下文里）；
+    # 新会话为空。发现状态不写全局、不跨用户共享。
+    prev_assistant = latest_assistant_message(db, conversation_id)
+    prev_context = (
+        prev_assistant.context
+        if prev_assistant is not None and isinstance(prev_assistant.context, dict)
+        else {}
+    )
+    context_metadata["discovered_tools"] = list(prev_context.get("discovered_tools") or [])
     # #1：首轮（这段对话还没有 user 消息）且标题仍是占位时，流内并发做一次语义总结。
     # 必须在 `db.add_all` **之前**判定：SQLAlchemy 的 autoflush 会把刚 add 的用户消息
     # 刷进库，判定就会变成"已经有 user 消息"，永远不会触发。

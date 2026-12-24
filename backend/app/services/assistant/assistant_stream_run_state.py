@@ -56,6 +56,9 @@ class StreamRun:
     assistant_context: dict[str, Any] = field(default_factory=dict)
     reasoning_parts: list[str] = field(default_factory=list)
     numberer: SourceNumberer = field(default_factory=SourceNumberer)
+    # ISSUE-017 工具按需发现：本次运行已加载的工具名（元工具 load_tool_schema 回执）。
+    # 从消息上下文元数据种子恢复；不写全局、不跨用户共享。
+    discovered_tools: list[str] = field(default_factory=list)
     budget: AssistantStreamBudget = field(init=False)
     trace: RunTraceRecorder = field(init=False)
     override_token: Token[bool | None] = field(init=False)

@@ -104,6 +104,8 @@ const toolCalls = {
   "toolLabel.export_resume": "Export resume to file",
   "toolLabel.write_text_file": "Create text file",
   "toolLabel.write_document_pdf": "Create PDF file",
+  "toolLabel.search_tools": "Search available tools",
+  "toolLabel.load_tool_schema": "Load tool definition",
   "toolCalls.pendingHeading": "Pending changes ({count})",
   "toolCalls.header": "What the assistant did ({count})",
   "toolCalls.changed": "· changed {count}",

@@ -31,6 +31,7 @@ from ._tools_specs_tasks import TASK_TOOLS
 from ._tools_specs_web import WEB_TOOLS
 from ._types import _WEB_SEARCH_TOOL_NAME, Tool, ToolResult, web_search_description
 from .policy import ToolExecutionContext, is_allowed, tool_visible
+from .tool_discovery import DISCOVERY_TOOL_NAMES, DISCOVERY_TOOLS
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,8 @@ _TOOL_GROUPS: tuple[tuple[str, tuple[Tool, ...]], ...] = (
     # 求职邮件中心（2026-12）：投投的邮件只读工具，同样追加在末尾，不重排既有分组。
     # 默认不下发：数据范围 mail 默认关闭（见 data_scope.DEFAULT_SCOPES）。
     ("mail", MAIL_TOOLS),
+    # ISSUE-017 工具按需发现：两个元工具，始终常驻，不受数据范围/放宽模式门禁。
+    ("discovery", DISCOVERY_TOOLS),
 )
 _TOOLS: tuple[Tool, ...] = tuple(tool for _, group in _TOOL_GROUPS for tool in group)
 
@@ -199,6 +202,8 @@ def execute_tool(
     tool = _find_tool(name)
     if inspect.iscoroutinefunction(tool.handler):
         raise RuntimeError(f"工具 {name} 需要在异步上下文中执行，请使用 execute_tool_async")
+    if tool.name in DISCOVERY_TOOL_NAMES:
+        return tool.handler(db, arguments, ctx=ctx)
     return tool.handler(db, arguments)
 
 
@@ -220,6 +225,8 @@ async def execute_tool_async(
     if refusal is not None:
         return refusal
     tool = _find_tool(name)
+    if tool.name in DISCOVERY_TOOL_NAMES:
+        return tool.handler(db, arguments, ctx=ctx)
     if inspect.iscoroutinefunction(tool.handler):
         if name == _WEB_SEARCH_TOOL_NAME:
             return await tool.handler(db, arguments, numberer=numberer)

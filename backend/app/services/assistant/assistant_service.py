@@ -29,7 +29,9 @@ from .assistant_error_detail import AssistantInputError, attachment_detail
 
 logger = logging.getLogger(__name__)
 
-MAX_HISTORY_MESSAGES = 20
+# ISSUE-017：条数与快照层（assistant_persistence.MAX_HISTORY_MESSAGES=30）对齐；
+# 字符 40_000 只是这里的二级软上限——快照层先按 20_000 截过，这里不会再收紧。
+MAX_HISTORY_MESSAGES = 30
 MAX_HISTORY_CHARS = 40_000
 MAX_CURRENT_ATTACHMENT_TEXT_CHARS = 40_000
 

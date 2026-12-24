@@ -66,6 +66,9 @@ _SERVICE_FREE_TOOLS = frozenset(
         "reorder_sections",
         "set_entry_layout",
         "diagnose_recent_errors",
+        # ISSUE-017 工具按需发现：只读注册表/MCP 元数据，无业务 services 收口。
+        "search_tools",
+        "load_tool_schema",
     }
 )
 

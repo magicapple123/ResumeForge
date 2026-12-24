@@ -126,6 +126,9 @@ const TOOL_LABELS: Record<string, MessageKey> = {
   export_resume: "toolLabel.export_resume",
   write_text_file: "toolLabel.write_text_file",
   write_document_pdf: "toolLabel.write_document_pdf",
+  // ISSUE-017 工具按需发现元工具。
+  search_tools: "toolLabel.search_tools",
+  load_tool_schema: "toolLabel.load_tool_schema",
 };
 
 /** 工具名的本地化说法（步骤视图等处复用）；没登记的工具返回原名。 */

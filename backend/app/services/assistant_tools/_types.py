@@ -35,6 +35,9 @@ class ToolResult:
     # 生成文件的结构化投影（Q-30 第 6 项）：{id, filename, format, mime, size, raw_url}。
     # 只有「产出文件」的三个动作会填它，前端据此渲染文件卡（下载只在详情里）。
     file: dict | None = None
+    # ISSUE-017：工具按需发现。``load_tool_schema`` 成功加载的工具名回执，由流层
+    # 合并进本次运行的已发现集合；普通工具留空。
+    discovered_tools: list[str] = field(default_factory=list)
 
 
 class ToolPermission(Enum):
