@@ -17,6 +17,11 @@ import { applyInlineEdit, resetInlineMarkFieldsForTests } from "../editor/lastFo
 import { registerInlineMarkField } from "../editor/useInlineMarkRange";
 import { setActiveWritingResume } from "../writing/activeResume";
 import { subscribeAiPolishIntent, type AiPolishIntentKind } from "../../ai-polish/aiPolishIntent";
+import {
+  resetOverlayPresenceForTests,
+  subscribeOverlay,
+  type OverlayCloseEvent,
+} from "../../context-menu/overlayPresenceStore";
 
 /** 桥接意图记录（ISSUE-010）：点菜单项后由 AiPolishLayer 消费，这里只断言意图本身。 */
 const intents: {
@@ -31,6 +36,7 @@ let unsubscribeIntents: (() => void) | null = null;
 
 beforeEach(() => {
   intents.length = 0;
+  resetOverlayPresenceForTests();
   unsubscribeIntents = subscribeAiPolishIntent((kind, intent) => {
     intents.push({
       kind,
@@ -50,6 +56,7 @@ afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
   resetInlineMarkFieldsForTests();
+  resetOverlayPresenceForTests();
   vi.restoreAllMocks();
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
 });
@@ -395,5 +402,77 @@ describe("InlineMarkContextMenu", () => {
     expect(screen.queryByRole("menuitem", { name: t("writing.menu.entry") })).toBeNull();
     // 全局菜单不会因为行内字段再叠一张（意图未被消费前也不产生第二份浮层）。
     expect(document.querySelectorAll(".rf-ctx-menu")).toHaveLength(0);
+  });
+
+  // ISSUE-004 实机复核：菜单按 Esc 必须只关本菜单，不能把父级字段编辑器一起收起；
+  // 且晚到的外部关闭事件不能把关闭原因从 escape 盖成 outside。
+  it("ISSUE-004：菜单 Esc 阻断冒泡，不连带关父级编辑器；关闭原因保持 escape", async () => {
+    const parentEsc = vi.fn();
+    const closeEvents: OverlayCloseEvent[] = [];
+    const unsubscribe = subscribeOverlay((event) => {
+      if (event) closeEvents.push(event);
+    });
+
+    function EditorHarness() {
+      const [value, setValue] = useState("abcdef");
+      return (
+        <AntdApp>
+          <div
+            data-document-item-editor=""
+            onKeyDownCapture={(event) => {
+              if (event.key === "Escape") parentEsc("capture");
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") parentEsc("bubble");
+            }}
+          >
+            <InlineMarkContextMenu
+              onCommit={(next) =>
+                applyInlineEdit({
+                  text: next.text,
+                  start: next.selection.start,
+                  end: next.selection.end,
+                })
+              }
+            >
+              <div>
+                <input
+                  aria-label="字段值"
+                  value={value}
+                  onChange={(event) => setValue(event.target.value)}
+                  onFocus={registerInlineMarkField}
+                />
+              </div>
+            </InlineMarkContextMenu>
+          </div>
+        </AntdApp>
+      );
+    }
+
+    render(<EditorHarness />);
+    const input = screen.getByRole("textbox", { name: "字段值" }) as HTMLInputElement;
+    input.focus();
+    input.setSelectionRange(2, 4);
+    rightClick(input);
+    await screen.findByRole("menu");
+
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    input.dispatchEvent(escape);
+
+    await expectMenuClosed();
+    // 父级编辑器的 capture / bubble Esc 监听都没被连带触发。
+    expect(parentEsc).not.toHaveBeenCalled();
+    expect(escape.defaultPrevented).toBe(true);
+    // 焦点与选区原样保留：编辑态没被收起。
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(2);
+    expect(input.selectionEnd).toBe(4);
+
+    // 晚到一拍的外部 mousedown（模拟 antd 晚到 onOpenChange(false)）不覆盖首次原因。
+    document.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await waitFor(() => expect(closeEvents).toHaveLength(1));
+    expect(closeEvents[0].kind).toBe("menu");
+    expect(closeEvents[0].reason).toBe("escape");
+    unsubscribe();
   });
 });

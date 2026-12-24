@@ -56,6 +56,8 @@ import type { InlineMarkCommit } from "./InlineMarkButtons";
 import { useActiveWritingResume } from "../writing/activeResume";
 import { requestAiPolish, requestWriting } from "../../ai-polish/aiPolishIntent";
 import { targetFromFieldSelection } from "../../ai-polish/selectionTarget";
+import type { CloseReason } from "../../context-menu/overlayPresenceStore";
+import { useInlineMenuPresence } from "./useInlineMenuPresence";
 import "../../../styles/inline-mark-menu.css";
 
 /** DF-3：菜单与光标之间的间距（下方看下沿、上方看上沿，都不贴死指针）。 */
@@ -119,6 +121,11 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
    * `false`，于是刚展开的链接输入框被立刻收起。判断必须走 ref。
    */
   const linkModeRef = useRef(false);
+  /**
+   * 首次关闭原因：晚到的 `onOpenChange(false)` 或重复 close 不能覆盖它。
+   * 菜单 Esc 取消必须始终记为 `escape`（ISSUE-004），不能被晚一拍的 outside 盖掉。
+   */
+  const closingRef = useRef<CloseReason | null>(null);
   const [url, setUrl] = useState("");
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   /** 菜单实测尺寸（DF-3：先测后定；未测到前弹层 `visibility: hidden`）。 */
@@ -134,8 +141,14 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
   const popupRef = useRef<HTMLDivElement | null>(null);
   /** I-11：本轮打开已经重试了几次（超限后强制显示）。 */
   const attempts = useRef(0);
+  /** 占用登记：菜单开着期间抑制划词条；关闭带原因释放（ISSUE-004）。 */
+  const { release: releasePresence } = useInlineMenuPresence(open);
 
-  const close = () => {
+  const close = (reason: CloseReason = "programmatic") => {
+    // 幂等：已关闭后再来的晚到事件（如 antd 晚一拍的 onOpenChange(false)）不再覆盖首次原因。
+    if (closingRef.current !== null) return;
+    closingRef.current = reason;
+    releasePresence(reason);
     setOpen(false);
     linkModeRef.current = false;
     setLinkMode(false);
@@ -202,23 +215,28 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
   useEffect(() => {
     if (!open) return;
     // 注意类型：本文件导入的 `MouseEvent` 是 React 的合成事件类型，document 上的是原生事件。
+    // 用 mousedown 而不是 pointerdown：指针事件在部分环境（jsdom / 老 Safari）
+    // 不冒泡到 document，菜单就会"点外不关"。
     const onMouseDown = (event: Event) => {
       const node = event.target;
       if (!(node instanceof Node)) return;
       if (popupRef.current?.contains(node)) return;
       if (hostRef.current?.contains(node) && (event as globalThis.MouseEvent).button === 2) return;
-      close();
+      close("outside");
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+    // capture 阶段先于父级字段编辑器的 Esc 监听：拦住默认行为并阻断冒泡 / 同级后续监听，
+    // 只关本菜单，绝不连带收起编辑态（ISSUE-004 实机复核）。
+    const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      close("escape");
     };
-    // 用 mousedown 而不是 pointerdown：指针事件在部分环境（jsdom / 老 Safari）
-    // 不冒泡到 document，菜单就会"点外不关"——这正是本条要修的现象。
     document.addEventListener("mousedown", onMouseDown, true);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDownCapture, true);
     return () => {
       document.removeEventListener("mousedown", onMouseDown, true);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDownCapture, true);
     };
     // close 只做 setState，不依赖任何外部值（effect 只随 open 重挂）。
   }, [open]);
@@ -241,6 +259,7 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     });
     setMenuSize(null);
     setSnapshot(picked);
+    closingRef.current = null;
     linkModeRef.current = false;
     setLinkMode(false);
     setUrl("");
@@ -291,11 +310,11 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
 
   const commit = (edit: InlineEdit) => {
     if (!snapshot || edit.text === snapshot.text) {
-      close();
+      close("action");
       return;
     }
     onCommit({ text: edit.text, selection: { start: edit.start, end: edit.end } });
-    close();
+    close("action");
   };
 
   const onClick: MenuProps["onClick"] = ({ key }) => {
@@ -311,12 +330,12 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
         snapshot.range.end,
       );
       if (!target) {
-        close();
+        close("action");
         return;
       }
       const x = anchor?.x ?? 0;
       const y = anchor?.y ?? 0;
-      close();
+      close("action");
       if (key === "writing") requestWriting(target, x, y);
       else requestAiPolish(target, x, y);
       return;
@@ -324,7 +343,7 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     // I-13：结构化字段先走 runs（磁盘上落 `rich.runs`，不再拼接标记串）。
     if (key === "bold") {
       if (richToggleBold(range)) {
-        close();
+        close("action");
         return;
       }
       return commit(toggleBoldMark(text, range));
@@ -336,21 +355,21 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     }
     if (key === "clear") {
       if (richClearStyles(range)) {
-        close();
+        close("action");
         return;
       }
       return commit(clearInlineMarks(text, range));
     }
     if (key === "size:clear") {
       if (richClearAttribute(range, { size: null })) {
-        close();
+        close("action");
         return;
       }
       return commit(applyStyleMark(text, range, { size: null }));
     }
     if (key === "color:clear") {
       if (richClearAttribute(range, { color: null })) {
-        close();
+        close("action");
         return;
       }
       return commit(applyStyleMark(text, range, { color: null }));
@@ -358,7 +377,7 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     if (key.startsWith("size:")) {
       const size = Number(key.slice(5));
       if (richToggleSize(range, size)) {
-        close();
+        close("action");
         return;
       }
       return commit(applyStyleMark(text, range, { size }));
@@ -366,7 +385,7 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     if (key.startsWith("color:")) {
       const color = key.slice(6);
       if (richToggleColor(range, color)) {
-        close();
+        close("action");
         return;
       }
       return commit(applyStyleMark(text, range, { color }));
@@ -388,7 +407,7 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     if (!edit) return;
     // I-13：结构化字段写成 `link` run。
     if (richSetLink(snapshot.range, url.trim())) {
-      close();
+      close("action");
       return;
     }
     commit(edit);
@@ -407,8 +426,8 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
               className="rf-inline-mark-mask"
               aria-hidden="true"
               style={maskZIndex === null ? undefined : { zIndex: maskZIndex }}
-              onMouseDown={close}
-              onWheel={close}
+              onMouseDown={() => close("outside")}
+              onWheel={() => close("wheel")}
             />,
             document.body,
           )
@@ -438,7 +457,7 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
           // 点「插入链接…」时菜单不收起（输入框挂在同一层弹层里）。
           // 用 ref 判断：同一拍里 setLinkMode 还没生效。
           if (!next && linkModeRef.current) return;
-          if (!next) close();
+          if (!next) close("outside");
         }}
         popupRender={(menu) => (
           <div

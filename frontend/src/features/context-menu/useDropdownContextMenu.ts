@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { ContextMenuSource } from "./ContextMenuSurface";
 import { useMenuDismiss } from "./useMenuDismiss";
+import { acquireOverlay, releaseOverlay, type CloseReason } from "./overlayPresenceStore";
 import { hasActiveTextSelection } from "./selectionGuard";
 
 export interface DropdownContextMenuProps {
@@ -27,7 +28,7 @@ export interface DropdownContextMenuProps {
 export interface DropdownContextMenu {
   open: boolean;
   source: ContextMenuSource;
-  close: () => void;
+  close: (reason?: CloseReason) => void;
   /** 挂在触发元素的 `onKeyDown` 上：Shift+F10 / 菜单键打开（Windows 键盘右键）。 */
   handleKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
   /** 展开给 antd `<Dropdown {...dropdownProps}>`。 */
@@ -40,6 +41,14 @@ export interface DropdownContextMenu {
  * 只需要一个"把所有已开的右键菜单关掉"的入口。
  */
 const activeContextMenuClosers = new Set<() => void>();
+
+/** 生成稳定 token；`crypto.randomUUID` 不可用时退回时间戳 + 随机串。 */
+function makeToken(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `dropdown-menu:${crypto.randomUUID()}`;
+  }
+  return `dropdown-menu:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 /**
  * 关掉所有已开的行右键菜单。
@@ -59,28 +68,41 @@ export function useDropdownContextMenu(): DropdownContextMenu {
   const [source, setSource] = useState<ContextMenuSource>("pointer");
   /** 键盘打开时的那一行：关闭后要把焦点还给它。 */
   const triggerRef = useRef<HTMLElement | null>(null);
+  /** 占用登记 token（ISSUE-004）：菜单开着期间抑制划词条。 */
+  const [token] = useState(makeToken);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    // 关掉之后回到指针模式：下一次右键仍由 antd 的 contextMenu trigger 接管。
-    setSource("pointer");
-    const trigger = triggerRef.current;
-    triggerRef.current = null;
-    if (!trigger) return;
-    /**
-     * 等一拍再归还焦点：按 Esc 时 rc-menu 会在同一拍把焦点挪回菜单项，
-     * 而菜单随即卸载——不等这一拍，焦点就跟着那份 DOM 一起掉到 body 上。
-     * 只有"焦点还在菜单里/已经丢到 body"时才抢回来，不干扰点菜单项打开的弹窗。
-     */
-    window.setTimeout(() => {
-      if (!trigger.isConnected) return;
-      const active = document.activeElement;
-      const inMenu = active instanceof Element && active.closest(".ant-dropdown") !== null;
-      if (active === null || active === document.body || inMenu) {
-        trigger.focus({ preventScroll: true });
-      }
-    }, 0);
-  }, []);
+  const close = useCallback(
+    (reason?: CloseReason) => {
+      releaseOverlay(token, reason ?? "programmatic");
+      setOpen(false);
+      // 关掉之后回到指针模式：下一次右键仍由 antd 的 contextMenu trigger 接管。
+      setSource("pointer");
+      const trigger = triggerRef.current;
+      triggerRef.current = null;
+      if (!trigger) return;
+      /**
+       * 等一拍再归还焦点：按 Esc 时 rc-menu 会在同一拍把焦点挪回菜单项，
+       * 而菜单随即卸载——不等这一拍，焦点就跟着那份 DOM 一起掉到 body 上。
+       * 只有"焦点还在菜单里/已经丢到 body"时才抢回来，不干扰点菜单项打开的弹窗。
+       */
+      window.setTimeout(() => {
+        if (!trigger.isConnected) return;
+        const active = document.activeElement;
+        const inMenu = active instanceof Element && active.closest(".ant-dropdown") !== null;
+        if (active === null || active === document.body || inMenu) {
+          trigger.focus({ preventScroll: true });
+        }
+      }, 0);
+    },
+    [token],
+  );
+
+  // 打开期间占用 token；卸载兜底释放（programmatic = 不可恢复）。
+  useEffect(() => {
+    if (!open) return;
+    acquireOverlay(token, "menu");
+    return () => releaseOverlay(token, "programmatic");
+  }, [open, token]);
 
   useMenuDismiss(open, close, { closeOnOutsidePointer: true });
 
@@ -107,7 +129,7 @@ export function useDropdownContextMenu(): DropdownContextMenu {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      close();
+      close("escape");
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);

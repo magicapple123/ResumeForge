@@ -18,6 +18,10 @@
 import { useSyncExternalStore } from "react";
 import type { RowMenuItem } from "../../components/common/rowActionMenu";
 import type { ContextMenuSource } from "./ContextMenuSurface";
+import { acquireOverlay, releaseOverlay, type CloseReason } from "./overlayPresenceStore";
+
+/** 全局菜单在占用登记里的固定 token（ISSUE-004：菜单开着期间划词条抑制）。 */
+export const GLOBAL_MENU_TOKEN = "global-context-menu";
 
 export interface ContextMenuOpenOptions {
   /** 指针位置（视口坐标）。键盘打开时由触发元素的位置兜底。 */
@@ -44,7 +48,7 @@ export interface ContextMenuOpenOptions {
 
 export interface ContextMenuApi {
   open: (options: ContextMenuOpenOptions) => void;
-  close: () => void;
+  close: (reason?: CloseReason) => void;
 }
 
 let current: ContextMenuOpenOptions | null = null;
@@ -57,14 +61,16 @@ function emit(): void {
 /** 打开菜单；已有菜单时**直接替换**（语义与系统右键一致，不会叠出第二张）。 */
 export function openContextMenu(options: ContextMenuOpenOptions): void {
   current = options;
+  acquireOverlay(GLOBAL_MENU_TOKEN, "menu");
   emit();
 }
 
 /** 关闭菜单；没有打开时不做事，也不会误触别人的 `onClose`。 */
-export function closeContextMenu(): void {
+export function closeContextMenu(reason: CloseReason = "programmatic"): void {
   const closing = current;
   if (!closing) return;
   current = null;
+  releaseOverlay(GLOBAL_MENU_TOKEN, reason);
   emit();
   closing.onClose?.();
 }
@@ -87,8 +93,9 @@ export function useContextMenuState(): ContextMenuOpenOptions | null {
   return useSyncExternalStore(subscribeContextMenu, getContextMenuSnapshot, getContextMenuSnapshot);
 }
 
-/** 测试用：单例 store 的用例之间必须复位（含订阅者）。 */
+/** 测试用：单例 store 的用例之间必须复位（含订阅者与占用 token，防跨用例泄漏）。 */
 export function resetContextMenuForTests(): void {
   current = null;
   listeners.clear();
+  releaseOverlay(GLOBAL_MENU_TOKEN, "programmatic");
 }

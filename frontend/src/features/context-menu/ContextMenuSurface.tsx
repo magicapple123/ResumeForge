@@ -22,6 +22,7 @@ import { createPortal } from "react-dom";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 import type { RowMenuItem } from "../../components/common/rowActionMenu";
 import { layer } from "../../theme/tokens";
+import type { CloseReason } from "./overlayPresenceStore";
 import { placeMenu, type MenuSize } from "./positioning";
 import { useMenuDismiss } from "./useMenuDismiss";
 
@@ -32,7 +33,7 @@ export interface ContextMenuSurfaceProps {
   x: number;
   y: number;
   items: RowMenuItem[];
-  onClose: () => void;
+  onClose: (reason?: CloseReason) => void;
   /** 菜单的无障碍名称（走 `t()`，调用方给）。 */
   ariaLabel: string;
   /** 打开来源：决定首项是否聚焦（键盘打开才有聚焦底色）。 */
@@ -72,7 +73,7 @@ export function ContextMenuSurface({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();
-      onClose();
+      onClose("escape");
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
@@ -119,7 +120,7 @@ export function ContextMenuSurface({
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
       if (event.key === "Tab") {
         // 焦点移出菜单就等同于"离开"，不加这一条会把菜单留在原地。
-        onClose();
+        onClose("outside");
         return;
       }
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -172,7 +173,7 @@ export function ContextMenuSurface({
         onClick={() => {
           if (item.disabled) return;
           item.onClick?.();
-          onClose();
+          onClose("action");
         }}
       >
         {item.icon ? (

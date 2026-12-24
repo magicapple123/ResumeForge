@@ -8,8 +8,11 @@
  *   拖选过程中闪；
  * - 距选区 **8px**（`selectionMenuPosition`，含视口翻转与夹取）；
  * - `Escape` / 点别处 / 滚动 / 缩放 收起；
- * - **不拦截原生右键菜单**：不监听也不 preventDefault `contextmenu`；浮条自身
- *   `pointer-events` 只覆盖自己的区域。
+ * - **不拦截原生右键菜单**：捕获阶段只进入抑制，不 `preventDefault` / `stopPropagation`；
+ *   浮条自身 `pointer-events` 只覆盖自己的区域。
+ *
+ * 抑制状态机（ISSUE-004）：右键菜单 / AI 润色卡片 / 写作弹窗开着期间浮条隐藏且不被
+ * 在途定时器 / 还焦 selectionchange 复活；仅菜单按 Esc 取消、选区原样未变时恢复一次。
  *
  * 「复制」在浮条内部完成（复制成功/失败需要就地反馈）；其余动作交给宿主
  * （球）——它们要开面板、发侧问或写库。
@@ -19,6 +22,18 @@ import { createPortal } from "react-dom";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { copyTextToClipboard } from "../../utils/clipboard";
+import {
+  hasOverlay,
+  getOverlaySnapshot,
+  subscribeOverlay,
+  type OverlayCloseEvent,
+} from "../context-menu/overlayPresenceStore";
+import {
+  isRecoverableClose,
+  readSelectionSignature,
+  sameSelectionSignature,
+  type SelectionSignature,
+} from "./touTouSelectionSuppression";
 import {
   REGION_LABEL_KEYS,
   SELECTION_MENU_GAP,
@@ -51,15 +66,46 @@ export default function TouTouSelectionMenu({ enabled, selectionActions, onActio
   const [snapshot, setSnapshot] = useState<DomSelectionSnapshot | null>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const [feedback, setFeedback] = useState<"copied" | "copy-failed" | null>(null);
-  const barRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const debounceRef = useRef<number | null>(null);
+  const frameRef = useRef<number | null>(null);
+  /** 抑制中：菜单 / AI 卡片 / 写作弹窗开着，浮条不渲染、在途定时器取消。 */
+  const suppressedRef = useRef(false);
+  /** 进入抑制时记下的选区签名；Esc 取消且选区未变才允许恢复一次。 */
+  const enteredSignatureRef = useRef<SelectionSignature | null>(null);
+  /** 非恢复分支解除抑制后的门闩：同签名的 selectionchange 不弹浮条，直到新左键手势。 */
+  const blockedSignatureRef = useRef<SelectionSignature | null>(null);
+
+  const cancelPending = useCallback(() => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    if (frameRef.current !== null) {
+      window.cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+  }, []);
 
   const close = useCallback(() => {
+    cancelPending();
     setSnapshot(null);
     setPosition(null);
     setFeedback(null);
-  }, []);
+  }, [cancelPending]);
 
   const refresh = useCallback(() => {
+    // 抑制期间：任何 selectionchange / mouseup 排程都不复活浮条。
+    if (suppressedRef.current) return;
+    const current = readSelectionSignature(window);
+    // 门闩：菜单卸载还焦引起的同签名 selectionchange 忽略；签名变了才清门闩。
+    if (
+      blockedSignatureRef.current &&
+      sameSelectionSignature(current, blockedSignatureRef.current)
+    ) {
+      return;
+    }
+    blockedSignatureRef.current = null;
     const next = readActiveSelection(window);
     if (!next) {
       close();
@@ -76,25 +122,71 @@ export default function TouTouSelectionMenu({ enabled, selectionActions, onActio
     setSnapshot(next);
   }, [close]);
 
+  /** 进入抑制：立即隐藏、取消在途定时器 / rAF、记下进入前的选区签名。 */
+  const enterSuppression = useCallback(() => {
+    if (suppressedRef.current) return;
+    suppressedRef.current = true;
+    enteredSignatureRef.current = readSelectionSignature(window);
+    blockedSignatureRef.current = null;
+    cancelPending();
+    setSnapshot(null);
+    setPosition(null);
+    setFeedback(null);
+  }, [cancelPending]);
+
+  /** 占用全部释放后结算一次：仅菜单 Esc 且选区未变才恢复，其余路径解除抑制并上门闩。 */
+  const exitSuppression = useCallback(
+    (event: OverlayCloseEvent) => {
+      if (!suppressedRef.current) return;
+      suppressedRef.current = false;
+      const current = readSelectionSignature(window);
+      const recoverable = isRecoverableClose(
+        event,
+        getOverlaySnapshot().count,
+        current,
+        enteredSignatureRef.current,
+      );
+      enteredSignatureRef.current = null;
+      if (recoverable) {
+        blockedSignatureRef.current = null;
+        refresh();
+      } else {
+        blockedSignatureRef.current = current;
+      }
+    },
+    [refresh],
+  );
+
+  // 占用登记订阅：任一浮层打开即抑制；关闭事件在全部释放后统一结算（ISSUE-004）。
+  useEffect(() => {
+    const unsubscribe = subscribeOverlay((event) => {
+      if (event === null) {
+        if (hasOverlay()) enterSuppression();
+        return;
+      }
+      if (getOverlaySnapshot().count > 0) return;
+      exitSuppression(event);
+    });
+    return unsubscribe;
+  }, [enterSuppression, exitSuppression]);
+
   useEffect(() => {
     if (!enabled) return;
-    let debounce: number | null = null;
-    let frame: number | null = null;
     const schedule = () => {
-      if (debounce !== null) window.clearTimeout(debounce);
-      debounce = window.setTimeout(refresh, SELECTION_DEBOUNCE_MS);
+      if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+      debounceRef.current = window.setTimeout(refresh, SELECTION_DEBOUNCE_MS);
     };
     const onSelectionChange = () => schedule();
     const onMouseUp = (event: MouseEvent) => {
-      // 只处理主键：右键/中键交给原生菜单与浏览器。右键 mousedown 已收起浮条，
-      // 但右键不会清掉输入框选区（activeElement.selectionStart/End），若这里也
-      // refresh 就会让浮条一帧后重新浮出，压住随后的「行内格式」菜单。
+      // 只处理主键：右键/中键交给原生菜单与浏览器。
       if (event.button !== 0) return;
       // 点浮条自身不重算（按钮点击会先折叠选区再触发 selectionchange）。
       if (barRef.current?.contains(event.target as Node)) return;
-      if (frame !== null) window.cancelAnimationFrame(frame);
+      // 新左键拖选手势：清掉门闩，允许正常 refresh。
+      blockedSignatureRef.current = null;
+      if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
       // 一帧后再定位：先让浏览器把选择菜单/滚动定下来。
-      frame = window.requestAnimationFrame(refresh);
+      frameRef.current = window.requestAnimationFrame(refresh);
     };
     const onMouseDown = (event: MouseEvent) => {
       if (barRef.current?.contains(event.target as Node)) return;
@@ -103,24 +195,27 @@ export default function TouTouSelectionMenu({ enabled, selectionActions, onActio
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
+    // 捕获阶段监听 contextmenu：只进入抑制，不拦截原生右键（不 preventDefault / stopPropagation）。
+    const onContextMenuCapture = () => enterSuppression();
     const onViewportChange = () => close();
     document.addEventListener("selectionchange", onSelectionChange);
     document.addEventListener("mouseup", onMouseUp);
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("contextmenu", onContextMenuCapture, true);
     window.addEventListener("scroll", onViewportChange, true);
     window.addEventListener("resize", onViewportChange);
     return () => {
-      if (debounce !== null) window.clearTimeout(debounce);
-      if (frame !== null) window.cancelAnimationFrame(frame);
+      cancelPending();
       document.removeEventListener("selectionchange", onSelectionChange);
       document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("contextmenu", onContextMenuCapture, true);
       window.removeEventListener("scroll", onViewportChange, true);
       window.removeEventListener("resize", onViewportChange);
     };
-  }, [close, enabled, refresh]);
+  }, [close, enabled, enterSuppression, refresh, cancelPending]);
 
   // 浮条尺寸量出来之后才算最终落点；量不到（jsdom / 首帧）时退回"选区下方 8px 左对齐"。
   useLayoutEffect(() => {

@@ -25,7 +25,12 @@ import type { Anchor, MenuState } from "./overlayGeometry";
 import { replaceSelection } from "./replaceSelection";
 import { getSelectionTarget, type SelectionTarget } from "./selectionTarget";
 import { subscribeAiPolishIntent } from "./aiPolishIntent";
+import { acquireOverlay, releaseOverlay } from "../context-menu/overlayPresenceStore";
 import "../../styles/aiPolish.css";
+
+/** AI 润色卡片 / 写作弹窗在占用登记里的固定 token（ISSUE-004：开着期间抑制划词条）。 */
+const AI_CARD_TOKEN = "ai-polish-card";
+const WRITING_TOKEN = "ai-writing-modal";
 
 /**
  * antd 自己的弹层里右键（下拉菜单、二次确认、消息框）：那些地方的原生菜单（粘贴、
@@ -163,6 +168,20 @@ export default function AiPolishLayer() {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [card]);
+
+  // ISSUE-004：卡片 / 写作弹窗开着期间占用对应 token，划词条据此抑制；卸载兜底释放。
+  // 卡片与弹窗的任意关闭（含 Esc）都归为不可恢复类——kind 已区分，恢复只认菜单 Esc。
+  useEffect(() => {
+    if (!card) return;
+    acquireOverlay(AI_CARD_TOKEN, "ai-card");
+    return () => releaseOverlay(AI_CARD_TOKEN, "programmatic");
+  }, [card]);
+
+  useEffect(() => {
+    if (!writing) return;
+    acquireOverlay(WRITING_TOKEN, "writing");
+    return () => releaseOverlay(WRITING_TOKEN, "programmatic");
+  }, [writing]);
 
   const closeMenu = useCallback(() => {
     setMenu(null);

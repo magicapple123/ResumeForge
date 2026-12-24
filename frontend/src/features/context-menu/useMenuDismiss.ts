@@ -13,6 +13,7 @@
  */
 
 import { useEffect } from "react";
+import type { CloseReason } from "./overlayPresenceStore";
 
 /** 菜单/浮层自身（portal 到 body 的容器）——点它们不算"点空白"。 */
 const MENU_SURFACES = [
@@ -40,32 +41,33 @@ export function isInsideMenuSurface(target: EventTarget | null): boolean {
 
 export function useMenuDismiss(
   open: boolean,
-  onClose: () => void,
+  onClose: (reason?: CloseReason) => void,
   options: MenuDismissOptions = {},
 ) {
   const { closeOnOutsidePointer = false } = options;
   useEffect(() => {
     if (!open) return;
-    const close = () => onClose();
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (target?.closest?.(MENU_SURFACES.join(","))) return;
-      close();
+      onClose("outside");
     };
     // capture：内部容器（.document-editor 等）的滚动也要关——scroll 不冒泡。
     // 但菜单**自身**的滚动容器要排除：在菜单里滚轮翻项不应该把菜单关掉（#15）。
     const onScroll = (event: Event) => {
       if (isInsideMenuSurface(event.target)) return;
-      close();
+      onClose("scroll");
     };
+    const onResize = () => onClose("resize");
+    const onBlur = () => onClose("blur");
     window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("blur", onBlur);
     if (closeOnOutsidePointer) window.addEventListener("pointerdown", onPointerDown, true);
     return () => {
       window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("blur", onBlur);
       if (closeOnOutsidePointer) window.removeEventListener("pointerdown", onPointerDown, true);
     };
   }, [closeOnOutsidePointer, open, onClose]);

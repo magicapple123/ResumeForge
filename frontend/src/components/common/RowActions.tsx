@@ -195,7 +195,7 @@ export function RowContextMenu({
     <Dropdown
       {...menu.dropdownProps}
       classNames={{ root: contextMenuRootClass(menuClassName, layout) }}
-      menu={{ items: buildMenu(menuSource), onClick: menu.close }}
+      menu={{ items: buildMenu(menuSource), onClick: () => menu.close("action") }}
       placement="bottomLeft"
     >
       {trigger}
