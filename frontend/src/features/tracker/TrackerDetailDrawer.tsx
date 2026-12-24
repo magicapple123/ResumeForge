@@ -23,7 +23,7 @@ import type { Track, TrackStatus } from "../../types";
 import { FUNNEL_STATUSES } from "../../types";
 import { safeExternalUrl } from "../../utils/externalUrl";
 import { formatServerTime } from "../../utils/serverTime";
-import { todayStamp } from "./trackDates";
+import { daysOverdue, todayStamp } from "./trackDates";
 import { diffDays, formatShort } from "./trackTimeline";
 import { TrackQuickEditTrigger } from "./TrackQuickEditCard";
 import type { QuickEditBinding, QuickFocusField } from "./TrackQuickEditCard";
@@ -161,19 +161,20 @@ export default function TrackerDetailDrawer({
     ? Boolean(track.resume_id || track.external_resume_id || track.resume_title)
     : false;
   const nextDate = track?.next_action_date ? nextDateLabel(track.next_action_date) : null;
+  const nextOverdueDays = track?.next_action_date ? daysOverdue(track.next_action_date) : 0;
   const hasDates = Boolean(track?.applied_at || track?.status_date || track?.next_action_date);
 
   return (
     <Drawer
       title={t("trackerPage.detail.title")}
       placement="right"
-      size={480}
+      size="min(450px, 100vw)"
       open={trackId !== null}
       onClose={onClose}
       destroyOnHidden
       extra={
         track && (
-          <Button type="primary" size="small" icon={<EditOutlined />} onClick={() => onEdit(track)}>
+          <Button icon={<EditOutlined />} onClick={() => onEdit(track)}>
             {t("trackerPage.detail.edit")}
           </Button>
         )
@@ -245,27 +246,24 @@ export default function TrackerDetailDrawer({
             <strong>{t("trackerPage.detail.nextAction")}</strong>
             <div className="tracker-detail-next">
               {onQuickEditSave ? (
-                track.next_action ? (
-                  <TrackQuickEditTrigger
-                    quick={quick}
-                    track={track}
-                    variant="next"
-                    name={displayName}
-                  >
-                    {track.next_action}
-                  </TrackQuickEditTrigger>
-                ) : (
-                  <TrackQuickEditTrigger
-                    quick={quick}
-                    track={track}
-                    variant="nextEmpty"
-                    name={displayName}
-                  >
-                    {t("trackerPage.row.addAction")}
-                  </TrackQuickEditTrigger>
-                )
+                <TrackQuickEditTrigger
+                  quick={quick}
+                  track={track}
+                  variant={track.next_action ? "next" : "nextEmpty"}
+                  name={displayName}
+                >
+                  {track.next_action ||
+                    (track.next_action_date
+                      ? t("trackerUi.card.emptyNextAction")
+                      : t("trackerPage.row.addAction"))}
+                </TrackQuickEditTrigger>
               ) : (
-                <span>{track.next_action || t("trackerUi.card.emptyNextAction")}</span>
+                <span>
+                  {track.next_action ||
+                    (track.next_action_date
+                      ? t("trackerUi.card.emptyNextAction")
+                      : t("trackerPage.row.addAction"))}
+                </span>
               )}
               {track.next_action_date && nextDate && (
                 <span className={`tracker-detail-next-date${nextDate.cls}`}>
@@ -280,6 +278,11 @@ export default function TrackerDetailDrawer({
                     </TrackQuickEditTrigger>
                   ) : (
                     nextDate.text
+                  )}
+                  {nextOverdueDays > 0 && (
+                    <small className="tracker-detail-next-overdue">
+                      {t("trackerUi.card.overdueDays", { days: nextOverdueDays })}
+                    </small>
                   )}
                 </span>
               )}
@@ -318,20 +321,22 @@ export default function TrackerDetailDrawer({
 
           <div className="tracker-detail-stage">
             <strong>{t("trackerUi.quick.field.stageNote")}</strong>
-            {onQuickEditSave ? (
-              <TrackQuickEditTrigger
-                quick={quick}
-                track={track}
-                variant={track.stage_note ? "stage" : "stageEmpty"}
-                name={displayName}
-              >
-                {track.stage_note || t("trackerUi.quick.addStageNote")}
-              </TrackQuickEditTrigger>
-            ) : (
-              <span className="tracker-detail-stage-empty">
-                {track.stage_note || t("trackerUi.card.emptyNextAction")}
-              </span>
-            )}
+            <div className="tracker-detail-stage-note">
+              {onQuickEditSave ? (
+                <TrackQuickEditTrigger
+                  quick={quick}
+                  track={track}
+                  variant={track.stage_note ? "stage" : "stageEmpty"}
+                  name={displayName}
+                >
+                  {track.stage_note || t("trackerUi.quick.addStageNote")}
+                </TrackQuickEditTrigger>
+              ) : (
+                <span className="tracker-detail-stage-empty">
+                  {track.stage_note || t("trackerUi.card.emptyNextAction")}
+                </span>
+              )}
+            </div>
           </div>
 
           {(displayResume || followUpDate || link) && (

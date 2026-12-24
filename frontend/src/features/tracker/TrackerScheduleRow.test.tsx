@@ -92,6 +92,12 @@ describe("agenda row identity", () => {
 });
 
 describe("agenda row timeline", () => {
+  it("opens detail when clicking the timeline track", () => {
+    const { callbacks } = renderRow();
+    fireEvent.click(document.querySelector(".agenda-plot") as HTMLElement);
+    expect(callbacks.onOpenDetail).toHaveBeenCalledTimes(1);
+  });
+
   it("draws applied hollow dot, status solid dot and next diamond", () => {
     renderRow();
     expect(document.querySelector(".agenda-dot--applied")).toBeInTheDocument();

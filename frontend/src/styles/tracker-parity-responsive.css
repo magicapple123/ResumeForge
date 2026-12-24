@@ -1,0 +1,267 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 求职进度「原型对齐层」：响应式收口（与定稿原型 handoff CSS 同断点取值：
+ * 1180 / 1160 / 1092 / 970 / 767 / 370 + prefers-reduced-motion）。
+ * 由 tracker-timeline.css 最后引入；仅作用于 .tracker-page。
+ */
+/* ── 响应式：与原型同断点的收口规则 ──────────────────────────────────────── */
+@media (max-width: 1180px) {
+  .tracker-page .tracker-filters .ant-checkbox-wrapper {
+    font-size: 12px;
+  }
+
+  .tracker-page .agenda-stage-note .track-quick-trigger {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 1160px) {
+  .tracker-page .agenda-guides {
+    column-gap: 5px;
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 1092px) {
+  .tracker-page .tracker-route-stop-name {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 970px) {
+  .tracker-page .tracker-summary-card {
+    padding-inline: 13px;
+  }
+
+  .tracker-page .tracker-route-caption {
+    left: 0;
+    top: 2px;
+  }
+
+  .tracker-page .tracker-route-caption .tracker-route-today {
+    gap: 3px;
+  }
+
+  .tracker-page .agenda-head {
+    font-size: 11px;
+  }
+
+  .tracker-page .agenda-guides {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 767px) {
+  .tracker-page .tracker-metric-band {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr) 1.25fr 0.9fr 1fr;
+    width: 100%;
+    row-gap: 4px;
+  }
+
+  .tracker-page .tracker-metric {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-inline: 0;
+    gap: 0;
+  }
+
+  .tracker-page .tracker-metric-label {
+    font-size: 11px;
+  }
+
+  .tracker-page .tracker-filters .ant-checkbox-wrapper {
+    font-size: 14px;
+    line-height: 22.4px;
+  }
+
+  .tracker-page .tracker-filters .ant-input-search {
+    align-items: stretch;
+  }
+
+  .tracker-page .tracker-filters .ant-input-search .ant-input-affix-wrapper {
+    height: 48px;
+    padding-block: 0;
+  }
+
+  .tracker-page .tracker-filters .ant-input-search input.ant-input {
+    min-height: 0;
+    height: 46px;
+    padding-block: 0;
+  }
+
+  .tracker-page .tracker-filters .ant-input-search button {
+    height: 48px;
+  }
+
+  .tracker-page .tracker-route-caption {
+    margin: 0 0 6px;
+    padding-inline: 1px;
+    gap: 7px;
+  }
+
+  .tracker-page .tracker-route-caption .tracker-route-today {
+    min-height: 30px;
+  }
+
+  .tracker-page .tracker-route-bottom {
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 6px 0 0;
+  }
+
+  .tracker-page .tracker-route-hint {
+    display: none;
+  }
+
+  .tracker-page .tracker-route-filters {
+    width: 100%;
+    justify-content: space-around;
+  }
+
+  .tracker-page .tracker-route-filters .tracker-route-filter {
+    width: 46%;
+    height: 32px;
+    min-height: 32px;
+    padding-inline: 4px;
+  }
+
+  .tracker-page .agenda-toolbar {
+    padding: 11px;
+    gap: 8px;
+  }
+
+  .tracker-page .agenda-legend {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+    gap: 12px;
+  }
+
+  .tracker-page .agenda-zoom {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .tracker-page .agenda-zoom button.ant-btn {
+    min-height: 32px;
+  }
+
+  .tracker-page .agenda-move button {
+    min-width: 30px;
+  }
+
+  .tracker-page .agenda-head {
+    top: -1px;
+    display: block;
+    min-height: 36px;
+    padding: 18px 10px 0;
+  }
+
+  .tracker-page .agenda-head > .agenda-head-cell {
+    display: none;
+  }
+
+  .tracker-page .agenda-head-plot {
+    display: block;
+    height: 0;
+    margin: 0 24px;
+  }
+
+  .tracker-page .agenda-row {
+    padding-block: 4px;
+  }
+
+  .tracker-page .agenda-row-ident {
+    padding: 0;
+    gap: 0;
+    min-height: 42px;
+  }
+
+  .tracker-page .agenda-guides {
+    grid-template-columns: minmax(0, 1fr) auto 38px;
+    column-gap: 4px;
+    padding-inline: 10px;
+    opacity: 0.55;
+  }
+
+  .tracker-page .agenda-guides-plot {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin: 0 24px;
+  }
+
+  .tracker-page .agenda-guides-plot .agenda-guide:not(.is-today) {
+    display: none;
+  }
+
+  .tracker-page .agenda-row-ident .agenda-job-link {
+    min-height: 23px;
+    height: auto;
+  }
+
+  .tracker-page .agenda-markers {
+    margin: 0 24px;
+  }
+
+  .tracker-page .agenda-row-stage {
+    min-width: 80px;
+  }
+
+  .tracker-page .agenda-status-button {
+    height: 32px;
+    min-height: 32px;
+  }
+
+  .tracker-page .agenda-row-next {
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .tracker-page .agenda-foot {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 370px) {
+  .tracker-page .tracker-metric-label {
+    font-size: 10px;
+  }
+
+  .tracker-page .tracker-route-sample > span {
+    font-size: 11px;
+  }
+
+  .tracker-page .agenda-company {
+    font-size: 13px;
+  }
+
+  .tracker-page .agenda-more {
+    min-width: 32px;
+  }
+
+  .tracker-page .tracker-route-caption {
+    font-size: 11px;
+  }
+
+  .tracker-page .tracker-route-bottom {
+    gap: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tracker-page .agenda-markers .agenda-dot--status {
+    transition: none;
+    scale: 1 !important;
+  }
+
+  .tracker-page .agenda-row:is(:hover, :focus-within) .agenda-markers .agenda-dot--status {
+    scale: 1;
+  }
+}

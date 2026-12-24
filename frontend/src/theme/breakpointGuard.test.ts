@@ -56,6 +56,13 @@ const LEGACY: Record<string, number> = {
   "styles/tracker-agenda-responsive.css:1160": 1,
   "styles/tracker-agenda-responsive.css:970": 1,
   "styles/tracker-agenda-responsive.css:370": 1,
+  // tracker-parity.css 是定稿原型最终覆盖规则的对齐层（对照 hi-final-reference 的
+  // handoff CSS 断点取值）：1180 = 复选框/阶段说明字号收档，970 = 概览卡内边距收档，
+  // 370 = 超窄屏字号/按钮微调；与原型同值才能做到同宽的像素一致。
+  "styles/tracker-parity-responsive.css:1180": 1,
+  "styles/tracker-parity-responsive.css:1160": 1,
+  "styles/tracker-parity-responsive.css:970": 1,
+  "styles/tracker-parity-responsive.css:370": 1,
   // base-shell.css:1093 —— 英文侧栏手动收起断点：≤1092 侧栏是 64px 图标导轨，
   // ≥1093 才允许 252px 宽侧栏（1093 = 标准断点 1092 的"开区间"下沿，非标准值但语义上紧贴它）。
   "styles/base-shell.css:1093": 1,

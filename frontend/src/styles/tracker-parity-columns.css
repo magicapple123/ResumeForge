@@ -1,0 +1,324 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 求职进度「原型对齐层」：行内各列（公司/岗位 · 时间轴节点 · 当前阶段 · 下一步 · 更多）。
+ * 由 tracker-timeline.css 在 tracker-parity.css 之后引入；仅作用于 .tracker-page。
+ */
+/* ── 公司 / 岗位列：公司 23px 高，岗位名 12px 次要色，外链图标 13px ─────────── */
+.tracker-page .agenda-row-ident {
+  padding: 6px 0;
+  height: auto;
+}
+
+.tracker-page .agenda-company {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 23px;
+  min-height: 23px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.tracker-page .agenda-company > strong {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rf-text-body);
+  line-height: normal;
+}
+
+.tracker-page .agenda-row-ident:hover .agenda-company {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tracker-page .agenda-external-link {
+  display: block;
+  flex: none;
+  font-size: 13px;
+  line-height: 20.8px;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-page .agenda-external-link:hover {
+  color: var(--rf-info);
+}
+
+.tracker-page .agenda-job-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: auto;
+  min-height: auto;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--rf-text-secondary);
+  text-align: left;
+}
+
+.tracker-page .agenda-job-link:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+.tracker-page .agenda-job-link > span,
+.tracker-page .agenda-role-plain {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracker-page .agenda-role-plain {
+  margin: 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--rf-text-secondary);
+}
+
+/* ── 时间轴列：节点 / 线段颜色与行悬停强调 ────────────────────────────────── */
+.tracker-page .agenda-plot {
+  overflow: visible;
+  border-radius: 8px;
+}
+
+/* 菱形统一在 transform 内完成平移+旋转，并显式把独立 rotate 归零（用 var 防止构建工具把 0deg 当默认值删去，
+   从而与基础类的 rotate:45deg 叠加成双重旋转）。中心精确落在刻度坐标上（与原型 .hi-follow 一致）。 */
+.tracker-page .agenda-markers .agenda-diamond {
+  transform: translate(-50%, -50%) rotate(45deg);
+  rotate: var(--rf-angle-reset, 0deg);
+}
+
+.tracker-page .agenda-markers .agenda-dot--applied {
+  background: var(--rf-surface);
+  border-color: color-mix(in srgb, var(--rf-brand) 65%, var(--rf-surface));
+}
+
+.tracker-page .agenda-markers .agenda-dot--status {
+  background: var(--agenda-stage);
+  transition:
+    left 0.19s ease-out,
+    scale 0.16s,
+    box-shadow 0.16s;
+}
+
+.tracker-page .agenda-markers .agenda-line--elapsed {
+  height: 5px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--agenda-stage) 16%, transparent);
+}
+
+.tracker-page .agenda-markers .agenda-line--elapsed::after {
+  inset: 2px 0 auto;
+  border-top-color: color-mix(in srgb, var(--agenda-stage) 48%, transparent);
+}
+
+.tracker-page .agenda-markers .agenda-line--planned {
+  border-top-color: color-mix(in srgb, var(--agenda-stage) 65%, var(--rf-text-secondary));
+}
+
+/* 越界箭头对齐原型 .hi-out：8×8 边框 2px、中心落在 left 指定点，色取品牌 65%；
+   旋转放进 transform 并用 var 归零独立 rotate，避免 before/after 双重旋转或方向错。 */
+.tracker-page .agenda-markers .agenda-edge {
+  width: 8px;
+  height: 8px;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  rotate: var(--rf-angle-reset, 0deg);
+  border-left: 2px solid color-mix(in srgb, var(--rf-brand) 65%, var(--rf-surface));
+  border-bottom: 2px solid color-mix(in srgb, var(--rf-brand) 65%, var(--rf-surface));
+}
+
+.tracker-page .agenda-markers .agenda-edge--before {
+  left: -10px;
+}
+
+.tracker-page .agenda-markers .agenda-edge--after {
+  left: calc(100% + 10px);
+  transform: translate(-50%, -50%) rotate(225deg);
+  rotate: var(--rf-angle-reset, 0deg);
+}
+
+/* 时间轴整块可点击打开详情（对齐原型 button.hi-plot），焦点环内缩不撑行 */
+.tracker-page .agenda-plot {
+  display: block;
+  width: 100%;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tracker-page .agenda-plot:hover {
+  background: none;
+}
+
+.tracker-page .agenda-plot:focus-visible {
+  outline: 2px solid var(--rf-info);
+  outline-offset: -2px;
+}
+
+.tracker-page .agenda-row:is(:hover, :focus-within) .agenda-markers .agenda-dot--status {
+  scale: 1.1;
+  box-shadow:
+    0 0 0 2px var(--rf-surface),
+    0 0 0 5px color-mix(in srgb, var(--rf-brand) 10%, var(--rf-surface));
+}
+
+/* ── 当前阶段列：状态按钮 30px 高、6px 圆点、阶段说明 11px 次要色 ─────────── */
+.tracker-page .agenda-status-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  max-width: 100%;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  color: var(--rf-text-body);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.tracker-page .agenda-status-button:not(:disabled):hover {
+  background: var(--rf-fill-tertiary);
+}
+
+.tracker-page .agenda-status-button:not(:disabled):active {
+  background: var(--rf-fill-secondary);
+}
+
+.tracker-page .agenda-status {
+  gap: 6px;
+  color: var(--rf-text-body);
+}
+
+.tracker-page .agenda-status-dot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.tracker-page .agenda-status-caret {
+  font-size: 10px;
+}
+
+.tracker-page .agenda-stage-note .track-quick-trigger {
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-page .agenda-row:is(:hover, :focus-within) .agenda-stage-note .track-quick-placeholder {
+  display: inline-flex;
+  opacity: 1;
+}
+
+/* ── 下一步列：主文案 13px、日期 chip 12px、逾期小字 10px ─────────────────── */
+.tracker-page .agenda-row-next {
+  gap: 1px;
+  font-size: 13px;
+}
+
+.tracker-page .agenda-row-next .track-quick-trigger {
+  display: block;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracker-page .agenda-row-next .track-quick-placeholder {
+  display: inline-flex;
+  opacity: 1;
+  height: auto;
+  min-height: 20px;
+  white-space: normal;
+  line-height: 1.3;
+}
+
+.tracker-page .agenda-row-next .agenda-date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  line-height: 20px;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-page .agenda-row-next .agenda-date .track-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  font-size: 12px;
+  color: inherit;
+  min-height: auto;
+  line-height: 20px;
+}
+
+.tracker-page .agenda-row-next .agenda-date .track-quick-chip:hover {
+  color: var(--rf-info);
+  text-decoration: underline;
+}
+
+.tracker-page .agenda-row-next .agenda-date.is-due {
+  color: var(--rf-warning-text);
+  font-weight: 600;
+}
+
+.tracker-page .agenda-row-next .agenda-date.is-overdue {
+  color: var(--rf-error-text);
+}
+
+.tracker-page .agenda-next-overdue {
+  color: var(--rf-error-text);
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* ── 更多按钮 / 卡脚 / 分页 ──────────────────────────────────────────────── */
+.tracker-page .agenda-more {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-page .agenda-foot {
+  margin: 0;
+  padding: 10px 18px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-pagination {
+  margin-top: 12px;
+  text-align: right;
+}

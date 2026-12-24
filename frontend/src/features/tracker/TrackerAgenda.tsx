@@ -78,6 +78,10 @@ function TrackerAgenda({
     setOffset((current) => current + direction * spanSpec(span).step);
   };
 
+  if (items.length === 0) {
+    return <EmptyState description={t("trackerPage.empty.filtered")} />;
+  }
+
   return (
     <section className="agenda" aria-label={t("trackerPage.agenda.title")}>
       <div className="agenda-toolbar">
@@ -116,6 +120,7 @@ function TrackerAgenda({
 
         <div className="agenda-zoom">
           <Segmented<TimelineSpan>
+            size="small"
             value={span}
             aria-label={t("trackerPage.agenda.spanAria")}
             onChange={handleSpanChange}
@@ -150,9 +155,7 @@ function TrackerAgenda({
         </div>
       </div>
 
-      {items.length === 0 ? (
-        <EmptyState description={t("trackerPage.empty.filtered")} />
-      ) : (
+      {items.length > 0 && (
         <>
           <div className="agenda-head">
             <span className="agenda-head-cell">{t("trackerPage.agenda.head.company")}</span>
@@ -167,12 +170,28 @@ function TrackerAgenda({
                 </span>
               ))}
             </div>
-            <span className="agenda-head-cell">{t("trackerPage.agenda.head.stage")}</span>
-            <span className="agenda-head-cell">{t("trackerPage.agenda.head.next")}</span>
+            <span className="agenda-head-cell agenda-head-stage">
+              {t("trackerPage.agenda.head.stage")}
+            </span>
+            <span className="agenda-head-cell agenda-head-next">
+              {t("trackerPage.agenda.head.next")}
+            </span>
             <span className="agenda-head-cell agenda-head-actions" />
           </div>
 
           <div className="agenda-body">
+            <div className="agenda-guides" aria-hidden="true">
+              <span />
+              <div className="agenda-guides-plot">
+                {guides.map((guidePct, index) => (
+                  <span
+                    className={`agenda-guide${isToday(tickStampList[index], today) ? " is-today" : ""}`}
+                    key={guidePct}
+                    style={{ left: `${guidePct}%` }}
+                  />
+                ))}
+              </div>
+            </div>
             {items.map((track, index) => (
               <TrackerScheduleRow
                 key={track.id}
@@ -183,7 +202,7 @@ function TrackerAgenda({
                 rowIndex={index}
                 guides={guides}
                 highlightedId={actions.highlightedId}
-                groupStart={index % 10 === 0}
+                groupStart={index > 0 && index % 10 === 0}
                 onOpenDetail={actions.onOpenDetail}
                 onEdit={actions.onEdit}
                 onDelete={actions.onDelete}

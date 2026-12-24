@@ -7,27 +7,27 @@
  * 全部用 `--rf-*` token / color-mix，不写字面量颜色。
  */
 
-/* 协议状态值 → 阶段色（行、状态下拉、详情抽屉共用一份映射）。 */
+/* 协议状态值 → 阶段色（行、状态下拉、详情抽屉共用一份映射；取 bright bar 档）。 */
 [data-hi-stage="applied"] {
-  --track-stage-color: var(--rf-stage-applied);
+  --track-stage-color: var(--rf-stage-bar-applied);
 }
 [data-hi-stage="screening"] {
-  --track-stage-color: var(--rf-stage-screening);
+  --track-stage-color: var(--rf-stage-bar-screening);
 }
 [data-hi-stage="assessment"] {
-  --track-stage-color: var(--rf-stage-assessment);
+  --track-stage-color: var(--rf-stage-bar-assessment);
 }
 [data-hi-stage="interview"] {
-  --track-stage-color: var(--rf-stage-interview);
+  --track-stage-color: var(--rf-stage-bar-interview);
 }
 [data-hi-stage="offer"] {
-  --track-stage-color: var(--rf-stage-offer);
+  --track-stage-color: var(--rf-stage-bar-offer);
 }
 [data-hi-stage="rejected"] {
-  --track-stage-color: var(--rf-stage-rejected);
+  --track-stage-color: var(--rf-stage-bar-rejected);
 }
 [data-hi-stage="unknown"] {
-  --track-stage-color: var(--rf-text-secondary);
+  --track-stage-color: var(--rf-border-strong);
 }
 
 /* 时间轴「当前阶段」：正文色 + 6px 阶段色点（对齐原型的 hi-status）。 */
@@ -77,8 +77,7 @@
 
 /* 详情抽屉（对齐原型 hi-drawer）。 */
 .tracker-detail {
-  display: flex;
-  flex-direction: column;
+  display: block;
 }
 
 .tracker-detail-scope {
@@ -102,19 +101,27 @@
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .tracker-detail-status.ant-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: auto;
-  padding: 2px 7px;
-  border: 0;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   background: transparent;
   color: var(--rf-text-body);
   font-size: 13px;
+  box-sizing: border-box;
+}
+
+.tracker-detail-status.ant-btn:not(:disabled):hover {
+  background: var(--rf-fill-tertiary);
+  color: var(--rf-text-body);
 }
 
 .tracker-detail-status-dot {
@@ -148,12 +155,6 @@
   font-size: 14px;
 }
 
-.tracker-detail-job-link.ant-btn {
-  height: auto;
-  padding: 0;
-  font-size: 14px;
-}
-
 .tracker-detail-nextbox {
   margin: 20px 0;
   padding: 14px 16px;
@@ -162,12 +163,13 @@
 }
 
 .tracker-detail-nextbox > strong {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .tracker-detail-next {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
   margin-top: 7px;
   min-width: 0;
@@ -184,23 +186,48 @@
 .tracker-detail-next .track-quick-placeholder {
   display: inline-flex;
   opacity: 1;
+  height: auto;
+  min-height: 20px;
+  white-space: normal;
+  line-height: 1.3;
 }
 
 .tracker-detail-next-date {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   color: var(--rf-text-secondary);
   font-size: 12px;
   line-height: 20px;
 }
 
+.tracker-detail-next-date .track-quick-chip {
+  padding: 0;
+  font-size: 12px;
+  color: inherit;
+  min-height: auto;
+  line-height: 20px;
+}
+
+.tracker-detail-next-date .track-quick-chip:hover {
+  color: var(--rf-info);
+  text-decoration: underline;
+}
+
 .tracker-detail-next-date.is-due {
   color: var(--rf-warning-text);
+  font-weight: 600;
 }
 
 .tracker-detail-next-date.is-overdue {
   color: var(--rf-error-text);
+}
+
+.tracker-detail-next-overdue {
+  color: var(--rf-error-text);
+  font-size: 10px;
+  line-height: 1;
 }
 
 .tracker-detail-dates {
@@ -228,27 +255,34 @@
 
 .tracker-detail-date-icon {
   display: inline-block;
+  flex: none;
   justify-self: center;
+  box-sizing: border-box;
   width: 8px;
   height: 8px;
   border-radius: 50%;
 }
 
 .tracker-detail-date-icon.is-origin {
-  border: 1.6px solid var(--rf-brand);
+  width: 10px;
+  height: 10px;
+  border: 2px solid color-mix(in srgb, var(--rf-brand) 65%, var(--rf-surface));
   background: var(--rf-surface);
 }
 
 .tracker-detail-date-icon.is-current {
+  width: 11px;
+  height: 11px;
   background: var(--rf-brand);
+  box-shadow: 0 0 0 1.6px var(--rf-surface);
 }
 
 .tracker-detail-date-icon.is-follow {
-  width: 7px;
-  height: 7px;
-  border: 1.6px solid var(--rf-warning-text);
-  border-radius: 1px;
-  background: transparent;
+  width: 9px;
+  height: 9px;
+  border: 1.8px solid var(--rf-warning-text);
+  border-radius: 0;
+  background: var(--rf-warning-bg);
   rotate: 45deg;
 }
 
@@ -260,8 +294,13 @@
 
 .tracker-detail-stage > strong,
 .tracker-detail-section {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--rf-text-body);
+}
+
+.tracker-detail-stage-note {
+  display: block;
+  min-width: 0;
 }
 
 .tracker-detail-stage .track-quick-trigger {
@@ -316,7 +355,13 @@
   align-items: baseline;
   gap: 6px;
   max-width: 100%;
+  color: var(--rf-text-secondary);
+  font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+.tracker-detail-facts dd a:hover {
+  color: var(--rf-info);
 }
 
 .tracker-detail-note {
@@ -325,7 +370,7 @@
 }
 
 .tracker-detail-note > strong {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--rf-text-body);
 }
 

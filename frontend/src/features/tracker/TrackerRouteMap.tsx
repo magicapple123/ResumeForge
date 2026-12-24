@@ -10,7 +10,7 @@
  * 视觉基准：定稿原型的线路图（五站 10/30/50/70/90%，y=96/96/70/70/44）；
  * 颜色只用 `--rf-*` 主题 token，阶段色取 `--rf-stage-bar-*`。
  */
-import { BellOutlined, DownOutlined } from "@ant-design/icons";
+import { CalendarOutlined, DownOutlined } from "@ant-design/icons";
 import { Button, Dropdown, Tooltip } from "antd";
 import type { MenuItemType } from "antd/es/menu/interface";
 import type { CSSProperties, ReactNode } from "react";
@@ -125,6 +125,7 @@ export default function TrackerRouteMap({
 
   return (
     <div className="tracker-route">
+      <div className="tracker-route-rule" aria-hidden="true" />
       <div
         className="tracker-route-map"
         role="region"
@@ -187,10 +188,14 @@ export default function TrackerRouteMap({
               aria-label={t("trackerPage.route.todayAria", { count: todayCount })}
               onClick={onOpenToday}
             >
-              <BellOutlined aria-hidden="true" />
+              <CalendarOutlined aria-hidden="true" />
               <span>{t("trackerPage.today.title")}</span>
               <b>{todayCount}</b>
-              <DownOutlined className="tracker-route-today-caret" aria-hidden="true" />
+              <DownOutlined
+                className="tracker-route-today-caret"
+                style={{ fontSize: 9 }}
+                aria-hidden="true"
+              />
             </Button>
           </Dropdown>
         </div>

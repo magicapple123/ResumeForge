@@ -1,0 +1,308 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 求职进度页「原型对齐层」（015-07 / 015-08 / 015-11）。
+ *
+ * 与定稿原型最终覆盖规则一一对应：原型在基础样式之后又追加了一组收口规则
+ * （汇总卡 padding / 线路 3px 线宽 / 时间轴 5 列 clamp 栅格 / 阶段色点取
+ * --rf-stage-bar-* / 吸顶表头上下边框 / 状态按钮 30px 等）。本文件在
+ * tracker-timeline.css 最后引入，用于覆盖基础分片里与原型不一致的早期取值。
+ *
+ * 仅作用于 .tracker-page；颜色只用 --rf-* token 与 color-mix。
+ */
+
+/* ── 汇总卡：指标带与线路图之间留 1px 分隔线，卡内边距 12/18/9 ─────────────── */
+.tracker-page .tracker-summary-card {
+  gap: 10px;
+  padding: 12px 18px 9px;
+}
+
+.tracker-page .tracker-route {
+  display: block;
+  gap: 0;
+  min-width: 0;
+}
+
+.tracker-page .tracker-route-rule {
+  height: 1px;
+  background: var(--rf-border);
+}
+
+.tracker-page .tracker-route-map {
+  margin: 7px 0 0;
+}
+
+/* ── 线路：7px 底轨 + 3px 渐变主线 + 3px 箭头 ─────────────────────────────── */
+.tracker-page .tracker-route-under {
+  stroke-width: 7px;
+}
+
+.tracker-page .tracker-route-line {
+  stroke: url(#rf-route-colors);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tracker-page .tracker-route-tip {
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+
+/* ── caption：主线岗位计数与「今日待办」按钮 ─────────────────────────────── */
+.tracker-page .tracker-route-overall {
+  gap: 4px;
+}
+
+.tracker-page .tracker-route-today {
+  height: 30px;
+  padding: 0 4px;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-page .tracker-route-caption .tracker-route-today:disabled {
+  opacity: 1;
+  color: var(--rf-text-secondary);
+}
+
+/* ── 五站：数字用品牌色、圆环用阶段色；空站用 brand 65% 混合边；悬停反馈 ───── */
+.tracker-page .tracker-route-stop {
+  font-size: 14px;
+  border-radius: 8px;
+}
+
+.tracker-page .tracker-route-count {
+  color: var(--rf-brand);
+}
+
+.tracker-page .tracker-route-station.is-vacant .tracker-route-count {
+  border-color: color-mix(in srgb, var(--rf-brand) 65%, var(--rf-surface));
+  color: var(--rf-text-secondary);
+}
+
+.tracker-page .tracker-route-stop-name,
+.tracker-page .tracker-route-sample > span {
+  transition: color 0.14s;
+}
+
+.tracker-page .tracker-route-stop:hover .tracker-route-count {
+  background: var(--rf-brand-tint);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--rf-brand) 10%, var(--rf-surface));
+}
+
+.tracker-page .tracker-route-station.is-picked .tracker-route-count {
+  background: var(--rf-brand-fill);
+  border-color: var(--rf-stage);
+  color: var(--rf-on-brand);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--rf-stage) 23%, var(--rf-surface));
+}
+
+.tracker-page .tracker-route-stop:hover .tracker-route-stop-name,
+.tracker-page .tracker-route-sample:hover > span {
+  color: var(--rf-brand);
+}
+
+.tracker-page .tracker-route-sample {
+  background: transparent;
+}
+
+/* ── 线路图底栏：说明 + 待确认 / 已结束（30px 高按钮） ─────────────────────── */
+.tracker-page .tracker-route-bottom {
+  min-height: 28px;
+  padding-top: 6px;
+  gap: 8px;
+  border-top: 1px solid var(--rf-border);
+}
+
+.tracker-page .tracker-route-filter {
+  height: 30px;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--rf-text-secondary);
+}
+
+/* ── 筛选栏：与下方卡片只靠页面 gap 隔开；复选框标签 13px ───────────────────── */
+.tracker-page .tracker-filters {
+  margin-bottom: 0;
+}
+
+.tracker-page .tracker-filters .ant-checkbox-wrapper {
+  font-size: 13px;
+  line-height: 20.8px;
+  white-space: nowrap;
+  min-height: auto;
+}
+
+/* ── 日程卡片：外框即表格（无内边距）；标题栏自带 12/18 内边距 ─────────────── */
+.tracker-page .agenda {
+  display: block;
+  padding: 0;
+  gap: 0;
+}
+
+.tracker-page .agenda-toolbar {
+  gap: 10px;
+  padding: 12px 18px;
+}
+
+.tracker-page .agenda-title {
+  font-weight: 700;
+}
+
+.tracker-page .agenda-legend {
+  gap: 15px;
+  margin: 0 0 0 9px;
+  padding-left: 18px;
+  border-left: 1px solid var(--rf-border);
+}
+
+.tracker-page .agenda-legend-dot.agenda-dot--applied {
+  width: 9px;
+  height: 9px;
+  background: var(--rf-surface);
+  border: 2px solid color-mix(in srgb, var(--rf-brand) 65%, var(--rf-surface));
+}
+
+.tracker-page .agenda-legend-dot.agenda-dot--status {
+  width: 9px;
+  height: 9px;
+  background: var(--rf-brand);
+  box-shadow: 0 0 0 1.6px var(--rf-surface);
+}
+
+.tracker-page .agenda-legend-diamond {
+  width: 8px;
+  height: 8px;
+}
+
+.tracker-page .agenda-zoom {
+  gap: 16px;
+}
+
+/* ── 表头：次要文字色、上下 1px 边、吸顶贴顶栏下缘 ─────────────────────────── */
+.tracker-page .agenda-head {
+  top: calc(-1 * var(--rf-content-pad, 0px));
+  z-index: 3;
+  color: var(--rf-text-secondary);
+  border-top: 1px solid var(--rf-border);
+  border-bottom: 1px solid var(--rf-border);
+  scroll-margin-block-start: 0;
+}
+
+/* ── 竖向网格：全表一张绝对定位层（与行同栅格，虚线连续、今天用 brand 65% 加深） ── */
+.tracker-page .agenda-guides {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: grid;
+  grid-template-rows: 1fr;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.tracker-page .agenda-guides-plot {
+  position: relative;
+  min-width: 0;
+}
+
+.tracker-page .agenda-guides-plot .agenda-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--rf-border);
+}
+
+.tracker-page .agenda-guides-plot .agenda-guide.is-today {
+  border-left-color: color-mix(in srgb, var(--rf-brand) 65%, var(--rf-surface));
+}
+
+/* ── 桌面栅格：与原型最终 clamp 列宽一致（时间轴吃剩余空间）；767 的补集 ───── */
+@media not all and (max-width: 767px) {
+  .tracker-page .agenda-head,
+  .tracker-page .agenda-row,
+  .tracker-page .agenda-guides {
+    grid-template-columns:
+      clamp(126px, 11vw, 172px) minmax(0, 1fr) clamp(111px, 10vw, 158px)
+      clamp(115px, 10vw, 160px) 27px;
+  }
+
+  .tracker-page .agenda-guides {
+    column-gap: 8px;
+    padding: 0 14px 0 18px;
+  }
+
+  .tracker-page .agenda-guides-plot {
+    margin: 0 19px;
+  }
+
+  .tracker-page .agenda-head > :first-child {
+    padding-left: 1px;
+  }
+
+  .tracker-page .agenda-head-plot {
+    height: 0;
+    margin: 0 19px;
+  }
+
+  .tracker-page .agenda-markers {
+    margin: 0 19px;
+  }
+
+  .tracker-page .agenda-head-stage {
+    padding-inline-start: 7px;
+    text-align: left;
+  }
+
+  .tracker-page .agenda-head-next {
+    text-align: left;
+  }
+
+  .tracker-page .agenda-row-stage {
+    display: block;
+    text-align: left;
+  }
+
+  .tracker-page .agenda-stage-note {
+    justify-content: center;
+    padding-inline-start: 7px;
+  }
+}
+
+/* ── 行：62px 高；悬停 5% 品牌底，当前阶段圆点略微放大并加光环 ─────────────── */
+.tracker-page .agenda-row {
+  min-height: 62px;
+}
+
+.tracker-page .agenda-row:hover,
+.tracker-page .agenda-row:focus-within {
+  background: color-mix(in srgb, var(--rf-brand) 5%, transparent);
+}
+
+.tracker-page .agenda-row.is-group-start {
+  border-top: 2px solid var(--rf-border-strong);
+}
+
+/* 阶段色映射：节点/线段/状态圆点统一用 --rf-stage-bar-*（原型最终 --hi-stage） */
+.tracker-page .agenda-row[data-hi-stage="applied"] {
+  --agenda-stage: var(--rf-stage-bar-applied);
+}
+.tracker-page .agenda-row[data-hi-stage="screening"] {
+  --agenda-stage: var(--rf-stage-bar-screening);
+}
+.tracker-page .agenda-row[data-hi-stage="assessment"] {
+  --agenda-stage: var(--rf-stage-bar-assessment);
+}
+.tracker-page .agenda-row[data-hi-stage="interview"] {
+  --agenda-stage: var(--rf-stage-bar-interview);
+}
+.tracker-page .agenda-row[data-hi-stage="offer"] {
+  --agenda-stage: var(--rf-stage-bar-offer);
+}
+.tracker-page .agenda-row[data-hi-stage="rejected"] {
+  --agenda-stage: var(--rf-stage-bar-rejected);
+}
+.tracker-page .agenda-row[data-hi-stage="unknown"] {
+  --agenda-stage: var(--rf-border-strong);
+}

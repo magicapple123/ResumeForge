@@ -73,8 +73,8 @@ interface ScheduleRowProps extends ScheduleRowActions {
   rightDiff: number;
   /** 行序号（`data-row`）。 */
   rowIndex: number;
-  /** 表头刻度对应的百分比位置（竖向网格线与刻度共用同一坐标系）。 */
-  guides: number[];
+  /** 表头刻度对应的百分比位置（保留入参兼容；网格线由 TrackerAgenda 统一绘制）。 */
+  guides?: number[];
 }
 
 /** 逾期短标记：今天 / 明天 / 昨天 / MM/DD；只有过去的日期才带逾期天数。 */
@@ -92,7 +92,6 @@ function TrackerScheduleRow({
   leftDiff,
   rightDiff,
   rowIndex,
-  guides,
   onOpenDetail,
   onEdit,
   onDelete,
@@ -261,7 +260,6 @@ function TrackerScheduleRow({
   ];
 
   const overdueDays = daysOverdue(track.next_action_date);
-  const overdue = overdueDays > 0;
 
   const rowClass = [
     "agenda-row",
@@ -287,7 +285,9 @@ function TrackerScheduleRow({
             aria-label={t("trackerPage.row.detailAria", { name: displayName })}
             onClick={() => onOpenDetail(track)}
           >
-            {track.company || t("trackerUi.card.emptyCompany")}
+            <strong title={track.company || undefined}>
+              {track.company || t("trackerUi.card.emptyCompany")}
+            </strong>
           </button>
           {link && (
             <a
@@ -311,77 +311,97 @@ function TrackerScheduleRow({
             {jobTitle}
           </CtrlClickJobLink>
         ) : (
-          <Typography.Text type="secondary" className="agenda-job-link">
+          <Typography.Text type="secondary" className="agenda-role-plain">
             {jobTitle}
           </Typography.Text>
         )}
       </div>
 
-      <div
-        className="agenda-plot"
-        role="img"
-        aria-label={t("trackerPage.row.plotAria", {
-          company: track.company || jobTitle,
-          dates: plotAriaDates,
-        })}
+      <Tooltip
+        title={
+          allMissing ? undefined : (
+            <div>
+              <strong>
+                {track.company || t("trackerUi.card.emptyCompany")} · {jobTitle}
+              </strong>
+              {track.applied_at && (
+                <div>
+                  {formatShort(track.applied_at)} · {t("trackerPage.detail.dateApplied")}
+                </div>
+              )}
+              {track.status_date && (
+                <div>
+                  {formatShort(track.status_date)} · {t(TRACK_STATUS_LABEL_KEYS[track.status])}
+                  {track.stage_note ? ` · ${track.stage_note}` : ""}
+                </div>
+              )}
+              {track.next_action_date && (
+                <div>
+                  {formatShort(track.next_action_date)} ·{" "}
+                  {track.next_action || t("trackerPage.detail.nextAction")}
+                </div>
+              )}
+            </div>
+          )
+        }
+        mouseEnterDelay={0.22}
+        placement="top"
       >
-        <span className="agenda-markers">
-          {guides.map((guidePct) => (
-            <span
-              className="agenda-guide"
-              key={guidePct}
-              style={{ left: `${guidePct}%` }}
-              aria-hidden="true"
-            />
-          ))}
-          {edges.before && <span className="agenda-edge agenda-edge--before" aria-hidden="true" />}
-          {edges.after && <span className="agenda-edge agenda-edge--after" aria-hidden="true" />}
-          {elapsed && (
-            <span
-              className="agenda-line agenda-line--elapsed"
-              style={{ left: elapsed.left, right: elapsed.right }}
-              aria-hidden="true"
-            />
-          )}
-          {planned && (
-            <span
-              className="agenda-line agenda-line--planned"
-              style={{ left: planned.left, right: planned.right }}
-              aria-hidden="true"
-            />
-          )}
-          {showApplied && appliedDiff !== null && (
-            <Tooltip title={t("trackerUi.card.appliedAt", { date: track.applied_at })}>
+        <button
+          type="button"
+          className="agenda-plot"
+          onClick={() => onOpenDetail(track)}
+          aria-label={t("trackerPage.row.plotAria", {
+            company: track.company || jobTitle,
+            dates: plotAriaDates,
+          })}
+        >
+          <span className="agenda-markers">
+            {edges.before && (
+              <span className="agenda-edge agenda-edge--before" aria-hidden="true" />
+            )}
+            {edges.after && <span className="agenda-edge agenda-edge--after" aria-hidden="true" />}
+            {elapsed && (
+              <span
+                className="agenda-line agenda-line--elapsed"
+                style={{ left: elapsed.left, right: elapsed.right }}
+                aria-hidden="true"
+              />
+            )}
+            {planned && (
+              <span
+                className="agenda-line agenda-line--planned"
+                style={{ left: planned.left, right: planned.right }}
+                aria-hidden="true"
+              />
+            )}
+            {showApplied && appliedDiff !== null && (
               <span
                 className={`agenda-dot agenda-dot--applied${doubleRing ? " agenda-dot--double" : ""}`}
                 style={{ left: tickPercentText(appliedDiff, leftDiff, rightDiff) }}
                 aria-hidden="true"
               />
-            </Tooltip>
-          )}
-          {showStatus && statusDiff !== null && (
-            <Tooltip title={t("trackerUi.card.statusDate", { date: track.status_date })}>
+            )}
+            {showStatus && statusDiff !== null && (
               <span
                 className="agenda-dot agenda-dot--status"
                 style={{ left: tickPercentText(statusDiff, leftDiff, rightDiff) }}
                 aria-hidden="true"
               />
-            </Tooltip>
-          )}
-          {showNext && nextDiff !== null && (
-            <Tooltip title={t("trackerUi.card.nextStep")}>
+            )}
+            {showNext && nextDiff !== null && (
               <span
                 className={`agenda-diamond${nextMulti ? " agenda-diamond--multi" : ""}`}
                 style={{ left: tickPercentText(nextDiff, leftDiff, rightDiff) }}
                 aria-hidden="true"
               />
-            </Tooltip>
-          )}
-        </span>
-        {allMissing && (
-          <span className="agenda-plot-empty">{t("trackerPage.detail.dateEmpty")}</span>
-        )}
-      </div>
+            )}
+            {allMissing && (
+              <small className="agenda-plot-empty">{t("trackerPage.detail.dateEmpty")}</small>
+            )}
+          </span>
+        </button>
+      </Tooltip>
 
       <div className="agenda-row-stage">
         <Dropdown
@@ -428,36 +448,31 @@ function TrackerScheduleRow({
         </div>
       </div>
 
-      <div className={`agenda-row-next${overdue ? " is-overdue" : ""}`}>
-        {track.next_action ? (
-          <TrackQuickEditTrigger quick={quick} track={track} variant="next" name={displayName}>
-            {track.next_action}
-          </TrackQuickEditTrigger>
-        ) : (
-          <span className="agenda-next-empty">{t("trackerUi.card.emptyNextAction")}</span>
-        )}
-        {track.next_action_date ? (
-          <span className="agenda-date">
+      <div className="agenda-row-next">
+        <TrackQuickEditTrigger
+          quick={quick}
+          track={track}
+          variant={track.next_action ? "next" : "nextEmpty"}
+          name={displayName}
+        >
+          {track.next_action ||
+            (track.next_action_date
+              ? t("trackerUi.card.emptyNextAction")
+              : t("trackerPage.row.addAction"))}
+        </TrackQuickEditTrigger>
+        {track.next_action_date && (
+          <span
+            className={`agenda-date${overdueDays === 0 ? " is-due" : overdueDays > 0 ? " is-overdue" : ""}`}
+          >
             <TrackQuickEditTrigger quick={quick} track={track} variant="chip" name={displayName}>
               {dueLabel(nextDiff, track.next_action_date)}
             </TrackQuickEditTrigger>
-            {overdue && (
-              <span className="agenda-next-overdue">
+            {overdueDays > 0 && (
+              <small className="agenda-next-overdue">
                 {t("trackerUi.card.overdueDays", { days: overdueDays })}
-              </span>
+              </small>
             )}
           </span>
-        ) : (
-          onQuickEditSave && (
-            <TrackQuickEditTrigger
-              quick={quick}
-              track={track}
-              variant="nextEmpty"
-              name={displayName}
-            >
-              {t("trackerPage.row.addAction")}
-            </TrackQuickEditTrigger>
-          )
         )}
       </div>
 

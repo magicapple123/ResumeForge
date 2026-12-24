@@ -5,3 +5,6 @@
 @import "./tracker-agenda.css";
 @import "./tracker-agenda-responsive.css";
 @import "./tracker-detail.css";
+@import "./tracker-parity.css";
+@import "./tracker-parity-columns.css";
+@import "./tracker-parity-responsive.css";

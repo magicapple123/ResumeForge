@@ -93,6 +93,9 @@ describe("颜色回归：求职进度不写字面量颜色（T9）", () => {
     ["styles", "tracker-route.css"],
     ["styles", "tracker-agenda.css"],
     ["styles", "tracker-agenda-responsive.css"],
+    ["styles", "tracker-parity.css"],
+    ["styles", "tracker-parity-columns.css"],
+    ["styles", "tracker-parity-responsive.css"],
     ["styles", "tracker-timeline.css"],
   ];
 
