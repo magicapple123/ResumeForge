@@ -138,6 +138,21 @@ describe("MailReader surface contract", () => {
   });
 });
 
+describe("MailReader body frame remount", () => {
+  it("keeps a single frame and remounts it when switching to another message", () => {
+    const { view, props } = renderReader({
+      detail: makeDetail({ id: 1, body_html: "<p>one</p>" }),
+    });
+    expect(view.container.querySelector("iframe.rf-mail-body-frame")).not.toBeNull();
+    view.rerender(
+      <AntdApp>
+        <MailReader {...props} detail={makeDetail({ id: 2, body_html: "<p>two</p>" })} />
+      </AntdApp>,
+    );
+    expect(view.container.querySelectorAll("iframe.rf-mail-body-frame")).toHaveLength(1);
+  });
+});
+
 describe("MailReader inline image attachments", () => {
   it("hides a successfully rendered cid image from the attachment list", async () => {
     vi.mocked(mailApi.fetchAttachmentBlob).mockResolvedValue(

@@ -152,6 +152,8 @@ describe("sanitizeMailHtml", () => {
     expect(blocked).not.toContain("connect-src");
     expect(blocked).not.toContain("frame-src");
     expect(blocked).toContain('<base target="_blank">');
+    expect(blocked).toContain("height:auto!important");
+    expect(blocked).toContain("min-height:0!important");
     const allowed = buildMailSrcDoc("<p>hi</p>", true);
     expect(allowed).toContain("img-src data: blob: https: http:");
   });

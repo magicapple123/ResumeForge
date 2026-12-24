@@ -23,7 +23,6 @@ import "./mailBodyFrame.css";
 
 const REMOTE_IMAGES_KEY = "rf.mail.remoteImages";
 const FRAME_MIN_HEIGHT = 40;
-const FRAME_FALLBACK_HEIGHT = 320;
 
 function preferredRemoteImages(): boolean {
   try {
@@ -97,14 +96,29 @@ export default function MailHtmlBody({ html, text, attachments, onInlineReady }:
   );
   const paragraphs = useMemo(() => textToParagraphs(text), [text]);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
-  const [frameHeight, setFrameHeight] = useState(FRAME_FALLBACK_HEIGHT);
+  const [frameHeight, setFrameHeight] = useState(FRAME_MIN_HEIGHT);
+
+  // Reset the frame height when the source HTML changes so a previously measured
+  // tall mail cannot prop up a short one; the fresh measurement below re-sizes.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 入参 html 变化时重置派生高度，随即由挂载/onLoad 重新测量
+    setFrameHeight(FRAME_MIN_HEIGHT);
+  }, [html]);
 
   const measureFrame = useCallback(() => {
     const frame = frameRef.current;
     const doc = frame?.contentDocument;
     if (!frame || !doc) return;
+    // Collapse the frame to 0 first so the documentElement height is not clamped by
+    // the old iframe viewport; then read the document-level scrollHeight, which
+    // includes paragraph vertical margins that body.scrollHeight omits.
+    frame.style.height = "0px";
     const measured = doc.documentElement.scrollHeight || doc.body.scrollHeight;
-    setFrameHeight(Math.max(FRAME_MIN_HEIGHT, measured || FRAME_FALLBACK_HEIGHT));
+    const next = Math.max(FRAME_MIN_HEIGHT, measured || FRAME_MIN_HEIGHT);
+    // Apply imperatively so a no-op state update (next == prev) does not leave the
+    // frame stuck at the 0px intermediate value.
+    frame.style.height = `${next}px`;
+    setFrameHeight((prev) => (Math.abs(prev - next) <= 1 ? prev : next));
   }, []);
 
   useEffect(() => {

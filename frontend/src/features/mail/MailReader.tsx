@@ -198,6 +198,7 @@ export default function MailReader({
               onDownload={onDownloadAttachment}
             />
             <MailHtmlBody
+              key={detail.id}
               html={detail.body_html}
               text={detail.body_text}
               attachments={detail.attachments}

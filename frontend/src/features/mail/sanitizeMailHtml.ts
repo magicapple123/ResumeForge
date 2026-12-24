@@ -280,6 +280,9 @@ export function buildMailSrcDoc(html: string, remoteAllowed: boolean): string {
     "<head>",
     '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${imgSource}">`,
+    // Baseline so a mail that sets html/body { height: 100% } cannot pin the frame
+    // to the viewport; the frame height is measured from the body content only.
+    "<style>html,body{margin:0;padding:0;height:auto!important;min-height:0!important}</style>",
     '<base target="_blank">',
     "</head>",
     `<body>${html}</body>`,
