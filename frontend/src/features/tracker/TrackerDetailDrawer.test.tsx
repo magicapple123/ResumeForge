@@ -75,4 +75,36 @@ describe("TrackerDetailDrawer", () => {
     await screen.findByText(TRACK.company);
     expect(screen.getByText(t("trackerPage.detail.linkedOutside"))).toBeInTheDocument();
   });
+
+  it("状态控件与原型一致：阶段色圆点 + 无边框按钮；传入快捷编辑后下一步可点", async () => {
+    apiMocks.getTrack.mockResolvedValue(
+      makeTrack({ ...TRACK, status: "interview", stage_note: "一面通过" }),
+    );
+    const onQuickEditSave = vi.fn();
+    renderDrawer({
+      onStatusChange: vi.fn(),
+      onQuickEditSave,
+      quickSavingId: null,
+    });
+
+    await screen.findByText(TRACK.company);
+    const statusButton = screen.getByRole("button", {
+      name: t("trackerUi.card.aria.statusMenu", {
+        name: TRACK.company,
+        status: t("enumsTracker.status.interview"),
+      }),
+    });
+    expect(statusButton).toHaveAttribute("data-hi-stage", "interview");
+    expect(statusButton.querySelector(".tracker-detail-status-dot")).not.toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: t("trackerUi.quick.aria.editNext", { text: TRACK.next_action }),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: t("trackerUi.quick.aria.editStage", { text: "一面通过" }),
+      }),
+    ).toBeInTheDocument();
+  });
 });

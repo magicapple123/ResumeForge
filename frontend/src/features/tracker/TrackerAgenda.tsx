@@ -117,33 +117,36 @@ function TrackerAgenda({
         <div className="agenda-zoom">
           <Segmented<TimelineSpan>
             value={span}
+            aria-label={t("trackerPage.agenda.spanAria")}
             onChange={handleSpanChange}
             options={SPAN_OPTIONS.map((option) => ({
               value: option.value,
               label: t(option.labelKey),
             }))}
           />
-          <Button
-            type="text"
-            size="small"
-            className="agenda-nav"
-            aria-label={t("trackerPage.agenda.moveEarlier")}
-            onClick={() => move(-1)}
-          >
-            <LeftOutlined aria-hidden="true" />
-          </Button>
-          <Button size="small" className="agenda-today" onClick={() => setOffset(0)}>
-            {t("trackerPage.agenda.today")}
-          </Button>
-          <Button
-            type="text"
-            size="small"
-            className="agenda-nav"
-            aria-label={t("trackerPage.agenda.moveLater")}
-            onClick={() => move(1)}
-          >
-            <RightOutlined aria-hidden="true" />
-          </Button>
+          <div className="agenda-move">
+            <Button
+              type="text"
+              size="small"
+              className="agenda-nav"
+              aria-label={t("trackerPage.agenda.moveEarlier")}
+              onClick={() => move(-1)}
+            >
+              <LeftOutlined aria-hidden="true" />
+            </Button>
+            <Button type="text" size="small" className="agenda-today" onClick={() => setOffset(0)}>
+              {t("trackerPage.agenda.today")}
+            </Button>
+            <Button
+              type="text"
+              size="small"
+              className="agenda-nav"
+              aria-label={t("trackerPage.agenda.moveLater")}
+              onClick={() => move(1)}
+            >
+              <RightOutlined aria-hidden="true" />
+            </Button>
+          </div>
         </div>
       </div>
 

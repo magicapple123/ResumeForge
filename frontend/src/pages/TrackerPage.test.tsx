@@ -131,6 +131,9 @@ describe("TrackerPage 概览与日程", () => {
     renderPage();
 
     expect(await screen.findByText("接口不可用")).toBeInTheDocument();
+    // 错误态下不再同时渲染日程卡与「没有符合条件」空态（避免错误 + 空态双提示）。
+    expect(screen.queryByText(t("trackerPage.empty.filtered"))).not.toBeInTheDocument();
+    expect(document.querySelector(".agenda")).toBeNull();
   });
 });
 

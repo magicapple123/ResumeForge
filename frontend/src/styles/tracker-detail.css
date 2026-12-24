@@ -1,0 +1,337 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 求职进度 · 对齐定稿原型的细化样式（ISSUE-015 复验补丁）。
+ *
+ * 单独成文件的原因：`tracker-agenda.css` 已贴 500 行预算；本文件只承载
+ * 阶段色点统一、状态下拉色点、时间轴「今天」控制组与详情抽屉排版。
+ * 全部用 `--rf-*` token / color-mix，不写字面量颜色。
+ */
+
+/* 协议状态值 → 阶段色（行、状态下拉、详情抽屉共用一份映射）。 */
+[data-hi-stage="applied"] {
+  --track-stage-color: var(--rf-stage-applied);
+}
+[data-hi-stage="screening"] {
+  --track-stage-color: var(--rf-stage-screening);
+}
+[data-hi-stage="assessment"] {
+  --track-stage-color: var(--rf-stage-assessment);
+}
+[data-hi-stage="interview"] {
+  --track-stage-color: var(--rf-stage-interview);
+}
+[data-hi-stage="offer"] {
+  --track-stage-color: var(--rf-stage-offer);
+}
+[data-hi-stage="rejected"] {
+  --track-stage-color: var(--rf-stage-rejected);
+}
+[data-hi-stage="unknown"] {
+  --track-stage-color: var(--rf-text-secondary);
+}
+
+/* 时间轴「当前阶段」：正文色 + 6px 阶段色点（对齐原型的 hi-status）。 */
+.agenda-status-button {
+  gap: 6px;
+  color: var(--rf-text-body);
+}
+
+.agenda-status-dot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  background: var(--track-stage-color, var(--agenda-stage));
+}
+
+.agenda-status-caret {
+  font-size: 10px;
+}
+
+/* 状态下拉选项：左侧阶段色点 + 文案，当前项对勾靠右（对齐原型 track-status-option）。 */
+.track-status-option-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.track-status-option-dot {
+  display: inline-block;
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--track-stage-color, var(--rf-text-secondary));
+}
+
+/* 时间轴右上：跨度选择器 + 一组紧凑的左右移轴 / 今天（原型 gap:16px / gap:2px）。 */
+.agenda-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.agenda-today {
+  font-size: 13px;
+}
+
+/* 详情抽屉（对齐原型 hi-drawer）。 */
+.tracker-detail {
+  display: flex;
+  flex-direction: column;
+}
+
+.tracker-detail-scope {
+  margin-bottom: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border);
+  border-radius: 7px;
+  background: var(--rf-brand-wash);
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+}
+
+.tracker-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tracker-detail-company.ant-typography {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tracker-detail-status.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 2px 7px;
+  border: 0;
+  background: transparent;
+  color: var(--rf-text-body);
+  font-size: 13px;
+}
+
+.tracker-detail-status-dot {
+  display: inline-block;
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--track-stage-color, var(--rf-text-secondary));
+}
+
+.tracker-detail-status-caret {
+  font-size: 10px;
+}
+
+.tracker-detail-status-static {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rf-text-body);
+  font-size: 13px;
+}
+
+.tracker-detail-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.tracker-detail-job-link.ant-btn {
+  height: auto;
+  padding: 0;
+  font-size: 14px;
+}
+
+.tracker-detail-nextbox {
+  margin: 20px 0;
+  padding: 14px 16px;
+  border-radius: 9px;
+  background: var(--rf-brand-wash);
+}
+
+.tracker-detail-nextbox > strong {
+  font-weight: 600;
+}
+
+.tracker-detail-next {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 7px;
+  min-width: 0;
+  color: var(--rf-text-body);
+  font-size: 13px;
+}
+
+.tracker-detail-next .track-quick-trigger {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.tracker-detail-next .track-quick-placeholder {
+  display: inline-flex;
+  opacity: 1;
+}
+
+.tracker-detail-next-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.tracker-detail-next-date.is-due {
+  color: var(--rf-warning-text);
+}
+
+.tracker-detail-next-date.is-overdue {
+  color: var(--rf-error-text);
+}
+
+.tracker-detail-dates {
+  margin: 10px 0 22px;
+}
+
+.tracker-detail-dates > div {
+  display: grid;
+  grid-template-columns: 14px 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--rf-border);
+}
+
+.tracker-detail-dates span {
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+}
+
+.tracker-detail-dates b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.tracker-detail-date-icon {
+  display: inline-block;
+  justify-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.tracker-detail-date-icon.is-origin {
+  border: 1.6px solid var(--rf-brand);
+  background: var(--rf-surface);
+}
+
+.tracker-detail-date-icon.is-current {
+  background: var(--rf-brand);
+}
+
+.tracker-detail-date-icon.is-follow {
+  width: 7px;
+  height: 7px;
+  border: 1.6px solid var(--rf-warning-text);
+  border-radius: 1px;
+  background: transparent;
+  rotate: 45deg;
+}
+
+.tracker-detail-stage {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.tracker-detail-stage > strong,
+.tracker-detail-section {
+  font-weight: 600;
+  color: var(--rf-text-body);
+}
+
+.tracker-detail-stage .track-quick-trigger {
+  max-width: 100%;
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: var(--rf-text-body);
+  font-size: 14px;
+}
+
+.tracker-detail-stage .track-quick-placeholder {
+  display: inline-flex;
+  opacity: 1;
+}
+
+.tracker-detail-stage .track-stage-note::before {
+  display: none;
+}
+
+.tracker-detail-stage-empty {
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+}
+
+.tracker-detail-facts {
+  display: grid;
+  grid-template-columns: minmax(78px, auto) minmax(0, 1fr);
+  margin: 22px 0;
+  font-size: 13px;
+}
+
+.tracker-detail-facts dt,
+.tracker-detail-facts dd {
+  margin: 0;
+  padding: 9px 0;
+  border-top: 1px solid var(--rf-border);
+}
+
+.tracker-detail-facts dt {
+  padding-right: 8px;
+  color: var(--rf-text-secondary);
+}
+
+.tracker-detail-facts dd {
+  overflow-wrap: anywhere;
+}
+
+.tracker-detail-facts dd a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tracker-detail-note {
+  padding: 12px 0 0;
+  border-top: 1px solid var(--rf-border);
+}
+
+.tracker-detail-note > strong {
+  font-weight: 600;
+  color: var(--rf-text-body);
+}
+
+.tracker-detail-note p {
+  margin: 5px 0 18px;
+  color: var(--rf-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

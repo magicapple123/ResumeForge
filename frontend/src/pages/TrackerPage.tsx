@@ -366,26 +366,32 @@ export default function TrackerPage() {
       {loading && <PageSkeleton rows={6} />}
       {error && <ErrorState description={error} onRetry={() => void reload()} />}
 
-      <TrackerAgenda
-        items={items}
-        totalCount={totalCount}
-        statusFilter={status as TrackStatus | ""}
-        statusFilterLabel={status ? t(TRACK_STATUS_LABEL_KEYS[status as TrackStatus]) : undefined}
-        onClearStatus={() => setStatus("")}
-        actions={rowActions}
-      />
+      {!error && (
+        <>
+          <TrackerAgenda
+            items={items}
+            totalCount={totalCount}
+            statusFilter={status as TrackStatus | ""}
+            statusFilterLabel={
+              status ? t(TRACK_STATUS_LABEL_KEYS[status as TrackStatus]) : undefined
+            }
+            onClearStatus={() => setStatus("")}
+            actions={rowActions}
+          />
 
-      <div className="tracker-pagination">
-        <Pagination
-          current={page}
-          pageSize={TRACK_PAGE_SIZE}
-          total={totalCount}
-          onChange={setPage}
-          hideOnSinglePage
-          showSizeChanger={false}
-          showTotal={(count) => t("trackerPage.pagination.total", { count })}
-        />
-      </div>
+          <div className="tracker-pagination">
+            <Pagination
+              current={page}
+              pageSize={TRACK_PAGE_SIZE}
+              total={totalCount}
+              onChange={setPage}
+              hideOnSinglePage
+              showSizeChanger={false}
+              showTotal={(count) => t("trackerPage.pagination.total", { count })}
+            />
+          </div>
+        </>
+      )}
 
       <TrackFormModal
         open={formOpen}
@@ -402,8 +408,10 @@ export default function TrackerPage() {
         onClose={closeDetail}
         onEdit={openFormForEdit}
         onOpenJob={openJob}
-        onStatusChange={(track, next) => void statusChange.change(track, next)}
+        onStatusChange={(track, next) => statusChange.change(track, next)}
         statusPending={statusChange.pendingId !== null}
+        onQuickEditSave={quickEdit.save}
+        quickSavingId={quickEdit.savingId}
         linkedOutside={detailOutside}
       />
 

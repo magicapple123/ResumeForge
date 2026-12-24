@@ -157,10 +157,13 @@ function TrackerScheduleRow({
     key: value,
     disabled: value === track.status,
     label: (
-      <span className="agenda-status-option">
-        <span>{t(TRACK_STATUS_LABEL_KEYS[value])}</span>
+      <span className="track-status-option">
+        <span className="track-status-option-label" data-hi-stage={value}>
+          <span className="track-status-option-dot" aria-hidden="true" />
+          {t(TRACK_STATUS_LABEL_KEYS[value])}
+        </span>
         {value === track.status && (
-          <CheckOutlined className="agenda-status-option-check" aria-hidden="true" />
+          <CheckOutlined className="track-status-option-check" aria-hidden="true" />
         )}
       </span>
     ),
@@ -397,6 +400,7 @@ function TrackerScheduleRow({
               name: displayName,
               status: t(TRACK_STATUS_LABEL_KEYS[track.status]),
             })}
+            data-hi-stage={track.status}
             disabled={!statusInteractive}
           >
             <span className="agenda-status">
