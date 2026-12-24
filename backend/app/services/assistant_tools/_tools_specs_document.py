@@ -33,6 +33,8 @@ DOCUMENT_TOOLS: tuple[Tool, ...] = (
     as_tool(resume_document_actions()["get_resume_status"]),
     as_tool(resume_document_actions()["list_versions"]),
     as_tool(resume_document_actions()["list_variants"]),
+    as_tool(resume_document_actions()["create_resume_version"]),
+    as_tool(resume_document_actions()["restore_resume_version"]),
     Tool(
         name="get_entry",
         description=(

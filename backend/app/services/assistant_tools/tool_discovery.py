@@ -139,7 +139,7 @@ def _tool_load_tool_schema(
     db: Session, arguments: dict[str, Any], *, ctx: tool_policy.ToolExecutionContext | None = None
 ) -> ToolResult:
     """按名加载仍可见的工具完整定义；不可见的工具结构化拒绝并给原因。"""
-    from ._registry import get_tool  # 函数级导入，避免模块环。
+    from ._registry import get_tool, tool_definitions
 
     raw_names = arguments.get("name") or arguments.get("names")
     if isinstance(raw_names, str):
@@ -150,6 +150,13 @@ def _tool_load_tool_schema(
         raise ValueError("需要提供要加载的工具名（name 或 names）")
     if not names:
         raise ValueError("需要提供要加载的工具名（name 或 names）")
+
+    # 完整定义与首屏装配同源：走 ``tool_definitions(ctx)``，保证 web_search 这类
+    # 描述随 ``fetch_pages`` / ``max_results`` 动态生成的工具，按需加载时拿到的仍是
+    # 当前 ctx 的动态描述，而不是注册表上的静态文案（见 ISSUE-018 返工）。
+    dynamic_defs = {
+        definition["function"]["name"]: definition for definition in tool_definitions(ctx)
+    }
 
     builtin_defs: dict[str, Tool] = {}
     for name in names:
@@ -170,19 +177,15 @@ def _tool_load_tool_schema(
             continue
         tool = builtin_defs.get(name)
         if tool is not None:
-            loaded.append(
-                {
+            definition = dynamic_defs.get(name) or {
+                "type": "function",
+                "function": {
                     "name": name,
-                    "definition": {
-                        "type": "function",
-                        "function": {
-                            "name": name,
-                            "description": tool.description,
-                            "parameters": tool.parameters,
-                        },
-                    },
-                }
-            )
+                    "description": tool.description,
+                    "parameters": tool.parameters,
+                },
+            }
+            loaded.append({"name": name, "definition": definition})
         elif name in mcp_by_name:
             loaded.append({"name": name, "definition": mcp_by_name[name]})
         else:

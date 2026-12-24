@@ -206,53 +206,64 @@ def test_web_search_never_exceeds_the_documented_limit(client, monkeypatch):
 
 
 def test_web_search_tool_description_follows_the_page_fetch_setting(client, monkeypatch):
-    """工具描述要跟着「抓取正文的条数」走。
+    """工具描述跟着「抓取正文条数 / 每次最多返回条数」走（经 load_tool_schema 链路）。
 
-    描述是模型判断"这个工具能拿到什么"的唯一依据：设置里开了正文抓取、应用真的会打开
-    结果页，却还告诉模型"不打开网页"，它就会认为只有摘要——于是明明够用的资料还要反复换词
-    搜，或者直接告诉用户"我只能看到摘要"。这条链路（设置 → tool_definitions → 请求体）
-    隔了三层，只能靠端到端断言拴住。
+    渐进发现契约下 web_search 不在首屏常驻：首轮由 ``load_tool_schema`` 按名加载，
+    加载回执与次轮请求工具列表里的描述都必须随当前 ctx 的 ``fetch_pages`` /
+    ``max_results`` 动态生成，而不是注册表上的静态文案（见 ISSUE-018 返工）。
     """
     _configure_llm(client)
-    provider = _ScriptedProvider([[LLMDelta(text="好的。")]])
-    monkeypatch.setattr("app.api.assistant.create_provider", lambda _config: provider)
-    conversation = _create_conversation(client)
 
-    def prompt_for(fetch_pages: int, max_results: int = 8) -> str:
-        """按指定的抓取条数与返回上限发一次请求，把系统提示拼上工具描述一起取回来。"""
+    def describe(fetch_pages: int, max_results: int) -> tuple[str, str, str]:
+        """加载 web_search 后，取回执描述、次轮工具列表描述与系统提示。"""
         client.put(
             "/api/settings/search",
             json={"sources": ["bing"], "fetch_pages": fetch_pages, "max_results": max_results},
         )
-        provider.requests.clear()
+        provider = _ScriptedProvider(
+            [
+                [_tool_call("load_tool_schema", {"name": "web_search"})],
+                [LLMDelta(text="好的。")],
+            ]
+        )
+        monkeypatch.setattr("app.api.assistant.create_provider", lambda _config: provider)
+        conversation = _create_conversation(client)
         client.post(
             f"/api/assistant/conversations/{conversation['id']}/messages",
             json={"content": "帮我搜最新的招聘信息", "web_search": True},
         )
-        request = provider.requests[0]
-        tools = request["tools"]
-        tool_description = next(
+
+        load_msgs = [m for m in provider.requests[1]["messages"] if m.get("role") == "tool"]
+        assert load_msgs, "首轮应看到 load_tool_schema 的回执"
+        loaded = json.loads(load_msgs[0]["content"])
+        desc_from_load = loaded["loaded"][0]["definition"]["function"]["description"]
+        desc_from_turn2 = next(
             item["function"]["description"]
-            for item in tools
+            for item in provider.requests[1]["tools"]
             if item["function"]["name"] == "web_search"
         )
-        # R08 起"能拿到多完整"只在工具描述里说（原先系统提示里还有一段联网说明，
-        # 已随自动预搜一起删除）；系统提示只留一句"以工具说明那一节为准"，所以这里把
-        # 两者拼起来验，两处口径必须一致。
-        return f"{request['messages'][0]['content']}\n{tool_description}"
+        system = provider.requests[1]["messages"][0]["content"]
+        return desc_from_load, desc_from_turn2, system
 
-    only_summaries = prompt_for(0)
-    with_pages = prompt_for(2)
-    larger_cap = prompt_for(0, 12)
+    only_summaries_load, only_summaries_turn2, _ = describe(0, 8)
+    with_pages_load, with_pages_turn2, system = describe(2, 8)
+    larger_cap_load, larger_cap_turn2, _ = describe(0, 12)
 
-    assert "不打开网页" in only_summaries
-    assert "不打开网页" not in with_pages
-    assert "抓取正文" in with_pages
-    assert "正文节选" in with_pages
-    # 设置页的「每次最多返回的结果条数」要如实写进工具描述，并提示可用 limit 要更少。
-    assert "最多返回 8 条" in only_summaries
-    assert "最多返回 12 条" in larger_cap
-    assert "limit" in larger_cap
+    # 摘要档：只返回摘要（不打开网页），并如实写明本次条数上限与 limit 参数。
+    for desc in (only_summaries_load, only_summaries_turn2):
+        assert "不打开网页" in desc
+        assert "最多返回 8 条" in desc
+        assert "limit" in desc
+    # 抓正文档：描述不再说"不打开网页"，要点明会抓取结果正文。
+    for desc in (with_pages_load, with_pages_turn2):
+        assert "不打开网页" not in desc
+        assert "抓取正文" in desc
+    # 上限可调：12 条与 limit 提示都要进描述。
+    for desc in (larger_cap_load, larger_cap_turn2):
+        assert "最多返回 12 条" in desc
+        assert "limit" in desc
+    # 系统提示仍以工具说明那一节为准（"正文节选"这句口径不随发现链路丢失）。
+    assert "正文节选" in system
 
 
 def test_every_tool_has_a_chinese_label_in_the_ui():

@@ -12,4 +12,5 @@ from ._types import Tool
 
 USER_FILE_TOOLS: tuple[Tool, ...] = (
     as_tool(user_file_actions()["list_user_files"]),
+    as_tool(user_file_actions()["read_user_file"]),
 )

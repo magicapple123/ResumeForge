@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ....schemas.interview_history import QuestionBankRecordOut
 from ...interview import interview_history
 from ..legacy import tool_runner
-from ..spec import ActionOutcome, ActionSpec, HttpRoute, permission_enum
+from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -29,9 +29,26 @@ class ListQuestionBanksInput(BaseModel):
     limit: int = Field(default=100, ge=1, le=200, description="可选，默认 20")
 
 
+class GetQuestionBankInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_bank_id: int = Field(ge=1, description="题库记录 id（先用 list_question_banks 查）")
+
+
 def _run_list_question_banks(db: Session, payload: ListQuestionBanksInput) -> ActionOutcome:
     """题库历史列表：与 ``GET /api/interview/question-banks`` 同一个服务函数。"""
     return ActionOutcome(data=interview_history.list_question_banks(db, limit=payload.limit))
+
+
+def _run_get_question_bank(db: Session, payload: GetQuestionBankInput) -> ActionOutcome:
+    """单条题库：与 ``GET /api/interview/question-banks/{id}`` 同一个服务函数。"""
+    record = interview_history.question_bank_or_none(db, payload.question_bank_id)
+    if record is None:
+        raise ActionError("not_found", "题库记录不存在或已被删除")
+    return ActionOutcome(
+        summary=f"已读到题库「{record.job_title or record.company}」",
+        data=QuestionBankRecordOut.model_validate(record).model_dump(),
+    )
 
 
 _ACTIONS: dict[str, ActionSpec] | None = None
@@ -67,7 +84,21 @@ def question_bank_actions() -> dict[str, ActionSpec]:
             tags=("interview-history",),
         ),
     )
-    _ACTIONS = {list_question_banks.name: list_question_banks}
+    get_question_bank = ActionSpec(
+        name="get_question_bank",
+        description=(
+            "读取某条保存过的题库完整题目分组（岗位/简历快照、各类题目与参考答案）。"
+            "用户问「那套题里都有什么」时用它，先按 list_question_banks 拿到记录 id。"
+        ),
+        input_model=GetQuestionBankInput,
+        permission=Permission.READ_ONLY,
+        run=_run_get_question_bank,
+        service_entry="interview.interview_history.question_bank_or_none",
+    )
+    _ACTIONS = {
+        list_question_banks.name: list_question_banks,
+        get_question_bank.name: get_question_bank,
+    }
     return _ACTIONS
 
 
@@ -75,4 +106,9 @@ def actions() -> dict[str, ActionSpec]:
     return question_bank_actions()
 
 
-__all__ = ["ListQuestionBanksInput", "actions", "question_bank_actions"]
+__all__ = [
+    "GetQuestionBankInput",
+    "ListQuestionBanksInput",
+    "actions",
+    "question_bank_actions",
+]

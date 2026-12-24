@@ -11,15 +11,23 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ....schemas.share_package import SharePackageBrief
-from ...share_package import list_share_package_briefs
+from ....schemas.share_package import SharePackageBrief, SharePackageCreate
+from ...privacy import RedactionOptions as PrivacyRedactionOptions
+from ...share_package import (
+    SharePackageError,
+    create_share_package,
+    list_share_package_briefs,
+    share_package_out,
+)
 from ..legacy import tool_runner
-from ..spec import ActionOutcome, ActionSpec, HttpRoute, permission_enum
+from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 _DEFAULT_TOOL_LIMIT = 20
+
+_SHARE_ERROR_CODES = {404: "not_found", 422: "invalid_input", 409: "conflict", 400: "invalid_request"}
 
 
 class ListSharePackagesInput(BaseModel):
@@ -33,6 +41,42 @@ def _run_list_share_packages(db: Session, payload: ListSharePackagesInput) -> Ac
     """分享包列表：与 ``GET /api/share-packages`` 同一个服务函数。"""
     return ActionOutcome(
         data=list_share_package_briefs(db, keyword=payload.keyword, limit=payload.limit)
+    )
+
+
+def _run_create_share_package(db: Session, payload: SharePackageCreate) -> ActionOutcome:
+    """生成分享包：与 ``POST /api/share-packages`` 同一个服务函数。"""
+    options = PrivacyRedactionOptions(**payload.redact_options.model_dump())
+    try:
+        package = create_share_package(
+            db,
+            resume_id=payload.resume_id,
+            permission=payload.permission,
+            redact_options=options,
+            include_photo=payload.include_photo,
+        )
+    except SharePackageError as exc:
+        code = _SHARE_ERROR_CODES.get(exc.status_code, "invalid_request")
+        raise ActionError(code, str(exc)) from exc
+    out = share_package_out(package)
+    return ActionOutcome(
+        summary=f"已生成分享包「{out.title}」（权限 {payload.permission}）",
+        changed=True,
+        data=out.model_dump(),
+    )
+
+
+def _preview_create_share_package(db: Session, payload: SharePackageCreate) -> object:
+    from ...assistant_tools.authorization import FieldChange, WritePreview
+
+    changes = [
+        FieldChange(field="分享权限", before=None, after="只读" if payload.permission == "read_only" else "可评论"),
+        FieldChange(field="包含照片", before=None, after="是" if payload.include_photo else "否"),
+    ]
+    return WritePreview(
+        target=f"简历 #{payload.resume_id} 的离线分享包",
+        scope="生成一份脱敏简历快照（不改动简历；不自动外发，结果给分享链接）",
+        changes=changes,
     )
 
 
@@ -66,7 +110,23 @@ def share_package_actions() -> dict[str, ActionSpec]:
             "GET", "/api/share-packages", list[SharePackageBrief], tags=("share-packages",)
         ),
     )
-    _ACTIONS = {list_share_packages.name: list_share_packages}
+    create_share_package = ActionSpec(
+        name="create_share_package",
+        description=(
+            "给指定简历生成一份脱敏的离线分享包（只读或可评论，可选是否带照片、脱敏范围）。"
+            "结果只给本地分享 id/权限，不会自动外发。用户说「生成一份简历分享链接」"
+            "「打包一份可发出去的简历」时用它；涉及照片与脱敏，保存前需用户确认。"
+        ),
+        input_model=SharePackageCreate,
+        permission=Permission.REVERSIBLE_WRITE,
+        run=_run_create_share_package,
+        preview=_preview_create_share_package,
+        service_entry="share_package.create_share_package",
+    )
+    _ACTIONS = {
+        list_share_packages.name: list_share_packages,
+        create_share_package.name: create_share_package,
+    }
     return _ACTIONS
 
 

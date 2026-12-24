@@ -77,6 +77,10 @@ RESUME_WRITE_SCOPES: dict[str, str] = {
     "export_resume": "artifact",
     # Q-30 二期：受控文档出 PDF 同样只产出一份文件副本，不碰任何业务表。
     "write_document_pdf": "artifact",
+    # 版本快照 / 恢复：不逐块改正文，操作对象是整条历史版本（恢复按版本 id 回灌，
+    # 载荷里不带整份文档）。粒度单列 ``version``，区别于 field/entry/layout。
+    "create_resume_version": "version",
+    "restore_resume_version": "version",
 }
 
 #: 拒绝原因的分类（机器可读），文案见 :data:`REASON_LABELS`。

@@ -43,8 +43,9 @@ from ....schemas.export import PreviewPdfRequest
 from ....schemas.versions import VariantListOut, VersionListOut
 from ...resume import document_variants as variants
 from ...resume import document_versions as versions
+from ...resume.document_save import RevisionConflict
 from ...resume.pagination_report_service import resume_pagination_report
-from ...resume.resume_read_service import ResumeNotFound
+from ...resume.resume_read_service import ResumeNotFound, live_resume_or_raise
 from ..legacy import tool_runner
 from ..spec import (
     ActionError,
@@ -133,6 +134,102 @@ class GetResumeStatusInput(PreviewPdfRequest):
     resume_id: int = Field(description="简历 id（先用 list_resumes 查）")
 
 
+class CreateResumeVersionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resume_id: int = Field(ge=1, description="简历 id（先用 list_resumes 查）")
+    name: str = Field(min_length=1, max_length=256, description="版本名称")
+    change_summary: str = Field(default="", max_length=2000, description="可选，本次改动摘要")
+    parent_version_id: int | None = Field(default=None, ge=1, description="可选，派生自哪个历史版本")
+
+
+class RestoreResumeVersionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resume_id: int = Field(ge=1, description="简历 id（先用 list_resumes 查）")
+    version_id: int = Field(ge=1, description="要恢复的历史版本 id（先用 list_versions 查）")
+    expected_revision: int | None = Field(
+        default=None, ge=0, description="可选，手里那一版的 revision；不一致按冲突拒绝覆盖"
+    )
+
+
+def _run_create_resume_version(db: Session, payload: CreateResumeVersionInput) -> ActionOutcome:
+    try:
+        record = live_resume_or_raise(db, payload.resume_id)
+        version = versions.create_version(
+            db,
+            record,
+            name=payload.name,
+            change_summary=payload.change_summary,
+            parent_version_id=payload.parent_version_id,
+        )
+    except versions.VersionNotFound as exc:
+        raise ActionError("not_found", str(exc)) from exc
+    except ResumeNotFound as exc:
+        raise ActionError("not_found", str(exc)) from exc
+    except ValueError as exc:
+        raise ActionError("invalid_request", str(exc)) from exc
+    return ActionOutcome(
+        summary=f"已为简历「{record.title}」保存版本「{version.name}」",
+        changed=True,
+        data=versions.version_brief(version),
+    )
+
+
+def _run_restore_resume_version(db: Session, payload: RestoreResumeVersionInput) -> ActionOutcome:
+    try:
+        record = live_resume_or_raise(db, payload.resume_id)
+        _, record_version = versions.restore_version(
+            db, record, payload.version_id, expected_revision=payload.expected_revision
+        )
+    except versions.VersionNotFound as exc:
+        raise ActionError("not_found", str(exc)) from exc
+    except ResumeNotFound as exc:
+        raise ActionError("not_found", str(exc)) from exc
+    except RevisionConflict as exc:
+        raise ActionError(
+            "conflict",
+            f"简历已有更新版本（当前 revision={exc.current_revision}），请刷新后再恢复",
+        ) from exc
+    return ActionOutcome(
+        summary=f"已把简历「{record.title}」恢复到版本「{record_version.name}」",
+        changed=True,
+        data=versions.version_brief(record_version),
+    )
+
+
+def _preview_create_resume_version(db: Session, payload: CreateResumeVersionInput) -> object:
+    from ...assistant_tools.authorization import FieldChange, WritePreview
+
+    record = live_resume_or_raise(db, payload.resume_id)
+    changes = [
+        FieldChange(field="版本名称", before=None, after=payload.name),
+    ]
+    if payload.change_summary.strip():
+        changes.append(FieldChange(field="改动摘要", before=None, after=payload.change_summary))
+    return WritePreview(
+        target=record.title or f"简历 #{payload.resume_id}",
+        scope="保存一份当前简历的命名版本快照（不改动正文）",
+        changes=changes,
+    )
+
+
+def _preview_restore_resume_version(db: Session, payload: RestoreResumeVersionInput) -> object:
+    from ...assistant_tools.authorization import FieldChange, WritePreview
+
+    record = live_resume_or_raise(db, payload.resume_id)
+    target_version = versions.get_version(db, payload.resume_id, payload.version_id)
+    changes = [
+        FieldChange(field="待恢复版本", before=None, after=target_version.name),
+        FieldChange(field="当前 revision", before=str(record.revision), after="恢复后 revision+1"),
+    ]
+    return WritePreview(
+        target=record.title or f"简历 #{payload.resume_id}",
+        scope="恢复历史版本：当前正文被覆盖，同时记一条「恢复」版本（可再回退）",
+        changes=changes,
+    )
+
+
 _ACTIONS: dict[str, ActionSpec] | None = None
 
 
@@ -182,7 +279,7 @@ def resume_document_actions() -> dict[str, ActionSpec]:
         description=(
             "列出某份简历保存过的命名版本（名称、改动摘要、是否冻结、来自第几版、创建时间）。"
             "用户问「有哪些历史版本」「上次保存的那版叫什么」时用它。"
-            "恢复版本要由用户在制作台「版本」里操作，这里只读。"
+            "岗位变体的派生与同步在制作台「版本」里操作。"
         ),
         input_model=ListVersionsInput,
         permission=Permission.READ_ONLY,
@@ -248,7 +345,41 @@ def resume_document_actions() -> dict[str, ActionSpec]:
             tags=("resumes",),
         ),
     )
-    _ACTIONS = {spec.name: spec for spec in (list_versions, list_variants, get_resume_status)}
+    create_resume_version = ActionSpec(
+        name="create_resume_version",
+        description=(
+            "给当前简历拍一份命名版本快照（版本名 + 改动摘要）。改简历正文前可先存一版，"
+            "方便随时回退。用户说「先存一版」「记一个版本」时用它。"
+        ),
+        input_model=CreateResumeVersionInput,
+        permission=Permission.REVERSIBLE_WRITE,
+        run=_run_create_resume_version,
+        preview=_preview_create_resume_version,
+        service_entry="resume.document_versions.create_version",
+    )
+    restore_resume_version = ActionSpec(
+        name="restore_resume_version",
+        description=(
+            "把简历正文恢复到某个历史版本：产生新的当前版本（revision+1），历史记录与"
+            "冻结版本不变。恢复前先按 list_versions 确认版本 id；若简历已被别人更新，"
+            "会按 revision 冲突拒绝覆盖。"
+        ),
+        input_model=RestoreResumeVersionInput,
+        permission=Permission.REVERSIBLE_WRITE,
+        run=_run_restore_resume_version,
+        preview=_preview_restore_resume_version,
+        service_entry="resume.document_versions.restore_version",
+    )
+    _ACTIONS = {
+        spec.name: spec
+        for spec in (
+            list_versions,
+            list_variants,
+            get_resume_status,
+            create_resume_version,
+            restore_resume_version,
+        )
+    }
     return _ACTIONS
 
 
@@ -258,9 +389,11 @@ def actions() -> dict[str, ActionSpec]:
 
 
 __all__ = [
+    "CreateResumeVersionInput",
     "GetResumeStatusInput",
     "ListVariantsInput",
     "ListVersionsInput",
+    "RestoreResumeVersionInput",
     "actions",
     "resume_document_actions",
 ]

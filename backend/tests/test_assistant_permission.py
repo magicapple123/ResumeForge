@@ -9,6 +9,7 @@
    而单测多半走非流式端点，会全绿。
 """
 
+import json
 from typing import get_args
 
 import pytest
@@ -180,7 +181,18 @@ def test_old_client_payload_without_override_keeps_legacy_masking(client, monkey
 
 
 def test_request_override_turns_on_real_data_reads(client, db_session, monkeypatch):
-    """全局「仅查看」时，请求覆盖 relaxed_mode=True 让本次读到真实手机号。"""
+    """全局「仅查看」时，请求覆盖 relaxed_mode=True 让本次读到真实手机号。
+
+    渐进发现契约下放宽专用工具不常驻首屏：首轮请求工具集里没有它们，要经
+    ``search_tools`` 进目录、``load_tool_schema`` 加载后才进入后续工具集。这里钉住
+    覆盖开启后目录可见、按名可加载；覆盖关闭时目录不出现、按名加载被拒。
+    """
+    from app.services.assistant_tools.policy import ToolExecutionContext
+    from app.services.assistant_tools.tool_discovery import (
+        _tool_load_tool_schema,
+        _tool_search_tools,
+    )
+
     update_profile(db_session, ProfileUpdate(**_PROFILE))
     _configure_llm(client)
     provider = _capturing_provider(monkeypatch)
@@ -190,11 +202,44 @@ def test_request_override_turns_on_real_data_reads(client, db_session, monkeypat
     _send(client, conversation["id"], {})
     assert "13900001234" not in _profile_block_text(provider.requests[-1]["messages"])
 
-    # 本次覆盖放宽：真实值进入模型上下文，放宽专用工具也下发
+    # 本次覆盖放宽：真实值进入模型上下文；放宽专用工具不常驻首屏。
     _send(client, conversation["id"], {"relaxed_mode": True})
     relaxed_text = _profile_block_text(provider.requests[-1]["messages"])
     assert "13900001234" in relaxed_text
-    assert _tool_names(provider.requests[-1]["tools"]) >= _RELAXED_ONLY_TOOLS
+    assert _RELAXED_ONLY_TOOLS.isdisjoint(_tool_names(provider.requests[-1]["tools"]))
+
+    relaxed_ctx = ToolExecutionContext(
+        dataset_id="main",
+        dataset_generation=1,
+        web_search=False,
+        fetch_pages=0,
+        relaxed=True,
+        writable=False,
+    )
+    closed_ctx = ToolExecutionContext(
+        dataset_id="main",
+        dataset_generation=1,
+        web_search=False,
+        fetch_pages=0,
+        relaxed=False,
+        writable=False,
+    )
+    # relaxed=True：目录检索能命中放宽专用工具，按名加载不被拒。
+    search = _tool_search_tools(db_session, {"query": "web form"}, ctx=relaxed_ctx)
+    catalog = {entry["name"] for entry in json.loads(search.text)["tools"]}
+    assert "list_web_form_fills" in catalog
+    loaded = _tool_load_tool_schema(db_session, {"name": "list_web_form_fills"}, ctx=relaxed_ctx)
+    assert loaded.discovered_tools == ["list_web_form_fills"]
+
+    # relaxed=False：目录不出现，按名加载结构化拒绝、不进已发现集合。
+    closed_search = _tool_search_tools(db_session, {"limit": 20}, ctx=closed_ctx)
+    closed_catalog = {entry["name"] for entry in json.loads(closed_search.text)["tools"]}
+    assert "list_web_form_fills" not in closed_catalog
+    refused = _tool_load_tool_schema(db_session, {"name": "list_web_form_fills"}, ctx=closed_ctx)
+    refused_payload = json.loads(refused.text)
+    assert refused_payload["loaded"] == []
+    assert refused_payload["refused"][0]["name"] == "list_web_form_fills"
+    assert refused.discovered_tools == []
 
     # 全局设置没有被请求覆盖改写（覆盖只对这次请求生效）
     db_session.expire_all()
@@ -229,21 +274,50 @@ def _scripted_two_rounds(monkeypatch) -> _ScriptedProvider:
 
 
 def test_stream_second_tool_round_honours_relaxed_override(client, monkeypatch):
-    """漏改 assistant_stream 每轮重读那行就会红：覆盖会在真实流式路径里被静默忽略。
+    """每轮重读请求覆盖：放宽专用工具加载后，次轮仍按放宽装配。
 
-    全局「仅查看」，请求覆盖 relaxed_mode=True；第 1 轮与第 2 轮的工具下发集合
-    都必须按放宽算（第 2 轮是每轮重读的分支，正是最容易漏的那处）。
+    漏改 assistant_stream 每轮重读那行就会红：覆盖会在真实流式路径里被静默忽略。
+    渐进发现下，首轮加载 ``list_web_form_fills``，次轮再加载
+    ``list_chat_conversations``；次轮工具列表必须仍含首轮已加载的 A，第三轮 A、B 都在。
     """
     _configure_llm(client)
-    provider = _scripted_two_rounds(monkeypatch)
+    provider = _ScriptedProvider(
+        [
+            [_tool_call("load_tool_schema", {"name": "list_web_form_fills"})],
+            [_tool_call("load_tool_schema", {"name": "list_chat_conversations"})],
+            [LLMDelta(text="已经查到了。")],
+        ]
+    )
+    monkeypatch.setattr("app.api.assistant.create_provider", lambda _config: provider)
     conversation = _create_conversation(client)
 
     _send(client, conversation["id"], {"relaxed_mode": True})
 
-    assert len(provider.requests) >= 2
-    assert _tool_names(provider.requests[0]["tools"]) >= _RELAXED_ONLY_TOOLS
-    # 第 2 轮：工具循环重读设置后仍必须按请求覆盖算。
-    assert _tool_names(provider.requests[1]["tools"]) >= _RELAXED_ONLY_TOOLS
+    assert len(provider.requests) >= 3
+    round0 = _tool_names(provider.requests[0]["tools"])
+    round1 = _tool_names(provider.requests[1]["tools"])
+    round2 = _tool_names(provider.requests[2]["tools"])
+    # 首轮常驻：两个放宽工具都还没加载。
+    assert "list_web_form_fills" not in round0
+    assert "list_chat_conversations" not in round0
+    # 次轮：首轮加载的 A 仍在（第二轮 ctx 重读后仍判定为放宽）。
+    assert "list_web_form_fills" in round1
+    # 第三轮：A 保留，次轮加载的 B 追加在末尾。
+    assert "list_web_form_fills" in round2
+    assert "list_chat_conversations" in round2
+
+    def _loaded_names(round_index: int) -> list[str]:
+        names: list[str] = []
+        for message in provider.requests[round_index]["messages"]:
+            if message.get("role") != "tool":
+                continue
+            payload = json.loads(message["content"])
+            names.extend(item["name"] for item in payload["loaded"])
+        return names
+
+    # 两次加载都成功，没有拒绝回执。
+    assert "list_web_form_fills" in _loaded_names(1)
+    assert "list_chat_conversations" in _loaded_names(2)
 
 
 def test_stream_second_tool_round_honours_narrowing_override(client, db_session, monkeypatch):

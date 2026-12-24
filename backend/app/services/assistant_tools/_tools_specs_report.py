@@ -8,6 +8,7 @@ from ..actions.domains.drill import drill_actions
 from ..actions.domains.interview import interview_actions
 from ..actions.domains.interview_experiences import interview_experience_actions
 from ..actions.domains.knowledge import knowledge_actions
+from ..actions.domains.match_tools import match_tools_actions
 from ..actions.domains.question_banks import question_bank_actions
 from ..actions.domains.referrals import referral_actions
 from ..actions.domains.reminders import reminder_actions
@@ -51,6 +52,14 @@ REPORT_TOOLS: tuple[Tool, ...] = (
     as_tool(analytics_actions()["get_analytics_overview"]),
     # T28 收尾批：share_packages 域契约层 single source。
     as_tool(share_package_actions()["list_share_packages"]),
+    # ISSUE-018：岗位匹配 / 题库 / 复盘 / 内推 / 分享包 新增助手工具（契约层）。
+    as_tool(match_tools_actions()["get_job_match"]),
+    as_tool(match_tools_actions()["analyze_job_match"]),
+    as_tool(question_bank_actions()["get_question_bank"]),
+    as_tool(review_actions()["get_interview_review"]),
+    as_tool(review_actions()["create_interview_review"]),
+    as_tool(referral_actions()["update_referral"]),
+    as_tool(share_package_actions()["create_share_package"]),
     # T27 试点：契约层 single source —— 参数/权限/描述/预览/service_entry 都由 ActionSpec 生成。
     as_tool(pilot_actions()["create_reminder"]),
     # T28 收尾批：apply 域契约层 single source（list_apply_records）。

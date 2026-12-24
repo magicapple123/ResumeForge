@@ -15,9 +15,10 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...user_file_text import read_file_copy_text
 from ...user_files import list_file_copies
 from ..legacy import tool_runner
-from ..spec import ActionOutcome, ActionSpec, HttpRoute, permission_enum
+from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -39,6 +40,36 @@ class ListUserFilesInput(BaseModel):
     )
     keyword: str = Field(default="", description="可选，文件名里的关键词")
     limit: int | None = Field(default=None, ge=1, description="工具侧最多返回多少条，默认 20")
+
+
+class ReadUserFileInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: int = Field(ge=1, description="文件副本 id（先用 list_user_files 查）")
+
+
+def _run_read_user_file(db: Session, payload: ReadUserFileInput) -> ActionOutcome:
+    """读取单条副本的元信息与已提取文本（复用 services.user_files 同一套守卫）。"""
+    try:
+        loaded = read_file_copy_text(db, payload.file_id)
+    except FileNotFoundError as exc:
+        raise ActionError("not_found", str(exc)) from exc
+    except ValueError as exc:
+        raise ActionError("invalid_request", str(exc)) from exc
+    if loaded is None:
+        raise ActionError("not_found", "文件副本不存在或已被删除")
+    meta = loaded["meta"]
+    if not loaded["text"].strip():
+        return ActionOutcome(
+            summary=f"文件「{meta['original_name']}」无可读取文字",
+            text="图片或无文字内容的文件请下载查看，助手无法读取其中的文字。",
+            data=meta,
+        )
+    return ActionOutcome(
+        summary=f"已读取文件「{meta['original_name']}」",
+        text=loaded["text"],
+        data=loaded,
+    )
 
 
 def _run_list_user_files(db: Session, payload: ListUserFilesInput) -> ActionOutcome:
@@ -72,7 +103,7 @@ def user_file_actions() -> dict[str, ActionSpec]:
             "列出文件副本库（资料箱「文件副本」页签）里的文件副本：所有存入简历通的文件都会"
             "自动留一份副本（资料箱附件、简历照片、岗位备注图、备选岗位截图、助手消息附件），"
             "同一份内容按指纹去重。用户问「我存过哪些文件」「那张照片/截图还在吗」时用它。"
-            "**只返回元数据（文件名、类型、大小、来源）**，你读不了文件内容。"
+            "**只返回元数据（文件名、类型、大小、来源）**；要看文字内容用 read_user_file。"
         ),
         input_model=ListUserFilesInput,
         permission=Permission.READ_ONLY,
@@ -85,7 +116,22 @@ def user_file_actions() -> dict[str, ActionSpec]:
         ignore_unknown_arguments=True,
         http=HttpRoute("GET", "/api/user-files", dict, tags=("user-files",)),
     )
-    _ACTIONS = {list_user_files.name: list_user_files}
+    read_user_file = ActionSpec(
+        name="read_user_file",
+        description=(
+            "读取某份文件副本的元信息与已提取文字（资料箱附件、简历照片、岗位备注图、"
+            "备选岗位截图、助手消息附件）。用户问「这份附件写了什么」「那张截图里的内容」时用它，"
+            "先按 list_user_files 拿到文件 id。图片/无文字文件会如实说明读不到文字，不要编造。"
+        ),
+        input_model=ReadUserFileInput,
+        permission=Permission.READ_ONLY,
+        run=_run_read_user_file,
+        service_entry="user_file_text.read_file_copy_text",
+    )
+    _ACTIONS = {
+        list_user_files.name: list_user_files,
+        read_user_file.name: read_user_file,
+    }
     return _ACTIONS
 
 
@@ -93,4 +139,4 @@ def actions() -> dict[str, ActionSpec]:
     return user_file_actions()
 
 
-__all__ = ["ListUserFilesInput", "actions", "user_file_actions"]
+__all__ = ["ListUserFilesInput", "ReadUserFileInput", "actions", "user_file_actions"]

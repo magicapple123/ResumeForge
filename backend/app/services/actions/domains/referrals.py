@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ....schemas.referral import ReferralCreate, ReferralOut
-from ..spec import ActionOutcome, ActionSpec, HttpRoute, permission_enum
+from ....schemas.referral import ReferralCreate, ReferralOut, ReferralUpdate
+from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -114,6 +114,65 @@ def _preview_create_referral(db: Session, payload: ReferralCreate) -> WritePrevi
     return preview_create_referral(db, payload.model_dump(exclude_unset=True, mode="json"))
 
 
+class UpdateReferralInput(ReferralUpdate):
+    model_config = ConfigDict(extra="forbid")
+
+    referral_id: int = Field(ge=1, description="内推记录 id（先用 list_referrals 查）")
+
+
+_REFERRAL_UPDATE_LABELS = {
+    "company": "公司",
+    "position": "岗位",
+    "job_title": "岗位",
+    "referrer_name": "内推人",
+    "referrer_contact": "内推人联系方式",
+    "relation": "关系",
+    "channel": "渠道",
+    "status": "状态",
+    "referral_code": "内推码",
+    "submitted_at": "提交日期",
+    "note": "备注",
+}
+
+
+def _run_update_referral(db: Session, payload: UpdateReferralInput) -> ActionOutcome:
+    from ...referral_service import referral_or_none, referral_out, update_referral
+
+    referral = referral_or_none(db, payload.referral_id)
+    if referral is None:
+        raise ActionError("not_found", "内推记录不存在或已被删除")
+    referral = update_referral(db, referral, payload)
+    return ActionOutcome(
+        summary=f"已更新内推记录（{referral.company or referral.referrer_name}）",
+        changed=True,
+        data=referral_out(db, referral).model_dump(),
+    )
+
+
+def _preview_update_referral(db: Session, payload: UpdateReferralInput) -> WritePreview:
+    from ...assistant_tools.authorization import FieldChange, WritePreview
+    from ...referral_service import referral_or_none
+
+    referral = referral_or_none(db, payload.referral_id)
+    target = (
+        f"{referral.company or referral.referrer_name}" if referral is not None
+        else f"内推记录 #{payload.referral_id}"
+    )
+    changes: list[FieldChange] = []
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        if key == "referral_id" or value is None:
+            continue
+        before = getattr(referral, key, None) if referral is not None else None
+        changes.append(
+            FieldChange(field=_REFERRAL_UPDATE_LABELS.get(key, key), before=str(before) if before else None, after=str(value))
+        )
+    return WritePreview(
+        target=target,
+        scope="修改内推记录（只覆盖显式给出的字段）",
+        changes=changes,
+    )
+
+
 _ACTIONS: dict[str, ActionSpec] | None = None
 
 
@@ -151,9 +210,23 @@ def referral_actions() -> dict[str, ActionSpec]:
         service_entry="referral_service.create_referral",
         http=HttpRoute("POST", "/api/referrals", ReferralOut, status_code=201, tags=("referrals",)),
     )
+    update_referral = ActionSpec(
+        name="update_referral",
+        description=(
+            "修改某条内推记录的字段（公司/岗位/内推人/关系/渠道/状态/内推码/提交日期/备注），"
+            "只覆盖显式给出的项。用户说「把这条内推状态改成已投递」「补一下内推人联系方式」时用它，"
+            "先按 list_referrals 拿到记录 id。"
+        ),
+        input_model=UpdateReferralInput,
+        permission=Permission.REVERSIBLE_WRITE,
+        run=_run_update_referral,
+        preview=_preview_update_referral,
+        service_entry="referral_service.update_referral",
+    )
     _ACTIONS = {
         list_referrals.name: list_referrals,
         create_referral.name: create_referral,
+        update_referral.name: update_referral,
     }
     return _ACTIONS
 
@@ -163,4 +236,4 @@ def actions() -> dict[str, ActionSpec]:
     return referral_actions()
 
 
-__all__ = ["ListReferralsInput", "actions", "referral_actions"]
+__all__ = ["ListReferralsInput", "UpdateReferralInput", "actions", "referral_actions"]

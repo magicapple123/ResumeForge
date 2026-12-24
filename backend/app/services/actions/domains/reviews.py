@@ -11,10 +11,13 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ....schemas.interview_history import InterviewReviewRecordOut
+from ....schemas.interview_history import (
+    InterviewReviewRecordCreate,
+    InterviewReviewRecordOut,
+)
 from ...interview import interview_history
 from ..legacy import tool_runner
-from ..spec import ActionOutcome, ActionSpec, HttpRoute, permission_enum
+from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -28,9 +31,52 @@ class ListReviewsInput(BaseModel):
     limit: int = Field(default=100, ge=1, le=200, description="可选，默认 20")
 
 
+class GetReviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    review_id: int = Field(ge=1, description="复盘记录 id（先用 list_reviews 查）")
+
+
 def _run_list_reviews(db: Session, payload: ListReviewsInput) -> ActionOutcome:
     """复盘历史列表：与 ``GET /api/interview/reviews`` 同一个服务函数。"""
     return ActionOutcome(data=interview_history.list_reviews(db, limit=payload.limit))
+
+
+def _run_get_interview_review(db: Session, payload: GetReviewInput) -> ActionOutcome:
+    """单条复盘：与 ``GET /api/interview/reviews/{id}`` 同一个服务函数。"""
+    record = interview_history.review_or_none(db, payload.review_id)
+    if record is None:
+        raise ActionError("not_found", "复盘记录不存在或已被删除")
+    return ActionOutcome(
+        summary=f"已读到复盘「{record.job_title or record.company}」",
+        data=InterviewReviewRecordOut.model_validate(record).model_dump(),
+    )
+
+
+def _run_create_interview_review(db: Session, payload: InterviewReviewRecordCreate) -> ActionOutcome:
+    """保存一次复盘：与 ``POST /api/interview/reviews`` 同一个服务函数。"""
+    record = interview_history.create_review(db, payload)
+    return ActionOutcome(
+        summary=f"已保存面试复盘（{record.job_title or record.company}）",
+        changed=True,
+        data=InterviewReviewRecordOut.model_validate(record).model_dump(),
+    )
+
+
+def _preview_create_interview_review(db: Session, payload: InterviewReviewRecordCreate) -> object:
+    from ...assistant_tools.authorization import FieldChange, WritePreview
+
+    target = payload.job_title or payload.company or "一次面试复盘"
+    changes = [FieldChange(field="复盘对象", before=None, after=target)]
+    if payload.questions:
+        changes.append(
+            FieldChange(field="问题清单", before=None, after=f"{len(payload.questions)} 条")
+        )
+    return WritePreview(
+        target=target,
+        scope="新增一条面试复盘记录（问题/答题思路/建议），不改动简历与资料",
+        changes=changes,
+    )
 
 
 _ACTIONS: dict[str, ActionSpec] | None = None
@@ -64,7 +110,34 @@ def review_actions() -> dict[str, ActionSpec]:
             tags=("interview-history",),
         ),
     )
-    _ACTIONS = {list_reviews.name: list_reviews}
+    get_interview_review = ActionSpec(
+        name="get_interview_review",
+        description=(
+            "读取某条保存过的面试复盘完整内容（真实问题清单、答题思路、反向优化建议）。"
+            "用户问「那次复盘怎么分析的」时用它，先按 list_reviews 拿到记录 id。"
+        ),
+        input_model=GetReviewInput,
+        permission=Permission.READ_ONLY,
+        run=_run_get_interview_review,
+        service_entry="interview.interview_history.review_or_none",
+    )
+    create_interview_review = ActionSpec(
+        name="create_interview_review",
+        description=(
+            "把用户口述的一次面试复盘保存下来：问题清单、答题思路、反向优化建议。"
+            "内容只能来自用户叙述，不要自行编造问题或结论；可附带岗位/简历快照。"
+        ),
+        input_model=InterviewReviewRecordCreate,
+        permission=Permission.REVERSIBLE_WRITE,
+        run=_run_create_interview_review,
+        preview=_preview_create_interview_review,
+        service_entry="interview.interview_history.create_review",
+    )
+    _ACTIONS = {
+        list_reviews.name: list_reviews,
+        get_interview_review.name: get_interview_review,
+        create_interview_review.name: create_interview_review,
+    }
     return _ACTIONS
 
 
@@ -72,4 +145,9 @@ def actions() -> dict[str, ActionSpec]:
     return review_actions()
 
 
-__all__ = ["ListReviewsInput", "actions", "review_actions"]
+__all__ = [
+    "GetReviewInput",
+    "ListReviewsInput",
+    "actions",
+    "review_actions",
+]

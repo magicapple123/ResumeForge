@@ -92,6 +92,11 @@ _READ_ONLY_TOOLS = (
     "list_share_packages",
     "list_apply_records",
     "list_match_analyses",
+    # ISSUE-018 只读：匹配结论 / 题库 / 复盘 / 文件文本读取
+    "get_job_match",
+    "get_question_bank",
+    "get_interview_review",
+    "read_user_file",
     # #15F 对话式投递军师：查看投递队列（只读；不投递）
     "queue_list",
     # 联网搜索（只读网络查询，不落库、不向外部系统提交任何东西）
@@ -159,6 +164,12 @@ _REVERSIBLE_WRITE_TOOLS = (
     "update_reminder",
     "create_interview_experience",
     "create_referral",
+    "update_referral",
+    "create_share_package",
+    "create_interview_review",
+    "create_resume_version",
+    "restore_resume_version",
+    "analyze_job_match",
     "update_resume_field",
     "add_resume_entry",
     "reorder_sections",
@@ -201,7 +212,7 @@ EXPECTED_PERMISSIONS: dict[str, ToolPermission] = {
     **{name: EXTERNAL_SIDE_EFFECT for name in _EXTERNAL_SIDE_EFFECT_TOOLS},
 }
 
-EXPECTED_TOOL_COUNT = 103
+EXPECTED_TOOL_COUNT = 113
 
 
 def _tool_constructions() -> list[tuple[Path, ast.Call]]:
@@ -299,13 +310,13 @@ def test_every_tool_declares_one_of_the_four_levels():
 
 
 def test_permission_distribution_is_the_expected_one():
-    """分布快照：64 只读 / 37 可撤销 / 1 不可逆 / 1 外部副作用（T17 + T29 + T31 + T12 + #15F + #16/#18A/#29A + I-23 + #3 + 邮件中心 + Q-30）。"""
+    """分布快照：68 只读 / 43 可撤销 / 1 不可逆 / 1 外部副作用（T17 + T29 + T31 + T12 + #15F + #16/#18A/#29A + I-23 + #3 + 邮件中心 + Q-30 + ISSUE-018）。"""
     counts = {
         level: sum(1 for tool in _TOOLS if tool.permission is level) for level in PERMISSION_LEVELS
     }
     assert counts == {
-        READ_ONLY: 64,
-        REVERSIBLE_WRITE: 37,
+        READ_ONLY: 68,
+        REVERSIBLE_WRITE: 43,
         IRREVERSIBLE_WRITE: 1,
         EXTERNAL_SIDE_EFFECT: 1,
     }

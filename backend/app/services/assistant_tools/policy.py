@@ -77,6 +77,8 @@ ALWAYS_PROPOSAL_TOOLS = frozenset(
         "create_job_preference",
         "update_job_preference",
         "apply_start",
+        # 恢复历史版本会覆盖当前正文（虽可再回退）：完全权限下也必须先看版本差异再确认。
+        "restore_resume_version",
     }
 )
 
@@ -152,9 +154,7 @@ def allowed_tools(ctx: ToolExecutionContext) -> list[str]:
     return [
         tool.name
         for tool in _TOOLS
-        if tool_visible(
-            tool, web_search=ctx.web_search, relaxed=ctx.relaxed, scopes=ctx.scopes
-        )
+        if tool_visible(tool, web_search=ctx.web_search, relaxed=ctx.relaxed, scopes=ctx.scopes)
     ]
 
 
