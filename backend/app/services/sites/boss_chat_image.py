@@ -106,9 +106,16 @@ def _chat_shell_script() -> str:
             "  const all = (sel) => [...document.querySelectorAll(sel)];\n",
             "  const present = (sel) => all(sel).length > 0;\n",
             "  const visible = (sel) => all(sel).some((node) => !!(node && node.getClientRects().length));\n",
-            # 会话条目数只数列表容器的**直接子节点**（与选会话的脚本同一口径）。
+            # 会话条目数按 ``li`` 计（与选会话脚本同一口径；容器直接子节点是 UL/加载更多 DIV）。
             "  let listItems = 0;\n",
-            "  for (const box of all(LIST)) { listItems = Math.max(listItems, box.children.length); }\n",
+            "  for (const box of all(LIST)) {\n",
+            "    const lis = [...box.querySelectorAll('li')].filter((node) => {\n",
+            "      if (/label-list/.test(node.getAttribute('class') || '')) return false;\n",
+            "      if (node.closest && node.closest('.label-list')) return false;\n",
+            "      return true;\n",
+            "    });\n",
+            "    listItems = Math.max(listItems, lis.length);\n",
+            "  }\n",
             "  return JSON.stringify({\n",
             "    url: location.href,\n",
             "    title: document.title || '',\n",

@@ -100,9 +100,17 @@ class ChatCdp(CdpClient):
         item_rects: list[tuple[int, int] | None] | None = None,
         item_titles: list[str] | None = None,
         entry_present: bool = True,
+        lazy_conversations: list[str] | None = None,
+        lazy_probe_threshold: int = 1,
     ) -> None:
         self.url = start_url
         self.conversations = list(conversations if conversations is not None else [ITEM_TEXT])
+        # 懒加载批次：前 ``lazy_probe_threshold`` 次会话列表探针只返回初始列表，之后追加。
+        # 用来复现"目标不在初始 40 条、滚动/异步追加后才出现"的真站形状。
+        self.lazy_conversations = list(lazy_conversations) if lazy_conversations else []
+        self.lazy_probe_threshold = lazy_probe_threshold
+        self._list_probe_count = 0
+        self._lazy_joined = False
         self.item_rect = item_rect
         # 逐条目的点击坐标（None 的元素 = 该条目取不到坐标）。给了它就按条目区分，
         # 否则所有条目共用 ``item_rect``——"选中第二条"必须按条目区分才能断言。
@@ -188,11 +196,21 @@ class ChatCdp(CdpClient):
 
     # ---- 点击的后果 ----
 
+    def _loaded_conversations(self) -> list[str]:
+        """当前已渲染进左栏的条目（懒加载批次在达到探针次数后追加）。"""
+        if (
+            self.lazy_conversations
+            and not self._lazy_joined
+            and self._list_probe_count >= self.lazy_probe_threshold
+        ):
+            self._lazy_joined = True
+        return self.conversations + (self.lazy_conversations if self._lazy_joined else [])
+
     def _item_rects(self) -> list[tuple[int, int] | None]:
         """每条会话条目的点击坐标：没给 ``item_rects`` 时所有条目共用 ``item_rect``。"""
         if self.item_rects is not None:
             return list(self.item_rects)
-        return [self.item_rect] * len(self.conversations)
+        return [self.item_rect] * len(self._loaded_conversations())
 
     def _title_of(self, index: int) -> str:
         """点开第 ``index`` 条之后右栏显示的标题（默认是含公司名 + 岗位名的真站形状）。"""
@@ -292,21 +310,30 @@ class ChatCdp(CdpClient):
 
     def _user_list(self, expression: str) -> dict:
         """会话列表探针：与页面脚本**同一个口径**按**公司名**筛候选（岗位名交右栏）。"""
+        self._list_probe_count += 1
+        loaded = self._loaded_conversations()
         company = norm(_string_const(expression, "COMPANY"))
         rects = self._item_rects()
         candidates: list[dict] = []
-        for index, text in enumerate(self.conversations):
+        for index, text in enumerate(loaded):
             squashed = norm(text)
             if not company or company not in squashed:
                 continue
             point = rects[index] if index < len(rects) else None
             candidates.append({"text": text[:80], "rect": _rect_of(point)})
+        # 滚动指标：条目高 78px、视口 967px，与 jsdom 夹具同一口径；条数超视口才算没到底。
+        scroll_height = len(loaded) * 78
+        client_height = 967
         return {
             "url": self.url,
-            "item_count": len(self.conversations),
+            "item_count": len(loaded),
             "match_count": len(candidates),
             "candidates": candidates,
-            "samples": [text[:80] for text in self.conversations[:5]],
+            "samples": [text[:80] for text in loaded[:5]],
+            "scroll_top": 0,
+            "scroll_height": scroll_height,
+            "client_height": client_height,
+            "at_bottom": scroll_height <= client_height + 1,
             "captcha": False,
             "login_required": False,
         }

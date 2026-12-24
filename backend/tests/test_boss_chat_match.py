@@ -13,8 +13,10 @@ HR 头衔/消息摘要」，根本不含岗位名——二级键恒为 0 命中�
 
 from __future__ import annotations
 
+import pytest
+from app.services.sites.base import SiteFailure
 from app.services.sites.boss_conversation_match import SAMPLE_CHARS, _user_list_script
-from chat_image_support import COMPANY, ITEM_TEXT, ChatCdp, upload
+from chat_image_support import COMPANY, ITEM_TEXT, OTHER_ITEM, ChatCdp, upload
 
 TARGET_JOB = "PC 服务工具开发工程师"
 LEFT_FIRST = "王女士中科曙光 在吗？"
@@ -73,3 +75,44 @@ def test_other_company_is_not_a_left_candidate() -> None:
 
     assert state["match_count"] == 1
     assert "中科曙光" in state["candidates"][0]["text"]
+
+
+# ===== ISSUE-012 返工：懒加载批次（目标不在初始 40 条，滚动/异步追加后才出现） =====
+
+TARGET_LAZY_ITEM = f"侯先生{COMPANY} HR Director 总监"
+LAZY_POINT = (120, 400)
+
+
+def test_target_in_lazy_batch_is_found_after_probes_and_clicks_correct_entry() -> None:
+    """目标不在初始 40 条：前两轮探针只看到别家会话，懒加载批次追加后命中正确 li 并点击它。"""
+    initial = [OTHER_ITEM] * 40
+    rects = [None] * 40 + [LAZY_POINT]
+    client = ChatCdp(
+        conversations=initial,
+        lazy_conversations=[TARGET_LAZY_ITEM],
+        lazy_probe_threshold=2,
+        item_rects=rects,
+        company_switch_after=1,
+    )
+
+    upload(client, company=COMPANY, job_title=TARGET_JOB)
+
+    # 只点开懒加载追加出来的那一条；初始 40 条别家会话一条都没被点。
+    assert f"click:{LAZY_POINT[0]},{LAZY_POINT[1]}" in client.clicks()
+    assert client.item_clicks == 1
+    assert len(client.file_inputs) == 1
+
+
+def test_no_match_after_lazy_batch_clicks_nothing() -> None:
+    """追加批次里也没有目标会话：不盲点任何条目，不产生上传动作。"""
+    client = ChatCdp(
+        conversations=[OTHER_ITEM] * 40,
+        lazy_conversations=[OTHER_ITEM],
+        lazy_probe_threshold=2,
+    )
+
+    with pytest.raises(SiteFailure):
+        upload(client, company=COMPANY, job_title=TARGET_JOB)
+
+    assert client.item_clicks == 0
+    assert client.file_inputs == []

@@ -72,11 +72,21 @@ def _user_list_script(company: str) -> str:
     - ``candidates``：全部公司命中项的 ``{text, rect}``（``text`` 已截到 ``SAMPLE_CHARS``）；
     - ``match_count``：候选条数（判定有没有可点对象的唯一依据）；
     - ``samples``：列表前 ``SAMPLE_SIZE`` 条文本（已逐条截断，供诊断）；
-    - ``item_count`` / ``url`` / ``captcha`` / ``login_required``：沿用原有字段。
+    - ``item_count`` / ``url`` / ``captcha`` / ``login_required``：沿用原有字段；
+    - ``scroll_top`` / ``scroll_height`` / ``client_height``：列表容器滚动指标；
+    - ``at_bottom``：是否已滚到列表底部（懒加载是否还会再追加的判据）。
 
-    列表容器先按实测结构找（``.user-list-content``），找不到再退一层到 ``.user-list``；
-    后一层会把顶部筛选行 ``UL.label-list`` 一起圈进来，因此**显式按 class 排除它**
-    （点它只会切换筛选视图，不会打开会话）。
+    真实 DOM（2026-12-24 真站实测）：``.user-list-content`` 的直接子节点是
+    ``UL(空) + UL(会话条目列表) + DIV(滚动加载更多) + DIV(空)``，**每个会话条目是
+    ``li``**（外层 ``ul`` 不是条目）。旧实现把容器直接子节点当条目，整张 ``<ul>`` 被
+    当成一条，rect 是整表高度、中心落在视口外。这里统一在容器内取 ``li``，显式排除
+    顶部筛选行 ``UL.label-list`` 与空文本节点；容器先按 ``.user-list-content`` 找，
+    找不到再退一层到 ``.user-list``。
+
+    列表是虚拟/懒加载的：探针**不**在单次调用里跳到底再回顶（那样异步追加还没发生，
+    下一轮又被重置）。滚动位置留在容器上，每次探针往下滚一个视口；追加出来的 ``li``
+    由 ``_wait_list_rendered`` 的后续轮询探针看到。是否到底、滚动高度是否还在增长，
+    由 ``at_bottom`` / ``scroll_height`` 回报给 Python 侧决定是否继续等。
     """
     return "".join(
         [
@@ -90,16 +100,33 @@ def _user_list_script(company: str) -> str:
             "  const norm = (text) => (text || '').replace(/\\s+/g, '').toLowerCase().replace(/[…·\\.]+$/, '').trim();\n",
             "  const clean = (text) => (text || '').replace(/\\s+/g, ' ').trim();\n",
             "  const target = norm(COMPANY);\n",
+            "  const inFilterRow = (node) => !!(node.closest && node.closest('.label-list'));\n",
+            "  const collectLis = (box) => [...box.querySelectorAll('li')].filter((node) => {\n",
+            "    if (SKIP.test(node.getAttribute('class') || '')) return false;\n",
+            "    if (inFilterRow(node)) return false;\n",
+            "    return clean(node.innerText) !== '';\n",
+            "  });\n",
             "  let items = [];\n",
+            "  let scrollBox = null;\n",
             "  for (const sel of LISTS) {\n",
             "    for (const box of document.querySelectorAll(sel)) {\n",
-            "      const kids = [...box.children].filter((node) => {\n",
-            "        if (SKIP.test(node.getAttribute('class') || '')) return false;\n",
-            "        return clean(node.innerText) !== '';\n",
-            "      });\n",
-            "      if (kids.length > items.length) { items = kids; }\n",
+            "      const lis = collectLis(box);\n",
+            "      if (lis.length > items.length) { items = lis; scrollBox = box; }\n",
             "    }\n",
             "    if (items.length) break;\n",
+            "  }\n",
+            # 跨轮询渐进滚动：位置留在容器上，每次探针往下滚一个视口；不在单次调用里跳到底再回顶，
+            # 否则异步追加还没发生、下一轮位置又被重置。到底与否、高度是否增长，由下面的指标回报。
+            "  let scrollTop = 0, scrollHeight = 0, clientHeight = 0, atBottom = false;\n",
+            "  if (scrollBox) {\n",
+            "    const scroller = scrollBox.querySelector('.user-list-content') || scrollBox;\n",
+            "    scrollHeight = scroller.scrollHeight || 0;\n",
+            "    clientHeight = scroller.clientHeight || 0;\n",
+            "    scrollTop = scroller.scrollTop || 0;\n",
+            "    const maxTop = Math.max(scrollHeight - clientHeight, 0);\n",
+            "    atBottom = clientHeight > 0 ? (scrollTop + clientHeight >= scrollHeight - 1) : scrollHeight <= 0;\n",
+            "    if (!atBottom) { scroller.scrollTop = Math.min(scrollTop + clientHeight, maxTop); }\n",
+            "    scrollTop = scroller.scrollTop || 0;\n",
             "  }\n",
             "  const texts = items.map((node) => clean(node.innerText).slice(0, CUT));\n",
             "  const candidates = [];\n",
@@ -128,6 +155,10 @@ def _user_list_script(company: str) -> str:
             "    match_count: candidates.length,\n",
             "    candidates: candidates,\n",
             "    samples: texts.slice(0, LIMIT),\n",
+            "    scroll_top: scrollTop,\n",
+            "    scroll_height: scrollHeight,\n",
+            "    client_height: clientHeight,\n",
+            "    at_bottom: atBottom,\n",
             "    captcha: shown(CAPTCHA),\n",
             "    login_required: shown(LOGIN),\n",
             "  });\n",
@@ -236,7 +267,17 @@ class BossConversationMatchMixin:
         )
 
     def _wait_list_rendered(self, client: CdpClient, *, company: str) -> dict[str, Any]:
-        """等会话列表渲染出来（列表是异步加载的）；拿不到才按"列表没加载"失败。"""
+        """等会话列表渲染出来并找到目标会话（列表是异步 + 懒加载的）。
+
+        就绪条件按优先级判：
+
+        1. 已命中候选（``match_count > 0``）→ 立即就绪；
+        2. 一条都还没加载出来（``item_count == 0``）→ 继续等；
+        3. 已有条目但还没命中：只有**滚到底**且滚动高度与上一轮一致（列表不再增长）
+           才判定就绪——未命中且列表还能往下加载时继续轮询，避免在初始 40 条上提前
+           结束，把"目标在后面懒加载的会话里"误判成"没有这个会话"。
+        """
+        previous_height: int | None = None
 
         def _probe() -> dict[str, Any]:
             try:
@@ -246,6 +287,23 @@ class BossConversationMatchMixin:
                 return {}
             return value if isinstance(value, dict) else {}
 
+        def _is_ready(state: dict[str, Any]) -> bool:
+            if int(state.get("match_count", 0) or 0) > 0:
+                return True
+            if int(state.get("item_count", 0) or 0) == 0:
+                return False
+            # 旧夹具/页面不回报滚动指标时，按"已到底"兼容，不让既有用例空等超时。
+            if not state.get("at_bottom", True):
+                return False
+            height = int(state.get("scroll_height", 0) or 0)
+            if height <= 0:
+                return True
+            nonlocal previous_height
+            if previous_height is not None and height == previous_height:
+                return True
+            previous_height = height
+            return False
+
         def _timeout(state: dict[str, Any]) -> SiteFailure:
             return SiteFailure(
                 FAILURE_FILE_UPLOAD_FAILED,
@@ -254,7 +312,7 @@ class BossConversationMatchMixin:
 
         return wait_for_page_state(
             _probe,
-            is_ready=lambda state: int(state.get("item_count", 0) or 0) > 0,
+            is_ready=_is_ready,
             blocker=self._blocker_of,
             on_timeout=_timeout,
             config=self._ready_wait,
