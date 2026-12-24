@@ -59,9 +59,22 @@
   white-space: nowrap;
 }
 
-/* R-06 ①E：选中的 chip 展开编辑器时跨整行（不被 148px 的格子裁切）。 */
+/* R-06 ②A：编辑器真的展开（双击 / F2，**非单击选中**）时跨整行——不被 148px 的格子裁切。
+   grid 容器用 `grid-column`；flex 容器（个人总结 / 行内板块的 `.document-inline-row`）用
+   `flex` 100% 宽度；grid item 会忽略 flex 属性、flex item 会忽略 `grid-column`，两条规则互不干扰。 */
 .document-chip-slot.is-editing {
   grid-column: 1 / -1;
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* 展开卡内编辑器撑满整行槽位（`.rf-inline-mark-host` 包了一层时也一并覆盖）。 */
+.document-chip-slot.is-editing .document-item-editor {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
 }
 
 .document-value-row {

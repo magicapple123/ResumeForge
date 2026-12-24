@@ -44,6 +44,7 @@ import { newObjectId } from "../document/identity";
 import { parseDocumentPath } from "../document/paths";
 import HeaderChip from "./HeaderChip";
 import HeaderItemEditor, { customHeaderKey } from "./HeaderItemEditor";
+import { useDocumentExpand } from "./documentExpandContext";
 import "./document-header.css";
 
 /** 后端目录可能带新 key；旧/缺省时用本地 key 兜底。 */
@@ -87,6 +88,8 @@ export default function DocumentHeaderPanel({
 }: Props) {
   const { t } = useI18n();
   const [customName, setCustomName] = useState("");
+  // #8 返工：跨整行的 `is-editing` 只跟**编辑器真的展开**走，不跟单击选中走（与 EntryCard 同口径）。
+  const { expandedPath } = useDocumentExpand();
   // 照片 chip 的缩略图要按同一份裁剪参数显示（非破坏裁剪后，原图不动、取景只看参数）。
   const photoCrop = useMemo(() => readPhotoCropFromFormatConfig(formatConfig), [formatConfig]);
 
@@ -160,8 +163,12 @@ export default function DocumentHeaderPanel({
               <div className="document-group document-group-cells">
                 {items.map((item, index) => {
                   const path = buildHeaderPath(item.id);
+                  const expanded = expandedPath === path;
                   return (
-                    <div key={item.id} className="document-chip-slot">
+                    <div
+                      key={item.id}
+                      className={`document-chip-slot${expanded ? " is-editing" : ""}`}
+                    >
                       <HeaderChip
                         document={document}
                         path={path}

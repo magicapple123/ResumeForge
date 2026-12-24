@@ -13,11 +13,17 @@
  * 断言一律走 `t()` 与 ASCII 文案：中文 `*ByText` 会撞 cjkRatchet 的存量口径。
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+// @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { makeDocument } from "../document/documentFixtures";
+import { headerPath } from "../document/paths";
 import { t } from "../../../i18n";
 import type { DocumentFieldCatalog, ResumeDocument } from "../../../types/resumeDocument";
 import DocumentHeaderPanel from "./DocumentHeaderPanel";
+import { DocumentExpandContext } from "./documentExpandContext";
+
+declare const process: { cwd(): string };
 
 /** 目录里「期望城市」的标签与值：标签用 ASCII，避免测试文件里出现中文断言。 */
 const TARGET_CITY_LABEL = "Target city";
@@ -223,5 +229,56 @@ describe("DocumentHeaderPanel · 添加页眉字段（6-A）", () => {
   it("面板如实说明「值不会随资料同步」", () => {
     renderPanel();
     expect(screen.getByText(t("document.basic.addedValueHint"))).toBeInTheDocument();
+  });
+});
+
+describe("DocumentHeaderPanel · 展开跨整行（ISSUE-005）", () => {
+  const cssSource = readFileSync(
+    [process.cwd(), "src", "features", "resume", "editor", "document-item-editor.css"].join("/"),
+    "utf8",
+  );
+
+  function renderExpanded(expandedPath: string | null) {
+    render(
+      <DocumentExpandContext.Provider
+        value={{ expandedPath, toggleExpand: () => {}, setExpanded: () => {} }}
+      >
+        <DocumentHeaderPanel
+          document={makeDocument()}
+          catalog={catalogFixture()}
+          selectedPath={null}
+          onSelectPath={vi.fn()}
+          onChange={vi.fn()}
+          onNotice={vi.fn()}
+        />
+      </DocumentExpandContext.Provider>,
+    );
+  }
+
+  /** 页眉槽位：path 写在内部 chip 上，沿 DOM 向上找外壳。 */
+  function headerSlotFor(path: string): HTMLElement | null {
+    const chip = document.querySelector(`[data-document-path="${path}"]`);
+    return chip?.closest(".document-chip-slot") as HTMLElement | null;
+  }
+
+  it("展开时对应页眉槽位带 is-editing，其余槽位不变宽", () => {
+    const phone = headerPath("ob_head0002");
+    const name = headerPath("ob_head0001");
+    renderExpanded(phone);
+
+    expect(headerSlotFor(phone)?.classList.contains("is-editing")).toBe(true);
+    expect(headerSlotFor(name)?.classList.contains("is-editing")).toBe(false);
+  });
+
+  it("只单击选中（expandedPath 为 null）时不带 is-editing", () => {
+    renderExpanded(null);
+    expect(document.querySelector(".is-editing")).toBeNull();
+  });
+
+  it("CSS 规则同时覆盖 grid 与 flex 容器", () => {
+    const rule = /\.document-chip-slot\.is-editing\s*\{[^}]*\}/.exec(cssSource)?.[0] ?? "";
+    expect(rule).toContain("grid-column: 1 / -1;");
+    expect(rule).toContain("flex: 1 1 100%;");
+    expect(rule).toContain("width: 100%;");
   });
 });

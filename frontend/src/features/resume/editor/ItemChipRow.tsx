@@ -13,6 +13,7 @@ import type {
   ResumeSection,
 } from "../../../types/resumeDocument";
 import { itemDisplayLabel, itemPath as buildItemPath } from "../document";
+import { useDocumentExpand } from "./documentExpandContext";
 import ItemChip from "./ItemChip";
 import ItemEditor from "./ItemEditor";
 
@@ -45,6 +46,9 @@ export default function ItemChipRow({
 }: Props) {
   const { t } = useI18n();
   void t;
+  // #8 返工：跨整行的 `is-editing` 只跟**编辑器真的展开**走，不跟单击选中走——
+  // 选中不变宽、双击/F2 展开才跨整行（与 EntryCard 同一口径，见 documentExpandContext）。
+  const { expandedPath } = useDocumentExpand();
   const specFor = (item: ResumeItem) =>
     item.kind === "text"
       ? undefined
@@ -55,10 +59,11 @@ export default function ItemChipRow({
     <div className="document-group document-inline-row">
       {items.map((item) => {
         const path = buildItemPath(section.key, entryId, item.id);
+        const expanded = expandedPath === path;
         return (
           <div
             key={item.id}
-            className="document-chip-slot"
+            className={`document-chip-slot${expanded ? " is-editing" : ""}`}
             onMouseEnter={() => onHoverPath?.(path)}
             onMouseLeave={() => onHoverPath?.(null)}
           >
