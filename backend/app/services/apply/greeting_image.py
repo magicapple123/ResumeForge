@@ -63,6 +63,10 @@ _EXTENSION_BY_MIME = {
     "image/gif": ".gif",
 }
 
+# 站点发图控件只接受 jpg/gif（BOSS 聊天页 input accept="image/gif, image/jpeg, image/jpg"）。
+# 这两类原样保留：JPEG 已是目标格式；GIF 保留动画与透明帧，转 JPEG 反而丢信息。
+_PASSTHROUGH_IMAGE_MIMES = frozenset({"image/jpeg", "image/gif"})
+
 
 class GreetingImageError(ValueError):
     """图片这一支自己的错误：文案面向用户，且**永不**把整条投递判失败。
@@ -281,15 +285,17 @@ def _prepare_bytes(row: UserFile, content: bytes) -> tuple[bytes, str]:
     # 超限就是超限，不给它"降采样到能发"的机会。「超 2 MB 自动压小」表面上更好用，实际是
     # 绕开了用户自己设定的体积上限——用户压到 1.9 MB 是为了让招聘方那边加载得动，我们悄悄
     # 发一张被重编码过、画质更差、体积仍接近上限的图，等于替他改了主意（台账第 10 条明令
-    # 不许为"能发"绕开 attachments 的限制）。只有 bmp/tiff 走转码——那是**格式**不受支持，
-    # 不是尺寸超标，转码本身就该做，转完再看体积。
+    # 不许为"能发"绕开 attachments 的限制）。转码只解决**格式**不受支持，不是尺寸超标。
     if len(content) > attachments.MAX_ATTACHMENT_BYTES:
         raise GreetingImageError(f"「{name}」不能超过 2 MB，请先裁剪或压缩后再选")
-    if mime in attachments.TRANSCODED_IMAGE_MIMES:
-        from ..image_conversion import convert_to_supported_image
+
+    # PNG/WebP/BMP/TIFF 等交给站点会被上传控件直接拒绝（accept 不含这些格式），暂存前统一
+    # 转 JPEG、扩展名 .jpg；只有转完仍压不进 2 MB 才如实拒绝。
+    if mime not in _PASSTHROUGH_IMAGE_MIMES:
+        from ..image_conversion import convert_to_jpeg
 
         try:
-            content, mime = convert_to_supported_image(content, attachments.MAX_ATTACHMENT_BYTES)
+            content, mime = convert_to_jpeg(content, attachments.MAX_ATTACHMENT_BYTES)
         except ValueError as exc:
             raise GreetingImageError(f"「{name}」{exc}") from exc
 
@@ -298,7 +304,7 @@ def _prepare_bytes(row: UserFile, content: bytes) -> tuple[bytes, str]:
         raise GreetingImageError(f"「{name}」不能超过 2 MB，请先裁剪或压缩后再选")
     extension = _EXTENSION_BY_MIME.get(mime)
     if extension is None:
-        raise GreetingImageError(f"「{name}」的格式不受支持：只支持 png/jpg/webp/gif 图片")
+        raise GreetingImageError(f"「{name}」的格式不受支持：只支持 jpg/gif 图片")
     return content, mime
 
 

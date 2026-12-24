@@ -44,7 +44,7 @@ TARGET_TITLE = (
 )
 # 页面上**已经开着**的另一个人的会话（事故现场：图被发到了「张岩」的会话里）。
 OTHER_TITLE = "李女士 张岩科技 招聘人事 更多 Java 开发工程师 双休"
-FILES = ["/tmp/rf-greeting-image-fixture/1.png"]
+FILES = ["/tmp/rf-greeting-image-fixture/1.jpg"]
 
 FAST_WAIT = ReadyWait(timeout=0.05, poll_interval=0.001)
 

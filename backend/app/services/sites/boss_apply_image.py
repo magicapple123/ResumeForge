@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...models.apply import FAILURE_FILE_UPLOAD_FAILED
@@ -72,6 +73,11 @@ _STRATEGY_INTERCEPTED_CLICK = "intercepted_click"
 # 一起命中。头像一般 32-40px、表情 16-24px，聊天图片远大于 56px，所以用它把噪声挡掉。
 # 真机若发现图片气泡本身就小于这个值（极小图预览），把这里调小——否则会误报"没发出去"。
 _MIN_BUBBLE_SIDE = 56
+
+# 聊天页发图控件的 ``accept="image/gif, image/jpeg, image/jpg"``：非 jpg/gif 交上去站点
+# 不会上传（无气泡），最后只会超时归为"图片未送达"。暂存链路已把 PNG/WebP 转成 JPEG；这里
+# 再加一道兜底：格式不符直接 fail-fast 给可操作错误，而不是交给控件后静默等待超时。
+_SUPPORTED_UPLOAD_SUFFIXES = frozenset({".jpg", ".jpeg", ".gif"})
 
 if TYPE_CHECKING:
     from ..browser.page_ready import ReadyWait
@@ -209,6 +215,13 @@ class BossGreetingImageMixin(BossChatImageMixin):
         files = [str(path) for path in paths if str(path).strip()]
         if not files:
             raise SiteFailure(FAILURE_FILE_UPLOAD_FAILED, "没有可发送的图片文件")
+
+        if any(Path(path).suffix.lower() not in _SUPPORTED_UPLOAD_SUFFIXES for path in files):
+            raise SiteFailure(
+                FAILURE_FILE_UPLOAD_FAILED,
+                "站点图片上传控件只接受 jpg/gif，这张图是其它格式（png/webp 等），没有发出；"
+                "请先把它转成 JPEG，或换一张 jpg/gif 图片后再试。",
+            )
 
         # 1) 先回到聊天页、选中本次投递的会话，并**核对归属**。真站实测（队列 #18）：招呼语
         #    送达后弹层关闭、页面停在岗位详情页，那里没有任何上传控件——这一步以前是缺的。

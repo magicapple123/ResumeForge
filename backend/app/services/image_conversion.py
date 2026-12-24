@@ -65,6 +65,39 @@ def _downscaled(image: Image.Image, longest_edge: int) -> Image.Image:
     return copy
 
 
+def convert_to_jpeg(raw: bytes, max_bytes: int) -> tuple[bytes, str]:
+    """解码图片并强制输出 JPEG（透明底合成白底），返回 ``(字节, "image/jpeg")``。
+
+    用于站点上传控件只接受 jpg/gif 的投递场景（招呼语配图）；**GIF 不走这里**——调用方
+    保留原 GIF。JPEG 没有 alpha 通道：透明通道先铺一层白底再编码，否则 Pillow 直接报错。
+    体积仍超限时按 ``_DOWNSCALE_STEPS`` 逐级降采样，实在压不进 ``max_bytes`` 才报错。
+    """
+    image = _decode(raw)
+    upright = ImageOps.exif_transpose(image)
+    if upright is not None:
+        image = upright
+
+    if _has_transparency(image):
+        background = Image.new("RGB", image.size, (255, 255, 255))
+        rgba = image.convert("RGBA")
+        background.paste(rgba, mask=rgba.split()[-1])
+        image = background
+    elif image.mode != "RGB":
+        image = image.convert("RGB")
+
+    encoded = _encode_jpeg(image)
+    if len(encoded) <= max_bytes:
+        return encoded, "image/jpeg"
+
+    for longest_edge in _DOWNSCALE_STEPS:
+        smaller = _downscaled(image, longest_edge)
+        encoded = _encode_jpeg(smaller)
+        if len(encoded) <= max_bytes:
+            return encoded, "image/jpeg"
+
+    raise ValueError(f"转码后仍超过 {max_bytes // (1024 * 1024)} MB，请先裁剪或压缩后再上传")
+
+
 def convert_to_supported_image(raw: bytes, max_bytes: int) -> tuple[bytes, str]:
     """把图片转成 PNG 或 JPEG，返回 ``(字节, MIME)``。
 

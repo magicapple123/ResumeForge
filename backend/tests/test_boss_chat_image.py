@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 from app.models.apply import FAILURE_FILE_UPLOAD_FAILED
@@ -109,6 +110,24 @@ def test_the_upload_uses_the_precise_send_image_input_not_the_broad_one() -> Non
     selectors = [selector for selector, _files in client.file_inputs]
     assert selectors == [".btn-sendimg input[type=file]"]
     assert "input[type=file]" not in selectors
+    # 交给站点控件的只能是 jpg/gif：PNG/WebP 在暂存链路就必须转成 JPEG，不能再出现在这里。
+    delivered = [path for _selector, files in client.file_inputs for path in files]
+    assert all(Path(path).suffix.lower() in {".jpg", ".jpeg", ".gif"} for path in delivered)
+    assert not any(path.lower().endswith((".png", ".webp")) for path in delivered)
+
+
+def test_non_jpeg_or_gif_files_are_rejected_before_touching_the_site() -> None:
+    """暂存链路若漏转成 PNG/WebP，适配器必须 fail-fast，不能交控件后静默超时。"""
+    client = ChatCdp()
+
+    with pytest.raises(SiteFailure) as excinfo:
+        upload(client, files=["/tmp/rf-greeting-image-fixture/1.png"])
+
+    assert excinfo.value.category == FAILURE_FILE_UPLOAD_FAILED
+    assert "jpg/gif" in excinfo.value.detail
+    assert client.file_inputs == [], "格式不符时一次都不许塞文件"
+    assert client.clicks() == []
+    assert not any(entry.startswith("navigate") for entry in client.log)
 
 
 # ===== 2. 找不到会话：可诊断地失败，且绝不盲点第一条 =====

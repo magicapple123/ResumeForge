@@ -94,7 +94,11 @@ def test_the_global_default_is_staged_and_sent_after_the_text(
 
     assert adapter.upload_calls and len(adapter.upload_calls[0]) == 1
     assert adapter.existed_during_upload == [True], "交给站点的必须是**已落盘**的临时文件"
-    assert adapter.uploaded_bytes == [content]
+    # PNG 已在暂存前转 JPEG：交给站点的路径与字节都不能再是原始 PNG。
+    staged_path = adapter.upload_calls[0][0]
+    assert staged_path.endswith(".jpg")
+    assert adapter.uploaded_bytes[0][:3] == b"\xff\xd8\xff"
+    assert adapter.uploaded_bytes[0] != content
     # 公司名要一路传到发图那一步：真站上要靠它在聊天页的会话列表里定位本次投递的招聘方
     # （不发公司名就只能沿用"已经打开的那个会话"，那是猜）。
     assert adapter.upload_companies == ["公司0"]
@@ -114,7 +118,8 @@ def test_the_global_default_is_staged_and_sent_after_the_text(
 def test_inline_images_override_the_global_default_in_the_real_chain(db_session) -> None:
     inline = png_bytes(11, 11)
     inline_id = store(db_session, inline, "行内.png", "image/png")
-    global_id = store(db_session, png_bytes(13, 13), "全局.png", "image/png")
+    global_raw = png_bytes(13, 13)
+    global_id = store(db_session, global_raw, "全局.png", "image/png")
     save_greeting_image_setting(db_session, enabled=True, image_id=global_id)
     task = _setup_task(db_session, 1)
     item = item_of(db_session, task)
@@ -124,7 +129,10 @@ def test_inline_images_override_the_global_default_in_the_real_chain(db_session)
 
     run_task(db_session, task, adapter)
 
-    assert adapter.uploaded_bytes == [inline], "行内选择必须压过全局默认"
+    # 行内选择必须压过全局默认：发出去的是行内那张的 JPEG，不是全局那张。
+    assert adapter.upload_calls[0][0].endswith(".jpg")
+    assert adapter.uploaded_bytes[0] != global_raw
+    assert adapter.uploaded_bytes[0][:3] == b"\xff\xd8\xff"
 
 
 def test_the_sent_detail_names_the_conversation_the_image_went_to(db_session) -> None:

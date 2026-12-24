@@ -32,7 +32,17 @@ from app.services.apply.greeting_image import (
     stage_greeting_images,
 )
 from app.services.user_files import user_files_dir
-from greeting_image_support import item_of, noise_png_bytes, png_bytes, store, temp_dirs
+from greeting_image_support import (
+    gif_bytes,
+    item_of,
+    jpeg_bytes,
+    noise_png_bytes,
+    png_bytes,
+    store,
+    temp_dirs,
+    transparent_png_bytes,
+    webp_bytes,
+)
 from test_apply_task_runner import _setup_task
 
 # ===== 1. 解析顺序：行内 > 全局 > 不发 =====
@@ -106,7 +116,8 @@ def test_staging_writes_one_temp_file_per_image_and_cleanup_removes_the_director
 
     assert temp_dirs() - before == {staging.directory.name}
     assert staging.paths() and all(Path(path).exists() for path in staging.paths())
-    assert sorted(path.suffix for path in staging.directory.iterdir()) == [".png", ".png"]
+    # PNG 在暂存前已转 JPEG：临时文件扩展名必须是 .jpg，不能再交 .png 给站点控件。
+    assert sorted(path.suffix for path in staging.directory.iterdir()) == [".jpg", ".jpg"]
     assert staging.file_ids() == [first, second]
 
     staging.cleanup()
@@ -139,6 +150,88 @@ def test_an_image_over_two_megabytes_is_rejected_instead_of_shrunk(db_session):
         stage_greeting_images(db_session, [file_id])
 
     assert "不能超过 2 MB" in str(excinfo.value)
+
+
+# ===== 2b. 站点控件只收 jpg/gif：PNG/WebP 暂存前转 JPEG =====
+
+
+def _staged_path(staging, index: int = 0) -> Path:
+    return Path(staging.paths()[index])
+
+
+def test_png_is_transcoded_to_jpeg_before_staging(db_session):
+    file_id = store(db_session, png_bytes(10, 10), "图.png", "image/png")
+
+    staging = stage_greeting_images(db_session, [file_id])
+    try:
+        path = _staged_path(staging)
+        assert path.suffix == ".jpg"
+        assert path.read_bytes()[:3] == b"\xff\xd8\xff"
+    finally:
+        staging.cleanup()
+
+
+def test_webp_is_transcoded_to_jpeg_before_staging(db_session):
+    file_id = store(db_session, webp_bytes(10, 10), "图.webp", "image/webp")
+
+    staging = stage_greeting_images(db_session, [file_id])
+    try:
+        path = _staged_path(staging)
+        assert path.suffix == ".jpg"
+        assert path.read_bytes()[:3] == b"\xff\xd8\xff"
+    finally:
+        staging.cleanup()
+
+
+def test_jpeg_is_passed_through_unchanged(db_session):
+    original = jpeg_bytes(10, 10)
+    file_id = store(db_session, original, "图.jpg", "image/jpeg")
+
+    staging = stage_greeting_images(db_session, [file_id])
+    try:
+        path = _staged_path(staging)
+        assert path.suffix == ".jpg"
+        assert path.read_bytes() == original
+    finally:
+        staging.cleanup()
+
+
+def test_gif_is_passed_through_unchanged(db_session):
+    original = gif_bytes(10, 10)
+    file_id = store(db_session, original, "图.gif", "image/gif")
+
+    staging = stage_greeting_images(db_session, [file_id])
+    try:
+        path = _staged_path(staging)
+        assert path.suffix == ".gif"
+        assert path.read_bytes() == original
+    finally:
+        staging.cleanup()
+
+
+def test_transparent_png_is_flattened_on_white_before_jpeg(db_session):
+    file_id = store(db_session, transparent_png_bytes(10, 10), "透明.png", "image/png")
+
+    staging = stage_greeting_images(db_session, [file_id])
+    try:
+        from PIL import Image
+
+        with Image.open(_staged_path(staging)) as image:
+            assert image.mode == "RGB"
+            assert image.getpixel((0, 0)) == (255, 255, 255)
+    finally:
+        staging.cleanup()
+
+
+def test_unreadable_image_is_rejected_with_an_actionable_message(db_session):
+    """文件头对得上 BMP、内容却解不开：转码失败必须翻成面向用户的错误，不能静默超时。"""
+    broken = b"BM" + b"\x00" * 64
+    file_id = store(db_session, broken, "坏图.bmp", "image/bmp")
+
+    with pytest.raises(GreetingImageError) as excinfo:
+        stage_greeting_images(db_session, [file_id])
+
+    assert "解码" in str(excinfo.value) or "格式" in str(excinfo.value)
 
 
 def test_a_non_image_copy_is_rejected_with_a_readable_reason(db_session):

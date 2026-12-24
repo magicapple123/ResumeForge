@@ -12,7 +12,7 @@ import pytest
 from app.schemas.assistant import AssistantAttachmentInput
 from app.services.assistant.assistant_service import normalize_attachments
 from app.services.attachments import MAX_ATTACHMENT_BYTES
-from app.services.image_conversion import convert_to_supported_image
+from app.services.image_conversion import convert_to_jpeg, convert_to_supported_image
 from PIL import Image
 from tests.test_document_text import DOCX_MIME, build_docx, build_pdf, data_url
 
@@ -102,6 +102,35 @@ def test_photo_like_bmp_falls_back_to_jpeg_within_the_limit():
 def test_broken_image_payload_is_rejected_with_a_readable_message():
     with pytest.raises(ValueError, match="无法解码"):
         convert_to_supported_image(b"BM" + b"\x00" * 64, MAX_ATTACHMENT_BYTES)
+
+
+def test_convert_to_jpeg_accepts_webp_and_outputs_jpeg():
+    raw = image_bytes(sample_image(), "WEBP")
+
+    converted, mime_type = convert_to_jpeg(raw, MAX_ATTACHMENT_BYTES)
+
+    assert mime_type == "image/jpeg"
+    assert len(converted) <= MAX_ATTACHMENT_BYTES
+    with Image.open(io.BytesIO(converted)) as result:
+        assert result.format == "JPEG"
+        assert result.size == (240, 160)
+
+
+def test_convert_to_jpeg_flattens_transparency_on_white():
+    transparent = Image.new("RGBA", (16, 16), (255, 0, 0, 0))
+    raw = image_bytes(transparent, "PNG")
+
+    converted, mime_type = convert_to_jpeg(raw, MAX_ATTACHMENT_BYTES)
+
+    assert mime_type == "image/jpeg"
+    with Image.open(io.BytesIO(converted)) as result:
+        assert result.mode == "RGB"
+        assert result.getpixel((0, 0)) == (255, 255, 255)
+
+
+def test_convert_to_jpeg_rejects_broken_payload():
+    with pytest.raises(ValueError, match="无法解码"):
+        convert_to_jpeg(b"BM" + b"\x00" * 64, MAX_ATTACHMENT_BYTES)
 
 
 @pytest.mark.parametrize(

@@ -51,6 +51,33 @@ def noise_png_bytes(side: int) -> bytes:
     return buffer.getvalue()
 
 
+def _encode(image: Image.Image, image_format: str) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, format=image_format)
+    return buffer.getvalue()
+
+
+def webp_bytes(width: int = 8, height: int = 8) -> bytes:
+    """纯色 WebP：站点控件不接受，暂存前应被转成 JPEG。"""
+    return _encode(Image.new("RGB", (width, height), (12, 34, 56)), "WEBP")
+
+
+def jpeg_bytes(width: int = 8, height: int = 8) -> bytes:
+    """纯色 JPEG：站点控件接受，应原样保留。"""
+    return _encode(Image.new("RGB", (width, height), (12, 34, 56)), "JPEG")
+
+
+def gif_bytes(width: int = 8, height: int = 8) -> bytes:
+    """纯色 GIF：站点控件接受，应原样保留（不被转成 JPEG）。"""
+    return _encode(Image.new("P", (width, height)), "GIF")
+
+
+def transparent_png_bytes(width: int = 8, height: int = 8) -> bytes:
+    """带 alpha 通道的 PNG：转 JPEG 后透明区域必须合成白底。"""
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    return _encode(image, "PNG")
+
+
 class ImageCdp(CdpClient):
     """记录型假 CDP 客户端：不连浏览器，只记下"发过哪些 CDP 命令"。"""
 
