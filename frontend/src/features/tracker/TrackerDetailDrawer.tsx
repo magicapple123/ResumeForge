@@ -29,9 +29,6 @@ import { TrackQuickEditTrigger } from "./TrackQuickEditCard";
 import type { QuickEditBinding, QuickFocusField } from "./TrackQuickEditCard";
 import type { QuickSaveResult, TrackQuickFields } from "./useTrackQuickEdit";
 
-/** 主线 5 格 + 已结束 / 待确认，顺序与行内状态胶囊一致。 */
-const STATUS_TARGETS: TrackStatus[] = [...FUNNEL_STATUSES, "rejected", "unknown"];
-
 /**
  * 简历名（与 `TrackCard` 同一口径）：`resume_title` 优先，外部/历史标注按关联字段判，
  * 不按标题猜。
@@ -147,7 +144,10 @@ export default function TrackerDetailDrawer({
             { key: "advance-divider", type: "divider" as const },
           ]
         : []),
-      ...STATUS_TARGETS.map(option),
+      ...FUNNEL_STATUSES.map(option),
+      { key: "terminal-divider", type: "divider" as const },
+      option("rejected"),
+      option("unknown"),
     ];
   }, [track, onStatusChange, statusPending, reload]);
 
