@@ -109,18 +109,50 @@ export function ticksFor(span: TimelineSpan, offset: number, today: string): str
     .filter((stamp): stamp is string => stamp !== null);
 }
 
+/** 时间窗边界（相对今天的天数差）。 */
+export interface WindowBounds {
+  /** 最左刻度相对今天的天数差。 */
+  leftDiff: number;
+  /** 最右刻度相对今天的天数差。 */
+  rightDiff: number;
+}
+
 /**
  * 时间窗边界（相对今天的天数差）。
  * `leftDiff` = 最左刻度，`rightDiff` = 最右刻度；节点与竖线共用同一套坐标系。
  */
-export function windowBounds(
-  span: TimelineSpan,
-  offset: number,
-): { leftDiff: number; rightDiff: number } {
+export function windowBounds(span: TimelineSpan, offset: number): WindowBounds {
   const spec = spanSpec(span);
   return {
     leftDiff: spec.baseTicks[0] + offset,
     rightDiff: spec.baseTicks[spec.baseTicks.length - 1] + offset,
+  };
+}
+
+/** 把进度 `t` 夹到 `[0, 1]`。 */
+function clampProgress(t: number): number {
+  return Math.min(1, Math.max(0, t));
+}
+
+/**
+ * 立方缓出：先快后慢，端点严格为 0 / 1，单调不减。
+ * 纯函数，不引用 React 与时钟；rAF 回调里再把帧进度喂给它。
+ */
+export function easeOutCubic(t: number): number {
+  const p = clampProgress(t);
+  return 1 - Math.pow(1 - p, 3);
+}
+
+/**
+ * 两组时间窗边界按进度 `t` 线性插值（左右两端各自插值，宽度随进度连续变化）。
+ * `t` 为原始进度（0 → 1）；缓动由调用方在调用前用 `easeOutCubic` 施加。
+ * 两端都允许是浮点天，坐标百分比仍由 `tickPercent` 按夹取规则计算。
+ */
+export function lerpWindow(from: WindowBounds, to: WindowBounds, t: number): WindowBounds {
+  const p = clampProgress(t);
+  return {
+    leftDiff: from.leftDiff + (to.leftDiff - from.leftDiff) * p,
+    rightDiff: from.rightDiff + (to.rightDiff - from.rightDiff) * p,
   };
 }
 

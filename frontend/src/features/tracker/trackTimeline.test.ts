@@ -8,9 +8,11 @@ import {
   addDaysStamp,
   allMissingDates,
   diffDays,
+  easeOutCubic,
   formatShort,
   isTimelineSpan,
   isToday,
+  lerpWindow,
   outsideEdges,
   parseLocalDate,
   pointInWindow,
@@ -220,5 +222,53 @@ describe("pointInWindow", () => {
     expect(pointInWindow(-21, -20, 8)).toBe(false);
     expect(pointInWindow(9, -20, 8)).toBe(false);
     expect(pointInWindow(null, -20, 8)).toBe(false);
+  });
+});
+
+describe("easeOutCubic", () => {
+  it("is exact at both endpoints", () => {
+    expect(easeOutCubic(0)).toBe(0);
+    expect(easeOutCubic(1)).toBe(1);
+    expect(easeOutCubic(-0.5)).toBe(0);
+    expect(easeOutCubic(1.5)).toBe(1);
+  });
+
+  it("is monotonic and lands at 0.875 at the halfway point", () => {
+    const samples = [0, 0.25, 0.5, 0.75, 1].map(easeOutCubic);
+    for (let i = 1; i < samples.length; i += 1) {
+      expect(samples[i]).toBeGreaterThanOrEqual(samples[i - 1]);
+    }
+    expect(easeOutCubic(0.5)).toBeCloseTo(0.875, 6);
+  });
+});
+
+describe("lerpWindow", () => {
+  it("keeps the start bounds at t=0 and the target at t=1", () => {
+    const from = { leftDiff: -20, rightDiff: 8 };
+    const to = { leftDiff: -8, rightDiff: 6 };
+    expect(lerpWindow(from, to, 0)).toEqual(from);
+    expect(lerpWindow(from, to, 1)).toEqual(to);
+  });
+
+  it("interpolates both sides linearly at t=0.5", () => {
+    const from = { leftDiff: -20, rightDiff: 8 };
+    const to = { leftDiff: -8, rightDiff: 6 };
+    expect(lerpWindow(from, to, 0.5)).toEqual({ leftDiff: -14, rightDiff: 7 });
+  });
+
+  it("stays continuous when switching 28-day to 14-day span", () => {
+    const from = windowBounds(28, 0);
+    const to = windowBounds(14, 0);
+    const mid = lerpWindow(from, to, 0.5);
+    expect(mid.leftDiff).toBeCloseTo((from.leftDiff + to.leftDiff) / 2, 6);
+    expect(mid.rightDiff).toBeCloseTo((from.rightDiff + to.rightDiff) / 2, 6);
+    // 窗口宽度随进度连续：不出现端点反向跳变。
+    expect(mid.rightDiff - mid.leftDiff).toBeGreaterThan(0);
+  });
+
+  it("is direction-symmetric for ±1 movement", () => {
+    const a = { leftDiff: -20, rightDiff: 8 };
+    const b = { leftDiff: -16, rightDiff: 12 };
+    expect(lerpWindow(a, b, 0.5)).toEqual(lerpWindow(b, a, 0.5));
   });
 });

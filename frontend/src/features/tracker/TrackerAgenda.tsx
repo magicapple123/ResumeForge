@@ -26,9 +26,9 @@ import {
   tickOffsets,
   tickPercent,
   ticksFor,
-  windowBounds,
   type TimelineSpan,
 } from "./trackTimeline";
+import { useTimelineSlide } from "./useTimelineSlide";
 
 export interface TrackerAgendaProps {
   /** 当前页的记录（服务端顺序，本地不再排序）。 */
@@ -69,7 +69,8 @@ function TrackerAgenda({
     saveAgendaView({ span, offset });
   }, [span, offset]);
 
-  const bounds = windowBounds(span, offset);
+  // 表头刻度、竖向网格与每一行共用同一组当前帧边界（ISSUE-019 单源插值）。
+  const bounds = useTimelineSlide(span, offset);
   const tickStampList = ticksFor(span, offset, today);
   const tickOffsetList = tickOffsets(span, offset);
   const guides = tickOffsetList.map((tick) => tickPercent(tick, bounds.leftDiff, bounds.rightDiff));
@@ -192,7 +193,7 @@ function TrackerAgenda({
                 {guides.map((guidePct, index) => (
                   <span
                     className={`agenda-guide${isToday(tickStampList[index], today) ? " is-today" : ""}`}
-                    key={guidePct}
+                    key={tickOffsetList[index]}
                     style={{ left: `${guidePct}%` }}
                   />
                 ))}

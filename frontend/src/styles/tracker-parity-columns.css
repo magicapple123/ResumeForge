@@ -109,8 +109,8 @@
 
 .tracker-page .agenda-markers .agenda-dot--status {
   background: var(--agenda-stage);
+  /* ISSUE-019：left 位置随单源 rAF 插值走，不再跑 CSS 过渡；只保留悬停放大 / 光环微动效。 */
   transition:
-    left 0.19s ease-out,
     scale 0.16s,
     box-shadow 0.16s;
 }

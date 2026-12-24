@@ -128,14 +128,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .agenda-line,
-  .agenda-dot,
-  .agenda-diamond,
-  .agenda-head-tick {
-    transition:
-      left 0.19s ease,
-      width 0.19s ease;
-  }
+  /* ISSUE-019：线条 / 节点 / 菱形 / 表头刻度的定位位置由 useTimelineSlide 单源 rAF
+     插值驱动，这里不再声明 left / width / right 过渡——避免 CSS 过渡与 rAF 双重动画。
+     只保留行背景色的悬停微动效。 */
   .agenda-row {
     transition: background 0.14s ease;
   }
