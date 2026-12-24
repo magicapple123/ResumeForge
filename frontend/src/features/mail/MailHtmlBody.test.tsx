@@ -19,12 +19,12 @@ function fakeDoc(docElHeight: number, bodyHeight: number): FakeDoc {
 
 function mountFrame(html: string) {
   const view = render(<MailHtmlBody html={html} text="Body text" attachments={[]} />);
-  const frame = view.container.querySelector("iframe.rf-mail-body-frame");
+  const frame = view.container.querySelector<HTMLIFrameElement>("iframe.rf-mail-body-frame");
   if (!frame) throw new Error("mail iframe not rendered");
   return { view, frame };
 }
 
-function attachDoc(frame: Element, doc: FakeDoc) {
+function attachDoc(frame: HTMLIFrameElement, doc: FakeDoc) {
   Object.defineProperty(frame, "contentDocument", {
     configurable: true,
     value: doc,
