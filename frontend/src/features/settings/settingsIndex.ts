@@ -11,6 +11,7 @@
  */
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
+import { isExperimentalEnabled } from "../experimental/experimentalFeatures";
 import { SETTINGS_SECTIONS, type SettingsSectionKey } from "./settingsSections";
 
 export interface SettingsIndexEntry {
@@ -152,6 +153,9 @@ export function indexEntryHaystack(entry: SettingsIndexEntry): string {
   return parts.filter(Boolean).join(" ").toLowerCase();
 }
 
+/** 随「模拟面试语音通话」实验开关隐藏的两张卡索引（ISSUE-015）。条目保留在 SETTINGS_INDEX，只在运行时过滤。 */
+const VOICE_CALL_INDEX_IDS = ["interview-voice", "interview-camera"];
+
 /**
  * 按关键词过滤索引。空格分词、全部词都命中才算（"语音 音色" 收窄到一张卡），
  * 空串返回空数组——空输入不该把十组全部摊开。
@@ -159,7 +163,9 @@ export function indexEntryHaystack(entry: SettingsIndexEntry): string {
 export function searchSettingsEntries(query: string): SettingsIndexEntry[] {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [];
+  const callEnabled = isExperimentalEnabled("interviewVoiceCall");
   return SETTINGS_INDEX.filter((entry) => {
+    if (!callEnabled && VOICE_CALL_INDEX_IDS.includes(entry.id)) return false;
     const haystack = indexEntryHaystack(entry);
     return terms.every((term) => haystack.includes(term));
   });

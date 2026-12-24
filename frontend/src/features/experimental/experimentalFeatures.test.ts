@@ -18,6 +18,7 @@ const FEATURES: ExperimentalFeature[] = [
   "resumeVoiceMemo",
   "jobUrlImport",
   "applyLoginStatus",
+  "interviewVoiceCall",
 ];
 
 function storageKey(feature: ExperimentalFeature): string {
@@ -84,15 +85,18 @@ describe("experimentalFeatures · 写入与订阅", () => {
     setExperimentalFeature("externalResumeEdit", true);
     setExperimentalFeature("externalResumeRevisions", true);
     setExperimentalFeature("resumeVoiceMemo", true);
+    setExperimentalFeature("interviewVoiceCall", true);
 
     resetExperimentalFeaturesForTests();
 
     expect(isExperimentalEnabled("externalResumeEdit")).toBe(false);
     expect(isExperimentalEnabled("externalResumeRevisions")).toBe(false);
     expect(isExperimentalEnabled("resumeVoiceMemo")).toBe(false);
+    expect(isExperimentalEnabled("interviewVoiceCall")).toBe(false);
     expect(window.localStorage.getItem(storageKey("externalResumeEdit"))).toBeNull();
     expect(window.localStorage.getItem(storageKey("externalResumeRevisions"))).toBeNull();
     expect(window.localStorage.getItem(storageKey("resumeVoiceMemo"))).toBeNull();
+    expect(window.localStorage.getItem(storageKey("interviewVoiceCall"))).toBeNull();
   });
 });
 

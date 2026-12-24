@@ -42,6 +42,7 @@ import type { VoiceOption } from "../../features/interview-voice/VoiceSettingsPo
 import type { InterviewMessage } from "../../types";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
+import { useExperimentalFeature } from "../../features/experimental/experimentalFeatures";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
 import "../../styles/interview-voice.css";
 
@@ -94,6 +95,8 @@ export function Composer({
   sessionId?: number | null;
 }) {
   const locale = useLocale();
+  // ISSUE-015：实时语音 / 语音通话收为实验性功能，默认关闭；关闭只隐藏入口，不动已存语音设置与录像。
+  const callEnabled = useExperimentalFeature("interviewVoiceCall");
   const [settings] = useVoiceSettings();
   const [liveRoomOpen, setLiveRoomOpen] = useState(false);
   const [assistantSpeaking, setAssistantSpeaking] = useState(false);
@@ -267,7 +270,15 @@ export function Composer({
     setLiveRoomOpen(false);
   };
 
-  if (liveRoomOpen) {
+  // 通话中实验开关被关掉：走现有退房逻辑停 mic/TTS、释放轨道、清状态，不再残留占用麦克风。
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- 开关被关必须立刻退房，无处可延后 */
+    if (!callEnabled && liveRoomOpen) closeLiveRoom();
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- closeLiveRoom 每次渲染重建，列入依赖只会每次重跑
+  }, [callEnabled, liveRoomOpen]);
+
+  if (liveRoomOpen && callEnabled) {
     const notice = fallbackReason
       ? t("interviewVoice.room.fallbackReason", { reason: fallbackReason })
       : speechError || tts?.available === false
@@ -319,25 +330,29 @@ export function Composer({
             }
           }}
         />
-        <InterviewVoiceBar
-          voice={realtimeVoice}
-          mode={voiceMode}
-          onModeChange={setVoiceMode}
-          disabled={submitting}
-        />
+        {callEnabled && (
+          <InterviewVoiceBar
+            voice={realtimeVoice}
+            mode={voiceMode}
+            onModeChange={setVoiceMode}
+            disabled={submitting}
+          />
+        )}
         <div className="interview-composer-actions">
           <Typography.Text type="secondary">{t("interview.hint.dontKnow")}</Typography.Text>
           <Space size={8} align="center" wrap>
             {/* 通话入口移进操作行（原来是独占一行的次要按钮，把作答区切成两段）。 */}
-            <Button
-              ref={liveRoomTriggerRef}
-              className="interview-composer__live-room"
-              icon={<VideoCameraOutlined aria-hidden="true" />}
-              disabled={!realtimeVoice.supported || undefined}
-              onClick={() => setLiveRoomOpen(true)}
-            >
-              {t("interviewVoice.room.enter")}
-            </Button>
+            {callEnabled && (
+              <Button
+                ref={liveRoomTriggerRef}
+                className="interview-composer__live-room"
+                icon={<VideoCameraOutlined aria-hidden="true" />}
+                disabled={!realtimeVoice.supported || undefined}
+                onClick={() => setLiveRoomOpen(true)}
+              >
+                {t("interviewVoice.room.enter")}
+              </Button>
+            )}
             {/* 语音与提交同在一行；录音中提交按钮换成「请先结束录音」的禁用态。 */}
             <VoiceButton
               voice={voice}

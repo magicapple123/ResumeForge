@@ -2,9 +2,9 @@
 /**
  * 设置 · 界面与操作 · 实验性功能（Q4-C）。
  *
- * 三个默认关闭的测试开关：外部简历编辑、历史版本、制作台口述一条（ISSUE-004）。
- * 即时保存、没有保存按钮（与语言卡、默认视图卡同一口径）；关闭只隐藏入口，
- * 不删除任何历史版本数据。
+ * 默认关闭的测试开关：外部简历编辑、历史版本、制作台口述一条、岗位链接导入、
+ * 投递台登录状态、模拟面试语音通话。即时保存、没有保存按钮（与语言卡、默认视图卡
+ * 同一口径）；关闭只隐藏入口，不删除任何历史版本数据。
  */
 import { Alert, Card, Space, Switch, Tag, Typography } from "antd";
 import { t } from "../../i18n";
@@ -53,6 +53,12 @@ const ROWS: readonly ExperimentalRow[] = [
     labelKey: "settings.experimental.applyLoginStatus.label",
     hintKey: "settings.experimental.applyLoginStatus.hint",
     testId: "switch-apply-login-status",
+  },
+  {
+    feature: "interviewVoiceCall",
+    labelKey: "settings.experimental.interviewVoiceCall.label",
+    hintKey: "settings.experimental.interviewVoiceCall.hint",
+    testId: "switch-interview-voice-call",
   },
 ];
 

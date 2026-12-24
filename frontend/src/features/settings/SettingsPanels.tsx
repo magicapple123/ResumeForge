@@ -59,6 +59,7 @@ import UpdateCard from "./UpdateCard";
 import HelpDiagnosticsCard from "./HelpDiagnosticsCard";
 import NotificationsCard from "./NotificationsCard";
 import ExperimentalFeaturesCard from "./ExperimentalFeaturesCard";
+import { useExperimentalFeature } from "../experimental/experimentalFeatures";
 import ReminderPopupCard from "./ReminderPopupCard";
 import DesktopLaunchAtLoginCard from "./DesktopLaunchAtLoginCard";
 import ConnectionsCard from "./ConnectionsCard";
@@ -145,17 +146,22 @@ export function MemorySkillsPanel({ skillsCard }: MemorySkillsPanelProps) {
   );
 }
 
-/** 语音与面试：转写服务、实时通话的音色语速、面试镜头。 */
+/** 语音与面试：转写服务常驻；面试语音 / 镜头卡随实验开关显示（ISSUE-015）。 */
 export function VoicePanel() {
   useLocale();
+  const callEnabled = useExperimentalFeature("interviewVoiceCall");
   return (
     <>
       {/* 语音转写（T12）：独立 ASR 服务，地址与 Key 不跟大模型配置共用。 */}
       <AsrSettingsCard />
-      {/* 面试语音（Q1-D）：实时通话的音色 / 语速 / 断句 / 自动发送等全量参数，存在本机。 */}
-      <InterviewVoiceSettingsCard />
-      {/* 面试镜头（F18）：默认关；录像不进备份，设置卡里写明。 */}
-      <InterviewCameraSettingsCard />
+      {callEnabled && (
+        <>
+          {/* 面试语音（Q1-D）：实时通话的音色 / 语速 / 断句 / 自动发送等全量参数，存在本机。 */}
+          <InterviewVoiceSettingsCard />
+          {/* 面试镜头（F18）：默认关；录像不进备份，设置卡里写明。 */}
+          <InterviewCameraSettingsCard />
+        </>
+      )}
     </>
   );
 }

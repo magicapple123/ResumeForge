@@ -13,12 +13,24 @@
  */
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  resetExperimentalFeaturesForTests,
+  setExperimentalFeature,
+} from "../experimental/experimentalFeatures";
 import { SETTINGS_INDEX, searchSettingsEntries } from "./settingsIndex";
 import { SETTINGS_SECTIONS, parseSettingsSection } from "./settingsSections";
 import type { SettingsSectionKey } from "./settingsSections";
 
 declare const process: { cwd(): string };
+
+beforeEach(() => {
+  resetExperimentalFeaturesForTests();
+});
+
+afterEach(() => {
+  resetExperimentalFeaturesForTests();
+});
 
 /** Panel 名 → 分组键。十组各一个 Panel。 */
 const PANEL_SECTIONS: Record<string, SettingsSectionKey> = {
@@ -146,13 +158,22 @@ describe("设置项索引", () => {
   });
 
   it("finds the interview voice card by the word 音色 and the camera card by 镜头", () => {
+    setExperimentalFeature("interviewVoiceCall", true);
     expect(searchSettingsEntries("音色").map((entry) => entry.id)).toEqual(["interview-voice"]);
     const camera = searchSettingsEntries("镜头");
     expect(camera.map((entry) => entry.id)).toEqual(["interview-camera"]);
     expect(camera[0].section).toBe("voice");
   });
 
+  it("hides the interview voice and camera cards from search while the call feature is off", () => {
+    // ISSUE-015：默认关闭时两张卡的索引项在运行时被剔除；条目本身仍登记在 SETTINGS_INDEX。
+    expect(searchSettingsEntries("音色").map((entry) => entry.id)).toEqual([]);
+    expect(searchSettingsEntries("镜头").map((entry) => entry.id)).toEqual([]);
+    expect(searchSettingsEntries("语音 音色").map((entry) => entry.id)).toEqual([]);
+  });
+
   it("narrows results with multiple terms and returns nothing for an empty query", () => {
+    setExperimentalFeature("interviewVoiceCall", true);
     expect(searchSettingsEntries("   ")).toEqual([]);
     // 两个词都要命中：只有「面试语音」同时落在"语音"与"音色"上。
     expect(searchSettingsEntries("语音 音色").map((entry) => entry.id)).toEqual([

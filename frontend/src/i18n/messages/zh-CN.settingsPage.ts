@@ -52,7 +52,7 @@ const settingsPage = {
     "助手记住哪些求职事实、什么时候主动建任务卡，以及它能读哪些技能。记忆与技能都跟着当前数据集走。",
   "settings.memorySkills.sourceMessageDeleted": "来源消息已删除",
   "settings.voice.intro":
-    "语音转写服务、实时通话的音色与节奏，以及面试时的镜头。这些参数存在本机，不随数据集切换。",
+    "语音转写服务；开启实验性功能后还包括面试语音与面试镜头。这些参数存在本机，不随数据集切换。",
   "settings.appearance.intro":
     "界面语言、简历导出用的字体、侧栏入口与投投悬浮球。这几项都是「看着它、点着它」的设置，改完即时生效。",
   "settings.appearance.group.title": "语言、字体与导航",
@@ -83,6 +83,9 @@ const settingsPage = {
   "settings.experimental.applyLoginStatus.label": "投递台登录状态",
   "settings.experimental.applyLoginStatus.hint":
     "显示投递台「登录状态」按钮与状态抽屉；关闭即隐藏，不影响已有浏览器登录态。",
+  "settings.experimental.interviewVoiceCall.label": "模拟面试语音通话",
+  "settings.experimental.interviewVoiceCall.hint":
+    "在模拟面试作答区显示「开启实时语音」与「进入语音通话」，并在设置里显示「面试语音」「面试 · 镜头」卡；关闭即隐藏，不影响已存的语音设置和录像。测试阶段，可能不稳定。",
   "settings.experimental.autoSaveHint": "切换即生效并自动保存。",
   "settings.about.buildFull": "构建于 {time} · 提交 {commit}",
   "settings.about.buildTime": "构建于 {time}",

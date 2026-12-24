@@ -18,7 +18,8 @@ export type ExperimentalFeature =
   | "externalResumeRevisions"
   | "resumeVoiceMemo"
   | "jobUrlImport"
-  | "applyLoginStatus";
+  | "applyLoginStatus"
+  | "interviewVoiceCall";
 
 const STORAGE_PREFIX = "resumeforge.experimental.";
 
@@ -28,6 +29,7 @@ const ALL_FEATURES: readonly ExperimentalFeature[] = [
   "resumeVoiceMemo",
   "jobUrlImport",
   "applyLoginStatus",
+  "interviewVoiceCall",
 ];
 
 type Listener = () => void;
@@ -41,6 +43,7 @@ const sessionValues: Record<ExperimentalFeature, boolean> = {
   resumeVoiceMemo: false,
   jobUrlImport: false,
   applyLoginStatus: false,
+  interviewVoiceCall: false,
 };
 
 function storageKey(feature: ExperimentalFeature): string {

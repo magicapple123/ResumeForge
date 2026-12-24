@@ -11,6 +11,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import SettingsPage from "./SettingsPage";
+import {
+  resetExperimentalFeaturesForTests,
+  setExperimentalFeature,
+} from "../features/experimental/experimentalFeatures";
 import { t } from "../i18n";
 
 const apiMocks = vi.hoisted(() => ({
@@ -159,6 +163,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetExperimentalFeaturesForTests();
   vi.clearAllMocks();
 });
 
@@ -351,6 +356,7 @@ describe("SettingsPage 分组导航", () => {
   });
 
   it("jumps to the voice section and highlights the card when searching 音色", async () => {
+    setExperimentalFeature("interviewVoiceCall", true);
     renderPage();
     await waitFor(() => expect(apiMocks.getLLMConfig).toHaveBeenCalledOnce());
 
@@ -368,5 +374,13 @@ describe("SettingsPage 分组导航", () => {
       "aria-current",
       "page",
     );
+  });
+
+  it("hides the interview voice and camera cards when the call feature is off by default", async () => {
+    renderPage();
+    await waitFor(() => expect(apiMocks.getLLMConfig).toHaveBeenCalledOnce());
+
+    expect(screen.queryByText(t("interviewVoice.settings.cardTitle"))).not.toBeInTheDocument();
+    expect(screen.queryByText(t("interviewCamera.settings.title"))).not.toBeInTheDocument();
   });
 });

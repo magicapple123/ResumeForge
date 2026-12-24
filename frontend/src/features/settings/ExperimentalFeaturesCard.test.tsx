@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 实验性功能卡片（Q4-C）：三个开关默认关、即时保存（无保存按钮）；
+ * 实验性功能卡片（Q4-C）：六个开关默认关、即时保存（无保存按钮）；
  * Beta 标签、warning 说明与"切换即生效"提示都在卡片上。
  */
 import { App as AntdApp } from "antd";
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("ExperimentalFeaturesCard（Q4-C）", () => {
-  it("五个开关默认关闭，卡片带 Beta 标签与通用的 warning 说明", () => {
+  it("六个开关默认关闭，卡片带 Beta 标签与通用的 warning 说明", () => {
     renderCard();
 
     expect(editSwitch()).not.toBeChecked();
@@ -49,8 +49,9 @@ describe("ExperimentalFeaturesCard（Q4-C）", () => {
     expect(voiceMemoSwitch()).not.toBeChecked();
     expect(screen.getByTestId("switch-job-url-import")).not.toBeChecked();
     expect(screen.getByTestId("switch-apply-login-status")).not.toBeChecked();
-    expect(screen.getAllByRole("switch")).toHaveLength(5);
-    expect(screen.getAllByTestId("beta-tag")).toHaveLength(5);
+    expect(screen.getByTestId("switch-interview-voice-call")).not.toBeChecked();
+    expect(screen.getAllByRole("switch")).toHaveLength(6);
+    expect(screen.getAllByTestId("beta-tag")).toHaveLength(6);
     expect(screen.getByRole("alert")).toHaveTextContent(t("settings.experimental.warning"));
     // ISSUE-004：warning 不再限定"只在外部简历详情中出现"，改成通用措辞。
     expect(t("settings.experimental.warning")).not.toContain("外部简历");
@@ -93,6 +94,24 @@ describe("ExperimentalFeaturesCard（Q4-C）", () => {
     expect(urlSwitch).not.toBeChecked();
     expect(window.localStorage.getItem("resumeforge.experimental.jobUrlImport")).toBe("0");
     expect(loginSwitch).toBeChecked();
+  });
+
+  it("「模拟面试语音通话」开关默认关，独立写入各自 localStorage 键，不影响其它开关", () => {
+    renderCard();
+    const callSwitch = screen.getByTestId("switch-interview-voice-call");
+    const loginSwitch = screen.getByTestId("switch-apply-login-status");
+
+    expect(callSwitch).not.toBeChecked();
+    expect(window.localStorage.getItem("resumeforge.experimental.interviewVoiceCall")).toBeNull();
+
+    fireEvent.click(callSwitch);
+    expect(callSwitch).toBeChecked();
+    expect(window.localStorage.getItem("resumeforge.experimental.interviewVoiceCall")).toBe("1");
+    expect(loginSwitch).not.toBeChecked();
+
+    fireEvent.click(callSwitch);
+    expect(callSwitch).not.toBeChecked();
+    expect(window.localStorage.getItem("resumeforge.experimental.interviewVoiceCall")).toBe("0");
   });
 
   it("点开编辑开关即写入存储并保持勾选；再点一次关回", () => {

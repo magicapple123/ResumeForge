@@ -5,7 +5,11 @@
  */
 import { App as AntdApp } from "antd";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  resetExperimentalFeaturesForTests,
+  setExperimentalFeature,
+} from "../../features/experimental/experimentalFeatures";
 import type { UseInterviewVoiceOptions } from "../../features/interview-voice/useInterviewVoice";
 import { t } from "../../i18n";
 
@@ -80,6 +84,13 @@ function renderComposer(props: { value?: string; submitting?: boolean } = {}) {
 
 beforeEach(() => {
   realtime.options = null;
+  resetExperimentalFeaturesForTests();
+  // 既有用例覆盖实时语音 / 通话路径：先把实验开关打开。
+  setExperimentalFeature("interviewVoiceCall", true);
+});
+
+afterEach(() => {
+  resetExperimentalFeaturesForTests();
 });
 
 describe("Composer + 实时语音（#26 P0）", () => {
@@ -127,5 +138,24 @@ describe("Composer + 实时语音（#26 P0）", () => {
     expect(screen.getByText(t("interviewVoice.mode.alwaysOn"))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: t("interview.action.submit") }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("实验开关关闭时隐藏语音条与通话入口，听写麦克风、文字输入与提交保留", () => {
+    resetExperimentalFeaturesForTests();
+    renderComposer({ value: "回答内容" });
+
+    // 语音条（常开模式）与「进入语音通话」按钮、通话退出按钮都不再出现。
+    expect(screen.queryByText(t("interviewVoice.mode.alwaysOn"))).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: t("interviewVoice.room.enter") }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: t("interviewVoice.room.exit") }),
+    ).not.toBeInTheDocument();
+
+    // 作答文字框、手动提交与听写麦克风（VoiceButton）保留。
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("interview.action.submit") })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("voiceInput.aria.start") })).toBeInTheDocument();
   });
 });

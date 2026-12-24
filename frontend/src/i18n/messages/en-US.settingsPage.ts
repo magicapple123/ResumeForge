@@ -45,7 +45,7 @@ const settingsPage = {
     "Which job-search facts the assistant remembers, when it creates task cards on its own, and which skills it may read. Memory and skills follow the current dataset.",
   "settings.memorySkills.sourceMessageDeleted": "Source message deleted",
   "settings.voice.intro":
-    "Transcription service, the timbre and pacing of live calls, and the camera used in interviews. These stay on this machine and do not switch with datasets.",
+    "Transcription service; when the experimental feature is enabled, this also covers interview voice and camera. These stay on this machine and do not switch with datasets.",
   "settings.appearance.intro":
     "Interface language, the font used for exported resumes, sidebar entries and the floating orb. These are the settings you look at and click every day, so each change applies immediately.",
   "settings.appearance.group.title": "Language, font and navigation",
@@ -80,6 +80,9 @@ const settingsPage = {
   "settings.experimental.applyLoginStatus.label": "Login status in Apply",
   "settings.experimental.applyLoginStatus.hint":
     "Show the Login status button and drawer in Apply. Off hides them and keeps existing browser logins.",
+  "settings.experimental.interviewVoiceCall.label": "Voice calls in mock interviews",
+  "settings.experimental.interviewVoiceCall.hint":
+    "Show the live voice bar and Enter voice call button in mock interviews, plus the Interview voice and Interview camera cards in settings. Off hides them and keeps saved voice settings and recordings. Experimental and may be unstable.",
   "settings.experimental.autoSaveHint": "Switching applies and saves instantly.",
   "settings.about.buildFull": "Built {time} · commit {commit}",
   "settings.about.buildTime": "Built {time}",
