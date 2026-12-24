@@ -20,11 +20,12 @@
   width: max-content;
   max-width: 200px;
   padding: 4px;
-  /* DF-3 / T09：限高 + 滚动**挂在菜单本身**。
-     挂到父级 `.rf-inline-mark-popup` 时，父级的 `overflow-y: auto` 会把子元素
-     （`.ant-dropdown-menu`，antd v6 的 boxShadow 宿主）的阴影裁掉——四边缺一条。
-     元素自己的 overflow 不裁自己的阴影，所以必须在这一层。 */
-  max-height: calc(100vh - 16px);
+  flex: 1 1 auto;
+  min-height: 0;
+  /* DF-3 / ISSUE-002：限高按落点剩余可用高度（CSS 变量由组件按上/下方写入），
+     兜底视口高−16px（桌面标题栏已在 --rf-viewport-h 里扣掉）。滚动挂在菜单本身，
+     避免父级滚动容器裁掉子菜单 boxShadow。 */
+  max-height: var(--rf-inline-menu-max-h, calc(var(--rf-viewport-h) - 16px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -60,6 +61,9 @@
   min-width: 0;
   width: max-content;
   max-width: 200px;
+  max-height: var(--rf-inline-menu-max-h, calc(var(--rf-viewport-h) - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .rf-inline-mark-menu-popup.ant-dropdown-menu .ant-dropdown-menu-item {
@@ -74,16 +78,20 @@
 }
 
 /*
- * DF-3：菜单限高 + 内部滚动。
- *
- * 6 项 + 分隔线已接近 280px，「插入链接…」展开后更高；没有上限时 antd 的
- * `overflow.adjustY` 会把整块菜单往上推，体感就是"总在光标上方"。上限放这里，
- * 翻转判定仍只用**打开时**测到的高度（子菜单/链接输入框的增高靠这条兜底）。
+ * DF-3 / ISSUE-002：菜单外壳（菜单列表 + 链接输入行）用 flex 列布局：列表区单独滚动，
+ * 链接行固定在底部随菜单一起夹取。外壳 `overflow: visible` 保留——不能再写 overflow，
+ * 否则父级滚动容器会裁掉子菜单的 boxShadow。限高只落在列表区（`.ant-dropdown-menu`），
+ * 外壳不再套 max-height：否则链接行会被裁出外壳、溢到菜单下方（2026-12-25 实机复核）。
  */
 .rf-inline-mark-popup {
-  /* 限高与滚动已挪到 `.rf-inline-mark-menu .ant-dropdown-menu`（见上）。
-     这里**不能再写 overflow** —— 父级滚动容器会裁掉子菜单的 boxShadow。 */
+  display: flex;
+  flex-direction: column;
   overflow: visible;
+}
+
+/* 链接输入行固定在底部，不参与列表区滚动。 */
+.rf-inline-mark-popup > .ant-space {
+  flex: 0 0 auto;
 }
 
 /*

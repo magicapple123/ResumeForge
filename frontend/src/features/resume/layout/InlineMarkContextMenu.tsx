@@ -17,13 +17,13 @@
  * ## 复用同一批纯函数
  *
  * 菜单项与工具条走同样的 `toggleBoldMark` / `applyStyleMark` / `clearInlineMarks` /
- * `insertLinkMark`，不在这里重写标记规则。
+ * `insertLinkMark`，不在这里重写标记规则。测量/视口/遮罩层级见 `useInlineMenuMeasure`，
+ * 落点计算见 `inlineMarkMenuMeasure`，弹层外壳见 `InlineMarkPopup`。
  */
-import { Button, Dropdown, Input, Space } from "antd";
+import { Dropdown } from "antd";
 import type { MenuProps } from "antd";
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -33,16 +33,16 @@ import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
-import { anchoredPlacement, triggerTargetOffset } from "../../../utils/anchoredPlacement";
-import { FALLBACK_MENU_SIZE, MEASURE_RETRY_LIMIT } from "./inlineMarkMenuMeasure";
+import { triggerTargetOffset } from "../../../utils/anchoredPlacement";
+import { FALLBACK_MENU_SIZE, computeInlineMenuPlacement } from "./inlineMarkMenuMeasure";
 import { buildFormatItems } from "./inlineMarkMenuItems";
+import { liveMenuRange, type MenuAnchor, type MenuSnapshot } from "./inlineMarkMenuSelection";
 import {
   applyStyleMark,
   clearInlineMarks,
   insertLinkMark,
   toggleBoldMark,
   type InlineEdit,
-  type InlineRange,
 } from "./inlineMarks";
 import {
   richClearAttribute,
@@ -57,17 +57,11 @@ import { useActiveWritingResume } from "../writing/activeResume";
 import { requestAiPolish, requestWriting } from "../../ai-polish/aiPolishIntent";
 import { targetFromFieldSelection } from "../../ai-polish/selectionTarget";
 import type { CloseReason } from "../../context-menu/overlayPresenceStore";
+import { useMenuDismiss } from "../../context-menu/useMenuDismiss";
 import { useInlineMenuPresence } from "./useInlineMenuPresence";
+import { useInlineMenuMeasure } from "./useInlineMenuMeasure";
+import { InlineMarkPopup } from "./InlineMarkPopup";
 import "../../../styles/inline-mark-menu.css";
-
-/** DF-3：菜单与光标之间的间距（下方看下沿、上方看上沿，都不贴死指针）。 */
-const MENU_GAP = 4;
-
-/**
- * I-11：测量重试的上限与兜底判定住在 `inlineMarkMenuMeasure`（纯函数，可逐值断言）。
- * portal 因异常一直没挂上时**不能**让菜单永远不可见——退化成"位置可能不准但能用"，
- * 比"右键点了没反应"好。
- */
 
 /**
  * I-11：菜单外壳的隐藏样式——**落点还没算出来时连 antd 的 `.ant-dropdown` 一起隐藏**。
@@ -86,34 +80,12 @@ interface Props {
   children: ReactNode;
 }
 
-interface Snapshot {
-  element: HTMLInputElement | HTMLTextAreaElement;
-  text: string;
-  range: InlineRange;
-}
-
-/** 右键落点（视口坐标）与该时刻宿主（卡片）的左上角——antd 的 targetOffset 是相对宿主的。 */
-interface Anchor {
-  x: number;
-  y: number;
-  hostLeft: number;
-  hostTop: number;
-}
-
-function liveRange(target: EventTarget | null): Snapshot | null {
-  if (!(target instanceof HTMLInputElement) && !(target instanceof HTMLTextAreaElement))
-    return null;
-  const start = target.selectionStart ?? 0;
-  const end = target.selectionEnd ?? start;
-  return end > start ? { element: target, text: target.value, range: { start, end } } : null;
-}
-
 export default function InlineMarkContextMenu({ onCommit, disabled = false, children }: Props) {
   useLocale();
   /** 当前打开的简历（写作增强需要 resume_id）；`null` 时这一项不出现。 */
   const activeResumeId = useActiveWritingResume();
   const [open, setOpen] = useState(false);
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<MenuSnapshot | null>(null);
   const [linkMode, setLinkMode] = useState(false);
   /**
    * 与 `linkMode` 同步的 ref：antd 的 Dropdown 在菜单项点击的**同一拍**就上报
@@ -127,20 +99,16 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
    */
   const closingRef = useRef<CloseReason | null>(null);
   const [url, setUrl] = useState("");
-  const [anchor, setAnchor] = useState<Anchor | null>(null);
-  /** 菜单实测尺寸（DF-3：先测后定；未测到前弹层 `visibility: hidden`）。 */
-  const [menuSize, setMenuSize] = useState<{ width: number; height: number } | null>(null);
-  const [viewport, setViewport] = useState(() => ({
-    width: window.innerWidth,
-    height: window.innerHeight,
-  }));
-  /** 遮罩层级 = 菜单弹层层级 - 1（主题的 zIndexPopupBase 可在运行时被改，所以实测）。 */
-  const [maskZIndex, setMaskZIndex] = useState<number | null>(null);
-
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const popupRef = useRef<HTMLDivElement | null>(null);
-  /** I-11：本轮打开已经重试了几次（超限后强制显示）。 */
-  const attempts = useRef(0);
+  const {
+    popupRef,
+    menuSize,
+    viewport,
+    maskZIndex,
+    reset: resetMeasure,
+    syncViewport,
+  } = useInlineMenuMeasure(open);
   /** 占用登记：菜单开着期间抑制划词条；关闭带原因释放（ISSUE-004）。 */
   const { release: releasePresence } = useInlineMenuPresence(open);
 
@@ -154,52 +122,11 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     setLinkMode(false);
     setUrl("");
     setAnchor(null);
-    setMenuSize(null);
-    setMaskZIndex(null);
+    resetMeasure();
   };
 
-  /**
-   * DF-3：打开后量一次菜单的**实际**尺寸，再决定下方还是上方。
-   *
-   * 只在打开（以及 resize）时量：子菜单与「插入链接…」造成的增高由 `max-height` 兜底，
-   * 不反过来推动主菜单跳动。同样只在测量完成后才让弹层可见，避免"先闪一下再翻上去"。
-   */
-  useLayoutEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    attempts.current = 0;
-    const measure = () => {
-      if (cancelled) return;
-      const node = popupRef.current;
-      if (!node) {
-        // 弹层由 antd portal 挂载，可能比这次 commit 晚一拍；等一帧再量。
-        // I-11：但重试必须有上限——无限等下去会让菜单永远停在 `visibility: hidden`。
-        attempts.current += 1;
-        if (attempts.current >= MEASURE_RETRY_LIMIT) {
-          setMenuSize(FALLBACK_MENU_SIZE);
-          return;
-        }
-        window.setTimeout(measure, 16);
-        return;
-      }
-      const rect = node.getBoundingClientRect();
-      setMenuSize({ width: rect.width, height: rect.height });
-      const overlay = node.closest(".ant-dropdown") as HTMLElement | null;
-      const zIndex = overlay ? Number.parseInt(window.getComputedStyle(overlay).zIndex, 10) : NaN;
-      setMaskZIndex(Number.isFinite(zIndex) ? zIndex - 1 : null);
-    };
-    measure();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, viewport]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [open]);
+  // 滚动 / resize / 窗口失焦关闭：复用全局 useMenuDismiss 口径（菜单内部列表滚动不关）。
+  useMenuDismiss(open, close, { closeOnOutsidePointer: false });
 
   /**
    * I-25 / DF-2：点菜单外任意处关闭。
@@ -243,21 +170,21 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
 
   const onContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (disabled) return;
-    const picked = liveRange(event.target);
+    const picked = liveMenuRange(event.target);
     // 空选区 / 非输入框：放行原生菜单（不 preventDefault、不打开）。
     if (!picked) return;
     event.preventDefault();
     const rect = event.currentTarget.getBoundingClientRect();
     // DF-3：窗口在两次右键之间缩放过时，`viewport` 仍是打开时的旧值（监听只在菜单开着时挂），
     // 会让翻转判定拿旧高度算。每次打开都先对齐当前视口。
-    setViewport({ width: window.innerWidth, height: window.innerHeight });
+    syncViewport();
     setAnchor({
       x: event.clientX,
       y: event.clientY,
       hostLeft: rect.left,
       hostTop: rect.top,
     });
-    setMenuSize(null);
+    resetMeasure();
     setSnapshot(picked);
     closingRef.current = null;
     linkModeRef.current = false;
@@ -267,16 +194,12 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
   };
 
   /**
-   * DF-3 落点：下方优先；放不下翻到光标上方（菜单底边贴光标，留 `MENU_GAP`）。
-   * 尺寸测到之前不定位也不显示（`visibility: hidden`），避免闪跳。
-   */
-  /**
-   * 落点**永远**用真实尺寸或兜底尺寸算：`placement === null` 时 `targetOffset` 会退化成
-   * `[0, 0]`，而 `[0, 0]` 的语义是"贴宿主左上角"——这正是首帧闪在宿主左上角的原因。
-   * 能不能显示是另一件事，由下面的 `placed` 单独控制。
+   * DF-3 落点：下方优先，放不下翻到光标上方；落点永远用真实或兜底尺寸算，
+   * `placement === null` 时 `targetOffset` 退化 `[0,0]`（贴宿主左上角，首帧闪位原因）；
+   * 能不能显示由 `placed` 单独控制。
    */
   const placement = anchor
-    ? anchoredPlacement(
+    ? computeInlineMenuPlacement(
         {
           top: anchor.y,
           left: anchor.x,
@@ -287,7 +210,6 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
         },
         viewport,
         menuSize ?? FALLBACK_MENU_SIZE,
-        { gap: MENU_GAP, alignX: "start" },
       )
     : null;
   /** 可见性：**测得真实尺寸之后**才显示（位置在测量期间已经按兜底尺寸算好了）。 */
@@ -460,34 +382,16 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
           if (!next) close("outside");
         }}
         popupRender={(menu) => (
-          <div
-            ref={popupRef}
-            className="rf-inline-mark-popup"
-            data-placement={placement?.side ?? "below"}
-            // 双保险：真正让首帧不可见的是上方的 `styles.root`（外层），这里保留内层隐藏，
-            // 免得 antd 某次升级把 `styles.root` 合并进 class 之后又闪回来。
-            style={placed ? undefined : { visibility: "hidden" }}
-          >
-            {/* I-25：菜单项 mousedown 会夺走输入框焦点、选区随之消失（点完「加粗」没反应）。
-                在菜单容器上拦住默认行为；链接输入框在容器外，不受影响。 */}
-            <div onMouseDown={(event) => event.preventDefault()}>{menu}</div>
-            {linkMode ? (
-              <Space size={6} style={{ padding: "6px 8px" }}>
-                <Input
-                  size="small"
-                  autoFocus
-                  value={url}
-                  placeholder={t("typography.inline.linkPlaceholder")}
-                  aria-label={t("typography.inline.linkPlaceholder")}
-                  onChange={(event) => setUrl(event.target.value)}
-                  onPressEnter={confirmLink}
-                />
-                <Button size="small" type="primary" onClick={confirmLink}>
-                  {t("typography.inline.linkApply")}
-                </Button>
-              </Space>
-            ) : null}
-          </div>
+          <InlineMarkPopup
+            popupRef={popupRef}
+            menu={menu}
+            linkMode={linkMode}
+            url={url}
+            placed={placed}
+            placement={placement}
+            onUrlChange={setUrl}
+            onConfirmLink={confirmLink}
+          />
         )}
       >
         <div className="rf-inline-mark-host" ref={hostRef} onContextMenu={onContextMenu}>

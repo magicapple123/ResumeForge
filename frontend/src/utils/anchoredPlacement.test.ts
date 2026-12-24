@@ -93,6 +93,36 @@ describe("anchoredPlacement", () => {
     expect(placement.top).toBe(128);
     expect(placement.left + 160).toBe(450);
   });
+
+  it("默认不开翻左：右侧贴边仍只做夹取（既有行为不变）", () => {
+    const placement = anchoredPlacement(
+      point(1_150, 100),
+      VIEWPORT,
+      { width: 220, height: 280 },
+      { gap: 4, alignX: "start" },
+    );
+    expect(placement.left).toBe(1_200 - 220);
+  });
+
+  it("flipLeft：右侧放不下时向左翻到光标左侧", () => {
+    const placement = anchoredPlacement(
+      point(1_150, 100),
+      VIEWPORT,
+      { width: 220, height: 280 },
+      { gap: 4, alignX: "start", flipLeft: true },
+    );
+    expect(placement.left).toBe(1_150 - 4 - 220);
+  });
+
+  it("flipLeft：翻左后仍被夹进视口（光标贴左缘不出现负坐标）", () => {
+    const placement = anchoredPlacement(
+      point(-20, 100),
+      VIEWPORT,
+      { width: 220, height: 280 },
+      { gap: 4, alignX: "start", flipLeft: true },
+    );
+    expect(placement.left).toBe(0);
+  });
 });
 
 describe("triggerTargetOffset", () => {

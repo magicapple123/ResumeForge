@@ -41,4 +41,12 @@ describe("行内格式右键菜单紧凑档（ISSUE-011）", () => {
     expect(source).toContain(".rf-inline-mark-menu-popup");
     expect(source).toContain("font-size: 13px");
   });
+
+  it("外壳不套限高：链接输入行纳入外壳，限高只落在菜单列表区", () => {
+    const source = css();
+    const shell = source.match(/\.rf-inline-mark-popup\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(shell).not.toContain("max-height");
+    // 列表区仍按剩余可用高度限高（CSS 变量由组件写入）。
+    expect(source).toContain("--rf-inline-menu-max-h");
+  });
 });

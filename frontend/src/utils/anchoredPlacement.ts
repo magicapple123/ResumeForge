@@ -47,6 +47,11 @@ export interface AnchoredPlacementOptions {
    * - `start`：浮层左边缘贴锚点左边缘（右键菜单跟随光标）。
    */
   alignX?: "center" | "start";
+  /**
+   * `alignX: "start"` 且右侧放不下时，向左翻到锚点左侧（右键菜单形态，默认 false）。
+   * 划词浮条（center 对齐）不翻左；本参默认关闭，保持既有行为不变。
+   */
+  flipLeft?: boolean;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -72,10 +77,19 @@ export function anchoredPlacement(
   const gap = options.gap ?? 0;
   const margin = options.margin ?? 0;
   const alignX = options.alignX ?? "center";
+  const flipLeft = options.flipLeft ?? false;
 
   const maxLeft = Math.max(margin, viewport.width - menu.width - margin);
-  const rawLeft =
-    alignX === "center" ? anchor.left + anchor.width / 2 - menu.width / 2 : anchor.left;
+  let rawLeft: number;
+  if (alignX === "center") {
+    rawLeft = anchor.left + anchor.width / 2 - menu.width / 2;
+  } else {
+    rawLeft = anchor.left;
+    if (flipLeft && anchor.left + menu.width > viewport.width - margin) {
+      // 右侧贴边放不下：向左翻到光标左侧，仍由下方 clamp 兜底防负坐标 / 超宽。
+      rawLeft = anchor.left - gap - menu.width;
+    }
+  }
   const left = clamp(rawLeft, margin, maxLeft);
 
   const maxTop = Math.max(margin, viewport.height - menu.height - margin);
