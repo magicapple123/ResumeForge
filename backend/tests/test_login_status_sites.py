@@ -85,10 +85,10 @@ def test_check_site_rejects_host_outside_inventory(db_session):
         # I-29：公开页内容完整也不再是 ok——"没看到登录墙"对公开页恒真。
         ({"href": "https://x.example.com/jobs", "text": "岗位列表 " * 40}, "unknown"),
         ({"href": "https://x.example.com/jobs", "text": ""}, "unknown"),
-        # 账号标记是唯一的正面证据。
+        # 纯导航词不是账号标记：公开页挂「个人中心」不能判已登录（ISSUE-014）。
         (
-            {"href": "https://x.example.com/jobs", "text": "我的投递 个人中心 " * 40},
-            "ok",
+            {"href": "https://x.example.com/jobs", "text": "个人中心 我的投递 我的简历 " * 40},
+            "unknown",
         ),
         # 独立的「登录」CTA：页面有内容但没登录。
         (
@@ -137,6 +137,25 @@ def test_unregistered_host_unknown_has_explicit_reason():
     status, detail = login_status_sites._judge_site(state, "plain.example.com")
     assert status == "unknown"
     assert detail == login_status_sites.UNREGISTERED_SITE_DETAIL
+
+
+def test_navigation_words_on_unregistered_site_do_not_report_ok():
+    """ISSUE-014：未登记站点公开页挂「个人中心」等导航词，不能误报正常。"""
+    state = {
+        "href": "https://plain.example.com/jobs",
+        "text": "个人中心 我的投递 我的简历 " * 40,
+    }
+    status, detail = login_status_sites._judge_site(state, "plain.example.com")
+    assert status == "unknown"
+    assert detail == login_status_sites.UNREGISTERED_SITE_DETAIL
+
+
+def test_navigation_word_with_login_cta_is_logged_out():
+    state = {
+        "href": "https://plain.example.com/jobs",
+        "text": "个人中心\n登录/注册\n" + "岗位列表 " * 20,
+    }
+    assert login_status_sites._judge_site(state, "plain.example.com")[0] == "logged-out"
 
 
 def test_check_site_writes_kv_and_respects_cooldown(db_session, monkeypatch):

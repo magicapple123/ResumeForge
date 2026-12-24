@@ -243,6 +243,28 @@ def test_judge_ok_comes_only_from_account_markers():
     assert (status, detail) == ("ok", "页面有账号标记")
 
 
+def test_navigation_words_alone_do_not_count_as_account_marker():
+    """ISSUE-014：公开导航词（个人中心/我的简历/我的投递/账号设置）不能单独判已登录。"""
+    status, _ = login_status._judge("个人中心 我的简历 我的投递 账号设置 " * 20)
+    assert status == "unknown"
+
+
+def test_english_navigation_words_do_not_count_as_account_marker():
+    status, _ = login_status._judge("My Profile My Applications Account Settings " * 20)
+    assert status == "unknown"
+
+
+def test_login_cta_outranks_navigation_word():
+    """同时挂「个人中心」与独立「登录/注册」→ 未登录，不被导航词翻盘。"""
+    status, detail = login_status._judge("个人中心\n登录/注册\n" + "岗位列表 " * 20)
+    assert (status, detail) == ("logged-out", "页面显示登录入口")
+
+
+def test_logout_phrase_still_counts_as_ok():
+    status, detail = login_status._judge("My Profile\nSign out\n" + "岗位列表 " * 20)
+    assert (status, detail) == ("ok", "页面有账号标记")
+
+
 def test_judge_independent_login_cta_is_logged_out():
     status, detail = login_status._judge("校园招聘 岗位列表 " * 20 + "\n登录\n")
     assert (status, detail) == ("logged-out", "页面显示登录入口")

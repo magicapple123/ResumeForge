@@ -30,7 +30,7 @@
 
 公开岗位页永远不会有登录墙，所以"没看到登录墙"对岗位页是**恒真**的——旧判据结构上就不可能
 发现"未登录"。现在的判据只有三态来源：登录页特征 / 独立「登录」CTA → `logged-out`；
-账号标记（退出登录 / 个人中心…）→ `ok`；其余 → `unknown`。**公开页的内容本身永远不给 `ok`。**
+强账号标记（退出登录 / sign out…）→ `ok`；其余 → `unknown`。**公开页的内容本身永远不给 `ok`。**
 `expired` 只保留读取（老数据仍显示「已失效」），探测器不再新写。
 
 ## unknown 必须带原因（原条目 7 A1）
@@ -98,18 +98,16 @@ _LOGIN_WORDS = (
     "username",
     "email address",
 )
-#: 账号标记：页面上出现这些词说明**已经登录**（比"没看到登录墙"硬得多）。
+#: 强账号标记：只有登录后才会出现的"退出/注销"类短语。
+#: 纯导航词（个人中心 / 我的简历 / 我的投递 / 账号设置 / my profile…）未登录也常挂在
+#: 公开站点导航栏上（点了才跳登录），不能单独作为已登录证据（ISSUE-014）。
 _ACCOUNT_MARKERS = (
     "退出登录",
-    "个人中心",
-    "我的投递",
-    "我的简历",
-    "账号设置",
+    "安全退出",
+    "登出",
     "sign out",
     "log out",
-    "my applications",
-    "my profile",
-    "account settings",
+    "logout",
 )
 #: 「退出登录」里含「登录」：匹配登录 CTA 前必须先剔除这些短语，否则登录后的页会被判成未登录。
 _LOGOUT_PHRASES = re.compile(r"退出\s*登录|安全退出|登出")
@@ -377,7 +375,7 @@ def _judge(
 ) -> tuple[LoginStatusValue, str]:
     """登录态判定：**一处实现**，Cookie / 投递浏览器 / 网申站点共用。
 
-    顺序固定，`ok` 只能来自账号标记（受限页可访问由 `login_status_sites` 另行给出）：
+    顺序固定，`ok` 只能来自强账号标记（受限页可访问由 `login_status_sites` 另行给出）：
     公开页即使正文完整、看起来一切正常，也只能是 `unknown`——"没看到登录墙"对公开页恒真。
 
     兜底（"其余"）**必须带原因**：空 detail 会让界面只剩「无法判断」，用户既不知道为什么
@@ -394,10 +392,12 @@ def _judge(
     hits = sum(1 for word in _LOGIN_WORDS if word in lowered)
     if hits >= 2 and len(body) < 600 and has_password:
         return "logged-out", "页面像登录页（英文）"
-    if any(marker in lowered for marker in _ACCOUNT_MARKERS):
-        return "ok", "页面有账号标记"
+    # 登录 CTA 优先于导航词：公开页同时挂「个人中心」与「登录/注册」时按未登录算，
+    # 不能被导航词翻盘（ISSUE-014）。
     if _has_login_cta(body):
         return "logged-out", "页面显示登录入口"
+    if any(marker in lowered for marker in _ACCOUNT_MARKERS):
+        return "ok", "页面有账号标记"
     if len(body.strip()) < 20:
         return "unknown", "页面内容过少，无法判断"
     return "unknown", UNKNOWN_NO_MARKER_DETAIL
