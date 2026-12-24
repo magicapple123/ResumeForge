@@ -12,12 +12,15 @@
  *
  * 不放 URL / 参数：菜单只表达"打开那个入口"，弹窗自己的输入框才是用户填链接的地方。
  */
+import { isExperimentalEnabled } from "../experimental/experimentalFeatures";
+
 export const OPEN_JOB_IMPORT_EVENT = "resumeforge:open-job-import";
 
 let pendingOpen = false;
 
-/** 菜单动作：请求打开「从链接导入岗位」。调用方负责先把路由切到岗位广场。 */
+/** 菜单动作：请求打开「从链接导入岗位」。实验开关关闭时直接忽略（含待打开标记）。 */
 export function requestJobUrlImport(): void {
+  if (!isExperimentalEnabled("jobUrlImport")) return;
   pendingOpen = true;
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(OPEN_JOB_IMPORT_EVENT));

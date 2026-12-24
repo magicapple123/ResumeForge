@@ -16,6 +16,8 @@ const FEATURES: ExperimentalFeature[] = [
   "externalResumeEdit",
   "externalResumeRevisions",
   "resumeVoiceMemo",
+  "jobUrlImport",
+  "applyLoginStatus",
 ];
 
 function storageKey(feature: ExperimentalFeature): string {

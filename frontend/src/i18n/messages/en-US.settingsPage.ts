@@ -74,6 +74,12 @@ const settingsPage = {
   "settings.experimental.voiceMemo.label": "Dictate entries in the workbench",
   "settings.experimental.voiceMemo.hint":
     "Dictate one experience by voice in the resume workbench and turn it into an entry you can check. Experimental and may be unstable.",
+  "settings.experimental.jobUrlImport.label": "Import jobs from URL in Jobs",
+  "settings.experimental.jobUrlImport.hint":
+    "Show the Import from URL entry in Jobs and the desktop menu. Off hides it and keeps imported jobs.",
+  "settings.experimental.applyLoginStatus.label": "Login status in Apply",
+  "settings.experimental.applyLoginStatus.hint":
+    "Show the Login status button and drawer in Apply. Off hides them and keeps existing browser logins.",
   "settings.experimental.autoSaveHint": "Switching applies and saves instantly.",
   "settings.about.buildFull": "Built {time} · commit {commit}",
   "settings.about.buildTime": "Built {time}",

@@ -30,9 +30,14 @@ import { requestJobUrlImport } from "./desktopJobImport";
 import {
   DESKTOP_MENUS,
   desktopMenuIndex,
+  visibleDesktopMenu,
   type DesktopMenu,
   type DesktopMenuItem,
 } from "./desktopMenuModel";
+import {
+  isExperimentalEnabled,
+  useExperimentalFeature,
+} from "../experimental/experimentalFeatures";
 import { useDesktopRouteMemory } from "./desktopRouteMemory";
 import {
   getDesktopShellBridge,
@@ -116,6 +121,7 @@ function DesktopTitleBarInner({ bridge }: { bridge: DesktopShellBridge }) {
 
   // #34E：路由记忆（刷新后还停在原页面）挂在桌面壳里，浏览器版不参与。
   useDesktopRouteMemory(navigate, location);
+  const jobUrlImportEnabled = useExperimentalFeature("jobUrlImport");
 
   const openMenu = openMenuId
     ? (DESKTOP_MENUS.find((menu) => menu.id === openMenuId) ?? null)
@@ -312,6 +318,7 @@ function DesktopTitleBarInner({ bridge }: { bridge: DesktopShellBridge }) {
           copyDiagnostics();
           return;
         case "open-job-import":
+          if (!isExperimentalEnabled("jobUrlImport")) return;
           // 先跳岗位广场再请求打开：弹窗与"导入后刷新列表"的 onImported 都在那一页，
           // 标题栏不另挂一套弹窗（见 desktopJobImport.ts 的文件头）。
           navigate("/jobs");
@@ -446,7 +453,7 @@ function DesktopTitleBarInner({ bridge }: { bridge: DesktopShellBridge }) {
       </div>
       {openMenu && dropdown ? (
         <DesktopMenuDropdown
-          menu={openMenu}
+          menu={visibleDesktopMenu(openMenu, { jobUrlImportEnabled })}
           position={dropdown}
           isMac={isMac}
           maximized={windowState.maximized}

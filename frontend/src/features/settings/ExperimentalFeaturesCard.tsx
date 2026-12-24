@@ -42,6 +42,18 @@ const ROWS: readonly ExperimentalRow[] = [
     hintKey: "settings.experimental.voiceMemo.hint",
     testId: "switch-resume-voice-memo",
   },
+  {
+    feature: "jobUrlImport",
+    labelKey: "settings.experimental.jobUrlImport.label",
+    hintKey: "settings.experimental.jobUrlImport.hint",
+    testId: "switch-job-url-import",
+  },
+  {
+    feature: "applyLoginStatus",
+    labelKey: "settings.experimental.applyLoginStatus.label",
+    hintKey: "settings.experimental.applyLoginStatus.hint",
+    testId: "switch-apply-login-status",
+  },
 ];
 
 function ExperimentalRowSwitch({ row }: { row: ExperimentalRow }) {

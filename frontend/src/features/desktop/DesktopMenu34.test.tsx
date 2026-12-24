@@ -17,6 +17,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DesktopTitleBar from "./DesktopTitleBar";
 import { OPEN_JOB_IMPORT_EVENT } from "./desktopJobImport";
+import { setExperimentalFeature } from "../experimental/experimentalFeatures";
 import { t } from "../../i18n";
 
 const nav = vi.hoisted(() => ({ navigate: vi.fn() }));
@@ -291,8 +292,25 @@ describe("34F 撤销 / 重做置灰", () => {
   });
 });
 
-describe("34B 文件 → 从链接导入岗位", () => {
-  it("跳岗位广场并向页面上的同一个 launcher 发打开事件（不另挂一套弹窗）", async () => {
+describe("34B 文件 → 从链接导入岗位（实验性开关）", () => {
+  it("实验开关默认关闭：文件菜单不显示「从链接导入」，开启后显示并带 Beta 徽标", async () => {
+    installBridge();
+    renderTitleBar();
+    await openMenu("file");
+    expect(
+      screen.queryByRole("menuitem", { name: t("jobsImport.launcher") }),
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      setExperimentalFeature("jobUrlImport", true);
+    });
+    const entry = item("jobsImport.launcher");
+    expect(entry).toBeInTheDocument();
+    expect(entry.textContent).toContain(t("externalEdit.beta.tag"));
+  });
+
+  it("开关开启时跳岗位广场并向页面上的同一个 launcher 发打开事件（不另挂一套弹窗）", async () => {
+    setExperimentalFeature("jobUrlImport", true);
     installBridge();
     renderTitleBar();
     const listener = vi.fn();

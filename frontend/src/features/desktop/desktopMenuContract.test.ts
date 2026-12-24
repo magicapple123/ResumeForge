@@ -9,7 +9,7 @@
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DESKTOP_MENUS, type DesktopMenuItem } from "./desktopMenuModel";
+import { DESKTOP_MENUS, visibleDesktopMenu, type DesktopMenuItem } from "./desktopMenuModel";
 
 /** 所有叶子与父级条目（含子菜单），导航/动作类断言都按它扫描。 */
 function allItems(): DesktopMenuItem[] {
@@ -140,6 +140,20 @@ describe("桌面菜单 #34 的补强项（模型契约）", () => {
     expect(entry?.kind).toBe("open-job-import");
     // 文案复用岗位广场按钮的 key：同一个动作只有一种说法。
     expect(entry?.labelKey).toBe("jobsImport.launcher");
+    expect(entry?.beta).toBe(true);
+  });
+
+  it("从链接导入实验开关过滤菜单纯函数：关闭剔除该条、开启保留且不改其它菜单", () => {
+    const fileMenu = DESKTOP_MENUS.find((menu) => menu.id === "file");
+    if (!fileMenu) throw new Error("file menu missing");
+    const filtered = visibleDesktopMenu(fileMenu, { jobUrlImportEnabled: false });
+    expect(filtered.items.some((item) => item.key === "file.importJobFromUrl")).toBe(false);
+    expect(filtered.items.length).toBe(fileMenu.items.length - 1);
+
+    const kept = visibleDesktopMenu(fileMenu, { jobUrlImportEnabled: true });
+    expect(kept).toBe(fileMenu);
+    const editMenu = DESKTOP_MENUS.find((menu) => menu.id === "edit");
+    expect(editMenu && visibleDesktopMenu(editMenu, { jobUrlImportEnabled: false })).toBe(editMenu);
   });
 
   it("34C：文件 → 导出子菜单三项（收藏夹 CSV / 知识库 Markdown / 整库备份）", () => {

@@ -1,22 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 「从链接导入」入口（#16C）与桌面菜单（#34B）的接线。
- *
- * #34B 的要求是"菜单调活**同一个** launcher/弹窗，不要重写第二套"。这里守的就是这条：
- *  - 页面按钮能打开弹窗（既有行为）；
- *  - 桌面标题栏发的窗口事件打开的也**是这一个**弹窗（不是标题栏自己挂的那个）；
- *  - 从别的页面跳到岗位广场时，菜单事件早于挂载，挂载后要消费"待打开"标记。
+ * 「从链接导入」入口（#16C）与桌面菜单（#34B）的接线 + 实验性开关显隐。
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { App as AntdApp } from "antd";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import {
+  resetExperimentalFeaturesForTests,
+  setExperimentalFeature,
+} from "../experimental/experimentalFeatures";
 import { OPEN_JOB_IMPORT_EVENT, requestJobUrlImport } from "../desktop/desktopJobImport";
 import { ImportFromUrlLauncher } from "./ImportFromUrlLauncher";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetExperimentalFeaturesForTests();
+});
+
+beforeEach(() => {
+  resetExperimentalFeaturesForTests();
+});
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
@@ -30,10 +36,59 @@ function renderLauncher() {
   return render(<ImportFromUrlLauncher onImported={vi.fn()} />, { wrapper: Wrapper });
 }
 
-describe("ImportFromUrlLauncher 的菜单入口（#34B）", () => {
-  it("页面按钮打开弹窗（既有入口不变）", async () => {
+describe("ImportFromUrlLauncher 的实验开关（默认关闭）", () => {
+  it("默认关闭不渲染按钮；菜单请求不发事件、不留待打开标记（之后开启也不误弹）", () => {
+    const listener = vi.fn();
+    window.addEventListener(OPEN_JOB_IMPORT_EVENT, listener);
+    try {
+      renderLauncher();
+      expect(
+        screen.queryByRole("button", { name: new RegExp(t("jobsImport.launcher")) }),
+      ).toBeNull();
+
+      act(() => {
+        requestJobUrlImport();
+      });
+      expect(listener).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      // 之后开启实验开关：不应消费到关闭期间残留的“待打开”标记。
+      act(() => {
+        setExperimentalFeature("jobUrlImport", true);
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      window.removeEventListener(OPEN_JOB_IMPORT_EVENT, listener);
+    }
+  });
+
+  it("开启后按钮带 Beta 徽标；开启态打开弹窗后关掉开关，按钮与弹窗一起卸载", async () => {
+    act(() => {
+      setExperimentalFeature("jobUrlImport", true);
+    });
     renderLauncher();
-    // antd 按钮里带图标，按图标 + 文本取可访问名不稳定；点文本即可（点击会冒泡到按钮）。
+
+    const button = screen.getByRole("button", { name: new RegExp(t("jobsImport.launcher")) });
+    expect(button.textContent).toContain(t("externalEdit.beta.tag"));
+
+    fireEvent.click(button);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    act(() => {
+      setExperimentalFeature("jobUrlImport", false);
+    });
+    expect(screen.queryByRole("button", { name: new RegExp(t("jobsImport.launcher")) })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("ImportFromUrlLauncher 的菜单入口（#34B，开关已开启）", () => {
+  beforeEach(() => {
+    setExperimentalFeature("jobUrlImport", true);
+  });
+
+  it("页面按钮打开弹窗（既有行为）", async () => {
+    renderLauncher();
     fireEvent.click(screen.getByText(t("jobsImport.launcher")));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });

@@ -6,10 +6,15 @@
 import { App as AntdApp } from "antd";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { Track } from "../../types";
+import { AGENDA_VIEW_STORAGE_KEY } from "./agendaViewState";
 import TrackerAgenda, { type TrackerAgendaProps } from "./TrackerAgenda";
+
+beforeEach(() => {
+  window.localStorage.removeItem(AGENDA_VIEW_STORAGE_KEY);
+});
 
 const BASE: Track = {
   id: 7,
@@ -102,5 +107,35 @@ describe("agenda body", () => {
     expect(document.querySelectorAll(".agenda-head-tick")).toHaveLength(8);
     fireEvent.click(screen.getByText(t("trackerPage.agenda.span6")));
     expect(document.querySelectorAll(".agenda-head-tick")).toHaveLength(7);
+  });
+
+  it("记忆上次时间轴的跨度与平移位置，下次进入恢复；点「今天」归零并保存", () => {
+    const first = renderAgenda();
+    fireEvent.click(screen.getByText(t("trackerPage.agenda.span6")));
+    // 切跨度后原型行为：偏移先归零；再向左移轴两次（6 周步长 7 天 → offset -14）。
+    fireEvent.click(screen.getByRole("button", { name: t("trackerPage.agenda.moveEarlier") }));
+    fireEvent.click(screen.getByRole("button", { name: t("trackerPage.agenda.moveEarlier") }));
+    expect(JSON.parse(window.localStorage.getItem(AGENDA_VIEW_STORAGE_KEY) || "{}")).toEqual({
+      span: 42,
+      offset: -14,
+    });
+    first.utils.unmount();
+
+    // 第二次进入：选中 6 周，且接着向左移一次应从 -14 变 -21（证明 -14 被恢复而非 0）。
+    renderAgenda();
+    expect(
+      screen.getByText(t("trackerPage.agenda.span6")).closest(".ant-segmented-item")?.className,
+    ).toContain("ant-segmented-item-selected");
+    fireEvent.click(screen.getByRole("button", { name: t("trackerPage.agenda.moveEarlier") }));
+    expect(JSON.parse(window.localStorage.getItem(AGENDA_VIEW_STORAGE_KEY) || "{}")).toEqual({
+      span: 42,
+      offset: -21,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: t("trackerPage.agenda.today") }));
+    expect(JSON.parse(window.localStorage.getItem(AGENDA_VIEW_STORAGE_KEY) || "{}")).toEqual({
+      span: 42,
+      offset: 0,
+    });
   });
 });

@@ -15,6 +15,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
 import { createPortal } from "react-dom";
+import { Tag } from "antd";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import { layer } from "../../theme/tokens";
@@ -75,6 +76,7 @@ function MenuItemButton({
   disabled: boolean;
   onRun: (item: DesktopMenuItem) => void;
 }) {
+  useLocale();
   const label = t(desktopMenuItemLabelKey(item, maximized));
   const shortcut = desktopMenuItemShortcut(item, isMac);
   return (
@@ -101,6 +103,20 @@ function MenuItemButton({
           </span>
         ) : null}
         {label}
+        {item.beta ? (
+          <Tag
+            title={t("externalEdit.beta.tooltip")}
+            style={{
+              marginInlineStart: 6,
+              marginInlineEnd: 0,
+              paddingInline: 4,
+              fontSize: 11,
+              lineHeight: "16px",
+            }}
+          >
+            {t("externalEdit.beta.tag")}
+          </Tag>
+        ) : null}
       </span>
       {shortcut ? <span className="app-titlebar-menu-shortcut">{shortcut}</span> : null}
     </button>

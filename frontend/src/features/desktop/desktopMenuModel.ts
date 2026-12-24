@@ -70,12 +70,27 @@ export interface DesktopMenuItem {
    * 焦点元素，而点自绘菜单项会把焦点移到标题栏——不还焦点，菜单项就是"可点但无效"。
    */
   focusEditableBeforeRun?: boolean;
+  /** 实验性 Beta 菜单项：开启时展示 Beta 徽标（显隐本身由实验开关在渲染层过滤）。 */
+  beta?: boolean;
 }
 
 export interface DesktopMenu {
   id: DesktopMenuId;
   labelKey: MessageKey;
   items: DesktopMenuItem[];
+}
+
+/** 按实验开关过滤菜单条目（纯函数）；未变化时原样返回同一引用。 */
+export function visibleDesktopMenu(
+  menu: DesktopMenu,
+  options: { jobUrlImportEnabled: boolean },
+): DesktopMenu {
+  if (options.jobUrlImportEnabled) return menu;
+  if (!menu.items.some((item) => item.key === "file.importJobFromUrl")) return menu;
+  return {
+    ...menu,
+    items: menu.items.filter((item) => item.key !== "file.importJobFromUrl"),
+  };
 }
 
 /** 菜单项在当前窗口状态下的勾选态（只有复选类菜单项有）。 */
@@ -110,6 +125,7 @@ export const DESKTOP_MENUS: DesktopMenu[] = [
         key: "file.importJobFromUrl",
         labelKey: "jobsImport.launcher",
         kind: "open-job-import",
+        beta: true,
       },
       {
         key: "file.importDataset",

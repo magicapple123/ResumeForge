@@ -14,9 +14,21 @@
 import { useSyncExternalStore } from "react";
 
 export type ExperimentalFeature =
-  "externalResumeEdit" | "externalResumeRevisions" | "resumeVoiceMemo";
+  | "externalResumeEdit"
+  | "externalResumeRevisions"
+  | "resumeVoiceMemo"
+  | "jobUrlImport"
+  | "applyLoginStatus";
 
 const STORAGE_PREFIX = "resumeforge.experimental.";
+
+const ALL_FEATURES: readonly ExperimentalFeature[] = [
+  "externalResumeEdit",
+  "externalResumeRevisions",
+  "resumeVoiceMemo",
+  "jobUrlImport",
+  "applyLoginStatus",
+];
 
 type Listener = () => void;
 
@@ -27,6 +39,8 @@ const sessionValues: Record<ExperimentalFeature, boolean> = {
   externalResumeEdit: false,
   externalResumeRevisions: false,
   resumeVoiceMemo: false,
+  jobUrlImport: false,
+  applyLoginStatus: false,
 };
 
 function storageKey(feature: ExperimentalFeature): string {
@@ -93,14 +107,14 @@ export function useExternalResumeExperimentalFlags(): {
 
 /** 测试专用：清回"未开启 + 关"，并清掉会话回退值与 localStorage 残留。 */
 export function resetExperimentalFeaturesForTests(): void {
-  sessionValues.externalResumeEdit = false;
-  sessionValues.externalResumeRevisions = false;
-  sessionValues.resumeVoiceMemo = false;
+  for (const feature of ALL_FEATURES) {
+    sessionValues[feature] = false;
+  }
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.removeItem(storageKey("externalResumeEdit"));
-      window.localStorage.removeItem(storageKey("externalResumeRevisions"));
-      window.localStorage.removeItem(storageKey("resumeVoiceMemo"));
+      for (const feature of ALL_FEATURES) {
+        window.localStorage.removeItem(storageKey(feature));
+      }
     } catch {
       /* 存储不可用：无需清理。 */
     }

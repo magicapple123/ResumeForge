@@ -41,14 +41,16 @@ afterEach(() => {
 });
 
 describe("ExperimentalFeaturesCard（Q4-C）", () => {
-  it("三个开关默认关闭，卡片带 Beta 标签与通用的 warning 说明", () => {
+  it("五个开关默认关闭，卡片带 Beta 标签与通用的 warning 说明", () => {
     renderCard();
 
     expect(editSwitch()).not.toBeChecked();
     expect(revisionsSwitch()).not.toBeChecked();
     expect(voiceMemoSwitch()).not.toBeChecked();
-    expect(screen.getAllByRole("switch")).toHaveLength(3);
-    expect(screen.getAllByTestId("beta-tag")).toHaveLength(3);
+    expect(screen.getByTestId("switch-job-url-import")).not.toBeChecked();
+    expect(screen.getByTestId("switch-apply-login-status")).not.toBeChecked();
+    expect(screen.getAllByRole("switch")).toHaveLength(5);
+    expect(screen.getAllByTestId("beta-tag")).toHaveLength(5);
     expect(screen.getByRole("alert")).toHaveTextContent(t("settings.experimental.warning"));
     // ISSUE-004：warning 不再限定"只在外部简历详情中出现"，改成通用措辞。
     expect(t("settings.experimental.warning")).not.toContain("外部简历");
@@ -67,6 +69,30 @@ describe("ExperimentalFeaturesCard（Q4-C）", () => {
     fireEvent.click(voiceMemoSwitch());
     expect(voiceMemoSwitch()).not.toBeChecked();
     expect(window.localStorage.getItem("resumeforge.experimental.resumeVoiceMemo")).toBe("0");
+  });
+
+  it("「从链接导入」「登录状态」开关默认关，独立写入各自 localStorage 键", () => {
+    renderCard();
+    const urlSwitch = screen.getByTestId("switch-job-url-import");
+    const loginSwitch = screen.getByTestId("switch-apply-login-status");
+
+    expect(urlSwitch).not.toBeChecked();
+    expect(loginSwitch).not.toBeChecked();
+    expect(window.localStorage.getItem("resumeforge.experimental.jobUrlImport")).toBeNull();
+
+    fireEvent.click(urlSwitch);
+    expect(urlSwitch).toBeChecked();
+    expect(window.localStorage.getItem("resumeforge.experimental.jobUrlImport")).toBe("1");
+    expect(loginSwitch).not.toBeChecked();
+
+    fireEvent.click(loginSwitch);
+    expect(loginSwitch).toBeChecked();
+    expect(window.localStorage.getItem("resumeforge.experimental.applyLoginStatus")).toBe("1");
+
+    fireEvent.click(urlSwitch);
+    expect(urlSwitch).not.toBeChecked();
+    expect(window.localStorage.getItem("resumeforge.experimental.jobUrlImport")).toBe("0");
+    expect(loginSwitch).toBeChecked();
   });
 
   it("点开编辑开关即写入存储并保持勾选；再点一次关回", () => {

@@ -4,19 +4,20 @@
  *
  * 标题栏（标题 / 当前筛选标签 / 岗位计数 / 图例 / 跨度切换 / 左右移轴 / 今天复位）、
  * 吸顶表头与时间轴行集合。行数据与全部动作回调由父级（TrackerPage）经 props 传入；
- * 视图状态（跨度、移轴偏移）保存在本组件内，切筛选 / 翻页不清零由父级持有 items 实现。
+ * 视图状态（跨度、移轴偏移）保存在本组件并写入 localStorage，下次进入页面恢复上次位置。
  *
  * 时间窗、刻度、pct 坐标全部来自 `trackTimeline.ts` 纯函数；表头刻度、竖向网格与行内节点
  * 共用同一套百分比位置，避免行与表头对不齐。
  */
 import { CloseOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { Button, Segmented } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import EmptyState from "../../components/common/EmptyState";
 import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import type { Track, TrackStatus } from "../../types";
 import { todayStamp } from "./trackDates";
+import { loadAgendaView, saveAgendaView } from "./agendaViewState";
 import TrackerScheduleRow, { type ScheduleRowActions } from "./TrackerScheduleRow";
 import {
   formatShort,
@@ -59,9 +60,14 @@ function TrackerAgenda({
   actions,
 }: TrackerAgendaProps) {
   useLocale();
-  const [span, setSpan] = useState<TimelineSpan>(28);
-  const [offset, setOffset] = useState(0);
+  const [initialView] = useState(loadAgendaView);
+  const [span, setSpan] = useState<TimelineSpan>(initialView.span);
+  const [offset, setOffset] = useState(initialView.offset);
   const today = todayStamp();
+
+  useEffect(() => {
+    saveAgendaView({ span, offset });
+  }, [span, offset]);
 
   const bounds = windowBounds(span, offset);
   const tickStampList = ticksFor(span, offset, today);

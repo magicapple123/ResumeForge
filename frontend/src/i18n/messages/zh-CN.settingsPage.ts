@@ -77,6 +77,12 @@ const settingsPage = {
   "settings.experimental.voiceMemo.label": "制作台口述一条",
   "settings.experimental.voiceMemo.hint":
     "在简历制作台用语音口述一段经历，整理成可校对的条目；测试阶段，可能不稳定。",
+  "settings.experimental.jobUrlImport.label": "岗位广场从链接导入",
+  "settings.experimental.jobUrlImport.hint":
+    "显示岗位广场「从链接导入」与桌面菜单入口；关闭即隐藏，不影响已导入岗位。",
+  "settings.experimental.applyLoginStatus.label": "投递台登录状态",
+  "settings.experimental.applyLoginStatus.hint":
+    "显示投递台「登录状态」按钮与状态抽屉；关闭即隐藏，不影响已有浏览器登录态。",
   "settings.experimental.autoSaveHint": "切换即生效并自动保存。",
   "settings.about.buildFull": "构建于 {time} · 提交 {commit}",
   "settings.about.buildTime": "构建于 {time}",

@@ -6,7 +6,7 @@
  * 执行采用**轮询**模型：`useTaskPolling` 按 1.5s 拉取批次详情，任务进入终态后自动停止。
  */
 import { SettingOutlined } from "@ant-design/icons";
-import { App, Button, Space, Tabs, Typography } from "antd";
+import { App, Button, Space, Tabs, Tag, Typography } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -27,6 +27,7 @@ import ApplySettingsModal from "../features/apply/ApplySettingsModal";
 import HintDetail from "../components/common/HintDetail";
 import BrowserStatusBar from "../features/apply/BrowserStatusBar";
 import LoginStatusDrawer from "../features/apply/LoginStatusDrawer";
+import { useExperimentalFeature } from "../features/experimental/experimentalFeatures";
 import CollectPanel from "../features/apply/CollectPanel";
 import CollectRecordsPanel from "../features/apply/CollectRecordsPanel";
 import CurrentSiteBar from "../features/apply/CurrentSiteBar";
@@ -45,7 +46,8 @@ export default function ApplyPage() {
   useLocale();
   const { message } = App.useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // Q12：登录状态抽屉（默认关，打开时只读缓存）。
+  // Q12：登录状态抽屉（默认关，打开时只读缓存）。实验性功能：开关默认关，关闭时入口不渲染。
+  const loginStatusEnabled = useExperimentalFeature("applyLoginStatus");
   const [loginStatusOpen, setLoginStatusOpen] = useState(false);
   const [task, setTask] = useState<ApplyTask | null>(null);
   const [busy, setBusy] = useState(false);
@@ -185,10 +187,21 @@ export default function ApplyPage() {
         {/* 右侧一行：最近 7 天执行量 + 登录状态 + 设置。 */}
         <Space size={12} align="center">
           <ApplyFunnelBar onDrill={drillFunnel} />
-          {/* Q12：三处登录态的入口放在浏览器状态条旁——用户是在这条链路上撞到登录墙的。 */}
-          <Button onClick={() => setLoginStatusOpen(true)}>
-            {t("applyUi.loginStatus.button")}
-          </Button>
+          {/* Q12：三处登录态的入口放在浏览器状态条旁；实验性功能开启时才显示并标 Beta。 */}
+          {loginStatusEnabled && (
+            <Button onClick={() => setLoginStatusOpen(true)}>
+              <Space size={4} wrap={false}>
+                <span>{t("applyUi.loginStatus.button")}</span>
+                <Tag
+                  data-testid="beta-tag"
+                  title={t("externalEdit.beta.tooltip")}
+                  style={{ marginInlineEnd: 0 }}
+                >
+                  {t("externalEdit.beta.tag")}
+                </Tag>
+              </Space>
+            </Button>
+          )}
           <Button icon={<SettingOutlined />} onClick={() => setSettingsOpen(true)}>
             {t("pagesMisc.applyPage.action.settings")}
           </Button>
@@ -306,7 +319,9 @@ export default function ApplyPage() {
       />
 
       <ApplySettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      <LoginStatusDrawer open={loginStatusOpen} onClose={() => setLoginStatusOpen(false)} />
+      {loginStatusEnabled && (
+        <LoginStatusDrawer open={loginStatusOpen} onClose={() => setLoginStatusOpen(false)} />
+      )}
     </div>
   );
 }
