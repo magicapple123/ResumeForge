@@ -13,8 +13,8 @@
 
 .tracker-route-map {
   position: relative;
-  height: 176px;
-  margin: 7px 0 0;
+  min-height: 0;
+  overflow: hidden;
   isolation: isolate;
   /* 淡网格点背景：不加大面积彩条 / 渐变卡。 */
   background-image: radial-gradient(
@@ -23,6 +23,11 @@
   );
   background-size: 15px 15px;
   background-position: 50% 5px;
+}
+
+.tracker-route-canvas {
+  position: relative;
+  height: 176px;
 }
 
 .tracker-route-track {
@@ -80,9 +85,6 @@
 /* ── 顶部 caption：主线岗位计数 + 今日待办 ────────────────────────────────── */
 
 .tracker-route-caption {
-  position: absolute;
-  top: 6px;
-  left: 2px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -91,6 +93,7 @@
   font-size: 12px;
   color: var(--rf-text-secondary);
   padding: 0 6px;
+  pointer-events: auto;
 }
 
 .tracker-route-overall {
@@ -352,6 +355,10 @@
     height: auto;
     padding: 0 0 5px;
     background: none;
+  }
+
+  .tracker-route-canvas {
+    height: auto;
   }
 
   .tracker-route-caption {

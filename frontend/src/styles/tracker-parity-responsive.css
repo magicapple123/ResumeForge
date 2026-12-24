@@ -33,11 +33,6 @@
     padding-inline: 13px;
   }
 
-  .tracker-page .tracker-route-caption {
-    left: 0;
-    top: 2px;
-  }
-
   .tracker-page .tracker-route-caption .tracker-route-today {
     gap: 3px;
   }

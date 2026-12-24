@@ -131,6 +131,8 @@ const trackerPage = {
   "trackerPage.route.todayAria": "今日待办 {count} 条",
   "trackerPage.route.todayMore": "查看全部 {count} 条今日待办",
   "trackerPage.route.tooltipNext": "{date} {action}",
+  "trackerPage.route.collapse": "折叠线路图",
+  "trackerPage.route.expand": "展开线路图",
 } as const;
 
 export default trackerPage;

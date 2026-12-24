@@ -2,6 +2,7 @@
 /* 进度页时间轴分片聚合：线路图（TrackerRouteMap）与并行日程（TrackerAgenda /
    TrackerScheduleRow）的样式由本文件统一引入。@import 必须位于任何规则之前。 */
 @import "./tracker-route.css";
+@import "./tracker-route-collapse.css";
 @import "./tracker-agenda.css";
 @import "./tracker-agenda-responsive.css";
 @import "./tracker-detail.css";

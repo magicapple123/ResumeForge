@@ -128,6 +128,8 @@ const trackerPage = {
   "trackerPage.route.todayAria": "{count} today's to-dos",
   "trackerPage.route.todayMore": "View all {count} today's to-dos",
   "trackerPage.route.tooltipNext": "{date}: {action}",
+  "trackerPage.route.collapse": "Collapse route map",
+  "trackerPage.route.expand": "Expand route map",
 } as const;
 
 export default trackerPage;

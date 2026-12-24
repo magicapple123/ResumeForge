@@ -10,10 +10,10 @@
  * 视觉基准：定稿原型的线路图（五站 10/30/50/70/90%，y=96/96/70/70/44）；
  * 颜色只用 `--rf-*` 主题 token，阶段色取 `--rf-stage-bar-*`。
  */
-import { CalendarOutlined, DownOutlined } from "@ant-design/icons";
+import { CalendarOutlined, DownOutlined, UpOutlined } from "@ant-design/icons";
 import { Button, Dropdown, Tooltip } from "antd";
 import type { MenuItemType } from "antd/es/menu/interface";
-import type { CSSProperties, ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { t } from "../../i18n";
 import { TRACK_STATUS_LABEL_KEYS } from "../../i18n/enum/tracker";
 import { useLocale } from "../../i18n/i18nContext";
@@ -27,6 +27,7 @@ import {
   routeDue,
   type RouteDue,
 } from "./routeMap";
+import { loadRouteCollapsed, saveRouteCollapsed } from "./routeCollapseState";
 
 /** 线路图对外入参：overview 快照 + 回调，不包含取数与状态请求。 */
 export interface TrackerRouteMapProps {
@@ -106,6 +107,16 @@ export default function TrackerRouteMap({
   // 模块级 t()：订阅语言变化，否则切语言后线路图文案停在旧语言。
   useLocale();
 
+  // 折叠态：同步读本地记忆（避免刷新先展开再折起闪一下）；点击才写存储。
+  const [collapsed, setCollapsed] = useState(loadRouteCollapsed);
+  const collapseId = useId();
+
+  const toggleCollapse = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    saveRouteCollapsed(next);
+  };
+
   const counts = overview?.status_counts;
   const mainlineTotal = overallCount(counts);
   const todayCount = overview?.today_count ?? 0;
@@ -126,127 +137,152 @@ export default function TrackerRouteMap({
   return (
     <div className="tracker-route">
       <div className="tracker-route-rule" aria-hidden="true" />
-      <div
-        className="tracker-route-map"
-        role="region"
-        aria-label={t("trackerPage.route.regionAria")}
-      >
-        <svg
-          className="tracker-route-track"
-          viewBox="0 0 1000 176"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path className="tracker-route-under" d={ROUTE_LINE_PATH} />
-          <defs>
-            <linearGradient
-              id="rf-route-colors"
-              gradientUnits="userSpaceOnUse"
-              x1="0"
-              y1="0"
-              x2="1000"
-              y2="0"
-            >
-              {ROUTE_STATIONS.map((def) => (
-                <stop key={def.status} offset={def.stopOffset} data-stage={def.status} />
-              ))}
-            </linearGradient>
-          </defs>
-          <path className="tracker-route-line" d={ROUTE_LINE_PATH} />
-          <path className="tracker-route-tip" data-stage="offer" d={ROUTE_TIP_PATH} />
-        </svg>
-
-        <div className="tracker-route-caption">
-          <span className="tracker-route-overall">
-            <span>
-              {scoped
-                ? t("trackerPage.route.overallLabelScoped")
-                : t("trackerPage.route.overallLabel")}
+      <div className="tracker-route-stage">
+        <div className="tracker-route-head">
+          <div className="tracker-route-caption">
+            <span className="tracker-route-overall">
+              <span>
+                {scoped
+                  ? t("trackerPage.route.overallLabelScoped")
+                  : t("trackerPage.route.overallLabel")}
+              </span>
+              <b>{mainlineTotal}</b>
             </span>
-            <b>{mainlineTotal}</b>
-          </span>
-          <Dropdown
-            trigger={["click"]}
-            disabled={todayCount === 0}
-            placement="bottomLeft"
-            menu={{
-              items: todayMenuItems,
-              onClick: ({ key }) => {
-                if (key === "__today-more") {
-                  onShowAllToday();
-                  return;
-                }
-                const item = todayItems.find((x) => String(x.id) === key);
-                if (item) onOpenDetail(item);
-              },
-            }}
-          >
-            <Button
-              type="text"
-              size="small"
-              className="tracker-route-today"
-              aria-label={t("trackerPage.route.todayAria", { count: todayCount })}
-              onClick={onOpenToday}
+            <Dropdown
+              trigger={["click"]}
+              disabled={todayCount === 0}
+              placement="bottomLeft"
+              menu={{
+                items: todayMenuItems,
+                onClick: ({ key }) => {
+                  if (key === "__today-more") {
+                    onShowAllToday();
+                    return;
+                  }
+                  const item = todayItems.find((x) => String(x.id) === key);
+                  if (item) onOpenDetail(item);
+                },
+              }}
             >
-              <CalendarOutlined aria-hidden="true" />
-              <span>{t("trackerPage.today.title")}</span>
-              <b>{todayCount}</b>
-              <DownOutlined
-                className="tracker-route-today-caret"
-                style={{ fontSize: 9 }}
-                aria-hidden="true"
-              />
-            </Button>
-          </Dropdown>
-        </div>
-
-        {ROUTE_STATIONS.map((def) => {
-          const count = counts?.[def.status] ?? 0;
-          const sample = overview?.stage_samples?.[def.status] ?? null;
-          const selected = status === def.status;
-          const label = t(TRACK_STATUS_LABEL_KEYS[def.status]);
-          return (
-            <div
-              key={def.status}
-              className={`tracker-route-station${selected ? " is-picked" : ""}${sample ? "" : " is-vacant"}`}
-              data-stage={def.status}
-              style={{ "--at-x": `${def.x}%`, "--at-y": `${def.y}px` } as CSSProperties}
-            >
-              <button
-                type="button"
-                className="tracker-route-stop"
-                data-stop={def.status}
-                aria-label={t("trackerPage.route.stationAria", { stage: label, count })}
-                aria-pressed={selected}
-                onClick={() => onSelectStatus(selected ? "" : def.status)}
+              <Button
+                type="text"
+                size="small"
+                className="tracker-route-today"
+                aria-label={t("trackerPage.route.todayAria", { count: todayCount })}
+                onClick={onOpenToday}
               >
-                <span className="tracker-route-stop-name">{label}</span>{" "}
-                <span className="tracker-route-count">{count}</span>
-              </button>
-              {sample ? (
-                <Tooltip
-                  title={sampleTooltip(sample)}
-                  mouseEnterDelay={0.46}
-                  mouseLeaveDelay={0.04}
-                >
-                  <Button
-                    type="text"
-                    className="tracker-route-sample"
-                    data-station-job={sample.id}
-                    onClick={() => onOpenDetail(sample)}
+                <CalendarOutlined aria-hidden="true" />
+                <span>{t("trackerPage.today.title")}</span>
+                <b>{todayCount}</b>
+                <DownOutlined
+                  className="tracker-route-today-caret"
+                  style={{ fontSize: 9 }}
+                  aria-hidden="true"
+                />
+              </Button>
+            </Dropdown>
+          </div>
+          <button
+            type="button"
+            className="tracker-route-toggle"
+            aria-expanded={!collapsed}
+            aria-controls={collapseId}
+            aria-label={collapsed ? t("trackerPage.route.expand") : t("trackerPage.route.collapse")}
+            title={collapsed ? t("trackerPage.route.expand") : t("trackerPage.route.collapse")}
+            onClick={toggleCollapse}
+          >
+            {collapsed ? <DownOutlined aria-hidden="true" /> : <UpOutlined aria-hidden="true" />}
+          </button>
+        </div>
+        <div
+          className={`tracker-route-collapse${collapsed ? " is-collapsed" : ""}`}
+          id={collapseId}
+          inert={collapsed || undefined}
+          aria-hidden={collapsed || undefined}
+        >
+          <div
+            className="tracker-route-map"
+            role="region"
+            aria-label={t("trackerPage.route.regionAria")}
+          >
+            <div className="tracker-route-canvas">
+              <svg
+                className="tracker-route-track"
+                viewBox="0 0 1000 176"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path className="tracker-route-under" d={ROUTE_LINE_PATH} />
+                <defs>
+                  <linearGradient
+                    id="rf-route-colors"
+                    gradientUnits="userSpaceOnUse"
+                    x1="0"
+                    y1="0"
+                    x2="1000"
+                    y2="0"
                   >
-                    <span className="tracker-route-sample-company">
-                      {sample.company || t("trackerUi.card.emptyCompany")}
-                    </span>
-                    <SampleDueLine sample={sample} />
-                  </Button>
-                </Tooltip>
-              ) : (
-                <span className="tracker-route-none">{t("trackerPage.route.emptySample")}</span>
-              )}
+                    {ROUTE_STATIONS.map((def) => (
+                      <stop key={def.status} offset={def.stopOffset} data-stage={def.status} />
+                    ))}
+                  </linearGradient>
+                </defs>
+                <path className="tracker-route-line" d={ROUTE_LINE_PATH} />
+                <path className="tracker-route-tip" data-stage="offer" d={ROUTE_TIP_PATH} />
+              </svg>
+
+              {ROUTE_STATIONS.map((def) => {
+                const count = counts?.[def.status] ?? 0;
+                const sample = overview?.stage_samples?.[def.status] ?? null;
+                const selected = status === def.status;
+                const label = t(TRACK_STATUS_LABEL_KEYS[def.status]);
+                return (
+                  <div
+                    key={def.status}
+                    className={`tracker-route-station${selected ? " is-picked" : ""}${sample ? "" : " is-vacant"}`}
+                    data-stage={def.status}
+                    style={{ "--at-x": `${def.x}%`, "--at-y": `${def.y}px` } as CSSProperties}
+                  >
+                    <button
+                      type="button"
+                      className="tracker-route-stop"
+                      data-stop={def.status}
+                      aria-label={t("trackerPage.route.stationAria", { stage: label, count })}
+                      aria-pressed={selected}
+                      onClick={() => onSelectStatus(selected ? "" : def.status)}
+                    >
+                      <span className="tracker-route-stop-name">{label}</span>{" "}
+                      <span className="tracker-route-count">{count}</span>
+                    </button>
+                    {sample ? (
+                      <Tooltip
+                        title={sampleTooltip(sample)}
+                        mouseEnterDelay={0.46}
+                        mouseLeaveDelay={0.04}
+                      >
+                        <Button
+                          type="text"
+                          className="tracker-route-sample"
+                          data-station-job={sample.id}
+                          onClick={() => onOpenDetail(sample)}
+                        >
+                          <span className="tracker-route-sample-company">
+                            {sample.company || t("trackerUi.card.emptyCompany")}
+                          </span>
+                          <SampleDueLine sample={sample} />
+                        </Button>
+                      </Tooltip>
+                    ) : (
+                      <span className="tracker-route-none">
+                        {t("trackerPage.route.emptySample")}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          </div>
+        </div>
       </div>
 
       <div className="tracker-route-bottom">

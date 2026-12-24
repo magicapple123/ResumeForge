@@ -1,0 +1,80 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 线路图可折叠（ISSUE-021）：摘要行 + 开关常驻，画布折叠进 0fr 网格行；只过渡
+   grid-template-rows 与箭头透明度。颜色只用 --rf-* token，见 color-regression.test.ts。 */
+
+/* 阶段容器：表头（摘要 + 开关）与画布同层叠放，表头浮在画布上方，不占额外高度。 */
+.tracker-route-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 7px 0 0;
+}
+
+.tracker-route-head {
+  grid-area: 1 / 1;
+  align-self: start;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px 4px;
+  pointer-events: none;
+}
+
+.tracker-route-caption {
+  min-width: 0;
+}
+
+/* 折叠开关：24×24 淡灰小箭头，无边框无底色，不抢线路视觉。 */
+.tracker-route-toggle {
+  pointer-events: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 180ms ease;
+}
+
+.tracker-route-toggle:hover {
+  opacity: 0.85;
+}
+
+.tracker-route-toggle:focus-visible {
+  opacity: 0.85;
+  outline: 2px solid var(--rf-info);
+  outline-offset: 2px;
+}
+
+/* 画布折叠层：1fr ↔ 0fr 高度过渡；不用 display:none（配合 inert/aria-hidden 保留语义）。 */
+.tracker-route-collapse {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
+  overflow: hidden;
+  transition: grid-template-rows 180ms ease;
+}
+
+.tracker-route-collapse.is-collapsed {
+  grid-template-rows: 0fr;
+}
+
+.tracker-route-collapse > .tracker-route-map {
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tracker-route-collapse,
+  .tracker-route-toggle {
+    transition: none;
+  }
+}
