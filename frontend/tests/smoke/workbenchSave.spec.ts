@@ -40,6 +40,10 @@ async function openBlankWorkbench(page: Page) {
 async function changeLayout(page: Page) {
   if ((await page.locator(".ant-color-picker-presets-color").count()) === 0) {
     await page.locator(".resume-wb-color-main").first().click();
+    // 指针停在取色器入口上时，悬停提示「双击或按回车恢复默认」会在慢机器上弹出并盖住
+    // 预设色块（Playwright 直接跳点目标时不会先触发 mouseleave，命中测试被 tooltip 拦截）。
+    // 移开指针让提示关闭，再点预设色，避免测试受 hover 动画时序影响。
+    await page.mouse.move(0, 0);
   }
   await page.locator(".ant-color-picker-presets-color").first().click();
 }
