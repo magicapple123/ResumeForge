@@ -28,6 +28,7 @@ const BASE: NotificationSettings = {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
   window.localStorage.clear();
   vi.restoreAllMocks();
 });
@@ -60,6 +61,10 @@ describe("通知开关 → 通道判定", () => {
   });
 
   it("静默时段压住所有打断与声音，失败类也不例外", () => {
+    // 固定到 12:00：00:00–23:59 的区间在每天 23:59 这一分钟不再覆盖"现在"，
+    // 钉住时钟后这条断言不随 CI 运行时刻变化（原来在 23:59 UTC 会假红）。
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 1, 12, 0));
     applyNotificationSettings({
       ...BASE,
       notify_task_done: true,
