@@ -17,6 +17,10 @@ function readStyle(name: string): string {
   return readFileSync([process.cwd(), "src", "styles", name].join("/"), "utf8");
 }
 
+function readTheme(name: string): string {
+  return readFileSync([process.cwd(), "src", "theme", name].join("/"), "utf8");
+}
+
 function css(): string {
   return (
     readStyle("analytics-v5-base.css") +
@@ -48,6 +52,40 @@ describe("V5 阶段四色槽位", () => {
 describe("V5 禁止自动缩字号", () => {
   it("样式表不挂 fit-scale 系数挂钩", () => {
     expect(css()).not.toContain("--fit-scale");
+  });
+});
+
+describe("V5 蓝色文字满足 WCAG AA", () => {
+  const cssText = css();
+  const hexOf = (block: string, name: string): string => {
+    const match = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block);
+    if (!match) throw new Error(`missing ${name}`);
+    return match[1];
+  };
+  const luminance = (hex: string): number => {
+    const channels = [1, 3, 5].map((offset) => {
+      const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+      return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const contrast = (foreground: string, background: string): number => {
+    const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+  };
+
+  it("浅色 / 深色蓝色文字令牌均达到 4.5:1，月份强调标签引用该令牌", () => {
+    const lightBlock = cssText.slice(0, cssText.indexOf('[data-theme="dark"] .rv'));
+    const darkBlock = cssText.slice(cssText.indexOf('[data-theme="dark"] .rv'));
+    const lightInk = hexOf(lightBlock, "--rf-analytics-blue-ink");
+    const darkInk = hexOf(darkBlock, "--rf-analytics-blue-ink");
+    const lightSurface = hexOf(readTheme("design-tokens.css"), "--rf-surface");
+    const darkSurface = hexOf(readTheme("dark-tokens.css"), "--rf-surface");
+    expect(contrast(lightSurface, lightInk)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(darkInk, darkSurface)).toBeGreaterThanOrEqual(4.5);
+    expect(cssText).toMatch(
+      /\.rv \.point\.hot time,\s*\.rv \.point:last-child time\s*\{[^}]*color:\s*var\(--rf-analytics-blue-ink\);/,
+    );
   });
 });
 

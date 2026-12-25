@@ -180,7 +180,7 @@
 
 .rv .point.hot time,
 .rv .point:last-child time {
-  color: var(--rf-analytics-blue);
+  color: var(--rf-analytics-blue-ink);
   font-weight: 600;
 }
 

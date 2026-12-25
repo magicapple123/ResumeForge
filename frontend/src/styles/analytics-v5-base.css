@@ -14,6 +14,9 @@
   font-variant-numeric: tabular-nums;
   grid-template-columns: minmax(0, 1fr);
   --rf-analytics-blue: #427ed1;
+  /* 蓝色文字专用（12px 状态的月份标签等）：原型蓝 #427ed1 在白底只有 4.09:1，低于
+     WCAG AA 正文 4.5:1；同色相压深到 #3169b8（白底 5.46:1、浅灰底 5.14:1）。图形/色块仍用原型蓝。 */
+  --rf-analytics-blue-ink: #3169b8;
   --rf-analytics-teal: #17978f;
   --rf-analytics-purple: #8270d2;
   --rf-analytics-green: #36976c;
@@ -24,6 +27,7 @@
 
 [data-theme="dark"] .rv {
   --rf-analytics-blue: #83b4fc;
+  --rf-analytics-blue-ink: #83b4fc;
   --rf-analytics-teal: #57cabc;
   --rf-analytics-purple: #af9dff;
   --rf-analytics-green: #71cea0;

@@ -97,24 +97,28 @@ test("网申工具条随页面滚走，不再吸顶（条目 6 守卫）", async
     .toBeLessThanOrEqual(2);
 });
 
-test("求职统计顶部导航出血到内容区两端（条目 7 守卫）", async ({ page }) => {
+test("求职统计 V5 内容区铺满内容盒且不横向溢出（条目 7 守卫）", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.goto("/analytics");
   await page.waitForLoadState("networkidle");
-  await expect(page.locator(".analytics-nav")).toBeVisible();
+  // V5 改版后旧 `.analytics-nav` 已随旧版统计组件下线（ISSUE-022），守卫改为钉住
+  // 新版内容根：`.rv` 在真实数据下渲染、宽度与 `.analytics-page` 内容盒一致且无横向溢出。
+  const rv = page.locator(".analytics-page .rv");
+  await expect(rv).toBeVisible();
+  await expect(rv.locator(".intro h3")).toBeVisible();
   const bounds = await page.evaluate(() => {
-    const nav = document.querySelector(".analytics-nav");
-    const content = document.querySelector(".app-content");
-    if (!nav || !content) return null;
+    const content = document.querySelector(".analytics-page .rv");
+    const host = document.querySelector(".analytics-page");
+    if (!content || !host) return null;
     return {
-      navWidth: nav.getBoundingClientRect().width,
-      // clientWidth 含 padding、不含滚动条——正是出血后的导航应有的宽度。
-      contentWidth: content.clientWidth,
+      rvWidth: content.getBoundingClientRect().width,
+      hostWidth: host.clientWidth,
+      overflow: content.scrollWidth - content.clientWidth,
     };
   });
-  // 不断言 left === 0：`.app-content` 在侧栏右侧，视口坐标的 left 本来就不是 0。
   expect(bounds).not.toBeNull();
-  expect(Math.abs(bounds!.navWidth - bounds!.contentWidth)).toBeLessThan(1);
+  expect(Math.abs(bounds!.rvWidth - bounds!.hostWidth)).toBeLessThan(1);
+  expect(bounds!.overflow).toBeLessThanOrEqual(1);
 });
 
 test("all pages have no serious or critical WCAG violations", async ({ page }) => {
