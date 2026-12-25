@@ -124,6 +124,12 @@ def review_actions() -> dict[str, ActionSpec]:
         permission=Permission.READ_ONLY,
         run=_run_get_interview_review,
         service_entry="interview.interview_history.review_or_none",
+        http=HttpRoute(
+            "GET",
+            "/api/interview/reviews/{review_id}",
+            InterviewReviewRecordOut,
+            tags=("interview-history",),
+        ),
     )
     create_interview_review = ActionSpec(
         name="create_interview_review",
@@ -136,6 +142,13 @@ def review_actions() -> dict[str, ActionSpec]:
         run=_run_create_interview_review,
         preview=_preview_create_interview_review,
         service_entry="interview.interview_history.create_review",
+        http=HttpRoute(
+            "POST",
+            "/api/interview/reviews",
+            InterviewReviewRecordOut,
+            status_code=201,
+            tags=("interview-history",),
+        ),
     )
     _ACTIONS = {
         list_reviews.name: list_reviews,

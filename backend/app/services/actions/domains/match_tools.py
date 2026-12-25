@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from ....models.job import Job
-from ....schemas.job_match import JobMatchResult
+from ....schemas.job_match import JobMatchOut, JobMatchResult
 from ...apply._match import latest_match, persist_match_in_new_session
 from ...job.job_match import analyze_match_with_retry, job_payload, local_match_result
 from ...job.job_match_context import match_source_texts, profile_is_empty
@@ -30,7 +30,7 @@ from ...job.job_match_sources import match_source_snapshot
 from ...llm import create_provider
 from ...llm.base import LLMError
 from ...llm_settings import get_llm_config
-from ..spec import ActionError, ActionOutcome, ActionSpec, permission_enum
+from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -175,6 +175,12 @@ def match_tools_actions() -> dict[str, ActionSpec]:
         permission=Permission.READ_ONLY,
         run=_run_get_job_match,
         service_entry="apply._match.latest_match",
+        http=HttpRoute(
+            "GET",
+            "/api/jobs/{job_id}/match-analysis",
+            JobMatchOut,
+            tags=("job-match",),
+        ),
     )
     analyze_job_match = ActionSpec(
         name="analyze_job_match",
@@ -188,6 +194,12 @@ def match_tools_actions() -> dict[str, ActionSpec]:
         run=_run_analyze_job_match,
         preview=_preview_analyze_job_match,
         service_entry="apply._match.persist_match_in_new_session",
+        http=HttpRoute(
+            "POST",
+            "/api/jobs/{job_id}/match-analysis",
+            JobMatchResult,
+            tags=("job-match",),
+        ),
     )
     _ACTIONS = {
         get_job_match.name: get_job_match,

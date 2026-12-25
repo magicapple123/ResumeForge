@@ -122,7 +122,7 @@ REGISTRY_ENTRIES: tuple[SettingDefault, ...] = (    # —— 卡：AI 模型（s
     SettingDefault(
         key="assistant_tool_result_max_chars",
         scope="assistant",
-        default=8000,
+        default=12000,
         note="与 assistant_limits.DEFAULT_TOOL_RESULT_MAX_CHARS 一致；0 = 不限",
     ),
     SettingDefault(

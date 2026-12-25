@@ -20,7 +20,12 @@ import pytest
 from app.database import SessionLocal, get_db
 from app.models.resume import ResumeRecord
 from app.models.versions import ResumeVariant, ResumeVersion
-from app.schemas.versions import VariantListOut, VersionListOut
+from app.schemas.versions import (
+    VariantListOut,
+    VersionListOut,
+    VersionOut,
+    VersionRestoreOut,
+)
 from app.services.actions import ActionError, as_route, get_action
 from app.services.actions.domains.resume_document import resume_document_actions
 from app.services.assistant_tools import execute_tool, get_tool, tool_names
@@ -65,6 +70,17 @@ MIGRATED = {
     "list_versions": ("GET", "/api/resumes/{resume_id}/versions", VersionListOut),
     "list_variants": ("GET", "/api/resumes/{resume_id}/variants", VariantListOut),
     "get_resume_status": ("POST", "/api/resumes/{resume_id}/pagination/report", dict),
+    "create_resume_version": ("POST", "/api/resumes/{resume_id}/versions", VersionOut),
+    "restore_resume_version": (
+        "POST",
+        "/api/resumes/{resume_id}/versions/{version_id}/restore",
+        VersionRestoreOut,
+    ),
+}
+
+# 原本批的只读三对：下面的只读/错误码对照用例只覆盖它们；后追加的写动作另有断言。
+READ_ONLY_MIGRATED = {
+    name: MIGRATED[name] for name in ("list_versions", "list_variants", "get_resume_status")
 }
 
 SKIPPED = {
@@ -79,6 +95,8 @@ EXPECTED_DOCUMENT_TOOL_ORDER = (
     "get_resume_status",
     "list_versions",
     "list_variants",
+    "create_resume_version",
+    "restore_resume_version",
     "get_entry",
     "update_resume_field",
     "add_resume_entry",
@@ -136,12 +154,28 @@ def _route_error_code(response) -> str:
 
 def test_three_pairs_are_registered_with_http_route_and_tool():
     actions = resume_document_actions()
-    for name, (method, path, response_model) in MIGRATED.items():
+    for name, (method, path, response_model) in READ_ONLY_MIGRATED.items():
         spec = actions[name]
         assert (spec.http.method, spec.http.path) == (method, path), name
         assert spec.http.response_model is response_model, name
         assert spec.permission is ToolPermission.READ_ONLY, name
         assert spec.preview is None, name
+        tool = get_tool(name)
+        assert tool is not None, name
+        assert tool.permission is spec.permission, name
+        assert tool.description == spec.description, name
+        assert get_action(name) is spec, name
+
+
+def test_resume_version_write_actions_are_registered_with_http_route_and_tool():
+    actions = resume_document_actions()
+    for name in ("create_resume_version", "restore_resume_version"):
+        method, path, response_model = MIGRATED[name]
+        spec = actions[name]
+        assert (spec.http.method, spec.http.path) == (method, path), name
+        assert spec.http.response_model is response_model, name
+        assert spec.permission is ToolPermission.REVERSIBLE_WRITE, name
+        assert spec.preview is not None, name
         tool = get_tool(name)
         assert tool is not None, name
         assert tool.permission is spec.permission, name
@@ -302,7 +336,7 @@ def test_tool_limit_truncates_tool_text_but_route_sees_all(client, db_session):
 # ----------------------------- 错误码同表 -----------------------------
 
 
-@pytest.mark.parametrize("name", list(MIGRATED))
+@pytest.mark.parametrize("name", list(READ_ONLY_MIGRATED))
 def test_missing_resume_is_not_found_on_route_and_action(name, client, db_session):
     method, path, _ = MIGRATED[name]
     spec = resume_document_actions()[name]

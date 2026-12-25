@@ -38,6 +38,16 @@
       "note": "读取助手技能的知识文件是模型上下文能力，没有等价 HTTP 端点（技能 CRUD 另有路由）。",
       "review_after": "2027-02-28"
     },
+    "load_tool_schema": {
+      "reason": "assistant_only_aggregate",
+      "note": "ISSUE-017 工具按需发现元工具：按名加载已检索目录中的工具完整定义，只在助手流内使用，没有对用户 HTTP 路由。",
+      "review_after": "2027-02-28"
+    },
+    "search_tools": {
+      "reason": "assistant_only_aggregate",
+      "note": "ISSUE-017 工具按需发现元工具：按用途/名称检索可见工具目录，只在助手流内使用，没有对用户 HTTP 路由。",
+      "review_after": "2027-02-28"
+    },
     "reorder_sections": {
       "reason": "no_http_route",
       "note": "没有『重排简历板块/条目』路由；PUT /api/profile/section-order 是资料板块（另一对象），PUT content 是整份替换。",

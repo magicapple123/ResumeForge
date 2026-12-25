@@ -94,6 +94,12 @@ def question_bank_actions() -> dict[str, ActionSpec]:
         permission=Permission.READ_ONLY,
         run=_run_get_question_bank,
         service_entry="interview.interview_history.question_bank_or_none",
+        http=HttpRoute(
+            "GET",
+            "/api/interview/question-banks/{question_bank_id}",
+            QuestionBankRecordOut,
+            tags=("interview-history",),
+        ),
     )
     _ACTIONS = {
         list_question_banks.name: list_question_banks,

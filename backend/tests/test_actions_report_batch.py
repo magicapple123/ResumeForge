@@ -37,6 +37,7 @@ DIRECT_PATHS = {
     "update_knowledge": ("PUT", "/api/knowledge/{knowledge_id}"),
     "list_interview_experiences": ("GET", "/api/interview-experiences"),
     "create_referral": ("POST", "/api/referrals"),
+    "update_referral": ("PATCH", "/api/referrals/{referral_id}"),
     "create_interview_experience": ("POST", "/api/interview-experiences"),
 }
 EXPECTED_PERMISSIONS = {
@@ -49,6 +50,7 @@ EXPECTED_PERMISSIONS = {
     "update_knowledge": "reversible_write",
     "list_interview_experiences": "read_only",
     "create_referral": "reversible_write",
+    "update_referral": "reversible_write",
     "create_interview_experience": "reversible_write",
 }
 

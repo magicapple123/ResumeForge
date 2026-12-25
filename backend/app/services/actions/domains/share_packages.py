@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ....schemas.share_package import SharePackageBrief, SharePackageCreate
+from ....schemas.share_package import SharePackageBrief, SharePackageCreate, SharePackageOut
 from ...privacy import RedactionOptions as PrivacyRedactionOptions
 from ...share_package import (
     SharePackageError,
@@ -131,6 +131,13 @@ def share_package_actions() -> dict[str, ActionSpec]:
         run=_run_create_share_package,
         preview=_preview_create_share_package,
         service_entry="share_package.create_share_package",
+        http=HttpRoute(
+            "POST",
+            "/api/share-packages",
+            SharePackageOut,
+            status_code=201,
+            tags=("share-packages",),
+        ),
     )
     _ACTIONS = {
         list_share_packages.name: list_share_packages,

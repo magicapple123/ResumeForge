@@ -127,6 +127,7 @@ def user_file_actions() -> dict[str, ActionSpec]:
         permission=Permission.READ_ONLY,
         run=_run_read_user_file,
         service_entry="user_file_text.read_file_copy_text",
+        http=HttpRoute("GET", "/api/user-files/{file_id}/text", dict, tags=("user-files",)),
     )
     _ACTIONS = {
         list_user_files.name: list_user_files,

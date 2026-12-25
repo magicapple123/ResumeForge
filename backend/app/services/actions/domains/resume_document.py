@@ -40,7 +40,12 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from ....schemas.export import PreviewPdfRequest
-from ....schemas.versions import VariantListOut, VersionListOut
+from ....schemas.versions import (
+    VariantListOut,
+    VersionListOut,
+    VersionOut,
+    VersionRestoreOut,
+)
 from ...resume import document_variants as variants
 from ...resume import document_versions as versions
 from ...resume.document_save import RevisionConflict
@@ -362,6 +367,13 @@ def resume_document_actions() -> dict[str, ActionSpec]:
         run=_run_create_resume_version,
         preview=_preview_create_resume_version,
         service_entry="resume.document_versions.create_version",
+        http=HttpRoute(
+            "POST",
+            "/api/resumes/{resume_id}/versions",
+            VersionOut,
+            status_code=201,
+            tags=("resumes",),
+        ),
     )
     restore_resume_version = ActionSpec(
         name="restore_resume_version",
@@ -375,6 +387,12 @@ def resume_document_actions() -> dict[str, ActionSpec]:
         run=_run_restore_resume_version,
         preview=_preview_restore_resume_version,
         service_entry="resume.document_versions.restore_version",
+        http=HttpRoute(
+            "POST",
+            "/api/resumes/{resume_id}/versions/{version_id}/restore",
+            VersionRestoreOut,
+            tags=("resumes",),
+        ),
     )
     _ACTIONS = {
         spec.name: spec

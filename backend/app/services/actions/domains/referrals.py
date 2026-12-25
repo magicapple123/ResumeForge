@@ -222,6 +222,9 @@ def referral_actions() -> dict[str, ActionSpec]:
         run=_run_update_referral,
         preview=_preview_update_referral,
         service_entry="referral_service.update_referral",
+        http=HttpRoute(
+            "PATCH", "/api/referrals/{referral_id}", ReferralOut, tags=("referrals",)
+        ),
     )
     _ACTIONS = {
         list_referrals.name: list_referrals,

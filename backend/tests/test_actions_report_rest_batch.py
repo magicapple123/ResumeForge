@@ -47,8 +47,17 @@ EXPECTED = {
     "list_interview_sessions": ("GET", "/api/interview", 200, "read_only"),
     "get_interview_report": ("GET", "/api/interview/{session_id}", 200, "read_only"),
     "list_question_banks": ("GET", "/api/interview/question-banks", 200, "read_only"),
+    "get_question_bank": (
+        "GET",
+        "/api/interview/question-banks/{question_bank_id}",
+        200,
+        "read_only",
+    ),
     "list_reviews": ("GET", "/api/interview/reviews", 200, "read_only"),
+    "get_interview_review": ("GET", "/api/interview/reviews/{review_id}", 200, "read_only"),
+    "create_interview_review": ("POST", "/api/interview/reviews", 201, "reversible_write"),
     "list_share_packages": ("GET", "/api/share-packages", 200, "read_only"),
+    "create_share_package": ("POST", "/api/share-packages", 201, "reversible_write"),
     "update_resume_layout": ("PATCH", "/api/resumes/{resume_id}/layout", 200, "reversible_write"),
 }
 
