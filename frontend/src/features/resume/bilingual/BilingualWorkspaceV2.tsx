@@ -169,7 +169,7 @@ export default function BilingualWorkspaceV2({
       </Space>
 
       {banner ? (
-        <div className="bilingual-result" role="status" style={{ marginTop: 12 }}>
+        <div role="status" style={{ marginTop: 12 }}>
           <Flex justify="space-between" align="center" wrap="wrap">
             <Typography.Text>
               {banner.written > 0

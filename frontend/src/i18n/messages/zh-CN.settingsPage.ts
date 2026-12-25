@@ -85,7 +85,7 @@ const settingsPage = {
     "显示投递台「登录状态」按钮与状态抽屉；关闭即隐藏，不影响已有浏览器登录态。",
   "settings.experimental.interviewVoiceCall.label": "模拟面试语音通话",
   "settings.experimental.interviewVoiceCall.hint":
-    "在模拟面试作答区显示「开启实时语音」与「进入语音通话」，并在设置里显示「面试语音」「面试 · 镜头」卡；关闭即隐藏，不影响已存的语音设置和录像。测试阶段，可能不稳定。",
+    "模拟面试作答区显示「开启实时语音」与「进入语音通话」，设置里显示「面试语音」「面试 · 镜头」卡；关闭即隐藏，不影响已存语音设置和录像。测试中，可能不稳定。",
   "settings.experimental.autoSaveHint": "切换即生效并自动保存。",
   "settings.about.buildFull": "构建于 {time} · 提交 {commit}",
   "settings.about.buildTime": "构建于 {time}",
