@@ -201,7 +201,12 @@ def _confirm_wait(ready_wait: ReadyWait) -> ReadyWait:
 
 
 def await_conversation_match(
-    client: CdpClient, *, company: str, job_title: str = "", ready_wait: ReadyWait
+    client: CdpClient,
+    *,
+    company: str,
+    job_title: str = "",
+    ready_wait: ReadyWait,
+    previous_title: str | None = None,
 ) -> tuple[str | None, dict[str, Any]]:
     """等右栏标题里**同时**出现公司名与岗位名；返回 ``(命中的标题 或 None, 最后一次观测到的状态)``。
 
@@ -210,15 +215,27 @@ def await_conversation_match(
 
     判据是"标题同时包含两个键"（R23）：只看到公司名时可能是同公司的另一位 HR 的会话，
     放行就等于把图发给另一个人。``job_title`` 为空时只校验公司名（唯一的放宽情形）。
+
+    ``previous_title``（可选，逐候选核对时用）：点击**前**右栏的标题。给了它时，标题一旦
+    变成**另一个非空标题**（离开旧标题且不命中目标键）就立即判不匹配返回——已经明确切到了
+    别的会话，没必要为它等满整个核对窗口（同公司多岗位逐个核对时，每个错候选都等满窗口会
+    把滚动懒加载的总预算烧光）。标题没变（点击未生效 / 异步未渲染）才等满窗口。
     """
     keys = match_keys(company, job_title)
+    before = squash(previous_title) if previous_title is not None else None
+
+    def _hits(title: str) -> bool:
+        return bool(keys) and all(key in title for key in keys)
 
     def _probe() -> dict[str, Any]:
         return probe_conversation(client)
 
     def _ready(state: dict[str, Any]) -> bool:
         title = squash(str(state.get("conversation_title") or ""))
-        return bool(keys) and all(key in title for key in keys)
+        if _hits(title):
+            return True
+        # 标题已切到另一个会话（离开点击前的旧标题）→ 立即判不匹配，不等满窗口。
+        return before is not None and bool(title) and title != before
 
     def _timeout(state: dict[str, Any]) -> Exception:
         return _TitleNotMatched(state)
@@ -233,7 +250,8 @@ def await_conversation_match(
         )
     except _TitleNotMatched as exc:
         return None, exc.state
-    return str(state.get("conversation_title") or ""), state
+    actual = str(state.get("conversation_title") or "")
+    return (actual if _hits(squash(actual)) else None), state
 
 
 def verify_conversation(
@@ -365,7 +383,9 @@ def diagnose_moved_after_send(title: str, company: str, job_title: str = "") -> 
     actual = clip(title, TITLE_SAMPLE_CHARS) or "（读不到文本）"
     if (job_title or "").strip():
         # 有岗位名时"公司名对、岗位不对"同样是发错了人，所以说法统一用「目标会话」。
-        wording = f"当前打开的会话不是目标会话（期望标题里同时包含{describe_target(company, job_title)}"
+        wording = (
+            f"当前打开的会话不是目标会话（期望标题里同时包含{describe_target(company, job_title)}"
+        )
     else:
         wording = f"当前打开的会话不是目标公司（期望包含「{company}」"
     return (

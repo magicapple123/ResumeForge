@@ -258,6 +258,91 @@ def test_the_temp_directory_is_removed_when_a_later_image_fails(db_session):
     assert temp_dirs() - before == set(), "异常路径也必须把临时目录删干净"
 
 
+# ===== 2c. 边界：原图 ≤2 MB、转 JPEG 后 >2 MB（按降采样阶梯压进 / 压不进如实拒） =====
+
+
+def _checker_png(side: int) -> bytes:
+    """1px 黑白棋盘 PNG：PNG 体积极小（可压缩），重编码 JPEG(q88) 反而可超 2 MB。"""
+    import io
+
+    from PIL import Image
+
+    row_even = bytes([255, 255, 255, 0, 0, 0]) * (side // 2)
+    row_odd = bytes([0, 0, 0, 255, 255, 255]) * (side // 2)
+    image = Image.frombytes("RGB", (side, side), (row_even + row_odd) * (side // 2))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _direct_jpeg_bytes(raw: bytes) -> bytes:
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    with Image.open(io.BytesIO(raw)) as image:
+        image.convert("RGB").save(buffer, format="JPEG", quality=88, optimize=False)
+    return buffer.getvalue()
+
+
+def test_png_within_two_mb_is_downscaled_when_jpeg_transcode_exceeds_two_mb(db_session) -> None:
+    """原图 PNG ≈60 KB ≤ 2 MB，但直接转 JPEG 已 > 2 MB → 允许按降采样阶梯压进 2 MB。"""
+    raw = _checker_png(2048)
+    assert len(raw) <= 2 * 1024 * 1024
+    assert len(_direct_jpeg_bytes(raw)) > 2 * 1024 * 1024, "样本必须让直出 JPEG 超 2 MB"
+
+    file_id = store(db_session, raw, "棋盘大图.png", "image/png")
+    staging = stage_greeting_images(db_session, [file_id])
+    try:
+        path = _staged_path(staging)
+        assert path.suffix == ".jpg"
+        written = path.read_bytes()
+        assert len(written) <= 2 * 1024 * 1024
+        from PIL import Image
+
+        with Image.open(path) as image:
+            assert image.format == "JPEG"
+            # 2048 降到 1800 档（_DOWNSCALE_STEPS 第二档）才压进 2 MB。
+            assert max(image.size) == 1800
+    finally:
+        staging.cleanup()
+
+
+def test_transcode_that_cannot_fit_two_mb_is_rejected_honestly(db_session, monkeypatch) -> None:
+    """降采样阶梯走完仍 > 2 MB → convert_to_jpeg 抛错，暂存链路如实拒绝且不留临时目录。"""
+    from app.services import image_conversion
+
+    monkeypatch.setattr(image_conversion, "_DOWNSCALE_STEPS", (2400,))
+    raw = _checker_png(2048)
+    file_id = store(db_session, raw, "棋盘大图.png", "image/png")
+    before = temp_dirs()
+
+    with pytest.raises(GreetingImageError) as excinfo:
+        stage_greeting_images(db_session, [file_id])
+
+    assert "转码后仍超过 2 MB" in str(excinfo.value)
+    assert temp_dirs() - before == set()
+
+
+def test_format_fallback_copy_matches_the_real_upload_formats(monkeypatch) -> None:
+    """兜底格式报错必须与真实入口一致：png/jpg/webp/gif 可传、发送前自动转 jpg/gif。"""
+    from types import SimpleNamespace
+
+    from app.services.apply import greeting_image as module
+
+    monkeypatch.setattr(module, "_EXTENSION_BY_MIME", {})
+    row = SimpleNamespace(original_name="怪图.png", disk_name="x.png", mime="image/png")
+
+    with pytest.raises(GreetingImageError) as excinfo:
+        module._prepare_bytes(row, png_bytes(8, 8))  # type: ignore[arg-type]
+
+    message = str(excinfo.value)
+    assert "png/jpg/webp/gif" in message
+    assert "自动转为" in message
+    assert "只支持 jpg/gif" not in message
+
+
 # ===== 3. 审计：四要素都落库，且不往日志里抄文件名 =====
 
 

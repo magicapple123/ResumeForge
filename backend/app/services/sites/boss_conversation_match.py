@@ -29,6 +29,8 @@ R23 的「公司 + 岗位双键」把岗位名校验前置到了**左栏**会话
 from __future__ import annotations
 
 import logging
+import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ...models.apply import FAILURE_FILE_UPLOAD_FAILED
@@ -36,7 +38,12 @@ from ..browser.cdp_client import CdpClient, CdpError
 from ..browser.interaction import trusted_click
 from ..browser.page_ready import wait_for_page_state
 from .base import SiteFailure
-from .boss_chat_guard import await_conversation_match, diagnose_no_target_conversation
+from .boss_chat_guard import (
+    await_conversation_match,
+    diagnose_no_target_conversation,
+    probe_conversation,
+    squash,
+)
 from .boss_page import (
     SELECTOR_CHAT_USER_LIST,
     _as_payload,
@@ -224,60 +231,134 @@ class BossConversationMatchMixin:
                 self._diagnose_missing_company(self._probe_chat_shell(client)),
             )
 
-        state = self._wait_list_rendered(client, company=target)
-        candidates = [
-            item
-            for item in (state.get("candidates") or [])
-            if isinstance(item, dict) and item.get("rect")
-        ]
-        if not candidates:
-            raise SiteFailure(
+        # 已点开核对过的候选（``列表下标:文本``）；懒加载追加批次后只核对新出现的候选。
+        tried: set[str] = set()
+        verified: dict[str, Any] = {"title": None, "index": None, "right": {}}
+
+        def _confirm(state: dict[str, Any]) -> bool:
+            """对已加载批次里尚未核对过的公司候选逐个点开右栏核对；命中即返回 True。
+
+            公司级同名会命中多个岗位的会话（第一候选若不是目标岗位），所以**不能**一见到
+            公司名就停止滚动：这里核对不通过时返回 False，由 ``_wait_list_rendered`` 继续
+            滚动加载后续批次，直到到底稳定。
+            """
+            if verified["title"] is not None:
+                return True
+            candidates = [
+                item
+                for item in (state.get("candidates") or [])
+                if isinstance(item, dict) and item.get("rect")
+            ]
+            for index, cand in enumerate(candidates):
+                key = f"{index}:{cand.get('text') or ''}"
+                if key in tried:
+                    continue
+                tried.add(key)
+                rect = cand["rect"]
+                for _attempt in range(_CANDIDATE_CLICK_ATTEMPTS):
+                    # 记下点击前右栏的标题：点击后标题换成**另一个**会话就立即判不匹配，
+                    # 不等满核对窗口，避免同公司多个错候选把滚动懒加载的总预算烧光。
+                    before = str(probe_conversation(client).get("conversation_title") or "")
+                    trusted_click(client, float(rect["x"]), float(rect["y"]))
+                    self._wait_chat_editor(client)
+                    matched, right = await_conversation_match(
+                        client,
+                        company=target,
+                        job_title=title_key,
+                        ready_wait=self._candidate_wait(),
+                        previous_title=before,
+                    )
+                    verified["right"] = right
+                    if matched is not None:
+                        logger.info(
+                            "已切到招聘方「%s」的会话（候选 %s/%s，岗位键「%s」）：%s",
+                            target,
+                            index + 1,
+                            len(candidates),
+                            title_key or "未提供",
+                            matched,
+                        )
+                        verified["title"] = matched
+                        verified["index"] = index
+                        return True
+                    # 右栏标题已换到**另一个**非空会话：本次点击生效了、只是这个候选不是目标
+                    # 岗位，不再对同一候选重复点击（重试只留给"点了没生效"）。
+                    if squash(str(right.get("conversation_title") or "")) not in {
+                        "",
+                        squash(before),
+                    }:
+                        break
+            return False
+
+        def _timeout(state: dict[str, Any]) -> SiteFailure:
+            if verified["right"]:
+                # 点开过候选但右栏岗位都不符：如实报已核对过的候选与右栏实际标题。
+                return SiteFailure(
+                    FAILURE_FILE_UPLOAD_FAILED,
+                    self._diagnose_all_mismatch(state, verified["right"], target, title_key),
+                )
+            return SiteFailure(
                 FAILURE_FILE_UPLOAD_FAILED,
-                self._diagnose_no_conversation(state, target, title_key),
+                self._diagnose_no_list(state, target, title_key),
             )
 
-        last_right: dict[str, Any] = {}
-        for index, cand in enumerate(candidates):
-            rect = cand["rect"]
-            for _attempt in range(_CANDIDATE_CLICK_ATTEMPTS):
-                trusted_click(client, float(rect["x"]), float(rect["y"]))
-                self._wait_chat_editor(client)
-                matched, right = await_conversation_match(
-                    client,
-                    company=target,
-                    job_title=title_key,
-                    ready_wait=self._candidate_wait(),
-                )
-                last_right = right
-                if matched is not None:
-                    logger.info(
-                        "已切到招聘方「%s」的会话（候选 %s/%s，岗位键「%s」）：%s",
-                        target,
-                        index + 1,
-                        len(candidates),
-                        title_key or "未提供",
-                        matched,
-                    )
-                    return {**state, "conversation_title": matched, "candidate_index": index}
-
-        # 全部候选的右栏都不是目标会话：如实失败，诊断附候选摘要与右栏实际标题。
+        state = self._wait_list_rendered(
+            client, company=target, confirm=_confirm, on_timeout=_timeout
+        )
+        if verified["title"] is not None:
+            return {
+                **state,
+                "conversation_title": verified["title"],
+                "candidate_index": verified["index"],
+            }
+        if verified["right"]:
+            raise SiteFailure(
+                FAILURE_FILE_UPLOAD_FAILED,
+                self._diagnose_all_mismatch(state, verified["right"], target, title_key),
+            )
+        # 公司候选为零且列表已到底稳定：诊断附条目数与列表样本。
         raise SiteFailure(
             FAILURE_FILE_UPLOAD_FAILED,
-            self._diagnose_all_mismatch(state, last_right, target, title_key),
+            self._diagnose_no_conversation(state, target, title_key),
         )
 
-    def _wait_list_rendered(self, client: CdpClient, *, company: str) -> dict[str, Any]:
-        """等会话列表渲染出来并找到目标会话（列表是异步 + 懒加载的）。
+    def _wait_list_rendered(
+        self,
+        client: CdpClient,
+        *,
+        company: str,
+        confirm: Callable[[dict[str, Any]], bool] | None = None,
+        on_timeout: Callable[[dict[str, Any]], SiteFailure] | None = None,
+    ) -> dict[str, Any]:
+        """等会话列表渲染出来，并滚动懒加载直到找到目标会话（或到底稳定仍无命中）。
 
         就绪条件按优先级判：
 
-        1. 已命中候选（``match_count > 0``）→ 立即就绪；
+        1. ``confirm``（逐个点开已加载批次里新出现的公司候选、读右栏核对岗位）命中 → 就绪；
         2. 一条都还没加载出来（``item_count == 0``）→ 继续等；
-        3. 已有条目但还没命中：只有**滚到底**且滚动高度与上一轮一致（列表不再增长）
-           才判定就绪——未命中且列表还能往下加载时继续轮询，避免在初始 40 条上提前
-           结束，把"目标在后面懒加载的会话里"误判成"没有这个会话"。
+        3. 已加载条目但右栏核对未命中：只有**滚到底**且滚动高度与上一轮一致（列表不再增长）
+           才判定就绪——未命中且列表还能往下加载时继续轮询，避免在初始 40 条上提前结束，
+           把"目标在同公司后方懒加载的会话里"误判成"没有这个会话"。
+
+        ``on_timeout(state)`` 可按是否核对过候选给出有区分的失败诊断；默认报列表状态。
         """
         previous_height: int | None = None
+        # 列表等待预算只计"探测 + 睡间隔"的耗时：``confirm`` 里的可信点击与右栏核对**不计入**，
+        # 与旧流程「先等列表（ready_wait 预算）、再逐个核对（各有 _candidate_wait 预算）」一致。
+        check_seconds = 0.0
+
+        def _list_clock() -> float:
+            return time.monotonic() - check_seconds
+
+        def _confirm(state: dict[str, Any]) -> bool:
+            nonlocal check_seconds
+            if confirm is None:
+                return False
+            started = time.monotonic()
+            try:
+                return confirm(state)
+            finally:
+                check_seconds += time.monotonic() - started
 
         def _probe() -> dict[str, Any]:
             try:
@@ -288,7 +369,9 @@ class BossConversationMatchMixin:
             return value if isinstance(value, dict) else {}
 
         def _is_ready(state: dict[str, Any]) -> bool:
-            if int(state.get("match_count", 0) or 0) > 0:
+            # 先核对已加载批次里的公司候选（右栏岗位）：命中才停；核对不通过时落到下面的
+            # 滚动判定，未到底就继续懒加载后续批次（同公司多岗位时真正目标可能在后方）。
+            if _confirm(state):
                 return True
             if int(state.get("item_count", 0) or 0) == 0:
                 return False
@@ -304,28 +387,48 @@ class BossConversationMatchMixin:
             previous_height = height
             return False
 
-        def _timeout(state: dict[str, Any]) -> SiteFailure:
+        def _timeout_state(state: dict[str, Any]) -> SiteFailure:
+            if on_timeout is not None:
+                return on_timeout(state)
             return SiteFailure(
                 FAILURE_FILE_UPLOAD_FAILED,
-                self._diagnose_no_list(state),
+                self._diagnose_no_list(state, company),
             )
 
         return wait_for_page_state(
             _probe,
             is_ready=_is_ready,
             blocker=self._blocker_of,
-            on_timeout=_timeout,
+            on_timeout=_timeout_state,
             config=self._ready_wait,
+            clock=_list_clock,
         )
 
     # ===== 诊断文案 =====
 
     @staticmethod
-    def _diagnose_no_list(state: dict[str, Any]) -> str:
+    def _diagnose_no_list(state: dict[str, Any], company: str = "", job_title: str = "") -> str:
+        """列表侧超时的失败诊断：**按真实 ``item_count`` 分流**，不再一律报「条目数：0」。
+
+        - ``item_count == 0``：列表确实没渲染出来（异步首屏还没回来就超时）；
+        - ``item_count > 0``：列表已加载 N 条、只是滚动到超时仍未命中目标公司/岗位。
+        """
+        url = state.get("url") or "未知"
+        item_count = int(state.get("item_count", 0) or 0)
+        if item_count <= 0:
+            return (
+                "聊天页的会话列表没有加载出来，无法定位本次投递的会话；"
+                "这里不会盲点第一条（点错会话会把图片发给另一个招聘方，消息不可撤回）。"
+                f"当前地址：{url}；会话条目数：{item_count}。"
+                "文本招呼语已正常送达；请到浏览器里核对后反馈维护者。"
+            )
+        expected = f"公司「{company}」" if company else "目标公司"
+        job = f"、岗位「{job_title}」" if job_title else ""
         return (
-            "聊天页的会话列表没有加载出来，无法定位本次投递的会话；"
+            f"会话列表已加载 {item_count} 条会话，滚动加载仍未找到{expected}{job}的会话"
+            "（目标公司不在当前已加载的会话列表中），图片没有发送；"
             "这里不会盲点第一条（点错会话会把图片发给另一个招聘方，消息不可撤回）。"
-            f"当前地址：{state.get('url') or '未知'}；会话条目数：0。"
+            f"当前地址：{url}；会话条目数：{item_count}。"
             "文本招呼语已正常送达；请到浏览器里核对后反馈维护者。"
         )
 

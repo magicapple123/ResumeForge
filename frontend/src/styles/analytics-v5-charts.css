@@ -38,8 +38,8 @@
   min-width: 0;
 }
 
-.rf-series,
-.timing-head {
+.rv .rf-series,
+.rv .timing-head {
   color: var(--rf-text-secondary);
   display: flex;
   font-size: 12px;
@@ -49,7 +49,7 @@
   justify-content: space-between;
 }
 
-.rf-series .series-key::before {
+.rv .rf-series .series-key::before {
   content: "";
   display: inline-block;
   width: 8px;
@@ -185,7 +185,7 @@
 }
 
 /* ===== 阶段耗时 ===== */
-.rf-times {
+.rv .rf-times {
   margin-bottom: 4px;
 }
 

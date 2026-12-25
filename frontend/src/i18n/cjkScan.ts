@@ -42,11 +42,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 /**
- * CJK 判据：与 `features/analytics/barLabelLayout.ts` 的"宽字符"口径**逐字相同**
- * （汉字 + 兼容区 + 全角形式 + CJK 标点）。
+ * CJK 判据：汉字 + 兼容区 + 全角形式 + CJK 标点。
  *
- * 复用同一个字符类而不是另写一份：两处判定必须一致，否则会出现"宽度计算认为是中文、
- * 棘轮认为不是"这种谁也说不清的分歧。
+ * 这与已随 V5 统计页退役的旧图表宽度计算用的是同一个字符类；该宽度模块已删，这条判据
+ * 继续作为界面文案棘轮的"宽字符"口径，不放宽也不另写一份。
  */
 const CJK_PATTERN = /[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]/;
 

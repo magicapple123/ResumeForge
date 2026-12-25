@@ -282,15 +282,18 @@ def _prepare_bytes(row: UserFile, content: bytes) -> tuple[bytes, str]:
         mime = detected
 
     # 体积判定必须**在**转码之前，与 ``attachments.normalize_image_attachment`` 逐条同序：
-    # 超限就是超限，不给它"降采样到能发"的机会。「超 2 MB 自动压小」表面上更好用，实际是
-    # 绕开了用户自己设定的体积上限——用户压到 1.9 MB 是为了让招聘方那边加载得动，我们悄悄
-    # 发一张被重编码过、画质更差、体积仍接近上限的图，等于替他改了主意（台账第 10 条明令
-    # 不许为"能发"绕开 attachments 的限制）。转码只解决**格式**不受支持，不是尺寸超标。
+    # **原图**超 2 MB 直接拒——不给它"靠转码压小"的机会。「超 2 MB 自动压小」表面上更好用，
+    # 实际是绕开了用户自己设定的体积上限——用户压到 1.9 MB 是为了让招聘方那边加载得动，
+    # 我们悄悄发一张被重编码过、画质更差、体积仍接近上限的图，等于替他改了主意（台账第 10
+    # 条明令不许为"能发"绕开 attachments 的限制）。格式转码只解决**格式**不受支持，不是
+    # 用来给超限原图开后门。
     if len(content) > attachments.MAX_ATTACHMENT_BYTES:
         raise GreetingImageError(f"「{name}」不能超过 2 MB，请先裁剪或压缩后再选")
 
     # PNG/WebP/BMP/TIFF 等交给站点会被上传控件直接拒绝（accept 不含这些格式），暂存前统一
-    # 转 JPEG、扩展名 .jpg；只有转完仍压不进 2 MB 才如实拒绝。
+    # 转 JPEG、扩展名 .jpg。原图本身已过 2 MB 闸门；但转 JPEG 后体积**仍可能**超过 2 MB
+    # （高噪点图重编码后反而变大），此时允许 ``convert_to_jpeg`` 内按既有 ``_DOWNSCALE_STEPS``
+    # 降采样阶梯把它压进 2 MB；阶梯走完仍压不进才如实拒绝。
     if mime not in _PASSTHROUGH_IMAGE_MIMES:
         from ..image_conversion import convert_to_jpeg
 
@@ -304,7 +307,12 @@ def _prepare_bytes(row: UserFile, content: bytes) -> tuple[bytes, str]:
         raise GreetingImageError(f"「{name}」不能超过 2 MB，请先裁剪或压缩后再选")
     extension = _EXTENSION_BY_MIME.get(mime)
     if extension is None:
-        raise GreetingImageError(f"「{name}」的格式不受支持：只支持 jpg/gif 图片")
+        # 入口允许上传 png/jpg/webp/gif（其它格式在转码/魔数识别阶段就会被拒）；走到这里
+        # 只可能是内容无法识别为上述任一图片格式，文案要与真实入口一致。
+        raise GreetingImageError(
+            f"「{name}」无法识别为可发送的图片：支持 png/jpg/webp/gif 上传，"
+            "发送前会自动转为站点支持的 jpg/gif 图片；请换一张图再试"
+        )
     return content, mime
 
 

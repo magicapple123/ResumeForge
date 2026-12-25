@@ -67,7 +67,7 @@ export default function AnalyticsV5({ data, onGoalSaved }: AnalyticsV5Props) {
   const asOfDotted = asOf.replace(/-/g, ".");
 
   return (
-    <div className="rv analytics-page">
+    <div className="rv">
       <div className="intro">
         <div className="intro-main">
           <div className="row">

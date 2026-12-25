@@ -155,6 +155,25 @@ describe("AnalyticsPage V5 编排", () => {
     expect(apiMocks.getAnalyticsDashboard).toHaveBeenCalledTimes(1);
   });
 
+  it("取消后重新打开周目标弹窗，草稿恢复为当前目标、不残留上次输入", async () => {
+    const { container } = renderAnalyticsPage();
+    await screen.findByText(t("analyticsPage.v5.compare.title"));
+
+    fireEvent.click(container.querySelector(".goal")!);
+    const first = await screen.findByRole("dialog");
+    const firstInput = within(first).getByRole("spinbutton", {
+      name: t("analyticsPage.v5.goal.inputLabel"),
+    });
+    expect(firstInput).toHaveValue("5");
+    fireEvent.change(firstInput, { target: { value: "9" } });
+    expect(firstInput).toHaveValue("9");
+    fireEvent.click(within(first).getByRole("button", { name: "Close" }));
+    // antd 的关闭动画在 jsdom 里不卸载节点；以「重新点开 .goal 后输入框恢复为 5」为准。
+    fireEvent.click(container.querySelector(".goal")!);
+    await waitFor(() => expect(firstInput).toHaveValue("5"));
+    expect(apiMocks.putAnalyticsWeeklyGoal).not.toHaveBeenCalled();
+  });
+
   it("看板接口失败时给出错误态与重试入口", async () => {
     apiMocks.getAnalyticsDashboard.mockRejectedValue(new Error("network down"));
     renderAnalyticsPage();

@@ -15,7 +15,7 @@
     width: 47px;
   }
 
-  .rf-stage {
+  .rv .rf-stage {
     font-size: 13px;
   }
 
@@ -49,7 +49,7 @@
     row-gap: 6px;
   }
 
-  .rf-cell:nth-child(3)::before {
+  .rv .rf-cell:nth-child(3)::before {
     display: none;
   }
 
@@ -92,7 +92,7 @@
     bottom: 18px;
   }
 
-  .gauge svg + svg {
+  .rv .gauge svg + svg {
     width: 14px;
   }
 
@@ -109,7 +109,7 @@
     font-size: 26px;
   }
 
-  .rf-stage {
+  .rv .rf-stage {
     font-size: 12px;
   }
 
@@ -196,7 +196,7 @@
     display: none;
   }
 
-  .rf-help .rf-info {
+  .rv .rf-help .rf-info {
     left: -106px;
   }
 

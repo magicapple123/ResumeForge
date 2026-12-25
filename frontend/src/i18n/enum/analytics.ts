@@ -13,8 +13,8 @@
  *   映射（`trend[].month` 的月份号、`weekday[].key` 的星期序号），键表放在这里。
  *
  * 映射不到时由调用方回退后端原文——宁可显示原文，也不丢信息。这里**只放常量表**：值是
- * 要在渲染期才求值的 `t()` key，模块作用域不求值 `t()`——取文案的函数在
- * `pages/analytics/analyticsLabels.ts`。
+ * 要在渲染期才求值的 `t()` key，模块作用域不求值 `t()`——查表与 `t()` 都在渲染期由
+ * `features/analytics/v5/labels.ts` 的 `monthLabel` 等调用方完成。
  */
 import type { MessageKey } from "../../i18n";
 

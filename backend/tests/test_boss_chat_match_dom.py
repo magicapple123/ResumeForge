@@ -109,7 +109,7 @@ dom.window.close();
 
 TOTAL_LI = 40
 TARGET_INDEX = 7
-TARGET_TEXT = "23:06 侯先生IM30 HR Director 总监"
+TARGET_TEXT = "23:06 示例周主管IM30 HR Director 总监"  # 虚构联系人（夹具匿名化）
 OTHER_TEXT = "19:09 刘泽曦 别家科技 HR 在吗"
 COMPANY = "IM30"
 
@@ -223,6 +223,33 @@ def test_chat_shell_probe_counts_li_not_direct_children() -> None:
     state = _run(_chat_shell_script(), _build_list_scenario(target_present=False))
 
     assert state["list_items"] == TOTAL_LI
+
+
+def _build_list_with_empty_items_scenario() -> str:
+    """40 条有文本的会话 li + 3 条空文本 li（真站重渲染瞬间的占位/分隔行）。"""
+    scenario = _build_list_scenario(target_present=True)
+    empties = "\n".join(
+        f"const e{i} = document.createElement('li');list.appendChild(e{i});" for i in range(3)
+    )
+    return scenario.replace(
+        "  const list = document.getElementById('conv-list');",
+        f"  const list = document.getElementById('conv-list');\n  {empties}",
+    )
+
+
+def test_empty_text_li_is_ignored_by_both_probes() -> None:
+    """存在空文本 li 时：选会话探针的 ``item_count`` 与聊天页探针的 ``list_items`` 同口径。
+
+    反证：旧 ``_chat_shell_script`` 不排除空文本 li，会多数 3 条（43 ≠ 40），
+    导致诊断里的「会话条目数」和选择器口径对不上。
+    """
+    scenario = _build_list_with_empty_items_scenario()
+    list_state = _run(_user_list_script(COMPANY), scenario)
+    shell_state = _run(_chat_shell_script(), scenario)
+
+    assert list_state["item_count"] == TOTAL_LI
+    assert shell_state["list_items"] == TOTAL_LI
+    assert shell_state["list_items"] == list_state["item_count"]
 
 
 # 第二批追加的目标条目在全局列表里的下标（40 条初始 + 第二批第 5 条）。

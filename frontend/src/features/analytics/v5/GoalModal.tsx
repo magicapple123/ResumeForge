@@ -5,7 +5,7 @@
  * 目标值存本数据集（0 = 取消目标，不是"目标为零次"）；保存失败就地反馈，不改旧值。
  * 弹窗带提交动作，蒙层点击不关闭；保存中忽略 Esc。
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { App, Button, InputNumber, Modal } from "antd";
 import { putAnalyticsWeeklyGoal } from "../../../api/analytics";
 import { t } from "../../../i18n";
@@ -31,13 +31,18 @@ export default function GoalModal({
 }: GoalModalProps) {
   useLocale();
   const { message } = App.useApp();
-  const [draft, setDraft] = useState<number | null>(null);
+  const [draft, setDraft] = useState<number | null>(open ? target : null);
   const [saving, setSaving] = useState(false);
 
-  // 每次打开以服务端值为草稿，关闭后不残留上一次的输入。
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+
+  // 每次从关到开时以服务端值为草稿，关闭后不残留上一次的输入。
+  // 用「渲染期按上一次 open 调整 state」而不是 useEffect：同样在打开的那一帧重置草稿，
+  // 但不会多一轮 effect→setState 的级联渲染（react-hooks/set-state-in-effect）。
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) setDraft(target);
-  }, [open, target]);
+  }
 
   const range = currentWeekRange();
 

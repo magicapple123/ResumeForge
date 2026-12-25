@@ -187,13 +187,13 @@
   gap: 0;
 }
 
-.rf-cell {
+.rv .rf-cell {
   position: relative;
   min-width: 0;
   padding: 0 5px;
 }
 
-.rf-cell + .rf-cell::before {
+.rv .rf-cell + .rf-cell::before {
   content: "";
   position: absolute;
   left: 0;
@@ -246,7 +246,7 @@
   min-width: 0;
 }
 
-.rf-stage {
+.rv .rf-stage {
   font-weight: 500;
   font-size: 14px;
 }
@@ -262,7 +262,7 @@
   color: var(--ink);
 }
 
-.unit {
+.rv .unit {
   font-size: 0.62em;
   letter-spacing: 0;
   padding-left: 2px;
@@ -278,7 +278,7 @@
   aspect-ratio: 1;
 }
 
-.ring-track {
+.rv .ring-track {
   fill: none;
   stroke: currentColor;
   opacity: 0.13;
@@ -286,7 +286,7 @@
   stroke-linecap: round;
 }
 
-.ring-progress {
+.rv .ring-progress {
   fill: none;
   stroke: currentColor;
   stroke-width: 6;
@@ -304,7 +304,7 @@
   stroke-linecap: round;
 }
 
-.rf-explain {
+.rv .rf-explain {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -315,19 +315,19 @@
   animation: rfRise 0.24s var(--ease);
 }
 
-.rf-explain svg {
+.rv .rf-explain svg {
   color: var(--tone);
   flex: none;
 }
 
-.rf-explain button {
+.rv .rf-explain button {
   margin-left: auto;
   font-size: 20px;
   color: inherit;
   cursor: pointer;
 }
 
-.rf-explain button:hover {
+.rv .rf-explain button:hover {
   color: var(--tone);
 }
 
@@ -339,7 +339,7 @@
   justify-content: center;
 }
 
-.rf-help .rf-info {
+.rv .rf-help .rf-info {
   position: absolute;
   top: calc(100% + 9px);
   left: -10px;
@@ -359,19 +359,19 @@
   animation: rfFade 0.14s ease;
 }
 
-.rf-info .rf-ht {
+.rv .rf-info .rf-ht {
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 15px;
 }
 
-.rf-info p {
+.rv .rf-info p {
   margin: 5px 0 0;
   color: var(--rf-text-secondary);
 }
 
-.rf-info h5 {
+.rv .rf-info h5 {
   font-size: 14px;
   margin: 14px 0 3px;
 }

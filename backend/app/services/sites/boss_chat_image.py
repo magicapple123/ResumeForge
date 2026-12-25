@@ -107,12 +107,15 @@ def _chat_shell_script() -> str:
             "  const present = (sel) => all(sel).length > 0;\n",
             "  const visible = (sel) => all(sel).some((node) => !!(node && node.getClientRects().length));\n",
             # 会话条目数按 ``li`` 计（与选会话脚本同一口径；容器直接子节点是 UL/加载更多 DIV）。
+            # 空文本 li 与 ``_user_list_script`` 的 ``collectLis`` 同口径排除：诊断里的
+            # 「会话条目数」必须与选会话探针的 ``item_count`` 是同一个数。
+            "  const clean = (text) => (text || '').replace(/\\s+/g, ' ').trim();\n",
             "  let listItems = 0;\n",
             "  for (const box of all(LIST)) {\n",
             "    const lis = [...box.querySelectorAll('li')].filter((node) => {\n",
             "      if (/label-list/.test(node.getAttribute('class') || '')) return false;\n",
             "      if (node.closest && node.closest('.label-list')) return false;\n",
-            "      return true;\n",
+            "      return clean(node.innerText) !== '';\n",
             "    });\n",
             "    listItems = Math.max(listItems, lis.length);\n",
             "  }\n",
