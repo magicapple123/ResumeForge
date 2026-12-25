@@ -38,13 +38,14 @@ export default function TrendChart({ points, allTrend, undated }: TrendChartProp
     y: 100 - (88 * d.count) / max,
   }));
 
-  let line = n ? `M ${pts[0].x} ${pts[0].y}` : "";
+  // 命令字母后不留空格（`M8.33` 而非 `M 8.33`），与原型 path `d` 字符串逐字一致；数值与精度不变。
+  let line = n ? `M${pts[0].x} ${pts[0].y}` : "";
   for (let i = 1; i < n; i += 1) {
     const [prev, cur] = [pts[i - 1], pts[i]];
     const dx = (cur.x - prev.x) * 0.39;
-    line += ` C ${prev.x + dx} ${prev.y} ${cur.x - dx} ${cur.y} ${cur.x} ${cur.y}`;
+    line += ` C${prev.x + dx} ${prev.y} ${cur.x - dx} ${cur.y} ${cur.x} ${cur.y}`;
   }
-  const area = n ? `${line} L ${pts[n - 1].x} 100 L ${pts[0].x} 100 Z` : "";
+  const area = n ? `${line} L${pts[n - 1].x} 100 L${pts[0].x} 100 Z` : "";
   const total = points.reduce((sum, p) => sum + p.count, 0);
 
   const tipFor = (point: TrendPoint, index: number): string => {

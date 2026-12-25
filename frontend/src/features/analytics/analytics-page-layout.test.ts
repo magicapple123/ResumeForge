@@ -59,3 +59,20 @@ describe("V5 入场关键帧", () => {
     }
   });
 });
+
+describe("V5 reduced-motion 口径（CF-06）", () => {
+  it("reduce 下仍保留 .rf-kpi 的 background-color 160ms ease 过渡，其余动效照常清零", () => {
+    const base = readStyle("analytics-v5-base.css");
+    expect(base).toMatch(/\.rv \.rf-kpi\s*\{[^}]*transition:\s*background-color 0\.16s ease;/);
+    const text = css();
+    const marker = "@media (prefers-reduced-motion: reduce)";
+    expect(text).toContain(marker);
+    const reduceBlock = text.slice(text.indexOf(marker));
+    expect(reduceBlock).toMatch(
+      /\.rv \*[\s\S]*animation:\s*none !important;[\s\S]*transition:\s*none !important;/,
+    );
+    expect(reduceBlock).toMatch(
+      /\.rv \.rf-cell button\.rf-kpi\s*\{\s*transition:\s*background-color 0\.16s ease !important;\s*\}/,
+    );
+  });
+});

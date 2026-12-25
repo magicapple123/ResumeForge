@@ -51,7 +51,7 @@ export default function TimingList({ times, maximum, modeApplied }: TimingListPr
             ? 0
             : `${Math.min(100, (row.median_days * 100) / maximum)}%`;
         return (
-          <Tooltip key={row.text} title={tip} placement="top">
+          <Tooltip key={`${modeApplied ? "app" : "adj"}-${row.text}`} title={tip} placement="top">
             <div
               className="dist"
               tabIndex={0}

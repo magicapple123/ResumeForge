@@ -26,6 +26,24 @@ export default function ConversionRings({ cohort }: ConversionRingsProps) {
   const active = selected >= 0 ? conversions[selected] : undefined;
   const activeDuration = selected >= 0 ? durations[selected] : undefined;
 
+  // 说明整段先在 JS 里拼成单个字符串：与原型一致只渲染 1 个文本节点（多段插值会拆成多个相邻文本节点，造成字形 AA 相位差）。
+  const explainText =
+    active && activeDuration
+      ? `${t("analyticsPage.v5.ring.explain", {
+          from: v5StageLabel(active.from_status),
+          denominator: active.denominator,
+          numerator: active.numerator,
+          to: v5StageLabel(active.to_status),
+        })}${
+          activeDuration.median_days !== null
+            ? t("analyticsPage.v5.ring.explainMedian", {
+                days: activeDuration.median_days,
+                numerator: activeDuration.numerator,
+              })
+            : ""
+        }${t("analyticsPage.v5.ring.explainTail")}`
+      : "";
+
   return (
     <section className="tile band" aria-label={t("analyticsPage.v5.band.title")}>
       <div className="pair">
@@ -42,6 +60,8 @@ export default function ConversionRings({ cohort }: ConversionRingsProps) {
             const progress = ringProgress(item.numerator, item.denominator);
             const from = v5StageLabel(item.from_status);
             const to = v5StageLabel(item.to_status);
+            // 预拼成单个字符串，保证 `.rf-stage` 只含 1 个文本节点（与原型一致）。
+            const stageText = `${from} → ${to}`;
             const tone = TONE_VARS[index % TONE_VARS.length];
             const isActive = selected === index;
             return (
@@ -55,9 +75,7 @@ export default function ConversionRings({ cohort }: ConversionRingsProps) {
                   onClick={() => setSelected(isActive ? -1 : index)}
                 >
                   <div className="measure">
-                    <span className="rf-stage">
-                      {from} → {to}
-                    </span>
+                    <span className="rf-stage">{stageText}</span>
                     <div className="val">
                       {item.denominator
                         ? `${+((item.numerator / item.denominator) * 100).toFixed(1)}`
@@ -127,21 +145,7 @@ export default function ConversionRings({ cohort }: ConversionRingsProps) {
           >
             <path d={STAGE_ICON_PATHS[selected % STAGE_ICON_PATHS.length]} />
           </svg>
-          <span>
-            {t("analyticsPage.v5.ring.explain", {
-              from: v5StageLabel(active.from_status),
-              denominator: active.denominator,
-              numerator: active.numerator,
-              to: v5StageLabel(active.to_status),
-            })}
-            {activeDuration.median_days !== null
-              ? t("analyticsPage.v5.ring.explainMedian", {
-                  days: activeDuration.median_days,
-                  numerator: activeDuration.numerator,
-                })
-              : ""}
-            {t("analyticsPage.v5.ring.explainTail")}
-          </span>
+          <span>{explainText}</span>
           <Button
             type="text"
             size="small"

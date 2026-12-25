@@ -19,7 +19,7 @@ import TimingList, { type TimingRow } from "./TimingList";
 import CompareTable from "./CompareTable";
 import HelpBubble from "./HelpBubble";
 import GoalModal from "./GoalModal";
-import { v5StageLabel } from "./labels";
+import { stageLabel, v5StageLabel } from "./labels";
 
 const APPLIED_STAGES = ["screening", "assessment", "interview", "offer"] as const;
 
@@ -50,7 +50,8 @@ export default function AnalyticsV5({ data, onGoalSaved }: AnalyticsV5Props) {
     return data.status_durations
       .filter((s) => APPLIED_STAGES.includes(s.status as (typeof APPLIED_STAGES)[number]))
       .map((s) => ({
-        text: `${v5StageLabel("applied")} → ${v5StageLabel(s.status)}`,
+        // 「从投递起」各行终点是当前状态名（原型「投递 → 筛选中」），与相邻阶段的短阶段名不同。
+        text: `${v5StageLabel("applied")} → ${stageLabel(s.status)}`,
         num: s.sample_count,
         denominator: s.denominator,
         median_days: s.median_days,

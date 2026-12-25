@@ -421,4 +421,9 @@
     animation: none !important;
     transition: none !important;
   }
+
+  /* 与原型一致：reduce 下 KPI 卡仍保留背景色 160ms 过渡（原型该规则特异性高于 `.rv *` 重置）。 */
+  .rv .rf-cell button.rf-kpi {
+    transition: background-color 0.16s ease !important;
+  }
 }

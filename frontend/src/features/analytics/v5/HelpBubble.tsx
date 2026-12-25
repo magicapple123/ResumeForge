@@ -7,7 +7,7 @@
  * - 再点按钮、点击外部、focus 移出、Esc 都关闭；关闭后焦点回到触发按钮。
  * - 面板是 `region`，带独立 aria-label；打开时才挂载。
  */
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Button, Typography } from "antd";
 import { QuestionCircleOutlined } from "@ant-design/icons";
 import { t } from "../../../i18n";
@@ -16,6 +16,38 @@ import type { AnalyticsDashboard } from "../../../types";
 
 interface HelpBubbleProps {
   data: AnalyticsDashboard;
+}
+
+type TitleValues = Record<string, string | number>;
+
+/**
+ * 把带 `{name}` 占位符的模板拆成「字面段 + 值段」数组，段边界与原型 H5 的文本节点
+ * 分组逐段一致（如「阶段转化 · 」「107」「 / 」「115」「 条有状态历史」）。
+ */
+function titleSegments(template: string, values: TitleValues): string[] {
+  const segments: string[] = [];
+  const placeholder = /\{(\w+)\}/g;
+  let last = 0;
+  let match = placeholder.exec(template);
+  while (match) {
+    if (match.index > last) segments.push(template.slice(last, match.index));
+    segments.push(String(values[match[1]] ?? match[0]));
+    last = match.index + match[0].length;
+    match = placeholder.exec(template);
+  }
+  if (last < template.length) segments.push(template.slice(last));
+  return segments;
+}
+
+/** 分段标题：每段渲染为独立裸文本节点（Fragment 不产生额外元素），不改变任何文案字眼。 */
+function SegmentedTitle({ template, values }: { template: string; values: TitleValues }) {
+  return (
+    <>
+      {titleSegments(template, values).map((segment, index) => (
+        <Fragment key={index}>{segment}</Fragment>
+      ))}
+    </>
+  );
 }
 
 export default function HelpBubble({ data }: HelpBubbleProps) {
@@ -85,10 +117,13 @@ export default function HelpBubble({ data }: HelpBubbleProps) {
             </Button>
           </div>
           <Typography.Title level={5}>
-            {t("analyticsPage.v5.help.cohortTitle", {
-              eventTracked: data.cohort.event_track_count,
-              total: data.total_applications,
-            })}
+            <SegmentedTitle
+              template={t("analyticsPage.v5.help.cohortTitle")}
+              values={{
+                eventTracked: data.cohort.event_track_count,
+                total: data.total_applications,
+              }}
+            />
           </Typography.Title>
           <p>{t("analyticsPage.v5.help.cohortBody1")}</p>
           <p>
@@ -98,7 +133,10 @@ export default function HelpBubble({ data }: HelpBubbleProps) {
             })}
           </p>
           <Typography.Title level={5}>
-            {t("analyticsPage.v5.help.effectTitle", { valid: data.valid_applications })}
+            <SegmentedTitle
+              template={t("analyticsPage.v5.help.effectTitle")}
+              values={{ valid: data.valid_applications }}
+            />
           </Typography.Title>
           <p>
             {t("analyticsPage.v5.help.effectBody1", {
@@ -115,7 +153,9 @@ export default function HelpBubble({ data }: HelpBubbleProps) {
             })}
           </p>
           <p>{t("analyticsPage.v5.help.effectBody3")}</p>
-          <Typography.Title level={5}>{t("analyticsPage.v5.help.exportTitle")}</Typography.Title>
+          <Typography.Title level={5}>
+            <SegmentedTitle template={t("analyticsPage.v5.help.exportTitle")} values={{}} />
+          </Typography.Title>
           <p>{t("analyticsPage.v5.help.exportBody")}</p>
         </div>
       ) : null}
