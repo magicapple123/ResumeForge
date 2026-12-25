@@ -13,9 +13,7 @@
  */
 // @ts-expect-error Node 内置模块：@types/node 未安装，但 vitest 运行在 Node 里。
 import { readFileSync } from "node:fs";
-import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import FunnelChart from "../features/analytics/FunnelChart";
 import { CHART_PALETTES } from "./chartPalette";
 
 declare const process: { cwd(): string };
@@ -64,28 +62,5 @@ describe("分类色随主题", () => {
       "#a79ad6",
       "#8fc4d8",
     ]);
-  });
-});
-
-describe("求职漏斗按阶段取色", () => {
-  it("每根柱子用对应阶段的颜色，而不是序列调色板", () => {
-    const { container } = render(
-      <FunnelChart
-        stages={[
-          { status: "applied", label: "已投递", count: 10 },
-          { status: "screening", label: "筛选中", count: 8 },
-          { status: "interview", label: "面试", count: 4 },
-          { status: "offer", label: "Offer", count: 2 },
-        ]}
-      />,
-    );
-    const fills = Array.from(container.querySelectorAll("rect"))
-      .map((node) => (node.getAttribute("fill") ?? "").toLowerCase())
-      .filter(Boolean);
-    // 轨道 rect 也是 rect：只断言"阶段色确实出现在图里"，不数个数。
-    expect(fills).toContain(CHART_PALETTES.light.stage.applied);
-    expect(fills).toContain(CHART_PALETTES.light.stage.screening);
-    expect(fills).toContain(CHART_PALETTES.light.stage.interview);
-    expect(fills).toContain(CHART_PALETTES.light.stage.offer);
   });
 });

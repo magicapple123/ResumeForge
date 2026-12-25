@@ -1,0 +1,377 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 求职统计 V5（ISSUE-022）基础样式：配色槽位、标题区、周目标、阶段转化环、口径气泡。
+ *
+ * 取值与 V5 原型实测逐项对齐（几何/字号/行高/内边距/过渡）；断点档位统一在
+ * analytics-v5-media.css，图表/对比表/关键帧在 analytics-v5-charts.css。
+ */
+
+/* ===== 配色槽位与布局骨架 ===== */
+.rv {
+  display: grid;
+  gap: 17px;
+  color: var(--rf-text-body);
+  font-variant-numeric: tabular-nums;
+  grid-template-columns: minmax(0, 1fr);
+  --rf-analytics-blue: #427ed1;
+  --rf-analytics-teal: #17978f;
+  --rf-analytics-purple: #8270d2;
+  --rf-analytics-green: #36976c;
+  --ink: var(--rf-brand);
+  --soft: var(--rf-surface-alt);
+  --ease: cubic-bezier(0.21, 0.72, 0.31, 1);
+}
+
+[data-theme="dark"] .rv {
+  --rf-analytics-blue: #83b4fc;
+  --rf-analytics-teal: #57cabc;
+  --rf-analytics-purple: #af9dff;
+  --rf-analytics-green: #71cea0;
+}
+
+.rv .pair,
+.rv .row,
+.rv .tools,
+.rv .intro,
+.rv .cv {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rv .pair,
+.rv .intro {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.rv .tools {
+  flex-wrap: wrap;
+}
+
+.rv .sub,
+.rv .tip {
+  font-size: 13px;
+  color: var(--rf-text-secondary);
+}
+
+.rv .tip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+/* 阶段转化卡内的 tip 是横向 flex（原型继承 `.rv .band .tip` 口径）。 */
+.rv .band .tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rv h2 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0.15px;
+  margin: 0;
+  color: var(--rf-text-body);
+}
+
+.rv .tile {
+  background: var(--rf-surface);
+  border: 1px solid var(--rf-border);
+  border-radius: 16px;
+  box-shadow:
+    rgba(22, 54, 92, 0.024) 0 4px 16px,
+    rgba(22, 54, 92, 0.01) 0 1px 3px;
+  padding: 19px 22px;
+  min-width: 0;
+  animation: rfRise 0.45s var(--ease) backwards;
+}
+
+/* ===== 标题区 ===== */
+.rv .intro {
+  padding: 0 1px;
+}
+
+.rv .intro-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 标题用 antd Typography.Title level=3（字重 600），行高按原型实测钉到 32px。 */
+.rv .intro h3 {
+  font-size: 24px;
+  line-height: 32px;
+  margin: 0;
+}
+
+.rv .intro .sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.2px;
+}
+
+/* ===== 周目标与导出 ===== */
+.rv .tools {
+  gap: 15px;
+}
+
+.rv .tools .goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--rf-surface);
+  padding: 0 13px;
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  height: 38px;
+  color: var(--rf-brand);
+  font-size: 13px;
+}
+
+.rv .goal:hover {
+  border-color: var(--rf-analytics-blue);
+  background: var(--rf-brand-wash);
+}
+
+.rv .tools .track {
+  height: 6px;
+  width: 64px;
+  flex: none;
+  background: var(--rf-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+/* 周目标条底色走 teal（由组件内联写 --rf-analytics-teal，随主题切换）。 */
+.rv .goal .track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--rf-analytics-teal);
+  transition: width 0.5s var(--ease);
+}
+
+.rv .tools > button:last-child {
+  background: var(--rf-brand-fill);
+  color: var(--rf-on-brand);
+  border: 0;
+  height: 38px;
+  box-shadow: 0 3px 7px rgba(25, 55, 85, 0.08);
+}
+
+.rv .tools > button:last-child:hover {
+  filter: brightness(1.18);
+}
+
+/* ===== 阶段转化环 ===== */
+.rv .tile.band {
+  padding: 0;
+  overflow: hidden;
+}
+
+.rv .band > .pair {
+  padding: 17px 23px 0;
+}
+
+.rv .rf-rings {
+  min-width: 0;
+}
+
+.rv .stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 10px 7px 15px;
+  gap: 0;
+}
+
+.rf-cell {
+  position: relative;
+  min-width: 0;
+  padding: 0 5px;
+}
+
+.rf-cell + .rf-cell::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10%;
+  height: 80%;
+  width: 1px;
+  background: var(--rf-border);
+}
+
+/**
+ * KPI 卡是 antd text Button。V5 最终态：悬停/聚焦/展开只改底色与文字色，
+ * 不位移、不缩放、不加阴影（圆环也静止）——原型 overlay 规则用 !important
+ * 压住 antd 的 hover/focus 变体；这里直接写最终态并保留 !important 对抗运行时注入。
+ */
+.rv .rf-kpi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+  padding: 11px clamp(10px, 1.1vw, 24px);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-sizing: border-box;
+  box-shadow: none;
+  background: transparent;
+  text-align: left;
+  color: var(--rf-text-body);
+  transition: background-color 0.16s ease;
+}
+
+.rv .rf-cell button.rf-kpi:is(:hover, :focus-visible, .active) {
+  background-color: color-mix(in srgb, var(--tone) 7%, var(--rf-surface)) !important;
+  color: var(--rf-text-body);
+}
+
+.rv .rf-kpi:focus-visible,
+.rv .dist:focus-visible {
+  outline: 2px solid var(--rf-analytics-blue);
+  outline-offset: 1px;
+}
+
+.rv .rf-cell .rf-kpi.active .val {
+  color: var(--tone);
+}
+
+/* `.measure` 是块级容器：阶段名/tip 为行内文本，数值块独占一行（原型行盒口径）。 */
+.rv .rf-kpi .measure {
+  min-width: 0;
+}
+
+.rf-stage {
+  font-weight: 500;
+  font-size: 14px;
+}
+
+/* 数值走 Segoe UI 字体栈（与原型逐字一致）：数字字宽与 `%` 内联盒高度都依赖它。 */
+.rv .val {
+  font-family: "Segoe UI", sans-serif;
+  letter-spacing: -1.3px;
+  font-weight: 650;
+  font-size: 34px;
+  line-height: 1.22;
+  margin: 4px 0 5px;
+  color: var(--ink);
+}
+
+.unit {
+  font-size: 0.62em;
+  letter-spacing: 0;
+  padding-left: 2px;
+  font-weight: 500;
+}
+
+.rv .gauge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--tone);
+  width: clamp(52px, 4.8vw, 82px);
+  aspect-ratio: 1;
+}
+
+.ring-track {
+  fill: none;
+  stroke: currentColor;
+  opacity: 0.13;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 6;
+  stroke-linecap: round;
+  animation: rfRing 0.88s var(--ease) backwards;
+}
+
+.rv .gauge svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.rf-explain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--rf-border);
+  padding: 10px 22px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--tone) 5%, var(--rf-surface));
+  animation: rfRise 0.24s var(--ease);
+}
+
+.rf-explain svg {
+  color: var(--tone);
+  flex: none;
+}
+
+.rf-explain button {
+  margin-left: auto;
+  font-size: 20px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rf-explain button:hover {
+  color: var(--tone);
+}
+
+/* ===== 问号气泡 ===== */
+.rv .intro .rf-help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rf-help .rf-info {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: -10px;
+  z-index: 50;
+  width: min(410px, calc(100vw - 40px));
+  max-height: 65vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 17px 20px;
+  background: var(--rf-surface);
+  border: 1px solid var(--rf-border);
+  box-shadow: 0 8px 30px rgba(16, 37, 64, 0.14);
+  border-radius: 13px;
+  color: var(--rf-text-body);
+  font-size: 13px;
+  line-height: 1.65;
+  animation: rfFade 0.14s ease;
+}
+
+.rf-info .rf-ht {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+.rf-info p {
+  margin: 5px 0 0;
+  color: var(--rf-text-secondary);
+}
+
+.rf-info h5 {
+  font-size: 14px;
+  margin: 14px 0 3px;
+}

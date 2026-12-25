@@ -241,6 +241,104 @@ const analyticsPage = {
   "analyticsPage.nav.resumeEffect": "Resume effect",
   "analyticsPage.nav.goal": "Goal & cost",
   "analyticsPage.nav.resume": "Resume versions",
+
+  // ===== V5 job-analytics prototype rebuild (ISSUE-022) =====
+  "analyticsPage.v5.sub.all": "All applications",
+  "analyticsPage.v5.sub.asOf": "As of {date}",
+  "analyticsPage.v5.goal.label": "Weekly goal {done} / {target}",
+  "analyticsPage.v5.goal.unset": "Not set",
+  "analyticsPage.v5.export": "Export overview",
+  "analyticsPage.v5.help.aria": "How the stats are calculated",
+  "analyticsPage.v5.help.panelAria": "Calculation basis and data coverage",
+  "analyticsPage.v5.help.title": "Calculation basis and data coverage",
+  "analyticsPage.v5.help.close": "Close description",
+  "analyticsPage.v5.band.title": "Stage conversion",
+  "analyticsPage.v5.stage.applied": "Applied",
+  "analyticsPage.v5.stage.screening": "Screening",
+  "analyticsPage.v5.stage.assessment": "Assessment",
+  "analyticsPage.v5.stage.interview": "Interview",
+  "analyticsPage.v5.trend.title": "Monthly application trend",
+  "analyticsPage.v5.trend.month3": "3 months",
+  "analyticsPage.v5.trend.month6": "6 months",
+  "analyticsPage.v5.trend.month12": "12 months",
+  "analyticsPage.v5.trend.series": "Applications",
+  "analyticsPage.v5.trend.seriesTotal": "Last {n} months: {total} total",
+  "analyticsPage.v5.trend.gap":
+    "Includes pending records; {undated} entries have no application date and are excluded from the trend.",
+  "analyticsPage.v5.trend.tipCount": "{month} · {count} entries",
+  "analyticsPage.v5.trend.tipFlat": " · flat vs last month",
+  "analyticsPage.v5.trend.tipUp": " · +{delta} vs last month",
+  "analyticsPage.v5.trend.tipDown": " · -{delta} vs last month",
+  "analyticsPage.v5.timing.title": "Stage timing",
+  "analyticsPage.v5.timing.modeAdjacent": "Adjacent stages",
+  "analyticsPage.v5.timing.modeApplied": "From application",
+  "analyticsPage.v5.timing.head.stageAdjacent": "Stage change",
+  "analyticsPage.v5.timing.head.stageApplied": "Current stage",
+  "analyticsPage.v5.timing.head.median": "Median time",
+  "analyticsPage.v5.timing.head.sample": "Samples",
+  "analyticsPage.v5.timing.unitDays": "days",
+  "analyticsPage.v5.timing.noteAdjacent":
+    "Measured from the first entry date of each stage. Sample count is comparable entries / entries at the start stage.",
+  "analyticsPage.v5.timing.noteApplied":
+    "Median days from application to the current status. Only entries with both dates count; * marks a small sample.",
+  "analyticsPage.v5.timing.tooltip":
+    "{text} · {num} computable, {missing} lack a comparable date or have not reached the stage",
+  "analyticsPage.v5.timing.tooltipSmall": " · small sample",
+  "analyticsPage.v5.compare.title": "Application outcome comparison",
+  "analyticsPage.v5.compare.titleNote": "By current status",
+  "analyticsPage.v5.compare.dimChannel": "Channel",
+  "analyticsPage.v5.compare.dimInternal": "Internal resumes",
+  "analyticsPage.v5.compare.dimExternal": "External resumes",
+  "analyticsPage.v5.compare.dimRepeat": "Repeated companies",
+  "analyticsPage.v5.compare.dimChannelShort": "Channel",
+  "analyticsPage.v5.compare.dimRepeatShort": "Repeats",
+  "analyticsPage.v5.compare.colTotal": "Applications",
+  "analyticsPage.v5.compare.colInterview": "Interview or Offer",
+  "analyticsPage.v5.compare.colInterviewRate": "Interview or Offer rate",
+  "analyticsPage.v5.compare.colOfferRate": "Offer rate",
+  "analyticsPage.v5.compare.smallSample": "Small sample",
+  "analyticsPage.v5.compare.filter": "≥3 applications, no interview or Offer",
+  "analyticsPage.v5.compare.noteLinked":
+    "{total} / {all} entries linked to {label}. Grouped by resume ID; versions of the same file are not merged.",
+  "analyticsPage.v5.compare.noteChannel":
+    "Channel comes from the tracker entry's channel field; referral and standalone referral entries are not added together.",
+  "analyticsPage.v5.compare.noteRepeat": "Only companies applied to at least twice are shown.",
+  "analyticsPage.v5.compare.noteStatus":
+    "By current status; closed entries are not counted toward “Interview or Offer”.",
+  "analyticsPage.v5.ring.tip": "{numerator} / {denominator} entries",
+  "analyticsPage.v5.ring.tipSmall": " · small sample",
+  "analyticsPage.v5.ring.explain":
+    "Of the {denominator} entries that reached {from}, {numerator} also reached {to}.",
+  "analyticsPage.v5.ring.explainMedian":
+    "Median interval between stages is {days} days ({numerator} comparable samples).",
+  "analyticsPage.v5.ring.explainTail": "Skipped stages are not back-filled.",
+  "analyticsPage.v5.ring.close": "Dismiss explanation",
+  "analyticsPage.v5.help.cohortTitle":
+    "Stage conversion · {eventTracked} / {total} entries with history",
+  "analyticsPage.v5.help.cohortBody1":
+    "Share reaching the previous stage that also reached the next. Skipped stages do not count; closed interviews keep their history. Rates cannot be multiplied.",
+  "analyticsPage.v5.help.cohortBody2":
+    "{historical} older entries have no events and skip stage conversion. {undated} status changes lack a date; stage timing uses the recorded day.",
+  "analyticsPage.v5.help.effectTitle": "Outcomes · {valid} valid applications",
+  "analyticsPage.v5.help.effectBody1":
+    "Merged by company and role from manual, imported and tracker entries. Applications exclude {pending} pending. Offer rate: {offerRate} ({offerCount}/{valid}).",
+  "analyticsPage.v5.help.effectBody2":
+    "Group tables use every entry as the denominator, including pending. Unknown channel: {unknown}. {unlinked} entries have no linked resume but still count.",
+  "analyticsPage.v5.help.effectBody3":
+    "Application date, channel and linked resume can be edited in the Job tracker. Back-filling current data cannot restore earlier status changes.",
+  "analyticsPage.v5.help.exportTitle": "Export scope",
+  "analyticsPage.v5.help.exportBody":
+    "The CSV overview covers headline metrics, weekly goal, stage counts, 12-month trend and weekday distribution. The month switch only changes the chart.",
+  "analyticsPage.v5.goal.title": "Weekly application goal",
+  "analyticsPage.v5.goal.body":
+    "{count} entries recorded this week ({month}/{from} – {to}). The goal is independent of the monthly trend.",
+  "analyticsPage.v5.goal.inputLabel": "Weekly application goal",
+  "analyticsPage.v5.goal.unit": "entries / week",
+  "analyticsPage.v5.goal.zeroHint": "Save 0 to clear the goal.",
+  "analyticsPage.v5.goal.save": "Save",
+  "analyticsPage.v5.goal.saved": "Weekly goal saved",
+  "analyticsPage.v5.goal.saveFailed": "Could not save. Try again.",
+  "analyticsPage.v5.empty.noApplications": "No applications yet",
 } as const;
 
 export default analyticsPage;

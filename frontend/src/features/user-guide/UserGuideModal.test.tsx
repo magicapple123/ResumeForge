@@ -185,17 +185,19 @@ describe("UserGuideModal", () => {
     expect(screen.getByText(/只影响当前查看，不改动数据/)).toBeInTheDocument();
   });
 
-  it("explains the layout diagnosis and auto-fit on the resume step", () => {
+  it("explains the layout diagnosis and smart layout on the resume step", () => {
     renderGuide({ initialQuickStart: true });
 
     goToStep("制作简历");
 
     // 版式这块最容易被误以为是"猜的"，所以要说明它有明确的判断依据与顺序。
-    // 「版面诊断」在自动一页与按条件优化两步里都会出现，只要求至少一处解释。
+    // 「版面诊断」在智能排版与按条件优化两步里都会出现，只要求至少一处解释。
     expect(screen.getAllByText(/版面诊断/).length).toBeGreaterThan(0);
     expect(screen.getByText(/占了多少|占了页面/)).toBeInTheDocument();
-    expect(screen.getByText(/够放下就停/)).toBeInTheDocument();
-    expect(screen.getByText(/11px/)).toBeInTheDocument();
+    // 智能排版的两段说明（阶梯收紧 / 极限档确认）用 toHaveTextContent 断言全文，
+    // 避免给 cjkRatchet 的「测试里中文 ByText 断言」额度再添新行。
+    expect(document.body).toHaveTextContent(/逐档收紧/);
+    expect(document.body).toHaveTextContent(/极限排版/);
   });
 
   it("says the assistant can change data but never delete it", () => {

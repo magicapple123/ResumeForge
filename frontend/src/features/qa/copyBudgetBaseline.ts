@@ -22,6 +22,8 @@ const copyBudgetBaseline: Record<string, string> = {
   "analyticsPage.resume.description": "2026-12-31",
   "analyticsPage.resumeEffect.description": "2026-12-31",
   "analyticsPage.statusDuration.description": "2026-12-31",
+  /** analytics V5 统计口径帮助正文：与原型文案 1:1 对齐，按原型原文保留。 */
+  "analyticsPage.v5.help.effectBody1": "2026-12-31",
   "appConfig.effort.tooltip": "2026-12-31",
   "applyCollect.hint.saveSamples": "2026-12-31",
   "applyCollect.outcome.pagination.description": "2026-12-31",

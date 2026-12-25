@@ -92,6 +92,14 @@ const LEGACY: Record<string, number> = {
   // claims.css:600 ×2 —— 台账表单「三个下拉 + 日期」挤在一行时每个只剩 ~90px，
   // 这里按**表单可用宽度**收成单列；用 767 会在平板竖屏仍挤，故保留 600 并登记。
   "styles/claims.css:600": 2,
+  // analytics-v5-media.css:1240 / 950 / 650 / 360 —— V5 求职统计页的窄宽档断点，
+  // 与定稿 V5 原型的实测媒体查询同值：≤1240 圆环收窄到 47px、≤950 主对栏单列 + KPI 2×2、
+  // ≤650 手机档紧凑、≤360 隐藏圆环；1:1 复刻要求断点落在相同宽度，故登记 LEGACY。
+  // 宽屏基线对齐原型 min-width:1100，已归一到标准断点 1092；高度档（1030/1110/980）不在宽度守卫范围。
+  "styles/analytics-v5-media.css:1240": 1,
+  "styles/analytics-v5-media.css:950": 1,
+  "styles/analytics-v5-media.css:650": 1,
+  "styles/analytics-v5-media.css:360": 1,
 };
 
 interface MediaHit {

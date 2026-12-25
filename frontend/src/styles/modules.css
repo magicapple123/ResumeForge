@@ -23,4 +23,7 @@
 @import "./modules-layout.css";
 @import "./modules-home.css";
 @import "./modules-analytics.css";
+@import "./analytics-v5-base.css";
+@import "./analytics-v5-charts.css";
+@import "./analytics-v5-media.css";
 @import "./modules-settings-fonts.css";

@@ -1,0 +1,444 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * 求职统计 V5 响应式档位（ISSUE-022）。
+ *
+ * 媒体查询顺序与 V5 原型级联一致：窄宽档（≤1240 / ≤950 / ≤650 / ≤360）在前，
+ * 宽屏（≥1092）与低高度档（≤1030 / ≤1110 / ≤980）在后，后写者覆盖前写者。
+ * 断点口径：1240/950/650/360 为 V5 原型实测断点（1:1 复刻需要，已在
+ * theme/breakpointGuard.test.ts 按 tracker 先例登记 LEGACY）；宽屏基线对齐原型
+ * min-width:1100，归一到本仓标准断点 1092。
+ */
+
+/* ---- 窄宽档（原型 ≤1240）：KPI 圆环 47、卡片内边距 16、主对栏 1.14:1 ---- */
+@media (max-width: 1240px) {
+  .rv .gauge {
+    width: 47px;
+  }
+
+  .rf-stage {
+    font-size: 13px;
+  }
+
+  .rv .rf-kpi {
+    padding: 10px;
+  }
+
+  .rv .tile:not(.band) {
+    padding: 16px;
+  }
+
+  .rv .mainpair {
+    grid-template-columns: 1.14fr 1fr;
+  }
+
+  .rv .dist,
+  .rv .timing-head {
+    grid-template-columns: 105px 1fr 53px 56px;
+    gap: 6px;
+  }
+}
+
+/* ---- 平板档（原型 ≤950）：主对栏单列、KPI 2×2、隐藏对比小标题 ---- */
+@media (max-width: 950px) {
+  .rv .mainpair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rv .stats {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 6px;
+  }
+
+  .rf-cell:nth-child(3)::before {
+    display: none;
+  }
+
+  .rv .gauge {
+    width: 60px;
+  }
+
+  .rv .rf-kpi {
+    padding-inline: 15px;
+  }
+
+  .rv .compare .pair h2 small {
+    display: none;
+  }
+}
+
+/* ---- 手机档（原型 ≤650）：KPI 2×2 紧凑、耗时/对比表收窄、周目标条隐藏 ---- */
+@media (max-width: 650px) {
+  .rv {
+    gap: 13px;
+  }
+
+  .rv .mainpair {
+    gap: 13px;
+  }
+
+  .rv .tile:not(.band) {
+    padding: 14px;
+  }
+
+  .rv .band > .pair {
+    padding: 12px 12px 0;
+    gap: 4px;
+  }
+
+  .rv .gauge {
+    width: 37px;
+    position: absolute;
+    right: 8px;
+    bottom: 18px;
+  }
+
+  .gauge svg + svg {
+    width: 14px;
+  }
+
+  .rv .rf-kpi {
+    position: relative;
+    padding: 7px;
+  }
+
+  .rv .rf-cell .rf-kpi {
+    min-height: 0;
+  }
+
+  .rv .val {
+    font-size: 26px;
+  }
+
+  .rf-stage {
+    font-size: 12px;
+  }
+
+  .rv .stats {
+    padding: 4px 2px 8px;
+  }
+
+  .rv .tools {
+    gap: 7px;
+  }
+
+  .rv .tools .goal {
+    padding: 0 8px;
+  }
+
+  .rv .tools .track {
+    display: none;
+  }
+
+  .rv .tip {
+    font-size: 11px;
+  }
+
+  .rv .mainpair .pair {
+    gap: 5px;
+  }
+
+  .rv .rf-chart .graph {
+    margin-left: 20px;
+  }
+
+  .rv .dist,
+  .rv .timing-head {
+    grid-template-columns: 102px 1fr 48px 50px;
+    font-size: 12px;
+  }
+
+  .rv .dist {
+    height: 42px;
+  }
+
+  .rv .dist b {
+    font-size: 12px;
+  }
+
+  .rv .dist span:last-child {
+    font-size: 11px;
+  }
+
+  .rv .point .pin b,
+  .rv .point time {
+    font-size: 10px;
+  }
+
+  .rv .point .pin {
+    width: 8px;
+    height: 8px;
+  }
+
+  .rv .intro .sub {
+    font-size: 11px;
+  }
+
+  .rv .compare .pair {
+    gap: 12px;
+  }
+
+  .rv .compare .pair > div {
+    max-width: 100%;
+    overflow: auto;
+  }
+
+  .rv .compare .cv {
+    min-width: 56px;
+    padding-right: 0;
+  }
+
+  .rv .rf-explain {
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+  .rv .rf-explain > svg {
+    display: none;
+  }
+
+  .rf-help .rf-info {
+    left: -106px;
+  }
+
+  /* 手机档 KPI 卡 min-height 归零（本仓全局 mobile.css 给所有 antd 按钮 48px 最小高度）。 */
+  /* 对比表：原型实测 th/td 纵向 padding 12px；本仓手机壳层另有紧凑规则，这里钉死。 */
+  .rv .compare table thead th.ant-table-cell,
+  .rv .compare table tbody td.ant-table-cell {
+    padding-block: 12px !important;
+  }
+
+  /* 问号图标钮 48×48（原型全局 min-height 48 规则在本仓不沿用，按实测补回）。 */
+  .rv .intro .rf-help,
+  .rv .intro .rf-help .ant-btn {
+    width: 48px;
+    height: 48px;
+  }
+
+  /* 分段选择器收窄到原型 13px / 26px 组高。 */
+  .rv .ant-segmented {
+    font-size: 13px;
+  }
+
+  .rv .ant-segmented .ant-segmented-group,
+  .rv .ant-segmented .ant-segmented-item {
+    height: 26px;
+  }
+
+  .rv .ant-segmented .ant-segmented-item-label {
+    height: 26px !important;
+    line-height: 26px !important;
+  }
+
+  .rv .compare .tip.dataNote {
+    font-size: 11px;
+    line-height: 18.15px;
+  }
+}
+
+/* ---- 迷你宽档（原型 ≤360）：隐藏圆环、数值用阶段色 ---- */
+@media (max-width: 360px) {
+  .rv .gauge {
+    display: none;
+  }
+
+  .rv .rf-kpi {
+    padding: 3px;
+  }
+
+  .rv .val {
+    color: var(--tone);
+  }
+}
+
+/* ---- 宽屏基线（≥1092）：紧凑纵向节奏 ---- */
+@media (min-width: 1092px) {
+  .app-content:has(.rv) {
+    padding-block: clamp(12px, calc(6vh - 51px), 24px);
+  }
+
+  .rv {
+    gap: clamp(10px, calc(3vh - 20px), 17px);
+  }
+
+  .rv .band > .pair {
+    padding-top: 13px;
+  }
+
+  .rv .band .stats {
+    padding-block: 5px 10px;
+  }
+
+  .rv .rf-cell .rf-kpi {
+    padding-block: 7px;
+  }
+
+  .rv .compare .pair {
+    margin-bottom: 10px;
+  }
+
+  .rv .compare .dataNote {
+    margin-top: 9px;
+  }
+
+  .rv .tile.compare {
+    padding-block: 15px;
+  }
+
+  .rv .mainpair .tile {
+    padding-block: 16px;
+  }
+
+  .rv .compare .row {
+    margin-bottom: 6px !important;
+  }
+
+  .rv .compare .row button {
+    height: 25px;
+  }
+
+  .rv .compare .tile {
+    min-width: 0;
+  }
+
+  .rv .rf-explain {
+    padding-block: 5px;
+  }
+
+  .rv .compare table tbody tr td {
+    padding-block: 6px !important;
+  }
+
+  .rv .compare table thead th {
+    padding-block: 9px !important;
+  }
+
+  .rv .compare .ant-pagination {
+    margin-block: 9px 0 !important;
+  }
+}
+
+/* ---- 宽屏 · 中低高度（≤1030）：对比图标 25px ---- */
+@media (min-width: 1092px) and (max-height: 1030px) {
+  .rv .compare .symbol {
+    width: 25px;
+    height: 25px;
+  }
+}
+
+/* ---- 宽屏 · 低高度（≤1110）：趋势图 128、耗时行 39 ---- */
+@media (min-width: 1092px) and (max-height: 1110px) {
+  .rv .mainpair .graph {
+    height: 128px;
+  }
+
+  .rv .rf-times .dist {
+    height: 39px;
+  }
+
+  .rv .mainpair .tile {
+    padding-block: 12px;
+  }
+
+  .rv .mainpair .tile > .tip {
+    padding-top: 8px;
+  }
+
+  .rv .rf-series,
+  .rv .timing-head {
+    margin-top: 8px;
+  }
+
+  .rv .band .stats {
+    padding-block: 3px 7px;
+  }
+
+  .rv .compare .pair {
+    margin-bottom: 6px;
+  }
+}
+
+/* ---- 宽屏 · 极低高度（≤980）：1440×900 / 1280×800 一屏无纵滚 ---- */
+@media (min-width: 1092px) and (max-height: 980px) {
+  .rv .mainpair .graph {
+    height: 105px;
+    margin-top: 5px;
+  }
+
+  .rv .mainpair .graph .axis em {
+    font-size: 10px;
+  }
+
+  .rv .rf-times .dist {
+    height: 33px;
+  }
+
+  .rv .band > .pair {
+    padding-top: 8px;
+  }
+
+  .rv .rf-cell button.rf-kpi {
+    padding-block: 3px;
+  }
+
+  .rv .val {
+    font-size: 28px;
+    margin-block: 1px;
+  }
+
+  .rv .rf-kpi .gauge {
+    width: 56px;
+  }
+
+  .rv .rf-stage {
+    font-size: 13px;
+  }
+
+  .rv .compare .symbol {
+    width: 22px;
+    height: 22px;
+  }
+
+  .rv .compare table tbody tr td,
+  .rv .compare table thead th {
+    padding-block: 4px !important;
+  }
+
+  .rv .tile.compare {
+    padding-block: 9px;
+  }
+
+  .rv .compare .dataNote {
+    margin-top: 6px;
+  }
+
+  .rv .mainpair .tile {
+    padding-block: 9px;
+  }
+
+  .rv .mainpair .tile > .tip {
+    padding-top: 4px;
+  }
+
+  .rv .rf-series,
+  .rv .timing-head {
+    margin-top: 4px;
+  }
+
+  .rv .compare .pair {
+    margin-bottom: 4px;
+  }
+
+  .rv .band .stats {
+    padding-block: 1px 4px;
+  }
+
+  .rv .compare .pair > div {
+    height: 32px;
+    display: flex;
+    align-items: center;
+  }
+
+  .rv .rf-explain {
+    padding-block: 2px;
+  }
+}
