@@ -14,6 +14,8 @@ import type { InlineMenuPlacement } from "./inlineMarkMenuMeasure";
 
 interface Props {
   popupRef: RefObject<HTMLDivElement | null>;
+  /** linkMode 链接输入行：实测高度供落点从外层可用高里扣除（ISSUE-002）。 */
+  linkRowRef: RefObject<HTMLDivElement | null>;
   menu: ReactNode;
   linkMode: boolean;
   url: string;
@@ -25,6 +27,7 @@ interface Props {
 
 export function InlineMarkPopup({
   popupRef,
+  linkRowRef,
   menu,
   linkMode,
   url,
@@ -42,7 +45,10 @@ export function InlineMarkPopup({
       style={
         {
           ...(placed ? undefined : { visibility: "hidden" }),
-          ...(placement ? { "--rf-inline-menu-max-h": `${placement.maxHeight}px` } : {}),
+          // 0px 限高会把菜单列表整块塌掉（R7 闪烁窗口）：限高非正时不写变量，交由 CSS 兜底。
+          ...(placement && placement.maxHeight > 0
+            ? { "--rf-inline-menu-max-h": `${placement.maxHeight}px` }
+            : {}),
         } as CSSProperties
       }
     >
@@ -50,7 +56,7 @@ export function InlineMarkPopup({
           在菜单容器上拦住默认行为；链接输入框在容器外，不受影响。 */}
       <div onMouseDown={(event) => event.preventDefault()}>{menu}</div>
       {linkMode ? (
-        <Space size={6} style={{ padding: "6px 8px" }}>
+        <Space ref={linkRowRef} size={6} style={{ padding: "6px 8px" }}>
           <Input
             size="small"
             autoFocus

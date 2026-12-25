@@ -8,10 +8,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   FALLBACK_MENU_SIZE,
+  LINK_ROW_FALLBACK_HEIGHT,
   MEASURE_RETRY_LIMIT,
   computeInlineMenuPlacement,
   nextMeasureAttempt,
   readMenuSize,
+  resolveMenuPlacement,
 } from "./inlineMarkMenuMeasure";
 
 const VIEWPORT = { width: 1200, height: 800 };
@@ -65,6 +67,66 @@ describe("readMenuSize", () => {
     } as DOMRect);
     expect(readMenuSize(el)).toEqual({ width: 180, height: 220 });
   });
+
+  it("R7：0 尺寸测量一律无效（返回 null），不当作 menuSize", () => {
+    const zero = document.createElement("div");
+    vi.spyOn(zero, "getBoundingClientRect").mockReturnValue({
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    expect(readMenuSize(zero)).toBeNull();
+
+    const zeroWidth = document.createElement("div");
+    Object.defineProperty(zeroWidth, "offsetWidth", { value: 0 });
+    Object.defineProperty(zeroWidth, "offsetHeight", { value: 120 });
+    expect(readMenuSize(zeroWidth)).toBeNull();
+
+    const zeroHeight = document.createElement("div");
+    Object.defineProperty(zeroHeight, "offsetWidth", { value: 120 });
+    Object.defineProperty(zeroHeight, "offsetHeight", { value: 0 });
+    expect(readMenuSize(zeroHeight)).toBeNull();
+  });
+
+  it("列表被限高滚动时补回自然高度（外壳 offsetHeight 只剩可视高）", () => {
+    const popup = document.createElement("div");
+    Object.defineProperty(popup, "offsetWidth", { value: 220 });
+    Object.defineProperty(popup, "offsetHeight", { value: 200 });
+    const list = document.createElement("ul");
+    list.className = "ant-dropdown-menu";
+    Object.defineProperty(list, "clientHeight", { value: 158 });
+    Object.defineProperty(list, "scrollHeight", { value: 300 });
+    popup.append(list);
+    // 外壳 200 = 列表可视 158 + 链接行 42；自然高 = 300 + 42 = 342。
+    expect(readMenuSize(popup)).toEqual({ width: 220, height: 342 });
+  });
+});
+
+describe("resolveMenuPlacement · R7 零尺寸守卫", () => {
+  it("menuSize 为 null / 0×0 时不置 placed，限高也不写 0px", () => {
+    const anchor = { x: 100, y: 200, hostLeft: 0, hostTop: 0 };
+    for (const size of [null, { width: 0, height: 0 }, { width: 220, height: 0 }]) {
+      const resolved = resolveMenuPlacement(anchor, VIEWPORT, size);
+      expect(resolved.placed).toBe(false);
+      expect(resolved.placement).not.toBeNull();
+      expect(resolved.placement?.maxHeight).toBeGreaterThan(0);
+    }
+  });
+
+  it("有效尺寸才 placed（宽高都 > 0）", () => {
+    const resolved = resolveMenuPlacement({ x: 100, y: 200, hostLeft: 0, hostTop: 0 }, VIEWPORT, {
+      width: 220,
+      height: 300,
+    });
+    expect(resolved.placed).toBe(true);
+    expect(resolved.placement?.maxHeight).toBe(300);
+  });
 });
 
 describe("computeInlineMenuPlacement", () => {
@@ -117,5 +179,93 @@ describe("computeInlineMenuPlacement", () => {
     expect(p.top).toBeGreaterThanOrEqual(8);
     expect(p.top + p.maxHeight).toBeLessThanOrEqual(300 - 8);
     expect(p.maxHeight).toBeLessThan(290);
+  });
+});
+
+describe("computeInlineMenuPlacement · linkMode 链接行从预算扣除（ISSUE-002）", () => {
+  /** linkMode：列表自然高 300 + 链接行 42 = 外壳自然高 342。 */
+  const LIST_HEIGHT = 300;
+  const LINK_ROW = LINK_ROW_FALLBACK_HEIGHT;
+  const NATURAL = { width: 220, height: LIST_HEIGHT + LINK_ROW };
+
+  function expectInside(p: ReturnType<typeof computeInlineMenuPlacement>, vh: number) {
+    expect(p.top).toBeGreaterThanOrEqual(8);
+    expect(p.top + p.outerHeight).toBeLessThanOrEqual(vh - 8);
+    expect(p.outerHeight).toBe(p.maxHeight + LINK_ROW);
+  }
+
+  it("极矮视口 360 / 光标 y=200：放下方也不把外壳顶出视口（旧实现底边越界 42px）", () => {
+    const p = computeInlineMenuPlacement(
+      anchorPoint(100, 200),
+      { width: 1200, height: 360 },
+      NATURAL,
+      {
+        linkRowHeight: LINK_ROW,
+      },
+    );
+    expectInside(p, 360);
+    const available = 360 - 8 - p.top;
+    expect(p.maxHeight).toBe(available - LINK_ROW);
+    expect(p.maxHeight).toBe(300);
+  });
+
+  it("极矮视口 320 / 光标 y=200：列表被压到 available − 42", () => {
+    const p = computeInlineMenuPlacement(
+      anchorPoint(100, 200),
+      { width: 1200, height: 320 },
+      NATURAL,
+      {
+        linkRowHeight: LINK_ROW,
+      },
+    );
+    expectInside(p, 320);
+    expect(p.maxHeight).toBe(320 - 8 - p.top - LINK_ROW);
+    expect(p.maxHeight).toBe(262);
+  });
+
+  it("视口 320 / 光标 y=120：限制的是列表，链接行始终保留在预算内", () => {
+    const p = computeInlineMenuPlacement(
+      anchorPoint(100, 120),
+      { width: 1200, height: 320 },
+      NATURAL,
+      {
+        linkRowHeight: LINK_ROW,
+      },
+    );
+    expectInside(p, 320);
+    expect(p.maxHeight).toBe(320 - 8 - p.top - LINK_ROW);
+  });
+
+  it("上翻分支（光标 y=356 / 视口 360）：按实际外壳高度重算 top，底边贴光标 − 4", () => {
+    const p = computeInlineMenuPlacement(
+      anchorPoint(100, 356),
+      { width: 1200, height: 360 },
+      NATURAL,
+      {
+        linkRowHeight: LINK_ROW,
+      },
+    );
+    expect(p.side).toBe("above");
+    expectInside(p, 360);
+    expect(p.top).toBe(356 - 4 - p.outerHeight);
+    expect(p.maxHeight).toBe(300);
+  });
+
+  it("上翻分支叠加视口上限与 chrome：列表再扣 chrome，外壳仍在视口内", () => {
+    const p = computeInlineMenuPlacement(
+      anchorPoint(100, 356),
+      { width: 1200, height: 320 },
+      NATURAL,
+      {
+        linkRowHeight: LINK_ROW,
+        chromeHeight: 6,
+      },
+    );
+    expect(p.side).toBe("above");
+    expect(p.top).toBeGreaterThanOrEqual(8);
+    expect(p.top + p.outerHeight).toBeLessThanOrEqual(320 - 8);
+    expect(p.outerHeight).toBe(p.maxHeight + LINK_ROW + 6);
+    // 外壳可用预算 = 视口上限 320 − 16 = 304，列表 = 304 − 42 − 6 = 256。
+    expect(p.maxHeight).toBe(304 - LINK_ROW - 6);
   });
 });

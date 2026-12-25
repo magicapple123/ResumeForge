@@ -141,7 +141,10 @@ export function computeCardAnchor(input: CardAnchorInput): CardAnchorResult {
   const clampedHeight = Math.min(height, usableHeight);
   const clampedTop = clamp(top, vp.minTop, vp.height - margin - clampedHeight);
 
-  const sideAvailable = side === "below" ? vp.height - margin - belowTop : aboveTop - vp.minTop;
+  // 上方可用高必须与下方对称：`aboveTop` 已减去卡片高度，不能再拿它减 `minTop`
+  // （那会把可用高少算一整张卡高，上方落位 maxHeight 失真，ISSUE-003 复核 P2）。
+  const sideAvailable =
+    side === "below" ? vp.height - margin - belowTop : input.y - gap - vp.minTop;
   const maxHeight = Math.max(0, Math.min(usableHeight, Math.max(sideAvailable, height)));
 
   return {

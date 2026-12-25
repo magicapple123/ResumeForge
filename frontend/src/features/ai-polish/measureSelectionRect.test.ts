@@ -73,4 +73,38 @@ describe("measureSelectionRect 镜像定位", () => {
     measureSelectionRect({ kind: "textarea", element: field, start: 0, end: 4 });
     expect(document.querySelector("[aria-hidden='true']")).toBeNull();
   });
+
+  it("滚动过的多行 textarea：内层补偿 scrollTop/scrollLeft，镜像宽度取内容盒宽", () => {
+    const field = document.createElement("textarea");
+    field.value = "第一行\n第二行\n第三行";
+    // border-box 输入框：内容盒宽 = 外宽 - 左右 padding - 左右 border。
+    field.style.boxSizing = "border-box";
+    field.style.width = "120px";
+    field.style.padding = "4px 7px";
+    field.style.border = "1px solid transparent";
+    document.body.append(field);
+    vi.spyOn(field, "getBoundingClientRect").mockReturnValue({
+      ...FIELD_RECT,
+      width: 120,
+      right: 320,
+    } as DOMRect);
+    Object.defineProperty(field, "scrollLeft", { configurable: true, value: 9 });
+    Object.defineProperty(field, "scrollTop", { configurable: true, value: 37 });
+
+    const mirror = captureMirror();
+    try {
+      measureSelectionRect({ kind: "textarea", element: field, start: 4, end: 7 });
+    } finally {
+      mirror.restore();
+    }
+    expect(mirror.nodes).toHaveLength(1);
+    const root = mirror.nodes[0];
+    // 宽度必须等于输入框内容盒宽（不能被 computed border-box width 覆盖成 120）。
+    expect(root.style.width).not.toBe("120px");
+    expect(root.style.width).toBe("104px");
+    expect(root.style.boxSizing).toBe("content-box");
+    // 内层同时抵消横向与纵向滚动（旧实现只补 translateX(scrollLeft)）。
+    const inner = root.firstElementChild as HTMLElement;
+    expect(inner.style.transform).toBe("translate(-9px, -37px)");
+  });
 });

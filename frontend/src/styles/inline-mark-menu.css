@@ -15,7 +15,19 @@
  * 仍剩 `.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item`（3 类），只挂根类的 2 类
  * 选择器会被它压过，紧凑字号 / 内边距 / 项高不生效。这里给到 4 类压过它。
  */
+/*
+ * R7（ISSUE-002/006）：antd 的 slide-up 入场在 appear / enter 两拍把根节点 `scale(0)`，
+ * 期间逐帧量到 0×0 空窗（即使 opacity:0 也污染逐帧 rect）。本菜单落点与限高由自身实测
+ * 决定，这里只取消缩放入场、保留透明度淡入，让首帧几何就是最终几何（不改其它过渡规则）。
+ */
+.rf-inline-mark-menu.ant-slide-up-appear,
+.rf-inline-mark-menu.ant-slide-up-enter {
+  transform: none !important;
+  transform-origin: initial !important;
+}
+
 .rf-inline-mark-menu.ant-dropdown .ant-dropdown-menu {
+  box-sizing: border-box;
   min-width: 0;
   width: max-content;
   max-width: 200px;

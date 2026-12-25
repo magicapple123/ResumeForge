@@ -24,6 +24,12 @@ export const INLINE_MENU_GAP = 4;
 /** 放弃后的兜底尺寸：只用于算出"能看"的落点，不改变弹层真实尺寸。 */
 export const FALLBACK_MENU_SIZE = { width: 220, height: 300 } as const;
 
+/**
+ * linkMode 链接输入行高度的首帧估算（实测由 `linkRowRef.offsetHeight` 校准）：
+ * 输入框 / 按钮小号控件 + `Space` 上下 6px 内边距约 42px。
+ */
+export const LINK_ROW_FALLBACK_HEIGHT = 42;
+
 export type MeasureDecision = { kind: "retry" } | { kind: "fallback"; size: PlacementSize };
 
 /**
@@ -40,13 +46,23 @@ export function nextMeasureAttempt(attempts: number): MeasureDecision {
 /**
  * 读菜单真实尺寸：优先 `offsetWidth/offsetHeight`（布局值，不受 CSS `transform: scale`
  * / zoom 缩放影响），jsdom 等未渲染环境退回 `getBoundingClientRect()`。
+ *
+ * ISSUE-002/006（R7）：**`width <= 0 || height <= 0` 的测量一律判为无效返回 `null`**——
+ * 关闭重开 / portal 尚未挂上时量到 0×0，若当有效尺寸会写出 `0px` 限高并让菜单可见塌陷两帧。
+ * 列表被 `--rf-inline-menu-max-h` 限高滚动时补回自然高度：否则外壳 `offsetHeight` 只剩
+ * "被夹过的高度"，下次落点会继续从它扣链接行，越夹越矮。
  */
-export function readMenuSize(el: HTMLElement): PlacementSize {
+export function readMenuSize(el: HTMLElement): PlacementSize | null {
   const rect = el.getBoundingClientRect();
-  return {
-    width: el.offsetWidth || rect.width,
-    height: el.offsetHeight || rect.height,
-  };
+  const width = el.offsetWidth || rect.width;
+  let height = el.offsetHeight || rect.height;
+  if (!(width > 0) || !(height > 0)) return null;
+  const list = el.querySelector<HTMLElement>(".ant-dropdown-menu");
+  if (list) {
+    const hidden = list.scrollHeight - list.clientHeight;
+    if (hidden > 0) height += hidden;
+  }
+  return { width, height };
 }
 
 export interface InlineMenuPlacement {
@@ -55,13 +71,30 @@ export interface InlineMenuPlacement {
   /** 浮层左边（视口坐标）。 */
   left: number;
   side: PlacementSide;
-  /** 落点后剩余可用高度（受视口上下边距约束，不超过菜单自身高度）。 */
+  /**
+   * 内层菜单列表的限高（写入 `--rf-inline-menu-max-h`）：外层可用预算里先扣掉
+   * linkMode 的链接行与外壳 chrome，只让列表滚动，链接行始终留在大厅里。
+   */
   maxHeight: number;
+  /** 弹层外壳的实际高度（列表实际占用 + 链接行 + chrome），用于验算顶/底边不越视口。 */
+  outerHeight: number;
+}
+
+export interface InlineMenuPlacementOptions {
+  /** linkMode 下链接输入行高度（实测 `offsetHeight`，首帧用估算 42）；非 linkMode 传 0。 */
+  linkRowHeight?: number;
+  /** 外壳自身内边距 / 间隔等 chrome（链接行内边距已计入 `linkRowHeight`）。 */
+  chromeHeight?: number;
 }
 
 /**
  * 计算右键菜单落点与限高：下方优先，放不下翻上；水平翻左 + 四边夹取；
- * `maxHeight` 按落点在上方还是下方取剩余可用高度，避免链接行 / 子菜单把底边顶出视口。
+ * `maxHeight` 按落点在上方还是下方取剩余可用高度。
+ *
+ * ISSUE-002：外壳是「列表（单独滚动）+ 链接行（固定底部）」的竖排结构，限高只写内层列表，
+ * 因此可用高度必须先扣掉链接行与 chrome 才是列表的 `maxHeight`；外壳实际高度
+ * `outerHeight = maxHeight + linkRow + chrome` 在下方 / 上方两种落位都必须落在
+ * `[margin, viewport.height - margin]` 内（上翻按实际外壳高度重算 `top` 并夹取）。
  */
 export function computeInlineMenuPlacement(
   anchor: {
@@ -74,7 +107,10 @@ export function computeInlineMenuPlacement(
   },
   viewport: PlacementSize,
   menuSize: PlacementSize,
+  options: InlineMenuPlacementOptions = {},
 ): InlineMenuPlacement {
+  const linkRow = Math.max(0, options.linkRowHeight ?? 0);
+  const chrome = Math.max(0, options.chromeHeight ?? 0);
   const placed = anchoredPlacement(anchor, viewport, menuSize, {
     gap: INLINE_MENU_GAP,
     margin: INLINE_MENU_MARGIN,
@@ -86,8 +122,13 @@ export function computeInlineMenuPlacement(
     placed.side === "above"
       ? Math.max(0, anchor.top - INLINE_MENU_GAP - INLINE_MENU_MARGIN)
       : Math.max(0, viewport.height - INLINE_MENU_MARGIN - placed.top);
-  const maxHeight = Math.min(menuSize.height, available, cap);
-  return { top: placed.top, left: placed.left, side: placed.side, maxHeight };
+  const outerBudget = Math.max(0, Math.min(menuSize.height, available, cap));
+  const maxHeight = Math.max(0, outerBudget - linkRow - chrome);
+  const outerHeight = maxHeight + linkRow + chrome;
+  const rawTop = placed.side === "above" ? anchor.top - INLINE_MENU_GAP - outerHeight : placed.top;
+  const maxTop = Math.max(INLINE_MENU_MARGIN, viewport.height - INLINE_MENU_MARGIN - outerHeight);
+  const top = Math.min(Math.max(INLINE_MENU_MARGIN, rawTop), maxTop);
+  return { top, left: placed.left, side: placed.side, maxHeight, outerHeight };
 }
 
 /** 右键落点（视口坐标）与宿主左上角；antd 的 targetOffset 是相对宿主的。 */
@@ -116,7 +157,11 @@ export function resolveMenuPlacement(
   anchor: MenuAnchorRect | null,
   viewport: PlacementSize,
   menuSize: PlacementSize | null,
+  options: InlineMenuPlacementOptions = {},
 ): ResolvedMenuPlacement {
+  // 0×0（或负尺寸）不是可用的测量结果：视为未测到，保持未定位隐藏态，绝不写出 0px 限高。
+  const validSize =
+    menuSize !== null && menuSize.width > 0 && menuSize.height > 0 ? menuSize : null;
   const placement = anchor
     ? computeInlineMenuPlacement(
         {
@@ -128,10 +173,11 @@ export function resolveMenuPlacement(
           height: 0,
         },
         viewport,
-        menuSize ?? FALLBACK_MENU_SIZE,
+        validSize ?? FALLBACK_MENU_SIZE,
+        options,
       )
     : null;
-  const placed = anchor !== null && placement !== null && menuSize !== null;
+  const placed = anchor !== null && placement !== null && validSize !== null;
   const targetOffset: [number, number] =
     anchor && placement
       ? triggerTargetOffset(

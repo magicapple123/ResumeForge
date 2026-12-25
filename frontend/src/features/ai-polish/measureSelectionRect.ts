@@ -83,6 +83,11 @@ function measureField({ element, start, end }: MeasureInput): SelectionRect | nu
   const paddingLeft = px(computed.paddingLeft);
   const paddingRight = px(computed.paddingRight);
 
+  const contentWidth = Math.max(
+    0,
+    fieldRect.width - borderLeft - borderRight - paddingLeft - paddingRight,
+  );
+
   const mirror = owner.createElement("div");
   mirror.setAttribute("aria-hidden", "true");
   const box = mirror.style;
@@ -93,22 +98,26 @@ function measureField({ element, start, end }: MeasureInput): SelectionRect | nu
   // 量出的选区矩形落在 -9999 / 0 附近（ISSUE-003 测距隐患）。
   box.top = `${fieldRect.top + window.scrollY + borderTop}px`;
   box.left = `${fieldRect.left + window.scrollX + borderLeft}px`;
-  box.width = `${Math.max(
-    0,
-    fieldRect.width - borderLeft - borderRight - paddingLeft - paddingRight,
-  )}px`;
   // textarea 会按换行折行，input 永远单行：两者的换行规则必须分开。
   box.whiteSpace = field instanceof HTMLTextAreaElement ? "pre-wrap" : "pre";
   box.overflowWrap = "break-word";
 
   for (const property of MIRRORED_PROPERTIES) {
+    // 宽度按内容盒口径单独写（见下）：复制 computed `width` 会在 border-box 下把镜像
+    // 宽度变成含边框宽、与内边距/边框复制叠加（ISSUE-003 复核 P2）。
+    if (property === "width") continue;
     const mirrored = computed.getPropertyValue(property);
     if (mirrored) box.setProperty(property, mirrored);
   }
+  // 镜像以 content-box 承载「输入框内容区宽度」：复制来的 padding 把文字起点推到与输入框
+  // 内容区同一点，宽度口径不再依赖输入框自身的 box-sizing。
+  box.boxSizing = "content-box";
+  box.width = `${contentWidth}px`;
 
-  // 内部容器抵消字段自身的横向滚动：被滚走的内容在镜像里同样左移。
+  // 内部容器抵消字段自身的横向 / 纵向滚动：滚过的内容在镜像里同样偏移，
+  // 否则滚动过多行 textarea 的选区 y 会量到未滚动时的位置（ISSUE-003 复核 P2）。
   const inner = owner.createElement("div");
-  inner.style.transform = `translateX(${-(field.scrollLeft || 0)}px)`;
+  inner.style.transform = `translate(${-(field.scrollLeft || 0)}px, ${-(field.scrollTop || 0)}px)`;
   inner.append(owner.createTextNode(value.slice(0, start)));
   const span = owner.createElement("span");
   // 空选区（start === end）也要能量：塞一个零宽空格占位，否则 span 尺寸为 0。

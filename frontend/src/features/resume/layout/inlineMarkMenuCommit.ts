@@ -76,7 +76,9 @@ function replaceRichFor(snapshot: MenuSnapshot): (nextText: string) => ReplaceRe
       return { ok: false, reason: "no-selection" };
     }
     const next = replaceRichRange(current, { start, end }, nextText);
-    target.commit(next, { start, end });
+    // 预览块写回后高亮新文本区间（ISSUE-006）：`end` 是替换前旧选区末尾，新文本变长时
+    // 只高亮前半段、变短时越界；提交区间必须按新文本长度重算。
+    target.commit(next, { start, end: start + nextText.length });
     return { ok: true };
   };
 }

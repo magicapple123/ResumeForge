@@ -18,9 +18,8 @@
  * ## 复用同一批纯函数
  *
  * 菜单项与工具条走同样的 `toggleBoldMark` / `applyStyleMark` / `clearInlineMarks` /
- * `insertLinkMark`，不在这里重写标记规则。测量/视口/遮罩层级见 `useInlineMenuMeasure`，
- * 落点计算见 `inlineMarkMenuMeasure`，弹层外壳见 `InlineMarkPopup`，动作执行见
- * `inlineMarkMenuCommit`。
+ * `insertLinkMark`，不重写标记规则；测量/落点/外壳/动作分别在 `useInlineMenuMeasure`、
+ * `inlineMarkMenuMeasure`、`InlineMarkPopup`、`inlineMarkMenuCommit`。
  */
 import { Dropdown } from "antd";
 import type { MenuProps } from "antd";
@@ -28,7 +27,7 @@ import { useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } 
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import { useLocale } from "../../../i18n/i18nContext";
-import { resolveMenuPlacement } from "./inlineMarkMenuMeasure";
+import { LINK_ROW_FALLBACK_HEIGHT, resolveMenuPlacement } from "./inlineMarkMenuMeasure";
 import { buildMenuItems } from "./inlineMarkMenuItems";
 import { useInlineMenuOutsideClose } from "./useInlineMenuOutsideClose";
 import {
@@ -92,16 +91,9 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<MenuSnapshot | null>(null);
   const [linkMode, setLinkMode] = useState(false);
-  /**
-   * 与 `linkMode` 同步的 ref：antd 的 Dropdown 在菜单项点击的**同一拍**就上报
-   * `onOpenChange(false)`，此时 `setLinkMode(true)` 还没重渲染，读 state 会是旧值
-   * `false`，于是刚展开的链接输入框被立刻收起。判断必须走 ref。
-   */
+  /** 与 `linkMode` 同步的 ref：点菜单项同拍 antd 就上报 `onOpenChange(false)`，读 state 会拿到旧 `false`。 */
   const linkModeRef = useRef(false);
-  /**
-   * 首次关闭原因：晚到的 `onOpenChange(false)` 或重复 close 不能覆盖它。
-   * 菜单 Esc 取消必须始终记为 `escape`（ISSUE-004），不能被晚一拍的 outside 盖掉。
-   */
+  /** 首次关闭原因：晚到的 `onOpenChange(false)` 或重复 close 不能覆盖；菜单 Esc 恒记 `escape`（ISSUE-004）。 */
   const closingRef = useRef<CloseReason | null>(null);
   const [url, setUrl] = useState("");
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
@@ -111,9 +103,13 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     menuSize,
     viewport,
     maskZIndex,
+    linkRowRef,
+    linkRowHeight: measuredLinkRowHeight,
     reset: resetMeasure,
     syncViewport,
-  } = useInlineMenuMeasure(open);
+  } = useInlineMenuMeasure(open, linkMode);
+  /** linkMode 首帧链接行尚未实测：用估算 42px，ResizeObserver 回调实测后校准。 */
+  const linkRowHeight = linkMode ? (measuredLinkRowHeight ?? LINK_ROW_FALLBACK_HEIGHT) : 0;
   /** 占用登记：菜单开着期间抑制划词条；关闭带原因释放（ISSUE-004）。 */
   const { release: releasePresence } = useInlineMenuPresence(open);
 
@@ -172,6 +168,7 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     anchor,
     viewport,
     menuSize,
+    { linkRowHeight },
   );
 
   const commitFallback = (edit: InlineEdit) => {
@@ -331,6 +328,7 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
         popupRender={(menu) => (
           <InlineMarkPopup
             popupRef={popupRef}
+            linkRowRef={linkRowRef}
             menu={menu}
             linkMode={linkMode}
             url={url}

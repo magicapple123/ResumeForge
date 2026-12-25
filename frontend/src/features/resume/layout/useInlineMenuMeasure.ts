@@ -20,11 +20,14 @@ export interface MenuSize {
  * 打开期间观察弹层真实尺寸（链接行展开收起、字体加载、项变化都会触发），
  * 尺寸取 `offsetWidth/offsetHeight`（不受 transform/zoom 缩放影响），未渲染环境退回 rect。
  */
-export function useInlineMenuMeasure(open: boolean) {
+export function useInlineMenuMeasure(open: boolean, linkMode = false) {
   const popupRef = useRef<HTMLDivElement | null>(null);
+  /** linkMode 的链接输入行：实测高度用于从外层可用高度里扣除（ISSUE-002）。 */
+  const linkRowRef = useRef<HTMLDivElement | null>(null);
   const observedNodeRef = useRef<HTMLElement | null>(null);
   const attempts = useRef(0);
   const [menuSize, setMenuSize] = useState<MenuSize | null>(null);
+  const [linkRowHeight, setLinkRowHeight] = useState<number | null>(null);
   const [viewport, setViewport] = useState(() => ({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -50,9 +53,11 @@ export function useInlineMenuMeasure(open: boolean) {
     const measure = () => {
       if (cancelled) return;
       const node = popupRef.current;
-      if (!node) {
-        // 弹层由 antd portal 挂载，可能比这次 commit 晚一拍；等一帧再量。
-        // I-11：但重试必须有上限——无限等下去会让菜单永远停在 `visibility: hidden`。
+      if (node) attach(node);
+      // R7：节点未挂上 / 量到 0×0 都算无效，保持未定位隐藏态并在 16ms 后重试（上限仍 30 次）；
+      // 绝不把 0 尺寸交给落点计算（那会写出 0px 限高，菜单可见塌陷两帧）。
+      const size = node ? readMenuSize(node) : null;
+      if (!node || !size) {
         attempts.current += 1;
         if (attempts.current >= MEASURE_RETRY_LIMIT) {
           setMenuSize((prev) => prev ?? FALLBACK_MENU_SIZE);
@@ -61,12 +66,16 @@ export function useInlineMenuMeasure(open: boolean) {
         window.setTimeout(measure, 16);
         return;
       }
-      attach(node);
-      const size = readMenuSize(node);
+      attempts.current = 0;
       // 尺寸没变就沿用旧对象引用，避免每帧 setMenuSize 触发重渲染。
       setMenuSize((prev) =>
         prev && prev.width === size.width && prev.height === size.height ? prev : size,
       );
+      const linkRow = linkRowRef.current;
+      if (linkRow) {
+        const measured = linkRow.offsetHeight;
+        if (measured > 0) setLinkRowHeight((prev) => (prev === measured ? prev : measured));
+      }
       const overlay = node.closest(".ant-dropdown") as HTMLElement | null;
       const zIndex = overlay ? Number.parseInt(window.getComputedStyle(overlay).zIndex, 10) : NaN;
       setMaskZIndex(Number.isFinite(zIndex) ? zIndex - 1 : null);
@@ -89,7 +98,9 @@ export function useInlineMenuMeasure(open: boolean) {
       observer = null;
       observedNodeRef.current = null;
     };
-  }, [open, viewport]);
+    // `linkMode` 变化也要重测：链接行挂上/收起会改变外壳自然高度，若首帧兜底估算恰好让
+    // 外壳总高保持不变，ResizeObserver 不会回调（ISSUE-002 矮视口 / 正常视口均踩到）。
+  }, [open, viewport, linkMode]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,5 +118,14 @@ export function useInlineMenuMeasure(open: boolean) {
   /** 每次打开前对齐当前视口：窗口在两次右键之间缩放过时，监听只在菜单开着时挂。 */
   const syncViewport = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
 
-  return { popupRef, menuSize, viewport, maskZIndex, reset, syncViewport };
+  return {
+    popupRef,
+    menuSize,
+    viewport,
+    maskZIndex,
+    linkRowRef,
+    linkRowHeight,
+    reset,
+    syncViewport,
+  };
 }

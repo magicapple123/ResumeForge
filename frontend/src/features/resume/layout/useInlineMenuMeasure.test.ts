@@ -142,3 +142,36 @@ describe("useInlineMenuMeasure · Observer 只 attach 一次", () => {
     expect(ManualResizeObserver.disconnectCalls).toBe(2);
   });
 });
+
+describe("useInlineMenuMeasure · 无效测量与链接行实测（ISSUE-002 / R7）", () => {
+  it("0×0 测量不被接受（menuSize 保持 null），变为有效尺寸后由 16ms 重试接住", async () => {
+    stubObserver();
+    const node = nodeWithSize(0, 0);
+    const { result } = renderHook(() => useInlineMenuMeasure(true));
+    await act(async () => {
+      result.current.popupRef.current = node;
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    expect(result.current.menuSize).toBeNull();
+
+    node.getBoundingClientRect = () => rectOf(220, 280);
+    await waitFor(() => expect(result.current.menuSize).toEqual({ width: 220, height: 280 }), {
+      timeout: 600,
+    });
+  });
+
+  it("linkMode 链接行高度由 linkRowRef.offsetHeight 实测并回传（供扣除预算）", async () => {
+    stubObserver();
+    const node = nodeWithSize(220, 280);
+    const linkRow = document.createElement("div");
+    Object.defineProperty(linkRow, "offsetHeight", { value: 42 });
+    const { result } = renderHook(() => useInlineMenuMeasure(true));
+    await act(async () => {
+      result.current.popupRef.current = node;
+      result.current.linkRowRef.current = linkRow;
+      window.dispatchEvent(new Event("resize"));
+    });
+    await waitFor(() => expect(result.current.menuSize).toEqual({ width: 220, height: 280 }));
+    await waitFor(() => expect(result.current.linkRowHeight).toBe(42));
+  });
+});
