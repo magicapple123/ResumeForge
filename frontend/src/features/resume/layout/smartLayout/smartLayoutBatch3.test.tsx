@@ -77,14 +77,16 @@ describe("P1-N4 同引用 measure 不变化时纯读自检直接报 applied 不�
       ...base.ref.current!,
       measureCurrent,
     };
-    const t0 = performance.now();
-    renderControl({ previewRef: ref, settleTimeoutMs: 1000, onChangeSpy: () => {} });
+    // 用 60s 的 settleTimeout 把「快速路径」与「等超时」拉开：若实现退回去等 settle 超时，
+    // 这里的 5s 查找一定超时失败；不再用墙钟差值（慢 runner 上正确路径也可能渲染近 1s，2026-12-25 CI 实测）。
+    renderControl({ previewRef: ref, settleTimeoutMs: 60_000, onChangeSpy: () => {} });
 
     fireEvent.click(runButton());
     expect(
-      await screen.findByText(t("workbench.smartLayout.done", { limit: 1, fill: 90 })),
+      await screen.findByText(t("workbench.smartLayout.done", { limit: 1, fill: 90 }), undefined, {
+        timeout: 5000,
+      }),
     ).toBeInTheDocument();
-    expect(performance.now() - t0).toBeLessThan(800);
     expect(measureCurrent).toHaveBeenCalled();
     expect(base.probe.mock.calls.map(([css]) => css)).toEqual(["/* same-h */"]);
     expect(screen.queryByText(t("workbench.smartLayout.appliedMismatch", { fill: 90 }))).toBeNull();
