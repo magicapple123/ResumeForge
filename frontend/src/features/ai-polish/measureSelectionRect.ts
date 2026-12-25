@@ -63,36 +63,59 @@ function toRect(rect: DOMRect): SelectionRect {
   };
 }
 
+function px(value: string): number {
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
 function measureField({ element, start, end }: MeasureInput): SelectionRect | null {
   const field = element as HTMLInputElement | HTMLTextAreaElement;
   const value = field.value ?? "";
   const body = element.ownerDocument?.body;
   if (!body) return null;
+  const owner = element.ownerDocument;
 
-  const mirror = element.ownerDocument.createElement("div");
+  const fieldRect = field.getBoundingClientRect();
+  const computed = window.getComputedStyle(field);
+  const borderLeft = px(computed.borderLeftWidth);
+  const borderTop = px(computed.borderTopWidth);
+  const borderRight = px(computed.borderRightWidth);
+  const paddingLeft = px(computed.paddingLeft);
+  const paddingRight = px(computed.paddingRight);
+
+  const mirror = owner.createElement("div");
   mirror.setAttribute("aria-hidden", "true");
   const box = mirror.style;
   box.position = "absolute";
   box.visibility = "hidden";
   box.pointerEvents = "none";
-  box.top = "0";
-  box.left = "-9999px";
+  // 对齐输入框的 border-box 视口位置并补上文档滚动偏移：旧实现固定 `left:-9999px/top:0`，
+  // 量出的选区矩形落在 -9999 / 0 附近（ISSUE-003 测距隐患）。
+  box.top = `${fieldRect.top + window.scrollY + borderTop}px`;
+  box.left = `${fieldRect.left + window.scrollX + borderLeft}px`;
+  box.width = `${Math.max(
+    0,
+    fieldRect.width - borderLeft - borderRight - paddingLeft - paddingRight,
+  )}px`;
   // textarea 会按换行折行，input 永远单行：两者的换行规则必须分开。
   box.whiteSpace = field instanceof HTMLTextAreaElement ? "pre-wrap" : "pre";
   box.overflowWrap = "break-word";
 
-  const computed = window.getComputedStyle(field);
   for (const property of MIRRORED_PROPERTIES) {
-    const value = computed.getPropertyValue(property);
-    if (value) box.setProperty(property, value);
+    const mirrored = computed.getPropertyValue(property);
+    if (mirrored) box.setProperty(property, mirrored);
   }
 
-  mirror.append(element.ownerDocument.createTextNode(value.slice(0, start)));
-  const span = element.ownerDocument.createElement("span");
+  // 内部容器抵消字段自身的横向滚动：被滚走的内容在镜像里同样左移。
+  const inner = owner.createElement("div");
+  inner.style.transform = `translateX(${-(field.scrollLeft || 0)}px)`;
+  inner.append(owner.createTextNode(value.slice(0, start)));
+  const span = owner.createElement("span");
   // 空选区（start === end）也要能量：塞一个零宽空格占位，否则 span 尺寸为 0。
   span.textContent = value.slice(start, Math.max(start, end)) || "\u200b";
-  mirror.append(span);
-  mirror.append(element.ownerDocument.createTextNode(value.slice(end)));
+  inner.append(span);
+  inner.append(owner.createTextNode(value.slice(end)));
+  mirror.append(inner);
 
   body.append(mirror);
   try {

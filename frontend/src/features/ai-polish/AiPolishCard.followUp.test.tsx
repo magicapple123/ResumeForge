@@ -62,7 +62,13 @@ function makeTarget(text: string = ORIGINAL): SelectionTarget {
 
 function renderCard(target: SelectionTarget = makeTarget()) {
   return render(
-    <AiPolishCard target={target} left={80} top={80} onClose={vi.fn()} onReplaced={vi.fn()} />,
+    <AiPolishCard
+      target={target}
+      anchorPoint={{ x: 80, y: 80 }}
+      initial={{ left: 80, top: 80 }}
+      onClose={vi.fn()}
+      onReplaced={vi.fn()}
+    />,
   );
 }
 
@@ -302,7 +308,13 @@ describe("AiPolishCard 换选区", () => {
   /** 换到另一段文字（新元素、新偏移、新文本），模拟浮层把卡片挪过去。 */
   function rerenderTo(rerender: (ui: ReactElement) => void, target: SelectionTarget, top = 160) {
     rerender(
-      <AiPolishCard target={target} left={120} top={top} onClose={vi.fn()} onReplaced={vi.fn()} />,
+      <AiPolishCard
+        target={target}
+        anchorPoint={{ x: 120, y: top }}
+        initial={{ left: 120, top }}
+        onClose={vi.fn()}
+        onReplaced={vi.fn()}
+      />,
     );
   }
 

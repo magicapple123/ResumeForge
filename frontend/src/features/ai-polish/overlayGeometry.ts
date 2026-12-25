@@ -11,9 +11,9 @@ import type { SelectionTarget } from "./selectionTarget";
 /** 与视口边缘的最小间距。 */
 export const VIEWPORT_MARGIN = 8;
 export const CARD_WIDTH = 344;
-/** 卡片高度的估算值：只用于"不要整张掉出视口"的夹取。 */
-export const CARD_ESTIMATED_HEIGHT = 420;
-/** 卡片与菜单之间留一点缝，避免两张浮层贴在一起。 */
+/** 卡片高度的估算值：只在 DOM 尚未量到真实高度时兜底。 */
+export const CARD_ESTIMATED_HEIGHT = 360;
+/** 卡片与指针之间留一点缝，避免贴着右键点。 */
 export const CARD_GAP = 6;
 
 export interface Anchor {
@@ -31,6 +31,22 @@ export interface MenuState {
   text: string;
 }
 
+/** 卡片实测/估算尺寸。 */
+export interface CardSize {
+  width: number;
+  height: number;
+}
+
+/** 视口安全区域：`minTop` 是桌面标题栏占用的顶部高度。 */
+export interface SafeViewport {
+  width: number;
+  height: number;
+  minTop: number;
+}
+
+/** 卡片相对锚点的方位：下方钉顶边向下生长，上方钉底边向上生长。 */
+export type CardSide = "below" | "above";
+
 export function clamp(value: number, min: number, max: number): number {
   // 视口窄于控件时 max < min：此时贴着左边，保证起点可见。
   if (max < min) return min;
@@ -38,30 +54,111 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * 卡片贴着**指针/选区**出现（2026-10-20 修）。
+ * 桌面自绘标题栏占用的顶部高度（`--rf-titlebar-height`，见 `styles/desktop-titlebar.css`）。
  *
- * 原来固定往下让开整个右键菜单的高度（210px），于是卡片总在点击处下方两百多像素，
- * 看起来"飘"在很远的地方。菜单在点「AI 润色」后立刻关闭，卡片完全可以占用它的位置。
+ * 浏览器发行版没有标题栏、全屏隐藏标题栏时返回 0，行为与加入限位前一致。
+ */
+export function readTitlebarInset(): number {
+  if (typeof document === "undefined") return 0;
+  const bar = document.querySelector(".app-titlebar");
+  if (!bar || bar.getAttribute("data-hidden") === "true") return 0;
+  const px = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--rf-titlebar-height"),
+  );
+  return Number.isFinite(px) && px > 0 ? px : 32;
+}
+
+/** 当前视口安全区域（纯读取，供纯函数与 hook 共用）。 */
+export function defaultViewport(): SafeViewport {
+  return {
+    width: typeof window === "undefined" ? CARD_WIDTH : window.innerWidth,
+    height: typeof window === "undefined" ? 0 : window.innerHeight,
+    minTop: readTitlebarInset() + VIEWPORT_MARGIN,
+  };
+}
+
+export interface CardAnchorInput {
+  /** 右键点 x（视口坐标）。 */
+  x: number;
+  /** 右键点 y（视口坐标）。 */
+  y: number;
+  /** 卡片实测尺寸；未测到时用估算值兜底。 */
+  size?: Partial<CardSize>;
+  viewport?: SafeViewport;
+}
+
+export interface CardAnchorResult {
+  left: number;
+  top: number;
+  side: CardSide;
+  /** 上方打开时卡片底边锚定的 y（视口坐标）；下方打开为 `null`。 */
+  bottomAnchor: number | null;
+  /** 卡片内部可用高度上限：超出由结果区/原文区滚动，不再撑出视口。 */
+  maxHeight: number;
+}
+
+/**
+ * 卡片贴着**右键指针点**出现（ISSUE-003 重写）。
  *
- * 规则：默认落在指针右下方一点；下方放不下就翻到上方；横向夹进视口。
- * 卡片自身还有 `max-height` 兜底，估算高度偏差不会让它掉出屏幕。
+ * 旧实现写死估算高 420、按「顶边」向上翻（`y - 428`），偏下字段的卡片悬在中上方、
+ * 离指针近百像素；compose→result 变高后也不重算、不重夹，底边能越出视口下沿。
+ *
+ * 规则：
+ * - 下方优先：`top = y + gap`，钉顶边向下生长；
+ * - 下方放不下才上翻：钉住底边 `top = y - gap - height`，卡片底边距锚点恒为 gap；
+ * - 横向先贴指针右侧，右放不下翻到左侧，再夹进视口；
+ * - 极矮窗口两侧都放不下时，落到剩余空间较大的一侧并压 `maxHeight`。
+ */
+export function computeCardAnchor(input: CardAnchorInput): CardAnchorResult {
+  const vp = input.viewport ?? defaultViewport();
+  const margin = VIEWPORT_MARGIN;
+  const gap = CARD_GAP;
+  const width = input.size?.width ?? CARD_WIDTH;
+  const height = input.size?.height ?? CARD_ESTIMATED_HEIGHT;
+
+  // 横向：先贴右侧，右放不下翻左侧，最后夹进安全左右边界。
+  let left = input.x + gap;
+  if (left + width > vp.width - margin) left = input.x - width - gap;
+  left = clamp(left, margin, vp.width - width - margin);
+
+  const belowTop = input.y + gap;
+  const aboveTop = input.y - gap - height;
+  const belowFits = belowTop + height <= vp.height - margin;
+  const aboveFits = aboveTop >= vp.minTop;
+
+  let side: CardSide;
+  if (belowFits) {
+    side = "below";
+  } else if (aboveFits) {
+    side = "above";
+  } else {
+    // 两侧都塞不下：剩余空间较大的一侧优先。
+    side = vp.height - belowTop >= aboveTop ? "below" : "above";
+  }
+
+  const top = side === "below" ? belowTop : aboveTop;
+  const usableHeight = Math.max(0, vp.height - vp.minTop - margin);
+  const clampedHeight = Math.min(height, usableHeight);
+  const clampedTop = clamp(top, vp.minTop, vp.height - margin - clampedHeight);
+
+  const sideAvailable = side === "below" ? vp.height - margin - belowTop : aboveTop - vp.minTop;
+  const maxHeight = Math.max(0, Math.min(usableHeight, Math.max(sideAvailable, height)));
+
+  return {
+    left,
+    top: clampedTop,
+    side,
+    bottomAnchor: side === "above" ? input.y - gap : null,
+    maxHeight,
+  };
+}
+
+/**
+ * 兼容旧调用：只给指针位置，用估算尺寸与默认视口算初始落点。
+ *
+ * 实测尺寸与变高后的跟随夹取由 `useAiPolishCardPosition` 负责；这里只产出首帧兜底。
  */
 export function cardAnchor(menu: MenuState): Anchor {
-  const gap = CARD_GAP + 2;
-  const left = clamp(
-    menu.x + gap,
-    VIEWPORT_MARGIN,
-    window.innerWidth - CARD_WIDTH - VIEWPORT_MARGIN,
-  );
-  const maxTop = window.innerHeight - CARD_ESTIMATED_HEIGHT - VIEWPORT_MARGIN;
-  const below = menu.y + gap;
-  // 上方也要留出至少一屏 1/3 的可视高度，否则还不如贴顶显示。
-  const above = menu.y - CARD_ESTIMATED_HEIGHT - gap;
-  const top =
-    below <= maxTop
-      ? below
-      : above >= VIEWPORT_MARGIN
-        ? above
-        : clamp(below, VIEWPORT_MARGIN, maxTop);
-  return { left, top };
+  const result = computeCardAnchor({ x: menu.x, y: menu.y });
+  return { left: result.left, top: result.top };
 }

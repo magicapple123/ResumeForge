@@ -6,8 +6,9 @@
  * 的一张小卡片"，且用户随时可能还要看一眼原文。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import { Input, Typography } from "antd";
+import type { MouseEvent as ReactMouseEvent } from "react";
+import { Button, Input, Typography } from "antd";
+import { CloseOutlined } from "@ant-design/icons";
 import { getLLMConfig } from "../../api/settings";
 import { attachAiTaskUi, cancelAiTaskEntry, startAiTask } from "../../utils/aiTaskEntry";
 import AiPolishActions from "./AiPolishActions";
@@ -25,6 +26,8 @@ import {
   writeAiPolishDraft,
 } from "./aiPolishStore";
 import type { AiPolishMode, AiPolishRequest, AiPolishTaskResult } from "./aiPolishStore";
+import { useAiPolishCardPosition } from "./useAiPolishCardPosition";
+import type { AnchorPoint } from "./useAiPolishCardPosition";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 
@@ -43,9 +46,10 @@ const FOLLOWUP_TOO_LONG_ID = "rf-ai-polish-followup-too-long";
 
 export interface AiPolishCardProps {
   target: SelectionTarget;
-  /** 卡片左上角（相对视口），由浮层按选区算出并已夹进可视区。 */
-  left: number;
-  top: number;
+  /** 右键点（视口坐标），卡片贴着它落位与跟随。 */
+  anchorPoint: AnchorPoint;
+  /** 首帧兜底落点（层用估算尺寸算好的初始位置）。 */
+  initial: { left: number; top: number };
   onClose: () => void;
   /** 替换成功后由浮层收尾（关卡片、清选区）。 */
   onReplaced: () => void;
@@ -53,8 +57,8 @@ export interface AiPolishCardProps {
 
 export default function AiPolishCard({
   target,
-  left,
-  top,
+  anchorPoint,
+  initial,
   onClose,
   onReplaced,
 }: AiPolishCardProps) {
@@ -91,23 +95,11 @@ export default function AiPolishCard({
   useEffect(() => {
     taskKeyRef.current = taskKey;
   }, [taskKey]);
-  /**
-   * 拖动产生的卡片位置，连同"产生它时的锚点"一起存。
-   *
-   * 位置只在同一个锚点下有效：锚点变了（用户在别处又发起一次润色）就回到新位置。
-   * 把锚点和位置放进同一条 state，"锚点变了即失效"就是**读出来的**，不需要一条
-   * effect 再去 setState 同步——那正是 `set-state-in-effect` 要拦的级联渲染。
-   */
-  const [dragged, setDragged] = useState<{
-    anchor: { left: number; top: number };
-    pos: { left: number; top: number };
-  } | null>(null);
-  const pos =
-    dragged && dragged.anchor.left === left && dragged.anchor.top === top
-      ? dragged.pos
-      : { left, top };
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{ dx: number; dy: number } | null>(null);
+  // 实测尺寸、方位钉边、视口夹取与拖动都收敛到定位 hook（ISSUE-003）。
+  const { cardRef, pos, maxHeight, dragHandlers } = useAiPolishCardPosition({
+    anchorPoint,
+    initial,
+  });
   const tooLong = target.text.length > MAX_SELECTION_CHARS;
   /**
    * 待改写的这一段（结果态里就是 `rewritten`）是否已经超出单次上限。
@@ -328,47 +320,7 @@ export default function AiPolishCard({
     event.preventDefault();
   }, []);
 
-  /**
-   * 拖动：按住标题栏（不是整张卡片）移动。
-   *
-   * 只认标题栏是有意的——卡片主体里有选中的原文、输入框和按钮，整卡可拖会让
-   * "想选一段文字"变成"把卡片拖走"。位置只在本次打开期间有效，关掉即回到默认锚点。
-   */
-  const onDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    // 以 pos 为基准而不是 `getBoundingClientRect()`：卡片挂在 `position: fixed` 的
-    // 宿主里（宿主铺满视口），所以 pos 就是视口坐标；从 rect 取在 jsdom 里恒为 0，
-    // 测试与真机会算出不同的偏移。
-    dragRef.current = { dx: event.clientX - pos.left, dy: event.clientY - pos.top };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  };
-
-  const onDragMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const rect = cardRef.current?.getBoundingClientRect();
-    const width = rect?.width ?? 344;
-    const height = rect?.height ?? 0;
-    const margin = 8;
-    setDragged({
-      // 记下拖动开始时的锚点：props 的锚点一变，这次拖动的位置自动作废。
-      anchor: { left, top },
-      pos: {
-        left: Math.min(
-          Math.max(margin, event.clientX - drag.dx),
-          window.innerWidth - width - margin,
-        ),
-        top: Math.min(
-          Math.max(margin, event.clientY - drag.dy),
-          window.innerHeight - height - margin,
-        ),
-      },
-    });
-  };
-
-  const onDragEnd = () => {
-    dragRef.current = null;
-  };
+  const { onDragStart, onDragMove, onDragEnd } = dragHandlers;
 
   return (
     <div
@@ -376,7 +328,7 @@ export default function AiPolishCard({
       className="rf-ai-polish-card"
       role="dialog"
       aria-label={t("aiPolish.title")}
-      style={{ left: pos.left, top: pos.top }}
+      style={{ left: pos.left, top: pos.top, maxHeight: `${maxHeight}px` }}
       onMouseDown={keepSelection}
     >
       <div
@@ -387,8 +339,22 @@ export default function AiPolishCard({
         onPointerUp={onDragEnd}
         onPointerCancel={onDragEnd}
       >
-        <Typography.Text strong>{t("aiPolish.title")}</Typography.Text>
-        <Typography.Text className="rf-ai-polish-privacy">{t("aiPolish.privacy")}</Typography.Text>
+        <div className="rf-ai-polish-card-head-text">
+          <Typography.Text strong>{t("aiPolish.title")}</Typography.Text>
+          <Typography.Text className="rf-ai-polish-privacy">
+            {t("aiPolish.privacy")}
+          </Typography.Text>
+        </div>
+        <Button
+          type="text"
+          size="small"
+          className="rf-ai-polish-close"
+          aria-label={t("common.action.close")}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={onClose}
+        >
+          <CloseOutlined />
+        </Button>
       </div>
 
       <Typography.Text className="rf-ai-polish-label">

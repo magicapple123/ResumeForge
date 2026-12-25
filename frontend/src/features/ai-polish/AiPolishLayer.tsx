@@ -22,6 +22,7 @@ import { useActiveWritingResume } from "../resume/writing/activeResume";
 import ResumeWritingModal from "../resume/writing/ResumeWritingModal";
 import { cardAnchor } from "./overlayGeometry";
 import type { Anchor, MenuState } from "./overlayGeometry";
+import type { AnchorPoint } from "./useAiPolishCardPosition";
 import { replaceSelection } from "./replaceSelection";
 import { getSelectionTarget, type SelectionTarget } from "./selectionTarget";
 import { subscribeAiPolishIntent } from "./aiPolishIntent";
@@ -68,7 +69,10 @@ export default function AiPolishLayer() {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [card, setCard] = useState<{
     target: SelectionTarget;
-    anchor: Anchor;
+    /** 右键点（视口坐标），卡片贴着它落位与跟随。 */
+    anchorPoint: AnchorPoint;
+    /** 首帧兜底落点（估算尺寸算好的初始位置）。 */
+    initial: Anchor;
     /** 卡片要挂到哪个容器：见 `modalPortalHost()`。 */
     host: HTMLElement | null;
   } | null>(null);
@@ -129,7 +133,8 @@ export default function AiPolishLayer() {
       if (kind === "aiPolish") {
         setCard({
           target,
-          anchor: cardAnchor({ x, y, target, text: target.text }),
+          anchorPoint: { x, y },
+          initial: cardAnchor({ x, y, target, text: target.text }),
           host: modalPortalHost(),
         });
         return;
@@ -191,7 +196,12 @@ export default function AiPolishLayer() {
     if (!menu?.target) return;
     // 宿主在**打开这一刻**算好（不在渲染里读 DOM）：一次定死，避免先挂 body 再搬进
     // 弹窗导致卡片重新挂载、用户已经输入的要求被清空。
-    setCard({ target: menu.target, anchor: cardAnchor(menu), host: modalPortalHost() });
+    setCard({
+      target: menu.target,
+      anchorPoint: { x: menu.x, y: menu.y },
+      initial: cardAnchor(menu),
+      host: modalPortalHost(),
+    });
     setMenu(null);
   }, [menu]);
 
@@ -267,13 +277,13 @@ export default function AiPolishLayer() {
             <AiPolishCard
               key={`${card.target.start}:${card.target.end}:${card.target.text.length}`}
               target={card.target}
-              left={card.anchor.left}
-              top={card.anchor.top}
+              anchorPoint={card.anchorPoint}
+              initial={card.initial}
               onClose={closeCard}
               onReplaced={closeCard}
             />
           </div>,
-          // 弹窗里必须挂进 `.ant-modal-wrap`（焦点陷阱之内），否则点输入框就会被
+          // 弹窗里必须挂进 `.ant-modal`（焦点陷阱之内），否则点输入框就会被
           // 拉回弹窗的关闭按钮——`modalPortalHost()` 的注释里写了完整原因。
           card.host ?? document.body,
         )}

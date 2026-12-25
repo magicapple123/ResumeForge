@@ -34,8 +34,9 @@
 
 .rf-ai-polish-card-head {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--rf-space-1);
   /* 整块标题栏是拖动把手：grab 光标 + 关掉文字选择，避免拖的时候把标题选蓝。 */
   cursor: grab;
   user-select: none;
@@ -44,6 +45,24 @@
 
 .rf-ai-polish-card-head:active {
   cursor: grabbing;
+}
+
+.rf-ai-polish-card-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rf-ai-polish-close {
+  flex: 0 0 auto;
+  margin: -2px -8px 0 0;
+  color: var(--rf-text-secondary);
+}
+
+.rf-ai-polish-close:hover {
+  color: var(--rf-text-body);
 }
 
 .rf-ai-polish-privacy {
