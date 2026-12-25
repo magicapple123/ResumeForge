@@ -10,10 +10,12 @@
  * 断言不出"到底写没写"。所以这里把该属性换成记录器，直接看组件写了什么。
  */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../../i18n";
+import { t, translate } from "../../../i18n";
+import I18nProvider from "../../../i18n/I18nProvider";
+import { getSnapshot, selectLocale } from "../../../i18n/localeStore";
 import type { ResumeLayout } from "../../../types";
 import type { ResumeDocument } from "../../../types/resumeDocument";
 import { makeResumeDocument } from "../../../test/documentHarness";
@@ -147,6 +149,52 @@ describe("WorkbenchParamsColumnV2 · 分组归属（#7 / #13）", () => {
     // 边框字段（粗细 / 颜色）在下方的照片组里仍完整铺开。
     expect(within(photoGroup).getByText(t("resume.photo.frame.width"))).toBeInTheDocument();
     expect(within(photoGroup).getByText(t("resume.photo.frame.color"))).toBeInTheDocument();
+  });
+});
+
+describe("WorkbenchParamsColumnV2 · 页签语言跟随（ISSUE-008）", () => {
+  it("切换 locale 后左栏页签文案即时更新", async () => {
+    const document = makeResumeDocument();
+    const previewRef = { current: null } as React.RefObject<ResumePreviewHandle | null>;
+    const original = getSnapshot().locale;
+    const other = original === "zh-CN" ? "en-US" : "zh-CN";
+    try {
+      render(
+        <I18nProvider>
+          <AntdApp>
+            <WorkbenchParamsColumnV2
+              layout={LAYOUT}
+              baseline={LAYOUT}
+              relayouting={false}
+              previewRef={previewRef}
+              tier="three"
+              editorEnabled
+              onChange={vi.fn()}
+              document={document}
+              onDocumentChange={vi.fn()}
+              pagesNeeded={null}
+              assetsPanel={<span>assets</span>}
+            />
+          </AntdApp>
+        </I18nProvider>,
+      );
+      expect(
+        screen.getByRole("tab", { name: translate(original, "assets.panel.title") }),
+      ).toBeTruthy();
+      act(() => {
+        selectLocale(other);
+      });
+      expect(
+        await screen.findByRole("tab", { name: translate(other, "assets.panel.title") }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole("tab", { name: translate(original, "assets.panel.title") }),
+      ).toBeNull();
+    } finally {
+      act(() => {
+        selectLocale(original);
+      });
+    }
   });
 });
 

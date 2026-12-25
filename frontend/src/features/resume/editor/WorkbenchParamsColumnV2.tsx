@@ -16,7 +16,7 @@ import type { ResumeDetail, ResumeLayout, ResumeTemplateCatalog } from "../../..
 import type { DocumentFieldCatalog, ResumeDocument } from "../../../types/resumeDocument";
 import type { ResumePreviewHandle } from "../preview/ResumePreview";
 import type { PreviewMode } from "../preview/config";
-import { t } from "../../../i18n";
+import { t, translate } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import WorkbenchLeftTabs, { type WorkbenchLeftTabItem } from "./WorkbenchLeftTabs";
 import { useControlsWidthVar } from "../layout/usePanelNarrow";
@@ -129,7 +129,7 @@ export default function WorkbenchParamsColumnV2({
   dirty,
   rationale = null,
 }: WorkbenchParamsColumnV2Props) {
-  useLocale();
+  const locale = useLocale();
   const [tab, setTab] = useState<LeftTab>("params");
   /**
    * #7：结构树条目行右键「排版整条…」的浮层状态。浮层与画布条目卡复用的是同一个
@@ -192,16 +192,20 @@ export default function WorkbenchParamsColumnV2({
   }, [resumeId, triggerPaginationReport]);
   const tabs = useMemo<WorkbenchLeftTabItem<LeftTab>[]>(() => {
     const items: WorkbenchLeftTabItem<LeftTab>[] = [
-      { value: "params", label: t("responsive.action.params") },
-      { value: "structure", label: t("structure.panel.title") },
+      { value: "params", label: translate(locale, "responsive.action.params") },
+      { value: "structure", label: translate(locale, "structure.panel.title") },
     ];
-    if (bilingualPanel) items.push({ value: "bilingual", label: t("bilingual.panel.title") });
-    if (assetsPanel) items.push({ value: "assets", label: t("assets.panel.title") });
-    if (sourcesPanel) items.push({ value: "sources", label: t("provenance.panel.title") });
-    if (history) items.push({ value: "history", label: t("workbench.history.title") });
+    if (bilingualPanel)
+      items.push({ value: "bilingual", label: translate(locale, "bilingual.panel.title") });
+    if (assetsPanel)
+      items.push({ value: "assets", label: translate(locale, "assets.panel.title") });
+    if (sourcesPanel)
+      items.push({ value: "sources", label: translate(locale, "provenance.panel.title") });
+    if (history)
+      items.push({ value: "history", label: translate(locale, "workbench.history.title") });
     // 5.1：照片页签并入「排版参数」的第四个分组（`workbench.group.photo`），不再单列页签。
     return items;
-  }, [assetsPanel, bilingualPanel, history, sourcesPanel]);
+  }, [assetsPanel, bilingualPanel, history, sourcesPanel, locale]);
   return (
     <div ref={columnRef} className="resume-wb-col resume-wb-col-params resume-wb-v2-params">
       {/*

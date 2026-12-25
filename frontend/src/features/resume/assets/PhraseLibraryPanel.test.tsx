@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/**
- * 「表达资产库」面板（W17）：四态、筛选、三个动作回调、插入禁用原因。
- *
- * 所有可见文案从 `at()` 取（与组件同源），测试里不写中文：改文案只改语言包。
- * 数据用 `mockPhrases` 的**虚构英文样例**（`src/` 下不许出现中文样本，见该文件头注释）。
- */
+/** 「常用表达」面板（W17）：四态、精简筛选、卡片动作、计数与脏提示。 */
 import { App as AntdApp } from "antd";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { at } from "./i18n";
 import { MOCK_PHRASES } from "./mockPhrases";
@@ -17,8 +12,10 @@ function renderPanel(overrides: Partial<React.ComponentProps<typeof PhraseLibrar
     onInsert: vi.fn(),
     onRequestDelete: vi.fn(),
     onCopy: vi.fn(),
+    onEdit: vi.fn(),
     onRetry: vi.fn(),
     onCollectCurrent: vi.fn(),
+    onCreate: vi.fn(),
   };
   const props: React.ComponentProps<typeof PhraseLibraryPanel> = {
     phrases: MOCK_PHRASES,
@@ -55,78 +52,143 @@ describe("PhraseLibraryPanel · 四态", () => {
     expect(screen.queryByText(at("assets.empty"))).toBeNull();
   });
 
-  it("一条都没有：空态 + 收藏指引，且不渲染筛选条", () => {
-    renderPanel({ phrases: [] });
+  it("一条都没有：空态 + 新建入口 + 收藏指引，且不渲染筛选条", () => {
+    const { onCreate } = renderPanel({ phrases: [] });
     expect(screen.getByText(at("assets.empty"))).toBeTruthy();
+    expect(screen.getByText(at("assets.empty.hint"))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: at("assets.action.create") }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText(at("assets.filter.search"))).toBeNull();
   });
 
-  it("有数据：渲染全部卡片与计数", () => {
+  it("有数据：渲染卡片、无重复大标题、无四维 meta、无旧计数措辞", () => {
     renderPanel();
     expect(screen.getByText(at("assets.list.count", { count: MOCK_PHRASES.length }))).toBeTruthy();
+    expect(screen.queryByText(at("assets.panel.title"))).toBeNull();
     for (const phrase of MOCK_PHRASES) {
       expect(screen.getByText(phrase.text)).toBeTruthy();
     }
+    expect(document.querySelector(".resume-phrase-card-meta")).toBeNull();
+  });
+
+  it("卡片只露最多 3 个标签，余下显示 +N", () => {
+    const rich = {
+      ...MOCK_PHRASES[0],
+      job_tags: ["one", "two", "three", "four", "five"],
+    };
+    renderPanel({ phrases: [rich] });
+    const card = screen.getByText(rich.text).closest("[data-phrase-id]") as HTMLElement;
+    expect(within(card).getByText("one")).toBeTruthy();
+    expect(within(card).getByText("three")).toBeTruthy();
+    expect(within(card).queryByText("four")).toBeNull();
+    expect(within(card).getByText("+2")).toBeTruthy();
   });
 });
 
-describe("PhraseLibraryPanel · 筛选", () => {
-  it("关键词筛选同时命中正文与标签", () => {
+describe("PhraseLibraryPanel · 精简筛选", () => {
+  it("只有搜索框 + 岗位标签下拉，没有类型 / 语言 / 排序 / 折叠按钮", () => {
+    renderPanel();
+    expect(screen.getByLabelText(at("assets.filter.search"))).toBeTruthy();
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+    expect(screen.getByLabelText(at("assets.filter.tag"))).toBeTruthy();
+    expect(screen.queryByLabelText(at("assets.filter.kind"))).toBeNull();
+    expect(screen.queryByLabelText(at("assets.filter.language"))).toBeNull();
+    expect(screen.queryByLabelText(at("assets.filter.sort"))).toBeNull();
+    expect(screen.queryByText(at("assets.filter.active", { count: 1 }))).toBeNull();
+    expect(screen.queryByText(at("assets.filter.reset"))).toBeNull();
+  });
+
+  it("关键词同时命中正文与标签；清空后恢复全部", () => {
     renderPanel();
     const search = screen.getByLabelText(at("assets.filter.search"));
     fireEvent.change(search, { target: { value: "latency" } });
     expect(screen.getByText(MOCK_PHRASES[0].text)).toBeTruthy();
     expect(screen.queryByText(MOCK_PHRASES[2].text)).toBeNull();
-
     fireEvent.change(search, { target: { value: "sre" } });
     expect(screen.getByText(MOCK_PHRASES[2].text)).toBeTruthy();
     expect(screen.queryByText(MOCK_PHRASES[0].text)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: at("assets.filter.reset") }));
+    expect(screen.getByText(MOCK_PHRASES[0].text)).toBeTruthy();
   });
 
-  it("筛选后为空时给「清空筛选」而不是「还没有收藏」", () => {
+  it("标签筛选后计数变为「显示 X / 共 N 条」，空结果用统一的「清空筛选」", async () => {
     renderPanel();
+    fireEvent.mouseDown(screen.getByLabelText(at("assets.filter.tag")));
+    const option = await screen.findByText("backend", {
+      selector: ".ant-select-item-option-content",
+    });
+    fireEvent.click(option);
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          at("assets.list.filteredCount", { visible: 3, total: MOCK_PHRASES.length }),
+        ),
+      ).toBeTruthy(),
+    );
+    expect(screen.queryByText(MOCK_PHRASES[1].text)).toBeNull();
     fireEvent.change(screen.getByLabelText(at("assets.filter.search")), {
       target: { value: "zzz-no-match" },
     });
-    expect(screen.getByText(at("assets.empty.filtered"))).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: at("assets.empty.filteredAction") }));
+    expect(await screen.findByText(at("assets.empty.filtered"))).toBeTruthy();
+    const resetButtons = screen.getAllByRole("button", { name: at("assets.filter.reset") });
+    expect(resetButtons.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(resetButtons[0]);
     expect(screen.getByText(MOCK_PHRASES[0].text)).toBeTruthy();
   });
 });
 
 describe("PhraseLibraryPanel · 动作与禁用", () => {
-  it("插入回调带整条资产（宿主负责生成新身份）", () => {
+  it("插入回调带整条表达；卡片按钮文案为「插入」", () => {
     const { onInsert } = renderPanel();
     const first = screen.getAllByRole("button", {
       name: at("assets.action.insertAria", { index: 1 }),
     })[0];
+    expect(first.textContent).toContain(at("assets.action.insert"));
     fireEvent.click(first);
     expect(onInsert).toHaveBeenCalledTimes(1);
     expect((onInsert.mock.calls[0][0] as { id: number }).id).toBe(MOCK_PHRASES[0].id);
   });
 
-  it("没有可插入的简历时按钮禁用并给出原因", () => {
-    const { onInsert } = renderPanel({ insertEnabled: false });
+  it("插入禁用时给出原因 tooltip", async () => {
+    const { onInsert } = renderPanel({
+      insertEnabled: false,
+      insertDisabledReason: at("assets.insert.locked"),
+    });
     const button = screen.getByRole("button", {
       name: at("assets.action.insertAria", { index: 1 }),
     });
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(onInsert).not.toHaveBeenCalled();
+    fireEvent.mouseEnter(document.querySelector(".resume-phrase-card-insert") as Element);
+    expect(await screen.findByText(at("assets.insert.locked"))).toBeTruthy();
   });
 
-  it("删除与复制收在「⋯」菜单里，点击仍只是回调（#19）", async () => {
-    const { onRequestDelete, onCopy } = renderPanel();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: at("assets.action.moreAria", { index: 1 }) })[0],
-    );
-    fireEvent.click(await screen.findByText(at("assets.action.delete")));
-    expect(onRequestDelete).toHaveBeenCalledTimes(1);
-    fireEvent.click(
-      screen.getAllByRole("button", { name: at("assets.action.moreAria", { index: 1 }) })[0],
-    );
+  it("删除与复制收在「⋯」菜单里，仍保留三项（编辑/复制/删除）", async () => {
+    const openMenu = () => {
+      fireEvent.click(
+        screen.getAllByRole("button", { name: at("assets.action.moreAria", { index: 1 }) })[0],
+      );
+    };
+    const first = renderPanel();
+    openMenu();
+    expect(await screen.findByText(at("assets.action.edit"))).toBeTruthy();
+    expect(screen.getByText(at("assets.action.copy"))).toBeTruthy();
+    expect(screen.getByText(at("assets.action.delete"))).toBeTruthy();
+    fireEvent.click(screen.getByText(at("assets.action.edit")));
+    expect(first.onEdit).toHaveBeenCalledTimes(1);
+    cleanup();
+    document.body.innerHTML = "";
+    const second = renderPanel();
+    openMenu();
     fireEvent.click(await screen.findByText(at("assets.action.copy")));
-    expect(onCopy).toHaveBeenCalledTimes(1);
+    expect(second.onCopy).toHaveBeenCalledTimes(1);
+    cleanup();
+    document.body.innerHTML = "";
+    const third = renderPanel();
+    openMenu();
+    fireEvent.click(await screen.findByText(at("assets.action.delete")));
+    expect(third.onRequestDelete).toHaveBeenCalledTimes(1);
   });
 
   it("宿主没提供任何卡片动作回调时不渲染「⋯」入口", () => {
@@ -136,64 +198,27 @@ describe("PhraseLibraryPanel · 动作与禁用", () => {
     ).toBeNull();
   });
 
-  it("收藏入口只在宿主提供回调时出现", () => {
-    const { unmount } = renderPanel({ onCollectCurrent: undefined });
-    expect(screen.queryByRole("button", { name: at("assets.action.collectAria") })).toBeNull();
-    unmount();
-    const withCollect = renderPanel();
-    const collect = screen.getByRole("button", { name: at("assets.action.collectAria") });
-    fireEvent.click(collect);
-    expect(withCollect.onCollectCurrent).toHaveBeenCalledTimes(1);
-  });
-
-  it("卡片把标签渲染成可见徽标（不只是颜色）", () => {
-    renderPanel();
-    const firstCard = screen
-      .getByText(MOCK_PHRASES[0].text)
-      .closest("[data-phrase-id]") as HTMLElement;
-    expect(within(firstCard).getByText("backend")).toBeTruthy();
-    const meta = firstCard.querySelector(".resume-phrase-card-meta") as HTMLElement;
-    expect(meta.textContent).toContain(
-      at("assets.meta.kind", { value: at("assets.kind.achievement") }),
-    );
-  });
-
-  it("#19：卡片元信息读出类型 / 语言 / 来源 / 已用于 N 份简历四个维度", () => {
-    renderPanel();
-    const firstCard = screen
-      .getByText(MOCK_PHRASES[0].text)
-      .closest("[data-phrase-id]") as HTMLElement;
-    const meta = firstCard.querySelector(".resume-phrase-card-meta") as HTMLElement;
-    expect(meta.textContent).toContain(
-      at("assets.meta.language", { value: at("assets.language.en-US") }),
-    );
-    expect(meta.textContent).toContain(
-      at("assets.meta.source", { value: at("assets.source.claim") }),
-    );
-    expect(meta.textContent).toContain(
-      at("assets.meta.usage", { count: MOCK_PHRASES[0].usage_count }),
-    );
-  });
-
-  it("#19：未标注语言时读作「语言：未标注」而不是裸词", () => {
-    renderPanel();
-    const unlabeled = screen
-      .getByText(MOCK_PHRASES[4].text)
-      .closest("[data-phrase-id]") as HTMLElement;
-    const meta = unlabeled.querySelector(".resume-phrase-card-meta") as HTMLElement;
-    expect(meta.textContent).toContain(
-      at("assets.meta.language", { value: at("assets.language.unknown") }),
-    );
-  });
-
-  it("#19：没选中要点时收藏按钮禁用 + 给出原因，而不是整块不渲染", () => {
-    const { onCollectCurrent } = renderPanel({
+  it("收藏入口在宿主提供回调时出现，禁用有原因", async () => {
+    renderPanel({
       collectEnabled: false,
-      collectDisabledReason: at("assets.collect.needSelection"),
+      collectDisabledReason: at("assets.collect.locked"),
     });
     const collect = screen.getByRole("button", { name: at("assets.action.collectAria") });
     expect(collect).toBeDisabled();
-    fireEvent.click(collect);
-    expect(onCollectCurrent).not.toHaveBeenCalled();
+    fireEvent.mouseEnter(document.querySelector(".resume-assets-head-action-wrap") as Element);
+    expect(await screen.findByText(at("assets.collect.locked"))).toBeTruthy();
+  });
+
+  it("已收藏回调可触发；顶部显示新建一条", () => {
+    const { onCollectCurrent, onCreate } = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: at("assets.action.collectAria") }));
+    expect(onCollectCurrent).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: at("assets.action.create") }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("hasUnsavedChanges 时顶部常驻黄字提示", () => {
+    renderPanel({ hasUnsavedChanges: true });
+    expect(screen.getByText(at("assets.dirty.hint"))).toBeTruthy();
   });
 });

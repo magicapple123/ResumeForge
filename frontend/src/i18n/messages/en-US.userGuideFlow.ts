@@ -95,9 +95,9 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.point25.lead": "Pagination",
   "userGuideFlow.resume.step1.point25.text":
     'Set section-level "Start on new page" in the Layout group; entry-level breaks live in the Structure tab with a summary you can clear. Breaks apply only in exact preview and exports; the pagination report measures real PDF pages.',
-  "userGuideFlow.resume.step1.point26.lead": "Expression library",
+  "userGuideFlow.resume.step1.point26.lead": "Saved phrases",
   "userGuideFlow.resume.step1.point26.text":
-    "The Workbench's left column has an “Expression library” tab: save reusable wording, search by keyword / type / language / Job tag, and insert it where you choose (it creates a new object, which is selected automatically so you can keep editing); deleting moves it to Trash with an undo in the Toast.",
+    "The Workbench's left column has a “Saved phrases” tab: save reusable wording, search by keyword or Job tag, and insert it into the chosen entry (it adds a new bullet and selects it automatically); deleting moves it to Trash with an undo in the Toast.",
   "userGuideFlow.resume.step1.point27.lead": "Named versions",
   "userGuideFlow.resume.step1.point27.text":
     "“Versions” at the top of the Workbench saves immutable named versions: freeze, compare, restore — restoring creates a new current version while history and applied records stay unchanged. “Job variants” are edited independently with optional path syncing; a variant can also keep its own typography and be exported as a variant. To adjust expression for a career scenario, derive a scenario variant on the “Job variants” page first, then generate candidates, review the differences and adopt — the source Resume is never rewritten.",

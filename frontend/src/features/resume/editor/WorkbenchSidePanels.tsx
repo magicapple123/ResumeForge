@@ -66,6 +66,7 @@ export function buildSidePanels(input: SidePanelInputs): SidePanelNodes {
         layout={layout}
         revision={revision}
         selectedPath={selectedPath}
+        hasUnsavedChanges={dirty}
         onInsertDocument={onInsertDocument}
         onSelectPath={onSelectPath}
         onApplyDocument={onApplyDocument}

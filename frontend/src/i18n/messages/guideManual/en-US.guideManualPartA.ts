@@ -341,7 +341,7 @@ export const GUIDE_MANUAL_PART_A: GuideManualSection[] = [
           ],
           [
             "How do I save frequently used phrases?",
-            "Save frequently used sentences in the “Expression Asset Library.” To use one, select the insertion point, then search by keyword, language, or job and insert it.",
+            "Save frequently used sentences in “Saved phrases.” To use one, choose the entry in “Insert into,” then search by keyword or Job tag and insert it; insertion adds a new bullet at the chosen position.",
           ],
           [
             "How do I keep resume versions for different jobs?",

@@ -249,7 +249,8 @@ const document = {
   "document.editor.region": "Resume document editor",
   "document.editor.readOnly": "Read only",
   "document.editor.empty": "No sections yet",
-  "document.editor.selectHint": "Click the page or the structure tree to locate a field",
+  "document.editor.selectHint":
+    "Select a field in the editor or structure tree; check “Draft edit” at the top right to click the page",
 
   // ── Old resume conversion notice (v1 → v2, converted on read) ──
   "document.conversion.title": "Resume converted",

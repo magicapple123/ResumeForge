@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 表达资产页签（v2 制作台左栏）：资产库列表 + 增删改 + 插入到当前简历（服务端落库）。
+ * 「常用表达」页签（v2 制作台左栏）：列表 + 新建/编辑/删除 + 插入到当前简历（服务端落库）。
  *
- * 与 v1 容器的差别只在**插入的出口**：后端 v2 已把资产插入落库并返回 v2 ResumeOut，
- * 宿主用 onInsertDocument(document, revision) 整份替换（进历史、触发重排）。组件本身
- * 不写 document（纯受控）；409 = 记录在别处更新 → 提示重新打开后重试。
+ * P0 防丢草稿：宿主把工作台脏标记传进 hasUnsavedChanges，dirty 时插入/收藏全部禁用并
+ * 说明原因；中栏右键收藏在宿主入口拦。插入目标只来自 4 个要点板块的可见条目，按
+ * selectedPath 跟随，用户下拉改选后记住本次选择、外部选中变化时恢复跟随。
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Select } from "antd";
 import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { useToast } from "../../../hooks/useToast";
@@ -15,33 +16,23 @@ import { stripMarkers } from "../preview/richText";
 import { restoreTrashItem } from "../../../api/trash";
 import { at } from "./i18n";
 import { usePhraseLibrary } from "./usePhraseLibrary";
-import type { PhraseInsertOut, PhraseUpdatePayload, ResumePhrase } from "./types";
+import type {
+  PhraseEditorPayload,
+  PhraseInsertOut,
+  PhraseInsertPayload,
+  PhraseUpdatePayload,
+  ResumePhrase,
+} from "./types";
 import type { ResumeDocument } from "../../../types/resumeDocument";
+import {
+  collectInsertTargets,
+  findTargetByKey,
+  resolveInsertSelection,
+  type InsertTarget,
+} from "./insertTarget";
 import PhraseLibraryPanel from "./PhraseLibraryPanel";
 import PhraseEditorModal from "./PhraseEditorModal";
 import PhraseInsertPreviewModal from "./PhraseInsertPreviewModal";
-
-/** 可被资产插入的 v1 分析视图分区（与后端 POINT_FIELDS 一致）。 */
-const INSERT_SECTIONS = new Set([
-  "education",
-  "experience",
-  "campus_experience",
-  "projects",
-  "publications",
-  "research_projects",
-  "patents",
-  "credentials",
-  "skills",
-  "languages",
-  "awards",
-]);
-
-function parseTarget(path: string | null | undefined): { section: string; entryId: string } | null {
-  if (!path) return null;
-  const parts = path.split(".");
-  if (parts.length < 2 || !INSERT_SECTIONS.has(parts[0])) return null;
-  return { section: parts[0], entryId: parts[1] };
-}
 
 function isConflict(error: unknown): boolean {
   return (
@@ -54,6 +45,12 @@ interface ResumePayload {
   revision?: number;
 }
 
+interface PendingInsert {
+  phrase: ResumePhrase;
+  target: InsertTarget;
+  pointIndex: number | null;
+}
+
 interface Props {
   resumeId: number;
   document: ResumeDocument;
@@ -61,6 +58,8 @@ interface Props {
   layout: unknown;
   revision: number | null;
   selectedPath?: string | null;
+  /** 工作台正文/版式有未保存修改：插入与收藏都要先拦。 */
+  hasUnsavedChanges?: boolean;
   /** 插入成功：服务端已落库 → 宿主替换文档并重排。 */
   onInsertDocument: (document: ResumeDocument, revision: number) => void;
   /** 插入后的新 item 由宿主选中并高亮。 */
@@ -73,8 +72,10 @@ interface Props {
 
 export default function PhraseLibraryPanelV2({
   resumeId,
+  document,
   revision,
   selectedPath = null,
+  hasUnsavedChanges = false,
   onInsertDocument,
   onSelectPath,
   onApplyDocument,
@@ -84,33 +85,112 @@ export default function PhraseLibraryPanelV2({
   useLocale();
   const toast = useToast();
   const library = usePhraseLibrary();
+  const reload = library.reload;
   const [editing, setEditing] = useState<ResumePhrase | null>(null);
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [pendingInsert, setPendingInsert] = useState<ResumePhrase | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [savingModal, setSavingModal] = useState(false);
+  const [pendingInsert, setPendingInsert] = useState<PendingInsert | null>(null);
   const [inserting, setInserting] = useState(false);
-  const target = parseTarget(selectedPath);
-  const canInsert = !disabled && Boolean(resumeId) && target !== null;
+  const [manual, setManual] = useState<{ path: string | null; key: string } | null>(null);
+  const selectedPathValue = selectedPath ?? null;
+
+  const targets = useMemo(() => collectInsertTargets(document), [document]);
+  const followed = useMemo(
+    () => resolveInsertSelection(document, selectedPathValue),
+    [document, selectedPathValue],
+  );
+  // 外部选中真正变化时恢复跟随：即使之后又回到旧路径，也不复活上次手动选择。
+  // 这里是对外部 prop 变化做状态复位（不是派生计算），React 的推荐做法就是 effect 里清空。
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setManual(null);
+  }, [selectedPathValue]);
+  const manualTarget =
+    manual && manual.path === selectedPathValue ? findTargetByKey(targets, manual.key) : null;
+  const selectedTarget = manualTarget ?? followed?.target ?? null;
+  const pointIndex = manualTarget ? null : (followed?.pointIndex ?? null);
+  const canInsert =
+    !disabled &&
+    !hasUnsavedChanges &&
+    Boolean(resumeId) &&
+    targets.length > 0 &&
+    selectedTarget !== null;
+  const insertDisabledReason =
+    disabled || hasUnsavedChanges
+      ? at("assets.insert.locked")
+      : targets.length === 0
+        ? at("assets.insert.noEntries")
+        : !selectedTarget
+          ? at("assets.insert.foreignSelection")
+          : at("assets.insert.noTarget");
+  const canCollect = !disabled && !hasUnsavedChanges && Boolean(selectedPath);
+  const collectDisabledReason =
+    disabled || hasUnsavedChanges
+      ? at("assets.collect.locked")
+      : at("assets.collect.needSelection");
+
   // #19：右键「收藏当前要点」成功 → 宿主递增 refreshToken → 列表重载（含新的使用次数）。
   useEffect(() => {
-    if (refreshToken > 0) void library.reload();
-  }, [refreshToken, library.reload]);
+    if (refreshToken > 0) void reload();
+  }, [refreshToken, reload]);
+
+  const targetHint =
+    targets.length === 0
+      ? at("assets.insert.noEntries")
+      : !selectedTarget
+        ? at("assets.insert.foreignSelection")
+        : pointIndex !== null
+          ? at("assets.insert.modeBelow")
+          : at("assets.insert.modeAppend");
+
+  const targetToolbar = (
+    <div className="resume-assets-insert-target">
+      <div className="resume-assets-insert-target-row">
+        <span className="resume-assets-insert-target-label">{at("assets.insert.target")}</span>
+        <Select
+          className="resume-assets-insert-target-select"
+          size="small"
+          value={selectedTarget?.key ?? undefined}
+          disabled={targets.length === 0 || undefined}
+          placeholder={at("assets.insert.targetPlaceholder")}
+          aria-label={at("assets.insert.target")}
+          options={targets.map((item) => ({ value: item.key, label: item.label }))}
+          onChange={(key) => setManual({ path: selectedPathValue, key })}
+        />
+      </div>
+      <div
+        className={[
+          "resume-assets-insert-target-hint",
+          !selectedTarget || targets.length === 0 ? "is-warning" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {targetHint}
+      </div>
+    </div>
+  );
 
   const confirmInsert = async () => {
-    if (!pendingInsert || !target) return;
-    const phrase = pendingInsert;
+    const pending = pendingInsert;
+    if (!pending) return;
     setPendingInsert(null);
     setInserting(true);
     try {
-      const result: PhraseInsertOut = await library.insert(phrase.id, {
+      const payload: PhraseInsertPayload = {
         resume_id: resumeId,
-        section: target.section,
-        entry_id: target.entryId,
+        section: pending.target.section,
+        entry_id: pending.target.entryId,
         expected_revision: revision,
-      });
+      };
+      if (pending.pointIndex !== null) payload.point_index = pending.pointIndex;
+      const result: PhraseInsertOut = await library.insert(pending.phrase.id, payload);
       const resume = result.resume as ResumePayload | null;
       if (resume?.content) onInsertDocument(resume.content, resume.revision ?? revision ?? 0);
       if (result.inserted_point_id) {
-        onSelectPath?.(`${target.section}.${target.entryId}.${result.inserted_point_id}`);
+        onSelectPath?.(
+          `${pending.target.section}.${pending.target.entryId}.${result.inserted_point_id}`,
+        );
       } else if (onApplyDocument) onApplyDocument({} as ResumeDocument);
       toast.success(at("assets.insert.done"));
     } catch (error) {
@@ -120,17 +200,30 @@ export default function PhraseLibraryPanelV2({
     }
   };
 
-  const saveEdit = async (payload: PhraseUpdatePayload) => {
+  const saveEdit = async (payload: PhraseEditorPayload) => {
     if (!editing) return;
-    setSavingEdit(true);
+    setSavingModal(true);
     try {
-      await library.update(editing.id, payload);
+      await library.update(editing.id, payload as PhraseUpdatePayload);
       toast.success(at("assets.editor.saved"));
       setEditing(null);
     } catch {
       toast.error(at("assets.editor.saveFailed"));
     } finally {
-      setSavingEdit(false);
+      setSavingModal(false);
+    }
+  };
+
+  const createPhrase = async (payload: PhraseEditorPayload) => {
+    setSavingModal(true);
+    try {
+      await library.create({ text: payload.text, job_tags: payload.job_tags });
+      toast.success(at("assets.create.done"));
+      setCreating(false);
+    } catch {
+      toast.error(at("assets.create.failed"));
+    } finally {
+      setSavingModal(false);
     }
   };
 
@@ -168,34 +261,46 @@ export default function PhraseLibraryPanelV2({
         retrying={library.loading}
         onRetry={() => void library.reload()}
         insertEnabled={canInsert}
-        onInsert={(phrase) => setPendingInsert(phrase)}
+        onInsert={(phrase) => {
+          if (!selectedTarget) return;
+          setPendingInsert({ phrase, target: selectedTarget, pointIndex });
+        }}
         onEdit={(phrase) => setEditing(phrase)}
+        onCreate={() => setCreating(true)}
         onRequestDelete={(phrase) => void removePhrase(phrase)}
         onCopy={(phrase) => void copyText(stripMarkers(phrase.text))}
-        // #19：收藏入口不再整块消失——没选中要点时禁用 + tooltip 说明为什么不能点。
         onCollectCurrent={() => void collectCurrent()}
-        collectEnabled={!disabled && Boolean(selectedPath)}
-        collectDisabledReason={
-          disabled ? at("assets.collect.locked") : at("assets.collect.needSelection")
-        }
-        // 插入禁用的两个原因分开说：没选中位置 / 有未保存修改。tooltip 挂在按钮上，
-        // 卡片列表下方不再常驻「先选中要插入的位置」这类提示（#19 ⑤）。
-        insertDisabledReason={disabled ? at("assets.insert.locked") : at("assets.insert.noTarget")}
+        collectEnabled={canCollect}
+        collectDisabledReason={collectDisabledReason}
+        hasUnsavedChanges={hasUnsavedChanges}
+        insertDisabledReason={insertDisabledReason}
+        targetToolbar={targetToolbar}
       />
+      {creating ? (
+        <PhraseEditorModal
+          key="create"
+          open
+          mode="create"
+          saving={savingModal}
+          onCancel={() => setCreating(false)}
+          onSave={(payload) => void createPhrase(payload)}
+        />
+      ) : null}
       {editing ? (
         <PhraseEditorModal
           key={editing.id}
           open
           phrase={editing}
-          saving={savingEdit}
+          saving={savingModal}
           onCancel={() => setEditing(null)}
           onSave={(payload) => void saveEdit(payload)}
         />
       ) : null}
       <PhraseInsertPreviewModal
         open={pendingInsert !== null}
-        phrase={pendingInsert}
-        targetLabel={target ? target.section + " · " + target.entryId : ""}
+        phrase={pendingInsert?.phrase ?? null}
+        targetLabel={pendingInsert?.target.label ?? ""}
+        mode={pendingInsert?.pointIndex != null ? "below" : "append"}
         inserting={inserting}
         onCancel={() => setPendingInsert(null)}
         onConfirm={() => void confirmInsert()}

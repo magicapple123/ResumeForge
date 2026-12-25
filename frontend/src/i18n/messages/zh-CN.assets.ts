@@ -1,42 +1,53 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 「表达资产库」（W17 / D16）这一批**新增**的界面文案。
+ * 「常用表达」界面文案（原表达资产库）。
  *
- * 拆法与 `zh-CN.outline.ts` / `zh-CN.research.ts` 一致：扁平点分 key、默认导出、`as const`；
- * 由 lead 在 `zh-CN.namespaces.ts` 聚合一行。术语：资产 = 一条可复用的表达（成果/方法/结果/总结），
- * 条目 = 简历里的一段经历/项目，要点 = 条目里的一条 bullet。
+ * 二轮精简后界面只保留搜索 + 岗位标签、内容 + 岗位标签两栏；类型 / 语言 / 备注等
+ * 协议字段的 key 仍留包，但不再有界面入口。
  */
 const assets = {
   // ── 面板与列表 ──────────────────────────────────────────────
-  "assets.panel.title": "表达资产库",
+  "assets.panel.title": "常用表达",
   "assets.panel.hint": "收藏好用的表达，换简历时直接插入",
-  "assets.list.count": "共 {count} 条资产",
+  "assets.list.count": "共 {count} 条",
+  "assets.list.filteredCount": "显示 {visible} / 共 {total} 条",
   "assets.list.selectedCount": "已选 {count} 条",
-  "assets.empty": "还没有收藏的表达",
-  "assets.empty.hint": "在简历要点上点「收藏当前要点」即可开始",
-  "assets.empty.filtered": "没有符合筛选条件的表达",
-  "assets.empty.filteredAction": "清空筛选条件",
-  "assets.error": "资产列表没加载出来",
+  "assets.empty": "还没有存常用句子",
+  "assets.empty.hint": "也可以在中栏正文要点上右键选「收藏这条要点」",
+  "assets.empty.filtered": "没有符合筛选条件的常用表达",
+  "assets.empty.filteredAction": "清空筛选",
+  "assets.error": "常用表达列表没加载出来",
   "assets.error.retry": "重新加载",
   "assets.loadMore": "加载更多",
-  "assets.delete.done": "已删除这条表达",
+  "assets.delete.done": "已删除这条常用表达",
   "assets.delete.undo": "撤销删除",
   "assets.delete.failed": "删除没有成功",
-  "assets.collect.done": "已收藏这条表达",
+  "assets.collect.done": "已收藏这条常用表达",
   "assets.collect.failed": "收藏没有成功",
-  "assets.collect.needSelection": "先在左侧选中一个要点",
-  "assets.collect.locked": "先保存当前修改，再收藏资产",
+  "assets.collect.needSelection": "在中栏选中一条要点，或在要点上右键选「收藏这条要点」",
+  "assets.collect.locked": "先保存当前修改再收藏这条要点",
   "assets.collect.noSelection": "先在中栏选中一条内容",
-  "assets.insert.done": "已插入到简历",
+  "assets.insert.done": "已插入并记录来源",
   "assets.insert.newObject": "新条目 {id}",
   "assets.insert.failed": "插入没有成功",
   "assets.insert.conflict": "简历已在别处更新，请重新打开后再插入",
-  "assets.insert.noTarget": "先在左侧选中要插入到的条目",
-  "assets.insert.locked": "先保存当前修改，再插入资产",
+  "assets.insert.noTarget": "先在中栏点选经历、教育或项目的条目，或用上方「插入到」下拉选择",
+  "assets.insert.noEntries": "先添加一个教育、实习或项目条目",
+  "assets.insert.foreignSelection":
+    "当前选中位置不直接插入要点，请在「插入到」里选一个经历、项目条目",
+  "assets.insert.locked": "先保存当前修改再插入",
+  "assets.insert.target": "插入到",
+  "assets.insert.targetPlaceholder": "选择插入位置",
+  "assets.insert.entryFallback": "条目 {index}",
+  "assets.insert.modeBelow": "在所选要点下方新增",
+  "assets.insert.modeAppend": "在该条目末尾新增",
+  "assets.dirty.hint": "有未保存的修改，先点顶部「保存修改」再插入或收藏",
+  "assets.create.done": "已新建这条常用表达",
+  "assets.create.failed": "新建没有成功",
 
-  // ── 筛选 ────────────────────────────────────────────────────
-  "assets.filter.search": "搜索表达",
-  "assets.filter.searchPlaceholder": "搜索资产内容或岗位标签",
+  // ── 筛选（二轮：仅搜索 + 岗位标签）─────────────────────────
+  "assets.filter.search": "搜索常用表达",
+  "assets.filter.searchPlaceholder": "搜索常用表达",
   "assets.filter.kind": "类型",
   "assets.filter.kind.all": "全部类型",
   "assets.filter.language": "语言",
@@ -50,7 +61,7 @@ const assets = {
   "assets.filter.reset": "清空筛选",
   "assets.filter.active": "已启用 {count} 个筛选",
 
-  // ── 类型与来源 ──────────────────────────────────────────────
+  // ── 类型与来源（协议字段：界面不再展示，值保留兼容）────────
   "assets.kind.achievement": "成果",
   "assets.kind.method": "方法",
   "assets.kind.result": "结果",
@@ -62,40 +73,42 @@ const assets = {
   "assets.source.claim": "事实台账",
   "assets.source.resume": "简历",
   "assets.source.manual": "手工收藏",
-  // #19：四维元信息（维度前缀 + 值）与「已用于 N 份简历」；旧的裸词「用过 N 次」已不需要。
   "assets.meta.kind": "类型：{value}",
   "assets.meta.language": "语言：{value}",
   "assets.meta.source": "来源：{value}",
   "assets.meta.usage": "已用于 {count} 份简历",
 
   // ── 动作 ────────────────────────────────────────────────────
-  "assets.action.insert": "插入到简历",
-  "assets.action.insertAria": "把资产第 {index} 条插入到简历",
-  "assets.action.delete": "删除这条资产",
-  "assets.action.deleteTitle": "删除这条资产",
+  "assets.action.insert": "插入",
+  "assets.action.insertAria": "插入第 {index} 条常用表达",
+  "assets.action.delete": "删除这条常用表达",
+  "assets.action.deleteTitle": "删除这条常用表达",
   "assets.action.deleteBody": "删除后可在回收站恢复",
   "assets.action.deleteConfirm": "删除",
   "assets.action.copy": "复制文字",
-  "assets.action.copyAria": "复制资产第 {index} 条的文字",
-  "assets.action.collect": "收藏当前要点",
-  "assets.action.collectAria": "把当前要点收藏为资产",
+  "assets.action.copyAria": "复制第 {index} 条常用表达的文字",
+  "assets.action.collect": "收藏这条要点",
+  "assets.action.collectAria": "收藏这条要点",
   "assets.action.collected": "已收藏这条表达",
   "assets.action.copied": "已复制这条表达",
   "assets.action.insertUnavailable": "先打开一份简历才能插入",
   "assets.action.more": "更多操作",
-  "assets.action.moreAria": "第 {index} 条资产的更多操作",
+  "assets.action.moreAria": "第 {index} 条常用表达的更多操作",
   "assets.action.viewSource": "查看来源",
+  "assets.action.create": "新建一条",
+  "assets.action.edit": "编辑这条常用表达",
+  "assets.action.editAria": "编辑第 {index} 条常用表达",
 
-  // ── 预览与更新 ──────────────────────────────────────────────
-  "assets.preview.title": "资产详情",
+  // ── 预览与更新（协议字段：界面不再展示）────────────────────
+  "assets.preview.title": "常用表达详情",
   "assets.preview.quality": "为什么留着它",
   "assets.preview.updated": "插入后生成新的条目身份，不与原简历联动",
 
-  // ── W17：岗位标签编辑、保存前差异与插入确认 ─────────────────
-  "assets.action.edit": "编辑这条资产",
-  "assets.action.editAria": "编辑第 {index} 条资产",
-  "assets.editor.title": "编辑资产",
-  "assets.editor.text": "表达正文",
+  // ── 编辑 / 新建弹窗（只留内容 + 岗位标签）──────────────────
+  "assets.editor.title": "编辑常用表达",
+  "assets.editor.createTitle": "新建一条",
+  "assets.editor.help": "只改素材库里的这条表达，已插入简历的副本不变",
+  "assets.editor.text": "内容",
   "assets.editor.kind": "类型",
   "assets.editor.language": "语言",
   "assets.editor.tags": "岗位标签",
@@ -107,22 +120,30 @@ const assets = {
   "assets.editor.notePlaceholder": "可选：这条表达为什么好用",
   "assets.editor.cancel": "取消",
   "assets.editor.save": "保存修改",
+  "assets.editor.createSave": "保存这条表达",
   "assets.editor.diffTitle": "保存前确认改动",
-  "assets.editor.diffHint": "确认后才会写入这条资产；已插入简历的副本不会被自动改写",
+  "assets.editor.diffHint": "确认后才会写入这条表达；已插入简历的副本不会被自动改写",
   "assets.editor.back": "返回修改",
   "assets.editor.confirm": "确认保存",
-  "assets.editor.saved": "已保存这条资产",
-  "assets.editor.saveFailed": "资产没有保存成功",
+  "assets.editor.saved": "已保存这条常用表达",
+  "assets.editor.saveFailed": "常用表达没有保存成功",
   "assets.editor.tagsUpdated": "岗位标签已更新",
   "assets.diff.before": "修改前",
   "assets.diff.after": "修改后",
   "assets.diff.noChange": "正文没有变化",
-  "assets.insert.previewTitle": "插入前确认",
-  "assets.insert.previewHint": "插入会写成新的条目身份，之后可继续编辑",
+
+  // ── 插入确认弹窗 ────────────────────────────────────────────
+  "assets.insert.previewTitle": "确认插入",
+  "assets.insert.previewHint": "插入后会新增一条要点并保存，原有内容不变",
+  "assets.insert.positionLabel": "插入位置",
+  "assets.insert.modeLabel": "插入方式",
+  "assets.insert.contentLabel": "要插入的内容",
+  "assets.insert.previewModeBelow": "在所选要点下方新增一条要点，原有内容不变，插入后立即保存",
+  "assets.insert.previewModeAppend": "在该条目末尾新增一条要点，原有内容不变，插入后立即保存",
   "assets.insert.previewTarget": "插入位置：{target}",
   "assets.insert.previewCurrent": "当前文本",
   "assets.insert.previewNew": "将插入的文本",
-  "assets.insert.confirm": "插入到简历",
+  "assets.insert.confirm": "插入到此处",
   "assets.insert.previewCancel": "取消",
 } as const;
 

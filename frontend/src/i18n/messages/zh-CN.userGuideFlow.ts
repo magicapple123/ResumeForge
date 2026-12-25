@@ -94,9 +94,9 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.point25.lead": "分页控制",
   "userGuideFlow.resume.step1.point25.text":
     "左栏「版面」组设板块级「从新页开始」，条目级在「本份简历结构」里选条目设置；已设断页汇总在顶部可清除。断页只在精确预览与导出生效；分页报告按真实 PDF 测页数与溢出。",
-  "userGuideFlow.resume.step1.point26.lead": "表达资产",
+  "userGuideFlow.resume.step1.point26.lead": "常用表达",
   "userGuideFlow.resume.step1.point26.text":
-    "制作台左栏「表达资产库」页签收藏可复用的表达，按关键词 / 类型 / 语言 / 岗位标签检索；选中要插入的位置后一键插入（生成新对象，插入成功会自动选中这条新内容，方便接着改），删除进回收站、可在 Toast 里撤销。",
+    "制作台左栏「常用表达」页签收藏可复用的表达，按关键词或岗位标签检索；在「插入到」选好条目后插入（会新增一条要点，插入成功自动选中新内容，方便接着改），删除进回收站、可在 Toast 里撤销。",
   "userGuideFlow.resume.step1.point27.lead": "命名版本",
   "userGuideFlow.resume.step1.point27.text":
     "制作台顶部「版本」保存不可变命名版本：可冻结、比较、恢复，恢复生成新的当前版本且历史与已投递记录不变。「岗位变体」独立编辑并可选路径同步；变体还能存独立排版并按变体导出。想按职业场景调整表达，可在「岗位变体」页先派生一条场景变体，再生成候选、看差异后采纳——源简历不会被改写。",

@@ -36,6 +36,7 @@ import ResumeWorkbenchV2Canvas from "./ResumeWorkbenchV2Canvas";
 import WorkbenchParamsColumnV2 from "./WorkbenchParamsColumnV2";
 import { buildSidePanels } from "./WorkbenchSidePanels";
 import ProfileFillMenu from "../document/ProfileFillMenu";
+import { requestCollectAsset } from "../assets/collectGuard";
 import { useAssetCollect } from "../assets/useAssetCollect";
 import PreflightModal from "../preflight/PreflightModal";
 import VersionsModal from "../versions/VersionsModal";
@@ -282,7 +283,14 @@ export default function ResumeWorkbenchV2({
         onLayoutChange={history.recordLayout}
         conversion={showConversion ? conversion : null}
         onDismissConversion={() => setConversionDismissed(true)}
-        onCollectAsset={(path) => void collectAsset(path)}
+        onCollectAsset={(path) =>
+          requestCollectAsset({
+            path,
+            dirty: save.dirty,
+            onBlocked: () => message.warning(t("assets.collect.locked")),
+            onCollect: collectAsset,
+          })
+        }
         factAnnotations={factAnnotations}
         fillMenu={
           resumeId && safeDocument ? (

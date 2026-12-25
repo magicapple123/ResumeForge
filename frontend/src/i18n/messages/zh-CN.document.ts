@@ -250,7 +250,8 @@ const document = {
   "document.editor.region": "简历文档编辑器",
   "document.editor.readOnly": "只读",
   "document.editor.empty": "还没有任何板块",
-  "document.editor.selectHint": "点纸面或结构树可以定位字段",
+  "document.editor.selectHint":
+    "在中栏或结构树点选字段定位；勾选右上角「草稿模式编辑」后也可点纸面",
 
   // ── 旧简历转换提示（v1 → v2，读取时一次性转换）──────────────
   "document.conversion.title": "旧简历已转换",

@@ -1,10 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* 「表达资产库」面板（W17 / D16）的排版样式。
- *
- * 2026-10-25 UI 排版优化（任务 C2）：面板挂在制作台左栏，宽度由用户拖动决定（380–640），
- * 因此不能用视口断点——筛选条从 antd Row/Col 改成"搜索通栏 + auto-fit 网格"，
- * 380 宽 2×2、≥600 宽一行 4 个；每个 Select 都显示完整选中文案。
- * 颜色 / 圆角 / 间距只走 --rf-* token；.ant-* 只出现在自定义类限定的小修正里。 */
+/* 「常用表达」面板（原表达资产库）排版样式；颜色 / 圆角 / 间距只走 --rf-* token。 */
 
 .resume-assets-panel {
   display: flex;
@@ -15,13 +10,16 @@
   font-size: 13px;
 }
 
-/* ===== 面板头：标题 13/600 + 计数 12 secondary + 右侧 small 动作 ===== */
-/* 2026-10-29 用户反馈「表达资产库这里挨得太近了」：面板根节点原先没加
-   `.resume-assets-panel`（容器的 gap 10 因此没生效，head / 筛选条 / 列表三块直接贴住），
-   且 head 与搜索框之间连一条分隔都没有。现在：根节点固定带 `.resume-assets-panel`
-   （gap 10），head 自己再给 8px 下内边距 + 一条极轻的下分隔，于是「收藏为资产」不再压在
-   搜索框上。`align-items: center` 让右侧按钮与左侧文字垂直居中（baseline 会把按钮压低
-   半行，看着像贴住下面的输入框）。 */
+.resume-assets-dirty-hint {
+  padding: 6px 8px;
+  border: 1px solid var(--rf-warning-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-warning-bg);
+  color: var(--rf-warning-text);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .resume-assets-head {
   display: flex;
   flex-wrap: wrap;
@@ -32,28 +30,25 @@
   border-bottom: 1px solid var(--rf-border-subtle);
 }
 
-.resume-assets-head-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-
-.resume-assets-head-title {
-  font-weight: 600;
-}
-
 .resume-assets-head-count {
   color: var(--rf-text-secondary);
   font-size: 12px;
 }
 
-/* 右侧「收藏为资产」：不参与压缩、不换行——窄栏（380px）时宁可标题那侧先收缩，
-   也不让按钮被挤成两行压住下面的搜索框。 */
+.resume-assets-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .resume-assets-head-action {
   flex: 0 0 auto;
   white-space: nowrap;
+}
+
+.resume-assets-head-action-wrap {
+  display: inline-flex;
 }
 
 .resume-assets-empty-hint {
@@ -61,53 +56,77 @@
   font-size: 12px;
 }
 
-/* ===== 筛选条 ===== */
-/* 头部下分隔之外再留 2px：视觉上"标题区 / 筛选区"是两块，而不是一条线贴着一个输入框。 */
+/* ===== 筛选条（搜索 + 岗位标签）===== */
 .resume-phrase-filters {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 2px;
+  gap: 6px;
 }
 
-/* 搜索框通栏：Input.Search 的 group wrapper 默认就是 100% 宽。 */
-.resume-phrase-filters-search {
-  width: 100%;
-}
-
-/* 宽度只跟容器走：380 内容宽 → 2×2；≥600 → 一行 4 个。minmax(140px) 保证
-   「全部岗位标签」「最近使用」这类选中文案整词显示，不会截成单字。 */
-.resume-phrase-filters-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
-}
-
-.resume-phrase-filters-select {
-  width: 100%;
-  min-width: 0;
-}
-
-/* 第三行：清空筛选 + 生效条件数，弱化。 */
-.resume-phrase-filters-foot {
+.resume-phrase-filters-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
+.resume-phrase-filters-search {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.resume-phrase-filters-tag {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
 /* antd-override: 私有形态 —— 清空筛选是弱化 link，压到 12px 且不带左右内边距。 */
 .resume-phrase-filters-reset.ant-btn {
+  align-self: flex-start;
   padding: 0;
   font-size: 12px;
 }
 
-.resume-phrase-filters-active {
+/* ===== 「插入到」目标栏 ===== */
+.resume-assets-insert-target {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--rf-border-subtle);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
+}
+
+.resume-assets-insert-target-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.resume-assets-insert-target-label {
+  flex: 0 0 auto;
   color: var(--rf-text-secondary);
   font-size: 12px;
 }
 
-/* ===== 卡片列表：卡片间距 8px ===== */
+.resume-assets-insert-target-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.resume-assets-insert-target-hint {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.resume-assets-insert-target-hint.is-warning {
+  color: var(--rf-warning-text);
+}
+
+/* ===== 卡片列表 ===== */
 .resume-assets-list {
   display: flex;
   flex-direction: column;
@@ -144,21 +163,10 @@
   margin-inline-end: 0;
 }
 
-/* #19：四维元信息（类型/语言/来源/已用于 N 份简历）一行弱化显示；窄栏允许换行，
-   不参与卡片的 gap 节奏（它是正文的附属说明，不是独立一段）。 */
-.resume-phrase-card-meta {
-  color: var(--rf-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
-
-/* 插入按钮的 tooltip 挂在 span 上（antd disabled Button 不派发鼠标事件）。 */
 .resume-phrase-card-insert {
   display: inline-flex;
 }
 
-/* 动作按钮小号、右对齐。 */
 .resume-phrase-card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -167,7 +175,49 @@
   gap: 4px;
 }
 
-/* #19：收藏按钮的 tooltip 包裹层（disabled Button 不派发鼠标事件，需要 span 承担 hover）。 */
-.resume-assets-head-action-wrap {
-  display: inline-flex;
+/* ===== 编辑 / 新建弹窗 ===== */
+.resume-phrase-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.resume-phrase-editor-help {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.resume-phrase-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resume-phrase-editor-label {
+  font-size: 12px;
+}
+
+.resume-phrase-editor-hint {
+  font-size: 12px;
+}
+
+/* ===== 插入确认弹窗 ===== */
+.resume-phrase-insert-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.resume-phrase-insert-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resume-phrase-insert-text {
+  margin-bottom: 0;
+  padding: 8px 10px;
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
+  overflow-wrap: anywhere;
 }

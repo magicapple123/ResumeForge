@@ -56,16 +56,22 @@ export interface PhraseListOut {
   next_cursor: number | null;
 }
 
-/** POST /api/resume-phrases 的请求体（与后端 PhraseIn 逐字段一致）。 */
+/** POST /api/resume-phrases 的请求体：界面只提交 text + job_tags，其余走后端默认/保留。 */
 export interface PhraseInPayload {
   text: string;
-  kind: PhraseKind;
-  language: string;
+  kind?: PhraseKind;
+  language?: string;
   source_claim_id?: number | null;
   source_resume_id?: number | null;
   source_object_id?: string | null;
   job_tags: string[];
-  quality_note: string;
+  quality_note?: string;
+}
+
+/** 「常用表达」编辑/新建弹窗提交的唯一两栏。 */
+export interface PhraseEditorPayload {
+  text: string;
+  job_tags: string[];
 }
 
 /** PATCH /api/resume-phrases/{id}：只提交要改的字段。 */
