@@ -90,20 +90,22 @@ export default function AnalyticsPage() {
               : t("analyticsPage.subtitle")}
           </Typography.Text>
         </div>
-        <Space>
-          {/* 有数据时的刷新是**轻量**的：不撤内容、不闪骨架，只在按钮上转圈。 */}
-          <Button onClick={() => void reload()} loading={loading} disabled={!data}>
-            {t("analyticsPage.refresh")}
-          </Button>
-          <Button
-            disabled={!data}
-            onClick={() => {
-              if (data) downloadDashboardCsv(data, data.generated_at.slice(0, 10));
-            }}
-          >
-            {t("analyticsPage.exportCsv")}
-          </Button>
-        </Space>
+        {/* 无数据时不渲染禁用按钮：antd 禁用文字对比度不足（WCAG 冒烟门会拦），且用户点不了。 */}
+        {data ? (
+          <Space>
+            {/* 有数据时的刷新是**轻量**的：不撤内容、不闪骨架，只在按钮上转圈。 */}
+            <Button onClick={() => void reload()} loading={loading}>
+              {t("analyticsPage.refresh")}
+            </Button>
+            <Button
+              onClick={() => {
+                downloadDashboardCsv(data, data.generated_at.slice(0, 10));
+              }}
+            >
+              {t("analyticsPage.exportCsv")}
+            </Button>
+          </Space>
+        ) : null}
       </div>
 
       {/* 渲染门：**有数据就渲染内容**，刷新中不把整页换回骨架（那会让正在看的区块闪一下）。 */}
