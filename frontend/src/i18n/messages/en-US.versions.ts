@@ -21,6 +21,8 @@ const versions = {
   "versions.frozen.tag": "Frozen",
   "versions.source.restore": "Created by restoring",
   "versions.source.manual": "Created manually",
+  "versions.source.preRestore": "Backup before restore",
+  "versions.source.assistant": "Backup before assistant edit",
   "versions.job.none": "No linked Job",
   "versions.time.unknown": "Unknown date",
   "versions.action.freeze": "Freeze version",

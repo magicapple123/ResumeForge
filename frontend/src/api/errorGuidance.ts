@@ -28,8 +28,13 @@ export function isDatasetScopeExpired(err: unknown): boolean {
   );
 }
 
+export interface GuidanceOptions {
+  /** 仅覆盖通用 409「原因 · 建议 · 编号」里的建议段；不传保持全局文案不变。 */
+  conflictAction?: string;
+}
+
 /** 从 ApiError 提取映射表；非 ApiError（本地异常/未知）给通用指引。 */
-export function errorGuidance(err: unknown): ErrorGuidance {
+export function errorGuidance(err: unknown, options: GuidanceOptions = {}): ErrorGuidance {
   const ref = err instanceof ApiError && err.requestId ? err.requestId.slice(0, 8) : "-";
   if (!(err instanceof ApiError)) {
     return {
@@ -73,7 +78,7 @@ export function errorGuidance(err: unknown): ErrorGuidance {
     }
     return {
       reason: err.message || t("apiErrors.guidance.conflictReason"),
-      action: t("apiErrors.guidance.conflictAction"),
+      action: options.conflictAction ?? t("apiErrors.guidance.conflictAction"),
       ref,
     };
   }
@@ -106,8 +111,12 @@ export function errorGuidance(err: unknown): ErrorGuidance {
 }
 
 /** 组装成展示文案；fallback 用于 err 不是 Error 时的兜底主因。 */
-export function formatErrorGuidance(err: unknown, fallback: string): string {
-  const guidance = errorGuidance(err);
+export function formatErrorGuidance(
+  err: unknown,
+  fallback: string,
+  options: GuidanceOptions = {},
+): string {
+  const guidance = errorGuidance(err, options);
   const reason = guidance.reason || fallback;
   return t("apiErrors.guidance.format", {
     reason,

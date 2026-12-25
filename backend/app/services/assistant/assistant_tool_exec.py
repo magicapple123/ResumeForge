@@ -251,9 +251,14 @@ async def run_tool_call(
         # **不要把异常原文写进 record**：工具结果会随 SSE 流回给模型和界面，
         # 这正是 CodeQL py/stack-trace-exposure 的源点（异常文本可能带内部路径）。
         # 这里给固定文案，细节留在日志里。
-        readable = tool_error_text(str(exc))
+        readable = tool_error_text(str(exc), exc=exc)
         record["error"] = readable
-        record["result_text"] = f"工具执行失败：{readable}"
+        # W18 QA-5：去掉「工具执行失败：工具执行失败」双前缀；具体原因保持单次清晰表述。
+        record["result_text"] = (
+            "工具执行失败，请稍后重试"
+            if readable == "工具执行失败"
+            else f"工具执行失败：{readable}"
+        )
         logger.warning("助手工具 %s 执行失败：%s", name, exc, exc_info=True)
     return record
 

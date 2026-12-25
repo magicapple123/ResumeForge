@@ -229,7 +229,7 @@ def referral_actions() -> dict[str, ActionSpec]:
     update_referral = ActionSpec(
         name="update_referral",
         description=(
-            "修改某条内推记录的字段（公司/岗位/内推人/关系/渠道/状态/内推码/提交日期/备注），"
+            "更新某条内推记录的字段（公司/岗位/内推人/关系/渠道/状态/内推码/提交日期/备注），"
             "只覆盖显式给出的项。用户说「把这条内推状态改成已投递」「补一下内推人联系方式」时用它，"
             "先按 list_referrals 拿到记录 id。"
         ),

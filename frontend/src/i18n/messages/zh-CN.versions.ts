@@ -30,6 +30,9 @@ const versions = {
   "versions.frozen.tag": "已冻结",
   "versions.source.restore": "恢复生成",
   "versions.source.manual": "手动创建",
+  /** W18 P1-3：恢复前自动备份与助手修改前撤销点各自如实标注，不再都显示「手动创建」。 */
+  "versions.source.preRestore": "恢复前备份",
+  "versions.source.assistant": "助手修改前备份",
   "versions.job.none": "未关联岗位",
   "versions.time.unknown": "时间未知",
   "versions.action.freeze": "冻结版本",

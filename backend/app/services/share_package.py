@@ -103,7 +103,7 @@ def _with_share_footer(content: bytes, created_at: datetime) -> bytes:
         f'<footer class="rf-share-footer" style="margin:28px auto 18px;max-width:720px;'
         f"display:flex;align-items:center;justify-content:center;gap:8px;"
         f"font-family:inherit;font-size:12px;line-height:1.6;color:#8a94a6;"
-        f"border-top:1px solid #e7ebf0;padding-top:12px;\">"
+        f'border-top:1px solid #e7ebf0;padding-top:12px;">'
         f"{_SHARE_LOGO_SVG}"
         f"<span>由简历通生成 · {created_at:%Y-%m-%d}</span>"
         f"</footer>{_SHARE_FOOTER_MARK}"
@@ -220,9 +220,12 @@ def verify_share_token(package: SharePackage, token: str) -> bool:
     return bool(token) and secrets.compare_digest(package.share_token or "", token)
 
 
-def _build_title(resume: dict) -> str:
-    name = header_text(resume, "name") or "简历"
+def _build_title(resume: dict, *, mask_name: bool = False) -> str:
     timestamp = datetime.now().strftime("%Y%m%d%H%M")
+    if mask_name:
+        # W18 PM-P1：隐藏姓名时标题不得带真实姓名/公司名（会写进 manifest、comments/说明）。
+        return f"简历分享包-{timestamp}"[:200]
+    name = header_text(resume, "name") or "简历"
     return f"{name}-分享包-{timestamp}"[:200]
 
 
@@ -308,7 +311,7 @@ def create_share_package(
         raise SharePackageError(str(exc), 409) from exc
 
     package = SharePackage(
-        title=_build_title(resume),
+        title=_build_title(resume, mask_name=bool(options.mask_name)),
         resume_id=record.id,
         job_id=record.job_id,
         files=[],

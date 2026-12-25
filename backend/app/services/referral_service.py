@@ -239,6 +239,9 @@ def _apply_payload(db: Session, values: dict) -> dict:
         values["referral_code"] = ""
     if "note_images" in values and values["note_images"] is None:
         values["note_images"] = []
+    # W18 QA-1：备注同样是非空列；显式传 null（清空）归一为空串，不再触发 NOT NULL。
+    if "note" in values and values["note"] is None:
+        values["note"] = ""
     return values
 
 

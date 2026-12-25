@@ -131,7 +131,7 @@ def test_room_report_explains_the_font_floor():
         "compact", "small", {"page_padding": 12, "section_gap": 0.8, "line_height": 1.4}
     )
     assert tight["has_room"] is False
-    assert "不会再缩小字号" in tight["font_floor_note"]
+    assert "常规收紧档不会再缩小字号" in tight["font_floor_note"]
 
 
 # ===== 四向页边距下的阶梯（2026-10-22）=====
@@ -239,4 +239,3 @@ def test_room_report_counts_only_rungs_above_the_user_minimum():
     capped = fit_room_report("classic", "standard", {}, min_padding_mm=14)
     assert capped["has_room"] is True
     assert capped["steps"] < room["steps"]
-

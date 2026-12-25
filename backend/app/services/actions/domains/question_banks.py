@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
@@ -17,6 +16,7 @@ from ....schemas.interview_history import QuestionBankRecordOut
 from ...interview import interview_history
 from ..legacy import tool_runner
 from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
+from ._compact_text import compact_model_text
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -55,7 +55,11 @@ def _run_get_question_bank(db: Session, payload: GetQuestionBankInput) -> Action
     data = QuestionBankRecordOut.model_validate(record).model_dump(mode="json")
     return ActionOutcome(
         summary=f"已读到题库「{record.job_title or record.company}」",
-        text=json.dumps(data, ensure_ascii=False),
+        # W18 QA-3：题干分组前置 + 紧凑 JSON（去 None/空格），data 结构不变。
+        text=compact_model_text(
+            data,
+            ("id", "job_title", "company", "groups", "resume_title", "model", "created_at"),
+        ),
         data=data,
     )
 

@@ -21,8 +21,8 @@ from typing import Any
 
 from ...runtime.blocking import run_sync
 from ..assistant_run_trace import utcnow
+from ..assistant_tools import get_tool, tool_writes
 from ..assistant_tools import policy as tool_policy
-from ..assistant_tools import tool_writes
 from .assistant_persistence import update_message_context
 from .assistant_tool_exec import (
     is_web_search,
@@ -51,6 +51,21 @@ def call_name(call: dict[str, Any]) -> str:
 def is_write_call(call: dict[str, Any]) -> bool:
     """是否写工具（未注册工具按只读处理；``apply_start`` 在注册表内标 writes）。"""
     return tool_writes(call_name(call))
+
+
+#: 工具入参声明里出现这些字段才认为它支持分页/筛选重读（W18 QA-3）。
+_PAGINATION_PARAMS = frozenset(
+    {"page", "page_size", "limit", "offset", "cursor", "before", "after", "query", "keyword"}
+)
+
+
+def supports_pagination(name: str) -> bool:
+    """按工具真实入参 schema 判断截断提示能否建议「用分页/筛选参数重读」。"""
+    tool = get_tool(name)
+    if tool is None:
+        return False
+    properties = (tool.parameters or {}).get("properties") or {}
+    return any(key in properties for key in _PAGINATION_PARAMS)
 
 
 async def _execute_with_retry(
@@ -228,7 +243,11 @@ async def round_tool_events(
             batch_index=item["batch_index"],
         )
         run.tool_records.append(record)
-        tool_content = truncate_tool_result(record["result_text"], tool_result_limit)
+        tool_content = truncate_tool_result(
+            record["result_text"],
+            tool_result_limit,
+            supports_pagination=supports_pagination(str(record.get("name") or "")),
+        )
         if record.get("retryable") is False:
             # 不可重试的错误明说止损口径，避免模型对权限/参数类错误反复重试。
             tool_content = f"{tool_content}\n{retryable_marker(False)}"

@@ -10,8 +10,19 @@ import { entryDisplayLabel } from "../document/summarize";
 import type { ResumeDocument } from "../../../types/resumeDocument";
 import { sectionDisplayLabel } from "../outline/sectionLabels";
 import { FALLBACK_HEADER_FIELDS } from "../document/fieldCatalogData";
-import { t } from "../../../i18n";
+import { t, type MessageKey } from "../../../i18n";
 import type { VersionChangeOut, VersionCompareOut, VersionOut } from "./types";
+
+/**
+ * 版本来源徽标文案（W18 P1-3）：只对真正 manual/空值显示「手动创建」；
+ * pre_restore = 恢复前自动备份，assistant = 助手修改前撤销点，restore = 恢复生成。
+ */
+export function versionSourceKey(source: string | null | undefined): MessageKey {
+  if (source === "restore") return "versions.source.restore";
+  if (source === "pre_restore") return "versions.source.preRestore";
+  if (source === "assistant") return "versions.source.assistant";
+  return "versions.source.manual";
+}
 
 /** 版本列表：新的在前（同时间按 id 倒序，保证稳定）。 */
 export function sortVersions(versions: readonly VersionOut[]): VersionOut[] {

@@ -154,7 +154,7 @@ def _prepare_match_analysis(
     否则 await 期间既占着连接，也会让来源指纹与实际喂给模型的文本来自两个时刻。
     """
     job = db.get(Job, job_id)
-    if job is None:
+    if job is None or job.deleted_at is not None:
         raise HTTPException(status_code=404, detail="岗位不存在或已被删除")
 
     try:
@@ -319,7 +319,7 @@ def create_text_level_match(
       不返回一个看起来像"匹配度 0"的空结果。
     """
     job = db.get(Job, job_id)
-    if job is None:
+    if job is None or job.deleted_at is not None:
         raise HTTPException(status_code=404, detail="岗位不存在或已被删除")
     try:
         return analyze_text_level(db, job, payload.external_resume_id)
@@ -376,7 +376,7 @@ def get_match_analysis(
     job_id: int, resume_id: int | None = Query(default=None, gt=0), db: Session = Depends(get_db)
 ):
     job = db.get(Job, job_id)
-    if job is None:
+    if job is None or job.deleted_at is not None:
         raise HTTPException(status_code=404, detail="岗位不存在或已被删除")
     row = apply_service.latest_match(db, job_id)
     if row is None:
@@ -419,7 +419,7 @@ def get_match_analysis(
 @router.delete("/{job_id}/match-analysis", status_code=204)
 def delete_match_analysis(job_id: int, db: Session = Depends(get_db)):
     job = db.get(Job, job_id)
-    if job is None:
+    if job is None or job.deleted_at is not None:
         raise HTTPException(status_code=404, detail="岗位不存在或已被删除")
     apply_service.delete_match(db, job_id)
     return None

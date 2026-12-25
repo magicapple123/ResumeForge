@@ -90,6 +90,10 @@ def _all_actions() -> dict:
 
 def _route_error_code(response) -> str:
     detail = response.json().get("detail")
+    if isinstance(detail, str):
+        assert response.status_code == 404, detail
+        assert detail
+        return "not_found"
     assert isinstance(detail, dict), detail
     return str(detail.get("code"))
 
@@ -440,8 +444,7 @@ def test_migrated_route_error_shape_is_the_contract_shape(client):
     response = client.get("/api/tracker/999999")
     assert response.status_code == 404
     detail = response.json()["detail"]
-    assert set(detail) == {"code", "message"}
-    assert detail["code"] == "not_found"
+    assert isinstance(detail, str) and "不存在" in detail
 
 
 def test_read_only_actions_do_not_write(client, db_session):

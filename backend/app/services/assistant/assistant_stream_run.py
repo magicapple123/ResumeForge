@@ -235,6 +235,14 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
         )
         # ISSUE-017 工具按需装配：常驻核心 + 本轮已发现工具；其余内置/MCP 工具由
         # search_tools → load_tool_schema 按需加载。写工具按需规则在 assemble 末尾统一过。
+        # W18 P1-1：本 run 内模型显式 load_tool_schema 加载过的写工具本轮豁免剔除
+        # （run.tool_records 只累计本次用户消息 run，跨轮不携带）。
+        loaded_this_run = [
+            name
+            for record in run.tool_records
+            if record.get("name") == "load_tool_schema"
+            for name in (record.get("discovered_tools") or [])
+        ]
         tools = assemble_turn_tools(
             ctx=ctx,
             factory=run.factory,
@@ -242,6 +250,7 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             latest_user_text=run.payload.content or "",
             relaxed=relaxed_now,
             session_used_writes=has_used_write_tool(run.tool_records),
+            loaded_writes=loaded_this_run,
         )
         # L-15b：被字符预算挡下的 MCP 工具数；只在 >0 时随用量回传，旧客户端/旧断言
         # 不多出一个 0 字段。面板在 tools 桶旁据此如实提示。

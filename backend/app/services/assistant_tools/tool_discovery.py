@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -97,9 +98,8 @@ def _builtin_catalog(ctx: tool_policy.ToolExecutionContext | None) -> list[dict[
     return out
 
 
-def _score_entry(entry: dict[str, Any], query: str) -> int:
-    """相关度打分：名称精确 > 名称前缀 > 分词命中 > 名称子串 > 分组 > 描述 > 参数/其它文本。"""
-    q = query.lower()
+def _score_phrase(entry: dict[str, Any], q: str) -> int:
+    """单个短语的相关度：名称精确 > 前缀 > 分词 > 子串 > 分组 > 描述 > 参数/其它文本。"""
     name = str(entry.get("name") or "").lower()
     group = str(entry.get("group") or "").lower()
     desc = str(entry.get("description") or "").lower()
@@ -117,6 +117,38 @@ def _score_entry(entry: dict[str, Any], query: str) -> int:
     if q in desc:
         return 10
     return 4 if q in haystack else 0
+
+
+_QUERY_SPLIT_RE = re.compile(r"[\s,，、/|]+")
+_CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]{3,}")
+
+
+def _query_terms(q: str) -> list[str]:
+    """把 query 切成检索词：空白/标点分词；无空格的中文长词再补二元切片。"""
+    tokens = [token for token in _QUERY_SPLIT_RE.split(q) if token]
+    if len(tokens) > 1 or not tokens:
+        return tokens
+    terms = list(tokens)
+    for match in _CJK_RUN_RE.finditer(tokens[0]):
+        run = match.group(0)
+        terms.extend(run[index : index + 2] for index in range(len(run) - 1))
+    return terms
+
+
+def _score_entry(entry: dict[str, Any], query: str) -> int:
+    """相关度打分：保留整串短语匹配，同时对分词/中文二元切片累加命中分数。
+
+    W18 P2-3：查询「内推 更新」「更新内推」「岗位 匹配」这类多关键词写法以前整串
+    匹配 0 命中，按词典检索的常规做法切词累加，整串短语命中仍取最高分。
+    """
+    q = query.strip().lower()
+    if not q:
+        return 0
+    best = _score_phrase(entry, q)
+    terms = _query_terms(q)
+    if terms and not (len(terms) == 1 and terms[0] == q):
+        best = max(best, sum(_score_phrase(entry, term) for term in terms))
+    return best
 
 
 #: 空查询概览优先展示的常用代表工具（全部是可立即 load 的只读/常用工具名，覆盖不同分组）。
@@ -333,6 +365,7 @@ def assemble_turn_tools(
     latest_user_text: str,
     relaxed: bool,
     session_used_writes: bool,
+    loaded_writes: list[str] | frozenset[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     """组装本轮下发给模型的工具声明（ISSUE-017）。
 
@@ -340,6 +373,8 @@ def assemble_turn_tools(
     - 按需：``discovered`` 里仍被当前 ctx 允许的内置工具；MCP 工具同样只在被发现后追加，
       不在首屏常驻；
     - 末尾统一过 ``policy.tools_for_turn`` 的写工具按需规则（写工具按需下发保留）。
+      ``loaded_writes`` 是本轮 run 内刚由 ``load_tool_schema`` 加载的写工具：本轮豁免
+      剔除、跨轮不再豁免（W18 P1-1）。
 
     放宽模式 / 联网开关只影响目录检索与执行白名单的可见性，**不改变常驻集合**：
     其余工具一律经 ``search_tools → load_tool_schema`` 按需加载后追加在末尾。
@@ -377,6 +412,7 @@ def assemble_turn_tools(
         latest_user_text=latest_user_text,
         session_used_writes=session_used_writes,
         relaxed=relaxed,
+        loaded_writes=frozenset(loaded_writes or ()),
     )
 
 

@@ -191,8 +191,15 @@ def scope_refusal_reason(ctx: ToolExecutionContext, name: str) -> str | None:
 WRITE_INTENT_RE = re.compile(
     r"投递|申请|加入队列|收藏|取消收藏|删除|移除|去掉|修改|更新|保存|新增|创建|添加|"
     r"标记|设置|改成|导入|导出|清空|批量|生成|改写|重写|补齐|恢复|归档|写一?封?|"
-    r"删除掉|帮我? (?:投|删|改|存|加|建|导|写)"
+    r"删除掉|帮我? (?:投|删|改|存|加|建|导|写)|"
+    # W18 补充自然中文写意图（不让「帮我回退到上周的版本」这类请求被当成闲聊）：
+    # 回退/退回旧版本；拍/建一份快照；把复盘记下来；打包分享包；做岗位匹配度分析。
+    r"回退|退回|还原到|还原版本|(?:拍|创建|新建|保存|生成|做|打|存).{0,8}快照|"
+    r"快照.{0,6}(?:拍|建|做)|记下来|记一下|记录一下|记一条|"
+    r"打包|(?:分析|算|评估|看).{0,16}匹配度|匹配度.{0,8}(?:分析|评估|测算|算一下)"
 )
+# 纯讨论（如「简历版本功能是什么」「上周那个版本你还记得吗」）不命中上述动作词，
+# 因此不会把普通提问误判成写意图。
 
 
 def _is_write_decl(item: object) -> bool:
@@ -211,16 +218,35 @@ def _is_write_decl(item: object) -> bool:
     return bool(getattr(item, "writes", False))
 
 
+def _decl_name(item: object) -> str:
+    """取声明里的工具名（``Tool`` 对象或 OpenAI dict 声明都支持）。"""
+    if isinstance(item, dict):
+        fn = item.get("function")
+        raw = fn.get("name") if isinstance(fn, dict) else item.get("name")
+        return str(raw or "")
+    return str(getattr(item, "name", "") or "")
+
+
 def tools_for_turn(
-    tools: list, *, latest_user_text: str, session_used_writes: bool, relaxed: bool
+    tools: list,
+    *,
+    latest_user_text: str,
+    session_used_writes: bool,
+    relaxed: bool,
+    loaded_writes: frozenset[str] | set[str] = frozenset(),
 ) -> list:
     """按本轮输入决定下发给模型的工具集。
 
     ``relaxed``（放宽模式）与命中写入意图时全量下发；否则剔除写类工具。**查询类
     工具永远保留**——只读工具的描述体积小，且模型随时可能需要查资料。
+
+    ``loaded_writes``：**本次运行**内模型已显式 ``load_tool_schema`` 加载的写工具名
+    （W18 P1-1）。模型在本轮主动加载写工具 schema 本身就是强写意图证据，本轮内不再
+    剔除；跨轮（新用户消息）时该参数为空，闲聊仍照常剔除写工具。
     """
     if relaxed:
         return tools
     if session_used_writes or WRITE_INTENT_RE.search(latest_user_text or ""):
         return tools
-    return [tool for tool in tools if not _is_write_decl(tool)]
+    exempt = set(loaded_writes or ())
+    return [tool for tool in tools if not _is_write_decl(tool) or _decl_name(tool) in exempt]

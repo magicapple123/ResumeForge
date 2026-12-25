@@ -19,6 +19,7 @@ from ....schemas.interview_history import (
 from ...interview import interview_history
 from ..legacy import tool_runner
 from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
+from ._compact_text import compact_model_text
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -58,7 +59,12 @@ def _run_get_interview_review(db: Session, payload: GetReviewInput) -> ActionOut
     data = InterviewReviewRecordOut.model_validate(record).model_dump(mode="json")
     return ActionOutcome(
         summary=f"已读到复盘「{record.job_title or record.company}」",
-        text=json.dumps(data, ensure_ascii=False),
+        # W18 QA-3：suggestions（反向优化建议）与问题清单前置 + 紧凑 JSON（去 None/空格），
+        # 保证长复盘被 12k 上限截断后仍能看到建议；data 结构不变。
+        text=compact_model_text(
+            data,
+            ("id", "job_title", "company", "suggestions", "questions", "analysis", "model"),
+        ),
         data=data,
     )
 

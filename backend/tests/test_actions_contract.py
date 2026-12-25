@@ -368,7 +368,10 @@ def test_as_route_action_error_uses_shared_mapping(client_for):
     _, client = client_for(spec)
     response = client.get("/api/test/missing")
     assert response.status_code == ERROR_SEMANTICS["not_found"].http_status
-    assert response.json()["detail"] == {"code": "not_found", "message": "对象不存在"}
+    assert response.json()["detail"] == "对象不存在"
+    assert (
+        ActionError("not_found", "对象不存在").tool_error == ERROR_SEMANTICS["not_found"].tool_error
+    )
 
 
 def test_route_and_tool_agree_on_illegal_input(client_for):

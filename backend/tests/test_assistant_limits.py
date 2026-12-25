@@ -216,8 +216,8 @@ def test_truncate_tool_result_keeps_short_text_verbatim():
 def test_truncate_tool_result_writes_recoverable_note():
     """截断必须写明原长与重读方式——否则模型不知道要不要重读。"""
     out = assistant_limits.truncate_tool_result("x" * 20_000, 8000)
-    assert len(out) < 20_000
-    assert out.startswith("x" * 8000)
+    assert len(out) <= 8000
+    assert out.startswith("x" * 7000)
     assert "原 20,000 字符" in out
     assert "上限 8,000" in out
     assert "重读" in out
@@ -236,7 +236,7 @@ def test_tool_result_truncation_is_applied_at_the_call_site(client, monkeypatch)
     seen: list[tuple[int, int]] = []
     real = assistant_limits.truncate_tool_result
 
-    def _spy(text: str, limit: int) -> str:
+    def _spy(text: str, limit: int, **_kwargs: object) -> str:
         seen.append((len(text), limit))
         return real(text, limit)
 

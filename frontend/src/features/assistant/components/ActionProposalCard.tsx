@@ -17,15 +17,17 @@ import {
   getWriteProposal,
   rejectWriteProposal,
 } from "../../../api/assistant";
+import { ApiError } from "../../../api/client";
 import {
   isJobPreferenceProposalTool,
   saveJobPreferenceForSession,
 } from "../../../api/jobPreferences";
-import type { AssistantWriteProposal } from "../../../types";
+import type { AssistantProposalResult, AssistantWriteProposal } from "../../../types";
 import { formatErrorGuidance } from "../../../api/errorGuidance";
 import { t, type MessageKey } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
 import { parseServerTime } from "../../../utils/serverTime";
+import ProposalResultNote from "./ProposalResultNote";
 
 /** 状态值是协议值（后端返回），这里只把它们映射到语言包 key。 */
 const STATUS_META: Record<
@@ -68,13 +70,16 @@ function resolveProposalStatus(status: string): AssistantWriteProposal["status"]
 
 interface Props {
   proposal: AssistantWriteProposal;
+  /** W18 PM-P2：409 当场内联失效横幅的「重新发起」需要会话上下文（可选）。 */
+  conversationId?: number;
 }
 
-export default function ActionProposalCard({ proposal: initial }: Props) {
+export default function ActionProposalCard({ proposal: initial, conversationId }: Props) {
   useLocale();
   const { message } = App.useApp();
   const [proposal, setProposal] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [inlineResult, setInlineResult] = useState<AssistantProposalResult | null>(null);
 
   // 历史/流式恢复时刷新一次状态：后端重启后提案不在了，404 → 已失效。
   useEffect(() => {
@@ -119,17 +124,37 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
         setProposal(result.proposal);
       }
     } catch (error) {
-      // 兜底不再是「操作失败」：统一走 errorGuidance 的「原因 · 建议 · 编号」三段，
-      // 用户能照着「建议」做，也能把「编号」报给维护者（§4.6）。
+      // W18 PM-P2：409 表示后端已把提案置为终态（目标已变/已失效/已执行等）。
+      // 先当场同步本地状态并渲染失效横幅（无需刷新/重新拉取列表），再回查真实状态。
+      const conflict = error instanceof ApiError && error.status === 409;
+      if (conflict) {
+        setProposal((current) => ({ ...current, status: "expired" }));
+        setInlineResult({
+          proposal_id: proposal.proposal_id,
+          tool_name: proposal.tool_name,
+          status: "expired",
+          target: proposal.preview.target,
+          summary: "",
+        });
+      }
+      // 兜底不再是「操作失败」：统一走 errorGuidance 的「原因 · 建议 · 编号」三段；
+      // 409 用提案专属建议（不改全局 apiErrors.guidance.conflictAction）。
       const fallbackKey =
         action === "session"
           ? "assistantUi.actionProposal.error.sessionOnly"
           : "assistantUi.actionProposal.error.fallback";
-      message.error(formatErrorGuidance(error, t(fallbackKey)));
+      message.error(
+        formatErrorGuidance(
+          error,
+          t(fallbackKey),
+          conflict ? { conflictAction: t("assistantUi.proposalResult.conflictAdvice") } : undefined,
+        ),
+      );
       // 404/409（失效、已执行、跨数据集等）后刷新一次真实状态，卡片不再可操作。
       try {
         const result = await getWriteProposal(proposal.proposal_id);
         setProposal(result.proposal);
+        if (result.proposal.status !== "expired") setInlineResult(null);
       } catch {
         setProposal((current) => ({ ...current, status: "expired" }));
       }
@@ -295,6 +320,9 @@ export default function ActionProposalCard({ proposal: initial }: Props) {
         )}
         {busy && !pending && <Spin size="small" />}
       </div>
+      {inlineResult ? (
+        <ProposalResultNote result={inlineResult} conversationId={conversationId} />
+      ) : null}
     </div>
   );
 }

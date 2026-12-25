@@ -165,7 +165,7 @@ def test_action_error_inside_worker_keeps_http_shape() -> None:
         asyncio.run(_endpoint(spec)(_request(), object()))
 
     assert caught.value.status_code == 404
-    assert caught.value.detail == {"code": "not_found", "message": "对象不存在"}
+    assert caught.value.detail == "对象不存在"
 
 
 def test_invalid_input_inside_worker_maps_to_422() -> None:

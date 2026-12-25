@@ -128,12 +128,17 @@ def _conditional_update(
     record_id: int,
     values: dict[str, Any],
     expected_revision: int | None,
+    commit: bool = True,
 ) -> ResumeRecord | None:
-    """执行 ``UPDATE ... WHERE id=? [AND revision=?]`` 并返回提交后的记录。
+    """执行 ``UPDATE ... WHERE id=? [AND revision=?]`` 并返回最新记录。
 
-    未命中（``rowcount != 1``）时先 ``rollback()`` 再抛 :class:`RevisionConflict`——
+     未命中（``rowcount != 1``）时先 ``rollback()`` 再抛 :class:`RevisionConflict`——
     不 commit、不写库，所以"失败"不会留下半份内容。定位行不存在时返回 ``None``
-    （由路由转 404），与"版本过期"区分开：那是两件不同的事。
+     （由路由转 404），与"版本过期"区分开：那是两件不同的事。
+
+     ``commit=False``（W18 P1-4）：只 UPDATE + flush + refresh，把提交时机留给调用方
+     （restore_version 把主稿更新/恢复前备份/恢复版本记录合并进同一次 commit，任一步
+     异常整体回滚）。默认 True 保持其它调用方原行为。
     """
     conditions = [ResumeRecord.id == record_id]
     if expected_revision is not None:
@@ -156,7 +161,10 @@ def _conditional_update(
         if db.get(ResumeRecord, record_id) is None:
             return None
         raise RevisionConflict(current_revision=_current_revision(db, record_id))
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return _reload(db, record_id)
 
 

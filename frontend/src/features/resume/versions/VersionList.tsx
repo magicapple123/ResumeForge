@@ -12,7 +12,13 @@ import EmptyState from "../../../components/common/EmptyState";
 import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
 import { t } from "../../../i18n";
-import { autoNameTime, compareTargetOf, versionChangeSummary, versionTimeText } from "./model";
+import {
+  autoNameTime,
+  compareTargetOf,
+  versionChangeSummary,
+  versionSourceKey,
+  versionTimeText,
+} from "./model";
 import type { RestoreConflict } from "./useVersions";
 import type { VersionCompareOut, VersionOut, VersionRestoreOut } from "./types";
 import VersionComparePanel from "./VersionComparePanel";
@@ -163,11 +169,7 @@ export default function VersionList({
               <Space size={8} wrap>
                 <Typography.Text strong>{version.name}</Typography.Text>
                 {version.frozen ? <Tag color="gold">{t("versions.frozen.tag")}</Tag> : null}
-                <Tag>
-                  {version.source === "restore"
-                    ? t("versions.source.restore")
-                    : t("versions.source.manual")}
-                </Tag>
+                <Tag>{t(versionSourceKey(version.source))}</Tag>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {versionTimeText(version.created_at) || t("versions.time.unknown")}
                 </Typography.Text>

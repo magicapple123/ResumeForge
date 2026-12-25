@@ -2,7 +2,9 @@
 /** ActionProposalCard（RF-01）：待确认写入提案的渲染、批准与拒绝路径。 */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../../api/client";
 import type { AssistantWriteProposal } from "../../../types";
 import { t } from "../../../i18n";
 
@@ -47,9 +49,11 @@ function proposal(overrides: Partial<AssistantWriteProposal> = {}): AssistantWri
 
 function renderCard(initial: AssistantWriteProposal) {
   return render(
-    <AntdApp>
-      <ActionProposalCard proposal={initial} />
-    </AntdApp>,
+    <MemoryRouter>
+      <AntdApp>
+        <ActionProposalCard proposal={initial} />
+      </AntdApp>
+    </MemoryRouter>,
   );
 }
 
@@ -257,5 +261,36 @@ describe("求职偏好提案的两个按钮（T14）", () => {
         name: new RegExp(t("assistantUi.actionProposal.action.sessionOnly")),
       }),
     ).toBeTruthy();
+  });
+});
+
+describe("409 冲突的当场内联失效横幅与提案专属建议（W18 PM-P2）", () => {
+  it("approve 返 409 后不刷新即出现失效横幅与重新发起按钮，toast 用提案专属建议", async () => {
+    // 首次 getWriteProposal 是挂载后的状态刷新；之后 catch 里的回查永挂起，证明横幅
+    // 不是等回查结果才出现（当场渲染）。
+    getWriteProposal.mockResolvedValueOnce({ proposal: proposal() });
+    getWriteProposal.mockReturnValueOnce(new Promise(() => {}));
+    approveWriteProposal.mockRejectedValue(new ApiError("conflict", 409, { code: "http" }));
+    renderCard(proposal());
+    const approveLabel = new RegExp(
+      t("assistantUi.actionProposal.action.approve").split("").join("\\s*"),
+    );
+    const approveButton = await screen.findByRole("button", { name: approveLabel });
+    fireEvent.click(approveButton);
+
+    expect(await screen.findByText(t("assistantUi.proposalResult.expired"))).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: t("assistantUi.proposalResult.restart") }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(t("assistantUi.actionProposal.status.expired"))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: approveLabel })).toBeNull();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(new RegExp(t("assistantUi.proposalResult.conflictAdvice"))),
+      ).toBeInTheDocument();
+    });
+    const globalAdvice = t("apiErrors.guidance.conflictAction");
+    expect(screen.queryByText(new RegExp(globalAdvice.slice(0, 8)))).toBeNull();
   });
 });

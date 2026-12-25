@@ -321,6 +321,8 @@ const assistantUi = {
   "assistantUi.proposalResult.unknown": "Result unknown; check the resume",
   "assistantUi.proposalResult.rejected": "Change rejected",
   "assistantUi.proposalResult.expired": "Confirmation expired; start again",
+  "assistantUi.proposalResult.conflictAdvice":
+    "The data was updated elsewhere; ask the assistant to regenerate the proposal from the latest version",
   "assistantUi.proposalResult.viewResume": "View resume",
   "assistantUi.proposalResult.viewLatest": "View latest",
   "assistantUi.proposalResult.review": "Check result",

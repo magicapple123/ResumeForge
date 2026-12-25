@@ -310,6 +310,8 @@ const assistantUi = {
   "assistantUi.proposalResult.unknown": "执行结果未知，请核对简历内容",
   "assistantUi.proposalResult.rejected": "已拒绝本次修改",
   "assistantUi.proposalResult.expired": "确认已失效，请重新发起修改",
+  "assistantUi.proposalResult.conflictAdvice":
+    "数据已被其它修改更新，请让助手基于最新版本重新生成提案",
   "assistantUi.proposalResult.viewResume": "查看简历",
   "assistantUi.proposalResult.viewLatest": "查看最新版本",
   "assistantUi.proposalResult.review": "核对结果",

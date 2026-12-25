@@ -296,6 +296,6 @@ def fit_room_report(
         "font_floor_note": (
             f"正文字号最多缩到 {MIN_FONT_PX:g}px（≈9pt），再小打印出来会吃力。"
             if adjust_floor < 1.0
-            else "当前字号档位已经接近可读下限，版面收紧不会再缩小字号。"
+            else "当前字号档位已经接近可读下限，常规收紧档不会再缩小字号。"
         ),
     }

@@ -174,20 +174,28 @@ def save_tool_result_max_chars(db: Session, chars: int) -> int:
     return chars
 
 
-def truncate_tool_result(text: str, limit: int) -> str:
-    """把一条工具结果截到 ``limit`` 字符，并在末尾写明"原长多少、怎么重读"。
+def truncate_tool_result(text: str, limit: int, *, supports_pagination: bool = True) -> str:
+    """把一条工具结果截到**严格不超过** ``limit`` 字符，并在末尾写明"原长多少、怎么重读"。
 
-    占位文案必须是**可复原**的：工具基本都是只读查询，用户/模型可以用同样的参数
-    重新读一次。写"已压缩"而不写原长，模型就不知道该不该重读。
+    W18 QA-3：尾部说明计入上限（``head + note`` 总长 ≤ ``limit``）；``supports_pagination``
+    由调用点按工具 input model 是否真有分页参数传入——没有分页参数的工具不能提示用分页
+    参数重读（模型照做只会报错）。``limit <= 0`` 仍表示不限，原样返回。
     """
     if limit <= 0 or len(text) <= limit:
         return text
-    head = text[:limit]
-    note = (
-        f"\n\n（此结果已截断：原 {len(text):,} 字符，上限 {limit:,}。"
-        "需要时可用同一工具的分页/筛选参数重读。）"
-    )
-    return head + note
+    if supports_pagination:
+        note = (
+            f"\n\n（此结果已截断：原 {len(text):,} 字符，上限 {limit:,}。"
+            "需要时可用同一工具的分页/筛选参数重读。）"
+        )
+    else:
+        note = (
+            f"\n\n（此结果已截断：原 {len(text):,} 字符，上限 {limit:,}；"
+            "本工具无分页参数，完整内容请在对应详情页查看。）"
+        )
+    if len(note) >= limit:
+        return text[:limit]
+    return text[: limit - len(note)] + note
 
 
 __all__ = [

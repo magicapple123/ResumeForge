@@ -172,6 +172,9 @@ class HttpRoute:
     response_model: Any
     status_code: int = 200
     tags: tuple[str, ...] = ()
+    # W18 P1-2：显式声明从 URL query 读取的参数（POST/PUT/PATCH 的真实路由也可能有
+    # Query 参数，例如岗位匹配的 force/resume_id）。默认空元组：其它动作行为零变化。
+    query_parameters: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.method not in _HTTP_METHODS:
@@ -190,6 +193,13 @@ class HttpRoute:
             raise ValueError("GET 路由的 status_code 必须是 200")
         if len(self.tags) != len(set(self.tags)):
             raise ValueError(f"http.tags 重复：{self.tags!r}")
+        if len(self.query_parameters) != len(set(self.query_parameters)):
+            raise ValueError(f"http.query_parameters 重复：{self.query_parameters!r}")
+        if any(not isinstance(name, str) or not name for name in self.query_parameters):
+            raise ValueError(f"http.query_parameters 必须是非空字符串：{self.query_parameters!r}")
+        overlap = set(self.query_parameters) & set(self.path_parameters)
+        if overlap:
+            raise ValueError(f"query_parameters 不能与路径参数重名：{sorted(overlap)!r}")
 
     @property
     def path_parameters(self) -> tuple[str, ...]:
@@ -321,6 +331,9 @@ class ActionSpec:
                 raise ValueError(f"http.path 参数 {{{param}}} 未在 input_model 里声明")
             if not field.is_required():
                 raise ValueError(f"http.path 参数 {param} 不能有默认值（必须由 URL 提供）")
+        for param in self.http.query_parameters:
+            if param not in self.input_model.model_fields:
+                raise ValueError(f"http.query_parameters 里的 {param} 未在 input_model 里声明")
 
 
 __all__ = [

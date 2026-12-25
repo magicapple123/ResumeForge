@@ -48,6 +48,10 @@ def _make_material(db_session, title: str = "资料", **fields) -> Material:
 
 def _route_error_code(response) -> str:
     detail = response.json().get("detail")
+    if isinstance(detail, str):
+        assert response.status_code == 404, detail
+        assert detail
+        return "not_found"
     assert isinstance(detail, dict), detail
     return str(detail.get("code"))
 

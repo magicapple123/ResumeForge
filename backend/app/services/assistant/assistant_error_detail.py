@@ -60,6 +60,31 @@ _TOOL_HINTS: tuple[tuple[str, str], ...] = (
 
 _TOOL_FALLBACK = "工具执行失败"
 
+# W18 QA-5：项目自有业务异常 ``ActionError`` 的 message 全部是代码里手写的固定中文
+# 业务原因（不含堆栈/SQL/密钥）；为空时按错误码给固定中文兜底。
+_ACTION_ERROR_HINTS: dict[str, str] = {
+    "invalid_input": "参数不合法，请检查后重试",
+    "invalid_request": "请求不符合规则，请检查后重试",
+    "not_found": "对象不存在或已被删除",
+    "conflict": "数据冲突，请刷新后重试",
+    "permission_denied": "没有权限执行这个操作",
+    "unavailable": "服务暂不可用，请稍后重试",
+    "internal": "工具执行失败",
+}
+
+
+def _action_error_text(exc: BaseException) -> str | None:
+    """``ActionError`` 的受控中文原因（≤200 字、去换行）；非 ActionError 返回 None。"""
+    from ..actions.spec import ActionError
+
+    if not isinstance(exc, ActionError):
+        return None
+    message = exc.message if isinstance(exc.message, str) else ""
+    cleaned = " ".join(message.split())
+    if cleaned:
+        return cleaned[:200]
+    return _ACTION_ERROR_HINTS.get(str(exc.code), _TOOL_FALLBACK)
+
 
 def attachment_detail(text: str) -> str:
     """附件类错误的固定文案（不拼接原始异常文本）。"""
@@ -77,8 +102,16 @@ def context_detail(text: str) -> str:
     return _CONTEXT_FALLBACK
 
 
-def tool_error_text(text: str) -> str:
-    """工具异常的固定文案（用于 `record["error"]` / 结果文本）。"""
+def tool_error_text(text: str, *, exc: BaseException | None = None) -> str:
+    """工具异常的固定文案（用于 `record["error"]` / 结果文本）。
+
+    ``ActionError`` 走受控中文原因；**普通 Exception 一律仍走白名单文案表**，
+    绝不把异常原文（可能含内部路径/密钥/堆栈）外发给模型或界面。
+    """
+    if exc is not None:
+        controlled = _action_error_text(exc)
+        if controlled is not None:
+            return controlled
     haystack = text.lower()
     for needle, detail in _TOOL_HINTS:
         if needle in haystack:

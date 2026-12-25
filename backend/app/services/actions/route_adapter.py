@@ -78,6 +78,10 @@ def _execute(spec: ActionSpec, response_model: Any, db: Session, raw: dict[str, 
 
 
 def _http_error(exc: ActionError) -> HTTPException:
+    # W18 QA-4：404 的 detail 与 legacy FastAPI 路由一致为可读中文字符串（不塞 dict）；
+    # 其它错误仍保留契约形状 {code, message}（T27/T28 既有守卫）。
+    if exc.http_status == 404:
+        return HTTPException(status_code=404, detail=exc.message)
     return HTTPException(
         status_code=exc.http_status,
         detail={"code": exc.tool_error, "message": exc.message},
@@ -97,21 +101,38 @@ def _query_payload(request: Request) -> dict[str, Any]:
     return payload
 
 
+def _declared_query_payload(route: HttpRoute, request: Request) -> dict[str, Any]:
+    """只取 ``HttpRoute.query_parameters`` 声明的 query 参数（非 GET/DELETE 用）。"""
+    if not route.query_parameters:
+        return {}
+    names = set(route.query_parameters)
+    return {key: value for key, value in _query_payload(request).items() if key in names}
+
+
 async def _request_payload(route: HttpRoute, request: Request) -> dict[str, Any]:
-    payload: dict[str, Any] = dict(request.path_params)
+    """解析请求参数：query/body 先入，**URL path 参数最后覆盖**（路径优先级最高）。
+
+    W18 P1-2 / QA-4：非 GET/DELETE 路由显式声明的 ``query_parameters`` 从 URL query
+    读取，且 body 里同名键被剔除（与真实 FastAPI「Query 参数只从 URL 读」一致）；
+    ``/4?record_id=999999`` 仍以 path 的 4 为准，与 legacy 行为一致。
+    """
+    payload: dict[str, Any] = {}
     if route.method in _QUERY_METHODS:
         payload.update(_query_payload(request))
-        return payload
-    body = await request.body()
-    if not body:
-        return payload
-    try:
-        decoded = json.loads(body)
-    except json.JSONDecodeError as exc:
-        raise ActionError("invalid_input", "请求体不是合法 JSON") from exc
-    if not isinstance(decoded, dict):
-        raise ActionError("invalid_input", "请求体必须是 JSON 对象")
-    payload.update(decoded)
+    else:
+        body = await request.body()
+        if body:
+            try:
+                decoded = json.loads(body)
+            except json.JSONDecodeError as exc:
+                raise ActionError("invalid_input", "请求体不是合法 JSON") from exc
+            if not isinstance(decoded, dict):
+                raise ActionError("invalid_input", "请求体必须是 JSON 对象")
+            query_names = set(route.query_parameters)
+            payload.update({key: value for key, value in decoded.items() if key not in query_names})
+        payload.update(_declared_query_payload(route, request))
+    # path 参数优先级最高：同名 query 不得覆盖 URL 路径里的值。
+    payload.update(request.path_params)
     return payload
 
 
@@ -152,25 +173,32 @@ def _openapi_parameters(route: HttpRoute, schema: dict[str, Any]) -> list[dict[s
             }
         )
     if route.method in _QUERY_METHODS:
-        for name, prop in properties.items():
-            if name in route.path_parameters:
-                continue
-            parameters.append(
-                {"name": name, "in": "query", "required": name in required, "schema": prop}
-            )
+        query_names = [name for name in properties if name not in route.path_parameters]
+    else:
+        # W18 P1-2：非 GET/DELETE 默认没有 query 参数；只有显式声明的才出成 in: query。
+        query_names = [name for name in route.query_parameters if name in properties]
+    for name in query_names:
+        parameters.append(
+            {
+                "name": name,
+                "in": "query",
+                "required": name in required,
+                "schema": properties[name],
+            }
+        )
     return parameters
 
 
 def _body_schema(route: HttpRoute, schema: dict[str, Any]) -> dict[str, Any]:
-    """body schema 去掉路径参数：它们由 URL 提供，不应再要求在请求体里出现。"""
-    path_parameters = set(route.path_parameters)
+    """body schema 去掉路径/显式 query 参数：它们由 URL 提供，不应再要求出现在请求体。"""
+    url_only = set(route.path_parameters) | set(route.query_parameters)
     properties = {
         name: prop
         for name, prop in (schema.get("properties") or {}).items()
-        if name not in path_parameters
+        if name not in url_only
     }
     body_schema = {**schema, "properties": properties}
-    required = [name for name in schema.get("required") or () if name not in path_parameters]
+    required = [name for name in schema.get("required") or () if name not in url_only]
     if required:
         body_schema["required"] = required
     else:
@@ -186,10 +214,11 @@ def _openapi_extra(route: HttpRoute, schema: dict[str, Any]) -> dict[str, Any]:
         extra["parameters"] = parameters
     if route.method not in _QUERY_METHODS:
         body_schema = _body_schema(route, schema)
-        extra["requestBody"] = {
-            "required": bool(body_schema.get("properties")),
-            "content": {"application/json": {"schema": body_schema}},
-        }
+        if body_schema.get("properties"):
+            extra["requestBody"] = {
+                "required": bool(body_schema.get("required")),
+                "content": {"application/json": {"schema": body_schema}},
+            }
     return extra
 
 
@@ -203,7 +232,7 @@ def as_route(spec: ActionSpec) -> APIRouter:
     # 局部导入：spec/tool 适配层可以离线单测，不必在 import 期就依赖数据库引擎。
     from ...database import get_db
 
-    schema = to_tool_schema(spec.input_model)
+    schema = to_tool_schema(spec.input_model, by_alias=False)
 
     async def endpoint(request: Request, db: Session = Depends(get_db)) -> Any:
         try:

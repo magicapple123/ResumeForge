@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel
 
 from .spec import ActionError, ActionOutcome, ActionSpec, validate_input
 
@@ -112,9 +112,16 @@ def _expand(node: Any, defs: dict[str, Any], stack: tuple[str, ...], *, compact:
     return {key: _expand(value, defs, stack, compact=compact) for key, value in cleaned.items()}
 
 
-def to_tool_schema(input_model: type[BaseModel], *, compact: bool = False) -> dict[str, Any]:
-    """把 Pydantic 模型的 JSON schema 适配成工具参数 schema（无 ``$defs``/``$ref``/``title``）。"""
-    raw = input_model.model_json_schema()
+def to_tool_schema(
+    input_model: type[BaseModel], *, compact: bool = False, by_alias: bool = True
+) -> dict[str, Any]:
+    """把 Pydantic 模型的 JSON schema 适配成工具参数 schema（无 ``$defs``/``$ref``/``title``）。
+
+    ``by_alias=False`` 供**路由侧**使用：路径参数名/类型按 ``input_model`` 真实字段名取
+    （例如 ``record_id: integer``），不被 ``AliasChoices`` 的首别名（工具友好名）带偏。
+    工具侧保持默认 ``True``（模型看到的仍是友好名）。W18 P2-1。
+    """
+    raw = input_model.model_json_schema(by_alias=by_alias)
     defs = raw.get("$defs") or {}
     root = {key: value for key, value in raw.items() if key != "$defs"}
     schema = _expand(root, defs, (), compact=compact)
@@ -141,14 +148,48 @@ def project_tool_schema(schema: dict[str, Any], allowed: tuple[str, ...]) -> dic
     return projected
 
 
+def _merge_alias(renamed: dict[str, Any], alias: str, field: str, value: Any) -> None:
+    """把别名键合并到规范字段名：同值合并、异值给清晰中文原因（W18 P2-1 / QA-4）。"""
+    if field in renamed and renamed[field] != value:
+        raise ActionError(
+            "invalid_request",
+            f"同一参数 {field} 不能同时用 {alias} 和 {field} 传不同的值，请只保留一个",
+        )
+    renamed[field] = value
+
+
 def _apply_tool_aliases(spec: ActionSpec, arguments: dict[str, Any]) -> dict[str, Any]:
-    """把旧工具参数名换成 input_model 字段名（见 ActionSpec.tool_argument_aliases）。"""
-    if not spec.tool_argument_aliases:
-        return arguments
+    """把旧工具参数名/模型别名换成 input_model 规范字段名（W18 P2-1）。
+
+    同时处理 ``AliasChoices`` 的多个别名键同时出现：同值合并成一个规范键（不再触发
+    ``extra="forbid"`` 的模糊 422），异值给可读的 ``invalid_request`` 说明。
+    """
     renamed = dict(arguments)
     for alias, field in spec.tool_argument_aliases:
-        if alias in renamed and field not in renamed:
-            renamed[field] = renamed.pop(alias)
+        if alias in renamed:
+            value = renamed.pop(alias)
+            _merge_alias(renamed, alias, field, value)
+    for field_name, info in spec.input_model.model_fields.items():
+        validation_alias = info.validation_alias
+        aliases: list[str] = []
+        if isinstance(validation_alias, AliasChoices):
+            aliases = [str(item) for item in validation_alias.choices if isinstance(item, str)]
+        elif isinstance(validation_alias, str):
+            aliases = [validation_alias]
+        others = [alias for alias in aliases if alias != field_name and alias in renamed]
+        if not others:
+            continue
+        values = ([renamed[field_name]] if field_name in renamed else []) + [
+            renamed[alias] for alias in others
+        ]
+        if any(value != values[0] for value in values[1:]):
+            names = "、".join([field_name, *others])
+            raise ActionError(
+                "invalid_request", f"同一参数只能用其中一个名字传值（{names}），且值必须相同"
+            )
+        for alias in others:
+            renamed.pop(alias)
+        renamed[field_name] = values[0]
     return renamed
 
 

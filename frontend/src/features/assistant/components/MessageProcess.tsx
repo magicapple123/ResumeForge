@@ -172,6 +172,7 @@ export default function MessageProcess({
             <ActionProposalCard
               key={call.proposal?.proposal_id ?? `proposal-${index}`}
               proposal={call.proposal!}
+              conversationId={conversationId}
             />
           ))}
         </div>

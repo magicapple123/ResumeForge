@@ -16,6 +16,7 @@ import json
 import pytest
 from app.database import SessionLocal, get_db
 from app.models.assistant import AssistantWriteProposal
+from app.runtime import dataset_scope
 from app.schemas.versions import VersionRestoreOut
 from app.services.actions import as_route, get_action
 from app.services.assistant.assistant_tool_exec import run_tool_call
@@ -26,9 +27,15 @@ from pydantic import TypeAdapter
 
 
 def _ctx() -> ToolExecutionContext:
+    """W18 QA-6：数据集身份取当前真实 scope（不再硬编码 generation=1）。
+
+    进程内数据集切换/引擎重绑会让 generation 前进；硬编码 1 会让提案绑到旧代次，
+    随后 approve 误报 409「数据集已切换，本提案失效」（-n 4 混跑时取决于同 worker
+    之前跑过哪些用例而偶发）。
+    """
     return ToolExecutionContext(
-        dataset_id="main",
-        dataset_generation=1,
+        dataset_id=dataset_scope.current_dataset_id(),
+        dataset_generation=dataset_scope.current_generation(),
         web_search=False,
         fetch_pages=0,
         relaxed=False,

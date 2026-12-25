@@ -69,6 +69,10 @@ def _report_actions() -> dict:
 
 def _route_error_code(response) -> str:
     detail = response.json().get("detail")
+    if isinstance(detail, str):
+        assert response.status_code == 404, detail
+        assert detail
+        return "not_found"
     assert isinstance(detail, dict), detail
     return str(detail.get("code"))
 
@@ -402,8 +406,7 @@ def test_invalid_input_parity_across_route_and_tool(client, db_session):
 def test_migrated_route_error_shape_is_the_contract_shape(client):
     response = client.get("/api/knowledge/999999")
     detail = response.json()["detail"]
-    assert set(detail) == {"code", "message"}
-    assert detail["code"] == "not_found"
+    assert isinstance(detail, str) and "不存在" in detail
 
 
 def test_update_knowledge_rejects_unknown_field(client):

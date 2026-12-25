@@ -223,6 +223,9 @@ def match_tools_actions() -> dict[str, ActionSpec]:
             "/api/jobs/{job_id}/match-analysis",
             JobMatchResult,
             tags=("job-match",),
+            # 真实路由的 force / resume_id 是 Query 参数（POST 无 body）：路由契约必须一致，
+            # 否则 as_route 会把 URL 上的 ?force=true 静默忽略（W18 P1-2）。
+            query_parameters=("force", "resume_id"),
         ),
     )
     _ACTIONS = {
