@@ -197,7 +197,8 @@ describe("UserGuideModal", () => {
     // 智能排版的两段说明（阶梯收紧 / 极限档确认）用 toHaveTextContent 断言全文，
     // 避免给 cjkRatchet 的「测试里中文 ByText 断言」额度再添新行。
     expect(document.body).toHaveTextContent(/逐档收紧/);
-    expect(document.body).toHaveTextContent(/极限排版/);
+    expect(document.body).toHaveTextContent(/可撤销/);
+    expect(document.body).toHaveTextContent(/5px/);
   });
 
   it("says the assistant can change data but never delete it", () => {

@@ -43,10 +43,11 @@ describe("rankCandidatePool", () => {
       measured("full-90", 0.9),
       measured("sparse", 0.5),
     ];
+    // P2-N1：健康带严格 [0.82,0.96]，0.99 超 dense 不属健康带，排在健康带内 0.90 之后；sparse/越页不进池。
     expect(rankCandidatePool(list, THRESHOLDS, "tighten").map((item) => item.key)).toEqual([
-      "full-99",
       "full-90",
       "ok",
+      "full-99",
     ]);
   });
 

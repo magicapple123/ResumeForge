@@ -273,7 +273,7 @@ export const GUIDE_MANUAL_PART_A: GuideManualSection[] = [
           ],
           [
             "What if the content exceeds the page limit or the last page is too empty?",
-            'In the Workbench left column, open the "Typography" group and click "Smart layout". When overflowing it adjusts margins, section spacing, line spacing, and font size in sequence and stops once the content fits; when the last page is too empty it expands without exceeding the page limit. It writes only the current draft (use "Undo" to roll back); click "Save changes" to persist.',
+            'In the Workbench left column, open the "Page setup" group and click "Smart layout". When overflowing it tightens margins, section spacing, line spacing, and font size step by step and picks a fuller fitting option; when the last page is too empty it expands without exceeding the page limit. It writes only the current draft (use "Undo" to roll back); click "Save changes" to persist.',
           ],
           [
             "What if it still exceeds the page limit after automatic adjustment?",

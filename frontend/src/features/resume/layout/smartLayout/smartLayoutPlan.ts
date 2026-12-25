@@ -63,7 +63,10 @@ export function measureFill(
 export function bandOf(lastFill: number, thresholds: ResumeFillThresholds): FillBand {
   if (lastFill < thresholds.min_acceptable) return "sparse";
   if (lastFill < thresholds.sparse) return "acceptable";
-  return "health";
+  // 健康带严格限定 [sparse, dense]（0.82~0.96）：超过 dense 的临界满页不算健康优选，
+  // 归为非健康优选池（FillBand 仍保持三值，避免界面把 99% 误渲染成「内容较少」）。
+  if (lastFill <= thresholds.dense) return "health";
+  return "acceptable";
 }
 
 /** 把一批候选与它们的实测结果绑在一起（顺序保持后端给的原顺序）。 */
@@ -79,7 +82,7 @@ export function withMeasurements(
   return out;
 }
 
-/** 收紧方向：优先带内（末页最饱满）；都在带外则取不超页且末页最满的一档。 */
+/** 收紧方向：优先 [sparse,dense] 健康带内末页最饱满者；带外优先 acceptable，全 >dense 则取最接近安全边的一档。 */
 export function pickTighten(
   measured: MeasuredFillCandidate[],
   thresholds: ResumeFillThresholds,
@@ -87,13 +90,27 @@ export function pickTighten(
   const fitting = measured.filter((item) => item.fits);
   if (fitting.length === 0) return null;
   const inBand = fitting.filter((item) => bandOf(item.lastFill, thresholds) === "health");
-  const pool = inBand.length > 0 ? inBand : fitting;
-  let best = pool[0];
-  for (const item of pool.slice(1)) {
-    // 末页更饱满者胜；相同则保留靠前（收紧更少）的那一档。
-    if (item.lastFill > best.lastFill + 1e-9) best = item;
+  if (inBand.length > 0) {
+    let best = inBand[0];
+    for (const item of inBand.slice(1)) {
+      if (item.lastFill > best.lastFill + 1e-9) best = item;
+    }
+    return best;
   }
-  return best;
+  const acceptable = fitting.filter((item) => item.lastFill < thresholds.sparse);
+  if (acceptable.length > 0) {
+    let best = acceptable[0];
+    for (const item of acceptable.slice(1)) {
+      if (item.lastFill > best.lastFill + 1e-9) best = item;
+    }
+    return best;
+  }
+  // 全部 fits 都高于 dense（>0.96 临界满）：挑离 dense 安全边最近（lastFill 最小）的一档，防只剩一行溢出。
+  let closest = fitting[0];
+  for (const item of fitting.slice(1)) {
+    if (item.lastFill < closest.lastFill - 1e-9) closest = item;
+  }
+  return closest;
 }
 
 function distanceToTargetBand(fill: number, thresholds: ResumeFillThresholds): number {
@@ -129,23 +146,25 @@ export function pickExpand(
 /**
  * 逐档实测的提前停止判据（利用阶梯单调性压缩耗时，守住常规 ≤1.5s / 极限 ≤3s 预算）：
  *
- * - 收紧阶梯每档 `usedHeight` 单调不增：第一档 `fits` 的候选就是“收紧最少、末页最饱满”
- *   的最优档；`targetFits` 指定要收集几档 fits 候选（纯规则 1 档即停；开 AI 或启用服务端
- *   复核时收 3 档，供 AI 挑选或服务端否决首选后的常规候选补位）。
- * - 放大阶梯每档 `usedHeight` 单调不减：一旦进入健康上限（`>= dense`）或开始越页，
- *   后续档只会更挤/更超，再量也不会选出更好的档。
+ * - 收紧：收满 `targetHealthCount` 个 **health 带内** fits 候选即停（不是任意 fits 就收满），
+ *   同时受 `maxProbes` 探针总数硬上限保护（默认 12 档，防全 acceptable 时扫完整条阶梯）。
+ * - 放大阶梯每档 `usedHeight` 单调不减：**首档越页即停**（契约写死：后续放大档高度只增不减），
+ *   或末页达到 `dense` 上限即停；同样受 `maxProbes` 保护。
  */
 export function shouldStopProbe(
   direction: "tighten" | "expand",
   outcome: FillProbeOutcome,
-  fittingCount: number,
+  healthCount: number,
   thresholds: ResumeFillThresholds,
-  targetFits: number,
+  targetHealthCount: number,
+  probedCount = 1,
+  maxProbes = 12,
 ): boolean {
+  const capped = probedCount > 0 && probedCount >= maxProbes;
   if (direction === "tighten") {
-    return outcome.fits && fittingCount >= Math.max(1, targetFits);
+    return healthCount >= Math.max(1, targetHealthCount) || capped;
   }
-  return outcome.lastFill >= thresholds.dense || (!outcome.fits && fittingCount > 0);
+  return outcome.lastFill >= thresholds.dense || !outcome.fits || capped;
 }
 
 export interface CurrentFillState {
@@ -157,7 +176,7 @@ export interface CurrentFillState {
 export type SmartLayoutDecision =
   | { kind: "already-healthy"; fill: number }
   | { kind: "apply"; candidate: MeasuredFillCandidate; band: FillBand }
-  | { kind: "too-sparse"; fill: number }
+  | { kind: "expand-not-possible" }
   | { kind: "need-extreme"; missingPages: number }
   | {
       kind: "exhausted-overflow";
@@ -236,7 +255,7 @@ export function decideSmartLayout(input: SmartLayoutInput): SmartLayoutDecision 
 
   // 不超页但末页太空：往大里放，到上限仍太少就如实说。
   const expanded = pickExpand(input.expand, thresholds);
-  if (!expanded) return { kind: "too-sparse", fill: current.lastFill };
+  if (!expanded) return { kind: "expand-not-possible" };
   return { kind: "apply", candidate: expanded, band: bandOf(expanded.lastFill, thresholds) };
 }
 

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { requestFillPlan, requestFillPlanPick } from "../../../../api/resumes";
 import { getLLMConfig } from "../../../../api/settings";
 import { t } from "../../../../i18n";
+import type { ResumeLayout } from "../../../../types";
 import type { LayoutMeasure } from "../../../../utils/resumeLayoutMeasure";
 import { draftLayoutKey } from "../resumeLayoutDiagnosisKeys";
 import { getWorkbenchLayoutSnapshot } from "../../editor/workbenchLayoutStore";
@@ -37,6 +38,10 @@ export type {
 } from "./smartLayoutTypes";
 
 /** 等待两帧（无 rAF 的环境退到 setTimeout），让画布 layoutStatus / store 同步完成。 */
+function layoutRunKeyOf(layout: ResumeLayout): string {
+  return JSON.stringify([draftLayoutKey(layout), layout.page_limit, layout.language ?? ""]);
+}
+
 function nextFrames(count: number): Promise<void> {
   return new Promise((resolve) => {
     const tick = (left: number) => {
@@ -90,41 +95,53 @@ export function useSmartLayout(options: UseSmartLayoutOptions): SmartLayoutState
   const measureKey = measureKeyOf(measure);
   const runKeyRef = useRef(runKey);
   const measureKeyRef = useRef(measureKey);
+  // P1-N3：写回预期 layout 指纹与「已观察到预期写回」一次性标记（与外部手改区分开）。
+  const expectedWriteKeyRef = useRef<string | null>(null);
+  const writeObservedRef = useRef(false);
 
   const invalidateRun = useCallback(() => {
     runRef.current += 1;
     runningRef.current = false;
     applyingRef.current = false;
+    expectedWriteKeyRef.current = null;
+    writeObservedRef.current = false;
     abortRef.current?.abort();
     abortRef.current = null;
     const pending = settleRef.current;
     settleRef.current = null;
-    pending?.resolve(false);
+    pending?.resolve();
   }, []);
 
-  // 写回之后等预览按新 layout 重排：relayouting 落回 false 且实测高度引用已换；超时 resolve(false)。
-  const settleRef = useRef<{
-    resolve: (fresh: boolean) => void;
-    startMeasure: LayoutMeasure | null;
-  } | null>(null);
+  // settle 只等 relayouting 落回稳定（或超时兜底），不再把「measure 引用必须换」当一票否决（P1-N4）。
+  const settleRef = useRef<{ resolve: () => void } | null>(null);
 
   useEffect(() => {
     const pending = settleRef.current;
-    if (!pending) return;
-    if (!relayoutingRef.current && measureRef.current !== pending.startMeasure) {
-      // 清理 settleRef 的动作封装在 pending.resolve（finish）里，effect 只触发回调。
-      pending.resolve(true);
-    }
+    if (!pending || relayoutingRef.current) return;
+    pending.resolve();
   }, [relayouting, measure]);
 
-  // 运行中（尚未写回）layout / 篇幅上限 / 实测高度变化 → 中止旧 run（含在飞的网络复核）。
+  // 运行中 layout 变化 → 预期写回指纹不取消；写回后窗口内任何非预期 layout 改动立即中止。
   useEffect(() => {
-    if (runningRef.current && !applyingRef.current) {
-      if (runKey !== runKeyRef.current || measureKey !== measureKeyRef.current) {
+    if (runningRef.current) {
+      let cancel = false;
+      if (applyingRef.current || expectedWriteKeyRef.current !== null) {
+        if (writeObservedRef.current) {
+          cancel = runKey !== runKeyRef.current;
+        } else if (expectedWriteKeyRef.current !== null && runKey === expectedWriteKeyRef.current) {
+          writeObservedRef.current = true;
+        } else if (runKey !== runKeyRef.current) {
+          cancel = true;
+        }
+      } else {
+        cancel = runKey !== runKeyRef.current || measureKey !== measureKeyRef.current;
+      }
+      if (cancel) {
         invalidateRun();
         setRunning(false);
         setAiPicking(false);
         setPendingExtreme(null);
+        setResult(null);
       }
     }
     runKeyRef.current = runKey;
@@ -155,21 +172,20 @@ export function useSmartLayout(options: UseSmartLayoutOptions): SmartLayoutState
   }, [resumeId]);
 
   const waitForSettle = useCallback(
-    (startMeasure: LayoutMeasure | null): Promise<boolean> =>
+    (): Promise<void> =>
       new Promise((resolve) => {
         let done = false;
-        const finish = (fresh: boolean) => {
+        const finish = () => {
           if (done) return;
           done = true;
           clearTimeout(timer);
           if (settleRef.current?.resolve === finish) settleRef.current = null;
-          resolve(fresh);
+          resolve();
         };
-        const timer = setTimeout(() => finish(false), settleTimeoutMs);
-        settleRef.current = { resolve: finish, startMeasure };
+        const timer = setTimeout(finish, settleTimeoutMs);
+        settleRef.current = { resolve: finish };
         setTimeout(() => {
-          if (done) return;
-          if (!relayoutingRef.current && measureRef.current !== startMeasure) finish(true);
+          if (!done && !relayoutingRef.current) finish();
         }, 0);
       }),
     [settleTimeoutMs],
@@ -200,6 +216,8 @@ export function useSmartLayout(options: UseSmartLayoutOptions): SmartLayoutState
       const runId = ++runRef.current;
       runningRef.current = true;
       applyingRef.current = false;
+      expectedWriteKeyRef.current = null;
+      writeObservedRef.current = false;
       setRunning(true);
       setResult(null);
       setPendingExtreme(null);
@@ -208,7 +226,11 @@ export function useSmartLayout(options: UseSmartLayoutOptions): SmartLayoutState
       const isCurrent = () => runId === runRef.current && !controller.signal.aborted;
 
       try {
-        const plan = await requestFillPlan(resumeId, planBody(layout, mode === "extreme"));
+        const plan = await requestFillPlan(
+          resumeId,
+          planBody(layout, mode === "extreme"),
+          controller.signal,
+        );
         if (!isCurrent()) return;
 
         const outcome = await runSmartLayoutPlan({
@@ -219,7 +241,7 @@ export function useSmartLayout(options: UseSmartLayoutOptions): SmartLayoutState
           currentMeasure: measure,
           measureWithProbe: (css) => previewRef.current?.measureWithProbe(css) ?? null,
           aiPick: aiPickRef.current,
-          requestPick: (body) => requestFillPlanPick(resumeId, body),
+          requestPick: (body, signal) => requestFillPlanPick(resumeId, body, signal),
           verifyPages,
           verifyBudgetMs: options.verifyBudgetMs,
           onAiPickingChange: (active) => {
@@ -239,8 +261,8 @@ export function useSmartLayout(options: UseSmartLayoutOptions): SmartLayoutState
           setResult({ kind: "already-healthy", fill: outcome.fill, limit });
           return;
         }
-        if (outcome.kind === "too-sparse") {
-          setResult({ kind: "too-sparse", fill: outcome.fill, limit });
+        if (outcome.kind === "expand-not-possible") {
+          setResult({ kind: "expand-not-possible" });
           return;
         }
         if (outcome.kind === "need-extreme") {
@@ -266,32 +288,38 @@ export function useSmartLayout(options: UseSmartLayoutOptions): SmartLayoutState
         const merged = mergeFillConfig(layout.format_config, candidate.config);
         // 黄条数值一律从实际写回草稿的 config 换算，绝不取极限理论地板常量。
         const extremeEffect = extreme ? effectOfCandidate(layout, merged, null) : null;
-        const startMeasure = getWorkbenchLayoutSnapshot().measure ?? measureRef.current;
-
+        const nextLayout: ResumeLayout = { ...layout, format_config: merged };
         applyingRef.current = true;
-        onChange({ ...layout, format_config: merged });
-        const settledFresh = await waitForSettle(startMeasure);
+        expectedWriteKeyRef.current = layoutRunKeyOf(nextLayout);
+        writeObservedRef.current = false;
+        onChange(nextLayout);
+        // 先给宿主 2 帧把 layout 与 relayouting 提交出来，再等重排落稳；同高引用不变也不再死等超时。
+        await nextFrames(2);
+        if (!isCurrent()) return;
+        await waitForSettle();
         if (!isCurrent()) return;
         await nextFrames(2);
         if (!isCurrent()) return;
 
-        // 写回后自检：① 用**非空候选 CSS** 探针量当前文档；② 读主状态条同源的 store 快照；
-        // ③ 再发一次**未缓存的**服务端 PDF 分页报告核页数（绝不拿空 CSS 或陈旧缓存冒充成功）。
-        const checkRaw = previewRef.current?.measureWithProbe(candidate.css) ?? null;
-        if (!checkRaw) {
+        // 写回后自检三路同源：① measureCurrent 纯读当前真实预览 DOM（无 measureCurrent 时回退 store
+        // measure，绝不再调会清样式/注旧 CSS 的 measureWithProbe）；② store 同帧 layoutStatus；
+        // ③ 本轮已核的服务端 PDF 页数（未覆盖时补一次针对实际 merged 的 PDF 分页报告）。
+        const currentRaw = previewRef.current?.measureCurrent?.() ?? null;
+        const snap = getWorkbenchLayoutSnapshot();
+        const storeCheck = snap.measure
+          ? measureFill(snap.measure.usedHeight, snap.measure.pageContentHeight, limit)
+          : null;
+        const domCheck = currentRaw
+          ? measureFill(currentRaw.usedHeight, currentRaw.pageContentHeight, limit)
+          : storeCheck;
+        if (!domCheck) {
           setResult(
             smartError(t("workbench.smartLayout.probeFailed"), true, extreme, extremeEffect),
           );
           return;
         }
-        const probeCheck = measureFill(checkRaw.usedHeight, checkRaw.pageContentHeight, limit);
-        const snap = getWorkbenchLayoutSnapshot();
-        const storeCheck = snap.measure
-          ? measureFill(snap.measure.usedHeight, snap.measure.pageContentHeight, limit)
-          : probeCheck;
         let serverAfter: number | null = outcome.verifiedServerPages;
         if (serverAfter === null && verifyPages) {
-          // 本轮候选复核未覆盖（如 exhausted 回退档）时，补一次针对实际 merged 的 PDF 分页报告。
           try {
             serverAfter = await verifyPages(merged, controller.signal);
           } catch {
@@ -301,19 +329,16 @@ export function useSmartLayout(options: UseSmartLayoutOptions): SmartLayoutState
         }
         const statusPages = snap.layoutStatus?.pagesNeeded ?? null;
         const statusOverflow = snap.layoutStatus?.overflow === true;
-        // 页数取三方最保守值（只要有一方实测还需 N 页，就不能宣称只排了 M 页）。
-        const pagesAll = Math.max(
-          probeCheck.pagesNeeded,
-          storeCheck.pagesNeeded,
-          serverAfter ?? 1,
-          statusPages ?? 1,
-        );
-        const fitsAll = probeCheck.fits && pagesAll <= limit && !statusOverflow;
-        // 末页占比与 store 实测一致（store 没有时退回探针实测），绝不硬写 100%。
-        const checkFill = snap.measure ? storeCheck.lastFill : probeCheck.lastFill;
+        const pagesAll =
+          serverAfter != null
+            ? Math.max(domCheck.pagesNeeded, serverAfter)
+            : Math.max(domCheck.pagesNeeded, statusPages ?? 1);
+        const fitsAll =
+          domCheck.fits && pagesAll <= limit && !(serverAfter == null && statusOverflow);
+        const checkFill = domCheck.lastFill;
         const checkBand = bandOf(checkFill, plan.thresholds);
-        const verified =
-          settledFresh && fitsAll && (checkBand === outcome.expectedBand || checkBand === "health");
+        // verified 只看真实页数/fits/溢出与方向预期，不再被「settledFresh=false」一票否决（P1-N4）。
+        const verified = fitsAll && (checkBand === outcome.expectedBand || checkBand === "health");
 
         if (!verified) {
           if (!fitsAll && pagesAll > limit) {

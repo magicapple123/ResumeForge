@@ -69,6 +69,12 @@ export function usePreviewProbeHandle(
           if (style && previousLayoutCss !== null) style.textContent = previousLayoutCss;
         }
       },
+      measureCurrent() {
+        // 纯读自检量高：绝不清空 #resume-preview-style、绝不插入临时 <style>（P2-N4）。
+        const doc = iframeRef.current?.contentDocument;
+        if (!doc?.body) return null;
+        return measureResumeLayout(doc, pageCount);
+      },
       setLiveProbe,
     }),
     [iframeRef, pageCount, setLiveProbe],

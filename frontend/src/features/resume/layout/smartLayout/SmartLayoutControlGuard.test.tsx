@@ -89,6 +89,7 @@ describe("SmartLayoutControl — 落盘一致性（⒝）", () => {
     expect(apiMocks.requestFillPlan).toHaveBeenCalledWith(
       7,
       expect.objectContaining({ format_config: saved.format_config, page_limit: 1 }),
+      expect.any(AbortSignal),
     );
     expect(reopened.onChangeSpy).not.toHaveBeenCalled();
     expect(apiMocks.updateResumeLayout).not.toHaveBeenCalled();
@@ -187,14 +188,18 @@ describe("SmartLayoutControl — 立即点击与运行态（⒞）", () => {
       await screen.findByText(t("workbench.smartLayout.alreadyDone", { fill: 92 })),
     ).toBeInTheDocument();
     expect(apiMocks.requestFillPlan).toHaveBeenCalledTimes(1);
-    expect(apiMocks.requestFillPlan).toHaveBeenCalledWith(7, {
-      template: "elegant",
-      format_name: "compact",
-      font_scale: "large",
-      format_config: nextLayout.format_config,
-      page_limit: 2,
-      extreme: false,
-    });
+    expect(apiMocks.requestFillPlan).toHaveBeenCalledWith(
+      7,
+      {
+        template: "elegant",
+        format_name: "compact",
+        font_scale: "large",
+        format_config: nextLayout.format_config,
+        page_limit: 2,
+        extreme: false,
+      },
+      expect.any(AbortSignal),
+    );
     expect(onChangeSpy).not.toHaveBeenCalled();
   });
 

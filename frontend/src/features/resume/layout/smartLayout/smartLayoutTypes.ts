@@ -11,7 +11,7 @@ import type { VerifyFillPages } from "./smartLayoutServerVerify";
 
 export type SmartLayoutResult =
   | { kind: "already-healthy"; fill: number; limit: number }
-  | { kind: "too-sparse"; fill: number; limit: number }
+  | { kind: "expand-not-possible" }
   | {
       kind: "applied";
       band: FillBand;

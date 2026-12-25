@@ -31,6 +31,14 @@ export function createVerifyContext(verify: VerifyFillPages): VerifyContext {
   return { verify, cache: new Map() };
 }
 
+/** 只读缓存 peek（不发请求）：fallback 预算耗尽分支用它取已知页数，绝不额外打慢请求。 */
+export function peekVerifyCache(
+  ctx: VerifyContext,
+  config: ResumeFormatConfig,
+): number | null | undefined {
+  return ctx.cache.get(stableConfigKey(config));
+}
+
 /** 稳定序列化 config（排序键名），保证同一份配置不管键顺序如何都命中缓存。 */
 function stableConfigKey(config: ResumeFormatConfig): string {
   const sorted: Record<string, unknown> = {};

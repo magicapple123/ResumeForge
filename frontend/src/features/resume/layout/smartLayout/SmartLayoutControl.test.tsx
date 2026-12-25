@@ -82,17 +82,21 @@ describe("SmartLayoutControl — 常规收紧", () => {
     ).toBeInTheDocument();
     // 请求体带的是当前草稿版式 + extreme:false。
     expect(apiMocks.requestFillPlan).toHaveBeenCalledTimes(1);
-    expect(apiMocks.requestFillPlan).toHaveBeenCalledWith(7, {
-      template: "elegant",
-      format_name: "compact",
-      font_scale: "large",
-      format_config: LAYOUT.format_config,
-      page_limit: 1,
-      extreme: false,
-    });
-    // 探针按后端顺序注入候选自己的 css（超页时只量收紧档、首档 fits 即停，e1 放大档不浪费实测）；
-    // 写回后用**选中候选的非空 CSS** 再自检一次（不用空 CSS 冒充已应用结果）。
-    expect(probe.mock.calls.map(([css]) => css)).toEqual([t1.css, t2.css, t2.css]);
+    expect(apiMocks.requestFillPlan).toHaveBeenCalledWith(
+      7,
+      {
+        template: "elegant",
+        format_name: "compact",
+        font_scale: "large",
+        format_config: LAYOUT.format_config,
+        page_limit: 1,
+        extreme: false,
+      },
+      expect.any(AbortSignal), // P2-N3：计划请求透传 run 的 AbortSignal 以便真取消 HTTP
+    );
+    // 探针只在写回前的候选搜索阶段注入（超页只量收紧档、目标 health 早停，e1 放大档不浪费实测）；
+    // 写回后自检改用纯读量高 / store 同源 measure，绝不再调 measureWithProbe 重注旧 CSS（P2-N4）。
+    expect(probe.mock.calls.map(([css]) => css)).toEqual([t1.css, t2.css]);
     // 只写草稿一次：合并候选四旋钮、拉平分边页边距、保留其它键与其它版式字段。
     expect(onChangeSpy).toHaveBeenCalledTimes(1);
     const next = onChangeSpy.mock.calls[0][0] as ResumeLayout;
@@ -189,9 +193,8 @@ describe("SmartLayoutControl — 极限确认与常驻警示", () => {
       ([, body]) => body?.extreme === true,
     );
     expect(extremeCall?.[1]).toMatchObject({ extreme: true, page_limit: 1 });
-    expect(
-      screen.getByText(t("workbench.smartLayout.done", { limit: 1, fill: 98 })),
-    ).toBeInTheDocument();
+    // 2540/2600≈97.7% 高于 dense 0.96 不在健康带内：按可接受带显示「已尽量铺满」（健康带为 82%~96%）。
+    expect(screen.getByText(t("workbench.smartLayout.partial", { fill: 98 }))).toBeInTheDocument();
     expect(onChangeSpy).toHaveBeenCalledTimes(1);
     expect(onChangeSpy.mock.calls[0][0].format_config).toMatchObject({
       page_padding: 12,

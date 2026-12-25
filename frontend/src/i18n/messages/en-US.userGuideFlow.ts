@@ -46,7 +46,7 @@ const userGuideFlow = {
     "Above the preview you see what percentage of the page the body **takes up**, plus the order in which to fix things; for a multi-page Resume, check whether the last page is too empty.",
   "userGuideFlow.resume.step1.point11.lead": "Smart layout",
   "userGuideFlow.resume.step1.point11.text":
-    "The **Smart layout** button in the left “Typography” group is not only for overflow: when the Resume overflows it tightens step by step — “page margins → block spacing → line height → font size” — and when the last page is too empty it expands without exceeding the page limit. It writes only the current draft (undoable) — use “Save changes” to persist — and re-measures after writing back, reporting honestly if the result differs.",
+    "The **Smart layout** button in the left “Page setup” group is not only for overflow: when the Resume overflows it tightens step by step — “page margins → block spacing → line height → font size” — and when the last page is too empty it expands without exceeding the page limit. It writes only the current draft (undoable) — use “Save changes” to persist — and re-measures after writing back, reporting honestly if the result differs.",
   "userGuideFlow.resume.step1.point12.lead": "Extreme tier and confirmation",
   "userGuideFlow.resume.step1.point12.text":
     "When regular tightening still does not fit, a confirmation bar appears first; only after you confirm does **extreme layout** run (font from about 5px, line height down to 0.9, padding down to 0). If it still overflows it says how many pages are missing instead of pretending to succeed. The result row offers “Undo” to roll back the draft.",

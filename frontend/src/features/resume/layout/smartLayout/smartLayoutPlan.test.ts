@@ -101,8 +101,9 @@ describe("bandOf", () => {
     expect(bandOf(0.819, THRESHOLDS)).toBe("acceptable");
     expect(bandOf(0.82, THRESHOLDS)).toBe("health");
     expect(bandOf(0.96, THRESHOLDS)).toBe("health");
-    expect(bandOf(0.97, THRESHOLDS)).toBe("health");
-    expect(bandOf(1, THRESHOLDS)).toBe("health");
+    // P2-N1：超过 dense 0.96 上界不属健康带（留安全边距，不把 99%~100% 临界满当健康优选）
+    expect(bandOf(0.97, THRESHOLDS)).not.toBe("health");
+    expect(bandOf(1, THRESHOLDS)).not.toBe("health");
   });
 
   it("does not hardcode 0.82 / 0.70 — a different threshold set shifts every boundary", () => {
@@ -110,7 +111,8 @@ describe("bandOf", () => {
     expect(bandOf(0.29, custom)).toBe("sparse");
     expect(bandOf(0.3, custom)).toBe("acceptable");
     expect(bandOf(0.5, custom)).toBe("health");
-    expect(bandOf(0.69, custom)).toBe("health");
+    expect(bandOf(0.6, custom)).toBe("health");
+    expect(bandOf(0.69, custom)).not.toBe("health");
   });
 });
 
@@ -120,12 +122,12 @@ describe("pickTighten", () => {
   it("prefers the least-tightened candidate whose last page lands in the healthy band", () => {
     const list = [
       measured(PAGE * 1.25, 1, "t0"), // 不放
-      measured(PAGE * 1.0, 1, "t1"), // lastFill 1.0？被容差拉成 1 页，末页 1.0 → health
-      measured(PAGE * 0.95, 1, "t2"), // 0.95 → health
+      measured(PAGE * 1.0, 1, "t1"), // lastFill 1.0 超出 dense 0.96，不再算 health 优选
+      measured(PAGE * 0.95, 1, "t2"), // 0.95 ∈ [0.82, 0.96] health 带内且最饱满 → 选它
       measured(PAGE * 0.85, 1, "t3"), // 0.85 → health
     ];
     const choice = pickTighten(list, THRESHOLDS);
-    expect(choice?.key).toBe("t1");
+    expect(choice?.key).toBe("t2");
   });
 
   it("skips a fitting candidate that is too sparse and takes the fullest in-band one", () => {
@@ -304,16 +306,16 @@ describe("decideSmartLayout", () => {
     expect(decision).toEqual({ kind: "apply", candidate: expanded, band: "health" });
   });
 
-  it("reports too-sparse when even the largest expansion stays below the acceptable floor", () => {
+  it("reports expand-not-possible (nothing applied) when every expansion rung overflows", () => {
     const decision = decideSmartLayout({
       ...base,
-      current: { fits: true, pagesNeeded: 1, lastFill: 0.3 },
+      current: { fits: true, pagesNeeded: 1, lastFill: 0.81 },
       tighten: [],
       extreme: [],
-      // 放大档全都越页：没有可应用的结果，如实说内容少。
+      // 放大档全都越页：草稿根本没改，绝不能报「放大到上限仍只占 81%」。
       expand: [measured(PAGE * 1.02, 1, "e1", "expand")],
     });
-    expect(decision).toEqual({ kind: "too-sparse", fill: 0.3 });
+    expect(decision).toEqual({ kind: "expand-not-possible" });
   });
 
   it("handles a 4-page long CV without forcing it to the limit boundary", () => {

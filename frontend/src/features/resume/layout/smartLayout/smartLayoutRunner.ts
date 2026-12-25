@@ -38,6 +38,7 @@ import {
   rankCandidatePool,
   type VerifyFillPages,
 } from "./smartLayoutServerVerify";
+import { verifyWithCursor } from "./smartLayoutCursorVerify";
 
 /** 前端侧 AI pick 硬超时：略大于后端 5s 预算，超时按失败回落规则，不无限转圈。 */
 export const AI_PICK_TIMEOUT_MS = 6500;
@@ -50,9 +51,11 @@ export interface SmartRunnerArgs {
   currentMeasure: LayoutMeasure;
   measureWithProbe: (css: string) => LayoutMeasure | null;
   aiPick: boolean;
-  requestPick: (body: ResumeFillPickRequest) => Promise<ResumeFillPickResult>;
+  requestPick: (body: ResumeFillPickRequest, signal?: AbortSignal) => Promise<ResumeFillPickResult>;
   verifyPages?: VerifyFillPages;
   verifyBudgetMs?: number;
+  /** 可注入时钟（测试复核预算耗尽分支用），默认 Date.now。 */
+  now?: () => number;
   onAiPickingChange?: (active: boolean) => void;
   signal: AbortSignal;
   isCurrent: () => boolean;
@@ -61,7 +64,7 @@ export interface SmartRunnerArgs {
 export type SmartRunnerOutcome =
   | { kind: "aborted" }
   | { kind: "already-healthy"; fill: number }
-  | { kind: "too-sparse"; fill: number }
+  | { kind: "expand-not-possible" }
   | { kind: "cannot-fit"; over: number }
   | { kind: "need-extreme"; missingPages: number; effect: ResumeFillEffect | null }
   | { kind: "probe-failed" }
@@ -86,17 +89,53 @@ function yieldTurn(): Promise<void> {
 /** 超时 reject 哨兵（Symbol 不带用户文案；调用方 catch 后统一回落规则）。 */
 const TIMEOUT_REASON: unique symbol = Symbol("AI_PICK_TIMEOUT");
 
-/** AI pick 超时包装：到点 reject 由调用方统一走 catch 回落，不阻塞排版主流程。 */
-export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+/**
+ * 带真实 HTTP 中止的超时包装（P2-N3）：创建局部 AbortController 并链入外部 run signal；
+ * 到点同时 `controller.abort()`（真断开底层 fetch，后端 `is_disconnected` 可立刻停模型）
+ * 并 reject；外部 run 取消也直接 abort 局部 signal。收尾清理 timer 与监听器。
+ */
+export function withAbortTimeout<T>(
+  task: (signal: AbortSignal) => Promise<T>,
+  ms: number,
+  outerSignal?: AbortSignal,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(TIMEOUT_REASON), ms);
-    promise.then(
+    const local = new AbortController();
+    let settled = false;
+    const onOuterAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      local.abort();
+      reject(TIMEOUT_REASON);
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      outerSignal?.removeEventListener("abort", onOuterAbort);
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      local.abort();
+      reject(TIMEOUT_REASON);
+    }, ms);
+    if (outerSignal?.aborted) {
+      onOuterAbort();
+      return;
+    }
+    outerSignal?.addEventListener("abort", onOuterAbort, { once: true });
+    task(local.signal).then(
       (value) => {
-        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        cleanup();
         resolve(value);
       },
       (error) => {
-        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        cleanup();
         reject(error);
       },
     );
@@ -145,18 +184,22 @@ async function measureCandidates(
   thresholds: ResumeFillThresholds,
 ): Promise<MeasuredFillCandidate[] | "aborted" | "no-measure"> {
   const outcomes: FillProbeOutcome[] = [];
-  let fittingCount = 0;
-  const targetFits = direction === "tighten" && (args.aiPick || Boolean(args.verifyPages)) ? 3 : 1;
+  let healthCount = 0;
+  const targetHealthCount =
+    direction === "tighten" && (args.aiPick || Boolean(args.verifyPages)) ? 3 : 1;
+  let probed = 0;
   for (const candidate of candidates) {
     if (isStale(args)) return "aborted";
     const raw = args.measureWithProbe(candidate.css);
     if (!raw) return "no-measure";
     const outcome = measureFill(raw.usedHeight, raw.pageContentHeight, args.pageLimit);
     outcomes.push(outcome);
-    if (outcome.fits) fittingCount += 1;
+    probed += 1;
+    if (outcome.fits && bandOf(outcome.lastFill, thresholds) === "health") healthCount += 1;
     await yieldTurn();
     if (isStale(args)) return "aborted";
-    if (shouldStopProbe(direction, outcome, fittingCount, thresholds, targetFits)) break;
+    if (shouldStopProbe(direction, outcome, healthCount, thresholds, targetHealthCount, probed, 12))
+      break;
   }
   return withMeasurements(candidates.slice(0, outcomes.length), outcomes);
 }
@@ -217,7 +260,7 @@ export async function runSmartLayoutPlan(args: SmartRunnerArgs): Promise<SmartRu
   });
 
   if (decision.kind === "already-healthy") return { kind: "already-healthy", fill: decision.fill };
-  if (decision.kind === "too-sparse") return { kind: "too-sparse", fill: decision.fill };
+  if (decision.kind === "expand-not-possible") return { kind: "expand-not-possible" };
   if (decision.kind === "need-extreme") {
     return {
       kind: "need-extreme",
@@ -249,16 +292,21 @@ export async function runSmartLayoutPlan(args: SmartRunnerArgs): Promise<SmartRu
     if (pool.length >= 2) {
       args.onAiPickingChange?.(true);
       try {
-        const picked = await withTimeout(
-          args.requestPick({
-            candidates: pool.map((item) => toPickCandidate(item, plan.thresholds)),
-            summary: {
-              template: layout.template,
-              page_limit: pageLimit,
-              pages_needed: current.pagesNeeded,
-            },
-          }),
+        const picked = await withAbortTimeout(
+          (pickSignal) =>
+            args.requestPick(
+              {
+                candidates: pool.map((item) => toPickCandidate(item, plan.thresholds)),
+                summary: {
+                  template: layout.template,
+                  page_limit: pageLimit,
+                  pages_needed: current.pagesNeeded,
+                },
+              },
+              pickSignal,
+            ),
           AI_PICK_TIMEOUT_MS,
+          args.signal,
         );
         if (isStale(args)) return { kind: "aborted" };
         const match = pool.find((item) => item.key === picked?.choice);
@@ -273,10 +321,32 @@ export async function runSmartLayoutPlan(args: SmartRunnerArgs): Promise<SmartRu
     }
   }
 
-  // 服务端 PDF 页数复核（候选池：常规优先于极限；预算、maxTries、AbortSignal 三重收敛）。
+  // 服务端 PDF 页数复核：收紧方向走「游标续测 + 完整阶梯末档回退」（P1-N2），放大方向只做可行池复核。
   let verifiedServerPages: number | null = null;
-  if (decision.kind === "apply" && args.verifyPages) {
-    const ctx = createVerifyContext(args.verifyPages);
+  if (decision.kind === "apply" && args.verifyPages && chosen.direction !== "expand") {
+    const initialMeasured = mode === "extreme" ? measuredExtreme : measuredTighten;
+    const fullLadder = mode === "extreme" ? extremeCands : tightenCands;
+    const cursorVerdict = await verifyWithCursor({
+      fullLadder,
+      initialMeasured,
+      primary: chosen,
+      thresholds: plan.thresholds,
+      pageLimit,
+      baseConfig: layout.format_config,
+      measureWithProbe: args.measureWithProbe,
+      verifyPages: args.verifyPages,
+      verifyBudgetMs: args.verifyBudgetMs ?? DEFAULT_VERIFY_BUDGET_MS,
+      now: args.now,
+      signal: args.signal,
+      isCurrent: args.isCurrent,
+    });
+    if (cursorVerdict.kind === "aborted") return { kind: "aborted" };
+    if (cursorVerdict.kind === "probe-failed") return { kind: "probe-failed" };
+    chosen = cursorVerdict.candidate;
+    if (mode !== "extreme" && chosen.tier === "extreme") return { kind: "aborted" };
+    expectedOverflow = cursorVerdict.expectedOverflow;
+    verifiedServerPages = cursorVerdict.verifiedServerPages;
+  } else if (decision.kind === "apply" && args.verifyPages && chosen.direction === "expand") {
     const verifyPool = buildVerifyPool(
       chosen,
       { tighten: measuredTighten, extreme: measuredExtreme, expand: measuredExpand },
@@ -289,24 +359,15 @@ export async function runSmartLayoutPlan(args: SmartRunnerArgs): Promise<SmartRu
       fallbackCandidate: verifyPool.fallbackCandidate,
       pageLimit,
       baseConfig: layout.format_config,
-      ctx,
+      ctx: createVerifyContext(args.verifyPages),
       budgetMs: args.verifyBudgetMs ?? DEFAULT_VERIFY_BUDGET_MS,
       signal: args.signal,
       shouldContinue: args.isCurrent,
     });
     if (verdict.cancelled || isStale(args)) return { kind: "aborted" };
-    if (!verdict.candidate) {
-      // 放大档全部被服务端判超页：不写回任何改动，如实报内容较少。
-      return { kind: "too-sparse", fill: current.lastFill };
-    }
+    if (!verdict.candidate) return { kind: "expand-not-possible" };
     chosen = verdict.candidate;
-    // 双保险：常规模式（未经确认）绝不落极限候选。
-    if (mode !== "extreme" && chosen.tier === "extreme") return { kind: "aborted" };
-    expectedOverflow = verdict.exhausted || (verdict.pages != null && verdict.pages > pageLimit);
-    if (!verdict.exhausted && verdict.pages != null && verdict.pages <= pageLimit) {
-      // chooseVerifiedCandidate 验证的 config 与最终写回的 merged 完全一致（同一 chosen.config 合并）。
-      verifiedServerPages = verdict.pages;
-    }
+    verifiedServerPages = verdict.pages;
   }
 
   return {

@@ -409,7 +409,7 @@ const workbench = {
   // ── 智能排版（SmartLayoutControl / useSmartLayout）──────────────────
   "workbench.smartLayout.label": "智能排版",
   "workbench.smartLayout.hint":
-    "按篇幅上限自动收紧或放大字号、行距和间距，四边页边距拉平一致；不改文字和照片，结果可撤销",
+    "按篇幅上限自动收紧或放大字号、行距和间距，四边页边距拉平一致；不改模板、文字和照片，结果可撤销",
   "workbench.smartLayout.hintAria": "智能排版的说明",
   "workbench.smartLayout.running": "正在排满…",
   "workbench.smartLayout.unlimitedDisabled": "先选具体篇幅上限（不限篇幅时无需排满）",
@@ -425,6 +425,7 @@ const workbench = {
   "workbench.smartLayout.partial": "已尽量铺满 · 末页占用 {fill}%",
   "workbench.smartLayout.tooLittle":
     "内容较少，放大到上限仍只占 {fill}%（可补充内容或调小篇幅上限）",
+  "workbench.smartLayout.expandCannot": "放大一档就会超出页数上限，已保持当前版式不变",
   "workbench.smartLayout.alreadyDone": "当前已排好（末页占用 {fill}%）",
   "workbench.smartLayout.extremeApplied":
     "已启用极限排版：字号约 {fontPx}px、行高 {lineHeight}、页边距 {padding}mm；打印或放大查看可能难以辨认",
@@ -436,7 +437,7 @@ const workbench = {
     "当前已是最紧版式，仍超出上限 {over} 页；建议精简内容或增加页数",
   "workbench.smartLayout.extremeConfirmTitle": "启用极限排版确认",
   "workbench.smartLayout.extremeConfirmBody":
-    "还差约 {pages} 页。极限字号约 {fontPx}px、行高 {lineHeight}、区块间距 {gap}、页边距 {padding}mm，慎印",
+    "常规收紧后仍差{pages}页。极限字号约 {fontPx}px、行高 {lineHeight}、区块间距 {gap}、页边距 {padding}mm，恐难读",
   "workbench.smartLayout.extremeConfirmOk": "仍要排满",
   "workbench.smartLayout.extremeConfirmCancel": "取消",
 } as const;

@@ -149,10 +149,11 @@ export default function SmartLayoutControl({
           {t("workbench.smartLayout.alreadyDone", { fill: percent(result.fill) })}
         </div>
       );
-    } else if (result.kind === "too-sparse") {
+    } else if (result.kind === "expand-not-possible") {
+      // 草稿根本没改（首档放大就越页）：绝不写「放大到上限仍只占…」误导用户。
       resultBody = (
         <div className="resume-wb-smart-layout-result" role="status">
-          {t("workbench.smartLayout.tooLittle", { fill: percent(result.fill) })}
+          {t("workbench.smartLayout.expandCannot")}
         </div>
       );
     } else if (result.kind === "applied") {

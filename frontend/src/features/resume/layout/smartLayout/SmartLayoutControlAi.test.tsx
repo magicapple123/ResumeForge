@@ -32,7 +32,7 @@ const t2 = cand("regular-2", { config: { ...CAND_CONFIG_1, section_gap: 1.2 } })
 const t3 = cand("regular-3", { config: { ...CAND_CONFIG_1, section_gap: 1.1 } });
 
 function feasiblePreview(rendered: { used: number | null }) {
-  return makePreview({ [t1.css]: 2500, [t2.css]: 2450, [t3.css]: 2400 }, rendered);
+  return makePreview({ [t1.css]: 2444, [t2.css]: 2420, [t3.css]: 2400 }, rendered);
 }
 
 beforeEach(() => {
@@ -119,7 +119,7 @@ describe("SmartLayoutControl — 可选 AI 挑选", () => {
     const { ref } = feasiblePreview(rendered);
     const { onChangeSpy } = renderControl({
       previewRef: ref,
-      onChangeSpy: () => reflow(rendered, 2500),
+      onChangeSpy: () => reflow(rendered, 2444),
     });
 
     fireEvent.click(await screen.findByText(t("workbench.smartLayout.aiPick")));
@@ -143,7 +143,7 @@ describe("SmartLayoutControl — 可选 AI 挑选", () => {
     const { ref } = feasiblePreview(rendered);
     const { onChangeSpy } = renderControl({
       previewRef: ref,
-      onChangeSpy: () => reflow(rendered, 2500),
+      onChangeSpy: () => reflow(rendered, 2444),
     });
 
     fireEvent.click(await screen.findByText(t("workbench.smartLayout.aiPick")));
@@ -164,13 +164,13 @@ describe("SmartLayoutControl — 可选 AI 挑选", () => {
     const { ref } = feasiblePreview(rendered);
     renderControl({
       previewRef: ref,
-      onChangeSpy: () => reflow(rendered, 2500),
+      onChangeSpy: () => reflow(rendered, 2444),
     });
     await screen.findByText(t("workbench.smartLayout.aiPick"));
     fireEvent.click(runButton());
 
     expect(
-      await screen.findByText(t("workbench.smartLayout.done", { limit: 1, fill: 96 })),
+      await screen.findByText(t("workbench.smartLayout.done", { limit: 1, fill: 94 })),
     ).toBeInTheDocument();
     expect(apiMocks.requestFillPlanPick).not.toHaveBeenCalled();
   });
@@ -185,17 +185,17 @@ describe("SmartLayoutControl — 可选 AI 挑选", () => {
     apiMocks.requestFillPlan.mockResolvedValue(plan);
     apiMocks.requestFillPlanPick.mockResolvedValue({ choice: "regular-1", reason: "唯一" });
     const rendered = { used: 2800 as number | null };
-    const { ref } = makePreview({ [t1.css]: 2500 }, rendered);
+    const { ref } = makePreview({ [t1.css]: 2444 }, rendered);
     renderControl({
       previewRef: ref,
-      onChangeSpy: () => reflow(rendered, 2500),
+      onChangeSpy: () => reflow(rendered, 2444),
     });
 
     fireEvent.click(await screen.findByText(t("workbench.smartLayout.aiPick")));
     fireEvent.click(runButton());
 
     expect(
-      await screen.findByText(t("workbench.smartLayout.done", { limit: 1, fill: 96 })),
+      await screen.findByText(t("workbench.smartLayout.done", { limit: 1, fill: 94 })),
     ).toBeInTheDocument();
     expect(apiMocks.requestFillPlanPick).not.toHaveBeenCalled();
   });

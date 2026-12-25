@@ -95,6 +95,8 @@ export interface PanStart {
 /** 预览暴露给外部的命令式接口，只给「自动一页」等版式控件使用。 */
 export interface ResumePreviewHandle {
   measureWithProbe(css: string): LayoutMeasure | null;
+  /** 纯读量当前真实预览 DOM（不清空样式、不插入探针 style）；可选以兼容既有测试 mock。 */
+  measureCurrent?: () => LayoutMeasure | null;
   setLiveProbe(css: string): void;
 }
 

@@ -64,10 +64,15 @@ export function analyzeResumeLayout(
  *
  * `extreme: true` 只在用户确认过极限档后果之后才发 —— 常规档永远排在前面。
  */
-export function requestFillPlan(id: number, body: ResumeFillPlanRequest): Promise<ResumeFillPlan> {
+export function requestFillPlan(
+  id: number,
+  body: ResumeFillPlanRequest,
+  signal?: AbortSignal,
+): Promise<ResumeFillPlan> {
   return request(`/resumes/${id}/layout/fill-plan`, {
     method: "POST",
     body: JSON.stringify(body),
+    signal,
   });
 }
 
@@ -75,14 +80,17 @@ export function requestFillPlan(id: number, body: ResumeFillPlanRequest): Promis
  * 「智能排版」的可选 AI 挑选：只把实测后的最多 3 档数值摘要交给已配置的大模型挑一档。
  *
  * 未配置模型时后端返回 400；前端在此之前已隐藏入口，出错一律静默回落规则选择。
+ * `signal` 透传给 fetch，超时或 run 取消时真的断开 HTTP 连接（后端据此停止模型调用）。
  */
 export function requestFillPlanPick(
   id: number,
   body: ResumeFillPickRequest,
+  signal?: AbortSignal,
 ): Promise<ResumeFillPickResult> {
   return request(`/resumes/${id}/layout/fill-plan/pick`, {
     method: "POST",
     body: JSON.stringify(body),
+    signal,
   });
 }
 

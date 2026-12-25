@@ -252,7 +252,7 @@ const workbench = {
   // ── Smart layout (SmartLayoutControl / useSmartLayout) ──────────────
   "workbench.smartLayout.label": "Smart layout",
   "workbench.smartLayout.hint":
-    "Auto-tightens or expands font, line height, and spacing to fill the page limit; keeps text and photo size; undoable",
+    "Auto-tightens or expands font, line height, and spacing to fill the page limit; keeps template, text and photo size; undoable",
   "workbench.smartLayout.hintAria": "About Smart layout",
   "workbench.smartLayout.running": "Filling pages…",
   "workbench.smartLayout.unlimitedDisabled":
@@ -269,6 +269,8 @@ const workbench = {
   "workbench.smartLayout.partial": "Filled as much as possible · last page {fill}% full",
   "workbench.smartLayout.tooLittle":
     "Content is sparse: even at the largest size the last page is only {fill}% full (add content or lower the page limit)",
+  "workbench.smartLayout.expandCannot":
+    "Expanding even one step would exceed the page limit. Kept the current layout unchanged",
   "workbench.smartLayout.alreadyDone": "Already well filled (last page {fill}% full)",
   "workbench.smartLayout.extremeApplied":
     "Extreme layout is on: font about {fontPx}px, line height {lineHeight}, page margin {padding}mm. It may be hard to read when printed or zoomed in",
@@ -284,7 +286,7 @@ const workbench = {
     "This is already the tightest layout, still {over} page(s) over the limit. Trim content or add pages",
   "workbench.smartLayout.extremeConfirmTitle": "Confirm extreme layout",
   "workbench.smartLayout.extremeConfirmBody":
-    "About {pages} page(s) short. Extreme: ~{fontPx}px, line {lineHeight}, gap {gap}, margin {padding}mm; hard to read",
+    "After regular tightening, still ~{pages}p short. Extreme: ~{fontPx}px, line {lineHeight}, gap {gap}, margin {padding}mm; hard to read",
   "workbench.smartLayout.extremeConfirmOk": "Fill anyway",
   "workbench.smartLayout.extremeConfirmCancel": "Cancel",
 } as const;
