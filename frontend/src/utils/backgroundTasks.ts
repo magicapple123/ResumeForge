@@ -28,6 +28,7 @@ import {
   backgroundTaskKey,
   isTerminalTaskStatus,
   POLL_INTERVAL_MS,
+  shouldSuppressAttachedFailure,
   UNKNOWN_AFTER_FAILURES,
   type BackgroundTask,
   type BackgroundTaskKind,
@@ -223,17 +224,20 @@ function finish(key: string, task: BackgroundTask): void {
       dedupeKey: `background:${task.key}`,
     });
   } else if (task.status === "failed") {
-    notifyTaskDone({
-      kind: "error",
-      title: notices.failedTitle,
-      description: task.error || notices.failedDescription,
-      dedupeKey: `background:${task.key}:failed`,
-    });
-    notifyBackgroundTaskDone({
-      title: notices.failedTitle,
-      body: task.error || notices.failedDescription,
-      dedupeKey: `background:${task.key}:failed`,
-    });
+    // AI 润色卡片正开着时失败原因已画在卡片里：不再弹全局错误（卡片关闭仍照常提醒）。
+    if (!shouldSuppressAttachedFailure(task.kind, watchers)) {
+      notifyTaskDone({
+        kind: "error",
+        title: notices.failedTitle,
+        description: task.error || notices.failedDescription,
+        dedupeKey: `background:${task.key}:failed`,
+      });
+      notifyBackgroundTaskDone({
+        title: notices.failedTitle,
+        body: task.error || notices.failedDescription,
+        dedupeKey: `background:${task.key}:failed`,
+      });
+    }
   } else {
     notifyTaskDone({ kind: "warning", title: notices.cancelledTitle });
   }

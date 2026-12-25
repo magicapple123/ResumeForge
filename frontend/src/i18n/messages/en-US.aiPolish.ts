@@ -18,19 +18,26 @@ const aiPolish = {
   "aiPolish.label.result": "Rewritten text (edit it directly)",
   "aiPolish.aria.result": "Rewritten text",
 
-  "aiPolish.label.followUp": "Follow-up instruction (optional)",
-  "aiPolish.aria.followUp": "Follow-up instruction",
-  "aiPolish.placeholder.followUp": "e.g. Make it more concise / Highlight quantified results",
-
-  "aiPolish.label.instruction": "Your instruction (optional)",
-  "aiPolish.aria.instruction": "Polish instruction",
-  "aiPolish.placeholder.instruction":
-    "e.g. More concise, highlight achievements, restructure as STAR",
+  "aiPolish.label.requirement": "Rewrite instruction",
+  "aiPolish.label.requirementOptional": "Rewrite instruction (optional)",
+  "aiPolish.aria.requirement": "Rewrite instruction",
+  "aiPolish.placeholder.requirement": "e.g. Make it more concise / Highlight quantified results",
+  "aiPolish.requirement.help":
+    "Refine current result: result (+ edits) + instruction (required). Regenerate from original: original + instruction (blank = general polish); versions restore.",
 
   "aiPolish.action.start": "Start rewriting",
-  "aiPolish.action.continue": "Rewrite again with instruction",
-  "aiPolish.action.restart": "Start over from original",
+  "aiPolish.action.continue": "Refine current result",
+  "aiPolish.action.restart": "Regenerate from original",
   "aiPolish.action.replace": "Replace selection",
+  "aiPolish.tooltip.continue":
+    "Use the current result text (including manual edits) as the source and apply this instruction; an instruction is required",
+  "aiPolish.tooltip.restart":
+    "Use the original selected text as the source and regenerate with this instruction; leave it empty for general polishing",
+  "aiPolish.restartConfirm.title":
+    "The current result has manual edits. You can switch back to it in the version history after regenerating. Regenerate from the original?",
+  "aiPolish.version.group": "Rewrite result versions",
+  "aiPolish.version.edited": "Version {n} (edited)",
+  "aiPolish.version.generated": "Version {n} (AI generated)",
   /** Label shown in the header task bar: the task runs on the server, switching pages is fine. */
   "aiPolish.task.label": "Polish selected text",
 

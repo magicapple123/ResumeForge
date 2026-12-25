@@ -15,15 +15,20 @@
  */
 import { registerAiTaskResultSink } from "../../utils/aiTaskResultSink";
 
-/** 这一次是"从原文改写"还是"以上一版结果继续改写"。 */
+/** 这一次是"从原文改写"还是"在当前结果上改"。 */
 export type AiPolishMode = "compose" | "followUp";
 
 /** 发起一次润色时记下的输入，结果回来时与它配对。 */
 export interface AiPolishRequest {
-  /** 真正送进模型的那段文字（compose 是选区原文，followUp 是上一版结果）。 */
+  /** 真正送进模型的那段文字（compose 是选区原文，followUp 是当前结果文本）。 */
   text: string;
   instruction: string;
   mode: AiPolishMode;
+  /**
+   * 这次操作针对的选区原文（草稿按它恢复；缺省时回落到 text，兼容旧调用）。
+   * followUp 的 text 是上一版结果，不能再拿它当"选区原文"写草稿。
+   */
+  sourceText?: string;
 }
 
 /** 本 kind 的后端结果形状（加上发起时的输入，见 `AiPolishTaskResult`）。 */
@@ -134,14 +139,17 @@ export function applyAiPolishResult(taskId: number, data: Record<string, unknown
   if (!request) {
     // 刷新恢复：这一进程没记下输入，只有结果本身——保留一条最小结果，卡片按 taskId
     // 认不出是自己的，会静默忽略（不会把别处的改写填进当前选区）。
+    // 已有有效结果时不要用空 text 的单槽结果覆盖它。
+    if (latest && latest.text) return;
     latest = { taskId, text: "", instruction: "", mode: "compose", result };
     emit();
     return;
   }
   latest = { taskId, ...request, result };
   // 落盘：卡片可能已经卸载（用户切页了），回来时靠这份草稿接上结果。
+  // `text` 恒为选区原文（不是 followUp 发给模型的上一版结果），恢复时才能按 target.text 对上。
   writeAiPolishDraft({
-    text: request.text,
+    text: request.sourceText ?? request.text,
     instruction: request.instruction,
     result,
   });

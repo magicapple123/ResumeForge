@@ -99,7 +99,14 @@
   line-height: 1.6;
 }
 
-/* 「继续改写」那一行把卡片撑高了：动作区吸在卡片底边，用户在长结果里滚动时
+/* 结果版本条：多于 1 版才出现，紧凑排在结果框上方，不挤占卡片宽度。 */
+.rf-ai-polish-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+/* 结果态多了版本条与要求说明，动作区仍吸在卡片底边：用户在长结果里滚动时
    不必先滚到底才能替换/取消。背景必须不透明，否则滚上来的正文会从按钮底下透出来。 */
 .rf-ai-polish-actions {
   position: sticky;
@@ -111,14 +118,20 @@
   background: var(--rf-surface);
 }
 
-/* 结果超长时「继续改写」不可用，原因要写在要求框上方（按钮本身的灰态说不清为什么）。 */
+/* 结果超长时「在当前结果上改」不可用，原因要写在要求框上方（按钮灰态说不清为什么）。 */
 .rf-ai-polish-followup-warning {
   font-size: 12px;
 }
 
-.rf-ai-polish-followup {
+.rf-ai-polish-requirement {
   font-size: 13px;
   line-height: 1.6;
+}
+
+/* 结果态两按钮的作用说明：常驻小字，避免用户分不清底稿与要求框的作用范围。 */
+.rf-ai-polish-requirement-help {
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 /* 窄屏：卡片不能比视口还宽，否则左右都被裁掉。 */

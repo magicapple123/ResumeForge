@@ -22,6 +22,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AiPolishCard, { MAX_SELECTION_CHARS } from "./AiPolishCard";
 import { getLLMConfig } from "../../api/settings";
+import { t } from "../../i18n";
 import type { SelectionTarget } from "./selectionTarget";
 import { applyAiPolishResult, clearAiPolishDraft, readAiPolishDraft } from "./aiPolishStore";
 
@@ -29,6 +30,7 @@ const taskMocks = vi.hoisted(() => ({
   startAiTask: vi.fn(),
   attachAiTaskUi: vi.fn(() => () => {}),
   cancelAiTaskEntry: vi.fn(async () => undefined),
+  aiTaskKey: vi.fn((kind: string, id: number) => `${kind}#${id}`),
 }));
 
 vi.mock("../../utils/aiTaskEntry", () => taskMocks);
@@ -81,10 +83,9 @@ let startedIds: number[] = [];
  * `attempt` 是第几次发起（1 起）：一次用例里有多轮改写时不能只看最后一次。
  */
 async function finishTask(result: string, attempt = 1) {
-  // 等登记键挂上（卡片在 `startAiTask` 返回之后才登记输入）：那一刻才轮到轮询层派发。
   await waitFor(() => expect(startedIds.length).toBeGreaterThanOrEqual(attempt));
-  await waitFor(() => expect(taskMocks.attachAiTaskUi).toHaveBeenCalledTimes(attempt));
   const taskId = startedIds[attempt - 1];
+  await waitFor(() => expect(taskMocks.attachAiTaskUi).toHaveBeenCalledWith(`ai_polish#${taskId}`));
   await act(async () => {
     applyAiPolishResult(taskId, { result });
   });
@@ -115,7 +116,7 @@ function startButton(): HTMLElement {
  * 300ms 内跑完、图标随即移除，而 jsdom 不会推进动画——所以这里按名字片段匹配。
  */
 function continueButton(): HTMLElement {
-  return screen.getByRole("button", { name: /继续改写/ });
+  return screen.getByRole("button", { name: /在当前结果上改/ });
 }
 
 /** 「停止」按钮（`AbortButton` 的统一锚点）。 */
@@ -126,11 +127,12 @@ function stopButton(): HTMLElement | null {
 beforeEach(() => {
   getLLMConfigMock.mockResolvedValue(configuredModel());
   startedIds = [];
-  let nextId = 1;
   taskMocks.startAiTask.mockReset();
-  taskMocks.startAiTask.mockImplementation(async () => {
+  let nextId = 1;
+  taskMocks.startAiTask.mockImplementation(async (input: { onCreated?: (id: number) => void }) => {
     const id = nextId++;
     startedIds.push(id);
+    input.onCreated?.(id);
     return { id, key: `ai_polish#${id}` };
   });
   taskMocks.attachAiTaskUi.mockClear();
@@ -145,11 +147,11 @@ afterEach(() => {
 });
 
 describe("AiPolishCard 继续改写", () => {
-  it("以上一次改写结果作为输入，成功后原地换成新结果并清空要求", async () => {
+  it("在当前结果上改：以上一次改写结果作为输入，成功后原地换成新结果并清空要求", async () => {
     renderCard();
     await rewriteTo(FIRST);
 
-    fireEvent.change(screen.getByLabelText("继续改写要求"), {
+    fireEvent.change(screen.getByLabelText("改写要求"), {
       target: { value: "突出量化结果" },
     });
     fireEvent.click(continueButton());
@@ -166,20 +168,20 @@ describe("AiPolishCard 继续改写", () => {
       }),
     );
     // 要求已兑现 → 输入框清空；仍停在结果态（还能再改一轮）。
-    await waitFor(() => expect(screen.getByLabelText("继续改写要求")).toHaveValue(""));
-    expect(screen.queryByLabelText("润色要求")).toBeNull();
+    await waitFor(() => expect(screen.getByLabelText("改写要求")).toHaveValue(""));
+    expect(screen.getAllByLabelText("改写要求")).toHaveLength(1);
   });
 
   it("可以连着改多轮，每一轮都把上一轮的输出当输入", async () => {
     renderCard();
     await rewriteTo(FIRST);
 
-    fireEvent.change(screen.getByLabelText("继续改写要求"), { target: { value: "再精简" } });
+    fireEvent.change(screen.getByLabelText("改写要求"), { target: { value: "再精简" } });
     fireEvent.click(continueButton());
     await finishTask(SECOND, 2);
     await waitFor(() => expect(screen.getByLabelText("改写结果")).toHaveValue(SECOND));
 
-    fireEvent.change(screen.getByLabelText("继续改写要求"), {
+    fireEvent.change(screen.getByLabelText("改写要求"), {
       target: { value: "补上规模数据" },
     });
     fireEvent.click(continueButton());
@@ -194,45 +196,50 @@ describe("AiPolishCard 继续改写", () => {
     );
   });
 
-  it("任务失败时保留上一版结果与刚写的要求，再点一次可重试", async () => {
+  it("任务失败时卡片内报错并保留上一版结果与刚写的要求，再点一次可重试", async () => {
     renderCard();
     await rewriteTo(FIRST);
 
-    // 任务以失败收尾：没有结果交回，卡片只收起在飞态。
-    let onFinished: ((task: { status: string }) => void) | undefined;
+    let onFinished: ((task: { key: string; status: string; error?: string }) => void) | undefined;
     taskMocks.startAiTask.mockImplementationOnce(
-      async (input: { onFinished?: (task: { status: string }) => void }) => {
+      async (input: {
+        onCreated?: (id: number) => void;
+        onFinished?: (task: { key: string; status: string; error?: string }) => void;
+      }) => {
         onFinished = input.onFinished;
+        input.onCreated?.(99);
         return { id: 99, key: "ai_polish#99" };
       },
     );
-    fireEvent.change(screen.getByLabelText("继续改写要求"), { target: { value: "去掉形容词" } });
+    fireEvent.change(screen.getByLabelText("改写要求"), { target: { value: "去掉形容词" } });
     fireEvent.click(continueButton());
     await waitFor(() => expect(onFinished).toBeDefined());
-    // 终态回调由 `startAiTask` 负责接线，这里直接模拟轮询层的那次调用。
     await act(async () => {
-      onFinished?.({ status: "failed" });
+      onFinished?.({ key: "ai_polish#99", status: "failed", error: "润色失败：超时" });
     });
 
-    // 结果与要求都在：重试不该让用户重新输入一遍。
-    await waitFor(() => expect(stopButton()).toBeNull());
+    // 失败原因在卡片内可见；结果与要求都在：重试不该让用户重新输入一遍。
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("润色失败：超时"));
+    expect(stopButton()).toBeNull();
     expect(screen.getByLabelText("改写结果")).toHaveValue(FIRST);
-    expect(screen.getByLabelText("继续改写要求")).toHaveValue("去掉形容词");
+    expect(screen.getByLabelText("改写要求")).toHaveValue("去掉形容词");
 
     fireEvent.click(continueButton());
     await finishTask(SECOND, 2);
     await waitFor(() => expect(screen.getByLabelText("改写结果")).toHaveValue(SECOND));
-    expect(taskMocks.startAiTask.mock.calls[1][0]).toEqual(
+    const calls = taskMocks.startAiTask.mock.calls;
+    expect(calls[calls.length - 1]?.[0]).toEqual(
       expect.objectContaining({ payload: { text: FIRST, instruction: "去掉形容词" } }),
     );
   });
 
-  it("结果超过单次上限时禁用「继续改写」并说明原因", async () => {
+  it("结果超过单次上限时禁用「在当前结果上改」并说明原因", async () => {
     renderCard();
     await rewriteTo("字".repeat(MAX_SELECTION_CHARS + 1));
+    fireEvent.change(screen.getByLabelText("改写要求"), { target: { value: "再精简一点" } });
 
     expect(
-      screen.getByText(`待改写内容超过 ${MAX_SELECTION_CHARS} 字，请先手动精简`),
+      screen.getByText(t("aiPolish.followUp.tooLong", { limit: MAX_SELECTION_CHARS })),
     ).toBeInTheDocument();
     expect(continueButton()).toBeDisabled();
 
@@ -240,57 +247,71 @@ describe("AiPolishCard 继续改写", () => {
     const result = screen.getByLabelText("改写结果");
     fireEvent.change(result, { target: { value: FIRST } });
     expect(continueButton()).toBeEnabled();
-    expect(screen.queryByText(`待改写内容超过 ${MAX_SELECTION_CHARS} 字，请先手动精简`)).toBeNull();
+    expect(
+      screen.queryByText(t("aiPolish.followUp.tooLong", { limit: MAX_SELECTION_CHARS })),
+    ).toBeNull();
 
     fireEvent.click(continueButton());
     await finishTask(SECOND, 2);
     await waitFor(() => expect(screen.getByLabelText("改写结果")).toHaveValue(SECOND));
-    expect(taskMocks.startAiTask.mock.calls[1][0]).toEqual(
-      expect.objectContaining({ payload: expect.objectContaining({ text: FIRST }) }),
+    expect(taskMocks.startAiTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        payload: { text: FIRST, instruction: "再精简一点" },
+      }),
     );
   });
 
-  it("「重新改写」仍然从原文重来，不走上一版结果", async () => {
+  it("「从原文重新生成」从原文重来，不走上一次结果", async () => {
     renderCard();
     await rewriteTo(FIRST);
 
-    fireEvent.change(screen.getByLabelText("继续改写要求"), { target: { value: "再精简" } });
+    fireEvent.change(screen.getByLabelText("改写要求"), { target: { value: "再精简" } });
     fireEvent.click(continueButton());
     await finishTask(SECOND, 2);
     await waitFor(() => expect(screen.getByLabelText("改写结果")).toHaveValue(SECOND));
 
-    fireEvent.click(screen.getByRole("button", { name: "重新改写" }));
+    fireEvent.change(screen.getByLabelText("改写要求"), { target: { value: "更突出成果" } });
+    fireEvent.click(screen.getByRole("button", { name: "从原文重新生成" }));
     await finishTask(THIRD, 3);
     await waitFor(() => expect(screen.getByLabelText("改写结果")).toHaveValue(THIRD));
 
-    // 第三条任务回到原文（且首个要求为空），与"继续改写"是两条不同的路径。
+    // 第三条任务回到原文，但同样读当前可见要求框（不能暗读首轮隐藏要求）。
     expect(taskMocks.startAiTask.mock.calls[2][0]).toEqual(
-      expect.objectContaining({ payload: { text: ORIGINAL, instruction: "" } }),
+      expect.objectContaining({ payload: { text: ORIGINAL, instruction: "更突出成果" } }),
     );
   });
 
-  it("超长提示能被读屏播报：status 角色 + 输入框的 aria-describedby 指向它", async () => {
+  it("超长提示能被读屏播报：常驻说明与提示同时挂到 aria-describedby", async () => {
     renderCard();
     await rewriteTo("字".repeat(MAX_SELECTION_CHARS + 1));
 
-    const hint = screen.getByText(`待改写内容超过 ${MAX_SELECTION_CHARS} 字，请先手动精简`);
+    const hint = screen.getByText(t("aiPolish.followUp.tooLong", { limit: MAX_SELECTION_CHARS }));
     expect(hint).toHaveAttribute("role", "status");
-    expect(screen.getByLabelText("继续改写要求")).toHaveAttribute("aria-describedby", hint.id);
+    expect(screen.getByLabelText("改写要求")).toHaveAttribute(
+      "aria-describedby",
+      `rf-ai-polish-requirement-help ${hint.id}`,
+    );
 
-    // 提示消失后不能留下指向空节点的 aria-describedby。
+    // 提示消失后仍指向常驻说明，不能留下指向空节点的 id。
     fireEvent.change(screen.getByLabelText("改写结果"), { target: { value: FIRST } });
-    expect(screen.getByLabelText("继续改写要求")).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByLabelText("改写要求")).toHaveAttribute(
+      "aria-describedby",
+      "rf-ai-polish-requirement-help",
+    );
   });
 
-  it("「继续改写」在飞时「重新改写」是禁用的（不再『能点但没反应』）", async () => {
+  it("「在当前结果上改」在飞时「从原文重新生成」是禁用的（不再『能点但没反应』）", async () => {
     renderCard();
     await rewriteTo(FIRST);
+    fireEvent.change(screen.getByLabelText("改写要求"), { target: { value: "再精简" } });
 
     // 永不返回：把卡片钉在"继续改写进行中"。
     taskMocks.startAiTask.mockImplementationOnce(() => new Promise<never>(() => undefined));
     fireEvent.click(continueButton());
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "重新改写" })).toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "从原文重新生成" })).toBeDisabled(),
+    );
     // 与「替换选中」一致：整个卡片同一时刻只允许一条在飞。
     expect(screen.getByRole("button", { name: "替换选中" })).toBeDisabled();
     // 正在跑的那一颗反过来不该被置灰，否则看不出它在跑。
@@ -325,11 +346,11 @@ describe("AiPolishCard 换选区", () => {
 
     rerenderTo(rerender, makeTarget("负责渠道投放"));
 
-    // 结果态的东西全没了：改写结果框、继续改写要求框都不该在。
+    // 结果态的东西全没了：改写结果框、版本条都不该在。
     expect(screen.queryByLabelText("改写结果")).toBeNull();
-    expect(screen.queryByLabelText("继续改写要求")).toBeNull();
+    expect(screen.queryByRole("group", { name: "改写结果版本" })).toBeNull();
     // 回到填写要求的状态，且要求也是空的（上一段写的要求不该跟过来）。
-    expect(screen.getByLabelText("润色要求")).toHaveValue("");
+    expect(screen.getByLabelText("改写要求")).toHaveValue("");
     expect(startButton()).toBeInTheDocument();
     // 卡片里显示的是新选区的原文。
     expect(screen.getByRole("dialog", { name: "AI 润色" })).toHaveTextContent("负责渠道投放");
@@ -371,7 +392,7 @@ describe("AiPolishCard 的任务化（Q-10）", () => {
   it("改写走服务端任务：kind / payload / label 对得上，并声明界面正开着", async () => {
     renderCard();
 
-    fireEvent.change(screen.getByLabelText("润色要求"), { target: { value: "更简洁" } });
+    fireEvent.change(screen.getByLabelText("改写要求"), { target: { value: "更简洁" } });
     fireEvent.click(startButton());
 
     await finishTask(SECOND);
@@ -402,18 +423,19 @@ describe("AiPolishCard 的任务化（Q-10）", () => {
     expect(stopButton()).toBeNull();
   });
 
-  it("切页回来重新选中同一段文字：要求与上一版结果都还在（草稿恢复）", async () => {
+  it("切页回来重新选中同一段文字：结果与版本状态能从草稿恢复", async () => {
     const first = renderCard();
-    fireEvent.change(screen.getByLabelText("润色要求"), { target: { value: "改成 STAR 结构" } });
+    fireEvent.change(screen.getByLabelText("改写要求"), { target: { value: "改成 STAR 结构" } });
     fireEvent.click(startButton());
     await finishTask(FIRST);
     await waitFor(() => expect(readAiPolishDraft()?.result).toBe(FIRST));
+    // 成功后要求已兑现清空，草稿里的输入框状态也为空。
+    expect(readAiPolishDraft()?.instruction).toBe("");
     first.unmount();
 
     renderCard(makeTarget());
 
     expect(screen.getByLabelText("改写结果")).toHaveValue(FIRST);
-    // 要求也已经随草稿存下：用户想在同一版上再改一轮时不用重打。
-    expect(readAiPolishDraft()?.instruction).toBe("改成 STAR 结构");
+    expect(screen.getByLabelText("改写要求")).toHaveValue("");
   });
 });

@@ -217,10 +217,6 @@ const EXEMPTIONS: Record<string, Exemption> = {
     expires: REVIEW_DATE,
   },
   // —— 全局组件 ——
-  "rf-ai-polish-instruction": {
-    reason: "Input.TextArea 上的定位类，输入框视觉由 antd token 承担",
-    expires: REVIEW_DATE,
-  },
   "rf-entry-layout-node-inspector": {
     reason: "检查器 section，内部 ItemEditor 自带样式",
     expires: REVIEW_DATE,

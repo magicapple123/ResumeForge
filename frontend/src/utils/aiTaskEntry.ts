@@ -31,6 +31,13 @@ export interface StartAiTaskInput {
   /** 人话说明（页头任务面板直接显示）。 */
   label: string;
   /**
+   * 任务创建成功后、进入轮询前同步回调。
+   *
+   * 轮询会立刻拉一次进度，任务可能在 `startAiTask` 返回前就落终态；需要按 taskId
+   * 预登记输入的调用方必须在这个回调里登记，不能等 `await` 之后。
+   */
+  onCreated?: (id: number) => void;
+  /**
    * 终态回调。**成功不必在这里处理**（结果由 `aiTaskResultSink` 交回领域 store），
    * 这里只收失败与取消两种"没有结果要交回"的收尾。
    */
@@ -54,6 +61,8 @@ export async function startAiTask(input: StartAiTaskInput): Promise<StartedAiTas
     label: input.label,
   });
   const key = backgroundTaskKey(input.kind, snapshot.id);
+  // 必须在 watchAiTask 之前：watchAiTask 会立刻 tick，极快完成的结果会同步派发。
+  input.onCreated?.(snapshot.id);
   watchAiTask(snapshot, input.label, input.onFinished);
   return { id: snapshot.id, key };
 }

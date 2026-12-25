@@ -132,3 +132,14 @@ export function resumeTaskKey(id: number): string {
 export function isTerminalTaskStatus(status: BackgroundTaskStatus): boolean {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
+
+/**
+ * 失败通知是否被"界面正开着"抑制：只有 AI 润色卡片需要，失败原因直接显示在卡片里，
+ * 避免再弹全局错误；卡片关闭（watchers=false）时仍照常提醒。其他任务类型不受影响。
+ */
+export function shouldSuppressAttachedFailure(
+  kind: BackgroundTaskKind,
+  watchers: boolean,
+): boolean {
+  return kind === "ai_polish" && watchers;
+}

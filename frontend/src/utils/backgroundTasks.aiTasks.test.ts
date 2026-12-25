@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiTaskSnapshot } from "../types";
 import { t } from "../i18n";
 import {
+  attachTaskUi,
   backgroundTaskKey,
   cancelBackgroundTask,
   getBackgroundTasks,
@@ -270,6 +271,36 @@ describe("Q3 外部简历的两支任务", () => {
         (item) => item.title === t("backgroundTasks.aiTask.externalRisk.cancelled.title"),
       ),
     ).toBe(true);
+    expect(getBackgroundTasks()).toEqual([]);
+  });
+});
+
+describe("ISSUE-001 AI 润色失败通知去重", () => {
+  it("卡片附着时失败原因留在卡片内，不再发全局错误提醒", async () => {
+    aiMocks.getAiTask.mockResolvedValue(
+      makeAiTask({ kind: "ai_polish", status: "failed", error: "润色失败：超时" }),
+    );
+    watchAiTask(makeAiTask({ kind: "ai_polish" }), "润色选中的文字");
+    const detach = attachTaskUi("ai_polish#5");
+
+    await runOneTick();
+    detach();
+
+    expect(notices).toEqual([]);
+    expect(getBackgroundTasks()).toEqual([]);
+  });
+
+  it("卡片关闭（detach）后失败仍照常发全局错误提醒", async () => {
+    aiMocks.getAiTask.mockResolvedValue(
+      makeAiTask({ kind: "ai_polish", status: "failed", error: "润色失败：超时" }),
+    );
+    watchAiTask(makeAiTask({ kind: "ai_polish" }), "润色选中的文字");
+    const detach = attachTaskUi("ai_polish#5");
+    detach();
+
+    await runOneTick();
+
+    expect(notices.some((item) => item.kind === "error")).toBe(true);
     expect(getBackgroundTasks()).toEqual([]);
   });
 });

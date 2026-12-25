@@ -191,7 +191,7 @@ describe("AiPolishLayer 右键菜单", () => {
     fireEvent.click(menuItem("AI 润色"));
     await screen.findByRole("dialog", { name: "AI 润色" });
 
-    const area = screen.getByLabelText("润色要求");
+    const area = screen.getByLabelText("改写要求");
     // 焦点进卡片——真实用户点一下就到这里。
     (area as HTMLTextAreaElement).focus();
     fireEvent.change(area, { target: { value: "更简洁" } });

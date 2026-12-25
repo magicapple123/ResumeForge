@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * AI 润色浮层卡片：选中的文字、要求输入框、改写结果、继续改写、超长与未配置模型的提示。
+ * AI 润色浮层卡片：选中的文字、要求输入框、改写结果、继续在当前结果上改、超长与未配置模型的提示。
  *
  * ## 「还没有配置大模型」那段为什么是两条 key
  *
@@ -26,18 +26,25 @@ const aiPolish = {
   "aiPolish.label.result": "改写结果（可以直接改）",
   "aiPolish.aria.result": "改写结果",
 
-  "aiPolish.label.followUp": "继续改写要求（可选）",
-  "aiPolish.aria.followUp": "继续改写要求",
-  "aiPolish.placeholder.followUp": "例如：再精简一点 / 突出量化结果",
-
-  "aiPolish.label.instruction": "你的要求（可选）",
-  "aiPolish.aria.instruction": "润色要求",
-  "aiPolish.placeholder.instruction": "例如：更简洁、突出成果、改成 STAR 结构",
+  "aiPolish.label.requirement": "改写要求",
+  "aiPolish.label.requirementOptional": "改写要求（可选）",
+  "aiPolish.aria.requirement": "改写要求",
+  "aiPolish.placeholder.requirement": "例如：再精简一点 / 突出量化结果",
+  "aiPolish.requirement.help":
+    "「在当前结果上改」= 当前结果框内容（含手改）+ 此要求（须填）；「从原文重新生成」= 上方原文 + 此要求（可留空按通用润色，可在版本记录找回）",
 
   "aiPolish.action.start": "开始改写",
-  "aiPolish.action.continue": "继续改写",
-  "aiPolish.action.restart": "重新改写",
+  "aiPolish.action.continue": "在当前结果上改",
+  "aiPolish.action.restart": "从原文重新生成",
   "aiPolish.action.replace": "替换选中",
+  "aiPolish.tooltip.continue":
+    "以当前结果框里的内容（含手动修改）为底稿，按上方要求再改一轮；要求必填",
+  "aiPolish.tooltip.restart": "以最初选中的原文为底稿，按上方要求重新生成；要求可留空按通用润色",
+  "aiPolish.restartConfirm.title":
+    "当前结果有手动修改，重新生成后可切换版本找回。确定从原文重新生成？",
+  "aiPolish.version.group": "改写结果版本",
+  "aiPolish.version.edited": "第 {n} 版（已手改）",
+  "aiPolish.version.generated": "第 {n} 版（AI 生成）",
   /** 页头任务条上的说明：这条任务在服务端跑，切页也不中断。 */
   "aiPolish.task.label": "润色选中的文字",
 
