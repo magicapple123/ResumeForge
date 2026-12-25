@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from ...models.job import Job
 from ...models.resume import ResumeRecord
 from ...models.versions import (
+    VERSION_SOURCE_ASSISTANT,
     VERSION_SOURCE_MANUAL,
     VERSION_SOURCE_RESTORE,
     ResumeVersion,
@@ -392,8 +393,16 @@ def restore_version(
     *,
     expected_revision: int | None,
 ) -> tuple[ResumeRecord, ResumeVersion]:
-    """恢复历史版本：条件写当前简历（revision+1），再记一条 source=restore 的版本。"""
+    """恢复历史版本：条件写当前简历（revision+1），再记一条 source=restore 的版本。
+
+    被覆盖的当前正文若尚未出现在任何版本快照里，先在同一事务内补一条「恢复前自动备份」，
+    保证用户恢复错版本也能从历史版本回滚；冲突时不写任何版本行也不提交。
+    """
     version = _get_version(db, record.id, version_id)
+    pre_content = _snapshot_content(record.content)
+    pre_context = layout_snapshot(db, record)
+    pre_sha = canonical_content_sha256(pre_content)
+    pre_revision = int(record.revision or 0)
     saved = _conditional_update(
         db,
         record_id=record.id,
@@ -402,6 +411,31 @@ def restore_version(
     )
     if saved is None:
         raise VersionNotFound("简历记录不存在或已被删除")
+    existing_sha = db.execute(
+        select(ResumeVersion.id)
+        .where(ResumeVersion.resume_id == saved.id, ResumeVersion.content_sha256 == pre_sha)
+        .limit(1)
+    ).first()
+    if existing_sha is None:
+        job_id, job_title, company = _job_snapshot(db, saved, None)
+        db.add(
+            ResumeVersion(
+                resume_id=saved.id,
+                name=f"恢复前自动备份 r{pre_revision}"[:256],
+                change_summary="恢复历史版本前自动保留的原正文快照"[:2000],
+                job_id=job_id,
+                job_title=job_title,
+                company=company,
+                content=pre_content,
+                render_context=pre_context,
+                content_sha256=pre_sha,
+                params_sha256=params_sha256(pre_context),
+                source_revision=pre_revision,
+                parent_version_id=None,
+                source=VERSION_SOURCE_ASSISTANT,
+                context_snapshot=copy.deepcopy(getattr(saved, "context_snapshot", None)),
+            )
+        )
     context = layout_snapshot(db, saved)
     record_version = ResumeVersion(
         resume_id=saved.id,

@@ -34,6 +34,7 @@ run_tool 委托既有工具 handler（tool_runner），不改任何业务逻辑�
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
@@ -147,7 +148,9 @@ class CreateResumeVersionInput(BaseModel):
     resume_id: int = Field(ge=1, description="简历 id（先用 list_resumes 查）")
     name: str = Field(min_length=1, max_length=256, description="版本名称")
     change_summary: str = Field(default="", max_length=2000, description="可选，本次改动摘要")
-    parent_version_id: int | None = Field(default=None, ge=1, description="可选，派生自哪个历史版本")
+    parent_version_id: int | None = Field(
+        default=None, ge=1, description="可选，派生自哪个历史版本"
+    )
 
 
 class RestoreResumeVersionInput(BaseModel):
@@ -178,16 +181,34 @@ def _run_create_resume_version(db: Session, payload: CreateResumeVersionInput) -
         raise ActionError("invalid_request", str(exc)) from exc
     return ActionOutcome(
         summary=f"已为简历「{record.title}」保存版本「{version.name}」",
+        text=json.dumps(
+            {
+                "id": version.id,
+                "name": version.name,
+                "resume_id": version.resume_id,
+                "source_revision": version.source_revision,
+            },
+            ensure_ascii=False,
+        ),
         changed=True,
         data=versions.version_brief(version),
     )
 
 
 def _run_restore_resume_version(db: Session, payload: RestoreResumeVersionInput) -> ActionOutcome:
+    from ...resume.resume_out import build_resume_out
+
     try:
         record = live_resume_or_raise(db, payload.resume_id)
-        _, record_version = versions.restore_version(
-            db, record, payload.version_id, expected_revision=payload.expected_revision
+        # 乐观锁防线：模型未传 expected_revision 时取当前读到的 revision 做原子条件写，
+        # 绝不把 None 透传给 _conditional_update 触发无条件覆盖。
+        expected = (
+            payload.expected_revision
+            if payload.expected_revision is not None
+            else int(record.revision or 0)
+        )
+        saved, record_version = versions.restore_version(
+            db, record, payload.version_id, expected_revision=expected
         )
     except versions.VersionNotFound as exc:
         raise ActionError("not_found", str(exc)) from exc
@@ -198,16 +219,27 @@ def _run_restore_resume_version(db: Session, payload: RestoreResumeVersionInput)
             "conflict",
             f"简历已有更新版本（当前 revision={exc.current_revision}），请刷新后再恢复",
         ) from exc
+    out = VersionRestoreOut(
+        version=VersionOut.model_validate(versions.version_brief(record_version)),
+        resume=build_resume_out(saved, db),
+        revision=int(saved.revision or 0),
+    )
+    brief = {
+        "id": record_version.id,
+        "name": record_version.name,
+        "resume_id": record.id,
+        "restored_version_id": payload.version_id,
+        "revision": out.revision,
+    }
     return ActionOutcome(
         summary=f"已把简历「{record.title}」恢复到版本「{record_version.name}」",
+        text=json.dumps(brief, ensure_ascii=False),
         changed=True,
-        data=versions.version_brief(record_version),
+        data=out.model_dump(mode="json"),
     )
 
 
-def _preview_create_resume_version(
-    db: Session, payload: CreateResumeVersionInput
-) -> WritePreview:
+def _preview_create_resume_version(db: Session, payload: CreateResumeVersionInput) -> WritePreview:
     from ...assistant_tools.authorization import FieldChange, WritePreview
 
     record = live_resume_or_raise(db, payload.resume_id)

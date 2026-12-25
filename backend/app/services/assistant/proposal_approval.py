@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 from ...runtime import dataset_scope
 from ...runtime.dataset_scope import DatasetScopeError
 from ...runtime.log_fields import safe_log_text
+from ..actions.spec import ActionError
 from ..assistant_tools import get_tool
 from ..assistant_tools import policy as tool_policy
 from ..assistant_tools.authorization import (
@@ -206,6 +207,17 @@ def _execute_handler(
                     409,
                     "写入结果未知（执行过程中数据已经提交，随后步骤失败），本提案不会再次执行",
                 ) from exc
+            if isinstance(exc, ActionError):
+                # 契约层业务错误（如 revision 乐观锁冲突 code="conflict"）按自身 HTTP 语义
+                # 原样返回（409），不降级成笼统的 422「写入执行失败」，也不自动重试覆盖。
+                mark_failed(proposal_id, exc.message[:200], factory=factory)
+                logger.info(
+                    "提案 %s 执行被业务规则拒绝（%s）error_type=%s",
+                    safe_log_text(proposal_id),
+                    safe_log_text(exc.code),
+                    type(exc).__name__,
+                )
+                raise ProposalApprovalError(exc.http_status, exc.message) from exc
             mark_failed(proposal_id, "写入执行失败，本次未提交", factory=factory)
             logger.warning(
                 "提案 %s 执行失败（%s）error_type=%s",

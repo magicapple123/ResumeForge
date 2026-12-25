@@ -74,30 +74,54 @@ def _qualitative_outcome(result: JobMatchResult, *, summary: str, changed: bool)
     )
 
 
+def _job_or_not_found(db: Session, job_id: int) -> Job:
+    """岗位存在且未软删才可用（回收站岗位不得读分析/生成分析，且不触发 provider）。"""
+    job = db.get(Job, job_id)
+    if job is None or job.deleted_at is not None:
+        raise ActionError("not_found", "岗位不存在、已被删除或位于回收站")
+    return job
+
+
 def _run_get_job_match(db: Session, payload: GetJobMatchInput) -> ActionOutcome:
-    job = db.get(Job, payload.job_id)
-    if job is None:
-        raise ActionError("not_found", "岗位不存在或已被删除")
+    from datetime import UTC, datetime
+
+    job = _job_or_not_found(db, payload.job_id)
     row = latest_match(db, payload.job_id)
     if row is None:
+        # 与真实 GET /match-analysis 的「未分析空壳」同形，且过 http.response_model（JobMatchOut）。
+        now = datetime.now(UTC)
+        empty_out = JobMatchOut(
+            id=0,
+            job_id=job.id,
+            job_title=job.title,
+            company=job.company,
+            result=JobMatchResult(),
+            hard_gate="unknown",
+            requires_confirm=False,
+            model="",
+            created_at=now,
+            updated_at=now,
+            reference_score=None,
+        )
         return ActionOutcome(
             summary="该岗位还没有匹配分析",
             text="尚未生成匹配分析，可让助手对该岗位运行 analyze_job_match。",
             changed=False,
+            data=empty_out.model_dump(mode="json"),
         )
     result = JobMatchResult.model_validate(row.result)
+    # data 对齐 JobMatchOut 包装形状（供 HttpRoute response_model 校验）；text 只放定性结论给模型。
+    out = JobMatchOut.model_validate(row).model_dump(mode="json")
     return ActionOutcome(
         summary=f"已读到岗位「{row.job_title}」的匹配结论",
         text=result.model_dump_json(),
         changed=False,
-        data=result.model_dump(),
+        data=out,
     )
 
 
 def _run_analyze_job_match(db: Session, payload: AnalyzeJobMatchInput) -> ActionOutcome:
-    job = db.get(Job, payload.job_id)
-    if job is None:
-        raise ActionError("not_found", "岗位不存在或已被删除")
+    job = _job_or_not_found(db, payload.job_id)
     try:
         profile, profile_text, resume_text = match_source_texts(
             db, job, resume_id=payload.resume_id
@@ -139,8 +163,8 @@ def _run_analyze_job_match(db: Session, payload: AnalyzeJobMatchInput) -> Action
 def _preview_analyze_job_match(db: Session, payload: AnalyzeJobMatchInput) -> WritePreview:
     from ...assistant_tools.authorization import FieldChange, WritePreview
 
-    job = db.get(Job, payload.job_id)
-    target = job.title if job is not None else f"岗位 #{payload.job_id}"
+    job = _job_or_not_found(db, payload.job_id)
+    target = job.title
     changes = [
         FieldChange(field="岗位", before=None, after=target),
     ]

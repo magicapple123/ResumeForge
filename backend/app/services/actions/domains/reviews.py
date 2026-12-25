@@ -7,9 +7,10 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from ....schemas.interview_history import (
     InterviewReviewRecordCreate,
@@ -34,9 +35,14 @@ class ListReviewsInput(BaseModel):
 
 
 class GetReviewInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # 路由路径参数真名 record_id；工具 schema 暴露友好名 review_id（两个名字均可校验通过）。
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
-    review_id: int = Field(ge=1, description="复盘记录 id（先用 list_reviews 查）")
+    record_id: int = Field(
+        ge=1,
+        validation_alias=AliasChoices("review_id", "record_id"),
+        description="复盘记录 id（先用 list_reviews 查）",
+    )
 
 
 def _run_list_reviews(db: Session, payload: ListReviewsInput) -> ActionOutcome:
@@ -45,23 +51,34 @@ def _run_list_reviews(db: Session, payload: ListReviewsInput) -> ActionOutcome:
 
 
 def _run_get_interview_review(db: Session, payload: GetReviewInput) -> ActionOutcome:
-    """单条复盘：与 ``GET /api/interview/reviews/{id}`` 同一个服务函数。"""
-    record = interview_history.review_or_none(db, payload.review_id)
+    """单条复盘：与 ``GET /api/interview/reviews/{record_id}`` 同一个服务函数。"""
+    record = interview_history.review_or_none(db, payload.record_id)
     if record is None:
         raise ActionError("not_found", "复盘记录不存在或已被删除")
+    data = InterviewReviewRecordOut.model_validate(record).model_dump(mode="json")
     return ActionOutcome(
         summary=f"已读到复盘「{record.job_title or record.company}」",
-        data=InterviewReviewRecordOut.model_validate(record).model_dump(),
+        text=json.dumps(data, ensure_ascii=False),
+        data=data,
     )
 
 
-def _run_create_interview_review(db: Session, payload: InterviewReviewRecordCreate) -> ActionOutcome:
+def _run_create_interview_review(
+    db: Session, payload: InterviewReviewRecordCreate
+) -> ActionOutcome:
     """保存一次复盘：与 ``POST /api/interview/reviews`` 同一个服务函数。"""
     record = interview_history.create_review(db, payload)
+    brief = {
+        "id": record.id,
+        "job_title": record.job_title,
+        "company": record.company,
+        "question_count": len(record.questions or []),
+    }
     return ActionOutcome(
         summary=f"已保存面试复盘（{record.job_title or record.company}）",
+        text=json.dumps(brief, ensure_ascii=False),
         changed=True,
-        data=InterviewReviewRecordOut.model_validate(record).model_dump(),
+        data=InterviewReviewRecordOut.model_validate(record).model_dump(mode="json"),
     )
 
 
@@ -126,7 +143,7 @@ def review_actions() -> dict[str, ActionSpec]:
         service_entry="interview.interview_history.review_or_none",
         http=HttpRoute(
             "GET",
-            "/api/interview/reviews/{review_id}",
+            "/api/interview/reviews/{record_id}",
             InterviewReviewRecordOut,
             tags=("interview-history",),
         ),

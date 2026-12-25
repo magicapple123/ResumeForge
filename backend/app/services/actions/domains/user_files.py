@@ -62,8 +62,11 @@ def _run_read_user_file(db: Session, payload: ReadUserFileInput) -> ActionOutcom
     if not loaded["text"].strip():
         return ActionOutcome(
             summary=f"文件「{meta['original_name']}」无可读取文字",
-            text="图片或无文字内容的文件请下载查看，助手无法读取其中的文字。",
-            data=meta,
+            text=(
+                f"文件「{meta['original_name']}」是图片、无文字内容或暂不支持提取文字的格式，"
+                "没有可读取的文字，请下载查看。"
+            ),
+            data=loaded,
         )
     return ActionOutcome(
         summary=f"已读取文件「{meta['original_name']}」",
@@ -119,9 +122,9 @@ def user_file_actions() -> dict[str, ActionSpec]:
     read_user_file = ActionSpec(
         name="read_user_file",
         description=(
-            "读取某份文件副本的元信息与已提取文字（资料箱附件、简历照片、岗位备注图、"
-            "备选岗位截图、助手消息附件）。用户问「这份附件写了什么」「那张截图里的内容」时用它，"
-            "先按 list_user_files 拿到文件 id。图片/无文字文件会如实说明读不到文字，不要编造。"
+            "读取某份文件副本的元信息与已提取文字（资料箱 PDF/Word/文本附件等）。"
+            "用户问「这份附件写了什么」「某份 PDF/Word/文本附件的内容」时用它，"
+            "先按 list_user_files 拿到文件 id。图片/无文字文件会如实说明无文字请下载查看，不做 OCR、不编造。"
         ),
         input_model=ReadUserFileInput,
         permission=Permission.READ_ONLY,

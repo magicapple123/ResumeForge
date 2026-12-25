@@ -200,8 +200,11 @@ def test_get_job_match_missing_and_no_record(db_session):
 def test_analyze_match_preview_and_missing_job_404(db_session):
     spec = _spec("analyze_job_match")
     payload = spec.input_model(job_id=999999)
-    preview = spec.preview(db_session, payload)
-    assert preview.target and preview.changes
+    # 不存在/软删岗位的写前预览也必须在执行前以 not_found 拒绝（与 404 路由语义一致），
+    # 不再给出一张指向不存在岗位的确认卡。
+    with pytest.raises(ActionError) as preview_info:
+        spec.preview(db_session, payload)
+    assert preview_info.value.code == "not_found"
 
     with pytest.raises(ActionError) as info:
         spec.run(db_session, payload)

@@ -148,11 +148,17 @@ def test_restore_creates_new_current_version_and_keeps_history(client, db_sessio
     assert body["version"]["parent_version_id"] == version["id"]
     after = _resume(client, resume_id)
     assert _summary(after["content"]) == "版本 A"
-    # 历史版本与已冻结的交付记录都不变；版本列表多了一条 restore。
+    # 历史版本与已冻结的交付记录都不变；版本列表多了「恢复前自动备份」与一条 restore。
     original = client.get(f"/api/resumes/{resume_id}/versions/{version['id']}").json()
     assert _summary(original["content"]) == "版本 A"
     versions = client.get(f"/api/resumes/{resume_id}/versions").json()["items"]
-    assert len(versions) == 2
+    assert len(versions) == 3
+    restore_items = [item for item in versions if item["source"] == "restore"]
+    assert len(restore_items) == 1
+    backups = [item for item in versions if item["name"].startswith("恢复前自动备份")]
+    assert len(backups) == 1
+    backup_detail = client.get(f"/api/resumes/{resume_id}/versions/{backups[0]['id']}").json()
+    assert _summary(backup_detail["content"]) == "版本 B"  # 被覆盖的正文可回滚找回
     assert db_session.query(ResumeDeliveryRecord).count() == delivery_before
 
 
@@ -286,7 +292,9 @@ def test_selective_sync_writes_header_field_by_id(client):
         ]
     )
     _save_content(client, resume_id, content)
-    variant = client.post(f"/api/resumes/{resume_id}/variants", json={"name": "页眉同步变体"}).json()
+    variant = client.post(
+        f"/api/resumes/{resume_id}/variants", json={"name": "页眉同步变体"}
+    ).json()
     variant_detail = client.get(f"/api/resumes/{resume_id}/variants/{variant['id']}").json()
     name_item = next(
         item for item in variant_detail["content"]["header"]["items"] if item["key"] == "name"
@@ -294,9 +302,7 @@ def test_selective_sync_writes_header_field_by_id(client):
 
     # 改当前简历的姓名（v2 文档原样写回），再按 id 路径同步到变体。
     current = _resume(client, resume_id)["content"]
-    next(
-        item for item in current["header"]["items"] if item["key"] == "name"
-    )["value"] = "张同步"
+    next(item for item in current["header"]["items"] if item["key"] == "name")["value"] = "张同步"
     _save_content(client, resume_id, current)
 
     response = client.post(
@@ -373,9 +379,7 @@ def test_versions_are_dataset_scoped_and_backed_up(client, db_session):
 
 
 def _export_input(client, resume_id: int, variant_id: int) -> dict:
-    response = client.get(
-        f"/api/resumes/{resume_id}/variants/{variant_id}/export-input"
-    )
+    response = client.get(f"/api/resumes/{resume_id}/variants/{variant_id}/export-input")
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -475,15 +479,11 @@ def test_variant_export_input_rejects_bad_layout_and_404s(client):
         f"/api/resumes/{resume_id}/variants/{variant['id']}", json={"layout": [1, 2]}
     )
     assert bad_shape.status_code == 422
-    assert (
-        client.get(f"/api/resumes/{resume_id}/variants/9999/export-input").status_code == 404
-    )
+    assert client.get(f"/api/resumes/{resume_id}/variants/9999/export-input").status_code == 404
     other = _create_resume(client, "另一份")
     foreign = client.post(f"/api/resumes/{other}/variants", json={"name": "别人的变体"}).json()
     assert (
-        client.get(
-            f"/api/resumes/{resume_id}/variants/{foreign['id']}/export-input"
-        ).status_code
+        client.get(f"/api/resumes/{resume_id}/variants/{foreign['id']}/export-input").status_code
         == 404
     )
 

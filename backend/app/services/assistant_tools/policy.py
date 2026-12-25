@@ -78,6 +78,7 @@ ALWAYS_PROPOSAL_TOOLS = frozenset(
         "update_job_preference",
         "apply_start",
         # 恢复历史版本会覆盖当前正文（虽可再回退）：完全权限下也必须先看版本差异再确认。
+        # 其预览/提案锁定 revision 乐观锁（见 proposal_locks.py 与 document_versions.restore_version）。
         "restore_resume_version",
     }
 )
@@ -194,6 +195,22 @@ WRITE_INTENT_RE = re.compile(
 )
 
 
+def _is_write_decl(item: object) -> bool:
+    """判断工具声明是否写工具：同时支持 ``Tool`` 对象与 OpenAI dict 声明。
+
+    OpenAI dict 没有 ``.writes`` 属性（``getattr`` 恒 False）；按 ``function.name`` 查注册表
+    ``tool_writes`` 判定，绝不往发给模型的 JSON 里加 ``writes`` 私有键。
+    """
+    if isinstance(item, dict):
+        from ._registry import tool_writes
+
+        fn = item.get("function")
+        raw_name = fn.get("name") if isinstance(fn, dict) else None
+        name = str(raw_name or item.get("name") or "")
+        return tool_writes(name) if name else False
+    return bool(getattr(item, "writes", False))
+
+
 def tools_for_turn(
     tools: list, *, latest_user_text: str, session_used_writes: bool, relaxed: bool
 ) -> list:
@@ -206,4 +223,4 @@ def tools_for_turn(
         return tools
     if session_used_writes or WRITE_INTENT_RE.search(latest_user_text or ""):
         return tools
-    return [tool for tool in tools if not getattr(tool, "writes", False)]
+    return [tool for tool in tools if not _is_write_decl(tool)]

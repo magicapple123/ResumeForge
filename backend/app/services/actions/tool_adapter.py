@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
@@ -49,6 +50,7 @@ def _file_projection(tool_name: str, data: Any) -> dict[str, Any] | None:
     if isinstance(size, int) and not isinstance(size, bool):
         projected["size"] = int(size)
     return projected
+
 
 # 只对**工具 schema** 生效的瘦身键：模型侧不需要这些 JSON-schema 装饰，留着会按
 # 每个参数几十字节地推高每轮固定 prompt（test_assistant_prompt_budget 的 45,000
@@ -193,6 +195,26 @@ def _run_action(spec: ActionSpec, db: Session, arguments: dict[str, Any]) -> Act
     return outcome
 
 
+def _model_text(outcome: ActionOutcome) -> str:
+    """模型侧结果正文：显式 ``text`` 优先；漏填时兜底序列化 ``data``，再退到 ``summary``。
+
+    执行链把 ``ToolResult.text`` 原样写进 ``record["result_text"]`` 再作为 tool 消息喂给模型；
+    空 ``text`` 会让模型收到空字符串工具结果（ISSUE-018 P0-1）。
+    """
+    if isinstance(outcome.text, str) and outcome.text.strip():
+        return outcome.text
+    if outcome.data is not None:
+        if isinstance(outcome.data, BaseModel):
+            return outcome.data.model_dump_json()
+        try:
+            dumped = json.dumps(outcome.data, ensure_ascii=False, default=str)
+        except (TypeError, ValueError):
+            dumped = ""
+        if dumped and dumped not in ("{}", "null", '""'):
+            return dumped
+    return outcome.summary or ""
+
+
 def as_tool(spec: ActionSpec) -> Tool:
     """按 ActionSpec 生成现有工具层的 ``Tool``（只生成、不注册）。"""
     if not isinstance(spec, ActionSpec):
@@ -218,7 +240,7 @@ def as_tool(spec: ActionSpec) -> Tool:
         outcome = _run_action(spec, db, arguments)
         # ToolResult 没有 data 字段：data 是路由返回体，模型侧只该看到 text/summary。
         return ToolResult(
-            text=outcome.text,
+            text=_model_text(outcome),
             summary=outcome.summary,
             link=outcome.link,
             changed=outcome.changed,

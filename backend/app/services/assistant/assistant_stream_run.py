@@ -25,7 +25,7 @@ from ..assistant_limits import (
 )
 from ..assistant_tools import policy as tool_policy
 from ..assistant_tools.data_scope import get_enabled_scopes
-from ..assistant_tools.tool_discovery import assemble_turn_tools
+from ..assistant_tools.tool_discovery import assemble_turn_tools, has_used_write_tool
 from ..llm.base import BaseLLMProvider
 from ..llm.tool_messages import assistant_tool_call_message
 from ..mcp import dispatch as mcp_dispatch
@@ -241,7 +241,7 @@ async def _run_rounds(run: StreamRun) -> AsyncGenerator[str, None]:
             discovered=run.discovered_tools,
             latest_user_text=run.payload.content or "",
             relaxed=relaxed_now,
-            session_used_writes=False,
+            session_used_writes=has_used_write_tool(run.tool_records),
         )
         # L-15b：被字符预算挡下的 MCP 工具数；只在 >0 时随用量回传，旧客户端/旧断言
         # 不多出一个 0 字段。面板在 tools 桶旁据此如实提示。

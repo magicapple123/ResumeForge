@@ -31,6 +31,7 @@ from ..assistant_tools import (
 )
 from ..assistant_tools import policy as tool_policy
 from ..assistant_tools.authorization import create_proposal
+from ..assistant_tools.proposal_locks import lock_proposal_arguments
 from ..mcp import dispatch as mcp_dispatch
 from .assistant_error_detail import tool_error_text
 from .assistant_persistence import update_message_context
@@ -208,11 +209,15 @@ async def run_tool_call(
                     record["result_text"] = f"写入工具 {name} 无法生成确认预览，已拒绝执行。"
                     logger.warning("助手写工具 %s 缺少 preview，已拒绝", name)
                     return record
+                # 乐观锁快照：把预览/提案时刻的当前 revision 锁进提案存储参数（模型省略时
+                # 也不能存 None 等确认时无条件覆盖）。确认只执行这份锁定参数。
+                locked_arguments = lock_proposal_arguments(name, db, arguments)
+                record["arguments"] = locked_arguments
                 # T01：提案落库并记下会话/消息归属，终态回写与下一轮状态注入都要用到。
                 proposal = create_proposal(
                     ctx,
                     name,
-                    arguments,
+                    locked_arguments,
                     preview,
                     conversation_id=conversation_id,
                     message_id=message_id,

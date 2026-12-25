@@ -141,11 +141,20 @@ def _run_update_referral(db: Session, payload: UpdateReferralInput) -> ActionOut
     referral = referral_or_none(db, payload.referral_id)
     if referral is None:
         raise ActionError("not_found", "内推记录不存在或已被删除")
+    import json
+
     referral = update_referral(db, referral, payload)
+    data = referral_out(db, referral).model_dump(mode="json")
+    brief = {
+        key: data[key]
+        for key in ("id", "company", "position", "status", "job_title")
+        if key in data
+    }
     return ActionOutcome(
         summary=f"已更新内推记录（{referral.company or referral.referrer_name}）",
+        text=json.dumps(brief, ensure_ascii=False),
         changed=True,
-        data=referral_out(db, referral).model_dump(),
+        data=data,
     )
 
 
@@ -155,16 +164,23 @@ def _preview_update_referral(db: Session, payload: UpdateReferralInput) -> Write
 
     referral = referral_or_none(db, payload.referral_id)
     target = (
-        f"{referral.company or referral.referrer_name}" if referral is not None
+        f"{referral.company or referral.referrer_name}"
+        if referral is not None
         else f"内推记录 #{payload.referral_id}"
     )
     changes: list[FieldChange] = []
     for key, value in payload.model_dump(exclude_unset=True).items():
-        if key == "referral_id" or value is None:
+        if key == "referral_id":
             continue
         before = getattr(referral, key, None) if referral is not None else None
+        # 显式传 None 时执行端会 SET NULL（exclude_unset=True），预览必须显示清空，不静默隐藏。
+        after = "（清空）" if value is None else str(value)
         changes.append(
-            FieldChange(field=_REFERRAL_UPDATE_LABELS.get(key, key), before=str(before) if before else None, after=str(value))
+            FieldChange(
+                field=_REFERRAL_UPDATE_LABELS.get(key, key),
+                before=str(before) if before is not None else None,
+                after=after,
+            )
         )
     return WritePreview(
         target=target,
@@ -222,9 +238,7 @@ def referral_actions() -> dict[str, ActionSpec]:
         run=_run_update_referral,
         preview=_preview_update_referral,
         service_entry="referral_service.update_referral",
-        http=HttpRoute(
-            "PATCH", "/api/referrals/{referral_id}", ReferralOut, tags=("referrals",)
-        ),
+        http=HttpRoute("PATCH", "/api/referrals/{referral_id}", ReferralOut, tags=("referrals",)),
     )
     _ACTIONS = {
         list_referrals.name: list_referrals,

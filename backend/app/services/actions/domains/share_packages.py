@@ -51,9 +51,28 @@ def _run_list_share_packages(db: Session, payload: ListSharePackagesInput) -> Ac
     )
 
 
+#: 脱敏键 → 中文标签（键名与 schemas.export.RedactionOptions / privacy.RedactionOptions 一致）。
+_REDACT_LABELS: tuple[tuple[str, str], ...] = (
+    ("mask_name", "姓名"),
+    ("mask_phone", "电话"),
+    ("mask_email", "邮箱"),
+    ("mask_company", "公司名"),
+    ("mask_school", "学校"),
+    ("mask_project", "项目名"),
+    ("mask_product", "产品名"),
+    ("mask_github", "GitHub"),
+    ("mask_website", "个人主页"),
+)
+
+
+def _privacy_options(payload: SharePackageCreate) -> PrivacyRedactionOptions:
+    """执行与预览共用的唯一脱敏选项构造（避免默认值各写一套）。"""
+    return PrivacyRedactionOptions(**payload.redact_options.model_dump())
+
+
 def _run_create_share_package(db: Session, payload: SharePackageCreate) -> ActionOutcome:
     """生成分享包：与 ``POST /api/share-packages`` 同一个服务函数。"""
-    options = PrivacyRedactionOptions(**payload.redact_options.model_dump())
+    options = _privacy_options(payload)
     try:
         package = create_share_package(
             db,
@@ -65,22 +84,39 @@ def _run_create_share_package(db: Session, payload: SharePackageCreate) -> Actio
     except SharePackageError as exc:
         code = _SHARE_ERROR_CODES.get(exc.status_code, "invalid_request")
         raise ActionError(code, str(exc)) from exc
+    import json
+
     out = share_package_out(package)
+    brief = {
+        "id": out.id,
+        "title": out.title,
+        "resume_id": out.resume_id,
+        "permission": out.permission,
+        "include_photo": payload.include_photo,
+        "file_count": len(out.files),
+    }
     return ActionOutcome(
         summary=f"已生成分享包「{out.title}」（权限 {payload.permission}）",
+        text=json.dumps(brief, ensure_ascii=False),
         changed=True,
-        data=out.model_dump(),
+        data=out.model_dump(mode="json"),
     )
 
 
-def _preview_create_share_package(
-    db: Session, payload: SharePackageCreate
-) -> WritePreview:
+def _preview_create_share_package(db: Session, payload: SharePackageCreate) -> WritePreview:
     from ...assistant_tools.authorization import FieldChange, WritePreview
 
+    options = _privacy_options(payload)
+    active_labels = [label for key, label in _REDACT_LABELS if getattr(options, key, False)]
+    redact_after = f"隐藏{'、'.join(active_labels)}" if active_labels else "不脱敏（保留全部信息）"
     changes = [
-        FieldChange(field="分享权限", before=None, after="只读" if payload.permission == "read_only" else "可评论"),
+        FieldChange(
+            field="分享权限",
+            before=None,
+            after="只读" if payload.permission == "read_only" else "可评论",
+        ),
         FieldChange(field="包含照片", before=None, after="是" if payload.include_photo else "否"),
+        FieldChange(field="脱敏处理", before=None, after=redact_after),
     ]
     return WritePreview(
         target=f"简历 #{payload.resume_id} 的离线分享包",

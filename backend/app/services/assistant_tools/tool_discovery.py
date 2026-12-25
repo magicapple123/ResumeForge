@@ -97,11 +97,70 @@ def _builtin_catalog(ctx: tool_policy.ToolExecutionContext | None) -> list[dict[
     return out
 
 
-def _matches(entry: dict[str, Any], query: str) -> bool:
-    if not query:
-        return True
-    haystack = entry.get("haystack") or f"{entry['name']} {entry['description']} {entry['group']}"
-    return query.lower() in haystack.lower()
+def _score_entry(entry: dict[str, Any], query: str) -> int:
+    """相关度打分：名称精确 > 名称前缀 > 分词命中 > 名称子串 > 分组 > 描述 > 参数/其它文本。"""
+    q = query.lower()
+    name = str(entry.get("name") or "").lower()
+    group = str(entry.get("group") or "").lower()
+    desc = str(entry.get("description") or "").lower()
+    haystack = str(entry.get("haystack") or f"{name} {desc} {group}").lower()
+    if name == q:
+        return 100
+    if name.startswith(q):
+        return 60
+    if q in name.split("_"):
+        return 40
+    if q in name:
+        return 25
+    if q in group:
+        return 18
+    if q in desc:
+        return 10
+    return 4 if q in haystack else 0
+
+
+#: 空查询概览优先展示的常用代表工具（全部是可立即 load 的只读/常用工具名，覆盖不同分组）。
+_OVERVIEW_PREFERRED_NAMES: tuple[str, ...] = (
+    "list_jobs",
+    "get_resume",
+    "list_resumes",
+    "list_referrals",
+    "list_versions",
+    "get_question_bank",
+    "list_reviews",
+    "list_share_packages",
+    "list_user_files",
+    "list_application_tracks",
+)
+
+
+def _overview_entries(entries: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """空查询：常用分组的代表工具概览（≤limit 条，每组最多一个代表工具）。
+
+    条目保持 ``{name, description, group}`` 结构（不返回 schema，且列出的名字可直接给
+    ``load_tool_schema`` 加载）；同时带 ``group`` 信息让模型看到各分组代表。
+    """
+    by_name = {entry["name"]: entry for entry in entries}
+    chosen: list[dict[str, Any]] = []
+    seen_groups: set[str] = set()
+    for name in _OVERVIEW_PREFERRED_NAMES:
+        entry = by_name.get(name)
+        if entry is None:
+            continue
+        group = str(entry.get("group") or "")
+        if group not in seen_groups and len(chosen) < limit:
+            chosen.append(entry)
+            seen_groups.add(group)
+    # 补满剩余名额：按目录顺序补尚未覆盖的分组（每组最多 1 个代表）。
+    for entry in entries:
+        if len(chosen) >= limit:
+            break
+        group = str(entry.get("group") or "")
+        if group in seen_groups:
+            continue
+        chosen.append(entry)
+        seen_groups.add(group)
+    return chosen
 
 
 def _tool_search_tools(
@@ -116,8 +175,13 @@ def _tool_search_tools(
     limit = max(1, min(limit, _SEARCH_MAX_LIMIT))
 
     entries = _builtin_catalog(ctx) + mcp_dispatch.tool_catalog(db)
-    matched = [entry for entry in entries if _matches(entry, query)] if query else entries
-    matched = matched[:limit]
+    if query:
+        scored = [(_score_entry(entry, query), idx, entry) for idx, entry in enumerate(entries)]
+        scored = [item for item in scored if item[0] > 0]
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        matched = [entry for _, _, entry in scored[:limit]]
+    else:
+        matched = _overview_entries(entries, limit)
     if not matched:
         return ToolResult(
             text="当前权限下没有匹配的工具。若你要找的是写操作，先说明你要改什么；"
@@ -252,6 +316,13 @@ LOAD_TOOL_SCHEMA = Tool(
 )
 
 DISCOVERY_TOOLS: tuple[Tool, ...] = (SEARCH_TOOL, LOAD_TOOL_SCHEMA)
+
+
+def has_used_write_tool(records: list[dict[str, Any]]) -> bool:
+    """本次运行工具记录里是否已调用过写工具（供 ``session_used_writes`` 真实接线）。"""
+    from ._registry import tool_writes
+
+    return any(tool_writes(str(item.get("name") or "")) for item in (records or []))
 
 
 def assemble_turn_tools(

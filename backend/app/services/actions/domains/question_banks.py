@@ -8,9 +8,10 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from ....schemas.interview_history import QuestionBankRecordOut
 from ...interview import interview_history
@@ -30,9 +31,15 @@ class ListQuestionBanksInput(BaseModel):
 
 
 class GetQuestionBankInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # 路由路径参数真名是 record_id（与真实 FastAPI 路由逐字一致）；工具侧沿用友好名
+    # question_bank_id（AliasChoices 第一项决定工具 schema 属性名，两个名字校验时都接受）。
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
-    question_bank_id: int = Field(ge=1, description="题库记录 id（先用 list_question_banks 查）")
+    record_id: int = Field(
+        ge=1,
+        validation_alias=AliasChoices("question_bank_id", "record_id"),
+        description="题库记录 id（先用 list_question_banks 查）",
+    )
 
 
 def _run_list_question_banks(db: Session, payload: ListQuestionBanksInput) -> ActionOutcome:
@@ -41,13 +48,15 @@ def _run_list_question_banks(db: Session, payload: ListQuestionBanksInput) -> Ac
 
 
 def _run_get_question_bank(db: Session, payload: GetQuestionBankInput) -> ActionOutcome:
-    """单条题库：与 ``GET /api/interview/question-banks/{id}`` 同一个服务函数。"""
-    record = interview_history.question_bank_or_none(db, payload.question_bank_id)
+    """单条题库：与 ``GET /api/interview/question-banks/{record_id}`` 同一个服务函数。"""
+    record = interview_history.question_bank_or_none(db, payload.record_id)
     if record is None:
         raise ActionError("not_found", "题库记录不存在或已被删除")
+    data = QuestionBankRecordOut.model_validate(record).model_dump(mode="json")
     return ActionOutcome(
         summary=f"已读到题库「{record.job_title or record.company}」",
-        data=QuestionBankRecordOut.model_validate(record).model_dump(),
+        text=json.dumps(data, ensure_ascii=False),
+        data=data,
     )
 
 
@@ -96,7 +105,7 @@ def question_bank_actions() -> dict[str, ActionSpec]:
         service_entry="interview.interview_history.question_bank_or_none",
         http=HttpRoute(
             "GET",
-            "/api/interview/question-banks/{question_bank_id}",
+            "/api/interview/question-banks/{record_id}",
             QuestionBankRecordOut,
             tags=("interview-history",),
         ),

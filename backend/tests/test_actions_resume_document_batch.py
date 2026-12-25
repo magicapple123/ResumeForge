@@ -153,13 +153,18 @@ def _route_error_code(response) -> str:
 
 
 def test_three_pairs_are_registered_with_http_route_and_tool():
+    # 覆盖全量 MIGRATED（含新增写动作），不再缩窄为 READ_ONLY_MIGRATED（恢复铁律 9 覆盖）。
     actions = resume_document_actions()
-    for name, (method, path, response_model) in READ_ONLY_MIGRATED.items():
+    for name, (method, path, response_model) in MIGRATED.items():
         spec = actions[name]
         assert (spec.http.method, spec.http.path) == (method, path), name
         assert spec.http.response_model is response_model, name
-        assert spec.permission is ToolPermission.READ_ONLY, name
-        assert spec.preview is None, name
+        if name in READ_ONLY_MIGRATED:
+            assert spec.permission is ToolPermission.READ_ONLY, name
+            assert spec.preview is None, name
+        else:
+            assert spec.permission is ToolPermission.REVERSIBLE_WRITE, name
+            assert spec.preview is not None, name
         tool = get_tool(name)
         assert tool is not None, name
         assert tool.permission is spec.permission, name
@@ -336,23 +341,29 @@ def test_tool_limit_truncates_tool_text_but_route_sees_all(client, db_session):
 # ----------------------------- 错误码同表 -----------------------------
 
 
-@pytest.mark.parametrize("name", list(READ_ONLY_MIGRATED))
+@pytest.mark.parametrize("name", list(MIGRATED))
 def test_missing_resume_is_not_found_on_route_and_action(name, client, db_session):
     method, path, _ = MIGRATED[name]
     spec = resume_document_actions()[name]
-    url = path.replace("{resume_id}", "999999")
+    url = path.replace("{resume_id}", "999999").replace("{version_id}", "999999")
+    body = {"name": "x"} if name == "create_resume_version" else {}
 
     # 旧路由（尚未切换注册）：仍是 404。
-    old_response = client.get(url) if method == "GET" else client.post(url, json={})
+    old_response = client.request(method, url, json=None if method == "GET" else body)
     assert old_response.status_code == 404, name
     # action 生成的契约路由：404 + {code, message}。
     contract = _contract_client(spec)
-    contract_response = contract.get(url) if method == "GET" else contract.post(url, json={})
+    contract_response = contract.request(method, url, json=None if method == "GET" else body)
     assert contract_response.status_code == 404, name
     assert _route_error_code(contract_response) == "not_found", name
     # run 直接调用时抛 ActionError not_found（不再是旧 HTTPException）。
+    kwargs: dict = {"resume_id": 999999}
+    if name == "create_resume_version":
+        kwargs["name"] = "x"
+    elif name == "restore_resume_version":
+        kwargs["version_id"] = 999999
     with pytest.raises(ActionError) as info:
-        spec.run(db_session, spec.input_model(resume_id=999999))
+        spec.run(db_session, spec.input_model(**kwargs))
     assert info.value.code == "not_found", name
     assert info.value.tool_error == "not_found", name
 
