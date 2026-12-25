@@ -53,11 +53,22 @@ function renderLayout(raw: Record<string, unknown>, fallback: ResumeLayout) {
   } satisfies Partial<ResumeLayout> & { document_mode: "resume" | "long_cv" };
 }
 
-/** 只读预览不需要分页测量脚本：剥掉 `<script>` 再进 iframe，不放宽 sandbox。 */
+/**
+ * 只读预览不需要分页测量脚本：剥掉 `<script>` 再进 iframe，不放宽 sandbox。
+ * 保留 `<!DOCTYPE html>` 前缀（丢 DOCTYPE 会让 iframe 进 quirks mode、盒模型与正式预览不一致）。
+ */
 function stripScripts(html: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
   doc.querySelectorAll("script").forEach((node) => node.remove());
-  return doc.documentElement.outerHTML;
+  // 内联事件属性（onerror / onload / …）与 javascript: 链接一并剥掉：只读预览不留可执行入口。
+  doc.querySelectorAll("*").forEach((node) => {
+    for (const attr of Array.from(node.attributes)) {
+      const name = attr.name.toLowerCase();
+      const value = attr.value.trim().toLowerCase();
+      if (name.startsWith("on") || value.startsWith("javascript:")) node.removeAttribute(attr.name);
+    }
+  });
+  return "<!DOCTYPE html>" + doc.documentElement.outerHTML;
 }
 
 export default function VariantReadOnlyPreviewDrawer({
@@ -73,7 +84,29 @@ export default function VariantReadOnlyPreviewDrawer({
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [zoom, setZoom] = useState(1);
+  /** 按容器宽度算的基准缩放（≤1）：窄窗口下纸张整页可见，不被右侧裁切。 */
+  const [baseScale, setBaseScale] = useState(1);
+  /** iframe 内容实际高度（px，未缩放）；量到后外层高度随缩放同步，避免裁切/白底。 */
+  const [contentHeight, setContentHeight] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const measureBaseScale = useCallback(() => {
+    const width = scrollRef.current?.clientWidth ?? 0;
+    if (width <= 0) return;
+    // scale = min(1, (容器宽 - 24) / 纸张宽)；极小容器保底 0.2 防算出负值。
+    setBaseScale(Math.min(1, Math.max(0.2, (width - 24) / PAPER_WIDTH)));
+  }, []);
+
+  useEffect(() => {
+    if (!open || !html) return undefined;
+    measureBaseScale();
+    const node = scrollRef.current;
+    // jsdom 没有 ResizeObserver：真实浏览器用它在窗口/Drawer 尺寸变化时重算基准缩放。
+    if (!node || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => measureBaseScale());
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [html, measureBaseScale, open]);
 
   const handleZoomWheel = useCallback((event: WheelEvent) => {
     if (!event.ctrlKey && !event.metaKey) return;
@@ -106,6 +139,8 @@ export default function VariantReadOnlyPreviewDrawer({
       setError("");
       setHtml("");
       setZoom(1);
+      setBaseScale(1);
+      setContentHeight(null);
     });
     void (async () => {
       try {
@@ -134,10 +169,15 @@ export default function VariantReadOnlyPreviewDrawer({
   }, [fallbackLayout, open, resumeId, retry, variantId]);
 
   const handleFrameLoad = (event: SyntheticEvent<HTMLIFrameElement>) => {
-    event.currentTarget.contentDocument?.addEventListener("wheel", handleZoomWheel, {
-      passive: false,
-    });
+    const frame = event.currentTarget;
+    const doc = frame.contentDocument;
+    doc?.addEventListener("wheel", handleZoomWheel, { passive: false });
+    const height = Math.max(doc?.documentElement?.scrollHeight ?? 0, doc?.body?.scrollHeight ?? 0);
+    if (height > 0) setContentHeight(height);
   };
+
+  const scale = baseScale * zoom;
+  const scaledHeight = contentHeight ? Math.ceil(contentHeight * scale) : undefined;
 
   return (
     <Modal
@@ -149,7 +189,7 @@ export default function VariantReadOnlyPreviewDrawer({
     >
       <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
         <span className="bilingual-variant-preview-zoom" title={bt("bilingual.preview.zoom")}>
-          {Math.round(zoom * 100)}%
+          {Math.round(scale * 100)}%
         </span>
         <Button
           size="small"
@@ -179,19 +219,24 @@ export default function VariantReadOnlyPreviewDrawer({
         />
       ) : html ? (
         <div ref={scrollRef} className="bilingual-variant-preview-scroll">
-          <iframe
-            title={bt("bilingual.preview.title")}
-            srcDoc={html}
-            sandbox="allow-same-origin"
-            onLoad={handleFrameLoad}
-            style={{
-              width: PAPER_WIDTH,
-              minHeight: "70vh",
-              border: 0,
-              transform: `scale(${zoom})`,
-              transformOrigin: "top left",
-            }}
-          />
+          {/* transform 不改布局盒：外层显式撑到缩放后的高度，滚动范围与可见内容一致。 */}
+          <div style={scaledHeight ? { height: scaledHeight, overflow: "hidden" } : undefined}>
+            <iframe
+              title={bt("bilingual.preview.title")}
+              srcDoc={html}
+              sandbox="allow-same-origin"
+              onLoad={handleFrameLoad}
+              style={{
+                width: PAPER_WIDTH,
+                height: contentHeight ?? undefined,
+                minHeight: contentHeight ? undefined : "70vh",
+                display: "block",
+                border: 0,
+                transform: `scale(${scale})`,
+                transformOrigin: "top left",
+              }}
+            />
+          </div>
         </div>
       ) : null}
     </Modal>

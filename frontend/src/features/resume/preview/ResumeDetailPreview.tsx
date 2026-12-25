@@ -404,6 +404,8 @@ export default function ResumeDetailPreview({
         documentMode={detail.document_mode}
         onDocumentModeSaved={onDocumentSynced}
         onAdoptDocument={onReplaceDocument}
+        // 双语页「去设置模型」：跳设置页模型 Tab（`?tab=model` 由 SettingsPage 解析）。
+        onOpenSettings={() => navigate("/settings?tab=model")}
         onSaveContent={onSaveEditedResume}
         conversion={detail.document_conversion ?? null}
         contextSnapshot={detail.context_snapshot ?? null}

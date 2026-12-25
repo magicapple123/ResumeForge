@@ -234,7 +234,12 @@ def create_fact_lock(
     path: str | None = None,
     label: str = "",
 ) -> ResumeFactLock:
-    """锁定当前位置的值；同一对象/路径 + 同一类型重复锁定时刷新锁定值。"""
+    """锁定当前位置的值；同一位置重复锁定时刷新为最新分类/锁定值/标签。
+
+    去重口径**只按目标位置**（不看 ``lock_kind``）：旧版界面允许给同一句手选不同类型，
+    再按新推断类型插入会留下第二条同位置锁，解除一条后另一条仍残留并继续 409。
+    同位置已有旧行时更新它（并清理历史脏重复行），一个位置只保留一条锁。
+    """
     document = document_io.ensure_document_version(record.content or {})
     resolved_path, relative_path, resolved_field, locked_value = _resolve_lock_target(
         document, object_id=object_id, point_id=point_id, path=path
@@ -252,7 +257,6 @@ def create_fact_lock(
     if object_id is not None:
         conditions = (
             ResumeFactLock.resume_id == record.id,
-            ResumeFactLock.lock_kind == kind,
             ResumeFactLock.object_id == object_id,
             ResumeFactLock.point_id == point_id,
             ResumeFactLock.relative_path == relative_path,
@@ -260,16 +264,24 @@ def create_fact_lock(
     else:
         conditions = (
             ResumeFactLock.resume_id == record.id,
-            ResumeFactLock.lock_kind == kind,
             ResumeFactLock.path == resolved_path,
         )
-    existing = db.execute(select(ResumeFactLock).where(*conditions)).scalar_one_or_none()
+    found = list(
+        db.execute(select(ResumeFactLock).where(*conditions).order_by(ResumeFactLock.id))
+        .scalars()
+        .all()
+    )
+    existing = found[0] if found else None
     if existing is not None:
         existing.path = resolved_path
         existing.relative_path = relative_path
         existing.field = resolved_field
+        existing.lock_kind = kind
         existing.locked_value = locked_value
         existing.label = (label or "").strip()[:64]
+        # 历史脏数据：同位置存在多条（旧版按 lock_kind 去重留下）时保留最早一条并清掉其余。
+        for duplicate in found[1:]:
+            db.delete(duplicate)
         db.commit()
         db.refresh(existing)
         return existing

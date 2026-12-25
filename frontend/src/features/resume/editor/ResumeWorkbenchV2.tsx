@@ -88,6 +88,7 @@ export default function ResumeWorkbenchV2({
   documentMode,
   onDocumentModeSaved,
   onAdoptDocument,
+  onOpenSettings,
   contextSnapshot = null,
   factAnnotations = null,
   rationale = null,
@@ -258,6 +259,7 @@ export default function ResumeWorkbenchV2({
     onApplyDocument: applyDocumentFromPanel,
     onAdoptFlowChange: setSourceAdoptOpen,
     onAdoptDocument: adoptDocumentFromPanel,
+    onOpenSettings,
   });
   const twoColumn = useMediaQuery("(max-width: 1280px)");
   const oneColumn = useMediaQuery("(max-width: 1000px)");

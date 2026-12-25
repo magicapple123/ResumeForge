@@ -242,6 +242,10 @@ describe("ResumeLayoutDiagnosisCard", () => {
     expect(screen.getByText("占用 90%，保持即可")).toBeInTheDocument();
     // 放得下就不该出现旧「自动一页」按钮。
     expect(screen.queryByRole("button", { name: /自动一页/ })).not.toBeInTheDocument();
+    // P2-8 补齐：健康态不出现任何「收紧 / 自动 / 一键」入口，也没有「增加到 N 页」。
+    expect(
+      screen.queryByRole("button", { name: /自动|收紧|一键|增加到 \d+ 页/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("旧「自动一页」按钮已收编：溢出且带收紧阶梯时诊断卡里也不再出现它", async () => {
@@ -291,5 +295,12 @@ describe("ResumeLayoutDiagnosisCard", () => {
     expect(await screen.findByText(/最多缩到 11px/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /增加到 2 页/ }));
     expect(onAddPage).toHaveBeenCalled();
+  });
+
+  it("disabled 时「增加到 N 页」按钮不可点（P2-8 补齐）", async () => {
+    apiMocks.analyzeResumeLayout.mockResolvedValue(analysis());
+    renderCard({ disabled: true });
+
+    expect(await screen.findByRole("button", { name: /增加到 2 页/ })).toBeDisabled();
   });
 });

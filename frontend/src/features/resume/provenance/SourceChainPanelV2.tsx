@@ -25,6 +25,7 @@ import { useToast } from "../../../hooks/useToast";
 import SourceLinkModal from "./SourceLinkModal";
 import SourceAdoptModal from "./SourceAdoptModal";
 import FactLockPanel from "./FactLockPanel";
+import FactLockToggle from "./FactLockToggle";
 import UnresolvedLinksCard from "./UnresolvedLinksCard";
 import type { LinkTargetInput } from "./linkInput";
 import { useFactLocks } from "./useFactLocks";
@@ -143,6 +144,18 @@ export default function SourceChainPanelV2({
 
   const stale = Boolean(selectedLink && selectedLink.status === "stale");
   const state = selectedLink ? (stale ? "stale" : "linked") : "unlinked";
+  // 锁定保护单开关：并入状态行右侧；工作台未保存时禁用并提示先保存。
+  const lockToggle = selectedObject ? (
+    <FactLockToggle
+      locks={locks}
+      selection={target ? { ...target, label: currentText } : undefined}
+      currentText={currentText}
+      saving={lockSaving}
+      disabled={hasUnsavedChanges}
+      onCreate={(payload) => void handleCreateLock(payload)}
+      onDelete={(lock) => void handleDeleteLock(lock)}
+    />
+  ) : null;
 
   return (
     <div data-source-chain-v2="1">
@@ -171,6 +184,7 @@ export default function SourceChainPanelV2({
             dirty={hasUnsavedChanges}
             sourceTitle={selectedSource?.title || "-"}
             sourceKind={pt(sourceKindKey(selectedSource?.kind || "manual"))}
+            lockToggle={lockToggle}
             onLink={openLinkModal}
             onRelink={() => handleRelink(selectedLink)}
             onUnlink={() => void handleUnlink(selectedLink!)}
@@ -180,6 +194,8 @@ export default function SourceChainPanelV2({
         {selectedObject || locks.length > 0 ? (
           <FactLockPanel
             locks={locks}
+            showToggle={false}
+            dirty={hasUnsavedChanges}
             selection={target ? { ...target, label: currentText } : undefined}
             currentText={currentText}
             loading={locksLoading}

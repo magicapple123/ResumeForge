@@ -114,7 +114,13 @@ export default function SourceAdoptModal({
   };
 
   const submit = async () => {
-    if (disabled || !entry || !text.trim()) {
+    // dirty（disabled）是最后防线：请求发出前拦截并提示先保存，已发出的请求返回后
+    // 由宿主 handleAdopted 无条件同步服务端结果。
+    if (disabled) {
+      setError(pt("provenance.adopt.dirty"));
+      return;
+    }
+    if (!entry || !text.trim()) {
       setError(pt("provenance.adopt.empty"));
       return;
     }

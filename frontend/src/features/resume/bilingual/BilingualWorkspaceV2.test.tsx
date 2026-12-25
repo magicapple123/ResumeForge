@@ -8,6 +8,7 @@
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../../api/client";
 import { bt } from "./i18n";
 import { MOCK_PRIMARY } from "../../../test/bilingualMock";
 import type { ResumeDocument } from "../../../types/resumeDocument";
@@ -131,6 +132,11 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
+/** 旧「正在查看：X」文案前缀（走 i18n 插值，不在 ByText 断言里写死中文）。 */
+function viewingPrefix(): string {
+  return bt("bilingual.variant.viewing", { name: "" });
+}
+
 function renderWorkspace(
   options: {
     revision?: number | null;
@@ -158,6 +164,9 @@ describe("BilingualWorkspaceV2", () => {
     expect(await screen.findByText(bt("bilingual.variant.en"))).toBeTruthy();
     await waitFor(() => expect(apiMocks.listVariants).toHaveBeenCalledWith(5));
     await waitFor(() => expect(apiMocks.getVariant).toHaveBeenCalledWith(5, 12));
+    // 目标变体存在 → 状态行显示「状态：已生成译文」，不再出现旧「正在查看：X」。
+    expect(await screen.findByText(bt("bilingual.variant.statusGenerated"))).toBeTruthy();
+    expect(screen.queryByText(viewingPrefix(), { exact: false })).toBeNull();
   });
 
   it("生成译文走 from_main，采纳走 fromMain，并显示写入结果横幅", async () => {
@@ -208,5 +217,87 @@ describe("BilingualWorkspaceV2", () => {
     await waitFor(() => expect(open).not.toBeDisabled());
     fireEvent.click(open);
     expect(await screen.findByTitle(bt("bilingual.preview.title"))).toBeTruthy();
+  });
+
+  it("loaded 后生成失败内联 role=alert 显示原因，旧变体保留可重试（不静默）", async () => {
+    apiMocks.translateVariant.mockRejectedValue(new Error("upstream timeout"));
+    renderWorkspace();
+    const translate = await screen.findByRole("button", {
+      name: bt("bilingual.workspace.translate"),
+    });
+    await waitFor(() => expect(translate).not.toBeDisabled());
+    fireEvent.click(translate);
+
+    const message = await screen.findByText("upstream timeout");
+    expect(message.closest('[role="alert"]')).not.toBeNull();
+    // 已建变体保留：预览译文仍可用（供重试查看）。
+    expect(
+      screen.getByRole("button", { name: bt("bilingual.v2.openInWorkbench") }),
+    ).not.toBeDisabled();
+  });
+
+  it.each([400, 401, 403, 502])(
+    "后端 %i → 内联错误 + 模型缺失 Alert + 可点的「去设置模型」",
+    async (status) => {
+      apiMocks.translateVariant.mockRejectedValue(new ApiError("model unavailable", status));
+      const onOpenSettings = vi.fn();
+      renderWorkspace({ onOpenSettings });
+      const translate = await screen.findByRole("button", {
+        name: bt("bilingual.workspace.translate"),
+      });
+      await waitFor(() => expect(translate).not.toBeDisabled());
+      fireEvent.click(translate);
+
+      const message = await screen.findByText("model unavailable");
+      expect(message.closest('[role="alert"]')).not.toBeNull();
+      expect(screen.getByText(bt("bilingual.workspace.modelMissing"))).toBeTruthy();
+      const goSettings = screen.getByRole("button", { name: bt("bilingual.workspace.goSettings") });
+      expect(goSettings).not.toBeDisabled();
+      fireEvent.click(goSettings);
+      expect(onOpenSettings).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByRole("button", { name: bt("bilingual.v2.openInWorkbench") }),
+      ).not.toBeDisabled();
+    },
+  );
+
+  it("撤销失败内联提示原因，结果横幅仍在（不静默清空）", async () => {
+    apiMocks.adoptTranslation
+      .mockImplementationOnce(
+        async (_resumeId: number, _variantId: number, items: { path: string; text: string }[]) => ({
+          variant: variantDetail(translatedDocument()),
+          applied_paths: items.map((item) => item.path),
+          content_sha256: "sha",
+        }),
+      )
+      .mockRejectedValueOnce(new ApiError("undo rejected", 409));
+    renderWorkspace();
+    const translate = await screen.findByRole("button", {
+      name: bt("bilingual.workspace.translate"),
+    });
+    await waitFor(() => expect(translate).not.toBeDisabled());
+    fireEvent.click(translate);
+    const undo = await screen.findByRole("button", { name: bt("bilingual.workspace.undo") });
+    fireEvent.click(undo);
+
+    const message = await screen.findByText("undo rejected");
+    expect(message.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  it("只认目标语言变体：只有其它语言变体时显示「状态：未生成」且不回退选中它", async () => {
+    const other = { ...VARIANT_BRIEF, id: 21, name: "中文版", language: "zh-CN" as const };
+    apiMocks.listVariants.mockResolvedValue({ items: [other] });
+    renderWorkspace();
+
+    expect(await screen.findByText(bt("bilingual.variant.statusPending"))).toBeTruthy();
+    expect(await screen.findByText(bt("bilingual.variant.en"))).toBeTruthy();
+    await waitFor(() => expect(apiMocks.listVariants).toHaveBeenCalledWith(5));
+    expect(apiMocks.getVariant).not.toHaveBeenCalled();
+    expect(screen.queryByText(bt("bilingual.variant.statusGenerated"))).toBeNull();
+    expect(screen.queryByText(viewingPrefix(), { exact: false })).toBeNull();
+    expect(screen.getByRole("button", { name: bt("bilingual.v2.openInWorkbench") })).toBeDisabled();
+    // 提示语不写死单一语种（英文主稿时同样成立）。
+    expect(bt("bilingual.workspace.translateHint")).not.toContain("英文版");
   });
 });

@@ -95,7 +95,9 @@ def _install_provider(monkeypatch, provider) -> None:
     monkeypatch.setattr(
         "app.api.resumes.get_llm_config",
         lambda db: LLMConfig(
-            base_url="https://synthetic.invalid/v1", api_key="", model="synthetic-model"
+            base_url="https://synthetic.invalid/v1",
+            api_key="synthetic-key",
+            model="synthetic-model",
         ),
     )
     monkeypatch.setattr("app.api.resumes.create_provider", lambda config: provider)

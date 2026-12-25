@@ -375,7 +375,9 @@ export function buildTranslationCandidates(
     const before = itemText(beforeItem);
     const after = itemText(afterItem);
     const path = pathOfItem(sectionKey, beforeItem, original, entryIndex);
-    const isGlossary = glossarySet.has(path);
+    // 术语拦截与事实锁/正文锁用同一套路径兼容口径（精确 v2 路径 + v1 父级前缀），
+    // 否则 glossary_blocked_fields 带旧路径时会被误标成 "lock"。
+    const isGlossary = blockedPathMatches(glossarySet, path, sectionKey, beforeItem);
     const isLock =
       isLockedItem(sectionKey, beforeItem) ||
       blockedPathMatches(blocked, path, sectionKey, beforeItem);

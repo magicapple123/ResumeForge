@@ -145,10 +145,8 @@ export function useSourceLinkActions({
       toast.error(pt("provenance.adopt.failed"));
       return;
     }
-    if (hasUnsavedChanges) {
-      toast.warning(pt("provenance.adopt.dirty"));
-      return;
-    }
+    // 服务端已 commit 并前进 revision：无论此刻本地是否变脏，都必须接收服务端事实并
+    // 同步本地文档（dirty 拦截在请求发出前由入口主按钮与弹窗提交处把关）。
     onAdoptDocument?.(result.content, result.revision);
     toast.success(pt("provenance.adopt.success"));
     closeAdopt();

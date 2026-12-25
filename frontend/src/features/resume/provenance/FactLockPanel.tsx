@@ -20,6 +20,10 @@ interface Props {
   currentText?: string;
   loading?: boolean;
   saving?: boolean;
+  /** 工作台有未保存改动：单开关禁用并提示先保存。 */
+  dirty?: boolean;
+  /** 单开关已由调用方放进状态行时传 false（面板只留冲突提示与折叠锁列表）。 */
+  showToggle?: boolean;
   conflictCode?: string | null;
   violations?: FactLockViolationOut[];
   onCreate?: (payload: FactLockCreateRequest) => void;
@@ -32,6 +36,8 @@ export default function FactLockPanel({
   currentText = "",
   loading = false,
   saving = false,
+  dirty = false,
+  showToggle = true,
   conflictCode = null,
   violations = [],
   onCreate,
@@ -40,12 +46,13 @@ export default function FactLockPanel({
   useLocale();
   return (
     <div data-fact-locks="1">
-      {onCreate || onDelete ? (
+      {showToggle && (onCreate || onDelete) ? (
         <FactLockToggle
           locks={locks}
           selection={selection}
           currentText={currentText}
           saving={saving}
+          disabled={dirty}
           onCreate={onCreate}
           onDelete={onDelete}
         />

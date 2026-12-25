@@ -26,9 +26,13 @@ from sqlalchemy.orm import Session
 from ...models.glossary import ResumeGlossaryTerm
 from ...models.resume import ResumeRecord
 from ...models.versions import ResumeVariant
-from ..llm.base import BaseLLMProvider, LLMError
-from ..llm.structured_output import parse_json_object
+from ..llm.base import BaseLLMProvider
 from . import bilingual_prompt, document_io, fact_locks, resume_glossary
+from .bilingual_variants_chunks import (
+    chunk_segments,
+    glossary_locked_translation,
+    parse_batch_translations,
+)
 from .bilingual_variants_locks import _fact_lock_blocked, _restore_locked_entries
 from .content_locks import validate_content_locks_for
 from .document_paths import read_document_value
@@ -62,12 +66,6 @@ _POINT_LIST_FIELDS = {
     "credentials": (),
 }
 
-# 批量翻译的块尺寸：一份简历常见 20–60+ 个可译段，逐段一次模型调用是这次超时的根因。
-# 24 段 / 4000 字符接近一次常规生成请求的长度——调用次数降一个数量级，单次输出又不至于
-# 长到模型容易漏段；超过任一边界就切下一块（单段超长时它自己一块，走逐段路径）。
-_BATCH_MAX_ITEMS = 24
-_BATCH_MAX_CHARS = 4_000
-
 
 class BilingualError(ValueError):
     """可直接展示给用户的翻译/采纳错误。"""
@@ -89,8 +87,13 @@ def _write_path(content: Any, path: str, value: str) -> bool:
     return write_document_path(content, path, value)
 
 
-def translatable_paths(content: dict[str, Any]) -> list[str]:
-    """列出参与翻译的文本路径（只含描述性文本；身份/机构/日期/数字不在内）。"""
+def translatable_paths(content: dict[str, Any], *, list_items: bool = True) -> list[str]:
+    """列出参与翻译的文本路径（只含描述性文本；身份/机构/日期/数字不在内）。
+
+    ``list_items=False`` 时不收集 ``kind=="list"`` 的 ``.{index}`` 子路径：前端可逐项
+    采纳的只有 field/text（``isAdoptableItem``），以主稿为底稿采纳时 list 子项永不写入，
+    送模型只会白烧 token（ISSUE-007 P1-3）。默认仍为 True 以兼容旧候选口径。
+    """
     paths: list[str] = []
     if content.get("version") == 2:
         for item in header_items(content):
@@ -114,7 +117,7 @@ def translatable_paths(content: dict[str, Any]) -> list[str]:
                     )
                 ):
                     paths.append(path)
-                elif kind == "list" and key in _POINT_LIST_FIELDS.get(section, ()):
+                elif list_items and kind == "list" and key in _POINT_LIST_FIELDS.get(section, ()):
                     hidden = set(item.get("hidden_values") or [])
                     paths.extend(
                         f"{path}.{index}"
@@ -154,43 +157,6 @@ def source_language_of(variant: ResumeVariant, target: str) -> str:
     return "zh-CN" if target == "en-US" else "en-US"
 
 
-def _chunk_segments(texts: list[str]) -> list[list[str]]:
-    """按原顺序切块：每块 ≤_BATCH_MAX_ITEMS 段且 ≤_BATCH_MAX_CHARS 字符。"""
-    chunks: list[list[str]] = []
-    current: list[str] = []
-    current_chars = 0
-    for text in texts:
-        if current and (
-            len(current) >= _BATCH_MAX_ITEMS or current_chars + len(text) > _BATCH_MAX_CHARS
-        ):
-            chunks.append(current)
-            current = []
-            current_chars = 0
-        current.append(text)
-        current_chars += len(text)
-    if current:
-        chunks.append(current)
-    return chunks
-
-
-def _parse_batch_translations(raw: str, *, expected: int) -> list[str] | None:
-    """批量响应 → 逐段译文；条数或类型不符返回 None，由调用方回退逐段翻译。
-
-    这里刻意不"尽力挑出能用的部分"：条数/顺序对不上时，把第 N 段译文的错位风险
-    摊到整份简历上，比多花几次模型调用糟糕得多。
-    """
-    try:
-        data = parse_json_object(raw, label="批量翻译")
-    except LLMError:
-        return None
-    items = data.get("translations")
-    if not isinstance(items, list) or len(items) != expected:
-        return None
-    if not all(isinstance(item, str) and item.strip() for item in items):
-        return None
-    return [item.strip() for item in items]
-
-
 async def _translate_chunk(
     provider: BaseLLMProvider,
     texts: list[str],
@@ -205,7 +171,7 @@ async def _translate_chunk(
             {"role": "user", "content": prompt},
         ]
     )
-    translations = _parse_batch_translations(raw, expected=len(texts))
+    translations = parse_batch_translations(raw, expected=len(texts))
     if translations is not None:
         return translations
     logger.warning("批量翻译响应不可用（%d 段），回退逐段翻译", len(texts))
@@ -224,38 +190,12 @@ async def _translate_segments(
     if len(texts) == 1:
         return [await translate(provider, texts[0], direction)]
     translations: list[str] = []
-    for chunk in _chunk_segments(texts):
+    for chunk in chunk_segments(texts):
         if len(chunk) == 1:
             translations.append(await translate(provider, chunk[0], direction))
         else:
-            translations.extend(
-                await _translate_chunk(provider, chunk, direction, glossary_terms)
-            )
+            translations.extend(await _translate_chunk(provider, chunk, direction, glossary_terms))
     return translations
-
-
-def _glossary_locked_translation(
-    path: str,
-    text: str,
-    translated: str,
-    glossary_terms: list[ResumeGlossaryTerm],
-    *,
-    blocked: list[str],
-    glossary_hits: list[dict[str, str]],
-) -> str | None:
-    """套用术语锁定（与逐段路径同一套语义）：命中锁定词但译文里没有 → blocked。
-
-    返回可写回候选的译文；None 表示该字段保留原文并已记入 blocked（术语拦截）。
-    """
-    for term in glossary_terms:
-        if term.source_term not in text:
-            continue
-        if term.target_term not in translated:
-            blocked.append(path)
-            return None
-        glossary_hits.append({"source": term.source_term, "target": term.target_term})
-        translated = translated.replace(term.source_term, term.target_term)
-    return translated
 
 
 @dataclass(frozen=True)
@@ -313,14 +253,13 @@ def prepare_translation(
             raise BilingualError("目标语言与源语言相同")
         direction = _direction(source, target_language)
         glossary_terms = tuple(
-            resume_glossary.list_locked_terms(
-                db, language_from=source, language_to=target_language
-            )
+            resume_glossary.list_locked_terms(db, language_from=source, language_to=target_language)
         )
         # 先按 translatable_paths 的顺序收集全部可译段，再一次性按块翻译：顺序语义与逐段
         # 路径完全一致（同一个列表、同一个索引），只是把 N 次模型调用压成 1–3 次。
         segments: list[tuple[str, str]] = []
-        for path in translatable_paths(original):
+        # from_main：以主稿为底稿采纳，前端只收 field/text；不送永不写入的 list 子路径。
+        for path in translatable_paths(original, list_items=not from_main):
             text = _read_path(original, path)
             if isinstance(text, str) and text.strip():
                 segments.append((path, text))
@@ -341,9 +280,7 @@ def prepare_translation(
         db.close()
 
 
-async def translate_plan_segments(
-    provider: BaseLLMProvider, plan: TranslationPlan
-) -> list[str]:
+async def translate_plan_segments(provider: BaseLLMProvider, plan: TranslationPlan) -> list[str]:
     """中间段：按块翻译计划里的全部可译段（**不碰数据库**）。"""
     return await _translate_segments(
         provider,
@@ -363,7 +300,7 @@ def finalize_translation(
         glossary_blocked: list[str] = []
         blocked: list[str] = []
         for (path, text), translated in zip(plan.segments, translations, strict=True):
-            locked = _glossary_locked_translation(
+            locked = glossary_locked_translation(
                 path,
                 text,
                 translated,
@@ -408,8 +345,6 @@ def finalize_translation(
         db.close()
 
 
-
-
 def adopt_translation(
     db: Session,
     variant: ResumeVariant,
@@ -446,7 +381,8 @@ def adopt_translation(
             raise BilingualError(f"采纳路径写入失败：{path}")
         applied.append(path)
     # 锁校验两侧都折成 v1 分析视图（validate_content_locks_for 内部统一收口）。
-    violations = validate_content_locks_for(variant.content or {}, content)
+    # 基准与写入底稿一致：from_main 用主稿（base_content），否则是变体旧内容。
+    violations = validate_content_locks_for(baseline, content)
     record = db.get(ResumeRecord, variant.resume_id) if variant.resume_id else None
     if record is not None:
         violations = fact_locks.validate_fact_locks(db, record, content) + violations

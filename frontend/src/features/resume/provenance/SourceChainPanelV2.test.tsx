@@ -318,7 +318,9 @@ describe("SourceChainPanelV2", () => {
     provenanceApi.deleteBlockLink.mockResolvedValue(undefined);
     renderPanel();
     await screen.findByText(pt("provenance.unresolved.title", { count: 1 }));
-    expect(screen.getByText(UNRESOLVED.path)).toBeTruthy();
+    // 旧关联只展示可读板块名，不再把内部定位路径 path 摆上界面（P2-8）。
+    expect(screen.queryByText(UNRESOLVED.path)).toBeNull();
+    expect(screen.getByText(pt("provenance.section.experience"))).toBeTruthy();
     expect(screen.getByText(pt("provenance.unresolved.reason.targetMissing"))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: pt("provenance.unresolved.delete") }));
     await screen.findByText(pt("provenance.unresolved.deleteConfirmTitle"));

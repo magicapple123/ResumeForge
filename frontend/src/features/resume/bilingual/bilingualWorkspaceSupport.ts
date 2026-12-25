@@ -26,14 +26,22 @@ export function errorText(error: unknown): string {
   return error instanceof Error && error.message ? error.message : "";
 }
 
+/** 后端「模型没配好 / 没权限 / 上游失败」的状态码（含未配置/Key 无效/鉴权失败/上游 502）。 */
+const MODEL_CONFIG_ERROR_STATUSES = new Set([400, 401, 403, 502]);
+
 /**
- * 后端 400 = 「这次翻译没法开始」（最常见是还没配大模型 API，也可能是语言方向不对）。
+ * 后端 400/401/403/502 = 「模型没配好或不可用」（400 也用于同语言拒绝等参数类错误）：
+ * 一律给出模型缺失提示 +「去设置模型」入口，已建变体保留供重试。
  *
  * @param error 任意抛出物。
- * @returns 是 400 则 true。
+ * @returns 命中模型配置类状态码则 true。
  */
 export function isRejectedByBackend(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 400;
+  return (
+    error instanceof ApiError &&
+    typeof error.status === "number" &&
+    MODEL_CONFIG_ERROR_STATUSES.has(error.status)
+  );
 }
 
 /**

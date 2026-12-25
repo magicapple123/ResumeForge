@@ -9,6 +9,7 @@
 import { Alert, Button, Popconfirm, Space, Tag, Typography } from "antd";
 import { pt } from "./i18n";
 import { sourceKindKey } from "./helpers";
+import { sectionMessageKey } from "./panelSelection";
 import type { UnresolvedLinkOut } from "./types";
 import { useLocale } from "../../../i18n/i18nContext";
 
@@ -62,7 +63,10 @@ export default function UnresolvedLinksCard({
                 <Space size={6} wrap align="center">
                   <Typography.Text strong>{item.source_title || "-"}</Typography.Text>
                   <Tag>{pt(sourceKindKey(item.source_kind))}</Tag>
-                  <Typography.Text type="secondary">{item.path || "-"}</Typography.Text>
+                  {/* 只展示可读板块名（如「实习/工作经历」）；内部定位路径 path 不上界面。 */}
+                  <Typography.Text type="secondary">
+                    {pt(sectionMessageKey(item.field))}
+                  </Typography.Text>
                   <Typography.Text type="secondary">{reasonText(item.reason)}</Typography.Text>
                 </Space>
                 <Space size={8} wrap style={{ marginTop: 4 }}>

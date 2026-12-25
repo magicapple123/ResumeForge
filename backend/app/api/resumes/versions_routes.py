@@ -87,7 +87,7 @@ def _prepare_translation(
         except versions.VersionNotFound as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         config = _api.get_llm_config(db)
-        if not config.base_url or not config.model:
+        if not config.base_url or not config.model or not (config.api_key or "").strip():
             raise HTTPException(status_code=400, detail="尚未配置大模型 API")
         provider = _api.create_provider(config)
         plan = bilingual_variants.prepare_translation(

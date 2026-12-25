@@ -12,11 +12,14 @@ interface Selection {
   label?: string;
 }
 
+/**
+ * 当前句是否已有锁：有 point_id 时只比 point_id（旧数据 lock.point_id 为空才回退 path），
+ * 不用 `point_id || path` 宽松 OR——重排/移动后残留的旧 path 不能把别人的锁认成当前句。
+ */
 function isCurrentLock(lock: FactLockOut, selection: Selection): boolean {
   if (selection.point_id) {
-    return (
-      lock.point_id === selection.point_id || (!!selection.path && lock.path === selection.path)
-    );
+    if (lock.point_id) return lock.point_id === selection.point_id;
+    return Boolean(selection.path && lock.path === selection.path);
   }
   if (selection.object_id && !lock.point_id) return lock.object_id === selection.object_id;
   return Boolean(selection.path && lock.path === selection.path);
@@ -27,6 +30,7 @@ export default function FactLockToggle({
   selection,
   currentText,
   saving,
+  disabled = false,
   onCreate,
   onDelete,
 }: {
@@ -34,6 +38,8 @@ export default function FactLockToggle({
   selection?: Selection;
   currentText: string;
   saving: boolean;
+  /** 工作台有未保存改动：锁定开关禁用，悬停提示先保存（标签/值以已保存正文为准）。 */
+  disabled?: boolean;
   onCreate?: (payload: FactLockCreateRequest) => void;
   onDelete?: (lock: FactLockOut) => void;
 }) {
@@ -63,7 +69,7 @@ export default function FactLockToggle({
         icon={<LockOutlined />}
         aria-label={pt("provenance.lock.locked")}
         loading={saving || undefined}
-        disabled={!onDelete || undefined}
+        disabled={disabled || !onDelete || undefined}
       >
         {pt("provenance.lock.locked")}
       </Button>
@@ -74,14 +80,14 @@ export default function FactLockToggle({
       icon={<LockOutlined />}
       aria-label={pt("provenance.lock.add")}
       loading={saving || undefined}
-      disabled={!onCreate || !hasTarget || undefined}
+      disabled={disabled || !onCreate || !hasTarget || undefined}
       onClick={handleCreate}
     >
       {pt("provenance.lock.add")}
     </Button>
   );
   return (
-    <Tooltip title={pt("provenance.lock.hint")}>
+    <Tooltip title={disabled ? pt("provenance.adopt.dirty") : pt("provenance.lock.hint")}>
       <span className="provenance-lock-toggle">{toggle}</span>
     </Tooltip>
   );

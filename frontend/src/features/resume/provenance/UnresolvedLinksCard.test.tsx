@@ -44,11 +44,12 @@ describe("UnresolvedLinksCard", () => {
     expect(container.querySelector("[data-unresolved-links]")).toBeNull();
   });
 
-  it("逐条展示来源/路径/原因，并给出两个出口", () => {
+  it("逐条展示来源/可读板块名/原因（不露内部路径），并给出两个出口", () => {
     renderCard();
     expect(screen.getByText(pt("provenance.unresolved.title", { count: 1 }))).toBeTruthy();
     expect(screen.getByText(ITEM.source_title)).toBeTruthy();
-    expect(screen.getByText(ITEM.path)).toBeTruthy();
+    expect(screen.getByText(pt("provenance.section.experience"))).toBeTruthy();
+    expect(screen.queryByText(ITEM.path)).toBeNull();
     expect(screen.getByText(pt("provenance.unresolved.reason.targetMissing"))).toBeTruthy();
     expect(screen.getByRole("button", { name: pt("provenance.unresolved.delete") })).toBeTruthy();
     expect(screen.getByRole("button", { name: pt("provenance.unresolved.relink") })).toBeTruthy();

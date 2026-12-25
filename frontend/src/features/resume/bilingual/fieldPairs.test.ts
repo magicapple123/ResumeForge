@@ -352,6 +352,21 @@ describe("buildTranslationCandidates（v2）", () => {
     expect(role?.blockedReason).toBe("glossary");
   });
 
+  it("glossary_blocked 带旧 v1 字段级兼容路径时仍标 glossary（与 blockedPathMatches 同口径）", () => {
+    const candidates = buildTranslationCandidates(
+      MOCK_PRIMARY,
+      translated,
+      ["experience.mock_exp_01.role"],
+      LABELS,
+      ["experience.mock_exp_01.role"],
+    );
+    const role = candidates.find((candidate) => candidate.path.endsWith("mock_exp_role"));
+    expect(role?.blocked).toBe(true);
+    expect(role?.blockedReason).toBe("glossary");
+    const text = candidates.find((candidate) => candidate.path.endsWith("mock_exp_text"));
+    expect(text?.blocked).toBe(false);
+  });
+
   it("自建板块不进入候选（即使内容变了）", () => {
     const custom = withCustomSection(MOCK_PRIMARY);
     const translatedCustom = withCustomSection(

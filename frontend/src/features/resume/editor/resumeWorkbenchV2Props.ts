@@ -58,6 +58,8 @@ export interface ResumeWorkbenchV2Props {
    * 宿主更新 detail/html/revision 并重排。工作台内部还会把历史基线对齐到新文档。
    */
   onAdoptDocument?: (document: ResumeDocument, revision: number) => void;
+  /** 打开设置页模型 Tab（双语页「去设置模型」用；由宿主注入路由跳转）。 */
+  onOpenSettings?: () => void;
   contextSnapshot?: GenerationContextSnapshot | null;
   /**
    * #24 24E / 24F：与预览卡**同源**的详情数据（宿主只取一次，这里不再发请求）：

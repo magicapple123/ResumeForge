@@ -17,6 +17,8 @@ const bilingual = {
   "bilingual.variant.create": "创建翻译版本",
   "bilingual.variant.layout": "排版：{template} · {pages} 页",
   "bilingual.variant.viewing": "正在查看：{name}",
+  "bilingual.variant.statusPending": "状态：未生成",
+  "bilingual.variant.statusGenerated": "状态：已生成译文",
   "bilingual.variant.createOption": "+ {language}",
   "bilingual.variant.count": "共 {count} 个语言版本",
   "bilingual.variant.current": "当前版本",
@@ -134,7 +136,7 @@ const bilingual = {
   "bilingual.workspace.tabCandidates": "翻译候选",
   "bilingual.workspace.tabGlossary": "术语表",
   "bilingual.workspace.translate": "生成译文",
-  "bilingual.workspace.translateHint": "按当前简历翻译，只写进英文版，不改当前简历",
+  "bilingual.workspace.translateHint": "按当前简历翻译，只写进目标译文版，不改当前简历",
   "bilingual.workspace.translateBlockedOnSource":
     "这个版本和当前简历同语言，只作为翻译的源：请切换到目标语言版本再生成翻译",
   "bilingual.workspace.overwrite.label": "恢复为原文副本",

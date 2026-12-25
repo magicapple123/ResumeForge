@@ -67,6 +67,7 @@ export default function BilingualWorkspaceV2({
     canUndo,
     modelMissing,
     error,
+    clearError,
     generate,
     undo,
     afterOverwrite,
@@ -103,11 +104,9 @@ export default function BilingualWorkspaceV2({
     >
       <Flex justify="space-between" align="center" wrap="wrap">
         <Typography.Text strong>{targetLabel}</Typography.Text>
-        {detail ? (
-          <Typography.Text type="secondary">
-            {bt("bilingual.variant.viewing", { name: detail.name })}
-          </Typography.Text>
-        ) : null}
+        <Typography.Text type="secondary">
+          {detail ? bt("bilingual.variant.statusGenerated") : bt("bilingual.variant.statusPending")}
+        </Typography.Text>
       </Flex>
 
       <Button
@@ -144,6 +143,16 @@ export default function BilingualWorkspaceV2({
               </Button>
             ) : null
           }
+        />
+      ) : null}
+      {error ? (
+        <Alert
+          type="error"
+          showIcon
+          closable
+          onClose={clearError}
+          style={{ marginTop: 8 }}
+          title={error}
         />
       ) : null}
 

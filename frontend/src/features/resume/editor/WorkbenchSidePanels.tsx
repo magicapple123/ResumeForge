@@ -32,6 +32,8 @@ export interface SidePanelInputs {
   onApplyDocument: (document: ResumeDocument, label?: string) => void;
   onAdoptFlowChange: (open: boolean) => void;
   onAdoptDocument: (document: ResumeDocument, revision: number) => void;
+  /** 打开设置页模型 Tab（宿主注入路由跳转）：双语页「去设置模型」按钮用。 */
+  onOpenSettings?: () => void;
 }
 
 export interface SidePanelNodes {
@@ -56,6 +58,7 @@ export function buildSidePanels(input: SidePanelInputs): SidePanelNodes {
     onApplyDocument,
     onAdoptFlowChange,
     onAdoptDocument,
+    onOpenSettings,
   } = input;
 
   const assetsPanel =
@@ -82,6 +85,7 @@ export function buildSidePanels(input: SidePanelInputs): SidePanelNodes {
         layout={layout}
         revision={revision}
         hasUnsavedChanges={dirty}
+        onOpenSettings={onOpenSettings}
       />
     ) : null;
 

@@ -131,4 +131,55 @@ describe("VariantReadOnlyPreviewDrawer 缩放（#18）", () => {
     expect(transformOf()).toBe("scale(1)");
     expect(screen.getByText("100%")).toBeInTheDocument();
   });
+
+  it("srcDoc 以 <!DOCTYPE html> 开头，script 与 onerror 内联事件被剥除，sandbox 不放宽", async () => {
+    apiMocks.fetchVariantExportInput.mockResolvedValue({
+      content: {},
+      layout: {},
+      language: "en-US",
+    });
+    renderMocks.renderResume.mockResolvedValue(
+      '<html><body><img src="x" onerror="window.top.pwned=1"><script>window.top.pwned=2</script><p>preview ok</p></body></html>',
+    );
+    render(
+      <VariantReadOnlyPreviewDrawer
+        open
+        resumeId={1}
+        variantId={2}
+        fallbackLayout={FALLBACK}
+        onClose={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(frame()).toBeInTheDocument());
+    const srcDoc = frame().getAttribute("srcdoc") ?? "";
+    expect(srcDoc.slice(0, 15).toLowerCase()).toBe("<!doctype html>");
+    expect(srcDoc).not.toMatch(/<script/i);
+    expect(srcDoc).not.toMatch(/onerror/i);
+    expect(srcDoc).toContain("preview ok");
+    expect(frame().getAttribute("sandbox")).toBe("allow-same-origin");
+  });
+
+  it("窄容器按容器宽算基准缩放（<1），缩放后纸张不超过可用宽", async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth");
+    Object.defineProperty(Element.prototype, "clientWidth", {
+      configurable: true,
+      get(this: Element) {
+        return this.classList?.contains("bilingual-variant-preview-scroll") ? 640 : 0;
+      },
+    });
+    try {
+      setup();
+      await waitFor(() => expect(frame()).toBeInTheDocument());
+      await waitFor(() => expect(transformOf()).not.toBe("scale(1)"));
+      const scale = Number(/scale\(([^)]+)\)/.exec(transformOf())?.[1]);
+      expect(scale).toBeGreaterThan(0);
+      expect(scale).toBeLessThan(1);
+      expect(scale).toBeCloseTo((640 - 24) / 794, 5);
+      // 794px 的纸张缩放后不超出容器可用宽度（窄窗口不右侧裁切；容差覆盖 CSS 序列化舍入）。
+      expect(794 * scale).toBeLessThanOrEqual(640 - 24 + 0.01);
+    } finally {
+      if (descriptor) Object.defineProperty(Element.prototype, "clientWidth", descriptor);
+      else delete (Element.prototype as { clientWidth?: number }).clientWidth;
+    }
+  });
 });

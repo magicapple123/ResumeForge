@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 来源核对页签的纯展示块：覆盖数头部、当前选中、唯一状态卡。 */
 import { ReloadOutlined } from "@ant-design/icons";
-import { Alert, Button, Popconfirm, Select, Space, Tooltip, Typography } from "antd";
+import { Alert, Button, Popconfirm, Select, Tooltip, Typography } from "antd";
 import type { SelectProps } from "antd";
+import type { ReactNode } from "react";
 import { pt } from "./i18n";
 
 export function SourceCoverageHeader({
@@ -71,6 +72,8 @@ interface StateProps {
   dirty: boolean;
   sourceTitle?: string;
   sourceKind?: string;
+  /** 锁定保护单开关（状态行右侧，`marginLeft: auto` 不挤压主按钮，窄屏自然换行）。 */
+  lockToggle?: ReactNode;
   onLink: () => void;
   onRelink: () => void;
   onUnlink: () => void;
@@ -81,6 +84,7 @@ export function SourceStateCard({
   dirty,
   sourceTitle = "-",
   sourceKind = "",
+  lockToggle,
   onLink,
   onRelink,
   onUnlink,
@@ -89,27 +93,33 @@ export function SourceStateCard({
   const dirtyAlert = dirty ? (
     <Alert type="warning" showIcon title={pt("provenance.adopt.dirty")} />
   ) : null;
+  const actionRow = (action: ReactNode) => (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, width: "100%" }}>
+      {action}
+      {lockToggle ? <span style={{ marginLeft: "auto" }}>{lockToggle}</span> : null}
+    </div>
+  );
   return (
     <div className="provenance-card provenance-state" data-provenance-state={state}>
       {state === "unlinked" ? (
         <>
           <Typography.Text>{pt("provenance.chain.empty")}</Typography.Text>
           {dirtyAlert}
-          <Space wrap>
+          {actionRow(
             <Button type="primary" disabled={disabled} onClick={onLink}>
               {pt("provenance.chain.link")}
-            </Button>
-          </Space>
+            </Button>,
+          )}
         </>
       ) : state === "stale" ? (
         <>
           <Alert type="warning" showIcon title={pt("provenance.chain.staleTitle")} />
           {dirtyAlert}
-          <Space wrap>
+          {actionRow(
             <Button type="primary" disabled={disabled} onClick={onRelink}>
               {pt("provenance.chain.relink")}
-            </Button>
-          </Space>
+            </Button>,
+          )}
         </>
       ) : (
         <>
@@ -117,7 +127,7 @@ export function SourceStateCard({
             {pt("provenance.chain.from", { title: sourceTitle, kind: sourceKind })}
           </Typography.Text>
           <Typography.Text type="secondary">{pt("provenance.chain.matches")}</Typography.Text>
-          <Space wrap>
+          {actionRow(
             <Popconfirm
               title={pt("provenance.chain.unlinkTitle")}
               description={pt("provenance.unlinkConfirmBody")}
@@ -126,8 +136,8 @@ export function SourceStateCard({
               onConfirm={onUnlink}
             >
               <Button>{pt("provenance.chain.unlink")}</Button>
-            </Popconfirm>
-          </Space>
+            </Popconfirm>,
+          )}
         </>
       )}
     </div>

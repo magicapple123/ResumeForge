@@ -21,7 +21,7 @@ import {
 } from "./api";
 import type { VariantBriefOut, VariantDetailOut } from "./api";
 import { adoptItems, buildTranslationCandidates, undoItems, type PairLabels } from "./fieldPairs";
-import { errorText, type LanguageCode } from "./bilingualWorkspaceSupport";
+import { errorText, isRejectedByBackend, type LanguageCode } from "./bilingualWorkspaceSupport";
 import type { TranslationCandidate } from "./types";
 
 export interface QuickResultBanner {
@@ -80,11 +80,13 @@ export function useBilingualQuickTranslate({
       const data = await listVariants(resumeId);
       if (!aliveRef.current) return;
       setVariants(data.items);
-      const preferred =
-        data.items.find((item) => item.language === targetLanguage) ?? data.items[0];
+      // 只认目标语言的变体：其它语言变体（如另有法语/中文版）不能被当成当前目标。
+      const preferred = data.items.find((item) => item.language === targetLanguage);
       if (preferred) {
         const next = await getVariant(resumeId, preferred.id);
         if (aliveRef.current) setDetail(next);
+      } else if (aliveRef.current) {
+        setDetail(null);
       }
     } catch (caught) {
       if (aliveRef.current) setError(errorText(caught) || t("bilingual.workspace.loadFailed"));
@@ -157,6 +159,8 @@ export function useBilingualQuickTranslate({
       setDetail(adopted.variant);
       setBanner({ written: adopted.applied_paths.length, kept });
     } catch (caught) {
+      // 后端 400/401/403/502（未配置 / Key 无效 / 无权限 / 上游失败）：同样给「去设置模型」。
+      if (isRejectedByBackend(caught)) setModelMissing(true);
       setError(errorText(caught) || t("bilingual.workspace.autoTranslate.failed"));
     } finally {
       if (aliveRef.current) setBusy(false);
