@@ -43,9 +43,12 @@ import {
 import { useLocale } from "../../../i18n/i18nContext";
 import type { InlineMarkField } from "../editor/lastFocusedTextarea";
 import {
+  getActivePreviewField,
   getInlineMarkStateVersion,
   getPreviewRichSelection,
+  getRichTargetFor,
   subscribeInlineMarkState,
+  type RichFieldTarget,
 } from "../editor/lastFocusedTextarea";
 import {
   isInlineFormatPreviewEnabled,
@@ -98,6 +101,7 @@ export default function InlineMarkButtons({
   const [linkSnapshot, setLinkSnapshot] = useState<{
     text: string;
     range: InlineRange;
+    richTarget?: RichFieldTarget | null;
   } | null>(null);
   const [url, setUrl] = useState("");
   const [sizeOpen, setSizeOpen] = useState(false);
@@ -148,7 +152,12 @@ export default function InlineMarkButtons({
     const preview = getPreviewRichSelection();
     if (preview) {
       const text = preview.target.read().text;
-      return { text, range: clampToText(text, preview.range), fromPreview: true };
+      return {
+        text,
+        range: clampToText(text, preview.range),
+        fromPreview: true,
+        richTarget: preview.target,
+      };
     }
     const target = getTarget?.() ?? null;
     if (!target) {
@@ -160,6 +169,7 @@ export default function InlineMarkButtons({
           text: previewText,
           range: { start: previewText.length, end: previewText.length },
           fromPreview: true,
+          richTarget: getActivePreviewField()?.target ?? null,
         };
       }
       hint("noTarget");
@@ -169,16 +179,20 @@ export default function InlineMarkButtons({
     const rawStart = target.selectionStart ?? 0;
     const rawEnd = target.selectionEnd ?? rawStart;
     if (rawStart !== rawEnd) {
-      return { text, range: clampToText(text, { start: rawStart, end: rawEnd }) };
+      return {
+        text,
+        range: clampToText(text, { start: rawStart, end: rawEnd }),
+        richTarget: getRichTargetFor(target),
+      };
     }
     const remembered = readRememberedRange?.() ?? null;
     if (remembered) {
       const range = clampToText(text, remembered);
-      if (range.start !== range.end) return { text, range };
+      if (range.start !== range.end) return { text, range, richTarget: getRichTargetFor(target) };
     }
     // 真的没有选区：把光标位置交出去（链接用它当插入点，其余由这里拒绝）。
     const caret = Math.max(0, Math.min(rawStart, text.length));
-    return { text, range: { start: caret, end: caret } };
+    return { text, range: { start: caret, end: caret }, richTarget: getRichTargetFor(target) };
   };
 
   /** 加粗/字号/颜色/清除：必须有非空选区；没有就播一句"先选文字"。 */
@@ -205,20 +219,25 @@ export default function InlineMarkButtons({
   const applyStyle = (patch: InlineStylePatch) => {
     const picked = requireSelection();
     if (!picked) return;
+    const override = picked.richTarget ?? null;
     // I-13：结构化字段先走 runs（落盘写 `rich.runs`）；没登记才退回标记串（兼容路径）。
-    if (typeof patch.size === "number" && richToggleSize(picked.range, patch.size)) {
+    if (typeof patch.size === "number" && richToggleSize(picked.range, patch.size, override)) {
       announce(t("typography.inline.applied.size"));
       return;
     }
-    if (typeof patch.color === "string" && richToggleColor(picked.range, patch.color)) {
+    if (typeof patch.color === "string" && richToggleColor(picked.range, patch.color, override)) {
       announce(t("typography.inline.applied.color"));
       return;
     }
     if (patch.size === null || patch.color === null) {
-      const cleared = richClearAttribute(picked.range, {
-        size: patch.size === null ? null : undefined,
-        color: patch.color === null ? null : undefined,
-      });
+      const cleared = richClearAttribute(
+        picked.range,
+        {
+          size: patch.size === null ? null : undefined,
+          color: patch.color === null ? null : undefined,
+        },
+        override,
+      );
       if (cleared) {
         announce(t("document.inlineFormat.clearedHint"));
         return;
@@ -234,7 +253,7 @@ export default function InlineMarkButtons({
   const applyBold = () => {
     const picked = requireSelection();
     if (!picked) return;
-    if (richToggleBold(picked.range)) {
+    if (richToggleBold(picked.range, picked.richTarget ?? null)) {
       announce(t("typography.inline.applied.bold"));
       return;
     }
@@ -258,7 +277,11 @@ export default function InlineMarkButtons({
       return;
     }
     setUrl("");
-    setLinkSnapshot(picked);
+    setLinkSnapshot({
+      text: picked.text,
+      range: picked.range,
+      richTarget: picked.richTarget ?? null,
+    });
   };
 
   const confirmLink = () => {
@@ -270,7 +293,7 @@ export default function InlineMarkButtons({
     }
     setLinkSnapshot(null);
     // I-13：结构化字段写成 `link` run（URL 不需要合法之外的任何加工）。
-    if (richSetLink(linkSnapshot.range, url.trim())) {
+    if (richSetLink(linkSnapshot.range, url.trim(), linkSnapshot.richTarget ?? null)) {
       announce(t("typography.inline.applied.link"));
       return;
     }

@@ -66,6 +66,12 @@
   position: relative;
 }
 
+/* 非纯文本域的块（遮罩层 / 静态预览块）撑满栏目宽度，避免被内容宽度顶出编辑器。 */
+.rf-inline-mark-field:not(.is-plain) {
+  width: 100%;
+  min-width: 0;
+}
+
 /* 没有行内标记时容器不参与布局：DOM 结构保持稳定（否则挂上第一个标记时文本域会重挂、丢焦点），
    但排版与"没有这一层"逐像素相同。 */
 .rf-inline-mark-field.is-plain {
@@ -143,10 +149,13 @@
  */
 .rf-inline-mark-static {
   box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   padding: 4px 7px;
   min-height: 30px;
   max-height: 40vh;
   overflow: auto;
+  scrollbar-gutter: stable;
   font-family: inherit;
   font-size: 14px;
   line-height: 1.45;
@@ -160,6 +169,14 @@
   color: var(--rf-text-body);
   cursor: text;
   user-select: text;
+}
+
+/* 条目正文（2–8 行自适应）：静态块的 min/max-height 与文本域同口径。
+   min-height = 上下内边距 4px*2 + 2 行 (14px*1.45) + 1px 上下边框*2；
+   max-height = 8 行 + 内边距，再被视口 40vh 夹住。 */
+.rf-inline-mark-static.rf-text-body-input {
+  min-height: calc(4px * 2 + 2 * 14px * 1.45 + 2px);
+  max-height: min(40vh, calc(8 * 14px * 1.45 + 10px));
 }
 
 .rf-inline-mark-static:focus-visible {

@@ -17,6 +17,7 @@ import {
   getPreviewRichSelection,
   getRememberedRange,
   getRichTargetFor,
+  type RichFieldTarget,
 } from "../editor/lastFocusedTextarea";
 
 /** 图标按钮三态（同时映射到 `aria-pressed` 与 `data-state`）。 */
@@ -41,6 +42,8 @@ export interface Picked {
   range: InlineRange;
   /** 选区来自静态预览块（预览里没有"光标处插入"链接的语义）。 */
   fromPreview?: boolean;
+  /** 显式结构化写回目标；没有 = 该字段走标记串兼容路径。 */
+  richTarget?: RichFieldTarget | null;
 }
 
 /** 把记忆里的区间夹到当前文本长度内（文本可能已经变短：撤销、AI 改写）。 */

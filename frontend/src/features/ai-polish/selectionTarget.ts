@@ -7,10 +7,16 @@
  */
 import { measureSelectionRect, type SelectionRect } from "./measureSelectionRect";
 
-export type SelectionKind = "input" | "textarea" | "contenteditable";
+export type SelectionKind = "input" | "textarea" | "contenteditable" | "rich-preview";
 
 /** 可编辑控件：`contenteditable` 的宿主还是普通 HTMLElement。 */
 export type EditableElement = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
+
+/** 替换失败原因（ISSUE-006 下沉到本模块，`replaceSelection.ts` 再 re-export 避免循环依赖）。 */
+export type ReplaceFailure = "detached" | "maxLength" | "no-selection";
+
+/** 一次替换写回的结果：成功不带值，失败带原因。 */
+export type ReplaceResult = { ok: true } | { ok: false; reason: ReplaceFailure };
 
 export interface SelectionTarget {
   kind: SelectionKind;
@@ -21,6 +27,11 @@ export interface SelectionTarget {
   text: string;
   /** 选区矩形；量不到时退回元素矩形，供浮层定位。 */
   rect: SelectionRect;
+  /**
+   * 预览块（`rich-preview`）专用写回闭包：把 `[start, end)` 替换成新文字并写回 runs。
+   * 其余 kind 不挂这条，走 `replaceSelection` 的元素 / contenteditable 分支。
+   */
+  replaceRich?: (nextText: string) => ReplaceResult;
 }
 
 /** 允许润色的 input 类型：`password`/`file`/`number` 这类不提供可用选区的除外。 */
@@ -120,7 +131,7 @@ function buildTarget(
   if (!text.trim()) return null;
 
   const rect =
-    measureSelectionRect({ kind, element: host, start, end }) ??
+    measureSelectionRect({ kind: "contenteditable", element: host, start, end }) ??
     toSelectionRect(host.getBoundingClientRect());
   return { kind, element: host, start, end, text, rect };
 }
@@ -165,6 +176,35 @@ export function targetFromFieldSelection(
     measureSelectionRect({ kind, element, start, end }) ??
     toSelectionRect(element.getBoundingClientRect());
   return { kind, element, start, end, text, rect };
+}
+
+/**
+ * 由**静态预览块**上的已知选区拼装写回目标（ISSUE-006）。
+ *
+ * 预览态没有文本域：写回不走 DOM，而是调用方传入的 `replaceRich` 闭包（按显式
+ * `[start, end)` 替换 runs）。`element` 是常驻 `.rf-inline-mark-field` 宿主内的预览根节点，
+ * 只用于浮层定位与可见性判定，`replaceSelection` 不直接改它。
+ */
+export function targetFromRichPreview(
+  element: HTMLElement,
+  start: number,
+  end: number,
+  text: string,
+  replaceRich: (nextText: string) => ReplaceResult,
+  rect?: SelectionRect,
+): SelectionTarget | null {
+  if (end <= start) return null;
+  // 纯空白没有可润色的内容，发给模型只会花钱换来一段同样空的结果。
+  if (!text.trim()) return null;
+  return {
+    kind: "rich-preview",
+    element,
+    start,
+    end,
+    text,
+    rect: rect ?? elementRect(element),
+    replaceRich,
+  };
 }
 
 /**

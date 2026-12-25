@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 行内格式的**右键菜单**（F22）：输入框上右键选中文字 → 加粗 / 字号 / 颜色 / 链接 / 清除格式。
+ * 行内格式的**右键菜单**（F22）：输入框 / 静态预览块上右键选中文字 → 复制 / 全选 /
+ * 加粗 / 字号 / 颜色 / 链接 / 清除格式 / AI 润色。
  *
  * ## 为什么只有"选区非空"才接管
  *
  * 空白处的右键菜单是浏览器给的（复制/粘贴/检查等），输入框里空选区右键也常用它。
- * 所以 `onContextMenu` 先看目标输入框的实时选区：空选区**原样放行**——不
- * `preventDefault`、不开自己的菜单。只有选中了文字才拦住原生菜单。
+ * 所以 `onContextMenu` 先看目标选区：空选区**原样放行**——不 `preventDefault`、不开自己的菜单。
+ * 只有选中了文字才拦住原生菜单。
  *
  * ## 定位
  *
@@ -18,25 +19,23 @@
  *
  * 菜单项与工具条走同样的 `toggleBoldMark` / `applyStyleMark` / `clearInlineMarks` /
  * `insertLinkMark`，不在这里重写标记规则。测量/视口/遮罩层级见 `useInlineMenuMeasure`，
- * 落点计算见 `inlineMarkMenuMeasure`，弹层外壳见 `InlineMarkPopup`。
+ * 落点计算见 `inlineMarkMenuMeasure`，弹层外壳见 `InlineMarkPopup`，动作执行见
+ * `inlineMarkMenuCommit`。
  */
 import { Dropdown } from "antd";
 import type { MenuProps } from "antd";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-} from "react";
+import { useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
-import { t } from "../../../i18n";
 import { useLocale } from "../../../i18n/i18nContext";
-import { triggerTargetOffset } from "../../../utils/anchoredPlacement";
-import { FALLBACK_MENU_SIZE, computeInlineMenuPlacement } from "./inlineMarkMenuMeasure";
-import { buildFormatItems } from "./inlineMarkMenuItems";
-import { liveMenuRange, type MenuAnchor, type MenuSnapshot } from "./inlineMarkMenuSelection";
+import { resolveMenuPlacement } from "./inlineMarkMenuMeasure";
+import { buildMenuItems } from "./inlineMarkMenuItems";
+import { useInlineMenuOutsideClose } from "./useInlineMenuOutsideClose";
+import {
+  readInlineMenuSelection,
+  type MenuAnchor,
+  type MenuSnapshot,
+} from "./inlineMarkMenuSelection";
 import {
   applyStyleMark,
   clearInlineMarks,
@@ -44,6 +43,7 @@ import {
   toggleBoldMark,
   type InlineEdit,
 } from "./inlineMarks";
+import { registerPreviewField, setPreviewFieldRange } from "../editor/lastFocusedTextarea";
 import {
   richClearAttribute,
   richClearStyles,
@@ -55,7 +55,12 @@ import {
 import type { InlineMarkCommit } from "./InlineMarkButtons";
 import { useActiveWritingResume } from "../writing/activeResume";
 import { requestAiPolish, requestWriting } from "../../ai-polish/aiPolishIntent";
-import { targetFromFieldSelection } from "../../ai-polish/selectionTarget";
+import {
+  buildAiTarget,
+  commitMarkupEdit,
+  copySnapshotText,
+  selectAllSnapshot,
+} from "./inlineMarkMenuCommit";
 import type { CloseReason } from "../../context-menu/overlayPresenceStore";
 import { useMenuDismiss } from "../../context-menu/useMenuDismiss";
 import { useInlineMenuPresence } from "./useInlineMenuPresence";
@@ -128,50 +133,13 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
   // 滚动 / resize / 窗口失焦关闭：复用全局 useMenuDismiss 口径（菜单内部列表滚动不关）。
   useMenuDismiss(open, close, { closeOnOutsidePointer: false });
 
-  /**
-   * I-25 / DF-2：点菜单外任意处关闭。
-   *
-   * antd 的受控 Dropdown 只在"点击"时自己上报 onOpenChange，右键菜单常见的三种
-   * 逃逸路径（在别处右键 / 点空白 / 拖选文字）都不在它的覆盖里，表现就是"点外不关"。
-   * 这里用 capture 阶段的 mousedown 统一兜住：菜单里（含链接输入框）放行；
-   * **宿主卡片内只放行右键**（交给 onContextMenu 重新定位），左键点卡片任何位置都关闭
-   * ——此前整张卡片被当成豁免区，点同一卡片的别的字段也关不掉。
-   *
-   * 纸面 iframe 收不到父页面事件，那一半由 `.rf-inline-mark-mask` 透明遮罩兜住。
-   */
-  useEffect(() => {
-    if (!open) return;
-    // 注意类型：本文件导入的 `MouseEvent` 是 React 的合成事件类型，document 上的是原生事件。
-    // 用 mousedown 而不是 pointerdown：指针事件在部分环境（jsdom / 老 Safari）
-    // 不冒泡到 document，菜单就会"点外不关"。
-    const onMouseDown = (event: Event) => {
-      const node = event.target;
-      if (!(node instanceof Node)) return;
-      if (popupRef.current?.contains(node)) return;
-      if (hostRef.current?.contains(node) && (event as globalThis.MouseEvent).button === 2) return;
-      close("outside");
-    };
-    // capture 阶段先于父级字段编辑器的 Esc 监听：拦住默认行为并阻断冒泡 / 同级后续监听，
-    // 只关本菜单，绝不连带收起编辑态（ISSUE-004 实机复核）。
-    const onKeyDownCapture = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      close("escape");
-    };
-    document.addEventListener("mousedown", onMouseDown, true);
-    document.addEventListener("keydown", onKeyDownCapture, true);
-    return () => {
-      document.removeEventListener("mousedown", onMouseDown, true);
-      document.removeEventListener("keydown", onKeyDownCapture, true);
-    };
-    // close 只做 setState，不依赖任何外部值（effect 只随 open 重挂）。
-  }, [open]);
+  // 点菜单外 / Esc 关闭：capture 阶段监听，菜单内与宿主右键放行（见 hook 注释）。
+  useInlineMenuOutsideClose(open, { popupRef, hostRef, close });
 
   const onContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (disabled) return;
-    const picked = liveMenuRange(event.target);
-    // 空选区 / 非输入框：放行原生菜单（不 preventDefault、不打开）。
+    const picked = readInlineMenuSelection(event.target);
+    // 空选区 / 非可编辑元素：放行原生菜单（不 preventDefault、不打开）。
     if (!picked) return;
     event.preventDefault();
     const rect = event.currentTarget.getBoundingClientRect();
@@ -186,6 +154,12 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     });
     resetMeasure();
     setSnapshot(picked);
+    // 焦点此前落在别的真实输入框会清空活动预览条目；右键这块预览时按快照恢复活动目标
+    // （工具条 / 状态读取仍认这块，不把 A 字段的选区抢过来）。
+    if (picked.kind === "preview" && picked.hostElement && picked.richTarget) {
+      registerPreviewField(picked.hostElement, picked.richTarget);
+      setPreviewFieldRange(picked.hostElement, picked.range);
+    }
     closingRef.current = null;
     linkModeRef.current = false;
     setLinkMode(false);
@@ -193,64 +167,35 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
     setOpen(true);
   };
 
-  /**
-   * DF-3 落点：下方优先，放不下翻到光标上方；落点永远用真实或兜底尺寸算，
-   * `placement === null` 时 `targetOffset` 退化 `[0,0]`（贴宿主左上角，首帧闪位原因）；
-   * 能不能显示由 `placed` 单独控制。
-   */
-  const placement = anchor
-    ? computeInlineMenuPlacement(
-        {
-          top: anchor.y,
-          left: anchor.x,
-          right: anchor.x,
-          bottom: anchor.y,
-          width: 0,
-          height: 0,
-        },
-        viewport,
-        menuSize ?? FALLBACK_MENU_SIZE,
-      )
-    : null;
-  /** 可见性：**测得真实尺寸之后**才显示（位置在测量期间已经按兜底尺寸算好了）。 */
-  const placed = anchor !== null && placement !== null && menuSize !== null;
+  // 落点 / 可见性 / targetOffset：下方优先、放不下翻上、四边夹取（纯函数见 measure 模块）。
+  const { placement, placed, points, targetOffset } = resolveMenuPlacement(
+    anchor,
+    viewport,
+    menuSize,
+  );
 
-  // 两种方向的落点都已换算成"菜单左上角"（`placement.top` 在上方时是翻转后的顶边），
-  // 所以 `points` 恒为 `["tl", "tl"]`：目标点是 Dropdown 的子元素（整张宿主卡片），
-  // 经过下面的 `targetOffset` 后，它的左上角正好落在 `placement` 的左上角。
-  const points: [string, string] = ["tl", "tl"];
-  // `@rc-component/trigger` 的 `targetOffset` 是**从目标位置里减去**的
-  // （`useAlign.js`: `targetRect.x -= targetOffsetX`），因此这里给的是
-  // 「宿主左上角 − 目标落点」的差值；写反会让菜单以宿主为轴镜像偏移。
-  const targetOffset: [number, number] =
-    anchor && placement
-      ? triggerTargetOffset(
-          { left: anchor.hostLeft, top: anchor.hostTop },
-          { left: placement.left, top: placement.top },
-        )
-      : [0, 0];
-
-  const commit = (edit: InlineEdit) => {
-    if (!snapshot || edit.text === snapshot.text) {
-      close("action");
-      return;
-    }
-    onCommit({ text: edit.text, selection: { start: edit.start, end: edit.end } });
+  const commitFallback = (edit: InlineEdit) => {
+    if (!commitMarkupEdit(snapshot!, edit, onCommit)) return;
     close("action");
   };
 
   const onClick: MenuProps["onClick"] = ({ key }) => {
     if (!snapshot) return;
-    const { text, range } = snapshot;
+
+    if (key === "copy") {
+      void copySnapshotText(snapshot);
+      close("action");
+      return;
+    }
+    if (key === "selectAll") {
+      selectAllSnapshot(snapshot);
+      close("action");
+      return;
+    }
+
     // ISSUE-010：AI 润色 / 写作增强——构造写回目标后经意图桥接交给 AiPolishLayer。
-    // 菜单项 mousedown 已在容器上 preventDefault，快照 target 仍以元素 + 偏移为准，
-    // 即便焦点丢失也能由 `replaceSelection` 写回。
     if (key === "writing" || key === "aiPolish") {
-      const target = targetFromFieldSelection(
-        snapshot.element,
-        snapshot.range.start,
-        snapshot.range.end,
-      );
+      const target = buildAiTarget(snapshot);
       if (!target) {
         close("action");
         return;
@@ -262,13 +207,17 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
       else requestAiPolish(target, x, y);
       return;
     }
+
+    const targetOverride = snapshot.richTarget ?? null;
+
     // I-13：结构化字段先走 runs（磁盘上落 `rich.runs`，不再拼接标记串）。
     if (key === "bold") {
-      if (richToggleBold(range)) {
+      if (richToggleBold(snapshot.range, targetOverride)) {
         close("action");
         return;
       }
-      return commit(toggleBoldMark(text, range));
+      commitFallback(toggleBoldMark(snapshot.text, snapshot.range));
+      return;
     }
     if (key === "link") {
       linkModeRef.current = true;
@@ -276,64 +225,62 @@ export default function InlineMarkContextMenu({ onCommit, disabled = false, chil
       return;
     }
     if (key === "clear") {
-      if (richClearStyles(range)) {
+      if (richClearStyles(snapshot.range, targetOverride)) {
         close("action");
         return;
       }
-      return commit(clearInlineMarks(text, range));
+      commitFallback(clearInlineMarks(snapshot.text, snapshot.range));
+      return;
     }
     if (key === "size:clear") {
-      if (richClearAttribute(range, { size: null })) {
+      if (richClearAttribute(snapshot.range, { size: null }, targetOverride)) {
         close("action");
         return;
       }
-      return commit(applyStyleMark(text, range, { size: null }));
+      commitFallback(applyStyleMark(snapshot.text, snapshot.range, { size: null }));
+      return;
     }
     if (key === "color:clear") {
-      if (richClearAttribute(range, { color: null })) {
+      if (richClearAttribute(snapshot.range, { color: null }, targetOverride)) {
         close("action");
         return;
       }
-      return commit(applyStyleMark(text, range, { color: null }));
+      commitFallback(applyStyleMark(snapshot.text, snapshot.range, { color: null }));
+      return;
     }
     if (key.startsWith("size:")) {
       const size = Number(key.slice(5));
-      if (richToggleSize(range, size)) {
+      if (richToggleSize(snapshot.range, size, targetOverride)) {
         close("action");
         return;
       }
-      return commit(applyStyleMark(text, range, { size }));
+      commitFallback(applyStyleMark(snapshot.text, snapshot.range, { size }));
+      return;
     }
     if (key.startsWith("color:")) {
       const color = key.slice(6);
-      if (richToggleColor(range, color)) {
+      if (richToggleColor(snapshot.range, color, targetOverride)) {
         close("action");
         return;
       }
-      return commit(applyStyleMark(text, range, { color }));
+      commitFallback(applyStyleMark(snapshot.text, snapshot.range, { color }));
     }
   };
-
-  // ISSUE-010：格式项之后追加一条分隔线 + 写作增强（仅在简历详情作用域内）+ AI 润色。
-  // 与全局右键菜单同口径：写作增强四个动作都要 resume_id，没有归属简历时不摆出来。
-  const items: MenuProps["items"] = [
-    ...buildFormatItems(),
-    { type: "divider" as const },
-    ...(activeResumeId !== null ? [{ key: "writing", label: t("writing.menu.entry") }] : []),
-    { key: "aiPolish", label: t("writing.contextMenu.aiPolish") },
-  ];
 
   const confirmLink = () => {
     if (!snapshot) return;
     const edit = insertLinkMark(snapshot.text, snapshot.range, url);
     if (!edit) return;
     // I-13：结构化字段写成 `link` run。
-    if (richSetLink(snapshot.range, url.trim())) {
+    if (richSetLink(snapshot.range, url.trim(), snapshot.richTarget ?? null)) {
       close("action");
       return;
     }
-    commit(edit);
+    commitMarkupEdit(snapshot, edit, onCommit);
+    close("action");
   };
+
+  const items = buildMenuItems(activeResumeId !== null);
 
   return (
     <>

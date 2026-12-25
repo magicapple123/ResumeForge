@@ -9,6 +9,7 @@
 
 import {
   anchoredPlacement,
+  triggerTargetOffset,
   type PlacementSize,
   type PlacementSide,
 } from "../../../utils/anchoredPlacement";
@@ -87,4 +88,56 @@ export function computeInlineMenuPlacement(
       : Math.max(0, viewport.height - INLINE_MENU_MARGIN - placed.top);
   const maxHeight = Math.min(menuSize.height, available, cap);
   return { top: placed.top, left: placed.left, side: placed.side, maxHeight };
+}
+
+/** 右键落点（视口坐标）与宿主左上角；antd 的 targetOffset 是相对宿主的。 */
+export interface MenuAnchorRect {
+  x: number;
+  y: number;
+  hostLeft: number;
+  hostTop: number;
+}
+
+export interface ResolvedMenuPlacement {
+  placement: InlineMenuPlacement | null;
+  /** 测得真实尺寸之后才显示（位置在测量期间已按兜底尺寸算好）。 */
+  placed: boolean;
+  points: [string, string];
+  targetOffset: [number, number];
+}
+
+/**
+ * 把锚点、视口与菜单尺寸换算成 Dropdown 需要的 `points` / `targetOffset` / 落点。
+ *
+ * 两种方向都已换算成"菜单左上角"，所以 `points` 恒为 `["tl", "tl"]`；`targetOffset` 是
+ * 「宿主左上角 − 目标落点」的差值（`@rc-component/trigger` 从目标位置里减去它）。
+ */
+export function resolveMenuPlacement(
+  anchor: MenuAnchorRect | null,
+  viewport: PlacementSize,
+  menuSize: PlacementSize | null,
+): ResolvedMenuPlacement {
+  const placement = anchor
+    ? computeInlineMenuPlacement(
+        {
+          top: anchor.y,
+          left: anchor.x,
+          right: anchor.x,
+          bottom: anchor.y,
+          width: 0,
+          height: 0,
+        },
+        viewport,
+        menuSize ?? FALLBACK_MENU_SIZE,
+      )
+    : null;
+  const placed = anchor !== null && placement !== null && menuSize !== null;
+  const targetOffset: [number, number] =
+    anchor && placement
+      ? triggerTargetOffset(
+          { left: anchor.hostLeft, top: anchor.hostTop },
+          { left: placement.left, top: placement.top },
+        )
+      : [0, 0];
+  return { placement, placed, points: ["tl", "tl"], targetOffset };
 }

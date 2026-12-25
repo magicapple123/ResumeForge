@@ -81,9 +81,7 @@ export function useEditorChipMenu({
   /** 右键事件委托：命中最近的、带 `data-document-path` 的字段 chip 才接管。 */
   const handleContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (readOnly) return;
-    const node = (event.target as HTMLElement | null)?.closest?.("[data-document-path]");
-    const path = node?.getAttribute("data-document-path");
-    if (!path) return;
+    const targetEl = event.target as HTMLElement | null;
     /**
      * I-04 第 3 条边：展开中的字段编辑器内部**放行原生菜单**。
      *
@@ -91,9 +89,12 @@ export function useEditorChipMenu({
      * `InlineMarkContextMenu` 空选区时本来就"原样放行"，但它只 `return` 不拦冒泡，
      * 事件到 `.document-editor` 仍会被这里 `preventDefault` —— 副作用是编辑器里
      * **右键无法粘贴**，且那张菜单必定压在编辑器上。选择器与 `DocumentEditor` 的
-     * Esc 收口共用同一串，不写第三份。
+     * Esc 收口共用同一串，不写第三份。先判编辑器容器，再读 chip 路径。
      */
-    if (node?.closest("[data-document-item-editor], .document-header-editor")) return;
+    if (targetEl?.closest("[data-document-item-editor], .document-header-editor")) return;
+    const node = targetEl?.closest?.("[data-document-path]");
+    const path = node?.getAttribute("data-document-path");
+    if (!path) return;
     /**
      * 选中了文字就让位给选区菜单（AI 润色那一层）：两套监听都处理同一个 `contextmenu`
      * 时，屏幕上会叠出两张卡片（2026-11-04 用户实测）。字段动作（收藏/排版/隐藏/移除）

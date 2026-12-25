@@ -139,9 +139,15 @@ export function registerSelectionSync(
   SELECTION_SYNCS.set(element, sync);
 }
 
-/** 把一次行内标记编辑写回那个输入框（含 React 事件与选区恢复）。 */
-export function applyInlineEdit(edit: InlineEdit): void {
-  const element = getFocusedField();
+/**
+ * 把一次行内标记编辑写回那个输入框（含 React 事件与选区恢复）。
+ *
+ * `elementOverride` 用于菜单快照已固化目标的场景（ISSUE-006）：右键那一刻记下的字段
+ * 可能在点菜单项时已失焦 / 被别的字段顶替，`getFocusedField()` 拿到的不是同一个；
+ * 不传时维持原口径（最近聚焦字段）。
+ */
+export function applyInlineEdit(edit: InlineEdit, elementOverride?: InlineMarkField | null): void {
+  const element = elementOverride ?? getFocusedField();
   if (!element) return;
   const prototype =
     element instanceof HTMLTextAreaElement
@@ -199,8 +205,18 @@ interface PreviewFieldEntry {
 
 let previewField: PreviewFieldEntry | null = null;
 
+/**
+ * 预览块元素 → 结构化写回器的常驻映射（ISSUE-006）。
+ *
+ * 活动预览块（`previewField`）一次只留一块，但菜单快照需要在**任意**已挂载预览块上
+ * 按元素查目标——A 字段预览块被右键时，活动标记可能刚被 B 字段抢占。WeakMap 以元素为键，
+ * 块卸载后随 GC 回收，不需要手工逐个注销。
+ */
+const PREVIEW_TARGETS = new WeakMap<HTMLElement, RichFieldTarget>();
+
 /** 把静态预览块登记为活动预览目标（同一元素重复登记只刷新 target，不清选区）。 */
 export function registerPreviewField(element: HTMLElement, target: RichFieldTarget): void {
+  PREVIEW_TARGETS.set(element, target);
   if (previewField && previewField.element === element) {
     previewField.target = target;
     return;
@@ -223,9 +239,15 @@ export function setPreviewFieldRange(element: HTMLElement, range: InlineRange | 
 
 /** 预览块卸载 / 退出预览时注销（只注销自己）。 */
 export function clearPreviewField(element: HTMLElement): void {
+  PREVIEW_TARGETS.delete(element);
   if (!previewField || previewField.element !== element) return;
   previewField = null;
   notifyInlineMarkState();
+}
+
+/** 按预览块元素取结构化写回器（不要求它是当前活动块；ISSUE-006 菜单快照用）。 */
+export function getRichTargetForPreview(element: HTMLElement): RichFieldTarget | null {
+  return PREVIEW_TARGETS.get(element) ?? null;
 }
 
 /** 当前活动预览块（仍挂在文档里）。 */

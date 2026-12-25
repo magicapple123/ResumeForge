@@ -214,6 +214,7 @@ export default function ItemEditor({
             <InlineMarkTextArea
               ariaLabel={t("document.field.value")}
               placeholder={t("document.field.textPlaceholder")}
+              className="rf-text-body-input"
               autoSize={{ minRows: 2, maxRows: 8 }}
               value={textValue.text}
               rich={{

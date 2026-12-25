@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 行内格式右键菜单的**纯格式菜单项**（加粗 / 字号 / 颜色 / 链接 / 清除格式）。
+ * 行内格式右键菜单的**菜项目录**（加粗 / 字号 / 颜色 / 链接 / 清除格式 + 复制 / 全选 + AI）。
  *
  * 从 `InlineMarkContextMenu.tsx` 拆出（ISSUE-010）：菜单接入「AI 润色 / 写作增强」后
  * 组件行数逼近 500 行硬闸门，格式项与 AI 项分开构建，组件只留渲染与事件分发。
@@ -69,5 +69,23 @@ export function buildFormatItems(): NonNullable<MenuProps["items"]> {
     { key: "link", label: t("typography.inline.linkMenu") },
     { type: "divider" as const },
     { key: "clear", label: t("typography.inline.clearMarks") },
+  ];
+}
+
+/**
+ * 整份菜单：复制 / 全选 → 分隔线 → 格式项 → 分隔线 → 写作增强（有简历作用域才出现）→ AI 润色。
+ *
+ * 文案复用划词菜单既有 key（`writing.contextMenu.copy / selectAll / aiPolish`、
+ * `writing.menu.entry`），不新增重复语言包条目。
+ */
+export function buildMenuItems(hasWritingScope: boolean): NonNullable<MenuProps["items"]> {
+  return [
+    { key: "copy", label: t("writing.contextMenu.copy") },
+    { key: "selectAll", label: t("writing.contextMenu.selectAll") },
+    { type: "divider" as const },
+    ...buildFormatItems(),
+    { type: "divider" as const },
+    ...(hasWritingScope ? [{ key: "writing", label: t("writing.menu.entry") }] : []),
+    { key: "aiPolish", label: t("writing.contextMenu.aiPolish") },
   ];
 }

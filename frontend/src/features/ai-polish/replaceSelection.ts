@@ -6,14 +6,10 @@
  * 直接改 DOM 的 `value` 会被它当成"没变"而丢掉这次事件。所以走下表的顺序：
  * `execCommand`（保留撤销栈）→ 原型 setter + `input` 事件（React 能收到）。
  */
-import type { SelectionTarget } from "./selectionTarget";
+import { type ReplaceResult, type ReplaceFailure, type SelectionTarget } from "./selectionTarget";
 
-export type ReplaceFailure = "maxLength" | "detached" | "no-selection";
-
-export interface ReplaceResult {
-  ok: boolean;
-  reason?: ReplaceFailure;
-}
+// 类型下沉到 `selectionTarget.ts`（避免 ai-polish 与 resume 目录双向依赖），这里原样再导出。
+export type { ReplaceFailure, ReplaceResult };
 
 /** 用原型上的 setter 赋值并派发 `input`，React 的受控组件才会更新。 */
 function setFieldValue(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
@@ -140,6 +136,11 @@ function replaceInContentEditable(
 export function replaceSelection(target: SelectionTarget, text: string): ReplaceResult {
   const { element } = target;
   if (!element.isConnected) return { ok: false, reason: "detached" };
+
+  // 预览块：写回走快照固化的 `replaceRich` 闭包（runs 替换），不直接改 DOM。
+  if (target.kind === "rich-preview") {
+    return target.replaceRich ? target.replaceRich(text) : { ok: false, reason: "no-selection" };
+  }
 
   if (target.kind === "contenteditable") {
     return replaceInContentEditable(element, target.start, target.end, text);

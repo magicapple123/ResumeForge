@@ -40,7 +40,7 @@ import {
   type RichValue,
 } from "../inline/richRuns";
 import { parseInlineMarkRuns } from "./inlineMarkRuns";
-import { getRichTarget } from "./lastFocusedTextarea";
+import { getRichTarget, type RichFieldTarget } from "./lastFocusedTextarea";
 
 /** 能从 item 上读出值的两种形态（正文 `value`、纯文本块的 `text`）。 */
 export interface RichSourceItem {
@@ -121,9 +121,18 @@ export function richOnTextChange(value: RichValue, nextText: string): RichValue 
   return replaceTextInValue(value, nextText);
 }
 
-/** 结构化写回的统一入口：没有目标返回 `false`（调用方走旧路径），有则写回文档。 */
-function writeBack(range: InlineRange, mutate: (value: RichValue) => RichValue): boolean {
-  const target = getRichTarget();
+/**
+ * 结构化写回的统一入口：没有目标返回 `false`（调用方走旧路径），有则写回文档。
+ *
+ * `targetOverride` 用于菜单快照 / 工具条固化的目标（ISSUE-006）：不传维持原口径
+ * （聚焦字段 → 活动预览块）；传了就只认这份目标，避免把 A 字段写进 B 字段。
+ */
+function writeBack(
+  range: InlineRange,
+  mutate: (value: RichValue) => RichValue,
+  targetOverride?: RichFieldTarget | null,
+): boolean {
+  const target = targetOverride ?? getRichTarget();
   if (!target) return false;
   const current = target.read();
   const next = mutate(current);
@@ -133,40 +142,67 @@ function writeBack(range: InlineRange, mutate: (value: RichValue) => RichValue):
 }
 
 /** 加粗（"再点一次取消"）。返回是否由 runs 路径处理。 */
-export function richToggleBold(range: InlineRange): boolean {
-  return writeBack(range, (value) => toggleBoldRuns(value, range));
+export function richToggleBold(
+  range: InlineRange,
+  targetOverride?: RichFieldTarget | null,
+): boolean {
+  return writeBack(range, (value) => toggleBoldRuns(value, range), targetOverride);
 }
 
 /** 字号一档（同值再点 = 清除）。 */
-export function richToggleSize(range: InlineRange, size: number): boolean {
-  return writeBack(range, (value) => toggleSizeRuns(value, range, size));
+export function richToggleSize(
+  range: InlineRange,
+  size: number,
+  targetOverride?: RichFieldTarget | null,
+): boolean {
+  return writeBack(range, (value) => toggleSizeRuns(value, range, size), targetOverride);
 }
 
 /** 颜色一档（同值再点 = 清除）。 */
-export function richToggleColor(range: InlineRange, color: string): boolean {
-  return writeBack(range, (value) => toggleColorRuns(value, range, color));
+export function richToggleColor(
+  range: InlineRange,
+  color: string,
+  targetOverride?: RichFieldTarget | null,
+): boolean {
+  return writeBack(range, (value) => toggleColorRuns(value, range, color), targetOverride);
 }
 
 /** 显式清除某一项（工具条的「100%（清除）」/「清除颜色」）。 */
-export function richClearAttribute(range: InlineRange, patch: RichRunPatch): boolean {
-  return writeBack(range, (value) => applyRunPatch(value, range, patch));
+export function richClearAttribute(
+  range: InlineRange,
+  patch: RichRunPatch,
+  targetOverride?: RichFieldTarget | null,
+): boolean {
+  return writeBack(range, (value) => applyRunPatch(value, range, patch), targetOverride);
 }
 
 /** 清除行内格式（加粗/字号/颜色；链接保留）。 */
-export function richClearStyles(range: InlineRange): boolean {
-  return writeBack(range, (value) =>
-    applyRunPatch(value, range, { bold: null, size: null, color: null }),
+export function richClearStyles(
+  range: InlineRange,
+  targetOverride?: RichFieldTarget | null,
+): boolean {
+  return writeBack(
+    range,
+    (value) => applyRunPatch(value, range, { bold: null, size: null, color: null }),
+    targetOverride,
   );
 }
 
 /** 设为链接；空选区会把 URL 当文字插入。 */
-export function richSetLink(range: InlineRange, url: string): boolean {
-  return writeBack(range, (value) => setLinkRuns(value, range, url));
+export function richSetLink(
+  range: InlineRange,
+  url: string,
+  targetOverride?: RichFieldTarget | null,
+): boolean {
+  return writeBack(range, (value) => setLinkRuns(value, range, url), targetOverride);
 }
 
 /** 选区当前是否整段加粗（右键菜单显示「加粗」或「取消加粗」）。 */
-export function richSelectionIsBold(range: InlineRange): boolean | null {
-  const target = getRichTarget();
+export function richSelectionIsBold(
+  range: InlineRange,
+  targetOverride?: RichFieldTarget | null,
+): boolean | null {
+  const target = targetOverride ?? getRichTarget();
   if (!target) return null;
   return isBoldIn(target.read(), range);
 }
