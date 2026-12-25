@@ -19,6 +19,11 @@ overrides:
   # 8.23.0 起修复；ws 只经 code-inspector-plugin（开发期点击定位）传递进来，
   # 顶层依赖不动，按 override 钉补丁版本。
   ws: ^8.23.0
+  # GHSA-rfgr-cjwv-66j6（semver 范围解析 ReDoS，moderate）：只从开发期 lint 链传递进来，
+  # 不属于运行时依赖；按直接父包钉到各自修复版，避免跨大版本强改。
+  "@babel/core>semver": 6.3.2
+  "@babel/helper-compilation-targets>semver": 6.3.2
+  "@typescript-eslint/typescript-estree>semver": 7.8.6
 
 allowBuilds:
   # 传递依赖（code-inspector-plugin → node-pty）。自带 win32-x64 prebuild，
