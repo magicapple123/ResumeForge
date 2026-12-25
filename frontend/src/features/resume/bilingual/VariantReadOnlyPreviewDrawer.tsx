@@ -53,6 +53,25 @@ function renderLayout(raw: Record<string, unknown>, fallback: ResumeLayout) {
   } satisfies Partial<ResumeLayout> & { document_mode: "resume" | "long_cv" };
 }
 
+/** 只读预览会剥掉 `on*` 与危险协议；只检查真正会触发导航/加载的 URL 属性。 */
+const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "xlink:href", "poster"]);
+/** 只放行栅格图片 data URI（导出 HTML 的照片），SVG 等可带脚本的 `data:` 一律剥掉。 */
+const SAFE_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|gif|webp);base64,/;
+
+function isUnsafeUrlAttribute(name: string, value: string): boolean {
+  if (!URL_ATTRIBUTES.has(name)) return false;
+  // 浏览器解析协议前会忽略控制字符与空白（`java\tscript:` 仍按 javascript: 执行）。
+  const compact = Array.from(value)
+    .filter((char) => char.charCodeAt(0) > 32)
+    .join("")
+    .toLowerCase();
+  if (compact.startsWith("javascript:") || compact.startsWith("vbscript:")) return true;
+  if (compact.startsWith("data:")) {
+    return !(name === "src" && SAFE_IMAGE_DATA_URL.test(compact));
+  }
+  return false;
+}
+
 /**
  * 只读预览不需要分页测量脚本：剥掉 `<script>` 再进 iframe，不放宽 sandbox。
  * 保留 `<!DOCTYPE html>` 前缀（丢 DOCTYPE 会让 iframe 进 quirks mode、盒模型与正式预览不一致）。
@@ -60,12 +79,14 @@ function renderLayout(raw: Record<string, unknown>, fallback: ResumeLayout) {
 function stripScripts(html: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
   doc.querySelectorAll("script").forEach((node) => node.remove());
-  // 内联事件属性（onerror / onload / …）与 javascript: 链接一并剥掉：只读预览不留可执行入口。
+  // 内联事件属性（onerror / onload / …）与 javascript: / vbscript: / data: 链接一并剥掉：
+  // 只读预览不留可执行入口（照片的 data:image/... 保留）。
   doc.querySelectorAll("*").forEach((node) => {
     for (const attr of Array.from(node.attributes)) {
       const name = attr.name.toLowerCase();
-      const value = attr.value.trim().toLowerCase();
-      if (name.startsWith("on") || value.startsWith("javascript:")) node.removeAttribute(attr.name);
+      if (name.startsWith("on") || isUnsafeUrlAttribute(name, attr.value)) {
+        node.removeAttribute(attr.name);
+      }
     }
   });
   return "<!DOCTYPE html>" + doc.documentElement.outerHTML;

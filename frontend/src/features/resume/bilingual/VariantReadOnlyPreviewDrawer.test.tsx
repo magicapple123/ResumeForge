@@ -159,6 +159,40 @@ describe("VariantReadOnlyPreviewDrawer 缩放（#18）", () => {
     expect(frame().getAttribute("sandbox")).toBe("allow-same-origin");
   });
 
+  it("危险协议（javascript / vbscript / data / 夹空白混淆）被剥除，照片 data:image 与 https 链接保留", async () => {
+    apiMocks.fetchVariantExportInput.mockResolvedValue({
+      content: {},
+      layout: {},
+      language: "en-US",
+    });
+    renderMocks.renderResume.mockResolvedValue(
+      "<html><body>" +
+        '<a id="js" href="javascript:alert(1)">js</a>' +
+        '<a id="vb" href="vbscript:msgbox(1)">vb</a>' +
+        '<a id="dt" href="data:text/html,<script>1</script>">dt</a>' +
+        '<a id="obf" href="java\tscript:alert(2)">obf</a>' +
+        '<img id="photo" src="data:image/png;base64,AAAA">' +
+        '<a id="ok" href="https://example.com/a">ok</a>' +
+        "</body></html>",
+    );
+    render(
+      <VariantReadOnlyPreviewDrawer
+        open
+        resumeId={1}
+        variantId={2}
+        fallbackLayout={FALLBACK}
+        onClose={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(frame()).toBeInTheDocument());
+    const doc = new DOMParser().parseFromString(frame().getAttribute("srcdoc") ?? "", "text/html");
+    for (const id of ["js", "vb", "dt", "obf"]) {
+      expect(doc.querySelector(`#${id}`)?.getAttribute("href") ?? null).toBeNull();
+    }
+    expect(doc.querySelector("#photo")?.getAttribute("src")).toBe("data:image/png;base64,AAAA");
+    expect(doc.querySelector("#ok")?.getAttribute("href")).toBe("https://example.com/a");
+  });
+
   it("窄容器按容器宽算基准缩放（<1），缩放后纸张不超过可用宽", async () => {
     const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth");
     Object.defineProperty(Element.prototype, "clientWidth", {
