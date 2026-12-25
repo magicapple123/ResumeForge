@@ -25,6 +25,8 @@ interface Props {
   /** 当前简历 revision（条件写；缺省不伪造）。 */
   expectedRevision?: number;
   disabled?: boolean;
+  /** 当前选中项的可读位置名（如「项目经历 · 示例项目」），不展示内部 path。 */
+  targetDisplayLabel?: string;
   onCancel: () => void;
   /** 采纳成功：宿主刷新影响面/来源链。 */
   onAdopted?: (appliedPath: string) => void;
@@ -58,6 +60,7 @@ export default function SourceAdoptModal({
   entry,
   expectedRevision,
   disabled = false,
+  targetDisplayLabel = "",
   onCancel,
   onAdopted,
   onAdoptedResult,
@@ -179,12 +182,16 @@ export default function SourceAdoptModal({
       ]}
     >
       <Space orientation="vertical" size={8} style={{ width: "100%" }}>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {pt("provenance.adopt.hint")}
-        </Typography.Text>
         {entry ? (
-          <Typography.Text code style={{ fontSize: 12 }}>
-            {entry.path}
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {pt("provenance.link.targetPath", {
+              path: targetDisplayLabel || pt("provenance.lock.violationFallback"),
+            })}
+          </Typography.Text>
+        ) : null}
+        {revisionView?.resolvable ? (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {pt("provenance.adopt.hintResolvable")}
           </Typography.Text>
         ) : null}
         {revisionLoading ? (
@@ -193,13 +200,13 @@ export default function SourceAdoptModal({
           </Typography.Text>
         ) : null}
         {revisionFailed ? (
-          <Alert type="warning" showIcon title={pt("provenance.adopt.revisionLoadFailed")} />
+          <Alert type="warning" showIcon title={pt("provenance.adopt.hint")} />
         ) : null}
         {revisionView && !revisionView.resolvable ? (
           <Alert
             type="info"
             showIcon
-            title={pt("provenance.adopt.unresolvable")}
+            title={pt("provenance.adopt.hint")}
             description={reasonText(revisionView.reason)}
           />
         ) : null}
@@ -223,7 +230,7 @@ export default function SourceAdoptModal({
             type="warning"
             showIcon
             title={pt("provenance.lock.violationLine", {
-              label: violation.label || violation.field,
+              label: violation.label || pt("provenance.lock.violationFallback"),
               locked: violation.locked_value,
               current: violation.current_value,
             })}

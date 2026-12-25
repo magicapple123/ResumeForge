@@ -297,7 +297,7 @@ export const GUIDE_MANUAL_PART_A: GuideManualSection[] = [
           ],
           [
             "How do I verify facts in my resume?",
-            "In “Source Check”, review the evidence for the content. If the original material has changed, you can select “Adopt Latest Source”. AI rewriting preserves locked facts, and you can still edit them manually.",
+            "In “Source Check”, review the evidence for the content. If the original material has changed, you can select “Update from latest source”. AI rewriting preserves locked sentences, and you can still edit them manually.",
           ],
           [
             "How can I view what is sent to the model?",

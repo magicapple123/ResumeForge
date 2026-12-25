@@ -6,7 +6,7 @@
  * `path` 末段派生，而 v2 的 path 末段就是 `object_id` / `point_id`。
  */
 import { describe, expect, it } from "vitest";
-import { selectionOptions } from "./panelSelection";
+import { selectionKeyForLocator, selectionOptions } from "./panelSelection";
 import type { DocumentObjectOut, ResumeProvenanceOut } from "./types";
 
 function object(overrides: Partial<DocumentObjectOut>): DocumentObjectOut {
@@ -92,5 +92,29 @@ describe("selectionOptions：字段名", () => {
       label: "一段要点",
     });
     expect(selectionOptions(view([legacy]))[0].field).toBe("description");
+  });
+
+  it("selectionKeyForLocator 按路径末段 point_id / object_id 兜底匹配", () => {
+    const provenance = view([ENTRY, POINT_WITH_LABEL]);
+    expect(
+      selectionKeyForLocator(provenance, {
+        object_id: null,
+        point_id: null,
+        path: "old.reference.it_512bcf29aabfad2e",
+      }),
+    ).toBe(
+      [
+        POINT_WITH_LABEL.object_id ?? "",
+        POINT_WITH_LABEL.point_id ?? "",
+        POINT_WITH_LABEL.path,
+      ].join("|"),
+    );
+    expect(
+      selectionKeyForLocator(provenance, {
+        object_id: null,
+        point_id: null,
+        path: "legacy.ob_84c9913f841c29f5",
+      }),
+    ).toBe([ENTRY.object_id ?? "", ENTRY.point_id ?? "", ENTRY.path].join("|"));
   });
 });

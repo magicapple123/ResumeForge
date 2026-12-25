@@ -57,10 +57,19 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const TARGET_DISPLAY_LABEL = "实习/工作经历 · 示例科技有限公司";
+const COMPANY_PREFIX = "company：";
+
 function renderModal(onAdopted = vi.fn()) {
   render(
     <AntdApp>
-      <SourceAdoptModal open entry={ENTRY} onCancel={vi.fn()} onAdopted={onAdopted} />
+      <SourceAdoptModal
+        open
+        entry={ENTRY}
+        targetDisplayLabel={TARGET_DISPLAY_LABEL}
+        onCancel={vi.fn()}
+        onAdopted={onAdopted}
+      />
     </AntdApp>,
   );
   return { onAdopted };
@@ -135,6 +144,43 @@ describe("SourceAdoptModal", () => {
     ).toBeTruthy();
   });
 
+  it("409 冲突缺 label 时不露英文 field，使用已锁定内容兜底", async () => {
+    apiMocks.adoptSourceLink.mockRejectedValue(
+      new ApiError("conflict", 409, {
+        businessCode: "fact_lock_conflict",
+        payload: {
+          violations: [
+            {
+              lock_id: 9,
+              kind: "institution",
+              label: "",
+              path: "experience.0.company",
+              field: "company",
+              reason: "value changed",
+              locked_value: "A",
+              current_value: "B",
+            },
+          ],
+        },
+      }),
+    );
+    renderModal();
+    fireEvent.change(screen.getByLabelText(pt("provenance.adopt.text")), {
+      target: { value: "new" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: pt("provenance.adopt.submit") }));
+    expect(
+      await screen.findByText(
+        pt("provenance.lock.violationLine", {
+          label: pt("provenance.lock.violationFallback"),
+          locked: "A",
+          current: "B",
+        }),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(COMPANY_PREFIX)).toBeNull();
+  });
+
   it("来源可读原文时预填并显示修订号，提交用预填文本", async () => {
     apiMocks.fetchRevisionText.mockResolvedValue({
       source_id: 9,
@@ -150,6 +196,12 @@ describe("SourceAdoptModal", () => {
     });
     const { onAdopted } = renderModal();
     expect(await screen.findByText(pt("provenance.adopt.revisionText", { no: 3 }))).toBeTruthy();
+    expect(screen.getByText(pt("provenance.adopt.hintResolvable"))).toBeTruthy();
+    expect(screen.queryByText(pt("provenance.adopt.hint"))).toBeNull();
+    expect(
+      screen.getByText(pt("provenance.link.targetPath", { path: TARGET_DISPLAY_LABEL })),
+    ).toBeTruthy();
+    expect(screen.queryByText(ENTRY.path)).toBeNull();
     const textarea = screen.getByLabelText(pt("provenance.adopt.text")) as HTMLTextAreaElement;
     expect(textarea.value).toBe("Source body text");
     fireEvent.click(screen.getByRole("button", { name: pt("provenance.adopt.submit") }));
@@ -160,9 +212,12 @@ describe("SourceAdoptModal", () => {
     expect(onAdopted).toHaveBeenCalled();
   });
 
-  it("来源没有可读原文时说明原因并保持空输入", async () => {
+  it("来源没有可读原文时只显示粘贴提示与原因并保持空输入", async () => {
     renderModal();
-    expect(await screen.findByText(pt("provenance.adopt.unresolvable"))).toBeTruthy();
+    expect(await screen.findByText(pt("provenance.adopt.hint"))).toBeTruthy();
+    expect(screen.getByText(pt("provenance.adopt.reason.manual"))).toBeTruthy();
+    expect(screen.queryByText(pt("provenance.adopt.hintResolvable"))).toBeNull();
+    expect(screen.queryByText(ENTRY.path)).toBeNull();
     const textarea = screen.getByLabelText(pt("provenance.adopt.text")) as HTMLTextAreaElement;
     expect(textarea.value).toBe("");
   });

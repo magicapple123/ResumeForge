@@ -160,7 +160,14 @@ export function selectionKeyForLocator(
       : path
         ? objects.find((item) => item.path === path)
         : undefined;
-  return match ? selectionKey(match) : null;
+  if (match) return selectionKey(match);
+  // 旧路径末段可能直接是 v2 的 point_id / object_id：按末段身份兜底匹配。
+  const tail = path ? path.split(".").filter(Boolean).pop() : null;
+  if (tail) {
+    const byTail = objects.find((item) => item.point_id === tail || item.object_id === tail);
+    if (byTail) return selectionKey(byTail);
+  }
+  return null;
 }
 
 /** 按板块折叠（分组的先后 = 该板块第一次出现的先后）。 */

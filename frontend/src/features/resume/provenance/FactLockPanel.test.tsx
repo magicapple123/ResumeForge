@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 事实锁面板：列出、新建（带选中定位）、解除、冲突说明。 */
+/** 锁定保护：状态行单开关 + 仅 N>0 的折叠列表。 */
 import { App as AntdApp } from "antd";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pt } from "./i18n";
-import type { FactLockOut, FactLockViolationOut } from "./types";
-import { t } from "../../../i18n";
-import I18nProvider from "../../../i18n/I18nProvider";
-import { selectLocale } from "../../../i18n/localeStore";
+import type { FactLockOut } from "./types";
 import FactLockPanel from "./FactLockPanel";
 
 afterEach(() => {
@@ -28,40 +25,51 @@ const LOCK: FactLockOut = {
   created_at: null,
 };
 
+const SELECTION = {
+  object_id: "exp_1",
+  point_id: null,
+  path: "experience.0.company",
+  label: "Cloud Commerce Ltd",
+};
+
 describe("FactLockPanel", () => {
-  it("列出现有锁的类型与锁定值", () => {
+  it("N=0 时不渲染锁定保护折叠区，也没有表格/类型下拉/备注输入", () => {
     render(
       <AntdApp>
-        <FactLockPanel locks={[LOCK]} />
+        <FactLockPanel locks={[]} selection={SELECTION} onCreate={vi.fn()} />
       </AntdApp>,
     );
-    expect(screen.getByText(pt("provenance.lock.kind.institution"))).toBeTruthy();
-    expect(screen.getByText("Cloud Commerce Ltd")).toBeTruthy();
+    expect(screen.queryByText(pt("provenance.lock.listTitle", { count: 0 }))).toBeNull();
+    expect(document.querySelector("table")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("只读态不渲染新建表单", () => {
+  it("有选中对象时一键锁定：payload 不含 kind，label 为文本摘要", () => {
+    const onCreate = vi.fn();
     render(
       <AntdApp>
-        <FactLockPanel locks={[LOCK]} />
+        <FactLockPanel
+          locks={[]}
+          selection={SELECTION}
+          currentText="主导季度营销活动并提升转化率"
+          onCreate={onCreate}
+        />
       </AntdApp>,
     );
-    expect(screen.queryByRole("button", { name: pt("provenance.lock.add") })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: pt("provenance.lock.add") }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    const payload = onCreate.mock.calls[0][0];
+    expect(payload.kind).toBeUndefined();
+    expect("kind" in payload).toBe(false);
+    expect(payload).toMatchObject({
+      object_id: "exp_1",
+      path: "experience.0.company",
+    });
+    expect(payload.label).toBe("主导季度营销活动并提升转化率");
   });
 
-  it("updates kind options after the interface locale changes", () => {
-    render(
-      <AntdApp>
-        <I18nProvider>
-          <FactLockPanel locks={[]} selection={{ object_id: "exp_1" }} onCreate={vi.fn()} />
-        </I18nProvider>
-      </AntdApp>,
-    );
-    act(() => selectLocale("en-US"));
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: t("provenance.lock.kind") }));
-    expect(screen.getByRole("option", { name: t("provenance.lock.kind.name") })).toBeTruthy();
-  });
-
-  it("没有选中对象时新建按钮禁用", () => {
+  it("没有选中对象时锁定按钮禁用", () => {
     render(
       <AntdApp>
         <FactLockPanel locks={[]} onCreate={vi.fn()} />
@@ -70,84 +78,44 @@ describe("FactLockPanel", () => {
     expect(screen.getByRole("button", { name: pt("provenance.lock.add") })).toBeDisabled();
   });
 
-  it("有选中对象时提交回传 kind + 定位 + 备注", async () => {
-    const onCreate = vi.fn();
+  it("当前句已锁时显示「已锁定 · 解除锁定」，解除先出 Popconfirm 再回调", async () => {
+    const onDelete = vi.fn();
     render(
       <AntdApp>
         <FactLockPanel
-          locks={[]}
-          selection={{ object_id: "exp_1", path: "experience.0.company", label: "Experience" }}
-          onCreate={onCreate}
+          locks={[LOCK]}
+          selection={SELECTION}
+          currentText="Cloud Commerce Ltd"
+          onDelete={onDelete}
         />
       </AntdApp>,
     );
-    fireEvent.change(screen.getByLabelText(pt("provenance.lock.label")), {
-      target: { value: "legal name" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: pt("provenance.lock.add") }));
-    // 表单校验是异步的：等 onFinish 真的跑完再断言。
-    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(onCreate.mock.calls[0][0]).toMatchObject({
-      kind: "name",
-      object_id: "exp_1",
-      path: "experience.0.company",
-      label: "legal name",
-    });
+    fireEvent.click(screen.getByRole("button", { name: pt("provenance.lock.locked") }));
+    await screen.findByText(pt("provenance.lock.removeBody"));
+    expect(onDelete).not.toHaveBeenCalled();
+    const confirms = screen.getAllByRole("button", { name: pt("provenance.lock.removeConfirm") });
+    fireEvent.click(confirms[confirms.length - 1]);
+    expect(onDelete).toHaveBeenCalledWith(LOCK);
   });
 
-  it("解除锁定只是回调", () => {
+  it("N>0 时出现「锁定保护（N）」折叠，展开可看摘要并解除", async () => {
     const onDelete = vi.fn();
     render(
       <AntdApp>
         <FactLockPanel locks={[LOCK]} onDelete={onDelete} />
       </AntdApp>,
     );
+    const toggle = screen.getByRole("button", {
+      name: pt("provenance.lock.listTitle", { count: 1 }),
+    });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("legal name")).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText("legal name")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: pt("provenance.lock.remove") }));
+    await screen.findByText(pt("provenance.lock.removeBody"));
+    const confirms = screen.getAllByRole("button", { name: pt("provenance.lock.removeConfirm") });
+    fireEvent.click(confirms[confirms.length - 1]);
     expect(onDelete).toHaveBeenCalledWith(LOCK);
-  });
-
-  it("冲突业务码但拿不到逐条违规时，回退通用说明", () => {
-    render(
-      <AntdApp>
-        <FactLockPanel locks={[LOCK]} conflictCode="fact_lock_conflict" />
-      </AntdApp>,
-    );
-    expect(screen.getByText(pt("provenance.lock.conflict"))).toBeTruthy();
-    expect(screen.queryByText(pt("provenance.lock.violations"))).toBeNull();
-  });
-
-  it("payload 里有逐条违规时逐条展示：锁定值 → 当前值 + 原因", () => {
-    const violations: FactLockViolationOut[] = [
-      {
-        lock_id: 1,
-        kind: "institution",
-        label: "legal name",
-        path: "experience.0.company",
-        field: "company",
-        reason: "value changed",
-        locked_value: "Cloud Commerce Ltd",
-        current_value: "Cloud Commerce Limited",
-      },
-    ];
-    render(
-      <AntdApp>
-        <FactLockPanel locks={[LOCK]} conflictCode="fact_lock_conflict" violations={violations} />
-      </AntdApp>,
-    );
-    expect(screen.getByText(pt("provenance.lock.violations"))).toBeTruthy();
-    expect(
-      screen.getByText(
-        pt("provenance.lock.violationLine", {
-          label: "legal name",
-          locked: "Cloud Commerce Ltd",
-          current: "Cloud Commerce Limited",
-        }),
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(pt("provenance.lock.violationReason", { reason: "value changed" })),
-    ).toBeTruthy();
-    // 有逐条违规时不再显示通用兜底文案，避免"两条信息互相打架"。
-    expect(screen.queryByText(pt("provenance.lock.conflict"))).toBeNull();
   });
 });

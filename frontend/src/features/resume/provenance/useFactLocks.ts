@@ -13,9 +13,10 @@ interface Options {
   resumeId: number;
   disabled: boolean;
   revision: number | null;
+  reloadKey?: number;
 }
 
-export function useFactLocks({ resumeId, disabled, revision }: Options) {
+export function useFactLocks({ resumeId, disabled, revision, reloadKey = 0 }: Options) {
   const [locks, setLocks] = useState<FactLockOut[]>([]);
   const [locksLoading, setLocksLoading] = useState(false);
   const [lockSaving, setLockSaving] = useState(false);
@@ -38,7 +39,7 @@ export function useFactLocks({ resumeId, disabled, revision }: Options) {
   useEffect(() => {
     // 取数入口的同步 setState 放进微任务，避开级联渲染告警（仍在本帧内发起请求）。
     queueMicrotask(() => void loadLocks());
-  }, [loadLocks, revision]);
+  }, [loadLocks, revision, reloadKey]);
 
   const handleCreateLock = async (payload: FactLockCreateRequest) => {
     if (!resumeId) return;

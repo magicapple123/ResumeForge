@@ -28,12 +28,15 @@ import type { ProvenanceMessageKey } from "./i18n";
  */
 export const SOURCE_KIND_CHOICES = ["claim", "material", "job", "profile", "manual"] as const;
 
+/** 界面显示白名单：手工新建选项 + 资产插入链路产生的 phrase。 */
+export const SOURCE_KIND_LABELS = [...SOURCE_KIND_CHOICES, "phrase"] as const;
+
 /** 手工来源原文摘要上限（与后端 _MANUAL_PAYLOAD_MAX_CHARS 一致；只进指纹不落全文）。 */
 export const MANUAL_SOURCE_PAYLOAD_MAX_CHARS = 2000;
 
-/** 来源类型 → 文案 key。未知值按"手工登记"显示（不编造类别）。 */
+/** 来源类型 → 文案 key。未知值按"手动添加"显示（不编造类别）。 */
 export function sourceKindKey(kind: string): ProvenanceMessageKey {
-  const value = (SOURCE_KIND_CHOICES as readonly string[]).includes(kind) ? kind : "manual";
+  const value = (SOURCE_KIND_LABELS as readonly string[]).includes(kind) ? kind : "manual";
   return ("provenance.source.kind." + value) as ProvenanceMessageKey;
 }
 

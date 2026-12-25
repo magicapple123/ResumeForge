@@ -291,3 +291,38 @@ def test_phrase_job_tags_survive_dataset_backup_shape(client):
         count = connection.execute("SELECT COUNT(*) FROM resume_phrase").fetchone()[0]
     assert "job_tags" in other_columns
     assert count == 0
+
+
+def test_patch_phrase_syncs_linked_source_fingerprint_and_marks_stale(client):
+    resume_id = _create_resume(client)
+    phrase = _create_phrase(client)
+    inserted = client.post(
+        f"/api/resume-phrases/{phrase['id']}/insert",
+        json={"resume_id": resume_id, "section": "experience", "expected_revision": 0},
+    )
+    assert inserted.status_code == 200, inserted.text
+    before = client.get(f"/api/provenance/resumes/{resume_id}").json()
+    source_id = before["sources"][0]["id"]
+    linked = [item["link"] for item in before["objects"] if item["link"]]
+    assert linked and linked[0]["status"] == "linked"
+
+    new_text = "改成更精炼且带数字的表述"
+    updated = client.patch(f"/api/resume-phrases/{phrase['id']}", json={"text": new_text})
+    assert updated.status_code == 200, updated.text
+
+    after = client.get(f"/api/provenance/resumes/{resume_id}").json()
+    stale = [item["link"] for item in after["objects"] if item["link"]]
+    assert stale and stale[0]["status"] == "stale"
+    revisions = client.get(f"/api/provenance/sources/{source_id}/revisions").json()["revisions"]
+    assert [item["revision_no"] for item in revisions] == [1, 2]
+    revision_text = client.get(f"/api/provenance/sources/{source_id}/revision-text").json()
+    assert revision_text["text"] == new_text
+    assert revision_text["fingerprint_matched"] is True
+
+
+def test_patch_uninserted_phrase_does_not_create_source(client):
+    phrase = _create_phrase(client)
+    updated = client.patch(f"/api/resume-phrases/{phrase['id']}", json={"text": "没插入过的改动"})
+    assert updated.status_code == 200, updated.text
+    sources = client.get("/api/provenance/sources").json()["items"]
+    assert not [item for item in sources if item.get("external_ref") == f"resume_phrase:{phrase['id']}"]

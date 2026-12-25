@@ -31,6 +31,7 @@ from ...models.phrase import (
     PHRASE_LANGUAGES,
     ResumePhrase,
 )
+from ...models.provenance import ResumeSource
 from ...models.resume import ResumeRecord
 from . import document_io
 from .document_identity import ENTRY_FIELDS
@@ -197,11 +198,30 @@ def update_phrase(db: Session, phrase: ResumePhrase, **fields: Any) -> ResumePhr
         job_tags=_pick("job_tags", phrase.job_tags),
         quality_note=_pick("quality_note", phrase.quality_note),
     )
+    previous_text = phrase.text
     phrase.text = text
     phrase.kind = kind
     phrase.language = language
     phrase.job_tags = tags
     phrase.quality_note = note
+    # 已插入过简历的常用表达改正文时，同步对应 phrase 来源的指纹并追加修订，
+    # 让已关联块立即变 stale、修订原文与最新指纹一致；未插入过的短语不建来源。
+    if text != previous_text and phrase.id is not None:
+        external_ref = f"resume_phrase:{phrase.id}"
+        source_exists = db.execute(
+            select(ResumeSource.id).where(
+                ResumeSource.kind == "phrase",
+                ResumeSource.external_ref == external_ref,
+            )
+        ).scalar_one_or_none()
+        if source_exists is not None:
+            upsert_source(
+                db,
+                kind="phrase",
+                external_ref=external_ref,
+                title=text[:60],
+                payload=text,
+            )
     db.commit()
     db.refresh(phrase)
     return phrase

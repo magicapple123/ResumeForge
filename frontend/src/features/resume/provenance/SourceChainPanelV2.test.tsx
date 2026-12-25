@@ -11,6 +11,7 @@ import {
   makeSection,
 } from "../../../test/documentHarness";
 import SourceChainPanelV2 from "./SourceChainPanelV2";
+import { DATA, LINK, SOURCE_TEXT, STALE, UNRESOLVED } from "../../../test/sourceChainFixtures";
 
 const provenanceApi = vi.hoisted(() => ({
   fetchProvenance: vi.fn(),
@@ -28,62 +29,24 @@ const provenanceApi = vi.hoisted(() => ({
 }));
 vi.mock("./api", () => provenanceApi);
 
-const LINK = {
-  link_id: 1,
-  source_id: 5,
-  object_id: null,
-  point_id: null,
-  path: "education.ob_edu000001.it_item00001",
-  field: "achievements",
-  source_fingerprint: "fp",
-  status: "linked" as const,
-};
-const SOURCE_TEXT = String.fromCharCode(26469, 28304, 37324, 30340, 26032, 20869, 23481);
-const DATA = {
-  resume_id: 7,
-  revision: 3,
-  sources: [
-    {
-      id: 5,
-      kind: "claim",
-      external_ref: null,
-      title: "Interview source sample",
-      current_fingerprint: "abcdef0123456789",
-      latest_revision_no: 1,
-      revisions: [
-        { revision_no: 1, fingerprint: "fp", summary: "Revision summary", captured_at: null },
-      ],
-      blocks: [LINK],
-    },
-  ],
-  objects: [
-    {
-      path: LINK.path,
-      field: "achievements",
-      object_id: null,
-      point_id: null,
-      label: "Campus experience",
-      link: LINK,
-    },
-  ],
-  unresolved_links: [],
-  coverage: { total: 2, linked: 1, unlinked: 1 },
-};
+const FINGERPRINT_LABEL = "版本指纹";
+const REVISION_LABEL = "修改记录";
+const onAdoptDocument = vi.fn();
 
-function renderPanel() {
+function renderPanel(props: Partial<React.ComponentProps<typeof SourceChainPanelV2>> = {}) {
   return render(
     <AntdApp>
       <SourceChainPanelV2
         resumeId={7}
         document={makeResumeDocument()}
         revision={3}
+        selectedPath={LINK.path}
         onAdoptDocument={onAdoptDocument}
+        {...props}
       />
     </AntdApp>,
   );
 }
-
-const onAdoptDocument = vi.fn();
 
 afterEach(() => {
   cleanup();
@@ -96,18 +59,32 @@ beforeEach(() => {
 });
 
 describe("SourceChainPanelV2", () => {
-  it("shows coverage, selection, and the source chain", async () => {
+  it("展示覆盖数与唯一状态卡，不再有重复按钮或查看详情", async () => {
     provenanceApi.fetchProvenance.mockResolvedValue(DATA);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     renderPanel();
-    await waitFor(() => expect(document.querySelector('[data-source-id="5"]')).not.toBeNull());
-    expect(screen.getByText(pt("provenance.panel.title"))).toBeTruthy();
+    await screen.findByText(pt("provenance.chain.matches"));
     expect(screen.getByText(pt("provenance.coverage", { linked: 1, total: 2 }))).toBeTruthy();
-    expect(screen.getByText(pt("provenance.selection.linked"))).toBeTruthy();
-    expect(provenanceApi.fetchProvenance).toHaveBeenCalledWith(7);
+    expect(screen.getByText(/Interview source sample/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: pt("provenance.chain.unlink") })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: pt("provenance.chain.link") })).toBeNull();
+    expect(screen.queryByRole("button", { name: pt("provenance.source.details") })).toBeNull();
+    expect(screen.queryByText(FINGERPRINT_LABEL)).toBeNull();
+    expect(screen.queryByText(REVISION_LABEL)).toBeNull();
+    expect(provenanceApi.fetchSource).not.toHaveBeenCalled();
+    expect(provenanceApi.fetchSourceImpact).not.toHaveBeenCalled();
+    expect(provenanceApi.fetchProvenance).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls.some((args) => String(args[0]).includes("same key"))).toBe(false);
+    errorSpy.mockRestore();
   });
 
-  it("creates a link using the selected v2 path and refreshes coverage", async () => {
-    provenanceApi.fetchProvenance.mockResolvedValue(DATA);
+  it("未关联态只有一颗「选择来源」，可搜索选择完整提交并按新契约关联", async () => {
+    const unlinked = {
+      ...DATA,
+      sources: [],
+      objects: [{ ...DATA.objects[0], link: null }],
+    };
+    provenanceApi.fetchProvenance.mockResolvedValue(unlinked);
     provenanceApi.listProvenanceSources.mockResolvedValue({
       items: [
         {
@@ -124,16 +101,17 @@ describe("SourceChainPanelV2", () => {
       ],
       total: 1,
     });
-    provenanceApi.listSourceRevisions.mockResolvedValue({ source_id: 8, revisions: [] });
     provenanceApi.createSourceLink.mockResolvedValue({ ...LINK, source_id: 8 });
     renderPanel();
-    await screen.findByText(pt("provenance.selection.linked"));
-    fireEvent.click(screen.getByRole("button", { name: pt("provenance.selection.linkAria") }));
-    await screen.findByRole("dialog");
+    await screen.findByRole("button", { name: pt("provenance.chain.link") });
+    expect(screen.getAllByRole("button", { name: pt("provenance.chain.link") })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: pt("provenance.chain.link") }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(pt("provenance.link.title"))).toBeTruthy();
     const sourceSelect = screen.getByLabelText(pt("provenance.link.source"));
     fireEvent.mouseDown(sourceSelect);
     fireEvent.click(await screen.findByText(/Manual source sample/));
-    fireEvent.click(screen.getByRole("button", { name: pt("provenance.link.submit") }));
+    fireEvent.click(within(dialog).getByRole("button", { name: pt("provenance.link.submit") }));
 
     await waitFor(() => expect(provenanceApi.createSourceLink).toHaveBeenCalledTimes(1));
     expect(provenanceApi.createSourceLink.mock.calls[0][0]).toMatchObject({
@@ -141,17 +119,12 @@ describe("SourceChainPanelV2", () => {
       source_id: 8,
       path: LINK.path,
     });
-    expect(provenanceApi.fetchProvenance).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(provenanceApi.fetchProvenance).toHaveBeenCalledTimes(2));
   });
 
-  it("adopts with revision CAS and returns the v2 document to the host", async () => {
-    const stale = {
-      ...DATA,
-      sources: [{ ...DATA.sources[0], blocks: [{ ...LINK, status: "stale" as const }] }],
-      objects: [{ ...DATA.objects[0], link: { ...LINK, status: "stale" as const } }],
-    };
+  it("stale 态只有一颗「用最新资料更新」，确认后带 revision CAS 写回", async () => {
     const adopted = makeResumeDocument();
-    provenanceApi.fetchProvenance.mockResolvedValue(stale);
+    provenanceApi.fetchProvenance.mockResolvedValue(STALE);
     provenanceApi.fetchRevisionText.mockResolvedValue({
       source_id: 5,
       kind: "claim",
@@ -173,10 +146,16 @@ describe("SourceChainPanelV2", () => {
       source_revision_no: 2,
     });
     renderPanel();
-    await waitFor(() => expect(document.querySelector('[data-source-id="5"]')).not.toBeNull());
-    fireEvent.click(screen.getAllByRole("button", { name: pt("provenance.chain.relink") })[0]);
+    const relinkButtons = await screen.findAllByRole("button", {
+      name: pt("provenance.chain.relink"),
+    });
+    expect(relinkButtons).toHaveLength(1);
+    expect(screen.getByText(pt("provenance.chain.staleTitle"))).toBeTruthy();
+    expect(screen.queryByText(pt("provenance.stale"))).toBeNull();
+    fireEvent.click(relinkButtons[0]);
     const dialog = await screen.findByRole("dialog");
     await screen.findByText(pt("provenance.adopt.revisionText", { no: 2 }));
+    expect(within(dialog).getByText(pt("provenance.adopt.hintResolvable"))).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: pt("provenance.adopt.submit") }));
 
     await waitFor(() => expect(provenanceApi.adoptSourceLink).toHaveBeenCalledTimes(1));
@@ -188,66 +167,34 @@ describe("SourceChainPanelV2", () => {
     expect(onAdoptDocument).toHaveBeenCalledWith(adopted, 4);
   });
 
-  it("unlinks the selected object and refreshes the v2 source view", async () => {
+  it("解除关联先出 Popconfirm，确认后才删并刷新", async () => {
     provenanceApi.fetchProvenance.mockResolvedValue(DATA);
     provenanceApi.deleteBlockLink.mockResolvedValue(undefined);
     renderPanel();
-    await waitFor(() => expect(document.querySelector('[data-source-id="5"]')).not.toBeNull());
+    await screen.findByRole("button", { name: pt("provenance.chain.unlink") });
     fireEvent.click(screen.getByRole("button", { name: pt("provenance.chain.unlink") }));
+    await screen.findByText(pt("provenance.unlinkConfirmBody"));
+    expect(provenanceApi.deleteBlockLink).not.toHaveBeenCalled();
+    const buttons = screen.getAllByRole("button", { name: pt("provenance.chain.unlink") });
+    fireEvent.click(buttons[buttons.length - 1]);
     await waitFor(() =>
       expect(provenanceApi.deleteBlockLink).toHaveBeenCalledWith(7, LINK.link_id),
     );
     await waitFor(() => expect(provenanceApi.fetchProvenance).toHaveBeenCalledTimes(2));
   });
 
-  it("loads source detail, impact, and revision history on request", async () => {
-    provenanceApi.fetchProvenance.mockResolvedValue(DATA);
-    provenanceApi.fetchSource.mockResolvedValue(DATA.sources[0]);
-    provenanceApi.listSourceRevisions.mockResolvedValue({
-      source_id: 5,
-      revisions: DATA.sources[0].revisions,
-    });
-    provenanceApi.fetchSourceImpact.mockResolvedValue({
-      source_id: 5,
-      kind: "claim",
-      title: "Interview source sample",
-      current_fingerprint: "abcdef0123456789",
-      affected: [],
-      stale_count: 0,
-    });
-    renderPanel();
-    await waitFor(() => expect(document.querySelector('[data-source-id="5"]')).not.toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: pt("provenance.source.details") }));
-    await screen.findByText(pt("provenance.source.noImpact"));
-    expect(provenanceApi.fetchSource).toHaveBeenCalledWith(5);
-    expect(provenanceApi.listSourceRevisions).toHaveBeenCalledWith(5);
-    expect(provenanceApi.fetchSourceImpact).toHaveBeenCalledWith(5);
+  it("dirty 时入口主按钮禁用并提示先保存，不触发写回", async () => {
+    provenanceApi.fetchProvenance.mockResolvedValue(STALE);
+    renderPanel({ hasUnsavedChanges: true });
+    expect(await screen.findByText(pt("provenance.adopt.dirty"))).toBeTruthy();
+    const button = screen.getByRole("button", {
+      name: pt("provenance.chain.relink"),
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(provenanceApi.adoptSourceLink).not.toHaveBeenCalled();
   });
 
-  it("disables source adoption while the editor has unsaved changes", async () => {
-    const stale = {
-      ...DATA,
-      sources: [{ ...DATA.sources[0], blocks: [{ ...LINK, status: "stale" as const }] }],
-      objects: [{ ...DATA.objects[0], link: { ...LINK, status: "stale" as const } }],
-    };
-    provenanceApi.fetchProvenance.mockResolvedValue(stale);
-    render(
-      <AntdApp>
-        <SourceChainPanelV2
-          resumeId={7}
-          document={makeResumeDocument()}
-          revision={3}
-          hasUnsavedChanges
-          onAdoptDocument={onAdoptDocument}
-        />
-      </AntdApp>,
-    );
-    await screen.findByText(pt("provenance.adopt.dirty"));
-    expect(screen.queryByRole("button", { name: pt("provenance.chain.relink") })).toBeNull();
-    expect(onAdoptDocument).not.toHaveBeenCalled();
-  });
-
-  it("creates a fact lock for the selected v2 path and refreshes", async () => {
+  it("锁定此句一键创建：payload 不含 kind，随后重载锁列表", async () => {
     provenanceApi.fetchProvenance.mockResolvedValue(DATA);
     provenanceApi.createFactLock.mockResolvedValue({
       id: 18,
@@ -262,17 +209,16 @@ describe("SourceChainPanelV2", () => {
       created_at: null,
     });
     renderPanel();
-    await screen.findByText(pt("provenance.selection.linked"));
-    fireEvent.click(screen.getByRole("button", { name: pt("provenance.lock.add") }));
+    fireEvent.click(await screen.findByRole("button", { name: pt("provenance.lock.add") }));
     await waitFor(() => expect(provenanceApi.createFactLock).toHaveBeenCalledTimes(1));
-    expect(provenanceApi.createFactLock.mock.calls[0][1]).toMatchObject({
-      kind: "name",
-      path: LINK.path,
-    });
+    const payload = provenanceApi.createFactLock.mock.calls[0][1];
+    expect(payload.kind).toBeUndefined();
+    expect(payload).toMatchObject({ path: LINK.path });
     expect(provenanceApi.listFactLocks).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("combobox", { name: pt("provenance.lock.kind") })).toBeNull();
   });
 
-  it("deletes a fact lock and reloads the lock list", async () => {
+  it("已锁定状态走 Popconfirm 解除并重载锁列表", async () => {
     provenanceApi.fetchProvenance.mockResolvedValue(DATA);
     const lock = {
       id: 18,
@@ -291,7 +237,11 @@ describe("SourceChainPanelV2", () => {
       .mockResolvedValueOnce({ resume_id: 7, revision: 3, locks: [] });
     provenanceApi.deleteFactLock.mockResolvedValue(undefined);
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: pt("provenance.lock.remove") }));
+    fireEvent.click(await screen.findByRole("button", { name: pt("provenance.lock.locked") }));
+    await screen.findByText(pt("provenance.lock.removeBody"));
+    expect(provenanceApi.deleteFactLock).not.toHaveBeenCalled();
+    const confirms = screen.getAllByRole("button", { name: pt("provenance.lock.removeConfirm") });
+    fireEvent.click(confirms[confirms.length - 1]);
     await waitFor(() => expect(provenanceApi.deleteFactLock).toHaveBeenCalledWith(7, 18));
     expect(provenanceApi.listFactLocks).toHaveBeenCalledTimes(2);
   });
@@ -312,12 +262,10 @@ describe("SourceChainPanelV2", () => {
   it("shows an error and retry action when the API fails", async () => {
     provenanceApi.fetchProvenance.mockRejectedValue(new Error("network unavailable"));
     renderPanel();
-    // The retry action proves the error state rendered.
     await waitFor(() => expect(screen.getByRole("button")).toBeTruthy());
   });
 
-  it("resolves the current rewrite by v2 identity when the source view anchors by legacy path", async () => {
-    // 与上面的 SOURCE_TEXT 同法：测试里的正文样本用码点构造，不推高 cjkRatchet 的存量中文计数。
+  it("resolves the selection by v2 point id tail when the source view anchors by legacy path", async () => {
     const bodyText = String.fromCharCode(
       20027,
       23548,
@@ -337,7 +285,6 @@ describe("SourceChainPanelV2", () => {
         ]),
       ],
     });
-    // 真实后端（W12 来源视图尚未迁 v2）给的是分析视图下标路径，锚点则是 v2 的条目/要点 id。
     const pointId = document.sections[0].entries[0].items[0].id as string;
     provenanceApi.fetchProvenance.mockResolvedValue({
       ...DATA,
@@ -352,39 +299,21 @@ describe("SourceChainPanelV2", () => {
         },
       ],
     });
-    render(
-      <AntdApp>
-        <SourceChainPanelV2 resumeId={7} document={document} revision={3} />
-      </AntdApp>,
-    );
-    await screen.findByText(pt("provenance.chain.currentTextColon"));
-    expect(screen.getByText(bodyText)).toBeTruthy();
+    renderPanel({
+      document,
+      selectedPath: `experience.en_exp_real.${pointId}`,
+    });
+    await screen.findByText(pt("provenance.chain.matches"));
+    expect(screen.queryByText(pt("provenance.selection.needSelect"))).toBeNull();
   });
 
   it("skips requests without a resume id", () => {
-    render(
-      <AntdApp>
-        <SourceChainPanelV2 resumeId={0} document={makeResumeDocument()} revision={null} />
-      </AntdApp>,
-    );
+    renderPanel({ resumeId: 0, revision: null });
     expect(screen.getByText(pt("provenance.panel.hint"))).toBeTruthy();
     expect(provenanceApi.fetchProvenance).not.toHaveBeenCalled();
-    void waitFor;
   });
 
-  const UNRESOLVED = {
-    link_id: 77,
-    source_id: 5,
-    source_title: "Interview source sample",
-    source_kind: "claim",
-    object_id: null,
-    point_id: null,
-    path: "experience.9.description.0",
-    field: "experience",
-    reason: "target_missing",
-  };
-
-  it("shows unresolvable legacy links and deletes the broken row through the existing endpoint", async () => {
+  it("旧关联删除走 Popconfirm 后调现有接口", async () => {
     provenanceApi.fetchProvenance.mockResolvedValue({ ...DATA, unresolved_links: [UNRESOLVED] });
     provenanceApi.deleteBlockLink.mockResolvedValue(undefined);
     renderPanel();
@@ -417,14 +346,12 @@ describe("SourceChainPanelV2", () => {
       ],
       total: 1,
     });
-    provenanceApi.listSourceRevisions.mockResolvedValue({ source_id: 5, revisions: [] });
     provenanceApi.createSourceLink.mockResolvedValue({ ...LINK });
     provenanceApi.deleteBlockLink.mockResolvedValue(undefined);
     renderPanel();
     await screen.findByText(pt("provenance.unresolved.title", { count: 1 }));
     fireEvent.click(screen.getByRole("button", { name: pt("provenance.unresolved.relink") }));
     const dialog = await screen.findByRole("dialog");
-    // 来源已预选（P5-2 只预选来源，目标块=用户当前选中），直接提交即可。
     fireEvent.click(within(dialog).getByRole("button", { name: pt("provenance.link.submit") }));
     await waitFor(() => expect(provenanceApi.createSourceLink).toHaveBeenCalledTimes(1));
     expect(provenanceApi.createSourceLink.mock.calls[0][0]).toMatchObject({

@@ -86,9 +86,10 @@ function provenance(objects: DocumentObjectOut[]): ResumeProvenanceOut {
 }
 
 describe("来源展示派生", () => {
-  it("来源类型映射到文案 key，未知类型按手工登记", () => {
+  it("来源类型映射到文案 key：phrase 有正名，未知类型按手动添加", () => {
     expect(sourceKindKey("claim")).toBe("provenance.source.kind.claim");
-    expect(sourceKindKey("bogus")).toBe("provenance.source.kind.manual");
+    expect(sourceKindKey("phrase")).toBe("provenance.source.kind.phrase");
+    expect(sourceKindKey("unknown_kind")).toBe("provenance.source.kind.manual");
   });
 
   it("最新修订按 revision_no 取最大，空列表返回 null", () => {

@@ -274,7 +274,8 @@ export interface FactLockListOut {
 }
 
 export interface FactLockCreateRequest {
-  kind: FactLockKind;
+  /** 省略时由后端 infer_fact_lock_kind 自动推断。 */
+  kind?: FactLockKind;
   object_id?: string | null;
   point_id?: string | null;
   path?: string | null;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/** W12 关联弹窗：来源列表、选择来源/修订、手工来源、提交新 links 契约、空目标禁用。 */
+/** 选择来源弹窗：只有来源搜索 + 折叠手动命名，固定最新版。 */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,10 +28,7 @@ const SOURCE = {
 
 beforeEach(() => {
   apiMocks.listProvenanceSources.mockResolvedValue({ items: [SOURCE], total: 1 });
-  apiMocks.listSourceRevisions.mockResolvedValue({
-    source_id: 9,
-    revisions: [{ id: 11, revision_no: 2, summary: "来源摘要", captured_at: null }],
-  });
+  apiMocks.listSourceRevisions.mockResolvedValue({ source_id: 9, revisions: [] });
   apiMocks.createManualSource.mockResolvedValue({
     id: 12,
     kind: "manual",
@@ -65,79 +62,58 @@ function renderModal(overrides: Partial<React.ComponentProps<typeof SourceLinkMo
 }
 
 describe("SourceLinkModal", () => {
-  it("选择已有来源并按新契约提交 source_id + 目标块", async () => {
+  it("选择已有来源一次提交，固定最新版（不带修订 id）", async () => {
     const { onLinked, onClose } = renderModal();
     expect(await screen.findByText(pt("provenance.link.title"))).toBeTruthy();
     await waitFor(() => expect(apiMocks.listProvenanceSources).toHaveBeenCalledTimes(1));
+    expect(screen.queryByLabelText(pt("provenance.link.kind"))).toBeNull();
+    expect(screen.queryByLabelText(pt("provenance.link.externalRef"))).toBeNull();
+    expect(screen.queryByLabelText(pt("provenance.link.payload"))).toBeNull();
+    expect(screen.queryByText(pt("provenance.link.revision"))).toBeNull();
     fireEvent.mouseDown(screen.getByRole("combobox", { name: pt("provenance.link.source") }));
     fireEvent.click(screen.getByText(new RegExp(SOURCE.title)));
     fireEvent.click(screen.getByRole("button", { name: pt("provenance.link.submit") }));
     await waitFor(() => expect(apiMocks.createSourceLink).toHaveBeenCalledTimes(1));
-    expect(apiMocks.createSourceLink.mock.calls[0][0]).toEqual({
+    const request = apiMocks.createSourceLink.mock.calls[0][0];
+    expect(request).toMatchObject({
       resume_id: 5,
       source_id: 9,
       object_id: "exp_1",
       path: "experience.0.company",
     });
+    expect(request.source_revision_id).toBeUndefined();
+    expect(apiMocks.listSourceRevisions).not.toHaveBeenCalled();
     expect(onLinked).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("没有可复用来源时可只填标题新建（旧请求形态：kind=manual、不带新字段）", async () => {
+  it("展开手动区只有 1 个名称输入；一次提交依次新建来源并关联，不重拉来源列表", async () => {
     apiMocks.listProvenanceSources.mockResolvedValue({ items: [], total: 0 });
-    renderModal();
+    const { onLinked, onClose } = renderModal();
     expect(await screen.findByText(pt("provenance.link.noSources"))).toBeTruthy();
+    expect(screen.queryByLabelText(pt("provenance.link.sourceTitle"))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: pt("provenance.link.manualToggle") }));
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
     fireEvent.change(screen.getByLabelText(pt("provenance.link.sourceTitle")), {
       target: { value: "手工来源" },
     });
-    fireEvent.click(screen.getByRole("button", { name: pt("provenance.link.mode.new") }));
-    await waitFor(() =>
-      expect(apiMocks.createManualSource).toHaveBeenCalledWith({
-        title: "手工来源",
-        kind: "manual",
-        external_ref: null,
-        payload: null,
-      }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: pt("provenance.link.submit") }));
+    await waitFor(() => expect(apiMocks.createSourceLink).toHaveBeenCalledTimes(1));
+    expect(apiMocks.createManualSource).toHaveBeenCalledWith({
+      title: "手工来源",
+      kind: "manual",
+      external_ref: null,
+      payload: null,
+    });
+    expect(apiMocks.createSourceLink.mock.calls[0][0]).toMatchObject({ source_id: 12 });
+    expect(apiMocks.listProvenanceSources).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(pt("provenance.link.success"))).toBeTruthy();
+    expect(onLinked).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("新建来源可填类型/外部引用/原文摘要，提交时一起打包（P5-1）", async () => {
-    apiMocks.listProvenanceSources.mockResolvedValue({ items: [], total: 0 });
-    apiMocks.createManualSource.mockResolvedValue({
-      id: 13,
-      kind: "material",
-      external_ref: "material:doc-1",
-      title: "资料箱原文",
-      revision: { id: 98, revision_no: 1, summary: "资料箱原文", captured_at: null },
-    });
-    renderModal();
-    await screen.findByText(pt("provenance.link.noSources"));
-    fireEvent.mouseDown(screen.getByLabelText(pt("provenance.link.kind")));
-    fireEvent.click(await screen.findByText(pt("provenance.source.kind.material")));
-    fireEvent.change(screen.getByLabelText(pt("provenance.link.sourceTitle")), {
-      target: { value: "资料箱原文" },
-    });
-    fireEvent.change(screen.getByLabelText(pt("provenance.link.externalRef")), {
-      target: { value: " material:doc-1 " },
-    });
-    fireEvent.change(screen.getByLabelText(pt("provenance.link.payload")), {
-      target: { value: "原始项目描述" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: pt("provenance.link.mode.new") }));
-    await waitFor(() =>
-      expect(apiMocks.createManualSource).toHaveBeenCalledWith({
-        title: "资料箱原文",
-        kind: "material",
-        external_ref: "material:doc-1",
-        payload: "原始项目描述",
-      }),
-    );
-    void waitFor;
-  });
-
-  it("打开时预选指定来源（P5-2 重新关联），目标块仍需用户自己选", async () => {
+  it("打开时预选指定来源，目标块仍需用户自己选", async () => {
     renderModal({ initialSourceId: 9 });
-    // antd Select 的已选值渲染在 .ant-select-content（title 为完整标签），输入框的 aria-label 不带值。
     expect(
       await screen.findByTitle(SOURCE.title + " · " + pt("provenance.source.kind.claim")),
     ).toBeTruthy();
@@ -150,7 +126,7 @@ describe("SourceLinkModal", () => {
     });
   });
 
-  it("没有目标块时提交禁用（不让空定位发出请求）", async () => {
+  it("没有目标块时提交禁用", async () => {
     renderModal({ target: null });
     expect(await screen.findByText(pt("provenance.link.title"))).toBeTruthy();
     const submit = screen.getByRole("button", {
