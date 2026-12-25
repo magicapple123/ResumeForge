@@ -660,7 +660,7 @@ sequenceDiagram
 - 模型只接收最近 20 条已完成历史并受 40,000 字符预算限制；历史文本附件只取受限节选，**图片只在紧邻的上一轮里回灌一次**（贴着截图追问的那一步还看得见图，再往后不再重复发送以控制用量），图片不计入字符预算——它本来就是 data URL，体积上限在入库时已卡过。待处理、错误和取消消息不进入后续模型历史。
 - 会话消息保存工具结果到 `context.tool_calls`。会话详情和历史分页默认只投影完整结果的可用标记，打开「技术细节」时再通过 `with_tool_results=1` 获取纯文本并按数据集、消息缓存。
 - 联网搜索默认使用 Bing 与 DuckDuckGo 两个来源（Bing 走 `https://cn.bing.com/search`，该域不可用时回退 `https://www.bing.com/search`），还可以自行配置 SearXNG 实例，或填 DeepSeek API Key 启用第四个来源（DeepSeek 勾选后查询发往 `api.deepseek.com`，抓正文时页面地址也发给它）；默认只读取受限大小的标题、URL 与摘要，不跟随结果链接、不打开结果页面、不抓取正文（**默认口径**：`fetch_pages=0`）。用户在设置里把「抓取正文条数」调到 1–3 后，才对排序靠前的少数结果主动取正文，且逐跳校验 http/https、拒绝非标准端口与私网/回环/链路本地地址（解析后的全部 IPv4/IPv6）、限制响应体与超时；解析检查与实际建连之间仍有 TOCTOU 时间窗，不能宣称完全防御 DNS rebinding。可识别的求职问题会先压缩为具体求职词；“寻找互联网企业招聘”等发现型问题使用稳定的短查询，并在招聘语义过滤时保留官网常见的 `Careers` / `Jobs` 链接，同时过滤词典、百科、诗歌等无关结果。无直接相关来源时返回明确提示而不展示凑数链接。系统提示要求招聘查询优先参考用人单位官网并标注第三方来源；摘要可能没有发布日期，搜索结果的时效和官方性质仍需用户核验。开启联网时搜索以**工具**形式下发给模型（`web_search`，未开启则不下发），由模型自行决定查询词并可换词重试；结果按主机名与路径去重、官网与招聘页优先排序，命中来源累积到同一条消息的 sources 里展示。
-- 助手通过工具调用读写项目数据：读工具直接执行，写工具覆盖「新增/修改岗位」「更新个人资料基础字段」「资料箱条目」「备选岗位及其导入」「助手技能」「简历版式参数」「知识库增改」「新增提醒」，**不提供任何删除类工具**，也没有任意 URL 抓取或执行代码的能力。读侧除上述写对象的查询外，还覆盖**提醒 / 内推 / 面经 / 题库历史 / 复盘历史 / 求职统计看板 / 分享包列表**（一律 `live_only`、软删不进结果）。工具参数一律走与 HTTP 接口相同的 Pydantic 校验；`execute_tool` 是同步入口（测试与无网络场景），聊天流走 `execute_tool_async` 以便 await 联网搜索。`Tool` 用 `writes: bool` 标记写工具，系统提示词里的「写入类工具」清单与之**双向一致**（`test_assistant_knowledge_audit.py` 双向比对，漏标任何一边都变红）。
+- 助手通过工具调用读写项目数据：读工具直接执行，写工具覆盖「新增/修改岗位」「更新个人资料基础字段」「资料箱条目」「备选岗位及其导入」「助手技能」「简历版式参数」「知识库增改」「新增提醒」，**不提供任何删除类工具**，也没有任意 URL 抓取或执行代码的能力。读侧除上述写对象的查询外，还覆盖**提醒 / 内推 / 面经 / 题库历史 / 复盘历史 / 求职统计看板 / 分享包列表**（一律 `live_only`、软删不进结果）。工具参数一律走与 HTTP 接口相同的 Pydantic 校验；`execute_tool` 是同步入口（测试与无网络场景），聊天流走 `execute_tool_async` 以便 await 联网搜索。`Tool` 用 `writes: bool` 标记写工具，系统提示词里的「写入类工具」清单与之**双向一致**（`test_assistant_knowledge_audit.py` 双向比对，漏标任何一边都变红）。本轮（单次用户消息 run）由 `load_tool_schema` 显式加载的写工具豁免按需过滤并在当轮下一轮 tools 声明中下发；下一条用户消息的新 run 不携带该豁免（`policy.tools_for_turn(..., loaded_writes=...)`）。
 - 助手「能力地图」的单一事实来源是 `services/feature_catalog.py` 门面（`FUNCTIONAL_DOMAINS` / `FEATURES`）：功能数据按拆分前的原始顺序存在 `feature_catalog_{profile,resume,workflow}.py` 三个数据段里，门面拼回并 re-export；能力地图在运行时渲染进系统提示词，并与前端导航 label、应用内使用指南、README 功能表双向对齐（守卫测试钉住），取代手写静态清单以避免"新增功能漏登记"。
 - 助手可导入**技能**（`assistant_skill` / `assistant_skill_file`）：`.md` 只有提示词，`.zip` 是提示词加一包知识文件。**一个技能包里有两个信任级别**——提示词是用户主动导入的指令，拼进系统提示；知识文件与岗位描述同级，属于不可信资料，只能经清洗后作为参考呈现。知识不预加载，由模型经 `read_skill_knowledge` 工具按需读取，检索直接复用经历参考文件的「清洗注入 → 分块 → 关键词打分 → 按预算选片」流水线，不另建一层。所有启用技能拼进系统提示时有总长度预算，被截断或跳过的技能会在提示里点名，不做静默丢弃。导入链路把 zip bomb、路径穿越、加密成员和非法扩展名都挡在 `services/skill_archive.py` 里，且不使用 `extractall`。技能现在也可以在「技能工作台」里手工新建与编辑（`GET / POST / PUT /api/assistant/skills`）：详情接口会带回知识文件正文供编辑，超出总量上限时置 `files_truncated`，前端据此不覆盖式提交 `files`，避免把没加载到的内容写空。
 
@@ -825,7 +825,7 @@ sequenceDiagram
   `services/assistant/proposal_approval.py`）——助手不会直接改项目数据；上下文压缩入口在
   `api/assistant_compaction_api.py`。这三块共同决定"助手能记住什么、什么时候写项目数据"。
 
-## 核心数据流：版面诊断与「自动一页」
+## 核心数据流：版面诊断与「智能排版」
 
 **分工是这一块的全部要点**：规则（多少算满、先动哪个旋钮、字号缩到哪为止）全在后端，
 测量只在浏览器里做。规则放后端是因为它纯是判断，能被 pytest 逐个钉住、也能被助手与导出
@@ -840,8 +840,12 @@ POST /api/resumes/{id}/layout/analyze   ← 两个高度（正文占用 / 一页
       │ services/resume/resume_layout.diagnose()：结论 + 固定顺序的建议
       │ build_fit_ladder()：逐档版式 + 每档可直接注入预览的 CSS
       ▼
-「自动一页」：对每一档 → iframe 注入 css → 量一次 → 够放下就停
-      │ PATCH /api/resumes/{id}/layout（format_config）
+「智能排版」：POST /layout/fill-plan（只读计算常规收紧 / 放大 / 极限阶梯，extreme:true 才给极限档）
+      │ 对每档 → iframe 注入该档 CSS → 量一次（放得下后再挑较饱满的一档；放大首档越页即停）
+      │ 可选 POST /layout/fill-plan/pick：仅已配置模型时，只发实测可行 2–3 档的数值摘要
+      │ 服务端 PDF 页数复核（与 pagination/report 同口径；可行档被否决沿阶梯续测，有次数与时间预算）
+      ▼
+只把四旋钮写回当前草稿 format_config（Workbench onChange；点「保存修改」才落库，可撤销）
       ▼
 resume_record.format_config ──▶ 预览 / 导出 HTML / 服务端 PDF 三处共用一份
 ```
@@ -849,9 +853,9 @@ resume_record.format_config ──▶ 预览 / 导出 HTML / 服务端 PDF 三�
 - **溢出判断不能用 `scrollHeight`**：它把 padding 之外的空白和被撑开的容器都算进去，量出来的"内容高度"偏大。正确做法是"固定页高 − 上下 padding"作为可用高度，再比最后一个**可见正文元素**的底边（含其下外边距）。`utils/resumeLayoutMeasure.ts` 里同时处理了另一个坑：预览会给 body 加 `transform: scale()`，而 `getBoundingClientRect` 返回变换后的坐标、`padding` 是未变换的值，两者混用会算出离谱的填充度——所以测量期间先摘掉 transform、量完还原。
 - **只认带直接文本或媒体的元素**：一个只有下边距的空 div 不算正文，否则本来就空的版面会显得更满。
 - **字号下限按绝对像素算，不按比例**：档位本身有大小（小字号 12px、标准 14px），同一个系数在两者上的结果差很多。所以下限是"不低于 12px（≈9pt）"，换算成系数时要除以基准字号（`font_adjust_floor`）。
-- **建议顺序本身就是规则**：重排 → 结构 → 间距/字号 → 精简内容 → 扩页。先让人调间距、调不好再让人删内容等于让人白改一轮；反过来先说"精简内容"，用户又可能删掉本来放得下的经历。版式已到下限时，"间距"那条会换成"已经到下限量"而不是继续让人按自动一页。
-- **按简历的版式覆盖**：`resume_record.format_config`（0013 加列）叠加在具名格式模板之上。自动一页的方案写在这里而不是去改格式模板——后者会让所有引用它的简历一起变，而结果只对当前这份内容成立。**三处渲染共用一个解析函数** `_record_format_config`：各解析一次迟早会出现"预览收紧了、导出的 PDF 没变"，而用户只有在下载之后才会发现。
-- **`font_scale_adjust` 刻意没有 CSS 映射**：它在渲染前就把系数预乘进 `base_px` 交给模板，这是唯一对内置模板与用户自制模板都生效的路径。再给一条 CSS 变量覆盖会叠乘——界面上调 1.1 会实得 1.21 倍。自动一页要逐档试字号时，由后端在那一档的探针 CSS 里直接写算好的绝对像素（`--fs: 12.32px`），而不是去改一个全局变量。
+- **建议顺序本身就是规则**：重排 → 结构 → 间距/字号 → 精简内容 → 扩页。先让人调间距、调不好再让人删内容等于让人白改一轮；反过来先说"精简内容"，用户又可能删掉本来放得下的经历。版式已到下限时，"间距"那条会换成"已经到下限量"而不是继续让人反复收紧；诊断卡本身不再有「自动一页」按钮，排满入口统一收在左栏「版面」组的「智能排版」（保留「按条件优化版面」）。
+- **按简历的版式覆盖**：`resume_record.format_config`（0013 加列）叠加在具名格式模板之上。智能排版的方案写在这里而不是去改格式模板——后者会让所有引用它的简历一起变，而结果只对当前这份内容成立。**三处渲染共用一个解析函数** `_record_format_config`：各解析一次迟早会出现"预览收紧了、导出的 PDF 没变"，而用户只有在下载之后才会发现。
+- **`font_scale_adjust` 刻意没有 CSS 映射**：它在渲染前就把系数预乘进 `base_px` 交给模板，这是唯一对内置模板与用户自制模板都生效的路径。再给一条 CSS 变量覆盖会叠乘——界面上调 1.1 会实得 1.21 倍。智能排版逐档试字号时，由后端在那一档的探针 CSS 里直接写算好的绝对像素（`--fs: 12.32px`），而不是去改一个全局变量。
 
 ## 核心数据流：面试深挖
 
@@ -960,6 +964,7 @@ flowchart LR
 - **分享包**（`services/share_package.py` + `api/share_packages.py`，`/api/share-packages`）：把一份
   简历打包成脱敏 HTML/PDF + 只读快照 + 评论回传文件 + 本地 token；权限只读 / 可评论，离线校验
   token、不做在线鉴权。删除走回收站（软删除，磁盘产物不清理）。
+  标题（`SharePackage.title`）在勾选隐藏姓名时为中性「简历分享包-YYYYMMDDHHMM」，写入 `manifest.json`、`comments.md` 与 HTML `<title>` 的是同一个脱敏标题，哈希在生成前计算，不因脱敏后改 manifest 失配。
 - **模板市场**（`services/resume/resume_template_market.py` 的 `TEMPLATE_MARKET_PRESETS`）：互联网大厂 /
   国企事业单位 / 外企 / 应届校园四套预设，`/api/resumes/templates` 返回带 `market` 字段的目录。
 
@@ -976,9 +981,12 @@ flowchart LR
   首页展示近期提醒并按紧急度分色（逾期 / 24 小时 / 3 天），「打开应用时弹出提醒」开关经
   `GET/PUT /api/settings/reminder-popup` 持久化。
 - **面经**（`services/interview/interview_experience_service.py` + `api/interview_experiences.py`）：真实面经知识库。
-- **求职统计**（`services/analytics.py` + `api/analytics.py`）：前端路由 `/analytics`，按四个主题分组——
-  转化与卡点、时间与节奏、渠道与去向、简历与健康度。趋势图可选 `trend_months`（接口 1..24，前端提供
-  近 1 / 3 / 6 个月 / 1 年）。该模块的 docstring 是**口径的权威文档**，同时写明了因数据模型不支持而
+- **求职统计**（`services/analytics.py` + `api/analytics.py`）：前端路由 `/analytics`，V5 页面（`features/analytics/v5/`）
+  按四块展示——阶段转化（四组转化环 + 原地展开说明）、月度投递趋势（3 / 6 / 12 个月切换，一次取满 12 个月由前端切片）、
+  阶段耗时（相邻阶段 / 从投递起两套口径）、投递效果对比（投递渠道 / 内部简历 / 外部简历 / 同公司多投）。
+  标题右侧问号是就地「统计口径与数据覆盖」气泡；右侧有每周投递目标（`PUT /api/analytics/weekly-goal`）与导出概览
+  （CSV 含全部 12 个月趋势与周分布，不受界面当前切片影响）。接口 `trend_months` 仍为 1..24（默认 6，前端取 12）。
+  该模块的 docstring 是**口径的权威文档**，同时写明了因数据模型不支持而
   **刻意不提供**的指标（平均推进天数 / 阶段流失率 / 面试通过率——没有状态历史表；行业——没有该字段），
   别再重复提议。跨模块复用而非各写一份：`services/ratios.py`（比率唯一实现）、`models/tracker.py` 的
   `STALLED_DAYS` / `is_stalled`（"卡住"口径，与 `/api/stats` 同源，有测试钉住两处一致）、
@@ -1018,6 +1026,7 @@ flowchart LR
 - **前端**：`features/resume/document/useDocumentSave.ts` 是唯一保存状态机（单飞、token 丢弃过时
   回包、失败保留草稿、`conflict` 态不自动重试）；`ResumeWorkbenchConflict` 提供"用最新的 / 比较 /
   另存副本"三选一——不允许"再点一次保存硬覆盖"。`useResumeDocument` 收敛唯一 dirty。
+- **恢复前备份**：恢复历史版本前的自动备份 `source="pre_restore"`（不再用 `assistant`，不污染批量任务撤销点）；备份行取覆盖前 content / render_context / context_snapshot；主稿条件更新（`document_save._conditional_update(commit=False)`）+ 备份 + 恢复版本记录共用一次 commit，异常整体回滚。
 - **迁移与备份**：0052 与后续 0053（来源/事实锁/用量）、0054（长 CV 文档模式）都是"只加表/只加列、
   表不存在跳过、完整 downgrade"；`data_backup` 的表清单从 `Base.metadata` 推导，新表自动进包。
 
@@ -1114,7 +1123,7 @@ flowchart LR
 | 参考分只展示、不参与准入       | 参考分是 `match_scoring.score_match_result` 现算的派生值，不落库、不回写分析结果，也**不进入** `admission_of` 的「能投 / 需确认 / 不投」；分数旁固定免责文案，信号缺失给中性分 50，避免"没信息"被读成"不匹配" |
 | Word 复用同一份 plan          | docx 导出消费 `DocumentPlan` + `format_config` 的版式口径、不引入第二套排版引擎，保证 Word 与预览 / PDF / 浏览器打印的行距、页边距、区块间距一致；水印与脱敏作为导出管线里的后处理步骤，不改动版式决策 |
 | 水印是后处理、脱敏在导出前     | `watermark.apply_watermark` 只给已渲染的字节叠加水印（HTML 覆盖层 / PDF 用 `PdfWriter(clone_from=...)` 叠加 / Word 页眉），不参与排版；`privacy.redact` 在导出前把姓名 / 电话 / 邮箱 / 公司 / 学校等替换为占位符，分享产物始终基于脱敏内容 |
-| 离线分享包不带敏感信息         | 分享包由脱敏 HTML/PDF + 只读快照 + 评论回传文件 + 本地 token 组成，token 仅离线校验、不做在线鉴权；删除走回收站软删除、磁盘产物不清理 |
+| 离线分享包不带敏感信息         | 分享包由脱敏 HTML/PDF + 只读快照 + 评论回传文件 + 本地 token 组成，token 仅离线校验、不做在线鉴权；删除走回收站软删除、磁盘产物不清理；`mask_name=true` 时分享包标题为中性名（不含姓名/公司），`manifest.json` / `comments.md` / HTML `<title>` 一致 |
 | ATS 检测带免责                 | `ats_check` 只做格式 / JD 关键词覆盖 / 信息位置三类静态规则检查，**不连接、不模拟真实招聘系统**，结果仅供参考、不构成通过保证 |
 | 内推转化口径派生               | `referral.converted` 是迁移 0018 的历史占位列；真实口径由关联 `ApplicationTrack` 后置位派生（进入面试及以上才算转化），写入侧不接受 `converted`、读取侧覆盖，避免表里手算第二份口径 |
 | 回收站覆盖二十四类内容         | 岗位 / 备选岗位 / 简历记录 / 外部简历 / 求职进度 / 投递记录 / 事实台账 / 求职偏好 / 资料 / 助手会话 / 面经 / 内推 / 提醒 / 分享包 / 题库 / 复盘 / 知识库 / 网申填充 / 表达资产 / 术语表 / 方案 / 自建板块 / 自建字段 / 资料条目，全部由 `trash.TRASH_SPECS`（定义在 `services/trash_registry.py`）注册表描述；新增一类只加一行，注册表驱动的 `live_only` / `trash_only` 让"哪张表用哪个列名"只写一次。补充事实（`profile_fact`）这一类随模块下线一并移除，基线也不再创建对应表 |
@@ -1406,7 +1415,7 @@ flowchart LR
 - SQLite 升级测试使用临时库验证 2.0 基线的往返（`upgrade head` → `downgrade base` → `upgrade head` 均可用）、表集合与模型注册表一致、`app_schema_epoch` 恰好单行且 `epoch=2`、幂等执行，以及 pre-2.0 库的「整包归档 → 建空库」分支；不接触真实用户数据库。
 - 备份测试里有一条**旧备份回归闸门**（`test_inspect_accepts_a_backup_exported_before_the_skill_tables`）：伪造一份"技能表出现之前"的备份（少两张表、revision 与清单一起退回旧版），断言它仍能通过校验。新增数据表会静默拒收所有旧备份，只有这条测试能拦住它。
 - 面试深挖按层拆测试：`test_drill.py` 钉住核心规则（状态只能凭新证据前进、矛盾可覆盖、"没有证据的通过"在任何起点都不成立、契约与复盘解析的兜底），`test_drill_api.py` 钉住 HTTP 面（**契约在返回问题之前落库**、状态不能由调用方指定、真实模拟模式不在每题后念判定、下一题失败时提前收尾且保留已有判定、复练不落库），`test_migration_0014.py` 钉住迁移的建表 / 级联 / "主张删了契约仍可读"。前端 `DrillPage.test.tsx` 钉住三条信任基础：契约对用户可见、真实模拟模式不念判定、**界面里不出现任何分数**。
-- 版面诊断按层拆测试：`test_resume_layout.py` 钉住规则（状态边界、建议顺序、字号下限按绝对像素、阶梯只收紧不反弹、**版式默认值与模板文件逐项一致**），`test_resume_layout_api.py` 钉住接口面（溢出才给方案、`PATCH` 的三态语义、**导出与预览用同一份版式配置**），前端 `resumeLayoutMeasure.test.ts` 钉住测量（元素筛选、减去 padding、除以页数、测量期间摘掉 transform），`ResumeLayoutDiagnosisCard.test.tsx` 钉住「够放下就停」与「保存时原样回传版式参数」。
+- 版面诊断按层拆测试：`test_resume_layout.py` 钉住规则（状态边界、建议顺序、字号下限按绝对像素、阶梯只收紧不反弹、**版式默认值与模板文件逐项一致**），`test_resume_layout_api.py` 钉住接口面（溢出才给方案、`PATCH` 的三态语义、**导出与预览用同一份版式配置**），前端 `resumeLayoutMeasure.test.ts` 钉住测量（元素筛选、减去 padding、除以页数、测量期间摘掉 transform），`ResumeLayoutDiagnosisCard.test.tsx` 钉住「诊断卡不再出现自动一页入口」与「保存时原样回传版式参数」。
 - 求职进度按层拆测试：`test_tracker.py` 钉住核心规则（归一只做不会误合并的事、状态只能前进、拒信覆盖、同批折叠、合并不抹掉用户填过的字段、投递台回写不把进度打回去），`test_tracker_extract.py` 钉住解析与本地降级（缺公司或岗位就丢掉、「感谢投递」不会被读成面试、公司名取更完整的那一个），`test_tracker_api.py` 钉住 HTTP 面（固定路径不被 `/{id}` 吃掉、**预览不写库**、预览与执行一致、导出与筛选），`test_migration_0012.py` 钉住迁移的建表 / 唯一约束 / 幂等 / downgrade，`test_apply_task_runner.py` 里有一条钉住"投递成功会落一条进度记录"。
 - 事实台账按层拆测试：`test_claims.py` 钉住校验规则（已确认不得含占位符、枚举、日历日、建议规则的"该报才报"），`test_claims_api.py` 钉住 HTTP 面（固定路径不被 `/{id}` 吃掉、422/502、草拟的两条路径与"模型给未知承担程度时退回最保守取值"），`test_migration_0011.py` 钉住迁移的建表 / 幂等 / downgrade / 与模型常量的默认值一致，`test_resume_completeness.py` 钉住每个区块都被扫到与"不误报"，`test_claim_integration.py` 钉住两个接合点（台账为空时提示词逐字节不变、导出闸门与它的显式出路），`test_assistant_claim_tools.py` 钉住"助手改不了核实状态"。
 - 本批新增模块同样按层拆测试：`test_resume_writing.py` 钉住写作增强（STAR 改写注入 claim 事实边界、纯空白在 schema 层 422、未配置模型降级、提示词登记）；`test_match_scoring.py` 钉住参考分（五维加权、中性分、**不改变准入结论**）；`test_resume_diff.py` 钉住版本对比三态；`test_resume_risk.py` / `test_ats_check.py` 钉住质量合规与 ATS 免责；`test_watermark.py` 钉住水印后处理（HTML 转义、PDF 页数不变、空文本透传、不支持格式报错）；`test_share_package.py` 钉住离线分享包（脱敏快照、文件清单、token 校验、删除→回收站→恢复→再删→彻底删除闭环）；`test_referral.py` 钉住内推转化派生口径；`test_migration_0018.py` 钉住四张新表的建表 / 幂等 / downgrade。

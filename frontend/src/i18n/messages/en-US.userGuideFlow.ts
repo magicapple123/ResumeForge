@@ -62,7 +62,7 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.point16.lead": "Content trims",
   "userGuideFlow.resume.step1.point16.text":
     "Besides tightening typography, layout optimization offers content-level candidates: merge duplicate entries, delete duplicate bullets, merge short bullets, and trim low-relevance bullets when there is a Job signal; each candidate lists its changes, you review the diff and only confirm writes it (undoable), and when there is no plan it explains why.",
-  "userGuideFlow.resume.step1.point17.lead": "Source and fact lock",
+  "userGuideFlow.resume.step1.point17.lead": "Source and lock protection",
   "userGuideFlow.resume.step1.point17.text":
     "“Source check” in the Workbench's left column follows the sentence selected in the editor: when unlinked, click the only primary button “Choose source” and optionally expand “Add a new source manually”; when linked, it shows the source and whether content matches; if the source changed, click “Update from latest source” to confirm the write-back (with revision checks and conflict hints). The status row “Lock this sentence” / “Locked · Unlock” manages lock protection; AI rewrites that touch locked values are rejected with values listed, while manual editing is unrestricted.",
   "userGuideFlow.resume.step1.point18.lead": "Outbound preview and usage",

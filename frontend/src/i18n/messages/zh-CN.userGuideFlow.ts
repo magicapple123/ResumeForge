@@ -61,7 +61,7 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.point16.lead": "内容精简候选",
   "userGuideFlow.resume.step1.point16.text":
     "版面优化除收紧排版，还给内容层候选：合并重复条目、删除重复要点、合并短要点，有岗位信号时精简低相关要点；每个候选列出改动，先看差异、确认才写入（可撤销），无方案时说明原因。",
-  "userGuideFlow.resume.step1.point17.lead": "来源与事实锁",
+  "userGuideFlow.resume.step1.point17.lead": "来源与锁定保护",
   "userGuideFlow.resume.step1.point17.text":
     "制作台左栏「来源核对」页签跟随中栏选中的句子：未关联时点唯一按钮「选择来源」，可展开「手动添加新出处」；已关联显示来源与一致性；资料更新时点「用最新资料更新」确认写回（带版本条件与冲突提示）；状态行「锁定此句」/「已锁定 · 解除锁定」管理锁定保护，AI 改写命中锁定值会被拒并逐条列值，手动编辑不受限。",
   "userGuideFlow.resume.step1.point18.lead": "外发预览与用量",
