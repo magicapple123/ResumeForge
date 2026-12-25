@@ -59,6 +59,8 @@ from ..spec import (
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from ...assistant_tools.authorization import WritePreview
+
 # 与 assistant_tools/_shared.py 的 MAX_LIST_LIMIT 一致（旧工具 limit 缺省 + 上限都是 50）。
 _DEFAULT_LIST_LIMIT = 50
 
@@ -198,7 +200,9 @@ def _run_restore_resume_version(db: Session, payload: RestoreResumeVersionInput)
     )
 
 
-def _preview_create_resume_version(db: Session, payload: CreateResumeVersionInput) -> object:
+def _preview_create_resume_version(
+    db: Session, payload: CreateResumeVersionInput
+) -> WritePreview:
     from ...assistant_tools.authorization import FieldChange, WritePreview
 
     record = live_resume_or_raise(db, payload.resume_id)
@@ -214,7 +218,9 @@ def _preview_create_resume_version(db: Session, payload: CreateResumeVersionInpu
     )
 
 
-def _preview_restore_resume_version(db: Session, payload: RestoreResumeVersionInput) -> object:
+def _preview_restore_resume_version(
+    db: Session, payload: RestoreResumeVersionInput
+) -> WritePreview:
     from ...assistant_tools.authorization import FieldChange, WritePreview
 
     record = live_resume_or_raise(db, payload.resume_id)

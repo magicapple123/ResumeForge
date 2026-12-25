@@ -16,7 +16,8 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
-from typing import TYPE_CHECKING
+from collections.abc import Coroutine
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -34,6 +35,10 @@ from ..spec import ActionError, ActionOutcome, ActionSpec, permission_enum
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from ...assistant_tools.authorization import WritePreview
+
+_T = TypeVar("_T")
+
 
 class GetJobMatchInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -49,7 +54,7 @@ class AnalyzeJobMatchInput(BaseModel):
     force: bool = Field(default=False, description="可选，为真时忽略已有结论强制重算")
 
 
-def _run_coroutine_sync(coro) -> object:
+def _run_coroutine_sync(coro: Coroutine[Any, Any, _T]) -> _T:
     """在同步调用点跑完一个协程（口径同 mail_ai.llm.run_coroutine_sync）。"""
     try:
         asyncio.get_running_loop()
@@ -131,7 +136,7 @@ def _run_analyze_job_match(db: Session, payload: AnalyzeJobMatchInput) -> Action
     )
 
 
-def _preview_analyze_job_match(db: Session, payload: AnalyzeJobMatchInput) -> object:
+def _preview_analyze_job_match(db: Session, payload: AnalyzeJobMatchInput) -> WritePreview:
     from ...assistant_tools.authorization import FieldChange, WritePreview
 
     job = db.get(Job, payload.job_id)

@@ -22,6 +22,8 @@ from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from ...assistant_tools.authorization import WritePreview
+
 _DEFAULT_TOOL_LIMIT = 20
 
 
@@ -63,7 +65,9 @@ def _run_create_interview_review(db: Session, payload: InterviewReviewRecordCrea
     )
 
 
-def _preview_create_interview_review(db: Session, payload: InterviewReviewRecordCreate) -> object:
+def _preview_create_interview_review(
+    db: Session, payload: InterviewReviewRecordCreate
+) -> WritePreview:
     from ...assistant_tools.authorization import FieldChange, WritePreview
 
     target = payload.job_title or payload.company or "一次面试复盘"

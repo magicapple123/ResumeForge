@@ -20,14 +20,21 @@ from ...share_package import (
     share_package_out,
 )
 from ..legacy import tool_runner
-from ..spec import ActionError, ActionOutcome, ActionSpec, HttpRoute, permission_enum
+from ..spec import ActionError, ActionOutcome, ActionSpec, ErrorCode, HttpRoute, permission_enum
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from ...assistant_tools.authorization import WritePreview
+
 _DEFAULT_TOOL_LIMIT = 20
 
-_SHARE_ERROR_CODES = {404: "not_found", 422: "invalid_input", 409: "conflict", 400: "invalid_request"}
+_SHARE_ERROR_CODES: dict[int, ErrorCode] = {
+    404: "not_found",
+    422: "invalid_input",
+    409: "conflict",
+    400: "invalid_request",
+}
 
 
 class ListSharePackagesInput(BaseModel):
@@ -66,7 +73,9 @@ def _run_create_share_package(db: Session, payload: SharePackageCreate) -> Actio
     )
 
 
-def _preview_create_share_package(db: Session, payload: SharePackageCreate) -> object:
+def _preview_create_share_package(
+    db: Session, payload: SharePackageCreate
+) -> WritePreview:
     from ...assistant_tools.authorization import FieldChange, WritePreview
 
     changes = [
