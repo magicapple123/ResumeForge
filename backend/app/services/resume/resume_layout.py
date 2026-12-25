@@ -17,6 +17,7 @@
   同一个比例系数在两者上的结果差很多：标准档乘 0.88 还有 12.3px，小字号档乘 0.88
   就只剩 10.6px 了。所以下限是"不低于 12px（≈9pt）"，换算成系数时要除以基准字号。
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -201,7 +202,7 @@ def _summary(
     if status == STATUS_OVERFLOW:
         return (
             f"内容按当前版式需要 {pages_needed} 页，超过所选的 {page_limit} 页。"
-            "可以先试试自动一页，它会按「间距 → 行高 → 字号」的顺序收紧。"
+            "可以先点「智能排版」按所选篇幅上限自动收紧版面。"
         )
     if status == STATUS_DENSE:
         return f"正文占了 {_percent(fill)}，已经接近页面上限；再添两行就会溢出去。"
@@ -253,15 +254,14 @@ def _suggestions(
                 "次要经历可以压成一行摘要，不必和主项目平均分配篇幅。",
             )
         )
-        # ③ 间距 / 字号：这就是自动一页做的事，所以只在还有收紧余地时提。
+        # ③ 间距 / 字号：这就是「智能排版」收紧做的事，所以只在还有收紧余地时提。
         if has_fit_room:
             items.append(
                 Suggestion(
                     SUGGESTION_SPACING,
-                    "用「自动一页」收紧版式",
-                    "按「页边距 → 区块间距 → 行高 → 字号」的顺序一项项试，"
-                    "每试一项量一次，够放下就停——不会一次把字缩到很小。"
-                    f"字号最多缩到 {MIN_FONT_PX:g}px（≈9pt）为止。",
+                    "用「智能排版」收紧版式",
+                    "按「页边距 → 区块间距 → 行高 → 字号」的顺序逐档收紧，尽量铺满所选页数；"
+                    "常规放不下时确认后才进极限档，结果可撤销。",
                 )
             )
         else:
@@ -278,8 +278,7 @@ def _suggestions(
             Suggestion(
                 SUGGESTION_CONTENT,
                 "精简内容（最后一招）",
-                "删掉那些占了一行、但面试官不会追问的要点。"
-                "宁可留三条扎实的，也不要写六条凑数的。",
+                "删掉那些占了一行、但面试官不会追问的要点。宁可留三条扎实的，也不要写六条凑数的。",
             )
         )
         # ⑤ 扩页：明确说明代价。
@@ -329,9 +328,7 @@ def _suggestions(
                 # 所以直接算出"还要压掉多少"——「精简一下」这种说法等于没说。
                 capacity_used = fill * page_limit
                 shrink = (
-                    max(0.0, 1 - (pages_needed - 1) / capacity_used)
-                    if capacity_used > 0
-                    else 0.0
+                    max(0.0, 1 - (pages_needed - 1) / capacity_used) if capacity_used > 0 else 0.0
                 )
                 items.append(
                     Suggestion(

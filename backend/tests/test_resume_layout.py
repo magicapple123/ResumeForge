@@ -12,6 +12,7 @@
 拆分说明：字号下限 / 收紧阶梯用例已迁至 test_resume_layout_ladder.py；
 模板 CSS 漂移守卫与全部 CSS 解析 helper 已迁至 test_resume_layout_templates.py。
 """
+
 import re
 
 import pytest
@@ -121,6 +122,18 @@ def test_unmeasurable_layout_is_reported_honestly():
 
 
 # ===== 建议顺序 =====
+
+
+def test_overflow_text_points_to_smart_layout_not_retired_autofit_button():
+    """附 A：界面「自动一页」按钮收编后，诊断文案指向真实存在的「智能排版」入口。"""
+    result = diagnose(used_height=3000, page_content_height=2500, page_limit=1, has_fit_room=True)
+    all_copy = result.summary + " ".join(
+        item.title + " " + item.detail for item in result.suggestions
+    )
+    assert "智能排版" in result.summary
+    assert "用「智能排版」收紧版式" in [item.title for item in result.suggestions]
+    assert "自动一页" not in all_copy
+    assert "11px" not in all_copy  # 极限确认档可低于 11px，不再承诺旧 11px 地板
 
 
 def test_overflow_suggestions_follow_the_documented_order():
