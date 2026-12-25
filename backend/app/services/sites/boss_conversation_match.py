@@ -44,6 +44,7 @@ from .boss_chat_guard import (
     probe_conversation,
     squash,
 )
+from .boss_chat_search import select_via_search
 from .boss_page import (
     SELECTOR_CHAT_USER_LIST,
     _as_payload,
@@ -302,15 +303,27 @@ class BossConversationMatchMixin:
                 self._diagnose_no_list(state, target, title_key),
             )
 
-        state = self._wait_list_rendered(
-            client, company=target, confirm=_confirm, on_timeout=_timeout
-        )
+        list_failure: SiteFailure | None = None
+        state: dict[str, Any] = {}
+        try:
+            state = self._wait_list_rendered(
+                client, company=target, confirm=_confirm, on_timeout=_timeout
+            )
+        except SiteFailure as exc:
+            list_failure = exc
         if verified["title"] is not None:
             return {
                 **state,
                 "conversation_title": verified["title"],
                 "candidate_index": verified["index"],
             }
+        # 列表滚动到底仍未命中：BOSS 左栏只加载最近约 40 条会话，更早的联系人改用搜索框
+        # 按公司名检索兜底；结果仍必须通过右栏「公司 + 岗位」核对，绝不因"搜到一条"就发图。
+        hit = select_via_search(self, client, company=target, job_title=title_key)
+        if hit is not None:
+            return {**state, **hit}
+        if list_failure is not None:
+            raise list_failure
         if verified["right"]:
             raise SiteFailure(
                 FAILURE_FILE_UPLOAD_FAILED,

@@ -102,6 +102,9 @@ class ChatCdp(CdpClient):
         entry_present: bool = True,
         lazy_conversations: list[str] | None = None,
         lazy_probe_threshold: int = 1,
+        search_results: list[str] | None = None,
+        search_titles: list[str] | None = None,
+        search_input_present: bool = True,
     ) -> None:
         self.url = start_url
         self.conversations = list(conversations if conversations is not None else [ITEM_TEXT])
@@ -132,6 +135,12 @@ class ChatCdp(CdpClient):
         self.left_list_images = left_list_images
         self.left_list_images_after_upload = left_list_images_after_upload
         self.entry_present = entry_present
+        # 搜索框兜底：列表滚动超时/无命中后，输入公司名得到的搜索结果（``li.search-list`` 文本）。
+        self.search_results = list(search_results) if search_results is not None else []
+        self.search_titles = list(search_titles) if search_titles is not None else []
+        self.search_input_present = search_input_present
+        self.search_queries: list[str] = []
+        self.search_clicks = 0
         # 按发生顺序记录"人看得懂"的动作：navigate:… / click:x,y / set_file_input:选择器
         self.log: list[str] = []
         self.methods: list[str] = []
@@ -186,6 +195,13 @@ class ChatCdp(CdpClient):
             return json.dumps(self._image_probe(expression))
         if "rf:image-bubble" in expression:
             return json.dumps(self._bubble(expression))
+        if "rf:chat-search-set" in expression:
+            return json.dumps(self._search_set(expression))
+        if "rf:chat-search-results" in expression:
+            return json.dumps(self._search_list())
+        if "rf:chat-search-clear" in expression:
+            self.log.append("search:clear")
+            return json.dumps({"ok": True, "url": self.url})
         return None
 
     def close(self) -> None:
@@ -224,8 +240,53 @@ class ChatCdp(CdpClient):
                 return index
         return None
 
+    def _search_point(self, index: int) -> tuple[int, int]:
+        """搜索结果条目的点击坐标（与左栏 ``item_rect`` 错开，避免误判成列表点击）。"""
+        return (420, 520 + index * 60)
+
+    def _search_index_at(self, point: tuple[int, int]) -> int | None:
+        for index in range(len(self.search_results)):
+            if point == self._search_point(index):
+                return index
+        return None
+
+    def _search_set(self, expression: str) -> dict:
+        query = _string_const(expression, "QUERY")
+        self.search_queries.append(query)
+        self.log.append(f"search:{query}")
+        return {
+            "ok": self.search_input_present,
+            "input_found": self.search_input_present,
+            "value": query,
+            "url": self.url,
+            "captcha": False,
+            "login_required": False,
+        }
+
+    def _search_list(self) -> dict:
+        items: list[dict] = []
+        if self.search_input_present:
+            for index, text in enumerate(self.search_results):
+                x, y = self._search_point(index)
+                items.append({"text": text[:160], "rect": {"x": x, "y": y, "width": 300, "height": 64}})
+        return {
+            "url": self.url,
+            "input_value": "",
+            "items": items,
+            "captcha": False,
+            "login_required": False,
+        }
+
     def _after_click(self, point: tuple[int, int]) -> None:
         """还原真站上点击的两种后果：可能不切换会话、点了发送图片会带出上传控件。"""
+        s_index = self._search_index_at(point)
+        if s_index is not None:
+            self.search_clicks += 1
+            self.log.append(f"search_click:{point[0]},{point[1]}")
+            self.open_conversation = (
+                self.search_titles[s_index] if s_index < len(self.search_titles) else TARGET_TITLE
+            )
+            return
         if point == _ENTRY_POINT:
             self.entry_clicks += 1
             # 点「继续沟通」后进入聊天页，右栏落在本次会话（假件取第一条候选标题）。
