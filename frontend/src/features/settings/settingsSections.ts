@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 设置页的**分组表**：十个分组、三档导航标题、以及旧深链键的别名。
+ * 设置页的**分组表**：十二个分组、三档导航标题、以及旧深链键的别名。
  *
  * 这张表是导航、深链解析、搜索索引三处共用的唯一来源——三份各自维护一张清单，
  * 迟早会出现"导航里有、深链进不去"或"搜得到、切不过去"。
@@ -10,6 +10,21 @@
  * - 界面与操作：外观与语言 → 操作习惯
  * - 数据与应用：数据与存储 → 备份与隐私 → 更新与帮助
  */
+import type { ComponentType } from "react";
+import {
+  ApiOutlined,
+  AudioOutlined,
+  BellOutlined,
+  BgColorsOutlined,
+  BulbOutlined,
+  ExperimentOutlined,
+  HddOutlined,
+  InteractionOutlined,
+  LinkOutlined,
+  QuestionCircleOutlined,
+  RobotOutlined,
+  SafetyCertificateOutlined,
+} from "@ant-design/icons";
 import type { MessageKey } from "../../i18n";
 
 export type SettingsSectionKey =
@@ -41,6 +56,8 @@ export interface SettingsSection {
   titleKey: MessageKey;
   /** 右侧内容区顶部那句说明。 */
   introKey: MessageKey;
+  /** 导航项左侧装饰图标（纯装饰，外层 aria-hidden，不进入可访问名）。 */
+  icon: ComponentType;
 }
 
 export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
@@ -55,24 +72,28 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     navGroup: "ai",
     titleKey: "settings.tab.model",
     introKey: "settings.model.intro",
+    icon: ApiOutlined,
   },
   {
     key: "assistant-behavior",
     navGroup: "ai",
     titleKey: "settings.tab.assistant",
     introKey: "settings.assistant.intro",
+    icon: RobotOutlined,
   },
   {
     key: "memory-skills",
     navGroup: "ai",
     titleKey: "settings.tab.memorySkills",
     introKey: "settings.memorySkills.intro",
+    icon: BulbOutlined,
   },
   {
     key: "voice",
     navGroup: "ai",
     titleKey: "settings.tab.voice",
     introKey: "settings.voice.intro",
+    icon: AudioOutlined,
   },
   {
     // 「外部连接」（T11/T12）排在 AI 那几组的最后：它列的是**所有**对外依赖
@@ -81,18 +102,21 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     navGroup: "ai",
     titleKey: "connections.tab",
     introKey: "connections.intro",
+    icon: LinkOutlined,
   },
   {
     key: "appearance",
     navGroup: "interface",
     titleKey: "settings.tab.appearance",
     introKey: "settings.appearance.intro",
+    icon: BgColorsOutlined,
   },
   {
     key: "interaction",
     navGroup: "interface",
     titleKey: "settings.tab.interaction",
     introKey: "settings.interaction.intro",
+    icon: InteractionOutlined,
   },
   {
     // CR-29：通知偏好不是"外观"也不是"数据"，但它是"这台应用怎么打扰我"，
@@ -101,6 +125,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     navGroup: "interface",
     titleKey: "notificationsSettings.nav",
     introKey: "notificationsSettings.intro",
+    icon: BellOutlined,
   },
   {
     // Q4-C：实验性功能（默认关闭）挂在界面档末尾——它改的是"界面上出不出入口"。
@@ -108,24 +133,28 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     navGroup: "interface",
     titleKey: "settings.tab.experimental",
     introKey: "settings.experimental.intro",
+    icon: ExperimentOutlined,
   },
   {
     key: "data",
     navGroup: "data",
     titleKey: "settings.tab.data",
     introKey: "settings.data.intro",
+    icon: HddOutlined,
   },
   {
     key: "backup",
     navGroup: "data",
     titleKey: "settings.tab.backup",
     introKey: "settings.backup.intro",
+    icon: SafetyCertificateOutlined,
   },
   {
     key: "about",
     navGroup: "data",
     titleKey: "settings.tab.about",
     introKey: "settings.about.intro",
+    icon: QuestionCircleOutlined,
   },
 ];
 

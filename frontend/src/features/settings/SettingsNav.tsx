@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 设置页左侧竖向导航（三档分组标题 + 九项）。
+ * 设置页左侧竖向导航（三档分组标题 + 十二项）。
  *
- * 用原生 `<button>` + `aria-current="page"`，不是 `role="tab"`：这九个分组不是同一组
+ * 用原生 `<button>` + `aria-current="page"`，不是 `role="tab"`：这十二个分组不是同一组
  * 互斥的页签面板，而是一张"页面地图"——屏幕阅读器读出「当前页：语音与面试」比读出
  * 「第 4 个，共 9 个」更贴近它实际做的事。↑/↓ 在项间移动（焦点跟着走、同时切换分组），
  * 与侧栏导航的键盘习惯一致。
@@ -57,18 +57,24 @@ export default function SettingsNav({ active, onChange }: SettingsNavProps) {
           return (
             <div className="settings-nav-group" key={group.key}>
               <div className="settings-nav-group-title">{t(group.titleKey)}</div>
-              {sections.map((section) => (
-                <button
-                  key={section.key}
-                  type="button"
-                  className="settings-nav-item"
-                  data-section={section.key}
-                  aria-current={active === section.key ? "page" : undefined}
-                  onClick={() => onChange(section.key)}
-                >
-                  {t(section.titleKey)}
-                </button>
-              ))}
+              {sections.map((section) => {
+                const NavIcon = section.icon;
+                return (
+                  <button
+                    key={section.key}
+                    type="button"
+                    className="settings-nav-item"
+                    data-section={section.key}
+                    aria-current={active === section.key ? "page" : undefined}
+                    onClick={() => onChange(section.key)}
+                  >
+                    <span className="settings-nav-icon" aria-hidden="true">
+                      <NavIcon />
+                    </span>
+                    {t(section.titleKey)}
+                  </button>
+                );
+              })}
             </div>
           );
         })}

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* 设置页外壳：左侧九组竖向导航 + 右侧内容区（F38，2026-11）。
-   原先是一条横排的 antd Tabs；九组之后一行放不下，改成"目录式"浏览。
+/* 设置页外壳：左侧十二项竖向导航 + 右侧内容区（F38，2026-11）。
+   原先是一条横排的 antd Tabs；项数多到一行放不下，改成"目录式"浏览。
 
    两档形态：
    - 宽档（容器 > 900px）：左 180px 导航常驻，搜索框压在导航上方；
@@ -44,8 +44,8 @@
   opacity: 1 !important;
 }
 
-/* 导航本体：三档分组标题 + 九项，没有边框和底色——它是一份"目录"，不该和右侧的
-   卡片抢视觉重量。当前项靠浅品牌底 + 加粗标识，与选中页签的观感一致。 */
+/* 导航本体：三档分组标题 + 十二项，没有边框和底色——它是一份"目录"，不该和右侧的
+   卡片抢视觉重量。当前项靠加粗 + 品牌色图标标识，与选中页签的观感一致。 */
 .settings-nav {
   display: flex;
   flex-direction: column;
@@ -82,11 +82,11 @@
 }
 
 .settings-nav-item {
-  /* T11：左侧 12px 是**固定标记槽**（未选中时透明），所以切换项时文字不会位移。
+  /* T11：左侧 16px 图标槽固定宽度，切换项时文字起点不位移。
      不再用 `border-left`：它会参与盒模型，选中/未选中各差 3px，鼠标划过整列会抖。 */
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   padding: 7px 10px;
   font: inherit;
@@ -99,27 +99,31 @@
   cursor: pointer;
 }
 
-.settings-nav-item::before {
-  content: "";
-  flex: 0 0 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: transparent;
+/* 导航项左侧装饰图标槽：16px 固定宽高、与文字垂直居中；未选中为二级文字色。 */
+.settings-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  color: var(--rf-text-secondary);
 }
 
 .settings-nav-item:hover {
   background: var(--rf-fill-secondary);
 }
 
-/* 选中态只有两种手段：字重 600 + 12×2px 品牌短横线。**不要**再加底色/左边框/
-   品牌色文字——四重标注就是这套导航"AI 味"的来源（T11 的验收按 CSS 属性数数）。 */
+/* 选中态只有两种手段：字重 600 + 图标品牌色。**不要**再加底色/左边框/
+   品牌色文字/短横线——多重标注叠加就是这套导航"AI 味"的来源（T11 的验收按 CSS 属性数数）。 */
 .settings-nav-item[aria-current="page"] {
   font-weight: 600;
   color: var(--rf-text-body);
 }
 
-.settings-nav-item[aria-current="page"]::before {
-  background: var(--rf-brand);
+.settings-nav-item[aria-current="page"] .settings-nav-icon {
+  color: var(--rf-brand);
 }
 
 .settings-nav-item:focus-visible {
