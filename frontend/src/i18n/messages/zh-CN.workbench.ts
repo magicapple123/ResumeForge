@@ -405,6 +405,40 @@ const workbench = {
   "workbench.history.change.layoutFont": "字号改为 {scale}",
   "workbench.history.change.layoutTemplate": "模板改为 {template}",
   "workbench.history.change.layoutFormat": "版式参数 {count} 项修改",
+
+  // ── 智能排版（SmartLayoutControl / useSmartLayout）──────────────────
+  "workbench.smartLayout.label": "智能排版",
+  "workbench.smartLayout.hint":
+    "按篇幅上限自动收紧或放大字号、行距和间距，四边页边距拉平一致；不改文字和照片，结果可撤销",
+  "workbench.smartLayout.hintAria": "智能排版的说明",
+  "workbench.smartLayout.running": "正在排满…",
+  "workbench.smartLayout.unlimitedDisabled": "先选具体篇幅上限（不限篇幅时无需排满）",
+  "workbench.smartLayout.noMeasure": "版面还没排好，稍后再试",
+  "workbench.smartLayout.probeFailed": "量不到版面高度，请稍后重试",
+  "workbench.smartLayout.failed": "智能排版没有完成，请稍后重试",
+  "workbench.smartLayout.undo": "撤销",
+  "workbench.smartLayout.retry": "重试",
+  "workbench.smartLayout.aiPick": "让 AI 帮我选更好看",
+  "workbench.smartLayout.aiPicking": "AI 挑选中…",
+  "workbench.smartLayout.aiFallback": "AI 没选出结果，已采用规则推荐",
+  "workbench.smartLayout.done": "已铺满 {limit} 页 · 末页占用 {fill}%",
+  "workbench.smartLayout.partial": "已尽量铺满 · 末页占用 {fill}%",
+  "workbench.smartLayout.tooLittle":
+    "内容较少，放大到上限仍只占 {fill}%（可补充内容或调小篇幅上限）",
+  "workbench.smartLayout.alreadyDone": "当前已排好（末页占用 {fill}%）",
+  "workbench.smartLayout.extremeApplied":
+    "已启用极限排版：字号约 {fontPx}px、行高 {lineHeight}、页边距 {padding}mm；打印或放大查看可能难以辨认",
+  "workbench.smartLayout.stillOver": "已按最极限排版，仍超出上限 {over} 页；建议精简内容或增加页数",
+  "workbench.smartLayout.appliedStillOver": "已应用，但实测还需 {pages} 页（上限 {limit}）",
+  "workbench.smartLayout.appliedMismatch": "已应用，但实测与预期不符（末页占用 {fill}%）",
+  "workbench.smartLayout.appliedButOver": "已应用但仍超出上限，可再点一次或精简内容",
+  "workbench.smartLayout.cannotFit":
+    "当前已是最紧版式，仍超出上限 {over} 页；建议精简内容或增加页数",
+  "workbench.smartLayout.extremeConfirmTitle": "启用极限排版确认",
+  "workbench.smartLayout.extremeConfirmBody":
+    "还差约 {pages} 页。极限字号约 {fontPx}px、行高 {lineHeight}、区块间距 {gap}、页边距 {padding}mm，慎印",
+  "workbench.smartLayout.extremeConfirmOk": "仍要排满",
+  "workbench.smartLayout.extremeConfirmCancel": "取消",
 } as const;
 
 export default workbench;

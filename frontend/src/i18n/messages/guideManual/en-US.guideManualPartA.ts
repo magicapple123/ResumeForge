@@ -272,12 +272,12 @@ export const GUIDE_MANUAL_PART_A: GuideManualSection[] = [
             'Check "Layout Diagnostics" above the preview. It shows page usage and adjustment suggestions; for multi-page resumes, it also indicates whether the last page has too much blank space.',
           ],
           [
-            "What if the content exceeds one page?",
-            'Click "Auto One Page". The system will adjust margins, section spacing, line spacing, and font size in sequence, and stop once the content fits.',
+            "What if the content exceeds the page limit or the last page is too empty?",
+            'In the Workbench left column, open the "Typography" group and click "Smart layout". When overflowing it adjusts margins, section spacing, line spacing, and font size in sequence and stops once the content fits; when the last page is too empty it expands without exceeding the page limit. It writes only the current draft (use "Undo" to roll back); click "Save changes" to persist.',
           ],
           [
             "What if it still exceeds the page limit after automatic adjustment?",
-            '"Auto One Page" reduces the font size to a minimum of 11 pixels. If it still exceeds the page limit, trim duplicate content or add pages.',
+            "When regular tightening cannot fit, a confirmation bar appears first; only after you confirm does extreme layout run (font from about 5px, line height down to 0.9). If it still overflows it tells you how many pages are missing; trim duplicate content or add pages.",
           ],
           [
             "How do I enter research achievements?",

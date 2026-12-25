@@ -99,3 +99,8 @@ export function useWorkbenchLayoutSnapshot(): WorkbenchLayoutSnapshot {
 export function resetWorkbenchLayout(): void {
   syncWorkbenchLayout(null);
 }
+
+/** 非 React 场景同步读取当前快照（智能排版写回后自检与主状态条读同一份 store）。 */
+export function getWorkbenchLayoutSnapshot(): WorkbenchLayoutSnapshot {
+  return snapshot;
+}

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 版面诊断面板：告诉你版面是空是挤、按什么顺序改，并提供「自动一页」。
+ * 版面诊断面板：告诉你版面是空是挤、按什么顺序改。
  *
  * 分工：**规则全在后端**（多少算满、先动哪个旋钮、字号缩到哪为止），这里只做两件
- * 前端才有能力做的事——把实测高度送上取结论、把候选版式真的应用到预览上量一次。
+ * 前端才有能力做的事——把实测高度送上取结论、把优化器候选版式真的应用到预览上量一次。
  *
- * 「自动一页」的关键取舍：**逐档试、够放下就停**，而不是一步把字号缩到最小。
- * 每试一档只是往 iframe 里注入一段后端给的 CSS 再量一次，没有网络往返，所以可以
- * 试得比较细（页边距 → 区块间距 → 行高 → 字号，共十几档）。
+ * 旧「自动一页」按钮已收编到制作台的「智能排版」（见 features/resume/layout/smartLayout）：
+ * 排满与否由那边在真实预览里逐档实测，这里只保留诊断结论、占用率与「加一页」。
  */
 import type { ResumeFormatConfig } from "../../../types/resumeFormat";
 import { App, Alert, Button, Space, Spin, Tag, Typography } from "antd";
@@ -100,13 +99,10 @@ export default function ResumeLayoutDiagnosisCard({
   // 详情默认收起（2026-10-28 用户要求）：标题行的状态与占用率仍然一直可见，
   // 收起的只是"结论正文 + 优化候选"，把首屏留给简历本身。
   const [bodyOpen, setBodyOpen] = useState(false);
-  // W09 优化器：应用候选 = 一次显式写回（与「自动一页」同一条 PATCH 路径）。
+  // W09 优化器：应用候选 = 一次显式写回（整体替换 PATCH，模板/版式/页数/字号原样回传）。
   const [optimizerApplying, setOptimizerApplying] = useState(false);
   const [optimizerConflict, setOptimizerConflict] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
-  const [fitting, setFitting] = useState<{ index: number; total: number; label: string } | null>(
-    null,
-  );
   const requestId = useRef(0);
 
   const measureKey = measure
@@ -182,95 +178,6 @@ export default function ResumeLayoutDiagnosisCard({
     // 优化器的「最小页边距」也是阶梯的输入（后端据此截断页边距档位），必须一起重算。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeId, measureKey, layoutKey, optimizerMinMargin]);
-
-  /**
-   * 「自动一页」：从**当前这一版**版式出发逐档收紧，够放下就停。
-   *
-   * 第一步永远是"确认清单是这一版算的"：`analysis` 可能是防抖/网络往返期间留下的上一版
-   * 结论（见 `analysisKey` 的说明）。拿陈旧清单去 `measureWithProbe` 并落库，落库的参数与
-   * 实测那一版不是同一套，用户看到的就是"点了没变"——这是本条要修的根因。
-   */
-  const autoFit = useCallback(async () => {
-    const preview = previewRef.current;
-    if (!preview || !measure) return;
-
-    let current = analysis;
-    if (!current || analysisKey !== layoutKey) {
-      setAnalyzing(true);
-      try {
-        current = await analyzeResumeLayout(
-          resumeId,
-          {
-            used_height: measure.usedHeight,
-            page_content_height: measure.pageContentHeight,
-            page_limit: measure.pageLimit,
-          },
-          layout,
-        );
-        setAnalysis(current);
-        setAnalysisKey(layoutKey);
-      } catch (error) {
-        // 拿不到这一版的结论就不能猜着收：宁可什么都不做，也不要存下一套没量过的参数。
-        message.error(
-          error instanceof Error ? error.message : t("workbench.autofit.analyze-failed"),
-        );
-        return;
-      } finally {
-        setAnalyzing(false);
-      }
-    }
-
-    const ladder = current.fit_ladder ?? [];
-    if (ladder.length === 0) return;
-
-    // 逐档试：够放下就停在这里，不会一步把字号缩到最小。
-    let measured = true;
-    for (let index = 0; index < ladder.length; index += 1) {
-      const candidate = ladder[index];
-      setFitting({ index: index + 1, total: ladder.length, label: candidate.label });
-      const result = preview.measureWithProbe(candidate.css);
-      if (!result) {
-        // 探针量不到（iframe 还没排版完 / 被卸载）：如实说一句，别静默什么都不做。
-        measured = false;
-        break;
-      }
-      const fits = result.usedHeight <= result.pageContentHeight + 0.5;
-      if (!fits) {
-        // 让浏览器有机会把「正在试第 N 档」画出来，否则循环会把整段时间占满。
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        continue;
-      }
-      setFitting(null);
-      try {
-        const saved = await updateResumeLayout(resumeId, {
-          template: layout.template,
-          format_name: layout.format_name,
-          page_limit: layout.page_limit,
-          font_scale: layout.font_scale,
-          // 本接口是整体替换：语言也一并带上（`undefined` 会由后端当成"不涉及"，不会重置）。
-          language: layout.language,
-          // 候选版式只描述"怎么收紧"，把它叠在用户已有的版式覆盖之上——
-          // 否则「自动一页」会把用户自己调过的板块顺序等覆盖清掉。
-          format_config: { ...layout.format_config, ...candidate.config },
-        });
-        // 后端只回显它接受的部分；以它为准，别用本地算的值假装成功。
-        onApplied(saved.format_config ?? {});
-        // 不写死"已收进 N 页"：重排之后才知道到底进没进，那句话此前会说谎。
-        message.success(t("workbench.autofit.applied", { label: candidate.label }));
-      } catch (error) {
-        message.error(error instanceof Error ? error.message : t("workbench.autofit.save-failed"));
-      }
-      return;
-    }
-
-    setFitting(null);
-    if (!measured) {
-      message.warning(t("workbench.autofit.no-measure"));
-      return;
-    }
-    // 收到底也放不下时必须如实说，并把用户指向下一条真正有用的建议。
-    message.warning(t("resume.diagnosis.tightest"));
-  }, [analysis, analysisKey, layout, layoutKey, measure, message, onApplied, previewRef, resumeId]);
 
   /**
    * W09：把候选方案里的数值合并进用户已有版式覆盖后写回（整体替换，模板/版式/页数/字号原样回传）。
@@ -362,32 +269,10 @@ export default function ResumeLayoutDiagnosisCard({
         <Button size="small" type="text" onClick={() => setBodyOpen((open) => !open)}>
           {bodyOpen ? t("resume.diagnosis.collapse") : t("resume.diagnosis.expand")}
         </Button>
-        {diagnosis?.status === "overflow" && (analysis?.fit_ladder.length ?? 0) > 0 && (
-          <Button
-            size="small"
-            type="primary"
-            loading={fitting !== null}
-            // 诊断在飞时也禁用：这一档的清单还没到，点下去要么什么都不做、要么按旧清单做。
-            disabled={disabled || analyzing || fitting !== null}
-            onClick={() => void autoFit()}
-          >
-            {t("resume.diagnosis.autofit")}
-          </Button>
-        )}
       </div>
 
       {bodyOpen && (
         <>
-          {fitting && (
-            <Typography.Text type="secondary" className="resume-diagnosis-progress">
-              {t("resume.diagnosis.fitting", {
-                index: fitting.index,
-                total: fitting.total,
-                label: fitting.label,
-              })}
-            </Typography.Text>
-          )}
-
           {diagnosis && (
             <Typography.Paragraph className="resume-diagnosis-summary">
               {diagnosis.summary}
@@ -444,7 +329,7 @@ export default function ResumeLayoutDiagnosisCard({
               title={fitRoom.font_floor_note}
               action={
                 layout.page_limit < 3 && (
-                  <Button size="small" disabled={disabled || fitting !== null} onClick={onAddPage}>
+                  <Button size="small" disabled={disabled} onClick={onAddPage}>
                     {t("resume.diagnosis.addPage", { pages: layout.page_limit + 1 })}
                   </Button>
                 )

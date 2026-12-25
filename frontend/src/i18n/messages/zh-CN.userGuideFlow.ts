@@ -43,12 +43,12 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.point10.lead": "版面诊断",
   "userGuideFlow.resume.step1.point10.text":
     "预览上方会显示正文**占了页面**的百分之多少，并告诉你该按什么顺序改；多页简历另看末页是否太空。",
-  "userGuideFlow.resume.step1.point11.lead": "自动一页",
+  "userGuideFlow.resume.step1.point11.lead": "智能排版",
   "userGuideFlow.resume.step1.point11.text":
-    "内容塞不下时按钮才会出现：它按「页边距 → 区块间距 → 行高 → 字号」逐档收紧，**够放下就停**，不会一步把字缩到最小。",
-  "userGuideFlow.resume.step1.point12.lead": "缩到多小为止",
+    "左栏「版面」组的「智能排版」按钮不只在超页时出现：超页时按「页边距 → 区块间距 → 行高 → 字号」逐档收紧，末页偏空时在不超页的前提下往大放；它只写当前草稿（可撤销），保存仍要点「保存修改」，写回后会重排自检，实测不符会如实说。",
+  "userGuideFlow.resume.step1.point12.lead": "极限档与确认",
   "userGuideFlow.resume.step1.point12.text":
-    "**自动一页**最多把字号缩到 11px（手动滑块可以更小，最小 5px）；排版参数收到最紧还是放不下时，它会如实说，而不是假装成功。",
+    "常规收紧还放不下时会先弹确认条，同意后才启用**极限排版**（字号约 5px 起、行高最低 0.9、页边距可收到 0）；仍超出会写明还差几页，绝不假装成功。结果行可点「撤销」回退草稿。",
   "userGuideFlow.resume.step1.point13.lead": "科研简历",
   "userGuideFlow.resume.step1.point13.text":
     "制作台中栏有学术成果、科研项目、知识产权三栏：题目、作者顺序与本人标记、发表状态（在投不会被写成已发表）、DOI / 链接都能录；左栏「文档模式」可切长 CV（上限 10 页，普通简历 1–3 页）。",

@@ -11,6 +11,10 @@
 import type {
   ResumeDocument,
   ResumeDetail,
+  ResumeFillPickRequest,
+  ResumeFillPickResult,
+  ResumeFillPlan,
+  ResumeFillPlanRequest,
   ResumeLayout,
   ResumeLayoutAnalysis,
   ResumeLayoutMeasure,
@@ -52,6 +56,33 @@ export function analyzeResumeLayout(
       // 问题 17：最小页边距是阶梯**下界**，后端据此截断页边距档位；不传 = 不限制。
       min_padding_mm: minPaddingMm ?? undefined,
     }),
+  });
+}
+
+/**
+ * 「智能排版」：按当前草稿版式口径取双向候选清单（纯计算，不写库、不调模型）。
+ *
+ * `extreme: true` 只在用户确认过极限档后果之后才发 —— 常规档永远排在前面。
+ */
+export function requestFillPlan(id: number, body: ResumeFillPlanRequest): Promise<ResumeFillPlan> {
+  return request(`/resumes/${id}/layout/fill-plan`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * 「智能排版」的可选 AI 挑选：只把实测后的最多 3 档数值摘要交给已配置的大模型挑一档。
+ *
+ * 未配置模型时后端返回 400；前端在此之前已隐藏入口，出错一律静默回落规则选择。
+ */
+export function requestFillPlanPick(
+  id: number,
+  body: ResumeFillPickRequest,
+): Promise<ResumeFillPickResult> {
+  return request(`/resumes/${id}/layout/fill-plan/pick`, {
+    method: "POST",
+    body: JSON.stringify(body),
   });
 }
 

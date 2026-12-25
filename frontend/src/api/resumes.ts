@@ -29,7 +29,13 @@ export {
 
 // 版式三件套（调整 / 诊断 / 渲染）已迁至 `resumeLayout.ts`（单文件 500 行预算）。
 // 这里 re-export 保持既有导入路径不变——调用方与 `vi.mock("../api/resumes")` 都不用改。
-export { analyzeResumeLayout, renderResume, updateResumeLayout } from "./resumeLayout";
+export {
+  analyzeResumeLayout,
+  renderResume,
+  requestFillPlan,
+  requestFillPlanPick,
+  updateResumeLayout,
+} from "./resumeLayout";
 
 /**
  * 简历公司选项（001）：公司名 + 份数。

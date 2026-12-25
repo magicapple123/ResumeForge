@@ -395,3 +395,76 @@ html[lang^="en"] .resume-wb-col-params {
   color: var(--rf-brand) !important;
   background: var(--rf-brand-tint) !important;
 }
+
+/* ===== ISSUE-011：智能排版入口（制作台「版面」组）===== */
+/* 面板容器：限宽收缩并和下方「字段语言」行留出分隔，内部行/确认条/结果行各自左对齐。 */
+.resume-wb-col-params .resume-wb-smart-layout {
+  min-width: 0;
+  margin-bottom: 4px;
+}
+
+.resume-wb-col-params .resume-wb-smart-layout-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.resume-wb-smart-layout-action {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.resume-wb-smart-layout-ai-text {
+  white-space: normal;
+}
+
+/* 确认条与结果行都与控件列左缘对齐（标签列宽 + 列间距）。 */
+.resume-wb-smart-layout-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 0 calc(var(--resume-wb-field-label-w) + 8px);
+  padding: 8px 10px;
+  border: 1px solid var(--rf-warning, #faad14);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--rf-warning, #faad14) 10%, transparent);
+}
+
+.resume-wb-smart-layout-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 0 calc(var(--resume-wb-field-label-w) + 8px);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}
+
+.resume-wb-smart-layout-result.is-error {
+  color: var(--rf-danger, #d4380d);
+}
+
+.resume-wb-smart-layout-alert {
+  margin: 6px 0 0 calc(var(--resume-wb-field-label-w) + 8px);
+}
+
+/* 窄栏（380px）下让黄条正文占满 Alert 宽度、撤销/重试按钮另起一行，避免左右挤压成竖条。 */
+.resume-wb-col-params .resume-wb-smart-layout-alert-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resume-wb-col-params .resume-wb-smart-layout-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.resume-wb-smart-layout-note {
+  margin: 4px 0 0 calc(var(--resume-wb-field-label-w) + 8px);
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+}

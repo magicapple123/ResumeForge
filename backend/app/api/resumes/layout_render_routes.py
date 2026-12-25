@@ -44,7 +44,7 @@ from ...services.resume.resume_layout import (
     fit_room_report,
 )
 from ...services.resume.resume_read_service import ResumeNotFound
-from ...services.resume.resume_record import record_format_config
+from ...services.resume.resume_record import analyzed_format_config
 from ...services.resume.resume_template_store import (
     resolve_format_config,
     resolve_style_config,
@@ -94,25 +94,8 @@ def update_resume_layout(
 def _analyzed_format_config(
     db: Session, record: ResumeRecord, payload: LayoutAnalyzeRequest
 ) -> dict:
-    """诊断要看的版式：**草稿优先，记录兜底**。
-
-    与 ``_export_record`` 的 ``template_override`` / ``format_name_override`` 是同一套规则：
-    只要前端给了版式名，就从"模板默认 + 该预设"起步、再由草稿的完整覆盖叠加，
-    **不再叠记录里的旧覆盖**——用户换预设时前端已经清掉了该预设管辖的键，旧覆盖会把新
-    预设又盖回去。
-
-    为什么必须这样：``fit_room`` / ``fit_ladder`` 回答的是"从**现在这一版**再往紧收一档"，
-    基准取错就会给出一个用户没在看的版式（改完滑块点「自动一页」反而变松）。
-    """
-    style = payload.template or record.template
-    if payload.format_name is None:
-        config = record_format_config(db, record)
-    else:
-        config = dict(validated_format_config(resolve_style_config(db, style)))
-        config.update(resolve_format_config(db, payload.format_name))
-    if payload.format_config is not None:
-        config.update(validated_format_config(payload.format_config))
-    return config
+    """薄封装：逻辑收拢在服务层 `analyzed_format_config`（跨路由禁互导私有函数）。"""
+    return analyzed_format_config(db, record, payload)
 
 
 @router.post("/{resume_id}/layout/analyze", response_model=LayoutAnalyzeOut)

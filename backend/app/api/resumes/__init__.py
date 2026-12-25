@@ -30,6 +30,7 @@ from . import (
     export_routes,
     export_share_routes,
     generate_routes,
+    layout_fill_routes,
     layout_render_routes,
     preflight_routes,
     preview_pages_routes,
@@ -80,6 +81,8 @@ router.include_router(versions_routes.router, prefix="/api/resumes")
 router.include_router(scenario_variant_routes.router, prefix="/api/resumes")
 router.include_router(review_routes.router, prefix="/api/resumes")
 router.include_router(layout_render_routes.router, prefix="/api/resumes")
+# 智能排版：/{resume_id}/layout/fill-plan（段数更深，与既有端点不冲突）。
+router.include_router(layout_fill_routes.router, prefix="/api/resumes")
 router.include_router(export_routes.router, prefix="/api/resumes")
 # 分享包 / 脱敏预览从 export_routes 拆出：路径更深（/{resume_id}/share-zip|redact），顺序无关。
 router.include_router(export_share_routes.router, prefix="/api/resumes")

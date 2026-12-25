@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 版面诊断面板：结论展示、自动一页的逐档搜索、以及"收到底也放不下"时的如实回报。
+ * 版面诊断面板：结论展示、优化器入口与「加一页」。
  *
- * 自动一页有两处最容易做错，两条都测：
- * 1. **够放下就停**——一步把字号缩到最小是最省事的写法，但那不是用户要的；
- * 2. **保存时原样回传版式参数**——`PATCH /layout` 是整体替换，传空模板名会把用户
- *    选好的样式模板和字号悄悄改掉。
+ * 旧「自动一页」按钮已收编到制作台的「智能排版」（features/resume/layout/smartLayout）：
+ * 这里只剩反证——溢出且带收紧阶梯时诊断卡里也不再出现那颗旧按钮，避免两个入口并存。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { t } from "../../../i18n";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ResumeFitCandidate, ResumeLayoutAnalysis } from "../../../types";
+import type { ResumeLayoutAnalysis } from "../../../types";
 import type { ResumePreviewHandle } from "../preview/ResumePreview";
 import ResumeLayoutDiagnosisCard from "./ResumeLayoutDiagnosisCard";
 
@@ -31,10 +29,6 @@ const LAYOUT = {
 };
 
 const MEASURE = { usedHeight: 2800, pageContentHeight: 2600, pageLimit: 1 };
-
-function candidate(key: string, label: string, config: Record<string, number>): ResumeFitCandidate {
-  return { key, label, config, css: `${key}:${JSON.stringify(config)}` };
-}
 
 function analysis(overrides: Partial<ResumeLayoutAnalysis> = {}): ResumeLayoutAnalysis {
   return {
@@ -149,7 +143,7 @@ describe("ResumeLayoutDiagnosisCard", () => {
       page_content_height: 2600,
       page_limit: 1,
     });
-    // 拖完滑块还没保存时，屏幕上这一版就是草稿值：`fit_room` 与「自动一页」清单都是
+    // 拖完滑块还没保存时，屏幕上这一版就是草稿值：`fit_room` 与优化器候选都是
     // "从当前版式再往紧收一档"，基准必须与用户看到的一致。
     expect(layout).toMatchObject({
       template: "elegant",
@@ -246,118 +240,38 @@ describe("ResumeLayoutDiagnosisCard", () => {
     // 诊断是异步到的：这张卡在结果回来之前整块不渲染，所以"展开"只能等它出现后再点。
     expandDetails();
     expect(screen.getByText("占用 90%，保持即可")).toBeInTheDocument();
-    // 放得下就不该出现「自动一页」。
+    // 放得下就不该出现旧「自动一页」按钮。
     expect(screen.queryByRole("button", { name: /自动一页/ })).not.toBeInTheDocument();
   });
 
-  it("does not offer auto-fit when it already fits", async () => {
+  it("旧「自动一页」按钮已收编：溢出且带收紧阶梯时诊断卡里也不再出现它", async () => {
+    // 阶梯非空（正常溢出场景）：旧实现会在这里渲染一颗「自动一页」按钮。现在入口只剩
+    // 制作台的「智能排版」，诊断卡里不能再冒第二颗。
     apiMocks.analyzeResumeLayout.mockResolvedValue(
       analysis({
-        diagnosis: {
-          status: "healthy",
-          status_label: "合适",
-          summary: "版面合适。",
-          fill: 0.9,
-          pages_needed: 1,
-          page_limit: 1,
-          pages: [],
-          suggestions: [{ kind: "restructure", title: "保持即可", detail: "直接导出就好。" }],
-        },
+        fit_ladder: [
+          {
+            key: "padding",
+            label: "页边距收到 12mm",
+            config: { page_padding: 12 },
+            css: "padding: 12mm",
+          },
+          {
+            key: "font_scale_adjust",
+            label: "字号收到 0.88 倍",
+            config: { font_scale_adjust: 0.88 },
+            css: "font",
+          },
+        ],
       }),
     );
-    renderCard({ overflow: false });
+    renderCard();
 
-    await screen.findByText("合适");
-    expect(screen.queryByRole("button", { name: /自动一页/ })).not.toBeInTheDocument();
-  });
-
-  it("stops at the first rung that fits instead of shrinking to the smallest", async () => {
-    const ladder = [
-      candidate("padding", "页边距收到 12mm", { page_padding: 12 }),
-      candidate("line_height", "行高收到 1.55", { line_height: 1.55 }),
-      candidate("font_scale_adjust", "字号收到 0.88 倍", { font_scale_adjust: 0.88 }),
-    ];
-    apiMocks.analyzeResumeLayout.mockResolvedValue(analysis({ fit_ladder: ladder }));
-    // 只有第二档放得下。
-    apiMocks.updateResumeLayout.mockResolvedValue({ format_config: ladder[1].config });
-    const onApplied = vi.fn();
-
-    renderCard({ previewRef: fakePreview("1.55"), onApplied });
-    // 等按钮出现再点：「超出所选页数」这句在 ladder 到位前后都在，
-    // 拿它当同步点会在 fit_ladder 还是空的时候就去点，于是什么也不会发生。
-    fireEvent.click(await screen.findByRole("button", { name: /自动一页/ }));
-
-    await waitFor(() => expect(apiMocks.updateResumeLayout).toHaveBeenCalledTimes(1));
-    // 停在第二档，而不是一路缩到 0.88。
-    expect(apiMocks.updateResumeLayout.mock.calls[0][1].format_config).toEqual(ladder[1].config);
-    expect(onApplied).toHaveBeenCalledWith(ladder[1].config);
-  });
-
-  it("passes the current layout through so the template is not reset", async () => {
-    const ladder = [candidate("padding", "页边距收到 12mm", { page_padding: 12 })];
-    apiMocks.analyzeResumeLayout.mockResolvedValue(analysis({ fit_ladder: ladder }));
-    apiMocks.updateResumeLayout.mockResolvedValue({ format_config: ladder[0].config });
-
-    renderCard({ previewRef: fakePreview("12") });
-    fireEvent.click(await screen.findByRole("button", { name: /自动一页/ }));
-
-    await waitFor(() => expect(apiMocks.updateResumeLayout).toHaveBeenCalled());
-    const [, payload] = apiMocks.updateResumeLayout.mock.calls[0];
-    // PATCH 是整体替换：漏一个字段就等于把它重置成默认值。
-    expect(payload.template).toBe("elegant");
-    expect(payload.format_name).toBe("compact");
-    expect(payload.font_scale).toBe("large");
-    expect(payload.page_limit).toBe(1);
-  });
-
-  it("改完版式立刻点「自动一页」：先按这一版重算，绝不用上一版留下的清单", async () => {
-    // 2026-10-24 用户实测"点了没变"的根因：`fit_ladder` 是 250ms 防抖之前那一版 layout
-    // 算出来的，而 autoFit 直接拿它去实测、再把结果落库——落库的参数与实测那一版不是
-    // 同一套。这条用例把"陈旧清单不会被使用"钉住。
-    const stale = [candidate("padding", "页边距收到 12mm", { page_padding: 12 })];
-    const fresh = [candidate("line_height", "行高收到 1.55", { line_height: 1.55 })];
-    apiMocks.analyzeResumeLayout
-      .mockResolvedValueOnce(analysis({ fit_ladder: stale }))
-      .mockResolvedValue(analysis({ fit_ladder: fresh }));
-    apiMocks.updateResumeLayout.mockResolvedValue({ format_config: fresh[0].config });
-
-    const view = renderCard({ previewRef: fakePreview("1.55") });
-    // 等第一次诊断落地——此刻清单是按**旧版式**算的。
-    await screen.findByRole("button", { name: /自动一页/ });
-
-    // 换一版版式，但**不等**防抖那 250ms，立刻点按钮（用户就是这么操作的）。
-    view.rerender(
-      cardElement({
-        previewRef: fakePreview("1.55"),
-        layout: { ...LAYOUT, format_config: { page_padding: 10 } },
-      }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: /自动一页/ }));
-
-    await waitFor(() => expect(apiMocks.updateResumeLayout).toHaveBeenCalledTimes(1));
-    // 重算用的是当前这一版：诊断调用的第二个参数就是它。
-    expect(apiMocks.analyzeResumeLayout.mock.calls[1][2]).toMatchObject({
-      format_config: { page_padding: 10 },
-    });
-    // 落库的是新清单里放得下的那一档（叠在当前的排版覆盖之上），不是旧清单那一档。
-    expect(apiMocks.updateResumeLayout.mock.calls[0][1].format_config).toEqual({
-      page_padding: 10,
-      ...fresh[0].config,
-    });
-  });
-
-  it("says it plainly when nothing fits, instead of pretending it worked", async () => {
-    const ladder = [
-      candidate("font_scale_adjust", "字号收到 0.88 倍", { font_scale_adjust: 0.88 }),
-    ];
-    apiMocks.analyzeResumeLayout.mockResolvedValue(analysis({ fit_ladder: ladder }));
-
-    // 每一档都放不下。
-    renderCard({ previewRef: fakePreview(null) });
-    fireEvent.click(await screen.findByRole("button", { name: /自动一页/ }));
-
-    expect(await screen.findByText(/排版参数已经收到最紧了/)).toBeInTheDocument();
-    // 没成功就不能写库，也不能告诉父组件"已应用"。
+    // 展开详情后优化器候选会渲染；旧「自动一页」按钮在哪里都不该出现。
+    await waitFor(() => expect(apiMocks.analyzeResumeLayout).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: t("resume.diagnosis.autofit") })).toBeNull();
+    expect(screen.queryByRole("button", { name: /自动一页/ })).toBeNull();
+    // 写回 PATCH 的旧路径也不应再被诊断卡触发。
     expect(apiMocks.updateResumeLayout).not.toHaveBeenCalled();
   });
 
@@ -369,23 +283,12 @@ describe("ResumeLayoutDiagnosisCard", () => {
     expect(await screen.findByText(/内容超出了 1 页/)).toBeInTheDocument();
   });
 
-  it("disables auto-fit while another render is in flight", async () => {
-    const ladder = [candidate("padding", "页边距收到 12mm", { page_padding: 12 })];
-    apiMocks.analyzeResumeLayout.mockResolvedValue(analysis({ fit_ladder: ladder }));
-    renderCard({ previewRef: fakePreview("12"), disabled: true });
-
-    await screen.findByRole("button", { name: /自动一页/ });
-    expect(screen.getByRole("button", { name: /自动一页/ })).toBeDisabled();
-  });
-
   it("offers adding a page with the floor note", async () => {
-    const ladder = [candidate("padding", "页边距收到 12mm", { page_padding: 12 })];
-    apiMocks.analyzeResumeLayout.mockResolvedValue(analysis({ fit_ladder: ladder }));
+    apiMocks.analyzeResumeLayout.mockResolvedValue(analysis());
     const onAddPage = vi.fn();
-    renderCard({ previewRef: fakePreview("12"), onAddPage });
+    renderCard({ onAddPage });
 
-    await screen.findByRole("button", { name: /自动一页/ });
-    expect(screen.getByText(/最多缩到 11px/)).toBeInTheDocument();
+    expect(await screen.findByText(/最多缩到 11px/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /增加到 2 页/ }));
     expect(onAddPage).toHaveBeenCalled();
   });

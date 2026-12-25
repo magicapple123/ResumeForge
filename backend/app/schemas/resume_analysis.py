@@ -128,11 +128,120 @@ class LayoutAnalyzeOut(BaseModel):
     content_hints: list[ContentHint] | None = None
 
 
+class LayoutFillPlanRequest(BaseModel):
+    """「智能排版」候选计划的请求：只带版式口径与篇幅上限，不带正文（不落库、不调模型）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    template: str | None = Field(default=None, max_length=64)
+    format_name: str | None = Field(default=None, max_length=64)
+    font_scale: ResumeFontScale | None = None
+    format_config: dict | None = None
+    # 目标篇幅上限：1–10（与长 CV 上界一致）。不限篇幅（0）时前端禁用入口，直接 422。
+    page_limit: int = Field(ge=1, le=LONG_CV_MAX_PAGES)
+    # 只有显式 true 才返回极限收紧档；常规档永远排在前面。
+    extreme: bool = False
+
+
+class LayoutFillChangeOut(BaseModel):
+    """一档候选相对“点击前这一版”的旋钮增量（只含四个版式旋钮，不含任何正文）。"""
+
+    key: Literal["page_padding", "section_gap", "line_height", "font_scale_adjust"]
+    before: float
+    after: float
+
+
+class LayoutFillCandidateOut(BaseModel):
+    key: str
+    label: str
+    direction: Literal["tighten", "expand"]
+    tier: Literal["regular", "extreme"]
+    # 合并回草稿的 format_config：四个旋钮的完整覆盖 + 非版式键原样保留
+    # （分边页边距支路已摘除拉平，见 resume_fill 模块注释）。
+    config: dict = Field(default_factory=dict)
+    # 直接注入预览探针的 CSS（与导出同一份 format_css + 字号探针）。
+    css: str
+    changes: list[LayoutFillChangeOut] = Field(default_factory=list)
+
+
+class LayoutFillThresholdsOut(BaseModel):
+    """客户端据此判断末页填充率落在哪一带：健康 / 已尽量铺满 / 内容较少。"""
+
+    sparse: float
+    dense: float
+    min_acceptable: float
+
+
+class LayoutFillEffectOut(BaseModel):
+    """极限排版生效后的数值效果（事前确认条与事后常驻提示共用）。"""
+
+    font_px: float
+    line_height: float
+    page_padding: float
+    section_gap: float
+
+
+class LayoutFillPlanOut(BaseModel):
+    candidates: list[LayoutFillCandidateOut] = Field(default_factory=list)
+    thresholds: LayoutFillThresholdsOut
+    extreme_available: bool
+    extreme_effect: LayoutFillEffectOut | None = None
+    exhausted: bool = False
+
+
+class LayoutFillPickCandidateIn(BaseModel):
+    """喂给 AI 挑选的一档候选：只收数值摘要，不收正文、不收 CSS。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(min_length=1, max_length=64)
+    label: str = Field(default="", max_length=120)
+    direction: Literal["tighten", "expand"]
+    tier: Literal["regular", "extreme"]
+    changes: list[LayoutFillChangeOut] = Field(default_factory=list, max_length=8)
+    # 客户端实测：需要几页、末页填充率、以及一句可读性备注。
+    pages_needed: int = Field(ge=1, le=99)
+    last_fill: float = Field(ge=0, le=2)
+    readability: str = Field(default="", max_length=240)
+
+
+class LayoutFillPickSummaryIn(BaseModel):
+    """简历规模极简摘要（可选）：让模型知道这是多长的稿子，不看正文。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    template: str | None = Field(default=None, max_length=64)
+    page_limit: int | None = Field(default=None, ge=1, le=LONG_CV_MAX_PAGES)
+    pages_needed: int | None = Field(default=None, ge=1, le=99)
+
+
+class LayoutFillPickRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidates: list[LayoutFillPickCandidateIn] = Field(min_length=1, max_length=3)
+    summary: LayoutFillPickSummaryIn | None = None
+
+
+class LayoutFillPickOut(BaseModel):
+    choice: str
+    reason: str = ""
+
+
 __all__ = [
     "ContentHint",
     "LayoutAnalyzeOut",
     "LayoutAnalyzeRequest",
     "LayoutDiagnosisOut",
+    "LayoutFillCandidateOut",
+    "LayoutFillChangeOut",
+    "LayoutFillEffectOut",
+    "LayoutFillPickCandidateIn",
+    "LayoutFillPickOut",
+    "LayoutFillPickRequest",
+    "LayoutFillPickSummaryIn",
+    "LayoutFillPlanOut",
+    "LayoutFillPlanRequest",
+    "LayoutFillThresholdsOut",
     "LayoutFitCandidateOut",
     "LayoutFitRoomOut",
     "LayoutPageOut",

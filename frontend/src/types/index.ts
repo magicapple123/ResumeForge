@@ -12,6 +12,7 @@ export * from "./profile";
 export * from "./job";
 export * from "./apply";
 export * from "./resume";
+export * from "./resumeLayout";
 export * from "./resumeGroupScope";
 export * from "./resumeDocument";
 export * from "./resumeProfileUsage";

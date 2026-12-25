@@ -27,6 +27,7 @@ import SkillColumnsControl from "../layout/SkillColumnsControl";
 import DocumentModePanel from "../research/DocumentModePanel";
 import SectionPaginationPanel from "../pagination/SectionPaginationPanel";
 import PageThumbnailStrip from "../pagination/PageThumbnailStrip";
+import SmartLayoutControl from "../layout/smartLayout/SmartLayoutControl";
 import WorkbenchLayoutStatusBar from "./WorkbenchLayoutStatusBar";
 import WorkbenchRationaleEntry from "./WorkbenchRationaleEntry";
 import PhotoTab from "./PhotoTab";
@@ -88,6 +89,8 @@ export interface WorkbenchParamsTabProps {
   paginationHasError: boolean;
   /** Jump from the pagination chip to the structure tab (undefined when unsupported). */
   onJumpToStructure?: (path: string) => void;
+  /** Workbench history undo (ISSUE-011: 「智能排版」结果行的「撤销」回退草稿版式). */
+  onUndo?: () => void;
 }
 
 export default function WorkbenchParamsTab({
@@ -116,6 +119,7 @@ export default function WorkbenchParamsTab({
   paginationLoading,
   paginationHasError,
   onJumpToStructure,
+  onUndo,
 }: WorkbenchParamsTabProps) {
   useLocale();
   /**
@@ -125,6 +129,8 @@ export default function WorkbenchParamsTab({
    * 会白白吃 16 份 `useState` 与 mousemove 监听，而"收起"的收益正是别为它们付成本。
    */
   const [newPageOpen, setNewPageOpen] = useState<boolean>(readNewPageOpen);
+  // ISSUE-011：「智能排版」运行中禁用文档模式/篇幅上限，避免排满途中被改上限（旧 run 会被丢弃）。
+  const [smartRunning, setSmartRunning] = useState(false);
   /** `aria-controls` 指向的展开体 id：同一屏可能挂两份左栏（整屏弹窗 + 窄屏宿主），用 `useId` 防撞。 */
   const newPageBodyId = useId();
   const toggleNewPage = useCallback(() => {
@@ -197,11 +203,25 @@ export default function WorkbenchParamsTab({
             catalog={catalog}
             pagesNeeded={pagesNeeded}
             saving={layoutSaving}
-            disabled={relayouting || undefined}
+            disabled={relayouting || smartRunning || undefined}
             onChange={onChange}
             onSaved={onDocumentModeSaved}
           />
         ) : null}
+        {/* ISSUE-011：智能排版——按当前篇幅上限双向排满（收紧常规档 → 确认后极限档 / 内容少放大），
+                可选 AI 只在已实测可行的档位里挑一档。只读宿主（无草稿写回通道）整块不渲染；
+                写回只走下面的 onChange（工作台历史一步），不直接 PATCH。 */}
+        <SmartLayoutControl
+          resumeId={resumeId}
+          layout={layout}
+          document={document}
+          previewRef={previewRef}
+          disabled={relayouting || layoutSaving}
+          relayouting={relayouting}
+          onChange={editorEnabled ? onChange : undefined}
+          onUndo={onUndo}
+          onRunningChange={setSmartRunning}
+        />
         {/* #13：字段语言只决定纸面上固定文案（小节标题/字段名）的语种，和篇幅、分页
                 同属「版面」；放在文档模式之后，模板组不再为它挤第三行。
                 任务 4：与上下三行同一套「标签列 + 控件列」网格，控件左缘落在同一条竖线上。 */}

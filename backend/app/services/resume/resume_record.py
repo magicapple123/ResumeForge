@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from typing import Protocol
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -53,6 +54,31 @@ def record_format_config(db: Session, record: ResumeRecord) -> dict:
     return config
 
 
+class LayoutDraftLike(Protocol):
+    """草稿优先解析所需的三个同名字段（诊断请求与智能排版计划请求共用）。"""
+
+    template: str | None
+    format_name: str | None
+    format_config: dict | None
+
+
+def analyzed_format_config(db: Session, record: ResumeRecord, payload: LayoutDraftLike) -> dict:
+    """诊断 / 智能排版要看的版式：**草稿优先，记录兜底**（服务层单一实现，供两条路由共用）。
+
+    只要前端给了版式名，就从「模板默认 + 该预设」起步、再由草稿覆盖叠加；给了草稿
+    ``format_config`` 时再叠 ``validated_format_config`` 白名单校验后的覆盖，不叠记录里的旧覆盖。
+    """
+    style = payload.template or record.template
+    if payload.format_name is None:
+        config = record_format_config(db, record)
+    else:
+        config = dict(validated_format_config(resolve_style_config(db, style)))
+        config.update(resolve_format_config(db, payload.format_name))
+    if payload.format_config is not None:
+        config.update(validated_format_config(payload.format_config))
+    return config
+
+
 def resolved_format_name(db: Session, name: str) -> str:
     """版式名只有在能解析出配置时才存进记录；否则存空串（用模板默认的版式）。"""
     key = (name or "").strip()
@@ -75,7 +101,9 @@ def build_manual_title(content: ResumeContent | dict, job: Job | None, requested
     title = requested_title.strip()
     if title:
         return title[:256]
-    name = (header_text(content, "name") if isinstance(content, dict) else content.name).strip()[:48] or "未命名"
+    name = (header_text(content, "name") if isinstance(content, dict) else content.name).strip()[
+        :48
+    ] or "未命名"
     company = (job.company.strip() if job else "").strip()[:80]
     job_title = (job.title.strip() if job else "").strip()[:80]
     target = "-".join(part for part in (company, job_title) if part) or "自定义简历"

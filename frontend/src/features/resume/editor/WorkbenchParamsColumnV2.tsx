@@ -260,6 +260,8 @@ export default function WorkbenchParamsColumnV2({
                 }
               : undefined
           }
+          // ISSUE-011：「智能排版」结果行的「撤销」走同一条工作台历史（回退草稿版式）。
+          onUndo={history?.onUndo}
         />
       ) : tab === "structure" ? (
         <StructureTab

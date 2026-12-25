@@ -44,12 +44,12 @@ const userGuideFlow = {
   "userGuideFlow.resume.step1.point10.lead": "Layout diagnosis",
   "userGuideFlow.resume.step1.point10.text":
     "Above the preview you see what percentage of the page the body **takes up**, plus the order in which to fix things; for a multi-page Resume, check whether the last page is too empty.",
-  "userGuideFlow.resume.step1.point11.lead": "Fit to one page",
+  "userGuideFlow.resume.step1.point11.lead": "Smart layout",
   "userGuideFlow.resume.step1.point11.text":
-    "The button only appears when the content does not fit: it tightens step by step — “page margins → block spacing → line height → font size” — and **stops as soon as it fits**, never shrinking the text to the minimum in one go.",
-  "userGuideFlow.resume.step1.point12.lead": "How small it goes",
+    "The **Smart layout** button in the left “Typography” group is not only for overflow: when the Resume overflows it tightens step by step — “page margins → block spacing → line height → font size” — and when the last page is too empty it expands without exceeding the page limit. It writes only the current draft (undoable) — use “Save changes” to persist — and re-measures after writing back, reporting honestly if the result differs.",
+  "userGuideFlow.resume.step1.point12.lead": "Extreme tier and confirmation",
   "userGuideFlow.resume.step1.point12.text":
-    "**Fit to one page** shrinks the font to 11px at most (the slider can go smaller, down to 5px); if the typography settings are already at their tightest and it still does not fit, it says so instead of pretending to succeed.",
+    "When regular tightening still does not fit, a confirmation bar appears first; only after you confirm does **extreme layout** run (font from about 5px, line height down to 0.9, padding down to 0). If it still overflows it says how many pages are missing instead of pretending to succeed. The result row offers “Undo” to roll back the draft.",
   "userGuideFlow.resume.step1.point13.lead": "Research Resume",
   "userGuideFlow.resume.step1.point13.text":
     "The middle column of the Workbench has Academic output, Research projects and Intellectual property: title, author order and your own marker, publication status (under review is never written as published), DOI / link. “Document mode” in the left column switches Long CV (up to 10 pages; a standard Resume is 1–3).",
