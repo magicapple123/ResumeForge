@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Read-only, isolated preview of a language variant using its effective export layout. */
-import { Alert, Button, Flex } from "antd";
+/** 只读、隔离的语言变体预览：antd Modal 内按生效导出排版渲染整页成稿。 */
+import { Alert, Button, Flex, Modal } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { renderResume } from "../../../api/resumeLayout";
@@ -14,6 +14,8 @@ import LoadingBlock from "../../../components/common/LoadingBlock";
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.1;
+/** A4 基准纸宽（px）：容器更窄时先按比例缩到不裁。 */
+const PAPER_WIDTH = 794;
 
 interface Props {
   open: boolean;
@@ -51,6 +53,13 @@ function renderLayout(raw: Record<string, unknown>, fallback: ResumeLayout) {
   } satisfies Partial<ResumeLayout> & { document_mode: "resume" | "long_cv" };
 }
 
+/** 只读预览不需要分页测量脚本：剥掉 `<script>` 再进 iframe，不放宽 sandbox。 */
+function stripScripts(html: string): string {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script").forEach((node) => node.remove());
+  return doc.documentElement.outerHTML;
+}
+
 export default function VariantReadOnlyPreviewDrawer({
   open,
   resumeId,
@@ -63,12 +72,10 @@ export default function VariantReadOnlyPreviewDrawer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  // #18：预览缩放（只作用于预览内容，不影响界面其他部分）。
   const [zoom, setZoom] = useState(1);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const handleZoomWheel = useCallback((event: WheelEvent) => {
-    // 不按 Ctrl/Meta：交给浏览器默认滚动，不劫持。
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     setZoom((prev) =>
@@ -82,7 +89,6 @@ export default function VariantReadOnlyPreviewDrawer({
     );
   }, []);
 
-  // 滚动容器上的 Ctrl+滚轮（容器 padding / 未铺满处）。
   useEffect(() => {
     const node = scrollRef.current;
     if (!node || !open || !html) return;
@@ -90,22 +96,16 @@ export default function VariantReadOnlyPreviewDrawer({
     return () => node.removeEventListener("wheel", handleZoomWheel);
   }, [handleZoomWheel, html, open]);
 
-  // 关闭抽屉（含 Esc）复位 100%；切换语种/重试时由下方取数流程复位。
-  useEffect(() => {
-    if (!open) setZoom(1);
-  }, [open]);
-
   useEffect(() => {
     if (!open || variantId === null) return;
     const controller = new AbortController();
     let active = true;
-    // effect 体里同步 setState 会触发级联渲染告警：放进微任务（仍在本帧内生效）。
     queueMicrotask(() => {
       if (!active) return;
       setLoading(true);
       setError("");
       setHtml("");
-      setZoom(1); // 换语种 / 重试：缩放回到 100%。
+      setZoom(1);
     });
     void (async () => {
       try {
@@ -118,7 +118,7 @@ export default function VariantReadOnlyPreviewDrawer({
           }),
           controller.signal,
         );
-        if (active) setHtml(rendered);
+        if (active) setHtml(stripScripts(rendered));
       } catch (caught) {
         if (active && !controller.signal.aborted) {
           setError(caught instanceof Error ? caught.message : bt("bilingual.preview.failed"));
@@ -133,26 +133,36 @@ export default function VariantReadOnlyPreviewDrawer({
     };
   }, [fallbackLayout, open, resumeId, retry, variantId]);
 
-  // iframe 是独立文档，滚轮事件不会冒泡到父文档——内容加载后到它的 document 上再绑一份
-  // （同 useFrameInteractions 的做法）。srcDoc 换内容时旧文档整体丢弃，无需手动清理。
   const handleFrameLoad = (event: SyntheticEvent<HTMLIFrameElement>) => {
     event.currentTarget.contentDocument?.addEventListener("wheel", handleZoomWheel, {
       passive: false,
     });
   };
 
-  return open ? (
-    <section className="bilingual-variant-preview" aria-label={bt("bilingual.preview.title")}>
+  return (
+    <Modal
+      open={open}
+      title={bt("bilingual.preview.title")}
+      footer={null}
+      width={960}
+      onCancel={onClose}
+    >
       <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
-        <strong>{bt("bilingual.preview.title")}</strong>
-        <Flex align="center" gap={8}>
-          <span className="bilingual-variant-preview-zoom" title={bt("bilingual.preview.zoom")}>
-            {Math.round(zoom * 100)}%
-          </span>
-          <Button size="small" onClick={onClose}>
-            {bt("bilingual.preview.close")}
-          </Button>
-        </Flex>
+        <span className="bilingual-variant-preview-zoom" title={bt("bilingual.preview.zoom")}>
+          {Math.round(zoom * 100)}%
+        </span>
+        <Button
+          size="small"
+          onClick={() => setZoom((prev) => Math.max(MIN_ZOOM, prev - ZOOM_STEP))}
+        >
+          −
+        </Button>
+        <Button
+          size="small"
+          onClick={() => setZoom((prev) => Math.min(MAX_ZOOM, prev + ZOOM_STEP))}
+        >
+          +
+        </Button>
       </Flex>
       {loading ? (
         <LoadingBlock tip={bt("bilingual.preview.loading")} />
@@ -175,15 +185,15 @@ export default function VariantReadOnlyPreviewDrawer({
             sandbox="allow-same-origin"
             onLoad={handleFrameLoad}
             style={{
-              width: `${100 / zoom}%`,
+              width: PAPER_WIDTH,
               minHeight: "70vh",
               border: 0,
               transform: `scale(${zoom})`,
-              transformOrigin: "top center",
+              transformOrigin: "top left",
             }}
           />
         </div>
       ) : null}
-    </section>
-  ) : null;
+    </Modal>
+  );
 }

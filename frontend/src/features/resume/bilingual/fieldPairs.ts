@@ -293,22 +293,30 @@ export function hasCustomContent(document: ResumeDocument | null): boolean {
   );
 }
 
-/** v1 分析路径 → 该路径是否命中一个 v2 item（blocked_fields 的兼容映射）。 */
-function blockedMatches(
+/**
+ * blocked 路径 → 该 v2 item 是否命中。
+ *
+ * 优先按稳定 v2 路径（`header.{itemId}` / `{section}.{entryId}.{itemId}`）精确匹配，
+ * 兼容旧 v1 粗路径（板块 / 位置下标 / 字段名）作为父级前缀命中。
+ */
+function blockedPathMatches(
   blocked: ReadonlySet<string>,
+  path: string,
   sectionKey: string,
-  entryIndex: number,
   item: ResumeItem | HeaderItem | null,
 ): boolean {
   if (blocked.size === 0 || !item) return false;
-  if (sectionKey === "header") {
-    const key = item.kind === "field" ? item.key : "";
-    return blocked.has(key) || blocked.has("header." + key);
-  }
+  if (blocked.has(path)) return true;
   const key = item.kind === "field" ? item.key : "";
-  const prefixes = [sectionKey, sectionKey + "." + entryIndex];
-  if (key) prefixes.push(sectionKey + "." + entryIndex + "." + key);
-  return prefixes.some((path) => blocked.has(path));
+  if (sectionKey === "header") {
+    return Boolean(key) && (blocked.has(key) || blocked.has("header." + key));
+  }
+  const parts = path.split(".");
+  const section = parts[0] ?? sectionKey;
+  const entry = parts.slice(0, 2).join(".");
+  const prefixes = [section, entry];
+  if (key) prefixes.push(entry + "." + key);
+  return prefixes.some((candidate) => blocked.has(candidate));
 }
 
 /** 同构文档里按 item id（找不到再按位置）配对另一侧的 item。 */
@@ -342,16 +350,19 @@ function pathOfItem(
  * 原文文档 + 翻译候选文档 → 逐字段候选（只列真变了、且可逐项采纳的 item）。
  *
  * 两份文档必须同构（后端 translate 返回的候选就是原文的副本），路径/结构一一对应；
- * `blockedPaths` 是后端 `blocked_fields`（v1 分析路径），命中即禁用采纳。
+ * `blockedPaths` 是后端 `blocked_fields`（事实锁/术语锁定都在其中），`glossaryBlocked`
+ * 是其中仅因「未用指定译法」被拦的子集；命中即禁用采纳并标注原因。
  */
 export function buildTranslationCandidates(
   original: ResumeDocument | null,
   candidate: ResumeDocument | null,
   blockedPaths: readonly string[],
   labels: PairLabels = defaultPairLabels(),
+  glossaryBlocked: readonly string[] = [],
 ): TranslationCandidate[] {
   if (!original || !candidate) return [];
   const blocked = new Set(blockedPaths);
+  const glossarySet = new Set(glossaryBlocked);
   const rows: TranslationCandidate[] = [];
   const push = (
     sectionKey: string,
@@ -363,17 +374,22 @@ export function buildTranslationCandidates(
     if (!isAdoptableItem(sectionKey, beforeItem)) return;
     const before = itemText(beforeItem);
     const after = itemText(afterItem);
-    if (!after || before === after) return;
     const path = pathOfItem(sectionKey, beforeItem, original, entryIndex);
+    const isGlossary = glossarySet.has(path);
+    const isLock =
+      isLockedItem(sectionKey, beforeItem) ||
+      blockedPathMatches(blocked, path, sectionKey, beforeItem);
+    const blockedFlag = isGlossary || isLock;
+    // 被拦的行即使 before===after 也要保留（旧实现在此处静默吞掉，候选变少且无警告）。
+    if (!after || (before === after && !blockedFlag)) return;
     rows.push({
       path,
       label: labels.item(sectionKey, beforeItem),
       before,
       after,
       tokens: displayTokens(before, after),
-      blocked:
-        isLockedItem(sectionKey, beforeItem) ||
-        blockedMatches(blocked, sectionKey, entryIndex, beforeItem),
+      blocked: blockedFlag,
+      blockedReason: blockedFlag ? (isGlossary ? "glossary" : "lock") : undefined,
     });
   };
 

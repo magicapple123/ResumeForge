@@ -34,9 +34,7 @@ import ResumeWorkbenchConflict from "./ResumeWorkbenchConflict";
 import ResumeWorkbenchV2EditorColumn from "./ResumeWorkbenchV2EditorColumn";
 import ResumeWorkbenchV2Canvas from "./ResumeWorkbenchV2Canvas";
 import WorkbenchParamsColumnV2 from "./WorkbenchParamsColumnV2";
-import PhraseLibraryPanelV2 from "../assets/PhraseLibraryPanelV2";
-import SourceChainPanelV2 from "../provenance/SourceChainPanelV2";
-import BilingualWorkspaceV2 from "../bilingual/BilingualWorkspaceV2";
+import { buildSidePanels } from "./WorkbenchSidePanels";
 import ProfileFillMenu from "../document/ProfileFillMenu";
 import { useAssetCollect } from "../assets/useAssetCollect";
 import PreflightModal from "../preflight/PreflightModal";
@@ -243,53 +241,23 @@ export default function ResumeWorkbenchV2({
     },
     [history, onAdoptDocument],
   );
-  // 表达资产 / 来源页签（组件只读 document + 回调，不自己写库；见各 owner 的契约）。
-  const assetsPanel =
-    resumeId && safeDocument ? (
-      <PhraseLibraryPanelV2
-        resumeId={resumeId}
-        document={history.document}
-        layout={history.layout}
-        revision={documentPipeline?.revision ?? null}
-        selectedPath={selectedPath}
-        onInsertDocument={adoptDocumentFromPanel}
-        onSelectPath={(path) => selectPath(path, "editor")}
-        onApplyDocument={applyDocumentFromPanel}
-        refreshToken={phraseRefreshToken}
-      />
-    ) : null;
-  /**
-   * 双语采纳只写**语言变体**（不推进简历 revision）：按 Lead 冻结口径，不替换工作台主文档、
-   * 不改宿主 detail、不 reset 历史。BilingualWorkspaceV2 内部会刷新变体/候选并 toast
-   * 「已采纳到译文变体」；查看译文走只读预览（export-input），不在工作台替换主稿。
-   */
-  const handleVariantAdopted = useCallback(() => {
-    // 刻意留空：界面状态由 BilingualWorkspaceV2 自己刷新。
-  }, []);
-  const bilingualPanel =
-    resumeId && safeDocument ? (
-      <BilingualWorkspaceV2
-        resumeId={resumeId}
-        document={history.document}
-        layout={history.layout}
-        revision={documentPipeline?.revision ?? null}
-        onAdoptDocument={handleVariantAdopted}
-      />
-    ) : null;
-  const sourcesPanel =
-    resumeId && safeDocument ? (
-      <SourceChainPanelV2
-        resumeId={resumeId}
-        resumeTitle={resumeTitle}
-        document={history.document}
-        revision={documentPipeline?.revision ?? null}
-        selectedPath={selectedPath}
-        hasUnsavedChanges={save.dirty}
-        onAdoptFlowChange={setSourceAdoptOpen}
-        onApplyDocument={applyDocumentFromPanel}
-        onAdoptDocument={adoptDocumentFromPanel}
-      />
-    ) : null;
+  // 表达资产 / 双语版本 / 来源核对三个页签面板：节点工厂统一构造（见 WorkbenchSidePanels）。
+  const { assetsPanel, bilingualPanel, sourcesPanel } = buildSidePanels({
+    resumeId,
+    safeDocument,
+    document: history.document,
+    layout: history.layout,
+    revision: documentPipeline?.revision ?? null,
+    selectedPath,
+    dirty: save.dirty,
+    phraseRefreshToken,
+    resumeTitle,
+    onInsertDocument: adoptDocumentFromPanel,
+    onSelectPath: (path) => selectPath(path, "editor"),
+    onApplyDocument: applyDocumentFromPanel,
+    onAdoptFlowChange: setSourceAdoptOpen,
+    onAdoptDocument: adoptDocumentFromPanel,
+  });
   const twoColumn = useMediaQuery("(max-width: 1280px)");
   const oneColumn = useMediaQuery("(max-width: 1000px)");
   const tier: "three" | "two" | "one" = oneColumn ? "one" : twoColumn ? "two" : "three";

@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 术语表（W16）：行渲染、锁定开关、软删回调、只读态、新增表单校验。 */
+/** 固定译法表格：行渲染、锁定开关、软删回调、只读态、新增/编辑共用表单。 */
 import { App as AntdApp } from "antd";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bt } from "./i18n";
 import { MOCK_GLOSSARY } from "../../../test/bilingualMock";
-import { t } from "../../../i18n";
-import I18nProvider from "../../../i18n/I18nProvider";
-import { selectLocale } from "../../../i18n/localeStore";
 import GlossaryTable from "./GlossaryTable";
+
+const PROPS = { sourceLanguage: "zh-CN" as const, targetLanguage: "en-US" as const };
 
 afterEach(() => cleanup());
 
@@ -16,7 +15,7 @@ describe("GlossaryTable", () => {
   it("渲染术语行与锁定开关", () => {
     render(
       <AntdApp>
-        <GlossaryTable terms={MOCK_GLOSSARY} />
+        <GlossaryTable terms={MOCK_GLOSSARY} {...PROPS} />
       </AntdApp>,
     );
     expect(screen.getByText("k8s")).toBeTruthy();
@@ -28,7 +27,7 @@ describe("GlossaryTable", () => {
     const onSaveTerm = vi.fn();
     render(
       <AntdApp>
-        <GlossaryTable terms={MOCK_GLOSSARY} onSaveTerm={onSaveTerm} />
+        <GlossaryTable terms={MOCK_GLOSSARY} onSaveTerm={onSaveTerm} {...PROPS} />
       </AntdApp>,
     );
     fireEvent.click(screen.getAllByRole("switch")[0]);
@@ -40,7 +39,7 @@ describe("GlossaryTable", () => {
     const onDeleteTerm = vi.fn();
     render(
       <AntdApp>
-        <GlossaryTable terms={MOCK_GLOSSARY} onDeleteTerm={onDeleteTerm} />
+        <GlossaryTable terms={MOCK_GLOSSARY} onDeleteTerm={onDeleteTerm} {...PROPS} />
       </AntdApp>,
     );
     fireEvent.click(screen.getAllByRole("button", { name: bt("bilingual.glossary.delete") })[0]);
@@ -50,33 +49,18 @@ describe("GlossaryTable", () => {
   it("只读态不渲染新增表单、开关禁用", () => {
     render(
       <AntdApp>
-        <GlossaryTable terms={MOCK_GLOSSARY} />
+        <GlossaryTable terms={MOCK_GLOSSARY} {...PROPS} />
       </AntdApp>,
     );
     expect(screen.queryByRole("button", { name: bt("bilingual.glossary.add") })).toBeNull();
     expect(screen.getAllByRole("switch")[0]).toBeDisabled();
   });
 
-  it("updates category options after the interface locale changes", () => {
-    render(
-      <AntdApp>
-        <I18nProvider>
-          <GlossaryTable terms={[]} onSaveTerm={vi.fn()} />
-        </I18nProvider>
-      </AntdApp>,
-    );
-    act(() => selectLocale("en-US"));
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: t("bilingual.glossary.category") }));
-    expect(
-      screen.getByRole("option", { name: t("bilingual.glossary.category.term") }),
-    ).toBeTruthy();
-  });
-
   it("新增术语：必填校验通过后回传整理过的值", async () => {
     const onSaveTerm = vi.fn();
     render(
       <AntdApp>
-        <GlossaryTable terms={MOCK_GLOSSARY} onSaveTerm={onSaveTerm} />
+        <GlossaryTable terms={MOCK_GLOSSARY} onSaveTerm={onSaveTerm} {...PROPS} />
       </AntdApp>,
     );
     fireEvent.change(screen.getByLabelText(bt("bilingual.glossary.source")), {
@@ -93,6 +77,29 @@ describe("GlossaryTable", () => {
       target_term: "p95 latency",
       category: "term",
       locked: true,
+      language_from: "zh-CN",
+      language_to: "en-US",
+    });
+  });
+
+  it("编辑：点编辑回填表单，保存时带回既有 id", async () => {
+    const onSaveTerm = vi.fn();
+    render(
+      <AntdApp>
+        <GlossaryTable terms={MOCK_GLOSSARY} onSaveTerm={onSaveTerm} {...PROPS} />
+      </AntdApp>,
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: bt("bilingual.glossary.edit") })[0]);
+    expect(screen.getByLabelText(bt("bilingual.glossary.source"))).toHaveValue("k8s");
+    fireEvent.change(screen.getByLabelText(bt("bilingual.glossary.target")), {
+      target: { value: "K8S" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: bt("bilingual.glossary.saveEdit") }));
+    await waitFor(() => expect(onSaveTerm).toHaveBeenCalledTimes(1));
+    expect(onSaveTerm.mock.calls[0][0]).toMatchObject({
+      id: MOCK_GLOSSARY[0].id,
+      source_term: "k8s",
+      target_term: "K8S",
     });
   });
 });

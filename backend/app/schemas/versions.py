@@ -231,6 +231,8 @@ class TranslateVariantRequest(BaseModel):
 
     target_language: Literal["zh-CN", "en-US"]
     glossary_locked_only: bool = True
+    # True = 以主稿最新规范化文档为翻译原文（一键生成译文链路）；False = 旧行为（翻变体当前内容）。
+    from_main: bool = False
 
 
 class TranslateVariantOut(BaseModel):
@@ -242,6 +244,8 @@ class TranslateVariantOut(BaseModel):
     glossary_hits: list[GlossaryHitOut] = Field(default_factory=list)
     # 因术语锁定/事实锁而**保留原文**的路径（用户能看到"这些没翻"）。
     blocked_fields: list[str] = Field(default_factory=list)
+    # 其中仅因「未用指定译法」被拦截的路径（子集；与 blocked_fields 区分原因）。
+    glossary_blocked_fields: list[str] = Field(default_factory=list)
 
 
 class AdoptItemIn(BaseModel):
@@ -258,6 +262,8 @@ class AdoptTranslationRequest(BaseModel):
     # #17a：本次翻译的目标语言。给了就和变体的语言标签比对，不一致整批 422——
     # 防止"在中文版上生成英文候选后误写回中文版"这种数据污染（旧客户端不传 = 不校验）。
     target_language: Literal["zh-CN", "en-US"] | None = None
+    # True = 以主稿最新文档为底稿写入本次译文（未列出的路径保持主稿原文）；False = 旧行为（基于变体旧内容）。
+    from_main: bool = False
 
 
 class AdoptTranslationOut(BaseModel):

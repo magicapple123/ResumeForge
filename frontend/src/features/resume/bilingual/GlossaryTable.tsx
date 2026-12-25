@@ -1,38 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 术语表（W16）：用户指定"这个词固定译成那个词"，并可为每条上锁。
+ * 固定译法（W16）：用户指定「原词 → 译法」，可为每条上锁。
  *
  * ## 删除语义
  *
- * 术语表进回收站（Wave3 §2.2），所以删除是**软删 + 可恢复**：组件只发 `onDeleteTerm`，
+ * 术语进回收站（Wave3 §2.2），删除是软删 + 可恢复：组件只发 `onDeleteTerm`，
  * 由宿主执行软删并给 5 秒撤销（AGENTS 删除口径：能恢复的直接执行，不前置确认弹窗）。
  *
  * ## 表单
  *
- * 组件内部有 `Form`（新增术语），但**没有弹层**——`popupGuard` 只约束"同一文件里既有表单又有弹层"，
- * 这里是页内表单，不受限；提交中禁用由宿主传入的 `saving` 控制。
+ * 新增 / 编辑共用一个底部表单（单列、100% 宽，不用 Row/Col 视口断点）；语言对由面板
+ * props 传入，不再硬编码 zh-CN→en-US。类别默认 `term`、说明默认空串，协议字段不改。
  */
 import { DeleteOutlined, LockOutlined, PlusOutlined, UnlockOutlined } from "@ant-design/icons";
-import {
-  Button,
-  Col,
-  Form,
-  Input,
-  Row,
-  Select,
-  Space,
-  Switch,
-  Table,
-  Tooltip,
-  Typography,
-} from "antd";
-import type { TableColumnsType } from "antd";
+import { Button, Form, Input, Space, Switch, Tag, Typography } from "antd";
+import { useState } from "react";
+import { t } from "../../../i18n";
 import { bt } from "./i18n";
 import { useLocale } from "../../../i18n/i18nContext";
-import { GLOSSARY_CATEGORIES, type GlossaryCategory, type GlossaryTerm } from "./types";
+import type { GlossaryTerm } from "./types";
 
 interface Props {
   terms: GlossaryTerm[];
+  /** 源语言（当前文档语言）：新建术语时补语言对。 */
+  sourceLanguage: "zh-CN" | "en-US";
+  /** 目标语言（对侧）。 */
+  targetLanguage: "zh-CN" | "en-US";
   /** 新增或更新（锁开关也走这里）；不传 = 只读。 */
   onSaveTerm?: (term: GlossaryTerm) => void;
   /** 软删（宿主负责 Toaster 撤销与恢复）。 */
@@ -40,169 +33,152 @@ interface Props {
   saving?: boolean;
 }
 
-function categoryLabel(category: GlossaryCategory): string {
-  return bt(("bilingual.glossary.category." + category) as Parameters<typeof bt>[0]);
+interface FormValues {
+  source_term: string;
+  target_term: string;
+  note: string;
+  locked: boolean;
 }
 
-export default function GlossaryTable({ terms, onSaveTerm, onDeleteTerm, saving = false }: Props) {
+export default function GlossaryTable({
+  terms,
+  sourceLanguage,
+  targetLanguage,
+  onSaveTerm,
+  onDeleteTerm,
+  saving = false,
+}: Props) {
   useLocale();
-  const categoryOptions = GLOSSARY_CATEGORIES.map((category) => ({
-    value: category,
-    label: categoryLabel(category),
-  }));
   const readOnly = !onSaveTerm;
-  const [form] = Form.useForm<{
-    source_term: string;
-    target_term: string;
-    category: GlossaryCategory;
-    locked: boolean;
-    note: string;
-  }>();
+  const [form] = Form.useForm<FormValues>();
+  const [editingId, setEditingId] = useState<number | null>(null);
 
-  const handleAdd = async () => {
-    if (!onSaveTerm) return;
-    const values = await form.validateFields();
-    onSaveTerm({
-      id: 0,
-      source_term: values.source_term.trim(),
-      target_term: values.target_term.trim(),
-      language_from: "zh-CN",
-      language_to: "en-US",
-      category: values.category,
-      locked: values.locked ?? true,
-      note: (values.note ?? "").trim(),
+  const startEdit = (term: GlossaryTerm) => {
+    setEditingId(term.id);
+    form.setFieldsValue({
+      source_term: term.source_term,
+      target_term: term.target_term,
+      note: term.note,
+      locked: term.locked,
     });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
     form.resetFields();
   };
 
-  const columns: TableColumnsType<GlossaryTerm> = [
-    {
-      title: bt("bilingual.glossary.source"),
-      dataIndex: "source_term",
-      render: (value: string) => <Typography.Text>{value}</Typography.Text>,
-    },
-    {
-      title: bt("bilingual.glossary.category"),
-      dataIndex: "category",
-      width: 110,
-      render: (value: GlossaryCategory) => categoryLabel(value),
-    },
-    {
-      title: bt("bilingual.glossary.target"),
-      dataIndex: "target_term",
-    },
-    {
-      title: bt("bilingual.glossary.locked"),
-      dataIndex: "locked",
-      width: 90,
-      render: (value: boolean, term) => (
-        <Tooltip title={bt("bilingual.glossary.lockedHint")}>
-          <Switch
-            size="small"
-            checked={value}
-            disabled={readOnly || saving || undefined}
-            checkedChildren={<LockOutlined />}
-            unCheckedChildren={<UnlockOutlined />}
-            aria-label={bt("bilingual.glossary.locked")}
-            onChange={(checked) => onSaveTerm?.({ ...term, locked: checked })}
-          />
-        </Tooltip>
-      ),
-    },
-    {
-      title: "",
-      key: "actions",
-      width: 60,
-      render: (_value, term) =>
-        onDeleteTerm ? (
-          <Tooltip title={bt("bilingual.glossary.delete")}>
-            <Button
-              size="small"
-              type="text"
-              danger
-              icon={<DeleteOutlined />}
-              aria-label={bt("bilingual.glossary.delete")}
-              onClick={() => onDeleteTerm(term)}
-            />
-          </Tooltip>
-        ) : null,
-    },
-  ];
+  const handleSubmit = async () => {
+    if (!onSaveTerm) return;
+    const values = await form.validateFields();
+    const edited = editingId !== null ? terms.find((term) => term.id === editingId) : undefined;
+    onSaveTerm({
+      id: edited?.id ?? 0,
+      source_term: values.source_term.trim(),
+      target_term: values.target_term.trim(),
+      language_from: sourceLanguage,
+      language_to: targetLanguage,
+      category: edited?.category ?? "term",
+      locked: values.locked ?? true,
+      note: values.note?.trim() ?? "",
+    });
+    cancelEdit();
+  };
 
   return (
     <div className="glossary-table" data-glossary-table="1">
-      <Space size={8} align="center" className="glossary-table__head">
-        <Typography.Text strong>{bt("bilingual.glossary.title")}</Typography.Text>
-        <Typography.Text type="secondary" className="glossary-table__hint">
-          {bt("bilingual.glossary.hint")}
-        </Typography.Text>
-      </Space>
-      {/* 术语表列多（原词/类别/译法/锁定/删除）：窄栏里必须能横向滚动，不能把表挤压变形。 */}
-      <div className="glossary-table__scroll">
-        <Table
-          size="small"
-          rowKey="id"
-          columns={columns}
-          dataSource={terms}
-          pagination={false}
-          locale={{ emptyText: bt("bilingual.glossary.empty") }}
-        />
+      <div className="glossary-table__rows">
+        {terms.map((term) => (
+          <div className="glossary-table__row" key={term.id}>
+            <Space size={8} align="center" wrap>
+              <Typography.Text>{term.source_term}</Typography.Text>
+              <Typography.Text type="secondary">→</Typography.Text>
+              <Typography.Text>{term.target_term}</Typography.Text>
+              <Tag>{term.category}</Tag>
+            </Space>
+            <Space size={4} align="center">
+              <Switch
+                size="small"
+                checked={term.locked}
+                disabled={readOnly || saving || undefined}
+                checkedChildren={<LockOutlined />}
+                unCheckedChildren={<UnlockOutlined />}
+                aria-label={bt("bilingual.glossary.locked")}
+                onChange={(checked) => onSaveTerm?.({ ...term, locked: checked })}
+              />
+              {!readOnly ? (
+                <Button
+                  size="small"
+                  type="text"
+                  aria-label={bt("bilingual.glossary.edit")}
+                  onClick={() => startEdit(term)}
+                >
+                  {bt("bilingual.glossary.edit")}
+                </Button>
+              ) : null}
+              {onDeleteTerm ? (
+                <Button
+                  size="small"
+                  type="text"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label={bt("bilingual.glossary.delete")}
+                  onClick={() => onDeleteTerm(term)}
+                />
+              ) : null}
+            </Space>
+          </div>
+        ))}
       </div>
       {readOnly ? null : (
         <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
-          <Row gutter={8} align="bottom">
-            <Col xs={24} md={6}>
-              <Form.Item
-                name="source_term"
-                label={bt("bilingual.glossary.source")}
-                rules={[{ required: true, message: bt("bilingual.glossary.required") }]}
-              >
-                <Input aria-label={bt("bilingual.glossary.source")} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={6}>
-              <Form.Item
-                name="target_term"
-                label={bt("bilingual.glossary.target")}
-                rules={[{ required: true, message: bt("bilingual.glossary.required") }]}
-              >
-                <Input aria-label={bt("bilingual.glossary.target")} />
-              </Form.Item>
-            </Col>
-            <Col xs={12} md={4}>
-              <Form.Item
-                name="category"
-                label={bt("bilingual.glossary.category")}
-                initialValue="term"
-              >
-                <Select options={categoryOptions} aria-label={bt("bilingual.glossary.category")} />
-              </Form.Item>
-            </Col>
-            <Col xs={12} md={3}>
-              <Form.Item
-                name="locked"
-                label={bt("bilingual.glossary.locked")}
-                valuePropName="checked"
-                initialValue={true}
-              >
-                <Switch />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={5}>
-              <Form.Item name="note" label={bt("bilingual.glossary.note")}>
-                <Input aria-label={bt("bilingual.glossary.note")} />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Button
-            type="dashed"
-            icon={<PlusOutlined />}
-            loading={saving}
-            aria-label={bt("bilingual.glossary.add")}
-            onClick={() => void handleAdd()}
+          <Form.Item
+            name="source_term"
+            label={bt("bilingual.glossary.source")}
+            rules={[{ required: true, message: bt("bilingual.glossary.required") }]}
           >
-            {bt("bilingual.glossary.save")}
-          </Button>
+            <Input aria-label={bt("bilingual.glossary.source")} />
+          </Form.Item>
+          <Form.Item
+            name="target_term"
+            label={bt("bilingual.glossary.target")}
+            rules={[{ required: true, message: bt("bilingual.glossary.required") }]}
+          >
+            <Input aria-label={bt("bilingual.glossary.target")} />
+          </Form.Item>
+          <Form.Item name="note" label={bt("bilingual.glossary.note")}>
+            <Input aria-label={bt("bilingual.glossary.note")} />
+          </Form.Item>
+          <Form.Item
+            name="locked"
+            label={bt("bilingual.glossary.locked")}
+            valuePropName="checked"
+            initialValue
+          >
+            <Switch />
+          </Form.Item>
+          <Space size={8}>
+            <Button
+              type="dashed"
+              icon={editingId === null ? <PlusOutlined /> : undefined}
+              loading={saving}
+              aria-label={
+                editingId === null
+                  ? bt("bilingual.glossary.addAria")
+                  : bt("bilingual.glossary.saveEditAria")
+              }
+              onClick={() => void handleSubmit()}
+            >
+              {editingId === null
+                ? bt("bilingual.glossary.add")
+                : bt("bilingual.glossary.saveEdit")}
+            </Button>
+            {editingId !== null ? (
+              <Button type="text" onClick={cancelEdit}>
+                {t("common.action.cancel")}
+              </Button>
+            ) : null}
+          </Space>
         </Form>
       )}
     </div>

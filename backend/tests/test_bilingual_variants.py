@@ -165,6 +165,7 @@ def test_locked_glossary_term_blocks_field(client, monkeypatch):
     ).json()
     assert _summary_path(allowed["candidate"]) not in allowed["blocked_fields"]
     assert allowed["glossary_hits"][0]["target"] == "Example Tech"
+    assert allowed["glossary_blocked_fields"] == []
 
 
 def test_fact_lock_blocks_translation_of_locked_value(client, monkeypatch):
@@ -184,6 +185,8 @@ def test_fact_lock_blocks_translation_of_locked_value(client, monkeypatch):
 
     assert "summary" in body["blocked_fields"]
     assert _summary(body["candidate"]) == _content()["summary"]
+    # 事实锁拦截不进术语拦截清单（无 glossary 术语时 glossary_blocked_fields 必为空）。
+    assert body["glossary_blocked_fields"] == []
 
 
 def test_adopt_rejects_language_mismatch(client):
@@ -363,3 +366,91 @@ def test_translation_adopt_uses_variant_baseline_not_current_resume(client, db_s
     )
     assert adopted.status_code == 200, adopted.text
     assert _experience_texts(adopted.json()["variant"]["content"]) == ["Engineer at Example Tech"]
+
+
+# ===== 007：同语言拒绝、from_main 主稿底稿、glossary 拦截归类 =====
+
+
+def test_translate_same_language_rejected_422_without_model_call(client, monkeypatch):
+    resume_id = _create_resume(client)
+    variant = _create_variant(client, resume_id, language="en-US")
+    calls: list[list[dict]] = []
+
+    class _RecordingProvider:
+        async def chat(self, messages, *, thinking: bool = True):
+            calls.append(messages)
+            return json.dumps({"result": "x"})
+
+    _install_provider(monkeypatch, _RecordingProvider())
+
+    resp = client.post(
+        _var_url(resume_id, variant["id"], "/translate"),
+        json={"target_language": "en-US"},
+    )
+    assert resp.status_code == 422, resp.text
+    assert calls == []
+    detail = client.get(_var_url(resume_id, variant["id"])).json()
+    assert _summary(detail["content"]) == _content()["summary"]
+
+
+def test_from_main_translate_uses_main_resume_not_variant(client, monkeypatch):
+    resume_id = _create_resume(client)
+    # 变体里先留一份"已译"脏内容；from_main 必须以主稿原文为输入，不叠译变体旧内容。
+    variant = _create_variant(client, resume_id, language="en-US")
+    dirty = client.post(
+        _var_url(resume_id, variant["id"], "/adopt"),
+        json={"items": [{"path": _summary_path(_content()), "text": "[EN] stale variant text"}]},
+    )
+    assert dirty.status_code == 200, dirty.text
+
+    provider = _ScriptedProvider(lambda prompt: json.dumps({"result": "Main resume translated"}))
+    _install_provider(monkeypatch, provider)
+    body = client.post(
+        _var_url(resume_id, variant["id"], "/translate"),
+        json={"target_language": "en-US", "from_main": True},
+    ).json()
+    prompts = [call[-1]["content"] for call in provider.calls]
+    assert all("[EN]" not in prompt for prompt in prompts)
+    assert _summary(body["candidate"]) == "Main resume translated"
+
+
+def test_adopt_from_main_writes_variant_but_keeps_main_record(client):
+    resume_id = _create_resume(client)
+    variant = _create_variant(client, resume_id, language="en-US")
+    main_before = client.get(f"/api/resumes/{resume_id}").json()
+
+    resp = client.post(
+        _var_url(resume_id, variant["id"], "/adopt"),
+        json={
+            "items": [{"path": _summary_path(_content()), "text": "Translated summary"}],
+            "from_main": True,
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    assert _summary(resp.json()["variant"]["content"]) == "Translated summary"
+    main_after = client.get(f"/api/resumes/{resume_id}").json()
+    assert main_after["content"] == main_before["content"]
+    assert main_after["revision"] == main_before["revision"]
+
+
+def test_glossary_blocked_fields_is_subset_of_blocked(client, monkeypatch):
+    resume_id = _create_resume(client)
+    variant = _create_variant(client, resume_id)
+    client.post(
+        "/api/glossary-terms",
+        json={
+            "source_term": "示例科技有限公司",
+            "target_term": "Example Tech",
+            "language_from": "zh-CN",
+            "language_to": "en-US",
+        },
+    )
+    # 术语未遵守 → 该路径同时进 glossary_blocked_fields 与 blocked_fields。
+    _install(monkeypatch, "a synthetic company without the fixed name")
+    blocked = client.post(
+        _var_url(resume_id, variant["id"], "/translate"),
+        json={"target_language": "en-US"},
+    ).json()
+    summary_path = _summary_path(blocked["candidate"])
+    assert summary_path in blocked["glossary_blocked_fields"]
+    assert summary_path in blocked["blocked_fields"]

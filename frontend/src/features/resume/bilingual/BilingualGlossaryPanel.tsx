@@ -125,6 +125,8 @@ export default function BilingualGlossaryPanel({
   return (
     <GlossaryTable
       terms={terms}
+      sourceLanguage={sourceLanguage}
+      targetLanguage={targetLanguage}
       saving={saving}
       onSaveTerm={readOnly ? undefined : (term) => void handleSave(term)}
       onDeleteTerm={readOnly ? undefined : (term) => void handleDelete(term)}

@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 import copy
-import json
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -29,7 +28,7 @@ from ...models.resume import ResumeRecord
 from ...models.versions import ResumeVariant
 from ..llm.base import BaseLLMProvider, LLMError
 from ..llm.structured_output import parse_json_object
-from . import document_io, fact_locks, resume_glossary
+from . import bilingual_prompt, document_io, fact_locks, resume_glossary
 from .bilingual_variants_locks import _fact_lock_blocked, _restore_locked_entries
 from .content_locks import validate_content_locks_for
 from .document_paths import read_document_value
@@ -40,7 +39,7 @@ from .resume_diff import build_resume_diff
 
 # 私有名复用写作服务的"文本是不可信数据"系统声明与提示词加载：两条翻译路径必须
 # 用同一句防护，各写一份迟早漂移成"一条路径松、一条严格"。
-from .resume_writing import _UNTRUSTED_SYSTEM, _load_prompt, translate
+from .resume_writing import _UNTRUSTED_SYSTEM, translate
 
 logger = logging.getLogger(__name__)
 
@@ -148,7 +147,9 @@ def translatable_paths(content: dict[str, Any]) -> list[str]:
 
 def source_language_of(variant: ResumeVariant, target: str) -> str:
     language = (variant.language or "").strip()
-    if language in _TARGET_LANGUAGES and language != target:
+    if language == target:
+        raise BilingualError("版本语言与目标语言相同，不能翻译到自身")
+    if language in _TARGET_LANGUAGES:
         return language
     return "zh-CN" if target == "en-US" else "en-US"
 
@@ -191,15 +192,13 @@ def _parse_batch_translations(raw: str, *, expected: int) -> list[str] | None:
 
 
 async def _translate_chunk(
-    provider: BaseLLMProvider, texts: list[str], direction: str
+    provider: BaseLLMProvider,
+    texts: list[str],
+    direction: str,
+    glossary_terms: tuple[ResumeGlossaryTerm, ...] = (),
 ) -> list[str]:
     """一次调用翻译一块；解析/校验失败时该块回退逐段 translate()（正确性优先）。"""
-    prompt = (
-        _load_prompt("resume_translate_batch.md")
-        .replace("{{ direction }}", direction)
-        .replace("{{ count }}", str(len(texts)))
-        .replace("{{ segments }}", json.dumps(texts, ensure_ascii=False))
-    )
+    prompt = bilingual_prompt.batch_prompt(direction, len(texts), texts, glossary_terms)
     raw = await provider.chat(
         [
             {"role": "system", "content": _UNTRUSTED_SYSTEM},
@@ -214,7 +213,10 @@ async def _translate_chunk(
 
 
 async def _translate_segments(
-    provider: BaseLLMProvider, texts: list[str], direction: str
+    provider: BaseLLMProvider,
+    texts: list[str],
+    direction: str,
+    glossary_terms: tuple[ResumeGlossaryTerm, ...] = (),
 ) -> list[str]:
     """按顺序翻译全部可译段；单段直接走原有 translate()，多段按块批量翻译。"""
     if not texts:
@@ -226,7 +228,9 @@ async def _translate_segments(
         if len(chunk) == 1:
             translations.append(await translate(provider, chunk[0], direction))
         else:
-            translations.extend(await _translate_chunk(provider, chunk, direction))
+            translations.extend(
+                await _translate_chunk(provider, chunk, direction, glossary_terms)
+            )
     return translations
 
 
@@ -241,7 +245,7 @@ def _glossary_locked_translation(
 ) -> str | None:
     """套用术语锁定（与逐段路径同一套语义）：命中锁定词但译文里没有 → blocked。
 
-    返回可写回候选的译文；None 表示该字段保留原文并已记入 blocked。
+    返回可写回候选的译文；None 表示该字段保留原文并已记入 blocked（术语拦截）。
     """
     for term in glossary_terms:
         if term.source_term not in text:
@@ -276,20 +280,38 @@ class TranslationPlan:
 
 
 def prepare_translation(
-    db: Session, variant: ResumeVariant, *, target_language: str
+    db: Session,
+    variant: ResumeVariant,
+    *,
+    target_language: str,
+    from_main: bool = False,
 ) -> TranslationPlan:
-    """同步准备段：校验目标语言、物化变体正文、读术语表，然后归还请求连接。"""
+    """同步准备段：校验目标语言、物化正文、读术语表，然后归还请求连接。"""
     try:
         if target_language not in _TARGET_LANGUAGES:
             raise BilingualError("目标语言不受支持")
-        source = source_language_of(variant, target_language)
+        if from_main:
+            record = db.get(ResumeRecord, variant.resume_id)
+            if record is None:
+                raise BilingualError("主稿记录不存在，无法从当前简历生成译文")
+            source = (getattr(record, "language", None) or "").strip() or source_language_of(
+                variant, target_language
+            )
+            format_config = getattr(record, "format_config", None) or {}
+            original = document_io.ensure_document_version(
+                record.content or {}, language=source, format_config=format_config
+            )
+            variant_content = copy.deepcopy(original)
+        else:
+            source = source_language_of(variant, target_language)
+            format_config = (variant.render_context or {}).get("format_config") or {}
+            original = document_io.ensure_document_version(
+                variant.content, language=source, format_config=format_config
+            )
+            variant_content = copy.deepcopy(variant.content or {})
         if source == target_language:
-            raise BilingualError("目标语言与当前变体语言相同")
+            raise BilingualError("目标语言与源语言相同")
         direction = _direction(source, target_language)
-        format_config = (variant.render_context or {}).get("format_config") or {}
-        original = document_io.ensure_document_version(
-            variant.content, language=source, format_config=format_config
-        )
         glossary_terms = tuple(
             resume_glossary.list_locked_terms(
                 db, language_from=source, language_to=target_language
@@ -312,7 +334,7 @@ def prepare_translation(
             original=original,
             segments=tuple(segments),
             glossary_terms=glossary_terms,
-            variant_content=copy.deepcopy(variant.content or {}),
+            variant_content=variant_content,
             format_config=format_config,
         )
     finally:
@@ -324,7 +346,10 @@ async def translate_plan_segments(
 ) -> list[str]:
     """中间段：按块翻译计划里的全部可译段（**不碰数据库**）。"""
     return await _translate_segments(
-        provider, [text for _, text in plan.segments], plan.direction
+        provider,
+        [text for _, text in plan.segments],
+        plan.direction,
+        plan.glossary_terms,
     )
 
 
@@ -335,6 +360,7 @@ def finalize_translation(
     try:
         candidate = copy.deepcopy(plan.original)
         glossary_hits: list[dict[str, str]] = []
+        glossary_blocked: list[str] = []
         blocked: list[str] = []
         for (path, text), translated in zip(plan.segments, translations, strict=True):
             locked = _glossary_locked_translation(
@@ -342,7 +368,7 @@ def finalize_translation(
                 text,
                 translated,
                 list(plan.glossary_terms),
-                blocked=blocked,
+                blocked=glossary_blocked,
                 glossary_hits=glossary_hits,
             )
             if locked is not None:
@@ -367,6 +393,7 @@ def finalize_translation(
             language=plan.target,
             format_config=plan.format_config,
         )
+        all_blocked = sorted(set(glossary_blocked + blocked))
         return {
             "variant_id": plan.variant_id,
             "source_language": plan.source,
@@ -374,7 +401,8 @@ def finalize_translation(
             "candidate": candidate_document,
             "diff": diff,
             "glossary_hits": glossary_hits,
-            "blocked_fields": sorted(set(blocked)),
+            "blocked_fields": all_blocked,
+            "glossary_blocked_fields": sorted(set(glossary_blocked)),
         }
     finally:
         db.close()
@@ -383,17 +411,25 @@ def finalize_translation(
 
 
 def adopt_translation(
-    db: Session, variant: ResumeVariant, items: list[dict[str, str]]
+    db: Session,
+    variant: ResumeVariant,
+    items: list[dict[str, str]],
+    *,
+    base_content: dict | None = None,
 ) -> tuple[ResumeVariant, list[str]]:
     """逐项采纳：只写列出的路径；任何一条不合法/触发事实锁/正文锁 → 整批不落库。
 
     锁校验的两个基准必须分开：事实锁挂在当前简历上（按路径比对锁定值），正文锁挂在
     **变体自己的旧内容**上（变体是独立表达对象，母版的 lock_content 标记与它无关）。
+
+    ``base_content`` 非空时以它为主稿底稿（未列出的路径保持主稿原文）；只写变体表，
+    不改主稿 ``resume_record.content/revision``。
     """
     # 采纳写的是 v2 文档本身：路径支持 v2 item path（{section}.{entry}.{item} / header.{item}）
     # 与 v1 旧路径（映射到对应 item），未列出的 item（位置/版式/隐藏）一个都不动。
+    baseline = base_content if base_content is not None else (variant.content or {})
     content = document_io.ensure_document_version(
-        variant.content or {},
+        baseline,
         language=(variant.render_context or {}).get("language") or None,
         format_config=(variant.render_context or {}).get("format_config") or {},
     )

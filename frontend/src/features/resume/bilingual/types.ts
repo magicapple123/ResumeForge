@@ -88,6 +88,8 @@ export interface TranslationCandidate {
   tokens: { type: "added" | "removed" | "unchanged"; text: string }[];
   /** 事实锁命中的字段：不能采纳，界面上禁用勾选并给出原因。 */
   blocked: boolean;
+  /** 拦截原因：`glossary` = 未用指定译法；`lock` = 事实/身份锁定。仅 blocked 时有意义。 */
+  blockedReason?: "glossary" | "lock";
 }
 
 /** 一致性检查结果（D07/D15）。 */

@@ -71,7 +71,11 @@ class _TranslationPrep:
 
 
 def _prepare_translation(
-    db: Session, resume_id: int, variant_id: int, target_language: str
+    db: Session,
+    resume_id: int,
+    variant_id: int,
+    target_language: str,
+    from_main: bool = False,
 ) -> _TranslationPrep:
     """同步准备段：读版本/变体、配置模型、物化翻译计划，然后归还请求连接。"""
     from app.api import resumes as _api
@@ -87,7 +91,7 @@ def _prepare_translation(
             raise HTTPException(status_code=400, detail="尚未配置大模型 API")
         provider = _api.create_provider(config)
         plan = bilingual_variants.prepare_translation(
-            db, variant, target_language=target_language
+            db, variant, target_language=target_language, from_main=from_main
         )
         return _TranslationPrep(provider=provider, plan=plan)
     finally:
@@ -353,7 +357,12 @@ async def translate_variant(
     """
     try:
         prep = await run_sync(
-            _prepare_translation, db, resume_id, variant_id, payload.target_language
+            _prepare_translation,
+            db,
+            resume_id,
+            variant_id,
+            payload.target_language,
+            payload.from_main,
         )
         # 逐字段翻译要跑好几十秒：客户端断开就停，不把没人要的结果算完。
         translations = await run_until_disconnect(
@@ -362,7 +371,7 @@ async def translate_variant(
             what="变体翻译",
         )
     except bilingual_variants.BilingualError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except LLMError as exc:
         raise HTTPException(status_code=502, detail=f"翻译失败：{exc}") from exc
     if translations is None:
@@ -398,7 +407,10 @@ def adopt_translation(
             )
     try:
         variant, applied = bilingual_variants.adopt_translation(
-            db, variant, [item.model_dump() for item in payload.items]
+            db,
+            variant,
+            [item.model_dump() for item in payload.items],
+            base_content=record.content if payload.from_main else None,
         )
     except fact_locks.FactLockError as exc:
         return fact_locks.fact_lock_conflict_response(exc.violations)

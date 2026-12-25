@@ -302,23 +302,54 @@ describe("buildTranslationCandidates（v2）", () => {
     const paths = candidates.map((candidate) => candidate.path);
     expect(paths).toContain("experience.mock_exp_01.mock_exp_text");
     expect(paths).toContain("experience.mock_exp_01.mock_exp_role");
-    expect(candidates.every((candidate) => candidate.before !== candidate.after)).toBe(true);
+    expect(
+      candidates
+        .filter((candidate) => !candidate.blocked)
+        .every((candidate) => candidate.before !== candidate.after),
+    ).toBe(true);
     const role = candidates.find((candidate) => candidate.path.endsWith("mock_exp_role"));
     expect(role?.after).toBe("Backend Engineer");
     expect(role?.blocked).toBe(false);
   });
 
-  it("blocked_fields（v1 路径）命中同一个 item 时禁用它", () => {
+  it("blocked_fields（v2 稳定路径）命中同一个 item 时禁用它", () => {
     const candidates = buildTranslationCandidates(
       MOCK_PRIMARY,
       translated,
-      ["experience.0.role"],
+      ["experience.mock_exp_01.mock_exp_role"],
       LABELS,
     );
     const role = candidates.find((candidate) => candidate.path.endsWith("mock_exp_role"));
     expect(role?.blocked).toBe(true);
+    expect(role?.blockedReason).toBe("lock");
     const text = candidates.find((candidate) => candidate.path.endsWith("mock_exp_text"));
     expect(text?.blocked).toBe(false);
+  });
+
+  it("被拦字段 before===after 也保留进候选（旧实现静默吞行）", () => {
+    const candidates = buildTranslationCandidates(
+      MOCK_PRIMARY,
+      translated,
+      ["experience.mock_exp_01.mock_exp_company"],
+      LABELS,
+    );
+    const company = candidates.find((candidate) => candidate.path.endsWith("mock_exp_company"));
+    expect(company).toBeTruthy();
+    expect(company?.blocked).toBe(true);
+    expect(company?.before).toBe(company?.after);
+  });
+
+  it("glossary_blocked 命中时标注 glossary 原因，且优先于 lock", () => {
+    const candidates = buildTranslationCandidates(
+      MOCK_PRIMARY,
+      translated,
+      ["experience.mock_exp_01.mock_exp_role"],
+      LABELS,
+      ["experience.mock_exp_01.mock_exp_role"],
+    );
+    const role = candidates.find((candidate) => candidate.path.endsWith("mock_exp_role"));
+    expect(role?.blocked).toBe(true);
+    expect(role?.blockedReason).toBe("glossary");
   });
 
   it("自建板块不进入候选（即使内容变了）", () => {

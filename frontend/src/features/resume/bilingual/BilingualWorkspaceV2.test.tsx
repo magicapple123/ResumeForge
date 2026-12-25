@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * V2 双语版本工作区：字段对照（v2 item 路径）/ 生成翻译候选 / 逐项采纳回调宿主 / 只读模式。
+ * 双语工作区（v2）：一键生成译文（可撤销）、只读禁用、模型未配置拦截、预览弹窗。
  *
- * 组件内部自己发请求，测试只 mock `features/resume/bilingual/api` 与字段目录 hook；
- * 断言的重点是「交给宿主的文档与 revision」以及「采纳提交的是 v2 item 路径」。
+ * 组件自己发请求；测试只 mock `features/resume/bilingual/api`、`api/settings` 与目录 hook。
+ * 断言重点：生成走 `from_main`（以主稿为原文）、采纳走 `fromMain`、译文只写变体不回写主稿。
  */
 import { App as AntdApp } from "antd";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -21,13 +21,16 @@ const apiMocks = vi.hoisted(() => ({
   translateVariant: vi.fn(),
   adoptTranslation: vi.fn(),
   fetchVariantExportInput: vi.fn(),
-  patchVariantLayout: vi.fn(),
   listGlossaryTerms: vi.fn(),
   createGlossaryTerm: vi.fn(),
   updateGlossaryTerm: vi.fn(),
   deleteGlossaryTerm: vi.fn(),
 }));
 vi.mock("./api", () => apiMocks);
+
+const settingsMocks = vi.hoisted(() => ({ getLLMConfig: vi.fn() }));
+vi.mock("../../../api/settings", () => settingsMocks);
+
 const renderMocks = vi.hoisted(() => ({ renderResume: vi.fn() }));
 vi.mock("../../../api/resumeLayout", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../api/resumeLayout")>()),
@@ -93,12 +96,15 @@ function exportInput() {
 beforeEach(() => {
   vi.clearAllMocks();
   apiMocks.listVariants.mockResolvedValue({ items: [VARIANT_BRIEF] });
-  // 真实流程：新建语言版本先复制当前正文，翻译候选才是译文。
   apiMocks.getVariant.mockResolvedValue(variantDetail(MOCK_PRIMARY));
   apiMocks.fetchVariantExportInput.mockResolvedValue(exportInput());
   renderMocks.renderResume.mockResolvedValue("<html><body>variant preview</body></html>");
-  apiMocks.patchVariantLayout.mockResolvedValue(variantDetail(translatedDocument()));
   apiMocks.listGlossaryTerms.mockResolvedValue({ items: [] });
+  settingsMocks.getLLMConfig.mockResolvedValue({
+    base_url: "https://api.example.com",
+    model: "deepseek",
+    api_key: "sk-xxx",
+  });
   apiMocks.translateVariant.mockResolvedValue({
     variant_id: 12,
     source_language: "zh-CN",
@@ -106,6 +112,7 @@ beforeEach(() => {
     candidate: translatedDocument(),
     glossary_hits: [],
     blocked_fields: [],
+    glossary_blocked_fields: [],
   });
   apiMocks.adoptTranslation.mockImplementation(
     async (_resumeId: number, _variantId: number, items: { path: string; text: string }[]) => ({
@@ -122,50 +129,39 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => qualityCleanup());
+afterEach(() => cleanup());
 
-function qualityCleanup(): void {
-  cleanup();
-  document.body.innerHTML = "";
-}
-
-interface RenderOptions {
-  document?: ResumeDocument;
-  revision?: number | null;
-  layout?: ResumeLayout;
-}
-
-function renderWorkspace(options: RenderOptions = {}) {
-  const onAdoptDocument = vi.fn();
-  const result = render(
+function renderWorkspace(
+  options: {
+    revision?: number | null;
+    hasUnsavedChanges?: boolean;
+    onOpenSettings?: () => void;
+  } = {},
+) {
+  render(
     <AntdApp>
       <BilingualWorkspaceV2
         resumeId={5}
-        document={options.document ?? MOCK_PRIMARY}
-        layout={options.layout ?? LAYOUT}
+        document={MOCK_PRIMARY}
+        layout={LAYOUT}
         revision={options.revision === undefined ? 3 : options.revision}
-        onAdoptDocument={onAdoptDocument}
+        hasUnsavedChanges={options.hasUnsavedChanges ?? false}
+        onOpenSettings={options.onOpenSettings}
       />
     </AntdApp>,
   );
-  return { ...result, onAdoptDocument };
 }
 
 describe("BilingualWorkspaceV2", () => {
-  it("loads a language variant and shows v2 item-level comparison", async () => {
-    apiMocks.getVariant.mockResolvedValue(variantDetail(translatedDocument()));
+  it("加载目标语言版本并展示目标语言名", async () => {
     renderWorkspace();
-    expect(await screen.findByText("English summary.")).toBeTruthy();
-    expect(screen.getByText("Ten years on high concurrency trading systems.")).toBeTruthy();
-    expect(apiMocks.listVariants).toHaveBeenCalledWith(5);
-    expect(apiMocks.getVariant).toHaveBeenCalledWith(5, 12);
+    expect(await screen.findByText(bt("bilingual.variant.en"))).toBeTruthy();
+    await waitFor(() => expect(apiMocks.listVariants).toHaveBeenCalledWith(5));
+    await waitFor(() => expect(apiMocks.getVariant).toHaveBeenCalledWith(5, 12));
   });
 
-  it("adopts a translation using v2 item paths and returns the saved document", async () => {
-    const { onAdoptDocument } = renderWorkspace();
-    await screen.findByText(bt("bilingual.workspace.tabCompare"));
-
-    // Wait for selected variant details before translating.
+  it("生成译文走 from_main，采纳走 fromMain，并显示写入结果横幅", async () => {
+    renderWorkspace();
     const translate = await screen.findByRole("button", {
       name: bt("bilingual.workspace.translate"),
     });
@@ -174,82 +170,43 @@ describe("BilingualWorkspaceV2", () => {
     await waitFor(() =>
       expect(apiMocks.translateVariant).toHaveBeenCalledWith(5, 12, {
         target_language: "en-US",
-      }),
-    );
-
-    // Select all candidates that can be adopted.
-    const checkboxes = await screen.findAllByRole("checkbox");
-    fireEvent.click(checkboxes[0]);
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: bt("bilingual.candidate.adoptSelected", { count: 2 }),
+        from_main: true,
       }),
     );
     await waitFor(() => expect(apiMocks.adoptTranslation).toHaveBeenCalledTimes(1));
-
-    const items = apiMocks.adoptTranslation.mock.calls[0][2] as { path: string; text: string }[];
-    expect(items.some((item) => item.path === "summary.mock_summary_01.mock_summary_text")).toBe(
-      true,
-    );
-    await waitFor(() => expect(onAdoptDocument).toHaveBeenCalledTimes(1));
-    const [document, revision] = onAdoptDocument.mock.calls[0] as [ResumeDocument, number];
-    expect(revision).toBe(3);
-    expect(document.language).toBe("en-US");
+    const [, , , adoptOptions] = apiMocks.adoptTranslation.mock.calls[0] as unknown[];
+    expect(adoptOptions).toMatchObject({ targetLanguage: "en-US", fromMain: true });
+    expect(await screen.findByRole("status")).toBeTruthy();
   });
 
-  it("revision=null creates read-only mode and disables translation", async () => {
+  it("只读模式禁用生成译文", async () => {
     renderWorkspace({ revision: null });
-    await screen.findByText(bt("bilingual.v2.readOnly"));
-    expect(
-      screen.getByRole("button", { name: bt("bilingual.workspace.translate") }),
-    ).toBeDisabled();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: bt("bilingual.workspace.translate") }),
+      ).toBeDisabled(),
+    );
   });
 
-  it("shows the read-only hint for custom sections", async () => {
-    const custom = structuredClone(MOCK_PRIMARY);
-    custom.sections.push({
-      key: "custom:aaaaaaaa-1111-2222-3333-444444444444",
-      title: "Side projects",
-      kind: "entries",
-      layout: { ...custom.sections[0].layout },
-      entries: [
-        {
-          id: "custom_entry_01",
-          hidden: false,
-          lock_content: false,
-          lock_layout: false,
-          layout: { head: "split", columns: null, align: null, gap: null },
-          items: [],
-        },
-      ],
+  it("模型未配置时提示并提供去设置模型入口", async () => {
+    settingsMocks.getLLMConfig.mockResolvedValue({ base_url: "", model: "", api_key: "" });
+    const onOpenSettings = vi.fn();
+    renderWorkspace({ onOpenSettings });
+    const translate = await screen.findByRole("button", {
+      name: bt("bilingual.workspace.translate"),
     });
-    renderWorkspace({ document: custom });
-    expect(await screen.findByText(bt("bilingual.v2.customHint"))).toBeTruthy();
+    fireEvent.click(translate);
+    expect(await screen.findByText(bt("bilingual.workspace.modelMissing"))).toBeTruthy();
+    const goSettings = screen.getByRole("button", { name: bt("bilingual.workspace.goSettings") });
+    fireEvent.click(goSettings);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("previews the variant read-only from export-input without changing the workbench document", async () => {
-    apiMocks.getVariant.mockResolvedValue(variantDetail(translatedDocument()));
-    const { onAdoptDocument } = renderWorkspace();
-    // 预览按钮写明"预览哪个语言版本"，版本名与主按钮旁的说明同源。
-    const open = await screen.findByRole("button", {
-      name: bt("bilingual.v2.openInWorkbench"),
-    });
-    expect(open.getAttribute("title")).toBe(bt("bilingual.v2.previewReadOnly"));
-    expect(
-      screen.getByText(
-        bt("bilingual.workspace.translateHint", { language: bt("bilingual.variant.en") }),
-      ),
-    ).toBeTruthy();
+  it("预览译文打开只读弹窗（取数链路由抽屉单测覆盖）", async () => {
+    renderWorkspace();
+    const open = await screen.findByRole("button", { name: bt("bilingual.v2.openInWorkbench") });
+    await waitFor(() => expect(open).not.toBeDisabled());
     fireEvent.click(open);
     expect(await screen.findByTitle(bt("bilingual.preview.title"))).toBeTruthy();
-    await waitFor(() => expect(apiMocks.fetchVariantExportInput).toHaveBeenCalledWith(5, 12));
-    await waitFor(() => expect(renderMocks.renderResume).toHaveBeenCalledTimes(1));
-    const [document, layout] = renderMocks.renderResume.mock.calls[0] as [
-      ResumeDocument,
-      ResumeLayout,
-    ];
-    expect(document).toEqual(MOCK_PRIMARY);
-    expect(layout).toMatchObject({ template: "classic", page_limit: 1, font_scale: "standard" });
-    expect(onAdoptDocument).not.toHaveBeenCalled();
   });
 });

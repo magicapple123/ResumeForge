@@ -64,8 +64,8 @@ const bilingual = {
   "bilingual.candidate.placeholder": "先把两边都填上内容，再生成候选",
 
   // ── 术语表 ──────────────────────────────────────────────────
-  "bilingual.glossary.title": "术语表",
-  "bilingual.glossary.hint": "锁定的术语在翻译里必须逐字出现",
+  "bilingual.glossary.title": "固定译法",
+  "bilingual.glossary.hint": "翻译遇到原词时，固定使用指定译法",
   "bilingual.glossary.purpose":
     "固定「原词 → 译法」：生成翻译时命中这些词，就强制使用这里的译法，前后两版读起来一致",
   "bilingual.glossary.empty": "还没有术语，添加一条即可固定译法",
@@ -133,16 +133,14 @@ const bilingual = {
   "bilingual.workspace.tabCompare": "字段对照",
   "bilingual.workspace.tabCandidates": "翻译候选",
   "bilingual.workspace.tabGlossary": "术语表",
-  "bilingual.workspace.translate": "生成翻译",
-  "bilingual.workspace.translateHint": "生成{language}译文，结果进「翻译候选」，逐条确认后才写回",
+  "bilingual.workspace.translate": "生成译文",
+  "bilingual.workspace.translateHint": "按当前简历翻译，只写进英文版，不改当前简历",
   "bilingual.workspace.translateBlockedOnSource":
     "这个版本和当前简历同语言，只作为翻译的源：请切换到目标语言版本再生成翻译",
-  "bilingual.workspace.overwrite.label": "用当前简历覆盖此变体",
-  "bilingual.workspace.overwrite.hint":
-    "把这个变体的正文恢复成当前简历（修复被译文污染的版本）；名称与排版不动",
-  "bilingual.workspace.overwrite.confirmTitle": "用当前简历覆盖这个变体？",
-  "bilingual.workspace.overwrite.confirmDescription":
-    "该变体当前的全部改动会被当前简历替换，无法撤销；覆盖后可重新生成翻译。",
+  "bilingual.workspace.overwrite.label": "恢复为原文副本",
+  "bilingual.workspace.overwrite.hint": "清空这份译文，放回当前简历原文；名称与排版不动",
+  "bilingual.workspace.overwrite.confirmTitle": "恢复为原文副本？",
+  "bilingual.workspace.overwrite.confirmDescription": "清空这份译文，放回当前简历原文；排版不动。",
   "bilingual.workspace.overwrite.confirmOk": "覆盖",
   "bilingual.workspace.overwrite.done": "已用当前简历覆盖这个变体",
   "bilingual.workspace.overwrite.failed": "覆盖没有成功",
@@ -159,6 +157,23 @@ const bilingual = {
   "bilingual.glossary.saved": "术语已保存",
   "bilingual.glossary.deleteFailed": "删除没有成功",
   "bilingual.glossary.loadFailed": "术语表没加载出来",
+
+  // ── 一键生成译文（可撤销） ──────────────────────────────────
+  "bilingual.workspace.dirtyBlocked": "先点顶部「保存修改」再生成译文",
+  "bilingual.workspace.modelMissing": "还没有配置好模型服务",
+  "bilingual.workspace.goSettings": "去设置模型",
+  "bilingual.workspace.writtenBanner": "已写入译文（{count} 处）",
+  "bilingual.workspace.undo": "撤销",
+  "bilingual.workspace.keptBack": "{count} 处锁定内容保留原文，未改动",
+  "bilingual.workspace.viewBlocked": "查看哪几处",
+  "bilingual.workspace.nothingToWrite": "没有可写入的译文，锁定内容均保留原文",
+  "bilingual.workspace.undoDone": "已撤销上次译文写入",
+  "bilingual.candidate.glossaryBlocked": "未用指定译法",
+  "bilingual.candidate.lockBlocked": "锁定保护",
+  "bilingual.glossary.edit": "编辑",
+  "bilingual.glossary.saveEdit": "保存修改",
+  "bilingual.glossary.addAria": "添加术语",
+  "bilingual.glossary.saveEditAria": "保存修改",
 
   // ── W16 变体创建与独立排版（0060 / export-input） ───────────
   "bilingual.variant.created": "已创建语言版本",
@@ -202,10 +217,10 @@ const bilingual = {
 
   // ── v2 文档模型补充（item 路径对照 / 只读字段 / 只读模式） ──
   "bilingual.v2.customHint": "自建板块与自定义字段只在对照里展示，不参与逐项采纳",
-  "bilingual.v2.blockedHint": "{count} 条因事实锁/术语锁定保留原文，未列入候选",
+  "bilingual.v2.blockedHint": "{count} 条因锁定保护保留原文，不会写入这些行的改动",
   "bilingual.v2.readOnly": "只读模式：这份简历当前不可写，只能查看对照与术语表",
-  "bilingual.v2.openInWorkbench": "预览英文版",
-  "bilingual.v2.openInWorkbenchZh": "预览中文版",
+  "bilingual.v2.openInWorkbench": "预览译文",
+  "bilingual.v2.openInWorkbenchZh": "预览译文",
   "bilingual.v2.previewReadOnly": "只读预览",
   "bilingual.preview.title": "译文预览",
   "bilingual.preview.loading": "正在加载译文预览",

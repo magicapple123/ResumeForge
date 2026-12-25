@@ -54,8 +54,8 @@ const bilingual = {
   "bilingual.candidate.note":
     "Adoption changes only selected Fields and leaves all other content unchanged",
   "bilingual.candidate.placeholder": "Add content to both sides before generating candidates",
-  "bilingual.glossary.title": "Glossary",
-  "bilingual.glossary.hint": "Locked terms must appear exactly as specified in translations",
+  "bilingual.glossary.title": "Pinned terms",
+  "bilingual.glossary.hint": "When the source term appears, use the pinned wording",
   "bilingual.glossary.purpose":
     "Pins source → target wording: when a translation hits these terms, the pinned wording is used so both versions read consistently",
   "bilingual.glossary.empty": "No terms yet; add a term to fix its translation",
@@ -119,15 +119,15 @@ const bilingual = {
   "bilingual.workspace.tabGlossary": "Glossary",
   "bilingual.workspace.translate": "Generate translation",
   "bilingual.workspace.translateHint":
-    "Generates the {language} text into “Translation candidates”; nothing is written back until you confirm each entry",
+    "Translates the current resume into the target version only; your current resume stays unchanged",
   "bilingual.workspace.translateBlockedOnSource":
     "This version is in the same language as the current resume and is the source only: switch to the target-language version before translating",
-  "bilingual.workspace.overwrite.label": "Overwrite with current resume",
+  "bilingual.workspace.overwrite.label": "Restore original copy",
   "bilingual.workspace.overwrite.hint":
-    "Restore this variant's content from the current resume (repairs a translation-polluted variant); name and layout are kept",
-  "bilingual.workspace.overwrite.confirmTitle": "Overwrite this variant with the current resume?",
+    "Clears this translation and restores the current resume's original text; name and layout are kept",
+  "bilingual.workspace.overwrite.confirmTitle": "Restore the original copy?",
   "bilingual.workspace.overwrite.confirmDescription":
-    "All changes in this variant will be replaced by the current resume and cannot be undone; you can generate translations again afterwards.",
+    "Clears this translation and restores the current resume's original text; layout is kept.",
   "bilingual.workspace.overwrite.confirmOk": "Overwrite",
   "bilingual.workspace.overwrite.done": "Variant overwritten with the current resume",
   "bilingual.workspace.overwrite.failed": "Overwrite failed",
@@ -145,6 +145,24 @@ const bilingual = {
   "bilingual.glossary.saved": "Term saved",
   "bilingual.glossary.deleteFailed": "Could not delete the term",
   "bilingual.glossary.loadFailed": "Could not load the glossary",
+
+  // One-click translation (undoable)
+  "bilingual.workspace.dirtyBlocked": "Save your changes above before generating a translation",
+  "bilingual.workspace.modelMissing": "Model service is not configured yet",
+  "bilingual.workspace.goSettings": "Configure model",
+  "bilingual.workspace.writtenBanner": "Translation written ({count} entries)",
+  "bilingual.workspace.undo": "Undo",
+  "bilingual.workspace.keptBack": "{count} locked entries kept in the original language",
+  "bilingual.workspace.viewBlocked": "Which entries",
+  "bilingual.workspace.nothingToWrite":
+    "No translation to write; locked entries kept in the original",
+  "bilingual.workspace.undoDone": "Last translation write undone",
+  "bilingual.candidate.glossaryBlocked": "Term not used as specified",
+  "bilingual.candidate.lockBlocked": "Locked content",
+  "bilingual.glossary.edit": "Edit",
+  "bilingual.glossary.saveEdit": "Save changes",
+  "bilingual.glossary.addAria": "Add term",
+  "bilingual.glossary.saveEditAria": "Save changes",
   "bilingual.variant.created": "Language version created",
   "bilingual.variant.createFailed": "Could not create the language version",
   "bilingual.variant.name.zh": "Chinese version",
@@ -189,11 +207,11 @@ const bilingual = {
   "bilingual.v2.customHint":
     "Custom sections and custom fields are shown for comparison only and are not adopted item by item",
   "bilingual.v2.blockedHint":
-    "{count} fields kept in the original language by fact or glossary locks; they are not listed as candidates",
+    "{count} locked entries kept in the original language; these changes are not written",
   "bilingual.v2.readOnly":
     "Read-only mode: this resume cannot be saved right now; comparison and glossary stay available",
-  "bilingual.v2.openInWorkbench": "Preview English version",
-  "bilingual.v2.openInWorkbenchZh": "Preview Chinese version",
+  "bilingual.v2.openInWorkbench": "Preview translation",
+  "bilingual.v2.openInWorkbenchZh": "Preview translation",
   "bilingual.v2.previewReadOnly": "Read-only preview",
   "bilingual.preview.title": "Translation preview",
   "bilingual.preview.loading": "Loading translation preview",

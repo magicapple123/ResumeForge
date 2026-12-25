@@ -72,6 +72,8 @@ export interface TranslateVariantOut {
   glossary_hits: { source: string; target: string }[];
   /** 因事实锁/术语锁定而保留原文的路径（v1 分析路径；界面按 item key 匹配后禁用）。 */
   blocked_fields: string[];
+  /** 其中仅因「未用指定译法」被拦截的路径（子集；用于区分原因）。 */
+  glossary_blocked_fields: string[];
 }
 
 export interface AdoptTranslationOut {
@@ -83,6 +85,8 @@ export interface AdoptTranslationOut {
 export interface TranslateVariantPayload {
   target_language: "zh-CN" | "en-US";
   glossary_locked_only?: boolean;
+  /** True = 以主稿最新文档为翻译原文（一键生成译文链路）；False = 翻变体当前内容。 */
+  from_main?: boolean;
 }
 
 export interface GlossaryTermIn {
@@ -165,14 +169,14 @@ export function adoptTranslation(
   resumeId: number,
   variantId: number,
   items: { path: string; text: string }[],
-  options?: { targetLanguage?: string; signal?: AbortSignal },
+  options?: { targetLanguage?: string; fromMain?: boolean; signal?: AbortSignal },
 ): Promise<AdoptTranslationOut> {
+  const body: Record<string, unknown> = { items };
+  if (options?.targetLanguage) body.target_language = options.targetLanguage;
+  if (options?.fromMain) body.from_main = true;
   return request(variantBase(resumeId) + "/" + variantId + "/adopt", {
     method: "POST",
-    // #17a：带上本次翻译的目标语言，后端据此拦截"写回源语言变体"的误操作。
-    body: JSON.stringify(
-      options?.targetLanguage ? { items, target_language: options.targetLanguage } : { items },
-    ),
+    body: JSON.stringify(body),
     signal: options?.signal,
   });
 }
