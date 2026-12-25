@@ -168,7 +168,7 @@ async def pick_layout_fill(
     except LLMError as exc:
         raise HTTPException(status_code=502, detail=f"AI 挑选没有完成：{exc}") from exc
     except TimeoutError as exc:
-        raise HTTPException(status_code=502, detail="AI 挑选超时，请重试") from exc
+        raise HTTPException(status_code=502, detail="AI 挑选超时") from exc
     except ValueError as exc:
         # 模型返回了不在候选集合里的 key：明确拒绝，前端据此回落规则挑选。
         raise HTTPException(status_code=422, detail=str(exc) or "AI 挑选结果不合法") from exc
