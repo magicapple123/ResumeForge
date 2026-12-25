@@ -1,7 +1,7 @@
 {
   "name": "resumeforge-desktop",
   "productName": "ResumeForge",
-  "version": "2.6.5",
+  "version": "2.6.6",
   "description": "ResumeForge desktop shell",
   "main": "main.js",
   "private": true,
