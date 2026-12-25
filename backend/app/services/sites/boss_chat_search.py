@@ -185,6 +185,9 @@ def select_via_search(
                         job_title or "未提供",
                         matched,
                     )
+                    # 真站实测：点开搜索结果会先更新右栏标题、后渲染输入框；若在输入框出现前就
+                    # 清空搜索框，会话会被重置、输入框再也不出现。必须等输入框就绪后再由 finally 清空。
+                    owner._wait_chat_editor(client)
                     return {
                         "url": state.get("url") or "",
                         "conversation_title": matched,

@@ -105,6 +105,7 @@ class ChatCdp(CdpClient):
         search_results: list[str] | None = None,
         search_titles: list[str] | None = None,
         search_input_present: bool = True,
+        search_editor_ready_after: int = 0,
     ) -> None:
         self.url = start_url
         self.conversations = list(conversations if conversations is not None else [ITEM_TEXT])
@@ -141,6 +142,11 @@ class ChatCdp(CdpClient):
         self.search_input_present = search_input_present
         self.search_queries: list[str] = []
         self.search_clicks = 0
+        # 真站形状：点开搜索结果后右栏标题先更新、输入框后渲染（需再探测若干次）；
+        # 若输入框出现前就清空搜索框，会话会被重置、输入框不再出现。
+        self.search_editor_ready_after = search_editor_ready_after
+        self._search_editor_polls_left = 0
+        self.search_cleared_early = False
         # 按发生顺序记录"人看得懂"的动作：navigate:… / click:x,y / set_file_input:选择器
         self.log: list[str] = []
         self.methods: list[str] = []
@@ -201,6 +207,9 @@ class ChatCdp(CdpClient):
             return json.dumps(self._search_list())
         if "rf:chat-search-clear" in expression:
             self.log.append("search:clear")
+            if self._search_editor_polls_left > 0:
+                self.search_cleared_early = True
+                self.open_conversation = ""
             return json.dumps({"ok": True, "url": self.url})
         return None
 
@@ -286,6 +295,7 @@ class ChatCdp(CdpClient):
             self.open_conversation = (
                 self.search_titles[s_index] if s_index < len(self.search_titles) else TARGET_TITLE
             )
+            self._search_editor_polls_left = self.search_editor_ready_after
             return
         if point == _ENTRY_POINT:
             self.entry_clicks += 1
@@ -309,15 +319,23 @@ class ChatCdp(CdpClient):
     def on_chat(self) -> bool:
         return "/web/geek/chat" in self.url
 
+    def _editor_ready(self) -> bool:
+        """搜索点开候选后的输入框渲染节奏：先等约定次数的探测，被提前清空则永不就绪。"""
+        if self._search_editor_polls_left > 0:
+            self._search_editor_polls_left -= 1
+            return False
+        return not self.search_cleared_early
+
     def _shell(self) -> dict:
         on_chat = self.on_chat
+        editor_ready = self._editor_ready()
         return {
             "url": self.url,
             "title": "聊天",
             "on_chat": on_chat,
             "shell_found": on_chat,
-            "chat_input_found": on_chat and self.chat_input_present,
-            "image_input_found": on_chat and self.image_input_present,
+            "chat_input_found": on_chat and self.chat_input_present and editor_ready,
+            "image_input_found": on_chat and self.image_input_present and editor_ready,
             "chat_image_button_found": on_chat and self.send_button_present,
             "file_input_count": 2 if on_chat else 0,
             "list_items": len(self.conversations) if on_chat else 0,

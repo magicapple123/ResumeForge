@@ -59,6 +59,21 @@ def test_list_scroll_miss_falls_back_to_search_and_verifies_right_pane() -> None
     assert COMPANY in adapter.greeting_image_target
 
 
+def test_search_waits_for_editor_before_clearing_search_box() -> None:
+    """真站形状：点开搜索结果后标题先到、输入框后到；输入框出现前清空搜索框会让会话作废。"""
+
+    client = make_client(search_editor_ready_after=2)
+
+    adapter, strategy = upload_with_adapter(client, company=COMPANY, job_title=JOB_TITLE)
+
+    assert strategy == "dom_input"
+    assert not client.search_cleared_early
+    assert client.search_clicks >= 1
+    assert search_click_index(client) < client.log.index("search:clear")
+    assert len(client.file_inputs) == 1
+    assert COMPANY in adapter.greeting_image_target
+
+
 def test_search_candidate_with_wrong_right_title_is_never_uploaded() -> None:
     client = make_client(search_titles=[OTHER_TITLE])
 
