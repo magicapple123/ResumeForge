@@ -198,7 +198,10 @@ export default function CompareTable({ data }: CompareTableProps) {
         : t("analyticsPage.v5.compare.noteRepeat");
 
   return (
-    <section className="tile compare" aria-label={t("analyticsPage.v5.compare.title")}>
+    <section
+      className={`tile compare${rows.length >= 6 ? " is-dense" : ""}`}
+      aria-label={t("analyticsPage.v5.compare.title")}
+    >
       <div className="pair">
         <h2>
           {t("analyticsPage.v5.compare.title")}
@@ -231,9 +234,7 @@ export default function CompareTable({ data }: CompareTableProps) {
         dataSource={rows}
         columns={columns}
         scroll={{ x: dim === 1 || dim === 2 ? 590 : 760 }}
-        pagination={
-          rows.length > 5 ? { pageSize: 3, size: "small", showSizeChanger: false } : false
-        }
+        pagination={false}
       />
       <div className="tip dataNote">
         {note}

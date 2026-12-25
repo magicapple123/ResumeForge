@@ -277,6 +277,19 @@
   animation-delay: 0.16s;
 }
 
+/*
+ * 对比表不翻页：6 行（渠道固定 6 类）靠收紧单元格纵向内边距装进原 5 行的卡高，
+ * 既不在卡片内出现纵向滚动条，也不把卡片撑高；超过 6 行时自然增高、不裁切。
+ */
+.rv .compare.is-dense table thead th.ant-table-cell,
+.rv .compare.is-dense table tbody td.ant-table-cell {
+  padding-block: 3px !important;
+}
+
+.rv .compare.is-dense table thead th.ant-table-cell {
+  padding-block: 6.5px !important;
+}
+
 .rv .compare .pair {
   margin-bottom: 14px;
 }

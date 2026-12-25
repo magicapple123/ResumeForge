@@ -209,7 +209,7 @@ describe("投递效果对比", () => {
     expect(screen.queryByText("Backend v1")).toBeNull();
   });
 
-  it("渠道超过 5 行进入分页，按投递数排序", async () => {
+  it("渠道超过 5 行不再分页：全部行展示、进入紧凑密度、仍按投递数排序", async () => {
     const { container } = renderV5({
       channel_stats: [
         channelRow("job_platform", 37, 11),
@@ -221,7 +221,32 @@ describe("投递效果对比", () => {
       ],
     });
     await screen.findByText("job_platform");
-    expect(container.querySelector(".ant-pagination")).not.toBeNull();
+    for (const label of ["official_website", "referral", "unknown", "headhunter", "other"]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(container.querySelector(".ant-pagination")).toBeNull();
+    expect(container.querySelector(".tile.compare.is-dense")).not.toBeNull();
+    const rowLabels = [...container.querySelectorAll(".tile.compare tbody tr.ant-table-row")].map(
+      (row) => (row.querySelector("td")?.textContent || "").replace(/\s+/g, ""),
+    );
+    expect(rowLabels).toHaveLength(6);
+    expect(rowLabels[0]).toContain("job_platform");
+    expect(rowLabels[5]).toContain("other");
+  });
+
+  it("5 行以内沿用常规密度，也不出现分页", async () => {
+    const { container } = renderV5({
+      channel_stats: [
+        channelRow("job_platform", 37, 11),
+        channelRow("official_website", 34, 7),
+        channelRow("referral", 19, 6),
+        channelRow("unknown", 13, 1),
+        channelRow("other", 8, 0),
+      ],
+    });
+    await screen.findByText("job_platform");
+    expect(container.querySelector(".ant-pagination")).toBeNull();
+    expect(container.querySelector(".tile.compare.is-dense")).toBeNull();
   });
 
   it("零分母行比率回退破折号，不画假精度", () => {
