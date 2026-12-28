@@ -1,0 +1,289 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Six built-in resume templates: colour, typography, heading style, spacing and inline columns. */
+/* 1. classic: deep blue, left accent bar on section headings, standard spacing. */
+.rf-tpl-classic {
+  padding: 42px 46px;
+}
+.rf-tpl-classic .rf-resume-name {
+  color: #17365d;
+}
+.rf-tpl-classic .rf-resume-header {
+  border-bottom: 2px solid #1f4e79;
+}
+.rf-tpl-classic .rf-resume-section-title {
+  padding-left: 10px;
+  border-left: 4px solid #1f4e79;
+  color: #17365d;
+}
+.rf-tpl-classic .rf-bullet::before {
+  color: #1f4e79;
+}
+
+/* 2. modern: teal accent, pill section headings, tinted inline tags. */
+.rf-tpl-modern {
+  padding: 36px 42px;
+  color: #1e293b;
+}
+.rf-tpl-modern .rf-resume-name {
+  color: #0f766e;
+}
+.rf-tpl-modern .rf-resume-header {
+  border-bottom: 1px solid #99d5cd;
+  padding-bottom: 14px;
+}
+.rf-tpl-modern .rf-resume-section-title {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #e7f5f2;
+  color: #0f5f59;
+  font-size: 14px;
+}
+.rf-tpl-modern .rf-item--title {
+  color: #0f5f59;
+}
+.rf-tpl-modern .rf-bullet::before {
+  color: #0f766e;
+}
+.rf-tpl-modern .rf-inline-entry {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #f1faf8;
+}
+
+/* 3. compact: thin rules, tight spacing, small type, three-column inline grid. */
+.rf-tpl-compact {
+  padding: 28px 32px;
+  font-size: 12.5px;
+  line-height: 1.46;
+  color: #1e293b;
+}
+.rf-tpl-compact .rf-resume-header {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #cbd5e1;
+}
+.rf-tpl-compact .rf-resume-name {
+  font-size: 23px;
+  color: #0f172a;
+}
+.rf-tpl-compact .rf-resume-subtitle {
+  font-size: 12.5px;
+  margin-top: 4px;
+}
+.rf-tpl-compact .rf-resume-photo {
+  width: 68px;
+  height: 86px;
+}
+.rf-tpl-compact .rf-resume-section {
+  margin-top: 12px;
+}
+.rf-tpl-compact .rf-resume-section-title {
+  margin-bottom: 5px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #cbd5e1;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  color: #334155;
+}
+.rf-tpl-compact .rf-entry-list {
+  gap: 6px;
+}
+.rf-tpl-compact .rf-item--title {
+  font-size: 12.8px;
+}
+.rf-tpl-compact .rf-bullet,
+.rf-tpl-compact .rf-paragraph {
+  margin-top: 2px;
+  font-size: 12.2px;
+  line-height: 1.46;
+}
+.rf-tpl-compact .rf-bullet::before {
+  color: #475569;
+}
+.rf-tpl-compact .rf-inline-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 16px;
+}
+.rf-tpl-compact .rf-inline-entry {
+  font-size: 12.2px;
+}
+
+/* 4. elegant: centered serif headings, warm burgundy accent, generous whitespace. */
+.rf-tpl-elegant {
+  padding: 52px 56px;
+  font-family: Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #2b2622;
+}
+.rf-tpl-elegant .rf-resume-header {
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #d8c6b3;
+  text-align: center;
+}
+.rf-tpl-elegant .rf-resume-name {
+  font-size: 30px;
+  letter-spacing: 0.08em;
+  color: #5b1a1a;
+}
+.rf-tpl-elegant .rf-resume-subtitle {
+  color: #6b5d50;
+}
+.rf-tpl-elegant .rf-resume-contacts {
+  justify-content: center;
+}
+.rf-tpl-elegant .rf-resume-section {
+  margin-top: 22px;
+}
+.rf-tpl-elegant .rf-resume-section-title {
+  margin-bottom: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #d8c6b3;
+  color: #6b1f1f;
+  font-size: 16px;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.rf-tpl-elegant .rf-item--title {
+  color: #3a2f27;
+}
+.rf-tpl-elegant .rf-bullet::before {
+  content: "–";
+  color: #7f1d1d;
+}
+.rf-tpl-elegant .rf-entry-list {
+  gap: 12px;
+}
+
+/* 5. minimal: black/grey only, uppercase letter-spaced headings, hairline rule. */
+.rf-tpl-minimal {
+  padding: 44px 48px;
+  color: #111827;
+}
+.rf-tpl-minimal .rf-resume-header {
+  border-bottom: 1px solid #111827;
+  padding-bottom: 14px;
+}
+.rf-tpl-minimal .rf-resume-name {
+  color: #111827;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.rf-tpl-minimal .rf-resume-subtitle,
+.rf-tpl-minimal .rf-resume-contacts,
+.rf-tpl-minimal .rf-header-meta,
+.rf-tpl-minimal .rf-item--meta,
+.rf-tpl-minimal .rf-item--trail {
+  color: #4b5563;
+}
+.rf-tpl-minimal .rf-resume-section-title {
+  padding-bottom: 3px;
+  border-bottom: 1px solid #111827;
+  color: #111827;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.rf-tpl-minimal .rf-item--title {
+  color: #111827;
+  font-weight: 600;
+}
+.rf-tpl-minimal .rf-bullet::before {
+  color: #111827;
+}
+.rf-tpl-minimal .rf-resume-photo {
+  border-color: #9ca3af;
+  border-radius: 0;
+  filter: grayscale(1);
+}
+
+/* 6. scholar: pure black/white serif, ruled bold headings, three-column inline grid. */
+.rf-tpl-scholar {
+  padding: 36px 40px;
+  font-family: Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
+  font-size: 13px;
+  line-height: 1.52;
+  color: #000;
+}
+.rf-tpl-scholar .rf-resume-header {
+  padding-bottom: 12px;
+  border-bottom: 2px solid #000;
+}
+.rf-tpl-scholar .rf-resume-name {
+  font-size: 26px;
+  color: #000;
+  letter-spacing: 0;
+}
+.rf-tpl-scholar .rf-resume-subtitle,
+.rf-tpl-scholar .rf-resume-contacts,
+.rf-tpl-scholar .rf-header-meta {
+  color: #1f1f1f;
+}
+.rf-tpl-scholar .rf-resume-section {
+  margin-top: 14px;
+}
+.rf-tpl-scholar .rf-resume-section-title {
+  padding-bottom: 2px;
+  border-bottom: 1px solid #000;
+  color: #000;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.rf-tpl-scholar .rf-item--title {
+  color: #000;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.rf-tpl-scholar .rf-item--meta,
+.rf-tpl-scholar .rf-item--trail {
+  color: #262626;
+}
+.rf-tpl-scholar .rf-bullet,
+.rf-tpl-scholar .rf-paragraph {
+  font-size: 12.8px;
+  line-height: 1.52;
+}
+.rf-tpl-scholar .rf-bullet::before {
+  color: #000;
+}
+.rf-tpl-scholar .rf-inline-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 18px;
+}
+.rf-tpl-scholar .rf-inline-entry {
+  font-size: 12.8px;
+}
+.rf-tpl-scholar .rf-resume-photo {
+  border-color: #000;
+  border-radius: 0;
+  filter: grayscale(1);
+}
+
+/* Narrow viewports: template padding and multi-column overrides. */
+@media screen and (max-width: 600px) {
+  .rf-tpl-classic {
+    padding: 26px 20px;
+  }
+  .rf-tpl-modern {
+    padding: 22px 18px;
+  }
+  .rf-tpl-compact {
+    padding: 20px 16px;
+  }
+  .rf-tpl-elegant {
+    padding: 28px 22px;
+  }
+  .rf-tpl-scholar {
+    padding: 22px 18px;
+  }
+  .rf-tpl-compact .rf-inline-grid,
+  .rf-tpl-scholar .rf-inline-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

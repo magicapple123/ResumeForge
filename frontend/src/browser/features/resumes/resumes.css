@@ -1,0 +1,335 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Resumes page, editor, preview shell and print isolation (browser preview build only). */
+
+.resumes-page {
+  min-width: 0;
+}
+.resume-page-actions {
+  justify-content: flex-end;
+}
+.resume-toolbar-card {
+  padding: 10px 12px;
+}
+.resume-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.resume-search {
+  flex: 1 1 260px;
+  max-width: 460px;
+}
+.resume-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.resume-touch {
+  min-height: 40px;
+}
+.resume-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  align-items: stretch;
+}
+.resume-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.resume-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.resume-card-title {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 650;
+  color: #172b45;
+  overflow-wrap: anywhere;
+}
+.resume-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.resume-card-meta {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+  color: #33475f;
+}
+.resume-card-meta > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.resume-card-meta dt {
+  flex: 0 0 auto;
+  color: #65758a;
+}
+.resume-card-meta dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.resume-card-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f5f8fc;
+  color: #42546c;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.resume-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.resume-card-actions > * {
+  flex: 0 0 auto;
+}
+
+/* Structured editor */
+.resume-editor-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.resume-editor-create-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.resume-create-ai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.resume-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+.resume-form-grid-full {
+  grid-column: 1 / -1;
+}
+.resume-editor-body {
+  border-top: 1px solid #e3eaf3;
+  padding-top: 12px;
+}
+.resume-editor-heading {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 650;
+  color: #1a3354;
+}
+.resume-body-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.resume-editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid #e3eaf3;
+  border-radius: 10px;
+}
+.resume-editor-legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #33475f;
+}
+.resume-editor-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 3px solid #dbe6f3;
+}
+.resume-editor-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.resume-editor-entry-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #65758a;
+}
+.resume-editor-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.resume-editor-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.resume-editor-label {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: #42546c;
+  overflow-wrap: anywhere;
+}
+.resume-icon-btn {
+  flex: 0 0 auto;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+}
+.resume-save-error {
+  margin-top: 4px;
+}
+.resume-discard-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.resume-discard-text {
+  margin-right: auto;
+  color: #b45309;
+  font-size: 13px;
+}
+.resume-raw-json {
+  max-height: 420px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid #e3eaf3;
+  border-radius: 8px;
+  background: #f5f8fc;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Preview shell + print isolation */
+.resume-preview-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.resume-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.resume-preview-toolbar-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.resume-preview-hint {
+  font-size: 12.5px;
+}
+.resume-raw-toolbar {
+  justify-content: flex-start;
+}
+.resume-preview-stage {
+  max-height: 66vh;
+  padding: 16px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #e8edf4;
+}
+.resume-print-root {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .resume-page-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .resume-page-actions > * {
+    flex: 1 1 auto;
+  }
+  .resume-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .resume-grid {
+    grid-template-columns: 1fr;
+  }
+  .resume-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .resume-card-actions > * {
+    flex: 1 1 auto;
+  }
+  .resume-preview-stage {
+    max-height: 62vh;
+    padding: 8px;
+    border-radius: 8px;
+  }
+  .resume-preview-toolbar-main {
+    width: 100%;
+  }
+  .resume-preview-toolbar-main > * {
+    flex: 1 1 auto;
+  }
+  .resume-discard-text {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+  .resume-discard-bar > * {
+    flex: 1 1 auto;
+  }
+  .resume-editor-section {
+    padding: 8px;
+  }
+}
+
+@media print {
+  body.resume-printing {
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body.resume-printing > *:not(.resume-print-root) {
+    display: none !important;
+  }
+  body.resume-printing .resume-print-root {
+    display: block !important;
+  }
+  body.resume-printing .resume-print-root .rf-resume-paper {
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

@@ -30,10 +30,15 @@
     "smoke": "playwright test",
     "smoke:headed": "playwright test --headed",
     "format": "prettier --write src vite.config.ts vitest.config.ts eslint.config.js package.json index.html",
-    "format:check": "prettier --check src vite.config.ts vitest.config.ts eslint.config.js package.json index.html"
+    "format:check": "prettier --check src vite.config.ts vitest.config.ts eslint.config.js package.json index.html",
+    "dev:browser": "vite --mode browser",
+    "build:browser": "tsc --noEmit && vite build --mode browser",
+    "preview:browser": "vite preview --mode browser",
+    "test:browser": "playwright test --config playwright.browser.config.ts"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "antd": "^6.7.2",
     "dayjs": "^1.11.23",
     "jszip": "^3.10.2",
@@ -59,6 +64,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "fake-indexeddb": "6.2.9",
     "globals": "17.14.0",
     "jsdom": "31.0.1",
     "prettier": "3.10.1",

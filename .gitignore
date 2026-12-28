@@ -15,6 +15,7 @@ htmlcov/
 # ===== Node =====
 node_modules/
 dist/
+dist-browser/
 coverage/
 *.tsbuildinfo
 node_modules/.tmp/

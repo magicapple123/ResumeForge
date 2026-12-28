@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+export default {
+  "browserProfile.namespace": "Profile",
+  "browserProfile.title": "Profile",
+  "browserProfile.description":
+    "Maintain basic info and experience here. Edits stay in this browser; nothing is uploaded. Photos and contact details stay local unless you export them.",
+  "browserProfile.loading": "Loading your profile…",
+  "browserProfile.notice.custom":
+    "Shows only the 13 built-in sections. Custom sections and extra desktop fields are not shown or edited here; their data is preserved for the desktop app.",
+  "browserProfile.notice.empty":
+    "Your profile is empty. Start with any section below, fill it in and save.",
+  "browserProfile.header.filled": "{count} fields filled",
+  "browserProfile.header.unsaved": "{count} unsaved changes",
+  "browserProfile.nav.label": "Profile section navigation",
+  "browserProfile.nav.title": "Sections",
+  "browserProfile.nav.mobileLabel": "Jump to",
+  "browserProfile.nav.mobilePlaceholder": "Choose a section",
+  "browserProfile.nav.mobileAria": "Choose a profile section to jump to",
+  "browserProfile.error.loadTitle": "Could not load the profile",
+  "browserProfile.error.retryLoad": "Retry loading",
+  "browserProfile.error.saveTitle": "Could not save {section}; changes were not applied",
+  "browserProfile.error.deleteTitle": "Could not delete from {section}; the entry is still there",
+  "browserProfile.error.retrySave": "Retry save",
+  "browserProfile.error.retryDelete": "Retry delete",
+  "browserProfile.empty.section": "No entries yet. Add one to start editing.",
+  "browserProfile.section.add": "Add entry",
+  "browserProfile.section.save": "Save changes",
+  "browserProfile.section.saveAria": "Save changes to {section}",
+  "browserProfile.section.filledCount": "{count} filled",
+  "browserProfile.section.dirty": "Unsaved changes",
+  "browserProfile.section.lastSaved": "Last saved: {time}",
+  "browserProfile.entry.title": "Entry {index}",
+  "browserProfile.entry.deleteAria": "Delete entry {index} in {section}",
+  "browserProfile.entry.draftRemoveAria": "Remove this unsaved draft",
+  "browserProfile.status.newDraft": "Unsaved",
+  "browserProfile.delete.title": "Delete this entry?",
+  "browserProfile.delete.description":
+    "This entry will be deleted and cannot be undone in the browser edition",
+  "browserProfile.delete.confirm": "Delete this entry",
+  "browserProfile.delete.button": "Delete entry",
+  "browserProfile.delete.draftTitle": "Remove this draft?",
+  "browserProfile.delete.draftDescription":
+    "Unsaved text in this draft will be discarded; saved entries are unaffected",
+  "browserProfile.delete.draftConfirm": "Remove draft",
+  "browserProfile.delete.draftButton": "Remove draft",
+  "browserProfile.save.successTitle": "Saved in this browser",
+  "browserProfile.save.successDetail":
+    "Changes to {section} are saved. Data stays in this browser; export a backup regularly.",
+  "browserProfile.toast.saved": "Saved {section}",
+  "browserProfile.toast.deleted": "Deleted an entry from {section}",
+  "browserProfile.field.datePlaceholder": "e.g. 2022.09",
+  "browserProfile.field.enumPlaceholder": "Choose or type",
+  "browserProfile.photo.choose": "Choose photo",
+  "browserProfile.photo.replace": "Replace photo",
+  "browserProfile.photo.remove": "Remove photo",
+  "browserProfile.photo.hint":
+    "PNG, JPEG or WebP up to {size}. The photo is stored only in this browser.",
+  "browserProfile.photo.inputLabel": "Upload {name}",
+  "browserProfile.photo.previewAlt": "Preview of {name}",
+  "browserProfile.photo.errorType":
+    "Only PNG, JPEG or WebP images are supported. Choose another file.",
+  "browserProfile.photo.errorEmpty": "The file is empty. Choose another photo.",
+  "browserProfile.photo.errorSize": "The photo must be {size} or smaller. Choose a smaller file.",
+  "browserProfile.photo.errorRead": "Could not read the photo. Choose the file again.",
+  "browserProfile.photo.referenceOnly":
+    "This photo is a desktop reference that cannot be previewed in the browser. Upload a new photo to replace it.",
+  "browserProfile.photo.processing": "Processing photo…",
+} as const;

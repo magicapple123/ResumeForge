@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Version drawer, preview badge, update prompt and offline banner (browser preview). */
+.bp-pwa {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.bp-pwa-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.bp-pwa-section-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #1a3354;
+}
+.bp-pwa-kv {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bp-pwa-kv-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bp-pwa-kv-label {
+  flex: 0 0 auto;
+  color: #65758a;
+}
+.bp-pwa-kv-value {
+  min-width: 0;
+  text-align: right;
+  color: #18263a;
+  overflow-wrap: anywhere;
+}
+.bp-pwa-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #24364d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.bp-pwa-list li {
+  overflow-wrap: anywhere;
+}
+.bp-pwa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bp-pwa-status {
+  margin: 0;
+}
+.bp-pwa-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  max-width: 100%;
+  padding: 2px 4px;
+}
+.bp-pwa-preview-tag {
+  margin-inline-end: 0;
+}
+.bp-pwa-badge-version {
+  max-width: 220px;
+  overflow: hidden;
+  color: #5a6b81;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bp-pwa-badge-version:empty {
+  display: none;
+}
+.bp-pwa-update {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.bp-pwa-update-notice {
+  margin-top: 8px;
+}
+.bp-pwa-install {
+  align-self: flex-start;
+}
+@media (max-width: 575px) {
+  .bp-pwa-kv-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .bp-pwa-kv-value {
+    text-align: left;
+  }
+  .bp-pwa-badge-version {
+    display: none;
+  }
+  .bp-pwa-actions {
+    width: 100%;
+  }
+}

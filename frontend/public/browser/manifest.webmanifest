@@ -1,0 +1,40 @@
+{
+  "id": "/ResumeForge/",
+  "name": "ResumeForge 浏览器预览版",
+  "short_name": "ResumeForge",
+  "description": "在浏览器本地管理简历、岗位与投递记录，数据只保存在当前浏览器。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/ResumeForge/",
+  "scope": "/ResumeForge/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1f5fbf",
+  "background_color": "#f4f7fb",
+  "icons": [
+    {
+      "src": "/ResumeForge/browser/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ResumeForge/browser/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ResumeForge/browser/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/ResumeForge/browser/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

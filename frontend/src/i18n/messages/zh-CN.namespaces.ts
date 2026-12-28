@@ -38,6 +38,7 @@ import external from "./zh-CN.external";
 // 外部简历「在应用内改字 / 历史版本」（issue #5）：编辑流程与只读详情是两件事。
 import externalEdit from "./zh-CN.externalEdit";
 import mail from "./zh-CN.mail";
+import browser from "./zh-CN.browser";
 import ocrScan from "./zh-CN.ocrScan";
 import voiceMemo from "./zh-CN.voiceMemo";
 import responsive from "./zh-CN.responsive";
@@ -482,6 +483,7 @@ const namespaces = {
   ...externalEdit,
   /** 求职邮件中心（2026-12）：邮件列表/阅读/回复/附件/AI/投投范围。 */
   ...mail,
+  ...browser,
 } as const;
 
 export default namespaces;

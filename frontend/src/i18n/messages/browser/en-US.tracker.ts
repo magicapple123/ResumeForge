@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: Apache-2.0
+/** Browser tracker page: applications, status history, reminders and their forms. */
+const browserTracker = {
+  "browserTracker.namespace": "Tracker",
+
+  // Page and actions
+  "browserTracker.page.title": "Applications & reminders",
+  "browserTracker.page.description":
+    "Track each application and schedule interviews, assessments and follow-ups. Data stays in this browser.",
+  "browserTracker.page.tabTracks": "Applications",
+  "browserTracker.page.tabReminders": "Reminders",
+  "browserTracker.page.tabsAria": "Applications and reminders views",
+  "browserTracker.page.trackDeepLinkMissing":
+    "The linked application does not exist or was deleted.",
+  "browserTracker.page.reminderDeepLinkMissing":
+    "The linked reminder does not exist or was deleted.",
+  "browserTracker.page.jobFilterChip": "Only for job: {job}",
+  "browserTracker.page.clearJobFilter": "Clear job filter",
+  "browserTracker.action.addTrack": "Add application",
+  "browserTracker.action.addReminder": "Add reminder",
+  "browserTracker.action.saveTrack": "Save application",
+  "browserTracker.action.saveReminder": "Save reminder",
+  "browserTracker.action.edit": "Edit",
+  "browserTracker.action.delete": "Delete",
+  "browserTracker.action.clearFilters": "Clear filters",
+  "browserTracker.action.editExisting": "Edit the existing record",
+  "browserTracker.action.viewHistory": "Status history",
+  "browserTracker.action.complete": "Mark done",
+  "browserTracker.action.reopen": "Reopen",
+  "browserTracker.action.deleteTrack": "Delete this application",
+  "browserTracker.action.deleteReminder": "Delete this reminder",
+  "browserTracker.value.notSet": "Not set",
+  "browserTracker.fallback.company": "(No company)",
+  "browserTracker.fallback.title": "(No role)",
+
+  // Summary
+  "browserTracker.summary.tracksAria": "Application summary",
+  "browserTracker.summary.remindersAria": "Reminder summary",
+  "browserTracker.summary.total": "Applications",
+  "browserTracker.summary.active": "In progress",
+  "browserTracker.summary.offer": "Offers",
+  "browserTracker.summary.closed": "Closed",
+  "browserTracker.summary.month": "Applied this month",
+  "browserTracker.summary.remindersOpen": "Open reminders",
+  "browserTracker.summary.overdue": "Overdue",
+  "browserTracker.summary.soon": "Due within 24h",
+  "browserTracker.summary.completed": "Completed",
+
+  // Errors and hints
+  "browserTracker.error.load":
+    "Could not load applications and reminders. Retry; if it persists, check browser storage permissions.",
+  "browserTracker.error.history": "Could not load the status history. Retry.",
+
+  // Application filters and empty states
+  "browserTracker.filter.searchPlaceholder": "Search company, role, stage, next step or notes",
+  "browserTracker.filter.searchAria": "Search applications",
+  "browserTracker.filter.statusAria": "Filter by application status",
+  "browserTracker.filter.allStatuses": "All statuses",
+  "browserTracker.filter.resultCount": "{count} in total",
+  "browserTracker.empty.tracks":
+    "No applications yet. Add your first one to start tracking progress.",
+  "browserTracker.empty.tracksFiltered": "No applications match the current search or filters.",
+  "browserTracker.list.tracksAria": "Application list",
+
+  // Application card
+  "browserTracker.track.stageNote": "Stage note",
+  "browserTracker.track.appliedAt": "Applied on",
+  "browserTracker.track.nextAction": "Next step",
+  "browserTracker.track.nextActionDate": "Due date",
+  "browserTracker.track.resume": "Resume",
+  "browserTracker.track.resumeHistorical": "Historical link: {title}",
+  "browserTracker.track.channel": "Channel",
+  "browserTracker.track.link": "Link",
+  "browserTracker.track.job": "Linked job",
+  "browserTracker.track.linkAria": "Open the link for {title} at {company} (new tab)",
+  "browserTracker.track.quickStatusAria": "Change the application status for {title} at {company}",
+  "browserTracker.track.quickStatusHint":
+    "Changing the status sets the status date to today and adds it to the status history.",
+  "browserTracker.track.quickStatusLabel": "Quick status change",
+  "browserTracker.track.historyAria": "View the status history for {title} at {company}",
+  "browserTracker.track.editAria": "Edit the application for {title} at {company}",
+  "browserTracker.track.deleteAria": "Delete the application for {title} at {company}",
+  "browserTracker.track.overdueDate": "Overdue",
+  "browserTracker.track.updatedAt": "Updated {date}",
+
+  // Application status and channel display names (protocol values live in types/tracker.ts)
+  "browserTracker.status.applied": "Applied",
+  "browserTracker.status.screening": "Screening",
+  "browserTracker.status.assessment": "Assessment",
+  "browserTracker.status.interview": "Interview",
+  "browserTracker.status.offer": "Offer",
+  "browserTracker.status.rejected": "Rejected",
+  "browserTracker.status.unknown": "To confirm",
+  "browserTracker.channel.unknown": "Unknown",
+  "browserTracker.channel.referral": "Referral",
+  "browserTracker.channel.official_website": "Company website",
+  "browserTracker.channel.job_platform": "Job platform",
+  "browserTracker.channel.headhunter": "Headhunter or agency",
+  "browserTracker.channel.other": "Other",
+
+  // Application form
+  "browserTracker.trackForm.titleCreate": "Add application",
+  "browserTracker.trackForm.titleEdit": "Edit application",
+  "browserTracker.trackForm.field.company": "Company",
+  "browserTracker.trackForm.field.title": "Role",
+  "browserTracker.trackForm.field.status": "Status",
+  "browserTracker.trackForm.field.stageNote": "Stage note",
+  "browserTracker.trackForm.field.appliedAt": "Applied on",
+  "browserTracker.trackForm.field.statusDate": "Status date",
+  "browserTracker.trackForm.field.nextAction": "Next step",
+  "browserTracker.trackForm.field.nextActionDate": "Next step date",
+  "browserTracker.trackForm.field.channel": "Channel",
+  "browserTracker.trackForm.field.link": "Link",
+  "browserTracker.trackForm.field.note": "Notes",
+  "browserTracker.trackForm.field.job": "Linked job",
+  "browserTracker.trackForm.field.resume": "Linked resume",
+  "browserTracker.trackForm.placeholder.company": "e.g. Example Tech",
+  "browserTracker.trackForm.placeholder.title": "e.g. Backend engineering intern",
+  "browserTracker.trackForm.placeholder.stageNote": "e.g. Second round or HR round",
+  "browserTracker.trackForm.placeholder.nextAction": "e.g. Confirm the interview time",
+  "browserTracker.trackForm.placeholder.link": "e.g. https://jobs.example.com/apply",
+  "browserTracker.trackForm.placeholder.note": "Additional notes (optional)",
+  "browserTracker.trackForm.placeholder.job": "Pick a linked job (searchable)",
+  "browserTracker.trackForm.placeholder.resume": "Pick the resume used for this application",
+  "browserTracker.trackForm.hint.statusDate":
+    "The date on the notice; quick status changes use today",
+  "browserTracker.trackForm.hint.link": "Optional; http or https only",
+  "browserTracker.trackForm.hint.resume":
+    "Saves a title snapshot of the selected resume; clearing the link keeps the snapshot",
+  "browserTracker.trackForm.hint.dates": "Dates can be left empty",
+  "browserTracker.trackForm.required.company": "Enter the company name",
+  "browserTracker.trackForm.required.title": "Enter the role title",
+  "browserTracker.trackForm.required.status": "Select a status",
+  "browserTracker.trackForm.required.channel": "Select a channel",
+  "browserTracker.trackForm.max.company": "Company name must be at most 128 characters",
+  "browserTracker.trackForm.max.title": "Role title must be at most 128 characters",
+  "browserTracker.trackForm.max.stageNote": "Stage note must be at most 64 characters",
+  "browserTracker.trackForm.max.nextAction": "Next step must be at most 255 characters",
+  "browserTracker.trackForm.max.note": "Notes must be at most 4000 characters",
+  "browserTracker.trackForm.linkTooLong": "A link can be at most {max} characters",
+  "browserTracker.trackForm.linkInvalid": "Enter a complete URL, e.g. https://example.com/apply",
+  "browserTracker.trackForm.linkProtocol": "Only http:// or https:// links are supported",
+  "browserTracker.trackForm.duplicate":
+    "An application with this company and role already exists. Edit the existing record instead.",
+  "browserTracker.trackForm.duplicateDeleted":
+    "An application with this company and role already exists (deleted but still holding the unique key), so it cannot be added.",
+
+  // Status history drawer
+  "browserTracker.history.title": "Status history",
+  "browserTracker.history.loading": "Loading status history...",
+  "browserTracker.history.empty":
+    "This record has no status history yet; older imported data may not include events.",
+  "browserTracker.history.count": "{count} status changes",
+  "browserTracker.history.initial": "(Created)",
+  "browserTracker.history.eventAt": "Recorded at",
+  "browserTracker.history.statusDate": "Business date",
+  "browserTracker.history.source": "Source",
+  "browserTracker.history.source.manual": "Manual",
+  "browserTracker.history.source.system": "System",
+  "browserTracker.history.source.unknown": "Other source: {source}",
+  "browserTracker.history.confirmed": "Confirmed",
+  "browserTracker.history.unconfirmed": "Unconfirmed",
+  "browserTracker.history.detailsTitle": "Record details",
+  "browserTracker.history.remindersTitle": "Linked reminders",
+  "browserTracker.history.remindersEmpty": "No linked reminders",
+  "browserTracker.history.remindersNote":
+    "Deleting this application keeps its reminders but unlinks them.",
+  "browserTracker.history.evidence": "Evidence",
+  "browserTracker.history.orderHint": "Newest first",
+
+  // Reminder list
+  "browserTracker.reminders.inAppHint":
+    "Reminders appear only on this page and in the summary above; no browser or system notifications are sent.",
+  "browserTracker.reminders.overdueNotice": "{count} reminders are overdue; handle them soon.",
+  "browserTracker.reminders.count": "{count} reminders",
+  "browserTracker.reminders.filterAria": "Filter reminders by state",
+  "browserTracker.reminders.filter.all": "All",
+  "browserTracker.reminders.filter.active": "Open",
+  "browserTracker.reminders.filter.completed": "Completed",
+  "browserTracker.reminders.showAll": "Show all reminders",
+  "browserTracker.empty.reminders":
+    "No reminders yet. Note down interviews, assessment deadlines or HR follow-ups.",
+  "browserTracker.empty.remindersFiltered": "No reminders match this filter.",
+  "browserTracker.list.remindersAria": "Reminder list",
+  "browserTracker.reminder.due": "Remind at",
+  "browserTracker.reminder.note": "Notes",
+  "browserTracker.reminder.track": "Linked application",
+  "browserTracker.reminder.job": "Linked job",
+  "browserTracker.reminder.resume": "Linked resume",
+  "browserTracker.reminder.occurrenceLabel": "Occurrence",
+  "browserTracker.reminder.occurrence.pending": "Pending",
+  "browserTracker.reminder.occurrence.done": "Done",
+  "browserTracker.reminder.occurrence.skipped": "Skipped",
+  "browserTracker.reminder.occurrence.none": "None",
+  "browserTracker.reminder.completeAria": "Mark reminder {title} as done",
+  "browserTracker.reminder.reopenAria": "Reopen reminder {title}",
+  "browserTracker.reminder.editAria": "Edit reminder {title}",
+  "browserTracker.reminder.deleteAria": "Delete reminder {title}",
+  "browserTracker.reminder.state.overdue": "Overdue",
+  "browserTracker.reminder.state.soon": "Due soon",
+  "browserTracker.reminder.state.upcoming": "Upcoming",
+  "browserTracker.reminder.state.completed": "Completed",
+  "browserTracker.reminder.stateAria": "Reminder state: {state}",
+  "browserTracker.reminder.kind.interview": "Interview",
+  "browserTracker.reminder.kind.assessment_deadline": "Assessment deadline",
+  "browserTracker.reminder.kind.hr_reply": "HR follow-up",
+  "browserTracker.reminder.kind.other": "Other",
+
+  // Reminder form
+  "browserTracker.reminderForm.titleCreate": "Add reminder",
+  "browserTracker.reminderForm.titleEdit": "Edit reminder",
+  "browserTracker.reminderForm.field.title": "Title",
+  "browserTracker.reminderForm.field.remindAt": "Remind at",
+  "browserTracker.reminderForm.field.kind": "Type",
+  "browserTracker.reminderForm.field.note": "Notes",
+  "browserTracker.reminderForm.field.track": "Linked application (optional)",
+  "browserTracker.reminderForm.field.job": "Linked job (optional)",
+  "browserTracker.reminderForm.field.resume": "Linked resume (optional)",
+  "browserTracker.reminderForm.placeholder.title": "e.g. Second-round interview with Example Tech",
+  "browserTracker.reminderForm.placeholder.note": "Additional notes (optional)",
+  "browserTracker.reminderForm.placeholder.track": "Pick a linked application (searchable)",
+  "browserTracker.reminderForm.placeholder.job": "Pick a linked job (searchable)",
+  "browserTracker.reminderForm.placeholder.resume": "Pick a linked resume (searchable)",
+  "browserTracker.reminderForm.required.title": "Enter a reminder title",
+  "browserTracker.reminderForm.required.remindAt": "Pick a reminder time",
+  "browserTracker.reminderForm.invalidTime": "That reminder time is not valid; pick it again",
+  "browserTracker.reminderForm.max.title": "Reminder title must be at most 200 characters",
+  "browserTracker.reminderForm.max.note": "Notes must be at most 4000 characters",
+  "browserTracker.reminderForm.hint.time": "Entered in local time and stored as UTC",
+  "browserTracker.reminderForm.completedHint":
+    "This reminder is completed; saving keeps it completed.",
+
+  // Select option fallbacks
+  "browserTracker.option.jobFallback": "Deleted job #{id}",
+  "browserTracker.option.resumeFallback": "Deleted resume #{id}",
+  "browserTracker.option.trackFallback": "Application #{id}",
+  "browserTracker.option.resumeUntitled": "Untitled resume #{id}",
+  "browserTracker.option.jobUntitled": "Untitled job #{id}",
+  "browserTracker.option.deletedSuffix": " (deleted)",
+
+  // Toast results
+  "browserTracker.toast.trackSaved": "Application saved",
+  "browserTracker.toast.trackDeleted": "Application deleted",
+  "browserTracker.toast.statusChanged": "Status changed to {status}",
+  "browserTracker.toast.reminderSaved": "Reminder saved",
+  "browserTracker.toast.reminderCompleted": "Reminder completed",
+  "browserTracker.toast.reminderReopened": "Reminder reopened",
+  "browserTracker.toast.reminderDeleted": "Reminder deleted",
+
+  // Delete confirmation
+  "browserTracker.confirm.deleteTrackTitle": "Delete application",
+  "browserTracker.confirm.deleteTrackBody":
+    "This deletes the application and its status history. Linked reminders stay but are unlinked",
+  "browserTracker.confirm.linkedReminders":
+    "{count} reminders are linked to this application; they stay after deletion but are unlinked",
+  "browserTracker.confirm.deleteReminderTitle": "Delete reminder",
+  "browserTracker.confirm.deleteReminderBody":
+    "This permanently deletes the reminder and its due occurrences; it cannot be undone",
+  "browserTracker.confirm.deleteHint":
+    "This cannot be undone; export a backup first if you need to keep it",
+} as const;
+
+export default browserTracker;

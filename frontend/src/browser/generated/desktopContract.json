@@ -1,0 +1,1218 @@
+{
+  "appName": "ResumeForge",
+  "appVersion": "2.6.6",
+  "desktopBackupFormatVersion": 7,
+  "collectionFormatVersion": 4,
+  "maxArchiveMembers": 20000,
+  "maxManifestBytes": 4194304,
+  "maxUncompressedBytes": 4294967296,
+  "schemaEpoch": 2,
+  "schemaRevision": "0042_job_queue_only",
+  "tables": [
+    "agent_task",
+    "agent_task_step",
+    "ai_task",
+    "app_schema_epoch",
+    "app_setting",
+    "application_follow_up",
+    "application_track",
+    "application_track_event",
+    "apply_queue_item",
+    "apply_task",
+    "apply_task_item",
+    "assistant_conversation_skill",
+    "assistant_memory",
+    "assistant_memory_event",
+    "assistant_skill",
+    "assistant_skill_file",
+    "assistant_write_proposal",
+    "award",
+    "campus_experience",
+    "candidate_job",
+    "career_scenario",
+    "chat_conversation",
+    "chat_conversation_group",
+    "chat_message",
+    "claim_record",
+    "company_research_run",
+    "drill_contract",
+    "drill_session",
+    "drill_turn",
+    "education",
+    "experience",
+    "external_resume",
+    "external_resume_revision",
+    "external_resume_suggestion_history",
+    "interview_experience",
+    "interview_message",
+    "interview_review_record",
+    "interview_session",
+    "job",
+    "job_match_analysis",
+    "job_match_batch",
+    "job_preference",
+    "job_seen",
+    "knowledge_entry",
+    "llm_config_record",
+    "llm_usage_record",
+    "mail_account",
+    "mail_attachment",
+    "mail_credential",
+    "mail_draft",
+    "mail_folder",
+    "mail_message",
+    "mail_sync_run",
+    "mail_thread",
+    "material",
+    "mcp_server",
+    "notification",
+    "profile_custom_field",
+    "profile_custom_section",
+    "profile_entry",
+    "profile_field_preference",
+    "profile_group",
+    "profile_group_member",
+    "profile_photo",
+    "profile_usage_snapshot",
+    "profile_workspace_state",
+    "project",
+    "question_bank_record",
+    "referral",
+    "reminder",
+    "reminder_occurrence",
+    "resume_block_source",
+    "resume_delivery_record",
+    "resume_export_artifact",
+    "resume_export_preset",
+    "resume_fact_lock",
+    "resume_generate_task",
+    "resume_glossary_term",
+    "resume_phrase",
+    "resume_record",
+    "resume_review_annotation",
+    "resume_source",
+    "resume_source_revision",
+    "resume_suggestion_history",
+    "resume_template",
+    "resume_variant",
+    "resume_version",
+    "share_package",
+    "skill",
+    "usage_pricing_record",
+    "user_file",
+    "user_profile",
+    "web_form_fill_record",
+    "web_form_profile_entry",
+    "web_form_profile_record",
+    "web_form_url_history"
+  ],
+  "assetCategories": ["user_files", "referral_images", "export_archive"],
+  "secretAppSettingPrefixes": [
+    "search_deepseek_api_key",
+    "search_tavily_api_key",
+    "search_jina_api_key",
+    "asr_api_key"
+  ],
+  "llmConfigKey": "llm_config",
+  "apiKeyMask": "********",
+  "defaultDatasetName": "主数据",
+  "importedSourceLabel": "导入",
+  "mailCredentialTable": "mail_credential",
+  "mailAccountTable": "mail_account",
+  "mailReauthStatus": "reauth_required",
+  "mailReauthReason": "备份不包含邮箱授权信息，恢复后请重新授权",
+  "profileSections": [
+    {
+      "key": "basic_info",
+      "name": "基本信息",
+      "form": "singleton",
+      "order": 1,
+      "carrierFieldId": null,
+      "materialOnly": true,
+      "fields": [
+        {
+          "fieldId": "basic_info.name",
+          "key": "name",
+          "label": "姓名",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.gender",
+          "key": "gender",
+          "label": "性别",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.birth_month",
+          "key": "birth_month",
+          "label": "出生年月",
+          "fieldType": "date_text",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.phone",
+          "key": "phone",
+          "label": "手机",
+          "fieldType": "single_line",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.email",
+          "key": "email",
+          "label": "邮箱",
+          "fieldType": "single_line",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.city",
+          "key": "city",
+          "label": "城市",
+          "fieldType": "single_line",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.target_city",
+          "key": "target_city",
+          "label": "意向城市",
+          "fieldType": "single_line",
+          "order": 7,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.job_intention",
+          "key": "job_intention",
+          "label": "求职意向",
+          "fieldType": "single_line",
+          "order": 8,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.homepage",
+          "key": "homepage",
+          "label": "个人主页",
+          "fieldType": "single_line",
+          "order": 9,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.github",
+          "key": "github",
+          "label": "GitHub",
+          "fieldType": "single_line",
+          "order": 10,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.photo",
+          "key": "photo",
+          "label": "照片",
+          "fieldType": "photo",
+          "order": 11,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.portfolio_url",
+          "key": "portfolio_url",
+          "label": "作品集链接",
+          "fieldType": "single_line",
+          "order": 12,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.political_status",
+          "key": "political_status",
+          "label": "政治面貌",
+          "fieldType": "single_line",
+          "order": 13,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.driver_license",
+          "key": "driver_license",
+          "label": "驾照",
+          "fieldType": "single_line",
+          "order": 14,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "basic_info.available_date",
+          "key": "available_date",
+          "label": "到岗时间",
+          "fieldType": "single_line",
+          "order": 15,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    },
+    {
+      "key": "educations",
+      "name": "教育经历",
+      "form": "multi",
+      "order": 2,
+      "carrierFieldId": "educations.achievements",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "educations.school",
+          "key": "school",
+          "label": "学校",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.major",
+          "key": "major",
+          "label": "专业",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.degree",
+          "key": "degree",
+          "label": "学历",
+          "fieldType": "single_line",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.study_form",
+          "key": "study_form",
+          "label": "学习形式",
+          "fieldType": "single_line",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.degree_type",
+          "key": "degree_type",
+          "label": "学位类型",
+          "fieldType": "single_line",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.department",
+          "key": "department",
+          "label": "院系",
+          "fieldType": "single_line",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.start_date",
+          "key": "start_date",
+          "label": "开始时间",
+          "fieldType": "date_text",
+          "order": 7,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.end_date",
+          "key": "end_date",
+          "label": "结束时间",
+          "fieldType": "date_text",
+          "order": 8,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.gpa",
+          "key": "gpa",
+          "label": "绩点",
+          "fieldType": "single_line",
+          "order": 9,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.rank",
+          "key": "rank",
+          "label": "成绩排名",
+          "fieldType": "single_line",
+          "order": 10,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.advisor",
+          "key": "advisor",
+          "label": "导师",
+          "fieldType": "single_line",
+          "order": 11,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.research_direction",
+          "key": "research_direction",
+          "label": "研究方向",
+          "fieldType": "single_line",
+          "order": 12,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.core_courses",
+          "key": "core_courses",
+          "label": "主修课程",
+          "fieldType": "multi_line",
+          "order": 13,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "educations.achievements",
+          "key": "achievements",
+          "label": "在校成果",
+          "fieldType": "multi_line",
+          "order": 14,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    },
+    {
+      "key": "experiences",
+      "name": "实习/工作经历",
+      "form": "multi",
+      "order": 3,
+      "carrierFieldId": "experiences.description",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "experiences.company",
+          "key": "company",
+          "label": "公司/机构",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "experiences.title",
+          "key": "title",
+          "label": "职位/角色",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "experiences.start_date",
+          "key": "start_date",
+          "label": "开始时间",
+          "fieldType": "date_text",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "experiences.end_date",
+          "key": "end_date",
+          "label": "结束时间",
+          "fieldType": "date_text",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "experiences.description",
+          "key": "description",
+          "label": "工作内容",
+          "fieldType": "multi_line",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "experiences.team_size",
+          "key": "team_size",
+          "label": "团队规模",
+          "fieldType": "single_line",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "experiences.work_type",
+          "key": "work_type",
+          "label": "工作类型",
+          "fieldType": "single_line",
+          "order": 7,
+          "private": false,
+          "enumSuggestions": ["全职", "实习", "兼职", "志愿服务", "社会实践"]
+        }
+      ]
+    },
+    {
+      "key": "projects",
+      "name": "项目经历",
+      "form": "multi",
+      "order": 4,
+      "carrierFieldId": "projects.description",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "projects.name",
+          "key": "name",
+          "label": "项目名称",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.role",
+          "key": "role",
+          "label": "角色",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.start_date",
+          "key": "start_date",
+          "label": "开始时间",
+          "fieldType": "date_text",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.end_date",
+          "key": "end_date",
+          "label": "结束时间",
+          "fieldType": "date_text",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.tech_stack",
+          "key": "tech_stack",
+          "label": "技术栈",
+          "fieldType": "single_line",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.description",
+          "key": "description",
+          "label": "项目描述",
+          "fieldType": "multi_line",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.highlights",
+          "key": "highlights",
+          "label": "亮点",
+          "fieldType": "multi_line",
+          "order": 7,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.project_size",
+          "key": "project_size",
+          "label": "项目规模",
+          "fieldType": "single_line",
+          "order": 8,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.public_url",
+          "key": "public_url",
+          "label": "公开链接",
+          "fieldType": "single_line",
+          "order": 9,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "projects.outcome_type",
+          "key": "outcome_type",
+          "label": "成果类型",
+          "fieldType": "single_line",
+          "order": 10,
+          "private": false,
+          "enumSuggestions": ["个人项目", "团队项目", "课程项目", "开源项目", "作品集"]
+        }
+      ]
+    },
+    {
+      "key": "skills",
+      "name": "专业技能",
+      "form": "multi",
+      "order": 5,
+      "carrierFieldId": "skills.level",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "skills.name",
+          "key": "name",
+          "label": "技能名称",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "skills.level",
+          "key": "level",
+          "label": "熟练度",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": ["精通", "熟练", "掌握", "了解"]
+        },
+        {
+          "fieldId": "skills.category",
+          "key": "category",
+          "label": "技能分类",
+          "fieldType": "single_line",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": ["编程语言", "框架与库", "工具与平台", "软技能", "其他"]
+        }
+      ]
+    },
+    {
+      "key": "campus_experiences",
+      "name": "校园经历",
+      "form": "multi",
+      "order": 6,
+      "carrierFieldId": "campus_experiences.description",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "campus_experiences.organization",
+          "key": "organization",
+          "label": "组织",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "campus_experiences.role",
+          "key": "role",
+          "label": "角色",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "campus_experiences.start_date",
+          "key": "start_date",
+          "label": "开始时间",
+          "fieldType": "date_text",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "campus_experiences.end_date",
+          "key": "end_date",
+          "label": "结束时间",
+          "fieldType": "date_text",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "campus_experiences.description",
+          "key": "description",
+          "label": "经历描述",
+          "fieldType": "multi_line",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "campus_experiences.activity_type",
+          "key": "activity_type",
+          "label": "活动类型",
+          "fieldType": "single_line",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": ["学生会", "社团", "志愿服务", "社会实践", "竞赛", "其他"]
+        }
+      ]
+    },
+    {
+      "key": "awards",
+      "name": "荣誉奖项",
+      "form": "multi",
+      "order": 7,
+      "carrierFieldId": "awards.description",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "awards.title",
+          "key": "title",
+          "label": "奖项名称",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "awards.awarded_at",
+          "key": "awarded_at",
+          "label": "获奖时间",
+          "fieldType": "date_text",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "awards.description",
+          "key": "description",
+          "label": "奖项说明",
+          "fieldType": "multi_line",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "awards.issuer",
+          "key": "issuer",
+          "label": "颁发机构",
+          "fieldType": "single_line",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "awards.level",
+          "key": "level",
+          "label": "奖项级别",
+          "fieldType": "single_line",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": ["国家级", "省级", "市级", "校级", "院级", "其他"]
+        },
+        {
+          "fieldId": "awards.award_ratio",
+          "key": "award_ratio",
+          "label": "获奖比例",
+          "fieldType": "single_line",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    },
+    {
+      "key": "summary",
+      "name": "个人总结/自我评价",
+      "form": "singleton",
+      "order": 8,
+      "carrierFieldId": "summary.content",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "summary.content",
+          "key": "content",
+          "label": "正文",
+          "fieldType": "multi_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    },
+    {
+      "key": "publications",
+      "name": "学术成果",
+      "form": "multi",
+      "order": 9,
+      "carrierFieldId": "publications.note",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "publications.title",
+          "key": "title",
+          "label": "标题",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "publications.outcome_type",
+          "key": "outcome_type",
+          "label": "成果类型",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": ["期刊论文", "会议论文", "专著", "译著", "研究报告", "其他"]
+        },
+        {
+          "fieldId": "publications.authorship_rank",
+          "key": "authorship_rank",
+          "label": "我的署名位次",
+          "fieldType": "single_line",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": ["第一作者", "第二作者", "第三作者", "通讯作者", "其他"]
+        },
+        {
+          "fieldId": "publications.authors",
+          "key": "authors",
+          "label": "作者",
+          "fieldType": "single_line",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "publications.venue",
+          "key": "venue",
+          "label": "期刊/会议",
+          "fieldType": "single_line",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "publications.year",
+          "key": "year",
+          "label": "年份",
+          "fieldType": "date_text",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "publications.status",
+          "key": "status",
+          "label": "状态",
+          "fieldType": "single_line",
+          "order": 7,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "publications.url",
+          "key": "url",
+          "label": "链接",
+          "fieldType": "single_line",
+          "order": 8,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "publications.note",
+          "key": "note",
+          "label": "备注",
+          "fieldType": "multi_line",
+          "order": 9,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "publications.doi",
+          "key": "doi",
+          "label": "DOI",
+          "fieldType": "single_line",
+          "order": 10,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "publications.volume_pages",
+          "key": "volume_pages",
+          "label": "卷期页码",
+          "fieldType": "single_line",
+          "order": 11,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    },
+    {
+      "key": "research_projects",
+      "name": "科研项目",
+      "form": "multi",
+      "order": 10,
+      "carrierFieldId": "research_projects.description",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "research_projects.name",
+          "key": "name",
+          "label": "项目名称",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "research_projects.role",
+          "key": "role",
+          "label": "担任角色",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "research_projects.institution",
+          "key": "institution",
+          "label": "所属机构",
+          "fieldType": "single_line",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "research_projects.level",
+          "key": "level",
+          "label": "项目级别",
+          "fieldType": "single_line",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": ["国家级", "省部级", "校级", "企业横向", "其他"]
+        },
+        {
+          "fieldId": "research_projects.start_date",
+          "key": "start_date",
+          "label": "开始时间",
+          "fieldType": "date_text",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "research_projects.end_date",
+          "key": "end_date",
+          "label": "结束时间",
+          "fieldType": "date_text",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "research_projects.description",
+          "key": "description",
+          "label": "项目描述",
+          "fieldType": "multi_line",
+          "order": 7,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "research_projects.outcomes",
+          "key": "outcomes",
+          "label": "项目成果",
+          "fieldType": "multi_line",
+          "order": 8,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "research_projects.funding",
+          "key": "funding",
+          "label": "经费",
+          "fieldType": "single_line",
+          "order": 9,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    },
+    {
+      "key": "patents",
+      "name": "知识产权",
+      "form": "multi",
+      "order": 11,
+      "carrierFieldId": null,
+      "materialOnly": true,
+      "fields": [
+        {
+          "fieldId": "patents.title",
+          "key": "title",
+          "label": "名称",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "patents.outcome_type",
+          "key": "outcome_type",
+          "label": "成果类型",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": [
+            "发明专利",
+            "实用新型",
+            "外观设计",
+            "软件著作权",
+            "集成电路布图",
+            "其他"
+          ]
+        },
+        {
+          "fieldId": "patents.inventors",
+          "key": "inventors",
+          "label": "发明人",
+          "fieldType": "single_line",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "patents.inventor_rank",
+          "key": "inventor_rank",
+          "label": "发明人位次",
+          "fieldType": "single_line",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": ["第一发明人", "第二发明人", "其他"]
+        },
+        {
+          "fieldId": "patents.patent_number",
+          "key": "patent_number",
+          "label": "专利号",
+          "fieldType": "single_line",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "patents.status",
+          "key": "status",
+          "label": "状态",
+          "fieldType": "single_line",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "patents.application_date",
+          "key": "application_date",
+          "label": "申请日期",
+          "fieldType": "date_text",
+          "order": 7,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "patents.grant_date",
+          "key": "grant_date",
+          "label": "授权日期",
+          "fieldType": "date_text",
+          "order": 8,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "patents.url",
+          "key": "url",
+          "label": "链接",
+          "fieldType": "single_line",
+          "order": 9,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "patents.country",
+          "key": "country",
+          "label": "国家/地区",
+          "fieldType": "single_line",
+          "order": 10,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    },
+    {
+      "key": "credentials",
+      "name": "证书资质",
+      "form": "multi",
+      "order": 12,
+      "carrierFieldId": "credentials.note",
+      "materialOnly": false,
+      "fields": [
+        {
+          "fieldId": "credentials.title",
+          "key": "title",
+          "label": "证书名称",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "credentials.credential_type",
+          "key": "credential_type",
+          "label": "证书类型",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": ["职业资格", "技能认证", "语言证书", "其他"]
+        },
+        {
+          "fieldId": "credentials.issuer",
+          "key": "issuer",
+          "label": "颁发机构",
+          "fieldType": "single_line",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "credentials.issued_at",
+          "key": "issued_at",
+          "label": "签发日期",
+          "fieldType": "date_text",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "credentials.expires_at",
+          "key": "expires_at",
+          "label": "到期日期",
+          "fieldType": "date_text",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "credentials.status",
+          "key": "status",
+          "label": "状态",
+          "fieldType": "single_line",
+          "order": 6,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "credentials.note",
+          "key": "note",
+          "label": "备注",
+          "fieldType": "multi_line",
+          "order": 7,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "credentials.credential_number",
+          "key": "credential_number",
+          "label": "证书编号",
+          "fieldType": "single_line",
+          "order": 8,
+          "private": true,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "credentials.verify_url",
+          "key": "verify_url",
+          "label": "核验链接",
+          "fieldType": "single_line",
+          "order": 9,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    },
+    {
+      "key": "languages",
+      "name": "语言能力",
+      "form": "multi",
+      "order": 13,
+      "carrierFieldId": null,
+      "materialOnly": true,
+      "fields": [
+        {
+          "fieldId": "languages.language",
+          "key": "language",
+          "label": "语言",
+          "fieldType": "single_line",
+          "order": 1,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "languages.level",
+          "key": "level",
+          "label": "水平/等级",
+          "fieldType": "single_line",
+          "order": 2,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "languages.certificate",
+          "key": "certificate",
+          "label": "证书",
+          "fieldType": "single_line",
+          "order": 3,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "languages.score",
+          "key": "score",
+          "label": "分数",
+          "fieldType": "single_line",
+          "order": 4,
+          "private": false,
+          "enumSuggestions": []
+        },
+        {
+          "fieldId": "languages.obtained_at",
+          "key": "obtained_at",
+          "label": "取得时间",
+          "fieldType": "date_text",
+          "order": 5,
+          "private": false,
+          "enumSuggestions": []
+        }
+      ]
+    }
+  ],
+  "generatedAt": "2026-12-28T13:42:21+00:00"
+}

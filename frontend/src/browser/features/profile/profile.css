@@ -1,0 +1,338 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Profile library layout: scoped .profile-* classes; desktop side nav, mobile sticky select. */
+.profile-page {
+  min-width: 0;
+}
+.profile-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(176px, 208px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.profile-nav {
+  position: sticky;
+  top: 76px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 92px);
+  overflow-y: auto;
+}
+.profile-nav-title {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #5a6b81;
+  letter-spacing: 0.02em;
+}
+.profile-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.profile-nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: #23405f;
+  font-size: 14px;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.profile-nav-link:hover {
+  background: #f0f5fb;
+  color: #1f5fbf;
+}
+.profile-nav-link:focus-visible {
+  outline: 2px solid #1f5fbf;
+  outline-offset: 1px;
+}
+.profile-nav-link[aria-current="location"] {
+  background: #e8f1ff;
+  color: #1f5fbf;
+  font-weight: 600;
+}
+.profile-mobile-nav {
+  display: none;
+}
+.profile-mobile-select {
+  width: 100%;
+  min-width: 0;
+}
+.profile-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  scroll-margin-top: 76px;
+}
+.profile-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.profile-section-heading {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.profile-section-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: #172b45;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.profile-section-title:focus-visible {
+  outline: 2px solid #1f5fbf;
+  outline-offset: 2px;
+}
+.profile-section-meta {
+  margin: 4px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #65758a;
+}
+.profile-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.profile-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.profile-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e3eaf3;
+  border-radius: 10px;
+  background: #fbfdff;
+  scroll-margin-top: 84px;
+}
+/* Deep links focus the entry card itself (tabIndex -1); :focus makes the landing visible for mouse users too. */
+.profile-entry:focus {
+  outline: 2px solid #1f5fbf;
+  outline-offset: 2px;
+}
+.profile-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.profile-entry-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.profile-entry-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #31465f;
+}
+.profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  min-width: 0;
+}
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.profile-field-wide {
+  grid-column: 1 / -1;
+}
+.profile-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #3a4f68;
+  overflow-wrap: anywhere;
+}
+.profile-field-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6b7c91;
+}
+.profile-section-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed #edf1f6;
+}
+.profile-section-foot-status {
+  margin-right: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #65758a;
+}
+.profile-action-btn {
+  min-height: 40px;
+}
+.profile-photo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  position: relative;
+}
+.profile-photo-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.profile-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.profile-photo-preview {
+  width: auto;
+  height: auto;
+  max-width: 120px;
+  max-height: 160px;
+  border: 1px solid #e3eaf3;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+.profile-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.profile-error-body p {
+  margin: 0;
+}
+/* Keep the shared ErrorState retry button at the 40px touch target on phones. */
+.profile-error button {
+  min-height: 40px;
+}
+.profile-error-title {
+  margin-bottom: 4px !important;
+  font-weight: 600;
+  color: #172b45;
+}
+.profile-error-detail {
+  line-height: 1.55;
+}
+@media (max-width: 899px) {
+  .profile-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .profile-nav {
+    display: none;
+  }
+  .profile-mobile-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: sticky;
+    top: 64px;
+    z-index: 12;
+    padding: 8px 10px;
+  }
+  .profile-mobile-nav .profile-nav-title {
+    flex: none;
+    margin: 0;
+    padding: 0;
+  }
+  .profile-mobile-select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .profile-section {
+    scroll-margin-top: 148px;
+  }
+  .profile-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profile-section-actions {
+    width: 100%;
+  }
+  .profile-section-actions .profile-action-btn {
+    flex: 1 1 auto;
+  }
+  .profile-section-foot {
+    justify-content: stretch;
+  }
+  .profile-section-foot-status {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+  .profile-section-foot .profile-action-btn {
+    flex: 1 1 auto;
+  }
+  .profile-entry {
+    padding: 10px;
+    scroll-margin-top: 148px;
+  }
+  .profile-photo-preview {
+    max-width: 96px;
+    max-height: 128px;
+  }
+}
+@media (max-width: 480px) {
+  .profile-section-title {
+    font-size: 16px;
+  }
+  .profile-mobile-nav {
+    padding: 8px;
+  }
+}

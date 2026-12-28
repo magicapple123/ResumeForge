@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "flavor": "browser",
+  "browserPreviewLabel": "Browser Preview",
+  "appVersion": "2.6.6",
+  "browserVersion": "2.6.6-browser.20261228.2be197f1",
+  "commit": "2be197f1",
+  "commitFull": "2be197f1c979f2bcf6bd1b76f1532332cce38e66",
+  "builtAt": "2026-12-28T16:00:12.635Z",
+  "latestDesktopRelease": "v2.6.6",
+  "desktopReleaseUrl": "https://github.com/magicapple123/ResumeForge/releases",
+  "minDataFormat": 7,
+  "minDesktopVersion": "2.6.6",
+  "summary": {
+    "source": "changelog",
+    "items": [
+      "浏览器预览版（本地优先 SPA，可部署到 GitHub Pages，2026-12）",
+      "浏览器版备份与桌面往返验证",
+      "浏览器版验证中修复的交互与守卫问题",
+      "构建与验证脚本"
+    ],
+    "unreleasedItems": [
+      "浏览器预览版（本地优先 SPA，可部署到 GitHub Pages，2026-12）",
+      "浏览器版备份与桌面往返验证",
+      "浏览器版验证中修复的交互与守卫问题",
+      "构建与验证脚本"
+    ],
+    "commitSubjects": []
+  },
+  "generatedAt": "2026-12-28T16:00:12.635Z"
+}
