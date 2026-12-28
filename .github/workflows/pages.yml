@@ -1,0 +1,142 @@
+name: Pages (Browser Preview)
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Optional note recorded in the run summary; does not change the build"
+        required: false
+        type: string
+
+# Least privilege at workflow level; only the deploy job receives Pages/OIDC write access.
+permissions:
+  contents: read
+
+# Never cancel an in-flight deployment; newer runs wait and deploy in order.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Verify and build browser preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      # configure-pages reads the Pages site/API metadata for the artifact upload.
+      pages: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Release events still build main: a published desktop release only refreshes version
+          # metadata, it never deploys the release tag.
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend tests
+        working-directory: frontend
+        run: pnpm run test
+
+      - name: Format check
+        working-directory: frontend
+        run: pnpm run format:check
+
+      - name: Lint
+        working-directory: frontend
+        run: pnpm run lint
+
+      - name: Typecheck
+        working-directory: frontend
+        run: pnpm run typecheck
+
+      - name: Desktop build (regression guard)
+        working-directory: frontend
+        run: pnpm run build
+
+      - name: Resolve latest desktop release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          if [ -z "$tag" ]; then
+            tag="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Latest desktop release: ${tag:-none}"
+
+      - name: Browser preview build
+        working-directory: frontend
+        env:
+          BROWSER_LATEST_DESKTOP_RELEASE: ${{ steps.release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm run build:browser
+
+      - name: Verify browser artifact
+        working-directory: frontend
+        run: |
+          test -f dist-browser/index.html
+          test -f dist-browser/404.html
+          test -f dist-browser/sw.js
+          test -f dist-browser/browser/browser-version.json
+          test -f dist-browser/browser/manifest.webmanifest
+          node -e "const fs=require('fs');const html=fs.readFileSync('dist-browser/index.html','utf8');if(!html.includes('/ResumeForge/browser/manifest.webmanifest'))throw new Error('manifest link missing');const sw=fs.readFileSync('dist-browser/sw.js','utf8');if(!sw.includes('/ResumeForge/'))throw new Error('SW base missing');if(!/assets\/.*\.js/.test(sw))throw new Error('SW precache missing assets');if(sw.includes('resume_forge.db'))throw new Error('SW must not cache backup db');"
+          node -e "const v=require('./dist-browser/browser/browser-version.json');if(v.flavor!=='browser'||!v.browserVersion||!v.commit)process.exit(1);console.log('browser build',v.browserVersion,'desktop',v.latestDesktopRelease||'none');"
+
+      - name: Configure Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: frontend/dist-browser
+
+      - name: Write run summary
+        env:
+          TRIGGER_REASON: ${{ inputs.reason }}
+        run: |
+          {
+            echo "### Browser preview build"
+            echo "- Trigger: \`${{ github.event_name }}\`"
+            echo "- Built commit: \`$(git rev-parse HEAD)\`"
+            echo "- Desktop release: \`${{ steps.release.outputs.tag }}\`"
+            echo "- Browser metadata: \`$(node -e "const v=require('./frontend/dist-browser/browser/browser-version.json');process.stdout.write(v.browserVersion)")\`"
+            if [ -n "$TRIGGER_REASON" ]; then echo "- Dispatch reason: $TRIGGER_REASON"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
