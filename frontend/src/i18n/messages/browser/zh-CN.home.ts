@@ -74,4 +74,24 @@ export default {
   "browserHome.onboardingAria": "首次使用说明",
   "browserHome.onboardingReopen": "重新查看说明",
   "browserHome.unchanged": "尚无改动",
+  "browserHome.activation.deliver.title": "导出并记录投递",
+  "browserHome.activation.deliver.description":
+    "导出简历或在求职进度记录一次投递，并把备份保存到浏览器之外",
+  "browserHome.activation.deliver.progressEmpty": "还没有投递记录或外部备份",
+  "browserHome.activation.deliver.progressBackup": "已有外部备份，还没有投递记录",
+  "browserHome.activation.deliver.progressTracked": "已记录 {count} 条投递",
+  "browserHome.activation.deliver.ctaLabel": "去求职进度记录投递",
+  "browserHome.activation.deliver.ctaHint": "也可以先把全量备份导出到浏览器之外",
+  "browserHome.todo.profile.text": "补全姓名与联系方式，准备第一份简历",
+  "browserHome.todo.profile.hint": "资料只保存在当前浏览器，可随时导出备份",
+  "browserHome.todo.reminders.text": "处理 {count} 条已逾期提醒",
+  "browserHome.todo.reminders.hint": "在求职进度中查看安排并标记完成",
+  "browserHome.todosEmpty":
+    "眼下没有待办。可以到「岗位广场」收几个岗位，或在「AI 协作」里梳理下一步。",
+  "browserHome.aux.title": "浏览器本地数据",
+  "browserHome.aux.note":
+    "自动保存只写入当前浏览器，不等于外部备份；清理站点数据或更换设备前请先导出。",
+  "browserHome.aux.backupTitle": "备份与数据安全",
+  "browserHome.aux.storageTitle": "存储与版本",
+  "browserHome.aux.viewGuide": "查看首次使用说明",
 } as const;

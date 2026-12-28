@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Interview prep tab: manual prep sets (question_bank_record), with AI prep job selection. */
 import { PlusOutlined } from "@ant-design/icons";
-import { App, Button, Select, Space, Tag } from "antd";
+import { App, Button, Card, Select, Space, Tag } from "antd";
 import { useCallback, useState } from "react";
 import EmptyState from "../../../components/common/EmptyState";
 import ErrorState from "../../../components/common/ErrorState";
@@ -123,29 +123,32 @@ export default function PrepPanel({ db, aiJobId, onAiJobChange }: Props) {
     aiJobId != null && jobs.some((job) => job.id === aiJobId) ? aiJobId : undefined;
 
   return (
-    <>
-      <div className="bp-toolbar">
-        <label className="bp-muted" htmlFor="prep-ai-job-select">
-          {t("browserInterview.prep.aiJobLabel")}
-        </label>
-        <Select
-          id="prep-ai-job-select"
-          data-testid="prep-ai-job-select"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          value={selectedAiJob}
-          placeholder={t("browserInterview.prep.aiJobPlaceholder")}
-          options={jobs.map((job) => ({ value: job.id, label: formatJobLabel(job) }))}
-          notFoundContent={t("browserInterview.common.noOptions")}
-          onChange={(value) => onAiJobChange(value ?? null)}
-          style={{ minWidth: 220, maxWidth: "100%" }}
-        />
+    <div className="bp-interview-panel">
+      <div className="bp-interview-toolbar">
+        <div className="bp-interview-toolbar-field">
+          <label className="bp-interview-toolbar-label" htmlFor="prep-ai-job-select">
+            {t("browserInterview.prep.aiJobLabel")}
+          </label>
+          <Select
+            id="prep-ai-job-select"
+            className="bp-interview-job-select"
+            data-testid="prep-ai-job-select"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={selectedAiJob}
+            placeholder={t("browserInterview.prep.aiJobPlaceholder")}
+            options={jobs.map((job) => ({ value: job.id, label: formatJobLabel(job) }))}
+            notFoundContent={t("browserInterview.common.noOptions")}
+            onChange={(value) => onAiJobChange(value ?? null)}
+          />
+        </div>
+        <p className="bp-interview-hint">{t("browserInterview.prep.aiJobHint")}</p>
         {records.length > 0 ? (
           <Button
             type="primary"
             icon={<PlusOutlined />}
-            className="bp-touch-target"
+            className="bp-touch-target bp-interview-toolbar-action"
             onClick={openCreate}
             data-testid="prep-add-button"
           >
@@ -153,9 +156,6 @@ export default function PrepPanel({ db, aiJobId, onAiJobChange }: Props) {
           </Button>
         ) : null}
       </div>
-      <p className="bp-muted" style={{ margin: 0 }}>
-        {t("browserInterview.prep.aiJobHint")}
-      </p>
       {actionError ? (
         <ErrorAlert
           error={actionError.error}
@@ -164,7 +164,6 @@ export default function PrepPanel({ db, aiJobId, onAiJobChange }: Props) {
             setActionError(null);
             retry();
           }}
-          style={{ marginBottom: 12 }}
         />
       ) : null}
       {records.length === 0 ? (
@@ -180,7 +179,7 @@ export default function PrepPanel({ db, aiJobId, onAiJobChange }: Props) {
           </Button>
         </EmptyState>
       ) : (
-        <div className="bp-grid">
+        <div className="bp-interview-grid">
           {records.map((record) => {
             const title = prepTitle(record, t("browserInterview.prep.defaultTitle"));
             const jobText = relatedJobLabel(record, jobs);
@@ -194,24 +193,24 @@ export default function PrepPanel({ db, aiJobId, onAiJobChange }: Props) {
                 })
               : "";
             return (
-              <article className="bp-card" key={record.id} data-testid={`prep-card-${record.id}`}>
-                <h2 className="bp-card-title">{title}</h2>
-                <Space wrap size={[4, 8]} style={{ marginBottom: 8 }}>
+              <Card
+                key={record.id}
+                size="small"
+                className="bp-interview-card"
+                role="article"
+                data-testid={`prep-card-${record.id}`}
+                title={<span className="bp-interview-card-title">{title}</span>}
+              >
+                <Space wrap size={[4, 8]} className="bp-interview-card-tags">
                   {record.groups.map((group) => (
                     <Tag key={group.type}>
                       {prepTypeText(group.type, t)} {group.questions.length}
                     </Tag>
                   ))}
                 </Space>
-                <p className="bp-muted" style={{ margin: "0 0 4px" }}>
-                  {meta.join(" \u00B7 ")}
-                </p>
-                {updated ? (
-                  <p className="bp-muted" style={{ margin: "0 0 10px" }}>
-                    {updated}
-                  </p>
-                ) : null}
-                <div className="bp-actions">
+                <p className="bp-interview-card-meta">{meta.join(" \u00B7 ")}</p>
+                {updated ? <p className="bp-interview-card-updated">{updated}</p> : null}
+                <div className="bp-interview-card-actions">
                   <Button
                     className="bp-touch-target"
                     onClick={() => setDetail(record)}
@@ -235,7 +234,7 @@ export default function PrepPanel({ db, aiJobId, onAiJobChange }: Props) {
                     {t("browserInterview.prep.actionDelete")}
                   </Button>
                 </div>
-              </article>
+              </Card>
             );
           })}
         </div>
@@ -250,6 +249,6 @@ export default function PrepPanel({ db, aiJobId, onAiJobChange }: Props) {
         onSaved={handleSaved}
       />
       <PrepDetailModal record={detail} jobs={jobs} onClose={() => setDetail(null)} />
-    </>
+    </div>
   );
 }

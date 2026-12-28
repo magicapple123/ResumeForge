@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Browser-edition resumes page: active/trash listing with search, generation from the profile
- * library, structured editing, preview/print/export and soft delete/restore.
+ * Browser-edition resumes page: active/trash table with search, generation from the profile
+ * library, structured editing, preview/print/export, soft delete/restore and resume deep links.
  */
 import { useCallback, useEffect, useState } from "react";
-import { App, Button, Input, Popconfirm, Tag } from "antd";
+import { App, Button, Input, Tag } from "antd";
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
-  EditOutlined,
-  ExportOutlined,
-  EyeOutlined,
   PlusOutlined,
   RobotOutlined,
   SearchOutlined,
-  UndoOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import EmptyState from "../../../components/common/EmptyState";
@@ -26,6 +22,7 @@ import PageHeader from "../../ui/PageHeader";
 import { errorText } from "../../ui/errorText";
 import {
   createResumeFromProfile,
+  getResume,
   listJobOptions,
   listResumes,
   restoreResume,
@@ -36,10 +33,9 @@ import {
   type ResumeRecordRow,
 } from "./repository";
 import { RESUMES_TRASH_VIEW, resumeAiGeneratePath } from "./resumeLinks";
-import { formatResumeTime } from "./resumeTime";
-import { languageLabel, templateLabel } from "./resumeTemplates";
 import ResumeEditorModal, { type EditorSavePayload } from "./ResumeEditorModal";
 import ResumePreviewModal from "./ResumePreviewModal";
+import ResumeTable from "./ResumeTable";
 import "./resumes.css";
 
 type PageStatus = "loading" | "ready" | "error";
@@ -47,6 +43,13 @@ type PageState =
   | { key: string; status: "ready"; records: ResumeRecordRow[]; jobs: JobOption[] }
   | { key: string; status: "error"; error: unknown };
 type EditorState = { mode: "create" } | { mode: "edit"; record: ResumeRecordRow };
+
+/** Deep links only accept positive integer ids; anything else behaves as "no link". */
+function parsePositiveId(raw: string | null): number | null {
+  if (!raw) return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 export default function ResumesPage() {
   const { t } = useI18n();
@@ -64,11 +67,21 @@ export default function ResumesPage() {
     setPrevUrlQuery(urlQuery);
     setQuery(urlQuery);
   }
+  // `?resume_id=<id>` deep link: load the record by id independently of the current view and
+  // search text, so opening a resume from the home/search cards works with any list filters.
+  const resumeIdParam = parsePositiveId(searchParams.get("resume_id"));
   const [reloadTick, setReloadTick] = useState(0);
   const [loaded, setLoaded] = useState<PageState | null>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [preview, setPreview] = useState<ResumeRecordRow | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  // Closing the deep-linked preview removes resume_id in closePreview; if Back removes it
+  // instead, this render-phase guard closes the preview too without an extra effect.
+  const [prevResumeIdParam, setPrevResumeIdParam] = useState<number | null>(resumeIdParam);
+  if (resumeIdParam !== prevResumeIdParam) {
+    setPrevResumeIdParam(resumeIdParam);
+    if (resumeIdParam === null) setPreview(null);
+  }
   const reload = useCallback(() => setReloadTick((value) => value + 1), []);
   // A request key mismatch means the previous response is stale: show the loader without
   // synchronously setting state inside the effect (which would trigger cascading renders).
@@ -95,6 +108,23 @@ export default function ResumesPage() {
     };
   }, [platform.db, view, query, reloadTick]);
 
+  // Deep link (`/resumes?resume_id=<id>`): the preview modal is read-only and lossless, so it
+  // can be reused directly for a linked record. view/q parameters are never rewritten here.
+  useEffect(() => {
+    if (resumeIdParam === null) return;
+    let cancelled = false;
+    getResume(platform.db, resumeIdParam)
+      .then((record) => {
+        if (!cancelled) setPreview(record);
+      })
+      .catch(() => {
+        // A stale or corrupt deep link leaves the ordinary list usable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [platform.db, resumeIdParam]);
+
   const showView = (next: ResumeListView) => {
     const nextParams = new URLSearchParams(searchParams);
     if (next === "trash") nextParams.set("view", RESUMES_TRASH_VIEW);
@@ -108,6 +138,22 @@ export default function ResumesPage() {
     if (nextQuery) nextParams.set("q", nextQuery);
     else nextParams.delete("q");
     setSearchParams(nextParams, { replace: true });
+  };
+
+  const openPreview = (record: ResumeRecordRow) => setPreview(record);
+  const closePreview = () => {
+    setPreview(null);
+    // Row-opened previews carry no resume_id; avoid a needless navigation (and scroll reset).
+    if (searchParams.has("resume_id")) {
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete("resume_id");
+          return next;
+        },
+        { replace: true },
+      );
+    }
   };
 
   const handleSave = async (payload: EditorSavePayload): Promise<void> => {
@@ -211,114 +257,6 @@ export default function ResumesPage() {
     );
   };
 
-  const renderCard = (record: ResumeRecordRow) => {
-    const isTrash = view === "trash";
-    const jobText = [record.jobTitle.trim(), record.company.trim()].filter(Boolean).join(" · ");
-    const timeText = formatResumeTime(
-      isTrash ? (record.deletedAt ?? record.updatedAt) : record.updatedAt,
-    );
-    return (
-      <article
-        className="bp-card resume-card"
-        data-testid={`resume-card-${record.id}`}
-        key={record.id}
-      >
-        <div className="resume-card-head">
-          <h3 className="resume-card-title">{record.title}</h3>
-          <div className="resume-card-tags">
-            <Tag color="blue">{templateLabel(t, record.template)}</Tag>
-            <Tag>{languageLabel(t, record.language)}</Tag>
-          </div>
-        </div>
-        <dl className="resume-card-meta">
-          <div>
-            <dt>
-              {t(isTrash ? "browserResumes.card.deletedLabel" : "browserResumes.card.updatedLabel")}
-            </dt>
-            <dd>{timeText}</dd>
-          </div>
-          <div>
-            <dt>{t("browserResumes.card.jobLabel")}</dt>
-            <dd>{jobText || t("browserResumes.card.noJob")}</dd>
-          </div>
-        </dl>
-        {record.note.trim() ? <p className="resume-card-note">{record.note.trim()}</p> : null}
-        <div className="resume-card-actions">
-          <Button
-            size="small"
-            icon={<EyeOutlined />}
-            className="resume-touch"
-            data-testid={`resume-preview-${record.id}`}
-            onClick={() => setPreview(record)}
-          >
-            {t("browserResumes.card.preview")}
-          </Button>
-          <Button
-            size="small"
-            icon={<ExportOutlined />}
-            className="resume-touch"
-            data-testid={`resume-export-${record.id}`}
-            onClick={() => setPreview(record)}
-          >
-            {t("browserResumes.card.export")}
-          </Button>
-          {!isTrash ? (
-            <>
-              <Button
-                size="small"
-                icon={<EditOutlined />}
-                className="resume-touch"
-                data-testid={`resume-edit-${record.id}`}
-                onClick={() => setEditor({ mode: "edit", record })}
-              >
-                {t("browserResumes.card.edit")}
-              </Button>
-              <Popconfirm
-                title={t("browserResumes.delete.title", { title: record.title })}
-                description={t("browserResumes.delete.description")}
-                okText={t("browserResumes.delete.confirm")}
-                cancelText={t("browserResumes.delete.cancel")}
-                okButtonProps={{
-                  danger: true,
-                  size: "large",
-                  "data-testid": "resume-delete-confirm",
-                }}
-                cancelButtonProps={{ size: "large" }}
-                disabled={busyId !== null}
-                onConfirm={() => handleDelete(record)}
-              >
-                <Button
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  className="resume-touch"
-                  data-testid={`resume-delete-${record.id}`}
-                  loading={busyId === record.id}
-                  disabled={(busyId !== null && busyId !== record.id) || undefined}
-                >
-                  {t("browserResumes.card.delete")}
-                </Button>
-              </Popconfirm>
-            </>
-          ) : (
-            <Button
-              size="small"
-              type="primary"
-              icon={<UndoOutlined />}
-              className="resume-touch"
-              data-testid={`resume-restore-${record.id}`}
-              loading={busyId === record.id}
-              disabled={(busyId !== null && busyId !== record.id) || undefined}
-              onClick={() => void handleRestore(record)}
-            >
-              {t("browserResumes.card.restore")}
-            </Button>
-          )}
-        </div>
-      </article>
-    );
-  };
-
   return (
     <div className="bp-page resumes-page" data-testid="resumes-page">
       <PageHeader
@@ -357,21 +295,18 @@ export default function ResumesPage() {
           </div>
         }
       />
-      <div className="bp-card resume-toolbar-card">
-        <div className="resume-toolbar">
-          <Input
-            data-testid="resumes-search"
-            className="resume-search"
-            size="large"
-            allowClear
-            prefix={<SearchOutlined />}
-            value={query}
-            onChange={(event) => updateQuery(event.target.value)}
-            placeholder={t("browserResumes.search.placeholder")}
-            aria-label={t("browserResumes.search.label")}
-          />
-          {view === "trash" ? <Tag color="orange">{t("browserResumes.view.trash")}</Tag> : null}
-        </div>
+      <div className="resume-toolbar" role="search">
+        <Input
+          data-testid="resumes-search"
+          className="resume-search"
+          allowClear
+          prefix={<SearchOutlined />}
+          value={query}
+          onChange={(event) => updateQuery(event.target.value)}
+          placeholder={t("browserResumes.search.placeholder")}
+          aria-label={t("browserResumes.search.label")}
+        />
+        {view === "trash" ? <Tag color="orange">{t("browserResumes.view.trash")}</Tag> : null}
       </div>
       {status === "loading" ? (
         <div data-testid="resumes-loading">
@@ -387,11 +322,24 @@ export default function ResumesPage() {
           />
         </div>
       ) : null}
-      {status === "ready" && records.length === 0 ? (
-        <div data-testid="resumes-empty">{renderEmpty()}</div>
-      ) : null}
-      {status === "ready" && records.length > 0 ? (
-        <div className="resume-grid">{records.map(renderCard)}</div>
+      {status === "ready" ? (
+        <div className="resumes-list" data-testid="resumes-list">
+          {records.length === 0 ? (
+            <div data-testid="resumes-empty">{renderEmpty()}</div>
+          ) : (
+            <div className="bp-card resumes-table-card">
+              <ResumeTable
+                records={records}
+                view={view}
+                busyId={busyId}
+                onPreview={openPreview}
+                onEdit={(record) => setEditor({ mode: "edit", record })}
+                onDelete={handleDelete}
+                onRestore={(record) => void handleRestore(record)}
+              />
+            </div>
+          )}
+        </div>
       ) : null}
       {editor ? (
         <ResumeEditorModal
@@ -404,11 +352,7 @@ export default function ResumesPage() {
         />
       ) : null}
       {preview ? (
-        <ResumePreviewModal
-          key={`preview-${preview.id}`}
-          record={preview}
-          onClose={() => setPreview(null)}
-        />
+        <ResumePreviewModal key={`preview-${preview.id}`} record={preview} onClose={closePreview} />
       ) : null}
     </div>
   );

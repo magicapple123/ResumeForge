@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
-  "browserProfile.namespace": "资料库",
-  "browserProfile.title": "资料库",
+  "browserProfile.namespace": "我的资料",
+  "browserProfile.title": "我的资料",
   "browserProfile.description":
-    "维护你的基础信息与经历。修改只保存在当前浏览器，本页不会上传任何内容；照片、联系方式等隐私资料只留在本地，除非你主动导出或发送。",
+    "简历资料用于生成简历；所有修改只保存在当前浏览器，本页不会上传任何内容，可随时导出全量备份。",
   "browserProfile.loading": "正在加载资料库…",
   "browserProfile.notice.custom":
     "本页只显示 13 个内建分区。从桌面版导入的自定义分区与额外字段不会在这里显示或编辑，数据会原样保留，可回到桌面版继续使用。",

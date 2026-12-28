@@ -41,6 +41,7 @@ import { useAiApply } from "./useAiApply";
 import { useAiConfig } from "./useAiConfig";
 import { useAiHistory } from "./useAiHistory";
 import { useAiRun } from "./useAiRun";
+import "./ai.css";
 
 type DataStatus = "loading" | "ready" | "error";
 
@@ -223,7 +224,7 @@ export default function AiPage() {
   const pageError = dataStatus === "error" || configApi.status === "error";
   if (pageLoading) {
     return (
-      <div className="bp-page" data-testid="ai-page">
+      <div className="bp-page browser-ai-page" data-testid="ai-page">
         <PageHeader
           title={t("browserAi.page.title")}
           description={t("browserAi.page.description")}
@@ -234,7 +235,7 @@ export default function AiPage() {
   }
   if (pageError) {
     return (
-      <div className="bp-page" data-testid="ai-page">
+      <div className="bp-page browser-ai-page" data-testid="ai-page">
         <PageHeader
           title={t("browserAi.page.title")}
           description={t("browserAi.page.description")}
@@ -255,7 +256,7 @@ export default function AiPage() {
   const config = configApi.config;
   if (!draft || !config) {
     return (
-      <div className="bp-page" data-testid="ai-page">
+      <div className="bp-page browser-ai-page" data-testid="ai-page">
         <PageHeader
           title={t("browserAi.page.title")}
           description={t("browserAi.page.description")}
@@ -266,7 +267,7 @@ export default function AiPage() {
   }
 
   return (
-    <div className="bp-page" data-testid="ai-page">
+    <div className="bp-page browser-ai-page" data-testid="ai-page">
       <PageHeader title={t("browserAi.page.title")} description={t("browserAi.page.description")} />
       {offline ? (
         <Alert

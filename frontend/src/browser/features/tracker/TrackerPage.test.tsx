@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { App } from "antd";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import zhTracker from "../../../i18n/messages/browser/zh-CN.tracker";
 import type { BrowserPlatform } from "../../platform/contracts";
 import { BrowserPlatformProvider } from "../../platform/context";
 import {
@@ -151,6 +152,12 @@ describe("TrackerPage", () => {
     renderPage();
     expect(await screen.findByTestId("track-card-1")).toBeInTheDocument();
     expect(screen.getByTestId("tracker-page")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: zhTracker["browserTracker.page.title"] }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: zhTracker["browserTracker.summary.tracksAria"] }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("tracker-search")).toBeInTheDocument();
     expect(screen.getByTestId("tracker-add-track")).toBeInTheDocument();
     expect(screen.getByTestId("tracker-add-reminder")).toBeInTheDocument();

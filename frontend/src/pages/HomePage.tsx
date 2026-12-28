@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /** 首页：数据概览、"接下来做什么"、全局搜索与最近动态。 */
-import {
-  AuditOutlined,
-  FunnelPlotOutlined,
-  SendOutlined,
-  ThunderboltOutlined,
-} from "@ant-design/icons";
-import { Alert, Button, Card, Space, Typography } from "antd";
+import { AuditOutlined, FunnelPlotOutlined, SendOutlined } from "@ant-design/icons";
+import { Alert, Button } from "antd";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { listUpcomingReminders } from "../api/reminders";
 import { getProfile } from "../api/profile";
 import { getStats } from "../api/search";
@@ -23,6 +17,7 @@ import {
 import { LatestCards } from "./home/LatestCards";
 import { ReminderPopup } from "./home/ReminderPopup";
 import { RemindersCard } from "./home/RemindersCard";
+import { HomeTodoCard } from "./home/HomeTodoCard";
 import { SearchCard } from "./home/SearchCard";
 import { TasksCard } from "./home/TasksCard";
 import { ShortcutsCard } from "./home/ShortcutsCard";
@@ -168,37 +163,7 @@ export default function HomePage() {
       {/* D11 首页顺序：统计 → 提醒 → 任务 → 待办 → 快捷入口。任务卡自己 gate 总开关与空态。 */}
       <TasksCard />
 
-      <Card
-        style={{ marginTop: 16 }}
-        title={
-          <Space size={8}>
-            <ThunderboltOutlined />
-            <span>{t("pagesMisc.homePage.section.todos")}</span>
-          </Space>
-        }
-      >
-        {loading ? (
-          <Typography.Text type="secondary">{t("pagesMisc.homePage.loading")}</Typography.Text>
-        ) : todos.length > 0 ? (
-          <ul className="home-todo-list">
-            {todos.map((todo) => (
-              <li key={todo.key} className="home-todo-item">
-                <span className="home-todo-icon">{todo.icon}</span>
-                <span className="home-todo-copy">
-                  <Link to={todo.path} className="home-todo-text">
-                    {todo.text}
-                  </Link>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {todo.hint}
-                  </Typography.Text>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Typography.Text type="secondary">{t("pagesMisc.homePage.todos.empty")}</Typography.Text>
-        )}
-      </Card>
+      <HomeTodoCard loading={loading} todos={todos} />
 
       <ShortcutsCard />
 

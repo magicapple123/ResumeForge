@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserMaterials.namespace": "附件",
-  "browserMaterials.title": "附件与素材",
+  "browserMaterials.title": "资料箱",
   "browserMaterials.description":
-    "管理当前数据集里的浏览器附件：上传、下载或删除 user_file 记录与浏览器内原件。",
+    "存放与找工作、面试相关的原始材料：上传、下载或删除当前数据集里的附件与 user_file 记录，全部保存在当前浏览器。",
   "browserMaterials.notice.title": "浏览器版只管理 user_file 文件",
   "browserMaterials.notice.body":
     "桌面资料箱与知识卡片不在浏览器版；此处列出附件与 user_file 记录，可下载或移除。删除被桌面其他记录引用的附件，回导桌面后引用可能缺失。",

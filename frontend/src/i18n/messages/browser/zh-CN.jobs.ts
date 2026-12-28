@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserJobs.namespace": "岗位",
-  "browserJobs.page.title": "岗位",
-  "browserJobs.page.description": "管理岗位信息，支持搜索、筛选、收藏、导入与回收站。",
+  "browserJobs.page.title": "岗位广场",
+  "browserJobs.page.description":
+    "搜索、筛选、收藏并导入岗位，查看岗位详情，或直接发起 AI 解读与匹配。",
   "browserJobs.page.trashDescription": "已删除的岗位会留在回收站，可随时恢复。",
   "browserJobs.loading": "正在加载岗位",
   "browserJobs.search.placeholder": "搜索岗位、公司、地点或 JD 内容",
@@ -36,6 +37,16 @@ export default {
   "browserJobs.list.count": "共 {count} 个岗位",
   "browserJobs.trash.count": "回收站中 {count} 个岗位",
   "browserJobs.list.truncated": "仅显示最近更新的 {limit} 个岗位，请用搜索或筛选缩小范围。",
+  "browserJobs.table.favorite": "收藏",
+  "browserJobs.table.job": "岗位",
+  "browserJobs.table.company": "公司",
+  "browserJobs.table.location": "城市",
+  "browserJobs.table.jobType": "类型",
+  "browserJobs.table.status": "状态",
+  "browserJobs.table.note": "备注",
+  "browserJobs.table.postedAt": "发布时间",
+  "browserJobs.table.deletedAt": "删除时间",
+  "browserJobs.table.actions": "操作",
   "browserJobs.error.title": "岗位加载失败",
   "browserJobs.error.missing": "这个岗位可能已被删除，请刷新列表后重试。",
   "browserJobs.empty.title": "还没有岗位",

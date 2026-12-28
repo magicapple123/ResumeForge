@@ -12,6 +12,7 @@
  */
 import { GithubOutlined } from "@ant-design/icons";
 import { Button, Tooltip } from "antd";
+import type { ReactNode } from "react";
 import AppHeaderContext from "./AppHeaderContext";
 import BackgroundTasksIndicator from "./BackgroundTasksIndicator";
 import ExitAppButton from "../../components/common/ExitAppButton";
@@ -30,42 +31,85 @@ interface Props {
   onStarClick: () => void;
 }
 
+/**
+ * Shared presentational actions row caught by both shells. Platform-specific controls are
+ * injected as slots, so the desktop and browser editions keep the same flex container,
+ * spacing and visual order while the browser supplies local-only controls.
+ */
+export function HeaderActionsView({
+  theme,
+  leading,
+  context,
+  notifications,
+  trailing,
+}: {
+  theme?: ReactNode;
+  leading?: ReactNode;
+  context?: ReactNode;
+  notifications?: ReactNode;
+  trailing?: ReactNode;
+}) {
+  return (
+    <div className="app-header-actions">
+      {theme}
+      {leading}
+      {context}
+      {notifications}
+      {trailing}
+    </div>
+  );
+}
+
 export default function AppHeaderActions({ hiddenKeys, onStarClick }: Props) {
   useLocale();
   // 桌面壳注入的静态桥：页面生命周期内不会变，读一次即可。
   const isDesktop = Boolean(window.splash?.isDesktop);
   return (
-    <div className="app-header-actions">
-      {/* 主题三档（A3）：放在最前，与语言/空间等"显示偏好"类动作归在一组。 */}
-      <ThemeSwitch />
-      {/* 模型切换放在数据集与头像的**左侧**：先说明"用哪套模型"，再说"在哪份数据里"。
-          「我的空间」不在这里，而是走 AppHeaderContext 的 beforeAvatar 插槽——视觉顺序
-          要的是 `[数据集][我的空间][头像]`，而它们是两个 flex 容器，`order` 跨不过去。 */}
-      <ModelProfileSelect />
-      {/* A2：职业场景是"本窗口的引导建议"，与数据集（在哪份数据里）语义分开、并排但成组。 */}
-      <ScenarioSelector />
-      <AppHeaderContext beforeAvatar={<MySpaceMenu hiddenKeys={hiddenKeys} />} />
-      {/* CR-25：通知中心入口。放在「后台任务」左边——先看"发生了什么"，再看"还在跑什么"。 */}
-      <NotificationBell />
-      {/* 有任务在跑时才出现：平时页头不该多一个空按钮。 */}
-      <BackgroundTasksIndicator />
-      <span className="app-header-divider" aria-hidden="true" />
-      {/* GitHub 入口在页头右上角：与「退出」并排，符合"关于本项目"这类低频入口的习惯。 */}
-      {GITHUB_REPO && (
-        <Tooltip title={t("appConfig.header.repoTooltip")}>
-          <Button
-            className="app-repo-button"
-            type="text"
-            icon={<GithubOutlined />}
-            // F28：这里只弹 Star 提示，**不再**同时开新标签页；真正的跳转在弹窗里。
-            aria-haspopup="dialog"
-            aria-label={t("appConfig.header.repoAria", { name: t("appConfig.brand.name") })}
-            onClick={onStarClick}
-          />
-        </Tooltip>
-      )}
-      {/* 桌面版隐藏页内退出（§18.5：组件本身不能删——浏览器发行版靠它停服务）。 */}
-      {!isDesktop && <ExitAppButton />}
-    </div>
+    <HeaderActionsView
+      theme={
+        /* 主题三档（A3）：放在最前，与语言/空间等"显示偏好"类动作归在一组。 */
+        <ThemeSwitch />
+      }
+      leading={
+        <>
+          {/* 模型切换放在数据集与头像的**左侧**：先说明"用哪套模型"，再说"在哪份数据里"。
+              「我的空间」不在这里，而是走 AppHeaderContext 的 beforeAvatar 插槽——视觉顺序
+              要的是 [数据集][我的空间][头像]，而它们是两个 flex 容器，order 跨不过去。 */}
+          <ModelProfileSelect />
+          {/* A2：职业场景是"本窗口的引导建议"，与数据集（在哪份数据里）语义分开，并排但成组。 */}
+          <ScenarioSelector />
+        </>
+      }
+      context={<AppHeaderContext beforeAvatar={<MySpaceMenu hiddenKeys={hiddenKeys} />} />}
+      notifications={
+        <>
+          {/* CR-25：通知中心入口。放在「后台任务」左边——先看"发生了什么"，再看"还在跑什么"。 */}
+          <NotificationBell />
+          {/* 有任务在跑时才出现：平时页头不该多一个空按钮。 */}
+          <BackgroundTasksIndicator />
+        </>
+      }
+      trailing={
+        <>
+          <span className="app-header-divider" aria-hidden="true" />
+          {/* GitHub 入口在页头右上角：与「退出」并排，符合"关于本项目"这类低频入口的习惯。 */}
+          {GITHUB_REPO && (
+            <Tooltip title={t("appConfig.header.repoTooltip")}>
+              <Button
+                className="app-repo-button"
+                type="text"
+                icon={<GithubOutlined />}
+                // F28：这里只弹 Star 提示，**不再**同时开新标签页；真正的跳转在弹窗里。
+                aria-haspopup="dialog"
+                aria-label={t("appConfig.header.repoAria", { name: t("appConfig.brand.name") })}
+                onClick={onStarClick}
+              />
+            </Tooltip>
+          )}
+          {/* 桌面版隐藏页内退出（§18.5：组件本身不能删——浏览器发行版靠它停服务）。 */}
+          {!isDesktop && <ExitAppButton />}
+        </>
+      }
+    />
   );
 }

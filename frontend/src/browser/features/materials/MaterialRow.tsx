@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** One user_file row: all required metadata plus download/delete actions. */
 import { DeleteOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
-import { Button, Tag } from "antd";
+import { Button, Card, Tag } from "antd";
 import { materialSourceLabel, type Translate } from "./display";
 import { formatFileSize, formatStoredDate, shortSha } from "./format";
 import type { MaterialRecord } from "./repository";
@@ -29,31 +29,35 @@ export default function MaterialRow({
 }: Props) {
   const displayName = row.originalName || row.diskName;
   return (
-    <article className="browser-materials-row" data-testid={`materials-row-${row.id}`}>
+    <Card
+      size="small"
+      className="browser-materials-row"
+      data-testid={`materials-row-${row.id}`}
+      style={{ height: "100%" }}
+      styles={{ body: { display: "flex", flexDirection: "column", gap: 12, height: "100%" } }}
+    >
       <div className="browser-materials-row-main">
         <div className="browser-materials-name">
           <PaperClipOutlined aria-hidden="true" />
-          <span>{displayName}</span>
-          <Tag>{materialSourceLabel(t, row.sourceType)}</Tag>
+          <span className="browser-materials-name-text">{displayName}</span>
+          <Tag color="blue">{materialSourceLabel(t, row.sourceType)}</Tag>
         </div>
-        <div className="browser-materials-meta">
-          <span>
-            {t("browserMaterials.field.mime")}: {row.mime}
-          </span>
-          <span>
-            {t("browserMaterials.field.size")}: {formatFileSize(row.size)}
-          </span>
-          <span>
-            {t("browserMaterials.field.source")}: {materialSourceLabel(t, row.sourceType)}{" "}
-            <code>{row.sourceType || "—"}</code>
-          </span>
-          <span>
-            {t("browserMaterials.field.sha256")}: <code>{shortSha(row.sha256) || "—"}</code>
-          </span>
-          <span title={row.createdAt || undefined}>
-            {t("browserMaterials.field.createdAt")}: {formatStoredDate(row.createdAt, locale)}
-          </span>
-        </div>
+        <dl className="browser-materials-meta">
+          <dt>{t("browserMaterials.field.mime")}</dt>
+          <dd>{row.mime}</dd>
+          <dt>{t("browserMaterials.field.size")}</dt>
+          <dd>{formatFileSize(row.size)}</dd>
+          <dt>{t("browserMaterials.field.source")}</dt>
+          <dd>
+            {materialSourceLabel(t, row.sourceType)} <code>{row.sourceType || "—"}</code>
+          </dd>
+          <dt>{t("browserMaterials.field.sha256")}</dt>
+          <dd>
+            <code>{shortSha(row.sha256) || "—"}</code>
+          </dd>
+          <dt>{t("browserMaterials.field.createdAt")}</dt>
+          <dd title={row.createdAt || undefined}>{formatStoredDate(row.createdAt, locale)}</dd>
+        </dl>
       </div>
       <div className="browser-materials-actions">
         <Button
@@ -79,6 +83,6 @@ export default function MaterialRow({
           {t("browserMaterials.delete.button")}
         </Button>
       </div>
-    </article>
+    </Card>
   );
 }

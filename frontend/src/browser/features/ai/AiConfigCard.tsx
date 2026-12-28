@@ -1,8 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Model configuration card: provider/protocol/URL/model/limits, transient or remembered key, test. */
-import { DeleteOutlined } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Input, InputNumber, Popconfirm, Select, Tag } from "antd";
-import type { ReactNode } from "react";
+import { DeleteOutlined, SettingOutlined } from "@ant-design/icons";
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Divider,
+  Input,
+  InputNumber,
+  Popconfirm,
+  Select,
+  Space,
+  Tag,
+  Typography,
+} from "antd";
 import type { MessageKey } from "../../../i18n";
 import { useI18n } from "../../../i18n/i18nContext";
 import type { AiConfig, AiTestResult } from "../../core/ai/types";
@@ -15,33 +27,9 @@ import {
 } from "./aiCopy";
 import { formatTime } from "./aiViewModel";
 import type { AiKeyStatus } from "./aiTypes";
+import AiCardHeading from "./AiCardHeading";
 import AiErrorAlert from "./AiErrorAlert";
-
-function Field({
-  label,
-  htmlFor,
-  help,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  help?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      <label className="bp-muted" htmlFor={htmlFor}>
-        {label}
-      </label>
-      {children}
-      {help ? (
-        <span className="bp-muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-          {help}
-        </span>
-      ) : null}
-    </div>
-  );
-}
+import AiField from "./AiField";
 
 export interface AiConfigCardProps {
   draft: AiConfig;
@@ -87,15 +75,22 @@ export default function AiConfigCard({
       : t("browserAi.config.keyRemembered")
     : t("browserAi.config.keyNotRemembered");
   return (
-    <section className="bp-card" data-testid="ai-config-card" aria-labelledby="ai-config-title">
-      <h2 id="ai-config-title" className="bp-card-title">
-        {t("browserAi.config.title")}
-      </h2>
-      <p className="bp-muted" style={{ margin: "0 0 12px" }}>
+    <Card
+      data-testid="ai-config-card"
+      aria-labelledby="ai-config-title"
+      title={
+        <AiCardHeading
+          id="ai-config-title"
+          icon={<SettingOutlined />}
+          title={t("browserAi.config.title")}
+        />
+      }
+    >
+      <Typography.Text type="secondary" className="browser-ai-card-desc">
         {t("browserAi.config.description")}
-      </p>
+      </Typography.Text>
       <div className="bp-form-grid">
-        <Field label={t("browserAi.config.provider")} htmlFor="ai-config-provider">
+        <AiField label={t("browserAi.config.provider")} htmlFor="ai-config-provider">
           <Select
             id="ai-config-provider"
             data-testid="ai-config-provider"
@@ -109,8 +104,8 @@ export default function AiConfigCard({
             onChange={(value) => onDraftChange(applyProviderSelection(draft, value))}
             style={{ width: "100%" }}
           />
-        </Field>
-        <Field label={t("browserAi.config.protocol")} htmlFor="ai-config-protocol">
+        </AiField>
+        <AiField label={t("browserAi.config.protocol")} htmlFor="ai-config-protocol">
           <Select
             id="ai-config-protocol"
             data-testid="ai-config-protocol"
@@ -122,8 +117,8 @@ export default function AiConfigCard({
             onChange={(value) => onDraftChange(applyProtocolSelection(draft, value))}
             style={{ width: "100%" }}
           />
-        </Field>
-        <Field
+        </AiField>
+        <AiField
           label={t("browserAi.config.baseUrl")}
           htmlFor="ai-config-base-url"
           help={t("browserAi.config.baseUrlHelp")}
@@ -138,8 +133,8 @@ export default function AiConfigCard({
             status={configError === configFieldErrorKey("baseUrl") ? "error" : undefined}
             onChange={(event) => onDraftChange({ ...draft, baseUrl: event.target.value })}
           />
-        </Field>
-        <Field label={t("browserAi.config.model")} htmlFor="ai-config-model">
+        </AiField>
+        <AiField label={t("browserAi.config.model")} htmlFor="ai-config-model">
           <Input
             id="ai-config-model"
             data-testid="ai-config-model"
@@ -150,8 +145,8 @@ export default function AiConfigCard({
             status={configError === configFieldErrorKey("model") ? "error" : undefined}
             onChange={(event) => onDraftChange({ ...draft, model: event.target.value })}
           />
-        </Field>
-        <Field
+        </AiField>
+        <AiField
           label={t("browserAi.config.temperature")}
           htmlFor="ai-config-temperature"
           help={t("browserAi.config.temperatureHelp")}
@@ -171,8 +166,8 @@ export default function AiConfigCard({
               })
             }
           />
-        </Field>
-        <Field label={t("browserAi.config.maxTokens")} htmlFor="ai-config-max-tokens">
+        </AiField>
+        <AiField label={t("browserAi.config.maxTokens")} htmlFor="ai-config-max-tokens">
           <InputNumber
             id="ai-config-max-tokens"
             data-testid="ai-config-max-tokens"
@@ -188,103 +183,98 @@ export default function AiConfigCard({
               })
             }
           />
-        </Field>
-        <div className="bp-full" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <Field
-            label={t("browserAi.config.apiKey")}
-            htmlFor="ai-config-api-key"
-            help={t("browserAi.config.apiKeyHelp")}
-          >
-            <Input.Password
-              id="ai-config-api-key"
-              data-testid="ai-config-api-key"
-              value={keyInput}
-              placeholder={t("browserAi.config.apiKeyPlaceholder")}
-              autoComplete="new-password"
-              spellCheck={false}
-              status={configError === configFieldErrorKey("apiKey") ? "error" : undefined}
-              onChange={(event) => onKeyInputChange(event.target.value)}
-            />
-          </Field>
-          <Checkbox
-            checked={remember}
-            onChange={(event) => onRememberChange(event.target.checked)}
-            data-testid="ai-config-remember-key"
-          >
-            {t("browserAi.config.rememberKey")}
-          </Checkbox>
-          <span className="bp-muted" style={{ fontSize: 12 }}>
-            {t("browserAi.config.rememberKeyHelp")}
-          </span>
-          <div className="bp-actions">
-            <Tag
-              color={keyStatus.remembered ? "green" : "default"}
-              data-testid="ai-config-key-status"
-            >
-              {keyStatusText}
-            </Tag>
-            <Popconfirm
-              title={t("browserAi.config.deleteKeyConfirmTitle")}
-              description={t("browserAi.config.deleteKeyConfirmBody")}
-              okText={t("browserAi.config.deleteKeyOk")}
-              cancelText={t("browserAi.config.deleteKeyCancel")}
-              okButtonProps={{ danger: true }}
-              disabled={!keyStatus.remembered}
-              onConfirm={() => onDeleteKey()}
-            >
-              <Button
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                disabled={!keyStatus.remembered || undefined}
-                data-testid="ai-config-delete-key"
-              >
-                {t("browserAi.config.deleteKey")}
-              </Button>
-            </Popconfirm>
-          </div>
-        </div>
+        </AiField>
       </div>
-      {configError ? (
-        <div style={{ marginTop: 12 }}>
+      <Divider className="browser-ai-divider" />
+      <div className="browser-ai-key-block">
+        <AiField
+          label={t("browserAi.config.apiKey")}
+          htmlFor="ai-config-api-key"
+          help={t("browserAi.config.apiKeyHelp")}
+        >
+          <Input.Password
+            id="ai-config-api-key"
+            data-testid="ai-config-api-key"
+            value={keyInput}
+            placeholder={t("browserAi.config.apiKeyPlaceholder")}
+            autoComplete="new-password"
+            spellCheck={false}
+            status={configError === configFieldErrorKey("apiKey") ? "error" : undefined}
+            onChange={(event) => onKeyInputChange(event.target.value)}
+          />
+        </AiField>
+        <Checkbox
+          checked={remember}
+          onChange={(event) => onRememberChange(event.target.checked)}
+          data-testid="ai-config-remember-key"
+        >
+          {t("browserAi.config.rememberKey")}
+        </Checkbox>
+        <span className="browser-ai-field-help">{t("browserAi.config.rememberKeyHelp")}</span>
+        <Space wrap size={[8, 8]} align="center">
+          <Tag
+            color={keyStatus.remembered ? "green" : "default"}
+            data-testid="ai-config-key-status"
+          >
+            {keyStatusText}
+          </Tag>
+          <Popconfirm
+            title={t("browserAi.config.deleteKeyConfirmTitle")}
+            description={t("browserAi.config.deleteKeyConfirmBody")}
+            okText={t("browserAi.config.deleteKeyOk")}
+            cancelText={t("browserAi.config.deleteKeyCancel")}
+            okButtonProps={{ danger: true }}
+            disabled={!keyStatus.remembered}
+            onConfirm={() => onDeleteKey()}
+          >
+            <Button
+              size="small"
+              danger
+              icon={<DeleteOutlined />}
+              disabled={!keyStatus.remembered || undefined}
+              data-testid="ai-config-delete-key"
+            >
+              {t("browserAi.config.deleteKey")}
+            </Button>
+          </Popconfirm>
+        </Space>
+      </div>
+      <div className="browser-ai-stack browser-ai-top-gap">
+        {configError ? (
           <Alert type="error" showIcon title={t(configError)} data-testid="ai-config-error" />
-        </div>
-      ) : null}
-      {offline ? (
-        <div style={{ marginTop: 12 }}>
+        ) : null}
+        {offline ? (
           <Alert
             type="info"
             showIcon
             title={t("browserAi.config.offlineNote")}
             data-testid="ai-config-offline-note"
           />
-        </div>
-      ) : null}
-      <div className="bp-actions" style={{ marginTop: 12 }}>
-        <Button
-          type="primary"
-          loading={saving}
-          disabled={testing || undefined}
-          onClick={onSave}
-          data-testid="ai-config-save"
-        >
-          {t("browserAi.config.save")}
-        </Button>
-        <Button
-          loading={testing}
-          disabled={offline || saving || undefined}
-          onClick={onTest}
-          data-testid="ai-config-test"
-        >
-          {t("browserAi.config.test")}
-        </Button>
-        <Tag color={dirty ? "orange" : "green"} data-testid="ai-config-status">
-          {t(dirty ? "browserAi.config.statusUnsaved" : "browserAi.config.statusSaved")}
-        </Tag>
-      </div>
-      {testResult ? (
-        <div style={{ marginTop: 12 }}>
-          {testResult.ok ? (
+        ) : null}
+        <Space wrap size={[8, 8]} align="center">
+          <Button
+            type="primary"
+            loading={saving}
+            disabled={testing || undefined}
+            onClick={onSave}
+            data-testid="ai-config-save"
+          >
+            {t("browserAi.config.save")}
+          </Button>
+          <Button
+            loading={testing}
+            disabled={offline || saving || undefined}
+            onClick={onTest}
+            data-testid="ai-config-test"
+          >
+            {t("browserAi.config.test")}
+          </Button>
+          <Tag color={dirty ? "orange" : "green"} data-testid="ai-config-status">
+            {t(dirty ? "browserAi.config.statusUnsaved" : "browserAi.config.statusSaved")}
+          </Tag>
+        </Space>
+        {testResult ? (
+          testResult.ok ? (
             <Alert
               type="success"
               showIcon
@@ -302,10 +292,8 @@ export default function AiConfigCard({
               testId="ai-config-test-result"
               titleKey="browserAi.config.testFailed"
             />
-          )}
-        </div>
-      ) : null}
-      <div style={{ marginTop: 12 }}>
+          )
+        ) : null}
         <Alert
           type="info"
           showIcon
@@ -313,6 +301,6 @@ export default function AiConfigCard({
           data-testid="ai-config-cors-notice"
         />
       </div>
-    </section>
+    </Card>
   );
 }

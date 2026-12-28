@@ -7,12 +7,30 @@ import { Card, Col, Listy, Row, Space, Tag, Typography } from "antd";
 import { ListyItem } from "../../components/common/ListyItem";
 import EmptyState from "../../components/common/EmptyState";
 import { Link } from "react-router-dom";
-import type { Stats } from "../../types";
 import { formatDateTime } from "../../utils/format";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 
-export function LatestCards({ stats }: { stats: Stats | undefined }) {
+export interface HomeLatestStats {
+  latest_jobs: { id: number; title: string; company: string; created_at: string }[];
+  latest_resumes: { id: number; title: string; created_at: string }[];
+  latest_applications: {
+    id: number;
+    job_title: string;
+    company: string;
+    status: string;
+    updated_at: string;
+  }[];
+}
+
+export function LatestCards({
+  stats,
+  applicationHref = (item) => `/apply?tab=records&record=${item.id}`,
+}: {
+  stats: HomeLatestStats | undefined;
+  /** Browser preview can point latest applications at its local tracker deep link. */
+  applicationHref?: (item: HomeLatestStats["latest_applications"][number]) => string;
+}) {
   // 本组件用模块级 t()，必须订阅语言变化。
   useLocale();
   return (
@@ -88,7 +106,7 @@ export function LatestCards({ stats }: { stats: Stats | undefined }) {
             itemRender={(item) => (
               <ListyItem>
                 {/* 投递记录页新建了单条读取端点，所以这里带 record= 精确打开抽屉。 */}
-                <Link className="latest-row" to={`/apply?tab=records&record=${item.id}`}>
+                <Link className="latest-row" to={applicationHref(item)}>
                   <Space>
                     <span className="latest-row-title">
                       {item.job_title || t("homePage.latest.untitledJob")}

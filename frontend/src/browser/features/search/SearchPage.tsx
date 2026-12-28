@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Global search page: URL q drives grouped, read-only LIKE results with deep links. */
 import { SearchOutlined } from "@ant-design/icons";
-import { Button, Input } from "antd";
+import { Button, Card, Input, Space, Tag } from "antd";
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import EmptyState from "../../../components/common/EmptyState";
@@ -97,7 +97,9 @@ function ResultLink({ kind, item, t }: { kind: SearchKind; item: SearchResultIte
       <span className="browser-search-result-title">{title}</span>
       {summary ? <span className="browser-search-result-summary">{summary}</span> : null}
       {kind === "profile" && item.title && section ? (
-        <span className="browser-search-result-meta">{section}</span>
+        <span className="browser-search-result-meta">
+          <Tag>{section}</Tag>
+        </span>
       ) : null}
     </Link>
   );
@@ -109,34 +111,55 @@ interface GroupProps {
   heading: string;
   t: Translate;
   level: 2 | 3;
+  /** Sub-groups inside the interview card render as plain sections, not nested cards. */
+  nested?: boolean;
 }
 
-function ResultGroup({ kind, group, heading, t, level }: GroupProps) {
+function ResultGroup({ kind, group, heading, t, level, nested = false }: GroupProps) {
   const headingId = `browser-search-heading-${kind}`;
+  const title =
+    level === 2 ? (
+      <h2 id={headingId} className="browser-search-group-title">
+        {heading}
+      </h2>
+    ) : (
+      <h3 id={headingId} className="browser-search-group-title">
+        {heading}
+      </h3>
+    );
+  const count = <span className="bp-muted">{countLabel(t, group.items.length, group.total)}</span>;
+  const list = (
+    <div className="browser-search-result-list">
+      {group.items.map((item) => (
+        <ResultLink key={item.id} kind={kind} item={item} t={t} />
+      ))}
+    </div>
+  );
+  if (nested) {
+    return (
+      <section
+        className="browser-search-subgroup"
+        data-testid={`search-group-${kind}`}
+        aria-labelledby={headingId}
+      >
+        <div className="browser-search-group-head">
+          {title}
+          {count}
+        </div>
+        {list}
+      </section>
+    );
+  }
   return (
-    <section
-      className="bp-card browser-search-group"
+    <Card
+      className="browser-search-group"
       data-testid={`search-group-${kind}`}
       aria-labelledby={headingId}
+      title={title}
+      extra={count}
     >
-      <div className="browser-search-group-head">
-        {level === 2 ? (
-          <h2 id={headingId} className="browser-search-group-title">
-            {heading}
-          </h2>
-        ) : (
-          <h3 id={headingId} className="browser-search-group-title">
-            {heading}
-          </h3>
-        )}
-        <span className="bp-muted">{countLabel(t, group.items.length, group.total)}</span>
-      </div>
-      <div className="browser-search-result-list">
-        {group.items.map((item) => (
-          <ResultLink key={item.id} kind={kind} item={item} t={t} />
-        ))}
-      </div>
-    </section>
+      {list}
+    </Card>
   );
 }
 
@@ -187,18 +210,20 @@ function SearchResults({ response, t }: { response: SearchResponse; t: Translate
           );
         }
         return (
-          <section
+          <Card
             key="interview"
-            className="browser-search-interview"
+            className="browser-search-group browser-search-interview"
             data-testid="search-group-interview"
             aria-labelledby="browser-search-heading-interview"
-          >
-            <div className="browser-search-group-head browser-search-interview-head">
+            title={
               <h2 id="browser-search-heading-interview" className="browser-search-group-title">
                 {t("browserSearch.group.interview")}
               </h2>
+            }
+            extra={
               <span className="bp-muted">{countLabel(t, interviewShown, interviewTotal)}</span>
-            </div>
+            }
+          >
             {interviewGroups.map((entry) => (
               <ResultGroup
                 key={entry.kind}
@@ -207,9 +232,10 @@ function SearchResults({ response, t }: { response: SearchResponse; t: Translate
                 heading={t(KIND_HEADING_KEYS[entry.kind])}
                 t={t}
                 level={3}
+                nested
               />
             ))}
-          </section>
+          </Card>
         );
       })}
     </div>
@@ -289,35 +315,37 @@ export default function SearchPage() {
   return (
     <div className="bp-page browser-search-page" data-testid="search-page">
       <PageHeader title={t("browserSearch.title")} description={t("browserSearch.description")} />
-      <form className="bp-card browser-search-form" role="search" onSubmit={handleSubmit}>
-        <Input
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onPressEnter={handlePressEnter}
-          placeholder={t("browserSearch.input.placeholder")}
-          aria-label={t("browserSearch.input.aria")}
-          prefix={<SearchOutlined />}
-          allowClear
-          size="large"
-          className="browser-search-input"
-          data-testid="search-input"
-        />
-        <Button
-          type="primary"
-          htmlType="submit"
-          size="large"
-          loading={loading}
-          icon={<SearchOutlined />}
-          className="browser-search-submit bp-touch-target"
-          data-testid="search-submit"
-        >
-          {t("browserSearch.submit")}
-        </Button>
-      </form>
+      <Card className="browser-search-form-card">
+        <form className="browser-search-form" role="search" onSubmit={handleSubmit}>
+          <Input
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onPressEnter={handlePressEnter}
+            placeholder={t("browserSearch.input.placeholder")}
+            aria-label={t("browserSearch.input.aria")}
+            prefix={<SearchOutlined />}
+            allowClear
+            size="large"
+            className="browser-search-input"
+            data-testid="search-input"
+          />
+          <Button
+            type="primary"
+            htmlType="submit"
+            size="large"
+            loading={loading}
+            icon={<SearchOutlined />}
+            className="browser-search-submit bp-touch-target"
+            data-testid="search-submit"
+          >
+            {t("browserSearch.submit")}
+          </Button>
+        </form>
+      </Card>
       {term === "" ? (
-        <div className="bp-card" data-testid="search-empty">
+        <Card data-testid="search-empty">
           <EmptyState description={t("browserSearch.empty.description")}>
-            <div className="browser-search-quick">
+            <Space wrap size={[8, 8]} className="browser-search-quick">
               <span className="bp-muted">{t("browserSearch.quick.label")}</span>
               {QUICK_LINKS.map((link) => (
                 <Button
@@ -329,9 +357,9 @@ export default function SearchPage() {
                   {t(link.labelKey)}
                 </Button>
               ))}
-            </div>
+            </Space>
           </EmptyState>
-        </div>
+        </Card>
       ) : loading ? (
         <div data-testid="search-loading">
           <LoadingBlock tip={t("browserSearch.loading")} minHeight={180} />
@@ -363,13 +391,13 @@ export default function SearchPage() {
             <SearchResults response={response} t={t} />
           </>
         ) : (
-          <div className="bp-card" data-testid="search-no-results">
+          <Card data-testid="search-no-results">
             <EmptyState description={t("browserSearch.noResults.description", { term })}>
               <Button onClick={clearSearch} className="bp-touch-target" data-testid="search-clear">
                 {t("browserSearch.noResults.action")}
               </Button>
             </EmptyState>
-          </div>
+          </Card>
         )
       ) : null}
     </div>

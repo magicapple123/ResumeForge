@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserInterview.namespace": "面试",
-  "browserInterview.page.title": "面试准备与复盘",
+  "browserInterview.page.title": "模拟面试",
   "browserInterview.page.description":
-    "在本地整理准备题、记录真实面经、复盘答题思路；不连接后端，也不会自动发送任何资料。",
+    "在本地准备模拟面试：整理准备题、记录真实面经、复盘答题思路；不连接后端，也不会自动发送任何资料。",
   "browserInterview.page.aiPrep": "AI 面试准备",
   "browserInterview.tab.prep": "面试准备",
   "browserInterview.tab.records": "面试记录",

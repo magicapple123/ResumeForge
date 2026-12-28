@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Reminder card: state tag, occurrence status, linked entities and row actions. */
 import { CheckOutlined, DeleteOutlined, EditOutlined, RedoOutlined } from "@ant-design/icons";
-import { Button, Tag } from "antd";
+import { Button, Card, Tag } from "antd";
 import { useI18n } from "../../../i18n/i18nContext";
 import type { ReminderRow } from "./reminderRepository";
 import type { JobOption, ResumeOption, TrackRow } from "./repository";
@@ -78,11 +78,13 @@ export default function ReminderCard({
   }
 
   return (
-    <article
-      className="bp-card bp-tracker-card bp-tracker-reminder-card"
+    <Card
+      className="bp-tracker-card bp-tracker-reminder-card"
+      data-state={state}
       role="listitem"
       data-testid={`reminder-card-${reminder.id}`}
       aria-labelledby={`reminder-card-title-${reminder.id}`}
+      styles={{ body: { padding: 0 } }}
     >
       <header className="bp-tracker-card-head">
         <div className="bp-tracker-card-heading">
@@ -172,6 +174,6 @@ export default function ReminderCard({
           </Button>
         </div>
       </div>
-    </article>
+    </Card>
   );
 }

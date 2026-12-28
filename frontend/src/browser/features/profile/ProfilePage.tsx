@@ -410,7 +410,7 @@ export default function ProfilePage() {
       />
 
       <div className="profile-layout">
-        <aside className="bp-card profile-nav" data-testid="profile-nav">
+        <aside className="profile-nav" data-testid="profile-nav">
           <nav aria-label={t("browserProfile.nav.label")}>
             <h2 className="profile-nav-title">{t("browserProfile.nav.title")}</h2>
             <ul className="profile-nav-list">

@@ -9,7 +9,7 @@ import { Card, Listy, Segmented, Space } from "antd";
 import { ListyItem } from "../../components/common/ListyItem";
 import EmptyState from "../../components/common/EmptyState";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ReminderUpcoming } from "../../types";
 import { formatDateTime } from "../../utils/format";
 import { reminderDueLabel } from "../../utils/reminderDueLabel";
@@ -75,10 +75,13 @@ export function RemindersCard({
   reminders,
   remindersLoading,
   onOpenPopup,
+  renderCalendar,
 }: {
   reminders: ReminderUpcoming[] | undefined;
   remindersLoading: boolean;
   onOpenPopup: () => void;
+  /** Browser preview injects its local-data month calendar; desktop defaults to the API-backed one. */
+  renderCalendar?: () => ReactNode;
 }) {
   // 本组件用模块级 t()，必须订阅语言变化。
   useLocale();
@@ -119,7 +122,11 @@ export function RemindersCard({
       loading={remindersLoading}
     >
       {reminderView === "calendar" ? (
-        <CalendarView compact />
+        renderCalendar ? (
+          renderCalendar()
+        ) : (
+          <CalendarView compact />
+        )
       ) : (reminders ?? []).length === 0 ? (
         <EmptyState inline description={t("homePage.reminders.empty")} />
       ) : (

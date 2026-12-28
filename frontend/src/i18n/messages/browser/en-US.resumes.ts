@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserResumes.namespace": "Resumes",
-  "browserResumes.page.title": "Resumes",
+  "browserResumes.page.title": "Resume Center",
   "browserResumes.page.description":
-    "Generate resumes from your profile, edit the content, preview and export.",
+    "Generate resumes from your profile, manage versions, preview, export, or polish them with AI.",
   "browserResumes.action.create": "New resume",
   "browserResumes.action.aiGenerate": "Generate with AI",
   "browserResumes.action.aiPolish": "Polish with AI",
@@ -30,6 +30,18 @@ export default {
   "browserResumes.card.edit": "Edit",
   "browserResumes.card.delete": "Delete",
   "browserResumes.card.restore": "Restore",
+  "browserResumes.card.previewAria": "Preview “{title}”",
+  "browserResumes.card.exportAria": "Export “{title}”",
+  "browserResumes.card.editAria": "Edit “{title}”",
+  "browserResumes.card.deleteAria": "Delete “{title}”",
+  "browserResumes.card.restoreAria": "Restore “{title}”",
+  "browserResumes.table.resume": "Resume",
+  "browserResumes.table.job": "Target role",
+  "browserResumes.table.note": "Notes",
+  "browserResumes.table.updatedAt": "Updated",
+  "browserResumes.table.deletedAt": "Deleted",
+  "browserResumes.table.actions": "Actions",
+  "browserResumes.table.deletedTag": "Deleted",
   "browserResumes.delete.title": "Move “{title}” to the trash?",
   "browserResumes.delete.description":
     "This resume leaves the active list. You can restore it from Deleted; nothing is permanently erased.",

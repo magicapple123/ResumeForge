@@ -4,12 +4,12 @@ const browserTracker = {
   "browserTracker.namespace": "Tracker",
 
   // Page and actions
-  "browserTracker.page.title": "Applications & reminders",
+  "browserTracker.page.title": "Job tracker",
   "browserTracker.page.description":
-    "Track each application and schedule interviews, assessments and follow-ups. Data stays in this browser.",
+    "One record per company and role. Track each application and schedule interviews, assessments and follow-ups; data stays in this browser.",
   "browserTracker.page.tabTracks": "Applications",
   "browserTracker.page.tabReminders": "Reminders",
-  "browserTracker.page.tabsAria": "Applications and reminders views",
+  "browserTracker.page.tabsAria": "Job tracker views",
   "browserTracker.page.trackDeepLinkMissing":
     "The linked application does not exist or was deleted.",
   "browserTracker.page.reminderDeepLinkMissing":

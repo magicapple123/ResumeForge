@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Interview records tab: interview_experience rows with create/edit/view/hard delete. */
 import { PlusOutlined } from "@ant-design/icons";
-import { App, Button, Space, Tag } from "antd";
+import { App, Button, Card, Space, Tag } from "antd";
 import { useCallback, useState } from "react";
 import EmptyState from "../../../components/common/EmptyState";
 import ErrorState from "../../../components/common/ErrorState";
@@ -107,14 +107,13 @@ export default function RecordPanel({ db }: Props) {
 
   const { records, jobs } = state.data;
   return (
-    <>
+    <div className="bp-interview-panel">
       {records.length > 0 ? (
-        <div className="bp-toolbar">
-          <span className="bp-toolbar-spacer" />
+        <div className="bp-interview-toolbar">
           <Button
             type="primary"
             icon={<PlusOutlined />}
-            className="bp-touch-target"
+            className="bp-touch-target bp-interview-toolbar-action"
             onClick={openCreate}
             data-testid="record-add-button"
           >
@@ -130,7 +129,6 @@ export default function RecordPanel({ db }: Props) {
             setActionError(null);
             retry();
           }}
-          style={{ marginBottom: 12 }}
         />
       ) : null}
       {records.length === 0 ? (
@@ -146,7 +144,7 @@ export default function RecordPanel({ db }: Props) {
           </Button>
         </EmptyState>
       ) : (
-        <div className="bp-grid">
+        <div className="bp-interview-grid">
           {records.map((record) => {
             const title = recordTitle(record, t("browserInterview.record.defaultTitle"));
             const role = [record.company, record.position].filter(Boolean).join(" \u00B7 ");
@@ -155,10 +153,16 @@ export default function RecordPanel({ db }: Props) {
               : t("browserInterview.common.notSet");
             const date = record.interview_date || t("browserInterview.common.notSet");
             return (
-              <article className="bp-card" key={record.id} data-testid={`record-card-${record.id}`}>
-                <h2 className="bp-card-title">{title}</h2>
-                {role ? <p style={{ margin: "0 0 8px" }}>{role}</p> : null}
-                <Space wrap size={[4, 8]} style={{ marginBottom: 8 }}>
+              <Card
+                key={record.id}
+                size="small"
+                className="bp-interview-card"
+                role="article"
+                data-testid={`record-card-${record.id}`}
+                title={<span className="bp-interview-card-title">{title}</span>}
+              >
+                {role ? <p className="bp-interview-card-subtitle">{role}</p> : null}
+                <Space wrap size={[4, 8]} className="bp-interview-card-tags">
                   <Tag>
                     {t("browserInterview.common.roundLabel")}: {round}
                   </Tag>
@@ -173,7 +177,7 @@ export default function RecordPanel({ db }: Props) {
                     <Tag key={tag}>{tag}</Tag>
                   ))}
                 </Space>
-                <div className="bp-actions">
+                <div className="bp-interview-card-actions">
                   <Button
                     className="bp-touch-target"
                     onClick={() => setDetail(record)}
@@ -197,7 +201,7 @@ export default function RecordPanel({ db }: Props) {
                     {t("browserInterview.record.actionDelete")}
                   </Button>
                 </div>
-              </article>
+              </Card>
             );
           })}
         </div>
@@ -211,6 +215,6 @@ export default function RecordPanel({ db }: Props) {
         onSaved={handleSaved}
       />
       <RecordDetailModal record={detail} jobs={jobs} onClose={() => setDetail(null)} />
-    </>
+    </div>
   );
 }

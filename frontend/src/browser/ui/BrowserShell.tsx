@@ -1,76 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-import {
-  FileTextOutlined,
-  FunnelPlotOutlined,
-  HomeOutlined,
-  InboxOutlined,
-  MenuOutlined,
-  MessageOutlined,
-  ProfileOutlined,
-  SearchOutlined,
-  SettingOutlined,
-  SolutionOutlined,
-} from "@ant-design/icons";
-import { Alert, App, Button, Drawer, Input, Layout, Menu, Select, Space, Tag } from "antd";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { APP_NAME_EN } from "../../config";
+/** Browser edition shell: local data/PWA controls injected into the shared desktop shell. */
+import { Alert, App, Button, Space } from "antd";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import AppShellScaffold from "../../features/shell/AppShellScaffold";
+import { buildShellMenuItems } from "../../features/shell/shellNavigation";
+import { useResponsiveShell } from "../../hooks/useResponsiveShell";
+import { useSiderCollapse } from "../../hooks/useSiderCollapse";
 import { useI18n } from "../../i18n/i18nContext";
-import { LOCALE_ENDONYM } from "../../i18n/localeTypes";
 import { selectLocale } from "../../i18n/localeStore";
 import type { DatasetSummary, SaveStatus } from "../core/model";
-import {
-  InstallButton,
-  OfflineBanner,
-  UpdatePrompt,
-  VersionBadge,
-  VersionDrawer,
-} from "../features/pwa";
+import { OfflineBanner, UpdatePrompt, VersionDrawer } from "../features/pwa";
 import { useBrowserPlatform } from "../platform/context";
+import BrowserGuideModal from "./BrowserGuideModal";
+import BrowserHeaderActions from "./BrowserHeaderActions";
+import {
+  BROWSER_NAVIGATION_ITEMS,
+  browserPageLabelKey,
+  browserSelectedNavKey,
+} from "./browserNavigation";
 import { dirtyTracker } from "./dirtyTracker";
 import { errorText } from "./errorText";
-
-const { Sider, Header, Content } = Layout;
-
-const NAV: {
-  key: string;
-  icon: ReactNode;
-  labelKey: Parameters<ReturnType<typeof useI18n>["t"]>[0];
-}[] = [
-  { key: "/", icon: <HomeOutlined />, labelKey: "browserCommon.nav.home" },
-  { key: "/profile", icon: <ProfileOutlined />, labelKey: "browserCommon.nav.profile" },
-  { key: "/jobs", icon: <SearchOutlined />, labelKey: "browserCommon.nav.jobs" },
-  { key: "/resumes", icon: <FileTextOutlined />, labelKey: "browserCommon.nav.resumes" },
-  { key: "/tracker", icon: <FunnelPlotOutlined />, labelKey: "browserCommon.nav.tracker" },
-  { key: "/interview", icon: <SolutionOutlined />, labelKey: "browserCommon.nav.interview" },
-  { key: "/ai", icon: <MessageOutlined />, labelKey: "browserCommon.nav.ai" },
-  { key: "/materials", icon: <InboxOutlined />, labelKey: "browserCommon.nav.materials" },
-  { key: "/search", icon: <SearchOutlined />, labelKey: "browserCommon.nav.search" },
-  { key: "/settings", icon: <SettingOutlined />, labelKey: "browserCommon.nav.settings" },
-];
-
-function activeNavKey(pathname: string): string {
-  if (pathname === "/") return "/";
-  const match = [...NAV]
-    .filter((item) => item.key !== "/")
-    .sort((a, b) => b.key.length - a.key.length)
-    .find((item) => pathname === item.key || pathname.startsWith(`${item.key}/`));
-  return match?.key ?? "/";
-}
-
-function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
-  );
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 899px)");
-    const update = () => setNarrow(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  return narrow;
-}
 
 export default function BrowserShell() {
   const platform = useBrowserPlatform();
@@ -78,7 +28,8 @@ export default function BrowserShell() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const location = useLocation();
-  const narrow = useNarrow();
+  const responsive = useResponsiveShell();
+  const sider = useSiderCollapse();
   const [datasets, setDatasets] = useState<DatasetSummary[]>([]);
   const [activeId, setActiveId] = useState(platform.datasets.activeId());
   const [switching, setSwitching] = useState(false);
@@ -87,7 +38,14 @@ export default function BrowserShell() {
   const [dirty, setDirty] = useState(dirtyTracker.isDirty());
   const [mobileOpen, setMobileOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [ack, setAck] = useState<boolean | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [accepting, setAccepting] = useState(false);
+
+  const siderCollapsed = responsive.collapsed || sider.collapsed;
+  const canToggleSider = !responsive.collapsed;
 
   const reloadDatasets = useCallback(async () => {
     try {
@@ -122,25 +80,82 @@ export default function BrowserShell() {
   }, [platform, reloadDatasets]);
 
   useEffect(() => {
+    let active = true;
+    void platform.prefs
+      .get<string | null>("onboardingAcknowledgedAt", null)
+      .then((value) => {
+        if (active) setAck(Boolean(value));
+      })
+      .catch(() => {
+        if (active) setAck(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [platform]);
+
+  // Route changes reset the single scroll pane and close transient navigation state.
+  useEffect(() => {
     setMobileOpen(false);
+    setShowScrollTop(false);
+    document.querySelector('[data-testid="scroll-container"]')?.scrollTo({ top: 0 });
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const container = document.querySelector('[data-testid="scroll-container"]');
+    if (!container) return;
+    const onScroll = () => setShowScrollTop(container.scrollTop > 240);
+    onScroll();
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => container.removeEventListener("scroll", onScroll);
+  }, [location.pathname, location.search]);
+
   useEffect(() => {
     const openVersion = () => setVersionOpen(true);
+    const openGuide = () => {
+      setGuideOpen(true);
+    };
     window.addEventListener("rf-open-version", openVersion);
-    return () => window.removeEventListener("rf-open-version", openVersion);
+    window.addEventListener("rf-open-browser-guide", openGuide);
+    return () => {
+      window.removeEventListener("rf-open-version", openVersion);
+      window.removeEventListener("rf-open-browser-guide", openGuide);
+    };
   }, []);
-  useEffect(() => {
-    if (!narrow) setMobileOpen(false);
-  }, [narrow]);
 
-  const navItems = useMemo(
-    () => NAV.map((item) => ({ key: item.key, icon: item.icon, label: t(item.labelKey) })),
-    [t],
-  );
-  const selectedKey = activeNavKey(location.pathname);
-  const pageLabel = t(
-    NAV.find((item) => item.key === selectedKey)?.labelKey ?? "browserCommon.nav.home",
-  );
+  const scrollToTop = () => {
+    document.querySelector('[data-testid="scroll-container"]')?.scrollTo({ top: 0 });
+  };
+
+  const menuItems = useMemo(() => {
+    void locale;
+    return buildShellMenuItems(BROWSER_NAVIGATION_ITEMS, {
+      desktopOnlyLabel: t("browserCommon.shell.desktopOnly"),
+    });
+  }, [locale, t]);
+
+  const selectedKey = browserSelectedNavKey(location.pathname);
+  const pageLabelKey = browserPageLabelKey(location.pathname);
+
+  // The browser sidebar carries the full desktop model (21 entries at phone widths / 44px
+  // rows), so keep the selected entry visible after deep links and programmatic navigation.
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>(".app-shell-browser .app-nav-menu");
+    const selected = nav?.querySelector<HTMLElement>(".ant-menu-item-selected");
+    if (!nav || !selected) return;
+    const navRect = nav.getBoundingClientRect();
+    const itemRect = selected.getBoundingClientRect();
+    if (itemRect.top < navRect.top + 4) {
+      nav.scrollTop -= navRect.top + 4 - itemRect.top;
+    } else if (itemRect.bottom > navRect.bottom - 4) {
+      nav.scrollTop += itemRect.bottom - (navRect.bottom - 4);
+    }
+  }, [selectedKey]);
+
+  const navigateFromNav = (key: string) => {
+    navigate(key);
+    if (location.pathname === key) scrollToTop();
+  };
 
   const switchDataset = async (id: string) => {
     if (id === activeId || switching) return;
@@ -158,11 +173,6 @@ export default function BrowserShell() {
     }
   };
 
-  const submitSearch = (value: string) => {
-    const cleaned = value.trim();
-    navigate(cleaned ? `/search?q=${encodeURIComponent(cleaned)}` : "/search");
-  };
-
   const updateBlocked = dirty || saveStatus.status === "saving" || saveStatus.status === "error";
   const reloadSaved = async () => {
     try {
@@ -174,129 +184,66 @@ export default function BrowserShell() {
       message.error(errorText(t, error));
     }
   };
-  const toggleLocale = () => {
-    const next = locale === "zh-CN" ? "en-US" : "zh-CN";
-    selectLocale(next);
-  };
-  const datasetSelect = (
-    <Select
-      aria-label={t("browserCommon.shell.datasetLabel")}
-      data-testid="dataset-select"
-      value={activeId}
-      loading={switching}
-      disabled={switching || undefined}
-      onChange={(value) => void switchDataset(value)}
-      options={datasets.map((item) => ({ value: item.id, label: item.name }))}
-      style={{ width: "100%" }}
-      popupMatchSelectWidth={false}
-    />
-  );
-  const saveLabel = t(`browserCommon.save.${saveStatus.status}` as const);
-  const saveColor =
-    saveStatus.status === "error"
-      ? "error"
-      : saveStatus.status === "saved"
-        ? "success"
-        : saveStatus.status === "saving"
-          ? "processing"
-          : "default";
 
-  const nav = (
-    <Menu
-      className="bp-nav-menu"
-      mode="inline"
-      selectedKeys={[selectedKey]}
-      items={navItems}
-      onClick={({ key }) => {
-        navigate(key);
-        setMobileOpen(false);
-      }}
-      aria-label={t("browserCommon.shell.navigation")}
-    />
-  );
+  const toggleLocale = () => {
+    selectLocale(locale === "zh-CN" ? "en-US" : "zh-CN");
+  };
+
+  const acceptNotice = async () => {
+    if (accepting) return;
+    setAccepting(true);
+    try {
+      await platform.prefs.set("onboardingAcknowledgedAt", new Date().toISOString());
+      setAck(true);
+      setGuideOpen(false);
+      setChecked(false);
+    } catch (error) {
+      message.error(errorText(t, error));
+    } finally {
+      setAccepting(false);
+    }
+  };
 
   return (
-    <Layout className="bp-layout">
-      <a className="bp-skip-link" href="#bp-main">
-        {t("browserCommon.shell.skipToContent")}
-      </a>
-      {!narrow ? (
-        <Sider width={236} className="bp-sider" theme="light">
-          <Link to="/" className="bp-brand" aria-label={t("browserCommon.shell.homeLink")}>
-            <span className="bp-brand-mark" aria-hidden="true">
-              {APP_NAME_EN.slice(0, 2)}
-            </span>
-            <span>{APP_NAME_EN}</span>
-          </Link>
-          <div className="bp-sider-nav">{nav}</div>
-          <div className="bp-sider-foot">
-            <span className="bp-muted bp-dataset-label">
-              {t("browserCommon.shell.datasetLabel")}
-            </span>
-            <div>{datasetSelect}</div>
-            <Button block onClick={() => setVersionOpen(true)} data-testid="version-open-button">
-              {t("browserPwa.drawer.title")}
-            </Button>
-            <InstallButton pwa={platform.pwa} block />
-            <span className="bp-muted bp-foot-note">{t("browserCommon.shell.localFoot")}</span>
-          </div>
-        </Sider>
-      ) : null}
-      <Layout>
-        <Header className="bp-header">
-          {narrow ? (
-            <Button
-              type="text"
-              icon={<MenuOutlined />}
-              aria-label={t("browserCommon.shell.openMenu")}
-              onClick={() => setMobileOpen(true)}
-              data-testid="menu-button"
-              className="bp-touch-target"
-            />
-          ) : null}
-          <Link
-            to="/"
-            className="bp-brand bp-brand-header"
-            aria-label={t("browserCommon.shell.homeLink")}
-          >
-            <span className="bp-brand-mark" aria-hidden="true">
-              {APP_NAME_EN.slice(0, 2)}
-            </span>
-            <span className="bp-hide-mobile">{APP_NAME_EN}</span>
-          </Link>
-          <span className="bp-hide-mobile bp-current-page">{pageLabel}</span>
-          <div className="bp-header-spacer" />
-          <Input.Search
-            className="bp-header-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onSearch={submitSearch}
-            placeholder={t("browserCommon.shell.searchPlaceholder")}
-            aria-label={t("browserCommon.shell.searchAria")}
-            allowClear
-            enterButton
-            data-testid="global-search-input"
+    <>
+      <AppShellScaffold
+        menuItems={menuItems}
+        selectedKey={selectedKey}
+        pageLabelKey={pageLabelKey}
+        onNavigate={navigateFromNav}
+        onBrandClick={scrollToTop}
+        brandTestId="brand-home-link"
+        siderCollapsed={siderCollapsed}
+        canToggleSider={canToggleSider}
+        onToggleSider={sider.toggle}
+        mobileNavigationOpen={mobileOpen}
+        onOpenMobileNavigation={() => setMobileOpen(true)}
+        onCloseMobileNavigation={() => setMobileOpen(false)}
+        onOpenGuide={() => setGuideOpen(true)}
+        guideTestId="browser-guide-button"
+        menuButtonTestId="menu-button"
+        mobileDrawerTestId="mobile-nav-drawer"
+        contentTestId="scroll-container"
+        shellClassName="app-shell-browser"
+        headerActions={
+          <BrowserHeaderActions
+            datasets={datasets}
+            activeId={activeId}
+            switching={switching}
+            onSwitchDataset={(id) => void switchDataset(id)}
+            saveStatus={saveStatus}
+            version={platform.version}
+            locale={locale}
+            onToggleLocale={toggleLocale}
+            pwa={platform.pwa}
+            desktopReleasesUrl={platform.version.desktopReleasesUrl}
+            showScrollTop={showScrollTop}
+            onScrollTop={scrollToTop}
+            onOpenVersion={() => setVersionOpen(true)}
           />
-          <VersionBadge version={platform.version} onOpen={() => setVersionOpen(true)} />
-          <Tag
-            color={saveColor}
-            className="bp-save-pill"
-            data-testid="save-status"
-            data-status={saveStatus.status}
-          >
-            {saveLabel}
-          </Tag>
-          <Button
-            type="text"
-            onClick={toggleLocale}
-            data-testid="language-toggle"
-            aria-label={`${t("browserCommon.shell.language")}: ${LOCALE_ENDONYM[locale]}`}
-          >
-            {LOCALE_ENDONYM[locale]}
-          </Button>
-        </Header>
-        <Content className="bp-content">
-          <div className="bp-page">
+        }
+        contentPrefix={
+          <div className="bp-shell-notices">
             <OfflineBanner pwa={platform.pwa} />
             <UpdatePrompt
               pwa={platform.pwa}
@@ -322,41 +269,11 @@ export default function BrowserShell() {
                 }
               />
             ) : null}
-            <main id="bp-main" tabIndex={-1} className="bp-main-outlet">
-              <Outlet key={activeId} />
-            </main>
           </div>
-        </Content>
-      </Layout>
-
-      <Drawer
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        title={t("browserCommon.shell.mobileTitle")}
-        footer={null}
-        size="default"
-        data-testid="mobile-nav-drawer"
+        }
       >
-        <Space direction="vertical" size={14} style={{ width: "100%" }}>
-          {nav}
-          <div>
-            <div className="bp-muted bp-dataset-label">{t("browserCommon.shell.datasetLabel")}</div>
-            {datasetSelect}
-          </div>
-          <Button
-            block
-            onClick={() => {
-              setMobileOpen(false);
-              setVersionOpen(true);
-            }}
-          >
-            {t("browserPwa.drawer.title")}
-          </Button>
-          <InstallButton pwa={platform.pwa} block />
-          <span className="bp-muted">{t("browserCommon.shell.localFoot")}</span>
-        </Space>
-      </Drawer>
-
+        <Outlet key={activeId} />
+      </AppShellScaffold>
       <VersionDrawer
         open={versionOpen}
         onClose={() => setVersionOpen(false)}
@@ -365,6 +282,16 @@ export default function BrowserShell() {
         hasUnsavedChanges={updateBlocked}
         onLaterUpdate={() => setVersionOpen(false)}
       />
-    </Layout>
+      <BrowserGuideModal
+        open={guideOpen || ack === false}
+        firstRun={ack === false}
+        checked={checked}
+        accepting={accepting}
+        desktopReleasesUrl={platform.version.desktopReleasesUrl}
+        onCheckedChange={setChecked}
+        onAccept={() => void acceptNotice()}
+        onClose={() => setGuideOpen(false)}
+      />
+    </>
   );
 }

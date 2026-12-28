@@ -13,6 +13,8 @@ interface Props {
   onClose: () => void;
   onNavigate: (path: string) => void;
   onOpenGuide: () => void;
+  /** E2E hook for the shared shell; absent in desktop callers. */
+  drawerTestId?: string;
 }
 
 /** 关闭后把焦点送回抽屉的触发按钮，或送回页面主内容（选了一个目的地）。 */
@@ -29,6 +31,7 @@ export default function MobileNavigation({
   onClose,
   onNavigate,
   onOpenGuide,
+  drawerTestId,
 }: Props) {
   useLocale();
   const focusAfterClose = useRef<"trigger" | "content" | null>("trigger");
@@ -63,14 +66,26 @@ export default function MobileNavigation({
         onClose();
       }}
       afterOpenChange={(visible) => {
+        if (visible) {
+          // Deep links can land on an entry far down the shared desktop navigation; bring
+          // the current item into view when the drawer finishes opening.
+          const selected = document.querySelector<HTMLElement>(
+            "#mobile-navigation .ant-menu-item-selected",
+          );
+          if (typeof selected?.scrollIntoView === "function") {
+            selected.scrollIntoView({ block: "nearest" });
+          }
+          return;
+        }
         // 退场动画结束、抽屉真正卸载后再补一次。rc-drawer 的焦点清理可能晚于
         // 上面的 layout effect，把焦点送回 body（慢速 runner 上偶发）。
-        if (visible || focusAfterClose.current === null) return;
+        if (focusAfterClose.current === null) return;
         focusAfterCloseTarget(focusAfterClose.current);
       }}
       destroyOnHidden
       focusable={{ focusTriggerAfterClose: false }}
       className="app-mobile-navigation"
+      data-testid={drawerTestId}
       styles={{ body: { padding: 8 } }}
       footer={
         <Button

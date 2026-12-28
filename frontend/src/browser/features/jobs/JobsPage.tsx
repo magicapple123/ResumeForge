@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Jobs page: URL-backed search/filters, favorites, soft-delete trash and JSON/JD imports. */
-import { App, Alert, Button, Checkbox, Input, Select, Space } from "antd";
-import {
-  DeleteOutlined,
-  ImportOutlined,
-  PlusOutlined,
-  SearchOutlined,
-  UndoOutlined,
-} from "@ant-design/icons";
+/** Jobs page: URL-backed search/filters, favorites, soft-delete trash, deep links and imports. */
+import { App, Alert, Button, Space } from "antd";
+import { DeleteOutlined, ImportOutlined, PlusOutlined, UndoOutlined } from "@ant-design/icons";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import EmptyState from "../../../components/common/EmptyState";
@@ -17,13 +11,15 @@ import { useI18n } from "../../../i18n/i18nContext";
 import { useBrowserPlatform } from "../../platform/context";
 import PageHeader from "../../ui/PageHeader";
 import { errorText } from "../../ui/errorText";
-import JobCard from "./JobCard";
 import JobDetailModal from "./JobDetailModal";
 import JobFormModal from "./JobFormModal";
 import JobImportModal from "./JobImportModal";
-import { jobStatusOptions, jobTypeOptions, type JobInput } from "./jobFields";
+import JobTable from "./JobTable";
+import JobsToolbar from "./JobsToolbar";
+import type { JobInput } from "./jobFields";
 import {
   createJob,
+  getJob,
   listJobs,
   restoreJob,
   setJobFavorite,
@@ -54,6 +50,13 @@ function JobsStateCopy({ title, body }: { title: string; body: string }) {
   );
 }
 
+/** Deep links only accept positive integer ids; anything else behaves as "no link". */
+function parsePositiveId(raw: string | null): number | null {
+  if (!raw) return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 export default function JobsPage() {
   const platform = useBrowserPlatform();
   const { t } = useI18n();
@@ -66,6 +69,7 @@ export default function JobsPage() {
   const status = searchParams.get("status") ?? "";
   const jobType = searchParams.get("job_type") ?? "";
   const favoriteOnly = searchParams.get("favorite") === "1";
+  const jobIdParam = parsePositiveId(searchParams.get("job_id"));
   const hasFilters = Boolean(q.trim() || status || jobType || favoriteOnly);
 
   const [reloadTick, setReloadTick] = useState(0);
@@ -78,9 +82,19 @@ export default function JobsPage() {
   const [formState, setFormState] = useState<FormState>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [detailJob, setDetailJob] = useState<JobRecord | null>(null);
+  // Closing the deep-linked detail removes job_id via closeDetail; when the browser Back
+  // button removes the parameter instead, a render-phase guard closes the modal as well.
+  const [prevJobIdParam, setPrevJobIdParam] = useState<number | null>(jobIdParam);
+  if (jobIdParam !== prevJobIdParam) {
+    setPrevJobIdParam(jobIdParam);
+    if (jobIdParam === null) setDetailJob(null);
+  }
 
   useEffect(() => {
     let active = true;
+    // Keep the current rows visible while filters refetch; this mirrors the previous
+    // page behavior and avoids flashing the loader on every keystroke.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadState((previous) =>
       previous.result
         ? { status: "ready", result: previous.result, error: null }
@@ -98,6 +112,23 @@ export default function JobsPage() {
       active = false;
     };
   }, [platform.db, view, q, status, jobType, favoriteOnly, reloadTick]);
+
+  // Deep link (`/jobs?job_id=<id>`): load the target independently of the current filters,
+  // so a favorite/search/trash link still opens the referenced job. Filter params stay intact.
+  useEffect(() => {
+    if (jobIdParam === null) return;
+    let active = true;
+    getJob(platform.db, jobIdParam)
+      .then((job) => {
+        if (active) setDetailJob(job);
+      })
+      .catch(() => {
+        if (active) setDetailJob(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [platform.db, jobIdParam]);
 
   const refresh = useCallback(() => setReloadTick((tick) => tick + 1), []);
 
@@ -124,6 +155,13 @@ export default function JobsPage() {
   const clearFilters = () =>
     updateParams({ q: null, status: null, job_type: null, favorite: null });
   const retry = () => setReloadTick((tick) => tick + 1);
+
+  const openDetail = (job: JobRecord) => setDetailJob(job);
+  const closeDetail = () => {
+    setDetailJob(null);
+    // Row-opened details carry no job_id; avoid a needless navigation (and scroll reset).
+    if (searchParams.has("job_id")) updateParams({ job_id: null });
+  };
 
   const handleSave = async (values: JobInput) => {
     if (!formState) return;
@@ -243,7 +281,7 @@ export default function JobsPage() {
   const total = result?.total ?? 0;
 
   return (
-    <div className="bp-page" data-testid="jobs-page">
+    <div className="bp-page jobs-page" data-testid="jobs-page">
       <PageHeader
         title={t("browserJobs.page.title")}
         description={
@@ -254,64 +292,18 @@ export default function JobsPage() {
         extra={headerExtra}
       />
 
-      <div className="bp-card jobs-toolbar-card">
-        <div className="jobs-toolbar" role="search">
-          <Input
-            className="jobs-search"
-            value={q}
-            onChange={(event) => updateParams({ q: event.target.value })}
-            placeholder={t("browserJobs.search.placeholder")}
-            aria-label={t("browserJobs.search.aria")}
-            prefix={<SearchOutlined />}
-            allowClear
-            data-testid="jobs-search"
-          />
-          <div className="jobs-filters">
-            <div className="jobs-filter">
-              <Select
-                aria-label={t("browserJobs.filter.status")}
-                data-testid="jobs-filter-status"
-                value={status || undefined}
-                allowClear
-                placeholder={t("browserJobs.filter.allStatus")}
-                options={jobStatusOptions(t, status || undefined)}
-                onChange={(value?: string) => updateParams({ status: value ?? null })}
-                style={{ width: "100%" }}
-              />
-            </div>
-            <div className="jobs-filter">
-              <Select
-                aria-label={t("browserJobs.filter.type")}
-                data-testid="jobs-filter-type"
-                value={jobType || undefined}
-                allowClear
-                placeholder={t("browserJobs.filter.allTypes")}
-                options={jobTypeOptions(t, jobType || undefined)}
-                onChange={(value?: string) => updateParams({ job_type: value ?? null })}
-                style={{ width: "100%" }}
-              />
-            </div>
-            <Checkbox
-              className="bp-touch-target jobs-favorite-filter"
-              checked={favoriteOnly}
-              onChange={(event) => updateParams({ favorite: event.target.checked ? "1" : null })}
-              data-testid="jobs-favorite-filter"
-            >
-              {t("browserJobs.filter.favorite")}
-            </Checkbox>
-            {hasFilters ? (
-              <Button
-                type="link"
-                className="bp-touch-target"
-                onClick={clearFilters}
-                data-testid="jobs-clear-filters"
-              >
-                {t("browserJobs.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </div>
+      <JobsToolbar
+        q={q}
+        status={status}
+        jobType={jobType}
+        favoriteOnly={favoriteOnly}
+        hasFilters={hasFilters}
+        onQueryChange={(value) => updateParams({ q: value })}
+        onStatusChange={(value) => updateParams({ status: value })}
+        onJobTypeChange={(value) => updateParams({ job_type: value })}
+        onFavoriteChange={(checked) => updateParams({ favorite: checked ? "1" : null })}
+        onClear={clearFilters}
+      />
 
       {loadState.status === "loading" ? (
         <div data-testid="jobs-loading">
@@ -335,7 +327,7 @@ export default function JobsPage() {
       ) : null}
 
       {loadState.status === "ready" ? (
-        <>
+        <div className="jobs-list" data-testid="jobs-list">
           <div className="jobs-summary">
             <span className="bp-muted" data-testid="jobs-count">
               {view === "trash"
@@ -432,25 +424,22 @@ export default function JobsPage() {
               )}
             </div>
           ) : (
-            <div className="bp-grid jobs-grid" data-testid="jobs-list">
-              {items.map((job) => (
-                <JobCard
-                  key={job.id}
-                  job={job}
-                  view={view}
-                  busy={pendingId === job.id}
-                  onOpen={setDetailJob}
-                  onEdit={(item) => setFormState({ mode: "edit", job: item })}
-                  onDelete={handleDelete}
-                  onRestore={(item) => void handleRestore(item)}
-                  onToggleFavorite={(item) => void handleToggleFavorite(item)}
-                  onAiAnalyze={handleAiAnalyze}
-                  onAiMatch={handleAiMatch}
-                />
-              ))}
+            <div className="bp-card jobs-table-card">
+              <JobTable
+                jobs={items}
+                view={view}
+                busyId={pendingId}
+                onOpen={openDetail}
+                onEdit={(item) => setFormState({ mode: "edit", job: item })}
+                onDelete={handleDelete}
+                onRestore={(item) => void handleRestore(item)}
+                onToggleFavorite={(item) => void handleToggleFavorite(item)}
+                onAiAnalyze={handleAiAnalyze}
+                onAiMatch={handleAiMatch}
+              />
             </div>
           )}
-        </>
+        </div>
       ) : null}
 
       <JobFormModal
@@ -465,7 +454,7 @@ export default function JobsPage() {
         onClose={() => setImportOpen(false)}
         onImported={refresh}
       />
-      <JobDetailModal job={detailJob} onClose={() => setDetailJob(null)} />
+      <JobDetailModal job={detailJob} onClose={closeDetail} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { buildAiPrepPath, normalizeTab, parsePositiveInt } from "./helpers";
 import PrepPanel from "./PrepPanel";
 import RecordPanel from "./RecordPanel";
 import ReviewPanel from "./ReviewPanel";
+import "./interview.css";
 
 export default function InterviewPage() {
   const { t } = useI18n();
@@ -60,7 +61,7 @@ export default function InterviewPage() {
   ];
 
   return (
-    <div className="bp-page" data-testid="interview-page">
+    <div className="bp-page bp-interview-page" data-testid="interview-page">
       <PageHeader
         title={t("browserInterview.page.title")}
         description={t("browserInterview.page.description")}
@@ -76,7 +77,12 @@ export default function InterviewPage() {
           </Button>
         }
       />
-      <Tabs activeKey={tab} onChange={handleTabChange} items={items} />
+      <Tabs
+        className="bp-interview-tabs"
+        activeKey={tab}
+        onChange={handleTabChange}
+        items={items}
+      />
     </div>
   );
 }

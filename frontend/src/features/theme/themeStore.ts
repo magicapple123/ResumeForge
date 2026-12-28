@@ -17,6 +17,24 @@ export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "rf.theme";
 
+/**
+ * Persisting a theme choice is platform-specific: the desktop build writes it to the
+ * local settings API, while the browser preview has no backend and only keeps localStorage.
+ * Keeping the hook here lets both builds share ThemeProvider / ThemeSwitch unchanged.
+ */
+type ThemePersister = (mode: ThemeMode) => void | Promise<unknown>;
+let persistThemeMode: ThemePersister | null = null;
+const disabledThemePersister: ThemePersister = () => undefined;
+
+export function configureThemePersistence(persist?: ThemePersister | null): void {
+  // undefined restores the desktop API default; null explicitly disables server persistence
+  // (the static browser preview has no settings backend). The default is looked up lazily
+  // so modules that only mock api/settings partially can still import the theme store.
+  if (persist === undefined) persistThemeMode = null;
+  else if (persist === null) persistThemeMode = disabledThemePersister;
+  else persistThemeMode = persist;
+}
+
 const listeners = new Set<() => void>();
 let cachedRaw: string | null | undefined;
 let cachedMode: ThemeMode = "light";
@@ -83,10 +101,14 @@ export function syncFavicon(
   doc: Document | null = typeof document === "undefined" ? null : document,
 ): void {
   if (!doc) return;
-  const prefix = resolved === "dark" ? "/resumeforge-icon-dark" : "/resumeforge-icon";
+  const prefix = resolved === "dark" ? "resumeforge-icon-dark" : "resumeforge-icon";
   for (const link of Array.from(doc.querySelectorAll<HTMLLinkElement>('link[rel="icon"]'))) {
     const size = link.getAttribute("sizes")?.split("x")[0] ?? "256";
-    link.setAttribute("href", `${prefix}-${size}.png`);
+    // Keep the deployment directory (desktop `/`, browser `/ResumeForge/`): derive it from
+    // the link Vite already based instead of hard-coding the site root.
+    const current = link.getAttribute("href") ?? "";
+    const directory = current.match(/^(.*\/)resumeforge-icon(?:-dark)?(?:-\d+)?\.png$/)?.[1] ?? "/";
+    link.setAttribute("href", `${directory}${prefix}-${size}.png`);
   }
 }
 
@@ -118,8 +140,12 @@ function applyLocalMode(mode: ThemeMode): void {
 
 export function setThemeMode(mode: ThemeMode): void {
   applyLocalMode(mode);
-  // 服务端持久化是 best-effort：失败不回滚本切换，也不弹错误（离线/老后端都能用）。
-  void saveGlobalTheme(normalize(mode)).catch(() => {});
+  // 持久化是 best-effort：失败不回滚本切换，也不弹错误（离线/老后端/浏览器预览都能用）。
+  try {
+    void Promise.resolve((persistThemeMode ?? saveGlobalTheme)(normalize(mode))).catch(() => {});
+  } catch {
+    // 同步抛错同样只影响持久化，不影响已生效的本地切换。
+  }
 }
 
 /**

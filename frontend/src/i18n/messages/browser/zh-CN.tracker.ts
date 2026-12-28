@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-/** 浏览器版「投递与提醒」页面：投递记录、状态历史、提醒与表单文案。 */
+/** 浏览器版「求职进度」页面：投递记录、状态历史、提醒与表单文案。 */
 const browserTracker = {
   "browserTracker.namespace": "进度与提醒",
 
   // 页面与动作
-  "browserTracker.page.title": "投递与提醒",
+  "browserTracker.page.title": "求职进度",
   "browserTracker.page.description":
-    "记录每份投递的进展，安排面试、测评与跟进提醒。数据只保存在当前浏览器。",
+    "一家公司一个岗位一条记录。记录每份投递的进展，安排面试、测评与跟进提醒；数据只保存在当前浏览器。",
   "browserTracker.page.tabTracks": "投递进度",
   "browserTracker.page.tabReminders": "提醒",
-  "browserTracker.page.tabsAria": "投递与提醒视图",
+  "browserTracker.page.tabsAria": "求职进度视图",
   "browserTracker.page.trackDeepLinkMissing": "链接指向的投递记录不存在或已删除。",
   "browserTracker.page.reminderDeepLinkMissing": "链接指向的提醒不存在或已删除。",
   "browserTracker.page.jobFilterChip": "只看岗位：{job}",

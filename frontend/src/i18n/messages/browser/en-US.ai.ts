@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserAi.namespace": "AI",
-  "browserAi.page.title": "AI workspace",
+  "browserAi.page.title": "AI collaboration",
   "browserAi.page.description":
-    "Run a configured model directly, or copy the prompt to any model offline. The data scope is shown and confirmed before anything is sent.",
+    "Configure a model and run it directly, or copy the prompt to any model offline; you review and confirm the data scope before anything is sent.",
   "browserAi.page.loading": "Loading the AI workspace...",
   "browserAi.page.loadError": "Could not load the AI workspace. Please try again.",
   "browserAi.page.offlineTitle": "You are offline",

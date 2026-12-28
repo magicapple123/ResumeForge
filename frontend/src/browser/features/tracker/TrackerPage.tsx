@@ -28,18 +28,6 @@ export default function TrackerPage() {
         extra={
           <>
             <Button
-              type="primary"
-              size="large"
-              className="bp-touch-target"
-              icon={<PlusOutlined />}
-              onClick={c.openCreateTrack}
-              disabled={c.loadState !== "ready" || undefined}
-              data-testid="tracker-add-track"
-            >
-              {t("browserTracker.action.addTrack")}
-            </Button>
-            <Button
-              size="large"
               className="bp-touch-target"
               icon={<BellOutlined />}
               onClick={c.openCreateReminder}
@@ -47,6 +35,16 @@ export default function TrackerPage() {
               data-testid="tracker-add-reminder"
             >
               {t("browserTracker.action.addReminder")}
+            </Button>
+            <Button
+              type="primary"
+              className="bp-touch-target"
+              icon={<PlusOutlined />}
+              onClick={c.openCreateTrack}
+              disabled={c.loadState !== "ready" || undefined}
+              data-testid="tracker-add-track"
+            >
+              {t("browserTracker.action.addTrack")}
             </Button>
           </>
         }

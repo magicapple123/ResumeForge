@@ -82,7 +82,9 @@ export default function MaterialsPage() {
   }, [platform, datasetId, reloadKey]);
 
   const reload = useCallback(() => {
-    setLoadState({ status: "loading" });
+    // Keep the current list on screen while refreshing after upload/delete; only show the
+    // loading block when there is no ready data yet (e.g. retry after an initial failure).
+    setLoadState((prev) => (prev.status === "ready" ? prev : { status: "loading" }));
     setReloadKey((key) => key + 1);
   }, []);
 
@@ -338,7 +340,7 @@ export default function MaterialsPage() {
         </div>
       ) : null}
       {loadState.status === "ready" ? (
-        <div className="bp-card">
+        <>
           <div className="browser-materials-toolbar">
             <Input
               allowClear
@@ -350,7 +352,7 @@ export default function MaterialsPage() {
               className="browser-materials-search"
               data-testid="materials-search"
             />
-            <span className="bp-muted" data-testid="materials-count">
+            <span className="bp-muted browser-materials-count" data-testid="materials-count">
               {countLabel}
             </span>
           </div>
@@ -404,7 +406,7 @@ export default function MaterialsPage() {
               ))}
             </div>
           )}
-        </div>
+        </>
       ) : null}
       {loadState.status === "ready" && orphans.length > 0 ? (
         <OrphanCleanupCard

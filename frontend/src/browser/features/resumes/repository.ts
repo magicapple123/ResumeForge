@@ -212,6 +212,20 @@ export async function listResumes(
   return rows.map(mapResumeRow);
 }
 
+/**
+ * Load one record by id for the `?resume_id=` deep link. Unlike the list it does not
+ * filter by view or search text, so opening a specific resume works even while the
+ * current URL also filters the list (view/q are left untouched by callers).
+ */
+export async function getResume(db: ResumeDb, id: number): Promise<ResumeRecordRow | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const row = await db.get<RawResumeRow>(
+    `SELECT ${RESUME_COLUMNS} FROM resume_record WHERE id = ?`,
+    [id],
+  );
+  return row ? mapResumeRow(row) : null;
+}
+
 /** Live jobs for the "linked job" selector, newest first. */
 export async function listJobOptions(db: ResumeDb): Promise<JobOption[]> {
   const rows = await db.all<RawJobRow>(

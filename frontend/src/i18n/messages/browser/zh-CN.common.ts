@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserCommon.namespace": "通用",
-  "browserCommon.nav.home": "工作台",
-  "browserCommon.nav.profile": "资料库",
-  "browserCommon.nav.jobs": "岗位",
-  "browserCommon.nav.resumes": "简历",
-  "browserCommon.nav.tracker": "投递与提醒",
-  "browserCommon.nav.interview": "面试准备",
+  "browserCommon.nav.home": "首页",
+  "browserCommon.nav.profile": "我的资料",
+  "browserCommon.nav.jobs": "岗位广场",
+  "browserCommon.nav.resumes": "简历中心",
+  "browserCommon.nav.tracker": "求职进度",
+  "browserCommon.nav.interview": "模拟面试",
   "browserCommon.nav.ai": "AI 协作",
-  "browserCommon.nav.materials": "附件与素材",
+  "browserCommon.nav.materials": "资料箱",
   "browserCommon.nav.search": "搜索",
-  "browserCommon.nav.settings": "数据与设置",
+  "browserCommon.nav.settings": "设置",
   "browserCommon.previewBadge": "浏览器预览版",
   "browserCommon.previewTitle": "ResumeForge 浏览器预览版",
   "browserCommon.shell.navigation": "主导航",
@@ -18,6 +18,7 @@ export default {
   "browserCommon.shell.closeMenu": "关闭导航",
   "browserCommon.shell.mobileTitle": "导航",
   "browserCommon.shell.skipToContent": "跳到主要内容",
+  "browserCommon.shell.backToTop": "回到顶部",
   "browserCommon.shell.language": "界面语言",
   "browserCommon.shell.version": "版本与更新",
   "browserCommon.shell.offline": "离线",
@@ -175,4 +176,89 @@ export default {
   "browserCommon.shell.homeLink": "ResumeForge 工作台首页",
   "browserCommon.save.reload": "重新加载已保存数据",
   "browserCommon.save.dismiss": "知道了",
+  "browserCommon.shell.desktopOnly": "仅桌面版",
+  "browserCommon.shell.downloadDesktop": "下载桌面版",
+  "browserCommon.guide.title": "浏览器版使用说明",
+  "browserCommon.guide.desktopHint":
+    "桌面版保留完整投递台、网申填表、邮件、求职助手、知识库、事实台账与研究能力；可用本页下载入口或页头下载按钮获取。",
+  "browserCommon.guide.close": "关闭",
+  "browserCommon.unavailable.onlyDesktop": "仅桌面版",
+  "browserCommon.unavailable.section.purpose": "桌面版中的用途",
+  "browserCommon.unavailable.section.limitation": "浏览器版不支持的具体依赖",
+  "browserCommon.unavailable.section.alternative": "浏览器中可用的替代路径",
+  "browserCommon.unavailable.dataPreserved":
+    "导入备份中与这些功能相关的数据会原样保留在本地数据库中；浏览器版不会删除或改写它们，导出备份或切回桌面版后仍可继续使用。",
+  "browserCommon.unavailable.downloadTitle": "需要完整功能？",
+  "browserCommon.unavailable.downloadBody":
+    "下载桌面正式版继续使用投递台、网申填表、邮件、求职助手等全部功能；也可以先在浏览器版导出全量备份，再在桌面版中导入。",
+  "browserCommon.unavailable.downloadNow": "下载桌面版",
+  "browserCommon.unavailable.returnHome": "返回首页",
+  "browserCommon.unavailable.purpose.apply":
+    "在桌面版中排队投递岗位、自动填写并提交申请、保存投递记录与结果，是“岗位 → 简历 → 投递”的交付出口。",
+  "browserCommon.unavailable.limitation.apply":
+    "投递台依赖本机 FastAPI 后端、投递队列与浏览器自动化进程来打开招聘网站并提交表单；浏览器预览版不运行后端，也不能驱动本机浏览器。",
+  "browserCommon.unavailable.alternative.apply":
+    "在“求职进度”手动记录投递、阶段和提醒，在“岗位广场”管理岗位并运行 AI 解读/匹配；桌面版投递历史会随备份保留。",
+  "browserCommon.unavailable.purpose.webform":
+    "在桌面版中打开网申页面，用本地浏览器自动填充资料、预览字段并保存填写结果。",
+  "browserCommon.unavailable.limitation.webform":
+    "网申填表依赖桌面端的本地浏览器自动化、后端表单服务与页面脚本；浏览器预览版无法控制本机浏览器或访问本地服务。",
+  "browserCommon.unavailable.alternative.webform":
+    "在“我的资料”维护字段并复制到外部网申页面，在“简历中心”导出简历；投递结果可在“求职进度”手动记录。",
+  "browserCommon.unavailable.purpose.mail":
+    "在桌面版中同步邮箱、阅读求职邮件、发送简历附件，并把邮件与岗位、进度关联。",
+  "browserCommon.unavailable.limitation.mail":
+    "邮件中心依赖后端邮件同步、OAuth/授权码凭据与本地附件缓存；浏览器预览版没有后端和凭据存储，不会连接邮箱。",
+  "browserCommon.unavailable.alternative.mail":
+    "使用外部邮箱客户端收发求职邮件；在“简历中心”和“资料箱”下载所需材料，在“求职进度”记录邮件进展与提醒。",
+  "browserCommon.unavailable.purpose.analytics":
+    "在桌面版中汇总岗位、投递、面试与渠道数据，查看转化漏斗和趋势。",
+  "browserCommon.unavailable.limitation.analytics":
+    "求职统计依赖后端聚合接口与投递台/邮件等完整数据源；浏览器预览版没有对应后端，无法生成同样的统计口径。",
+  "browserCommon.unavailable.alternative.analytics":
+    "在“求职进度”查看本地投递数量、阶段分布与提醒，在首页查看岗位、简历和工作区概览。",
+  "browserCommon.unavailable.purpose.research":
+    "在桌面版中围绕公司和岗位生成带来源的调研简报，辅助投递决策与面试准备。",
+  "browserCommon.unavailable.limitation.research":
+    "公司调研依赖后端抓取/检索、模型调用与联网搜索服务；浏览器预览版不提供该研究管线，也不保存服务端缓存。",
+  "browserCommon.unavailable.alternative.research":
+    "在“AI 协作”用岗位分析/匹配工作流做本地分析，在“岗位广场”记录调研笔记，在“模拟面试”中准备公司相关问题。",
+  "browserCommon.unavailable.purpose.assistant":
+    "在桌面版中使用多步求职助手：编排任务、调用工具、记住上下文并在后台执行。",
+  "browserCommon.unavailable.limitation.assistant":
+    "求职助手依赖桌面端后台任务运行器、工具编排、记忆存储与模型上下文；浏览器预览版不运行这些后台编排能力。",
+  "browserCommon.unavailable.alternative.assistant":
+    "在“AI 协作”使用岗位分析、匹配、简历润色和面试准备等单步工作流；用“全局搜索”查找本地记录。",
+  "browserCommon.unavailable.purpose.knowledge":
+    "在桌面版中维护知识库条目，用于助手检索、语义召回与面试准备。",
+  "browserCommon.unavailable.limitation.knowledge":
+    "知识库依赖后端存储、全文/语义检索索引与本地向量模型；浏览器预览版没有对应存储与检索服务。",
+  "browserCommon.unavailable.alternative.knowledge":
+    "用“资料箱”保存附件，用“全局搜索”检索岗位、简历、资料与附件；知识库数据会随备份保留。",
+  "browserCommon.unavailable.purpose.skills":
+    "在桌面版工作台中管理可复用的技能/模板与执行配置，供求职助手调用。",
+  "browserCommon.unavailable.limitation.skills":
+    "工作台依赖桌面端技能执行器、文件系统访问与助手编排；浏览器预览版无法运行这些本地能力。",
+  "browserCommon.unavailable.alternative.skills":
+    "在“AI 协作”中使用内置工作流和手动提示词模板，在“资料箱”管理中可复用的附件材料。",
+  "browserCommon.unavailable.purpose.claims":
+    "在桌面版事实台账中逐条核对简历主张、保留证据并跟踪待确认项。",
+  "browserCommon.unavailable.limitation.claims":
+    "事实台账依赖后端核对与简历文档联动；浏览器预览版没有台账编辑与核对流程，只保留备份中的原数据。",
+  "browserCommon.unavailable.alternative.claims":
+    "在“我的资料”直接核对和修改事实字段，在“简历中心”生成、编辑与校对简历；台账数据会原样保留。",
+  "browserCommon.unavailable.purpose.drill":
+    "在桌面版中围绕事实台账与目标岗位进行面试演练、计时作答并查看复盘。",
+  "browserCommon.unavailable.limitation.drill":
+    "面试演练依赖桌面端演练引擎、台账数据和后端会话记录；浏览器预览版不提供该演练流程。",
+  "browserCommon.unavailable.alternative.drill":
+    "在“模拟面试”记录准备、面试与复盘，在“AI 协作”生成面试准备提纲；演练数据会随备份保留。",
+  "browserCommon.unavailable.purpose.externalResumes":
+    "在桌面版中上传外部简历文件、解析并集中管理，用于投递与版本对比。",
+  "browserCommon.unavailable.limitation.externalResumes":
+    "外部简历依赖桌面端解析服务、文件存储与后端索引；浏览器预览版不解析外部简历文件。",
+  "browserCommon.unavailable.alternative.externalResumes":
+    "在“资料箱”保存简历附件，在“简历中心”创建和编辑本地简历，或通过全量备份在桌面版继续处理。",
+  "browserCommon.unavailable.pageDescription":
+    "此页面依赖桌面端能力；下面说明它的用途、浏览器限制、可用的替代路径与桌面版下载。",
 } as const;

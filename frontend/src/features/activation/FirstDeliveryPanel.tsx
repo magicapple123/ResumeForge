@@ -20,6 +20,7 @@ export function FirstDeliveryPanel({ stages }: { stages: ActivationStage[] }) {
   return (
     <Card
       className="first-delivery-panel"
+      data-testid="first-delivery-panel"
       // 与下方统计卡留出间距：页面其他区块之间都是 16px，这里之前是贴死的。
       style={{ marginBottom: 16 }}
       title={

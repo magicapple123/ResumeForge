@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Application card: shows the required fields, quick status change and row actions. */
 import { DeleteOutlined, EditOutlined, HistoryOutlined, LinkOutlined } from "@ant-design/icons";
-import { Button, Select, Tag, Tooltip } from "antd";
+import { Button, Card, Select, Tag, Tooltip } from "antd";
 import { useI18n } from "../../../i18n/i18nContext";
 import { TRACK_STATUSES, type TrackStatus } from "../../../types/tracker";
 import type { JobOption, ResumeOption, TrackRow } from "./repository";
@@ -73,11 +73,13 @@ export default function TrackCard({
         : t("browserTracker.option.jobFallback", { id: track.job_id });
 
   return (
-    <article
-      className="bp-card bp-tracker-card"
+    <Card
+      className="bp-tracker-card"
+      data-status={track.status}
       role="listitem"
       data-testid={`track-card-${track.id}`}
       aria-labelledby={`track-card-title-${track.id}`}
+      styles={{ body: { padding: 0 } }}
     >
       <header className="bp-tracker-card-head">
         <div className="bp-tracker-card-heading">
@@ -170,7 +172,6 @@ export default function TrackCard({
           <Tooltip title={t("browserTracker.track.quickStatusHint")}>
             <Select
               className="bp-tracker-status-select"
-              size="large"
               value={track.status}
               options={statusOptions}
               loading={statusBusy}
@@ -213,6 +214,6 @@ export default function TrackCard({
           </Button>
         </div>
       </div>
-    </article>
+    </Card>
   );
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Stored bytes without a user_file row (failed rollback/cleanup) stay visible for a retry. */
-import { Alert, Button, Tag } from "antd";
+import { Alert, Button, Card, Tag } from "antd";
 import type { Translate } from "./display";
 import { formatFileSize } from "./format";
 import type { MaterialAsset } from "./repository";
@@ -14,8 +14,11 @@ interface Props {
 
 export default function OrphanCleanupCard({ orphans, t, cleaningName, onCleanup }: Props) {
   return (
-    <section className="bp-card browser-materials-orphans" data-testid="materials-orphan-list">
-      <h2 className="bp-card-title">{t("browserMaterials.orphans.title")}</h2>
+    <Card
+      className="browser-materials-orphans"
+      data-testid="materials-orphan-list"
+      title={t("browserMaterials.orphans.title")}
+    >
       <Alert type="warning" showIcon title={t("browserMaterials.orphans.description")} />
       <ul className="browser-materials-orphan-list">
         {orphans.map((asset, index) => (
@@ -47,6 +50,6 @@ export default function OrphanCleanupCard({ orphans, t, cleaningName, onCleanup 
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

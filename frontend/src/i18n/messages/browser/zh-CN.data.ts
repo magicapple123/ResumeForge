@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserData.namespace": "数据与设置",
-  "browserData.title": "数据与设置",
+  "browserData.title": "设置",
   "browserData.description":
-    "管理当前浏览器中的本地数据、数据集、全量备份、自动文件备份、恢复点与版本信息。",
+    "管理本地数据、数据集、全量备份、恢复点与浏览器版本；所有数据只保存在当前浏览器。",
   "browserData.localTitle": "当前浏览器是唯一的数据存放位置",
   "browserData.localBody":
     "自动保存只写入当前浏览器的存储，不是外部备份。清理站点数据、无痕模式、设备故障或长期不用都可能丢失数据；请定期导出全量备份并在其他位置保留副本。",
@@ -234,4 +234,13 @@ export default {
   "browserData.common.unknown": "未知",
   "browserData.common.bytes": "字节",
   "browserData.common.actions": "操作",
+  "browserData.nav.aria": "设置分区导航",
+  "browserData.nav.group.data": "数据与迁移",
+  "browserData.nav.group.browser": "浏览器版",
+  "browserData.nav.storage": "本地存储",
+  "browserData.nav.datasets": "数据集",
+  "browserData.nav.backup": "全量备份",
+  "browserData.nav.autoBackup": "自动备份",
+  "browserData.nav.recovery": "恢复点",
+  "browserData.nav.version": "版本与更新",
 } as const;

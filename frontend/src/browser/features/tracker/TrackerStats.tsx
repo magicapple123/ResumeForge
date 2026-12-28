@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Small summary strip shared by the application and reminder tabs. */
+/** Single-card metric band shared by the application and reminder tabs. */
+import { Card } from "antd";
+
 export interface TrackerStatItem {
   key: string;
   label: string;
@@ -18,17 +20,26 @@ export default function TrackerStats({
   testId?: string;
 }) {
   return (
-    <div className="bp-tracker-stats" role="group" aria-label={ariaLabel} data-testid={testId}>
-      {items.map((item) => (
-        <div
-          className={`bp-tracker-stat${item.tone ? ` bp-tracker-stat--${item.tone}` : ""}`}
-          key={item.key}
-          data-testid={item.testId}
-        >
-          <span className="bp-tracker-stat-value">{item.value}</span>
-          <span className="bp-tracker-stat-label">{item.label}</span>
-        </div>
-      ))}
-    </div>
+    <Card
+      size="small"
+      className="bp-tracker-summary"
+      role="group"
+      aria-label={ariaLabel}
+      data-testid={testId}
+      styles={{ body: { padding: 0 } }}
+    >
+      <div className="bp-tracker-metric-band">
+        {items.map((item) => (
+          <div
+            className={`bp-tracker-metric${item.tone ? ` bp-tracker-metric--${item.tone}` : ""}`}
+            key={item.key}
+            data-testid={item.testId}
+          >
+            <span className="bp-tracker-metric-value">{item.value}</span>
+            <span className="bp-tracker-metric-label">{item.label}</span>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }

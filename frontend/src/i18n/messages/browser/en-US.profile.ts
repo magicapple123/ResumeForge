@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
-  "browserProfile.namespace": "Profile",
-  "browserProfile.title": "Profile",
+  "browserProfile.namespace": "My Profile",
+  "browserProfile.title": "My Profile",
   "browserProfile.description":
-    "Maintain basic info and experience here. Edits stay in this browser; nothing is uploaded. Photos and contact details stay local unless you export them.",
+    "Resume data is used to build resumes. All edits stay in this browser, nothing is uploaded, and you can export a full backup at any time.",
   "browserProfile.loading": "Loading your profile…",
   "browserProfile.notice.custom":
     "Shows only the 13 built-in sections. Custom sections and extra desktop fields are not shown or edited here; their data is preserved for the desktop app.",

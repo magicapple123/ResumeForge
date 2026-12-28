@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserMaterials.namespace": "Attachments",
-  "browserMaterials.title": "Attachments & materials",
+  "browserMaterials.title": "Material library",
   "browserMaterials.description":
-    "Manage browser attachments in the current dataset: upload, download, or delete user_file records and the stored bytes.",
+    "Keep job-search and interview material here: upload, download or delete attachments and user_file records in this dataset. Everything stays in this browser.",
   "browserMaterials.notice.title": "Only user_file files are managed here",
   "browserMaterials.notice.body":
     "Desktop materials and knowledge cards are not in this edition. Deleting an attachment referenced by desktop records may break the reference on re-import.",

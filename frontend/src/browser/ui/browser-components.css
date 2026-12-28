@@ -1,228 +1,49 @@
-/* SPDX-License-Identifier: Apache-2.0 */
-/* Browser preview components */
-.bp-skip-link {
-  position: fixed;
-  left: 12px;
-  top: -60px;
-  z-index: 1000;
-  background: #1f5fbf;
-  color: #fff;
-  padding: 8px 12px;
-  border-radius: 8px;
-}
-.bp-skip-link:focus {
-  top: 10px;
-  outline: 3px solid #f0b429;
-}
+/* SPDX-License-Identifier: Apache-2.0
+ * Browser preview component styles. Shell layout, brand, header, cards and menus come
+ * from the shared desktop stylesheet; this file only covers browser-only shared bits. */
 .bp-boot-error {
   max-width: 680px;
   margin: 48px auto;
   padding: 16px;
 }
-.bp-main-outlet {
-  display: block;
-  min-width: 0;
-}
-.bp-main-outlet:focus {
-  outline: none;
-}
-.bp-brand-header {
-  padding: 0 8px 0 0;
-  min-height: 40px;
-  text-decoration: none;
-}
-.bp-current-page {
-  color: #54657b;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 200px;
-}
-.bp-sider-nav {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  padding: 4px 8px;
-}
-.bp-nav-menu {
-  border-inline-end: none !important;
-  background: transparent;
-}
-.bp-sider-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-top: 1px solid #edf1f6;
-}
-.bp-dataset-label {
-  font-size: 12px;
-}
-.bp-foot-note {
-  font-size: 11px;
-  line-height: 1.4;
-}
-.bp-preview-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 999px;
-  border: 1px solid #b9d2f7;
-  background: #edf5ff;
-  color: #1c4f9c;
-  height: 30px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.bp-preview-badge:hover {
-  background: #e2efff !important;
-  color: #164488 !important;
-}
-.bp-preview-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #2a72d4;
-  box-shadow: 0 0 0 3px rgba(42, 114, 212, 0.16);
-}
-.bp-save-pill {
-  margin-inline-end: 0;
-}
-.bp-version-list {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.bp-version-list > div {
-  display: grid;
-  grid-template-columns: 132px 1fr;
-  gap: 8px;
-  align-items: start;
-}
-.bp-version-list dt {
-  color: #65758a;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.bp-version-list dd {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.bp-version-diffs {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
 .bp-onboarding-list {
-  margin: 0;
-  padding-left: 20px;
   display: flex;
   flex-direction: column;
   gap: 7px;
+  margin: 0;
+  padding-left: 20px;
   line-height: 1.6;
 }
 .bp-onboarding-list li {
   font-size: 13px;
 }
-.bp-quick-link {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  border: 1px solid #e3eaf3;
-  border-radius: 10px;
-  padding: 12px;
-  text-decoration: none;
-  color: inherit;
-  background: #fbfdff;
-  min-height: 74px;
-}
-.bp-quick-link:hover {
-  border-color: #9fc0ee;
-  background: #f4f9ff;
-}
-.bp-quick-link strong {
-  color: #17355c;
-  font-size: 14px;
-}
-.bp-quick-link span {
-  font-size: 12px;
-  line-height: 1.5;
-}
-.bp-stats-grid {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-}
-.bp-stat {
-  border: 1px solid #edf1f6;
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: #fbfdff;
-}
-.bp-stat .ant-statistic-title {
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-.bp-stat .ant-statistic-content {
-  font-size: 22px;
-}
-.bp-reminder-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.bp-reminder-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  border-bottom: 1px dashed #edf1f6;
-  padding-bottom: 8px;
-  font-size: 13px;
-}
-.bp-reminder-list li:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-.bp-home-search {
-  width: min(360px, 80vw);
-}
+
+/* Data panels (datasets / backups / recovery history) rendered inside antd Cards. */
 .bp-data-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .bp-data-row {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
   flex-wrap: wrap;
-  border: 1px solid #edf1f6;
-  border-radius: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
   padding: 10px 12px;
-  background: #fcfdff;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-fill-tertiary);
 }
 .bp-data-main {
-  min-width: 0;
-  flex: 1 1 260px;
   display: flex;
+  flex: 1 1 260px;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .bp-data-row ul {
@@ -236,62 +57,196 @@
 }
 .bp-table th,
 .bp-table td {
-  text-align: left;
-  border-bottom: 1px solid #e9eef5;
   padding: 8px 10px;
+  border-bottom: 1px solid var(--rf-border);
+  text-align: left;
   vertical-align: top;
 }
 .bp-table th {
-  color: #5b6b80;
+  color: var(--rf-text-secondary);
   font-weight: 600;
   white-space: nowrap;
 }
 .bp-table td {
   overflow-wrap: anywhere;
 }
-@media (max-width: 899px) {
-  .bp-header {
-    flex-wrap: nowrap;
-    overflow: hidden;
-  }
-  .bp-current-page,
-  .bp-header-search {
+
+/* Shared-shell adapters: only style items injected into the desktop shell. */
+.app-nav-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.app-nav-label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-nav-menu .app-nav-label .app-nav-desktop-only {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--rf-fill-secondary);
+  color: var(--rf-text-tertiary);
+  font-size: 9px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+/* antd-override: private pill form for the injected dataset selector; size/colour come from --rf-* tokens. */
+.bp-dataset-chip {
+  gap: 2px;
+  max-width: 230px;
+  min-width: 0;
+  padding: 0 2px 0 10px;
+}
+.bp-dataset-chip > .anticon {
+  flex: 0 0 auto;
+  color: var(--rf-text-tertiary);
+  font-size: 13px;
+}
+.bp-dataset-chip .bp-dataset-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bp-dataset-chip .bp-dataset-select .ant-select-selector {
+  height: 32px;
+  padding-inline: 4px;
+}
+.bp-dataset-chip .bp-dataset-select .ant-select-selection-item {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 32px;
+}
+.bp-dataset-chip .bp-dataset-select .ant-select-arrow {
+  color: var(--rf-text-tertiary);
+  font-size: 10px;
+}
+.bp-header-icon-button {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 8px;
+  color: var(--rf-text-tertiary);
+  font-size: 12px;
+}
+.bp-header-icon-button:hover {
+  color: var(--rf-brand);
+  background: var(--rf-brand-wash);
+}
+.bp-save-pill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-inline-end: 0;
+  padding-inline: 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.bp-header-version {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 6px;
+}
+.bp-header-version .bp-pwa-preview-tag {
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.bp-header-version .bp-pwa-badge-version {
+  max-width: 170px;
+  color: var(--rf-text-tertiary);
+  font-size: 11px;
+}
+.bp-scroll-top-button {
+  display: none;
+}
+.bp-shell-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.bp-shell-notices:empty {
+  display: none;
+}
+
+/* Keep brand + guide footer fixed; the long desktop navigation list scrolls by itself. */
+.app-shell-browser .app-sider .ant-layout-sider-children {
+  overflow-y: hidden;
+}
+.app-shell-browser .app-nav-menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 1092px) {
+  .bp-header-version .bp-pwa-badge-version {
     display: none;
   }
-  .bp-preview-badge {
-    padding: 0 8px;
-    font-size: 11px;
-  }
-  .bp-version-list > div {
-    grid-template-columns: 1fr;
-    gap: 2px;
+  .bp-dataset-chip {
+    max-width: 180px;
   }
 }
-@media (min-width: 576px) and (max-width: 899px) {
-  /* Version text is hidden only below 576px, so keep the save pill only where the row fits. */
+@media (min-width: 768px) and (max-width: 900px) {
+  .bp-save-pill,
+  .bp-header-icon-button {
+    display: none;
+  }
+  .bp-header-version .bp-pwa-preview-tag {
+    padding: 0 4px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 767px) {
+  /* Anchor back-to-top in the header's title row: when it appears after scrolling it must
+     not push the metadata row onto a new line (which shifted the whole page down). */
+  .bp-scroll-top-button {
+    display: inline-flex;
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    z-index: 1;
+  }
+  .bp-dataset-chip {
+    flex: 1 1 auto;
+    max-width: 100%;
+    min-height: 48px;
+    border-radius: var(--rf-radius-control);
+  }
+  .bp-dataset-chip .bp-dataset-select .ant-select-selector {
+    height: 44px;
+  }
+  .bp-dataset-chip .bp-dataset-select .ant-select-selection-item {
+    line-height: 44px;
+  }
   .bp-save-pill {
-    display: none;
+    white-space: nowrap;
   }
 }
-@media (max-width: 480px) {
-  .bp-brand-header .bp-brand-mark {
-    display: none;
+@media (max-width: 575px) {
+  .bp-header-icon-button {
+    padding: 0 4px;
   }
-  .bp-header {
-    gap: 4px;
+  .bp-header-version {
+    padding: 0 2px;
   }
-  .bp-data-row {
-    padding: 10px;
-  }
-}
-@media print {
-  body {
-    background: #fff !important;
-  }
-  .bp-sider,
-  .bp-header,
-  .bp-skip-link,
-  .bp-online-banner {
+  /* Keep the phone header to three compact rows; the guide modal, settings and the
+     desktop-only page all provide the desktop download entry, so the two auxiliary
+     header icons are desktop/tablet-only. */
+  .app-shell-browser .app-header .app-repo-button {
     display: none !important;
   }
 }

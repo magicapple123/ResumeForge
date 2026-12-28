@@ -77,4 +77,26 @@ export default {
   "browserHome.onboardingAria": "First-use notice",
   "browserHome.onboardingReopen": "Review the notice again",
   "browserHome.unchanged": "No changes yet",
+  "browserHome.activation.deliver.title": "Export and log an application",
+  "browserHome.activation.deliver.description":
+    "Export a resume or log an application in Job tracker, and keep a backup outside the browser",
+  "browserHome.activation.deliver.progressEmpty": "No application record or external backup yet",
+  "browserHome.activation.deliver.progressBackup":
+    "External backup saved; no application record yet",
+  "browserHome.activation.deliver.progressTracked": "{count} application(s) recorded",
+  "browserHome.activation.deliver.ctaLabel": "Log an application in Job tracker",
+  "browserHome.activation.deliver.ctaHint":
+    "You can also export a full backup outside the browser first",
+  "browserHome.todo.profile.text": "Add your name and contact details to prepare your first resume",
+  "browserHome.todo.profile.hint": "Data stays in this browser; export a backup whenever you need",
+  "browserHome.todo.reminders.text": "Handle {count} overdue reminder(s)",
+  "browserHome.todo.reminders.hint": "Review the schedule in Job tracker and mark it done",
+  "browserHome.todosEmpty":
+    "Nothing pending right now. Add a few jobs in Job board, or plan the next step in AI workspace.",
+  "browserHome.aux.title": "Browser local data",
+  "browserHome.aux.note":
+    "Autosave only writes to this browser and is not an external backup. Export before clearing site data or switching devices.",
+  "browserHome.aux.backupTitle": "Backup and data safety",
+  "browserHome.aux.storageTitle": "Storage and version",
+  "browserHome.aux.viewGuide": "View first-run notes",
 } as const;

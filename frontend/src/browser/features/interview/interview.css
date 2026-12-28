@@ -1,0 +1,165 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Browser interview page layout: toolbar, card grid and modal-adjacent spacing.
+ * Shares the desktop --rf-* tokens; no literal colours. */
+.bp-interview-page {
+  min-width: 0;
+}
+.bp-interview-tabs {
+  min-width: 0;
+}
+.bp-interview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.bp-interview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.bp-interview-toolbar-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 1 280px;
+  min-width: 0;
+}
+.bp-interview-toolbar-label {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.bp-interview-job-select {
+  width: 100%;
+  min-width: 0;
+}
+.bp-interview-hint {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.bp-interview-toolbar-action {
+  margin-inline-start: auto;
+}
+.bp-interview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+/* antd-override: layout only - browser cards follow the 20px / 16px page rhythm and wrap long titles. */
+.bp-interview-card.ant-card {
+  min-width: 0;
+  border-radius: var(--rf-radius-panel);
+}
+.bp-interview-card.ant-card > .ant-card-head {
+  min-height: 0;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--rf-border);
+}
+.bp-interview-card.ant-card > .ant-card-head .ant-card-head-wrapper {
+  align-items: flex-start;
+}
+.bp-interview-card.ant-card > .ant-card-head .ant-card-head-title {
+  padding: 0;
+  color: var(--rf-brand);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.bp-interview-card.ant-card > .ant-card-body {
+  padding: 16px 20px 20px;
+}
+.bp-interview-card-title {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bp-interview-card-tags {
+  margin-bottom: 8px;
+}
+.bp-interview-card-subtitle {
+  margin: 0 0 8px;
+  color: var(--rf-text-body);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bp-interview-card-summary {
+  margin: 0 0 8px;
+  color: var(--rf-text-body);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bp-interview-card-meta {
+  margin: 0 0 4px;
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.bp-interview-card-updated {
+  margin: 0;
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.bp-interview-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rf-border);
+}
+
+@media (max-width: 767px) {
+  .bp-interview-panel {
+    gap: 12px;
+  }
+  .bp-interview-toolbar {
+    align-items: stretch;
+  }
+  .bp-interview-toolbar-field {
+    flex-basis: 100%;
+  }
+  .bp-interview-hint {
+    flex-basis: 100%;
+  }
+  .bp-interview-toolbar-action {
+    flex: 1 1 auto;
+    margin-inline-start: 0;
+  }
+  .bp-interview-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .bp-interview-card.ant-card > .ant-card-head {
+    padding: 10px 16px;
+  }
+  .bp-interview-card.ant-card > .ant-card-body {
+    padding: 12px 16px 16px;
+  }
+  .bp-interview-card-actions > * {
+    flex: 1 1 auto;
+  }
+  /* antd-override: accessibility compensation - 40px tab targets on phones. */
+  .bp-interview-tabs .ant-tabs-tab-btn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+}

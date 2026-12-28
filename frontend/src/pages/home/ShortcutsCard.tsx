@@ -11,10 +11,10 @@
 import { DeleteOutlined, EditOutlined, LinkOutlined, PlusOutlined } from "@ant-design/icons";
 import { Button, Card, Checkbox, Input, Modal, Typography } from "antd";
 import { Link } from "react-router-dom";
-import { useState } from "react";
-import { t } from "../../i18n";
+import { useState, type ReactNode } from "react";
+import { t, type MessageKey } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
-import { MENU_ITEMS } from "../../App";
+import { MENU_ITEMS } from "../../features/shell/navigationConfig";
 import {
   MAX_CUSTOM_SHORTCUTS,
   generateCustomShortcutId,
@@ -38,16 +38,22 @@ const DEFAULT_SHORTCUT_KEYS = [
 
 const SHORTCUT_STORAGE_KEY = "rf.home.shortcuts";
 
+export interface ShortcutNavItem {
+  key: string;
+  icon: ReactNode;
+  labelKey: MessageKey;
+}
+
 /** 从 localStorage 读取已保存的快捷入口 key 数组；缺省/非法时回退默认。 */
-function loadShortcutKeys(): string[] {
+function loadShortcutKeys(defaultKeys: readonly string[]): string[] {
   try {
     const raw = localStorage.getItem(SHORTCUT_STORAGE_KEY);
-    if (!raw) return DEFAULT_SHORTCUT_KEYS;
+    if (!raw) return [...defaultKeys];
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_SHORTCUT_KEYS;
+    if (!Array.isArray(parsed) || parsed.length === 0) return [...defaultKeys];
     return parsed.filter((value): value is string => typeof value === "string");
   } catch {
-    return DEFAULT_SHORTCUT_KEYS;
+    return [...defaultKeys];
   }
 }
 
@@ -81,11 +87,18 @@ function CustomShortcutFavicon({ url }: { url: string }) {
   );
 }
 
-export function ShortcutsCard() {
+export function ShortcutsCard({
+  items = MENU_ITEMS,
+  defaultKeys = DEFAULT_SHORTCUT_KEYS,
+}: {
+  /** Browser preview passes its combined nav list; desktop defaults to the shared MENU_ITEMS. */
+  items?: readonly ShortcutNavItem[];
+  defaultKeys?: readonly string[];
+} = {}) {
   // 本组件用模块级 t()，必须订阅语言变化。
   useLocale();
   // 内置入口：用户可自定义的 key 集合（顺序即渲染顺序），缺省回退默认 7 项。
-  const [shortcutKeys, setShortcutKeys] = useState<string[]>(() => loadShortcutKeys());
+  const [shortcutKeys, setShortcutKeys] = useState<string[]>(() => loadShortcutKeys(defaultKeys));
   // 已保存的自定义网站链接。
   const [customLinks, setCustomLinks] = useState<CustomShortcut[]>(() => loadCustomShortcuts());
   const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
@@ -140,7 +153,7 @@ export function ShortcutsCard() {
     setDraftIssues(issues);
     if (draftKeys.length === 0 || Object.keys(issues).length > 0) return;
 
-    const nextKeys = draftKeys.length > 0 ? draftKeys : DEFAULT_SHORTCUT_KEYS;
+    const nextKeys = draftKeys.length > 0 ? draftKeys : [...defaultKeys];
     setShortcutKeys(nextKeys);
     setCustomLinks(cleaned);
     localStorage.setItem(SHORTCUT_STORAGE_KEY, JSON.stringify(nextKeys));
@@ -150,7 +163,7 @@ export function ShortcutsCard() {
 
   // 按用户选择顺序，从 MENU_ITEMS 取出可渲染的快捷入口（过滤掉已不存在的 key）。
   const shortcuts = shortcutKeys
-    .map((key) => MENU_ITEMS.find((item) => item.key === key))
+    .map((key) => items.find((item) => item.key === key))
     .filter((item): item is (typeof MENU_ITEMS)[number] => Boolean(item));
 
   const issueText = (id: string) => {
@@ -209,7 +222,7 @@ export function ShortcutsCard() {
           <Button
             key="restore"
             data-testid="shortcuts-restore"
-            onClick={() => setShortcutDraft(DEFAULT_SHORTCUT_KEYS)}
+            onClick={() => setShortcutDraft([...defaultKeys])}
           >
             {t("shortcutsCard.action.restoreDefault")}
           </Button>,
@@ -233,7 +246,7 @@ export function ShortcutsCard() {
             marginTop: 12,
           }}
           value={draftKeys}
-          options={MENU_ITEMS.map((item) => ({ value: item.key, label: t(item.labelKey) }))}
+          options={items.map((item) => ({ value: item.key, label: t(item.labelKey) }))}
           onChange={(values) => setShortcutDraft(values as string[])}
         />
 

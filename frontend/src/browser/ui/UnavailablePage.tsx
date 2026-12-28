@@ -1,103 +1,236 @@
 // SPDX-License-Identifier: Apache-2.0
+/** Explanation page for desktop-only destinations: purpose, concrete browser limit, alternatives, download. */
+import { DownloadOutlined, HomeOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Space, Tag } from "antd";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import type { MessageKey } from "../../i18n";
 import { useI18n } from "../../i18n/i18nContext";
+import { navigationPageLabelKey } from "../../features/shell/navigationConfig";
+import { useVersionInfo } from "../features/pwa";
+import { useBrowserPlatform } from "../platform/context";
 import PageHeader from "./PageHeader";
 
-const PAGE_KEYS: Record<string, string> = {
-  "/apply": "browserCommon.unavailable.page.apply",
-  "/webform": "browserCommon.unavailable.page.webform",
-  "/mail": "browserCommon.unavailable.page.mail",
-  "/analytics": "browserCommon.unavailable.page.analytics",
-  "/research": "browserCommon.unavailable.page.research",
-  "/assistant": "browserCommon.unavailable.page.assistant",
-  "/knowledge": "browserCommon.unavailable.page.knowledge",
-  "/skills": "browserCommon.unavailable.page.skills",
-  "/claims": "browserCommon.unavailable.page.claims",
-  "/claims/drill": "browserCommon.unavailable.page.drill",
-  "/resumes/external": "browserCommon.unavailable.page.externalResumes",
+type InfoKey =
+  | "apply"
+  | "webform"
+  | "mail"
+  | "analytics"
+  | "research"
+  | "assistant"
+  | "knowledge"
+  | "skills"
+  | "claims"
+  | "drill"
+  | "externalResumes";
+
+interface RouteInfo {
+  key: InfoKey;
+  alternatives: { to: string; labelKey: MessageKey }[];
+}
+
+const ROUTE_INFO: Record<string, RouteInfo> = {
+  "/apply": {
+    key: "apply",
+    alternatives: [
+      { to: "/tracker", labelKey: "navigation.item.tracker" },
+      { to: "/jobs", labelKey: "navigation.item.jobs" },
+      { to: "/resumes", labelKey: "navigation.item.resumes" },
+    ],
+  },
+  "/webform": {
+    key: "webform",
+    alternatives: [
+      { to: "/profile", labelKey: "navigation.item.profile" },
+      { to: "/resumes", labelKey: "navigation.item.resumes" },
+      { to: "/tracker", labelKey: "navigation.item.tracker" },
+    ],
+  },
+  "/mail": {
+    key: "mail",
+    alternatives: [
+      { to: "/tracker", labelKey: "navigation.item.tracker" },
+      { to: "/materials", labelKey: "navigation.item.materials" },
+      { to: "/resumes", labelKey: "navigation.item.resumes" },
+    ],
+  },
+  "/analytics": {
+    key: "analytics",
+    alternatives: [
+      { to: "/tracker", labelKey: "navigation.item.tracker" },
+      { to: "/", labelKey: "navigation.item.home" },
+    ],
+  },
+  "/research": {
+    key: "research",
+    alternatives: [
+      { to: "/ai", labelKey: "browserCommon.nav.ai" },
+      { to: "/jobs", labelKey: "navigation.item.jobs" },
+      { to: "/interview", labelKey: "navigation.item.interview" },
+    ],
+  },
+  "/assistant": {
+    key: "assistant",
+    alternatives: [
+      { to: "/ai", labelKey: "browserCommon.nav.ai" },
+      { to: "/search", labelKey: "browserCommon.nav.search" },
+      { to: "/jobs", labelKey: "navigation.item.jobs" },
+    ],
+  },
+  "/knowledge": {
+    key: "knowledge",
+    alternatives: [
+      { to: "/materials", labelKey: "navigation.item.materials" },
+      { to: "/search", labelKey: "browserCommon.nav.search" },
+      { to: "/profile", labelKey: "navigation.item.profile" },
+    ],
+  },
+  "/skills": {
+    key: "skills",
+    alternatives: [
+      { to: "/ai", labelKey: "browserCommon.nav.ai" },
+      { to: "/materials", labelKey: "navigation.item.materials" },
+      { to: "/profile", labelKey: "navigation.item.profile" },
+    ],
+  },
+  "/claims": {
+    key: "claims",
+    alternatives: [
+      { to: "/profile", labelKey: "navigation.item.profile" },
+      { to: "/resumes", labelKey: "navigation.item.resumes" },
+    ],
+  },
+  "/claims/drill": {
+    key: "drill",
+    alternatives: [
+      { to: "/interview", labelKey: "navigation.item.interview" },
+      { to: "/ai", labelKey: "browserCommon.nav.ai" },
+    ],
+  },
+  "/resumes/external": {
+    key: "externalResumes",
+    alternatives: [
+      { to: "/materials", labelKey: "navigation.item.materials" },
+      { to: "/resumes", labelKey: "navigation.item.resumes" },
+    ],
+  },
 };
+
+function infoFor(pathname: string): RouteInfo {
+  if (ROUTE_INFO[pathname]) return ROUTE_INFO[pathname];
+  const match = Object.keys(ROUTE_INFO)
+    .sort((left, right) => right.length - left.length)
+    .find((key) => pathname.startsWith(`${key}/`));
+  return match ? ROUTE_INFO[match] : ROUTE_INFO["/apply"];
+}
 
 export default function UnavailablePage() {
   const { t } = useI18n();
   const location = useLocation();
-  const pageKey =
-    PAGE_KEYS[location.pathname] ??
-    PAGE_KEYS[Object.keys(PAGE_KEYS).find((key) => location.pathname.startsWith(key)) ?? ""];
-  const alternatives: { to: string; key: string; testId: string }[] = [
-    { to: "/ai", key: "browserCommon.unavailable.openAi", testId: "unavailable-ai" },
-    { to: "/jobs", key: "browserCommon.unavailable.alternativeJobs", testId: "unavailable-jobs" },
-    {
-      to: "/resumes",
-      key: "browserCommon.unavailable.alternativeResumes",
-      testId: "unavailable-resumes",
-    },
-    {
-      to: "/tracker",
-      key: "browserCommon.unavailable.alternativeTracker",
-      testId: "unavailable-tracker",
-    },
-    {
-      to: "/interview",
-      key: "browserCommon.unavailable.alternativeInterview",
-      testId: "unavailable-interview",
-    },
-    {
-      to: "/materials",
-      key: "browserCommon.unavailable.alternativeMaterials",
-      testId: "unavailable-materials",
-    },
-    {
-      to: "/settings",
-      key: "browserCommon.unavailable.alternativeSettings",
-      testId: "unavailable-settings",
-    },
-  ];
+  const navigate = useNavigate();
+  const platform = useBrowserPlatform();
+  const version = useVersionInfo(platform.version);
+  const info = infoFor(location.pathname);
+  const pageTitle = t(navigationPageLabelKey(location.pathname));
+  const releaseLabel = version.info?.latestDesktopRelease;
+  const downloadUrl = version.info?.desktopReleaseUrl || platform.version.desktopReleasesUrl;
+
   return (
     <div className="bp-page" data-testid="unavailable-page">
       <PageHeader
-        title={
-          pageKey
-            ? t(pageKey as "browserCommon.unavailable.page.apply")
-            : t("browserCommon.previewBadge")
+        title={pageTitle}
+        description={t("browserCommon.unavailable.pageDescription")}
+        extra={
+          <Space wrap>
+            <Tag color="blue">{t("browserCommon.unavailable.onlyDesktop")}</Tag>
+            <Button
+              type="primary"
+              icon={<DownloadOutlined />}
+              href={downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="unavailable-desktop-download-top"
+            >
+              {releaseLabel
+                ? `${t("browserCommon.unavailable.downloadNow")} (${releaseLabel})`
+                : t("browserCommon.unavailable.downloadNow")}
+            </Button>
+          </Space>
         }
-        description={t("browserCommon.unavailable.title")}
-        extra={<Tag color="blue">{t("browserCommon.previewBadge")}</Tag>}
       />
-      <Card className="bp-card">
-        <Space direction="vertical" size={14} style={{ width: "100%" }}>
+      <Alert
+        type="info"
+        showIcon
+        title={t("browserCommon.unavailable.title")}
+        description={t("browserCommon.unavailable.body")}
+        data-testid="unavailable-explanation"
+      />
+      <Card
+        title={t("browserCommon.unavailable.section.purpose")}
+        data-testid="unavailable-purpose"
+      >
+        <p style={{ margin: 0 }}>
+          {t(`browserCommon.unavailable.purpose.${info.key}` as MessageKey)}
+        </p>
+      </Card>
+      <Card
+        title={t("browserCommon.unavailable.section.limitation")}
+        data-testid="unavailable-limitation"
+      >
+        <p style={{ margin: 0 }}>
+          {t(`browserCommon.unavailable.limitation.${info.key}` as MessageKey)}
+        </p>
+      </Card>
+      <Card
+        title={t("browserCommon.unavailable.section.alternative")}
+        data-testid="unavailable-alternatives"
+      >
+        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+          <p style={{ margin: 0 }}>
+            {t(`browserCommon.unavailable.alternative.${info.key}` as MessageKey)}
+          </p>
+          <Space wrap>
+            {info.alternatives.map((item, index) => (
+              <Button
+                key={item.to}
+                onClick={() => navigate(item.to)}
+                data-testid={`unavailable-alternative-${index}`}
+              >
+                {t(item.labelKey)}
+              </Button>
+            ))}
+          </Space>
+        </Space>
+      </Card>
+      <Card title={t("browserCommon.unavailable.downloadTitle")} data-testid="unavailable-download">
+        <Space direction="vertical" size={12} style={{ width: "100%" }}>
           <Alert
             type="info"
             showIcon
-            title={t("browserCommon.unavailable.title")}
-            description={t("browserCommon.unavailable.body")}
+            title={t("browserCommon.unavailable.dataPreserved")}
+            data-testid="unavailable-data-preserved"
           />
-          <p className="bp-muted" style={{ margin: 0 }}>
-            {t("browserCommon.unavailable.desktopNote")}
-          </p>
-          <div>
-            <strong>{t("browserCommon.unavailable.alternatives")}</strong>
-            <div className="bp-actions" style={{ marginTop: 10 }}>
-              {alternatives.map((item) => (
-                <Button
-                  key={item.to}
-                  onClick={() => {
-                    window.location.assign(
-                      `${import.meta.env.BASE_URL.replace(/\/+$/, "")}${item.to}`,
-                    );
-                  }}
-                  data-testid={item.testId}
-                >
-                  {t(item.key as "browserCommon.unavailable.openAi")}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <Link to="/" data-testid="unavailable-home">
-              {t("browserCommon.unavailable.backHome")}
-            </Link>
-          </div>
+          <p style={{ margin: 0 }}>{t("browserCommon.unavailable.downloadBody")}</p>
+          <Space wrap>
+            <Button
+              type="primary"
+              icon={<DownloadOutlined />}
+              href={downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="unavailable-desktop-download"
+            >
+              {releaseLabel
+                ? `${t("browserCommon.unavailable.downloadNow")} (${releaseLabel})`
+                : t("browserCommon.unavailable.downloadNow")}
+            </Button>
+            <Button
+              icon={<HomeOutlined />}
+              onClick={() => navigate("/")}
+              data-testid="unavailable-home"
+            >
+              {t("browserCommon.unavailable.returnHome")}
+            </Button>
+          </Space>
         </Space>
       </Card>
     </div>

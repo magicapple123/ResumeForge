@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import {
-  MenuFoldOutlined,
-  MenuOutlined,
-  MenuUnfoldOutlined,
-  QuestionCircleOutlined,
-} from "@ant-design/icons";
-import { Button, Layout, Menu, Tooltip, Typography } from "antd";
 import AppHeaderActions from "./AppHeaderActions";
+import AppShellScaffold from "./AppShellScaffold";
 import DesktopTitleBar from "../desktop/DesktopTitleBar";
 import { OPEN_USER_GUIDE_EVENT } from "../desktop/desktopShellBridge";
 import AnnouncementBar from "../../components/common/AnnouncementBar";
@@ -21,18 +15,14 @@ import PageSkeleton from "../../components/common/PageSkeleton";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { registerTaskNavigate } from "../../utils/taskNotify";
-import MobileNavigation from "./MobileNavigation";
-import RouteAccessibility from "./RouteAccessibility";
 import {
   NAVIGATION_ITEMS,
   PRIMARY_NAVIGATION_ITEMS,
   filterNavigationItems,
-  navigationPageLabelKey,
   pathMatchesNavigationItem,
 } from "./navigationConfig";
+import { buildShellMenuItems } from "./shellNavigation";
 import TaskCompletionNotifier from "./TaskCompletionNotifier";
-import { APP_NAME_KEY, APP_VERSION } from "../../config";
-import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 import GlobalOverlays from "./GlobalOverlays";
 import AiPolishLayer from "../ai-polish/AiPolishLayer";
@@ -77,9 +67,6 @@ import {
 } from "../../pages/registry";
 import { UserGuideModal } from "../../pages/modals";
 import { consumeFirstVisitGuide, setUserGuideVisible } from "../../utils/userGuide";
-// 侧栏品牌图（WF-10）：内联 SVG 组件，浅色画星、深色画月。不能用 `<img>`——
-// `<img>` 里的图层 CSS 碰不到，换 `src` 又会白闪（详见 `features/theme/ThemeLogo.tsx`）。
-import ThemeLogo from "../theme/ThemeLogo";
 // 投投宣传图（透明底抠图）：GitHub Star 提示弹窗用。
 
 /** 首屏预热：起始延迟、每批 chunk 数与空闲调度参数。 */
@@ -87,8 +74,6 @@ const PRELOAD_START_DELAY_MS = 800;
 const PRELOAD_BATCH_SIZE = 3;
 const PRELOAD_IDLE_TIMEOUT_MS = 3_000;
 const PRELOAD_IDLE_FALLBACK_MS = 200;
-
-const { Sider, Header, Content } = Layout;
 
 /**
  * 侧栏导航按「找岗位 → 做简历 → 投递跟进 → 面试准备 → 我的数据 → 系统」的顺序分组。
@@ -196,19 +181,9 @@ export default function AppShell() {
   const menuItems = useMemo(() => {
     // t() 是模块级函数，不会自己触发重算；语言变了要重新生成侧栏文案。
     void locale;
-    return visiblePrimaryItems.map((item) => ({
-      key: item.key,
-      icon: item.icon,
-      "aria-label": t(item.labelKey),
-      label: (
-        <span
-          onMouseEnter={() => void preloadPage(item.key)}
-          onFocus={() => void preloadPage(item.key)}
-        >
-          {t(item.labelKey)}
-        </span>
-      ),
-    }));
+    return buildShellMenuItems(visiblePrimaryItems, {
+      onHover: (key) => void preloadPage(key),
+    });
   }, [locale, preloadPage, visiblePrimaryItems]);
   const selectedKey =
     NAVIGATION_ITEMS.find((item) => pathMatchesNavigationItem(location.pathname, item))?.key ?? "/";
@@ -303,19 +278,13 @@ export default function AppShell() {
       <>
         {/* 桌面自绘标题栏（§19）：浏览器版组件自身返回 null，不占位、不挂监听。 */}
         <DesktopTitleBar />
-        <RouteAccessibility />
         {/* 批次完成全局通知：挂在布局层，投递/采集跑完时无论用户在哪个页面都能收到。 */}
         <TaskCompletionNotifier />
-        {/* 风险扫描 / 岗位优化建议的后台提醒已并入统一任务表：它们和简历生成、岗位解读一样
-            登记在 `utils/backgroundTasks`，进度在页头指示器与常驻任务条上，完成提醒走
-            `backgroundTasks.finish` 的唯一出口。**不要再挂第三个 watcher**——那会变成
-            同一件事响两次，正是本轮在收敛的"有的地方响、有的地方不响"。 */}
         {/* 全局 AI 润色：文档级监听，任何输入框里选中一段文字都能就地改写。 */}
         <AiPolishLayer />
         {/* 全局**唯一**右键浮层宿主（问题 25）：只订阅模块级 store，不需要 children，
             也不向下提供任何 context。全站只此一处，多放一份就会叠出两张菜单。 */}
         <ContextMenuHost />
-
         <HelpModeBadge />
         {/* 快捷键：唯一的 keydown 监听挂载点；动作由各页面用 useShortcut 自己认领。 */}
         <ShortcutProvider />
@@ -329,146 +298,43 @@ export default function AppShell() {
           }}
           onOpenClipboard={() => setClipboardOpen(true)}
         />
-        {/* 悬浮球助手宿主：外壳 + 浮窗里的助手页 + 接住划词「问助手」的请求（#12）。
-            单独一个组件是因为本文件贴着 500 行预算，而那段 JSX 有十行。 */}
+        {/* 悬浮球助手宿主：外壳 + 浮窗里的助手页 + 接住划词「问助手」的请求（#12）。 */}
         <FloatingAssistantHost
           open={floatingAssistantOpen}
           onClose={() => setFloatingAssistantOpen(false)}
         />
         <TouTouClipboardCard open={clipboardOpen} onClose={() => setClipboardOpen(false)} />
-        <Layout className={`app-shell${siderCollapsed ? " is-sider-collapsed" : ""}`}>
-          {/* 宽度完全交给 CSS 变量；antd 6 的 SiderProps.width 是 number|string，
-              非数字会原样写进 inline style（Sider.js 的 isNumeric 分支），所以这里传
-              var() 是受支持的用法。折叠与否由 useResponsiveShell 给，判据与
-              `@media (max-width:1092px)` 同一个断点常量。 */}
-          <Sider
-            className="app-sider"
-            theme="light"
-            width="var(--rf-sider-width)"
-            collapsedWidth="var(--rf-sider-width)"
-            collapsed={siderCollapsed}
-          >
-            <div className="app-brand-button">
-              {/* 手势是彩蛋：不再提供任何可见提示（#22）。aria-label 只描述单击（回到顶部），
-                  它是无障碍名称、不是彩蛋提示，必须保留。alt+r / alt+home 是键盘兜底，也不要动。 */}
-              <button
-                type="button"
-                className="app-brand-mark app-brand-mark-button"
-                onClick={brandMark.onClick}
-                aria-label={t("navigation.shell.scrollTop")}
-              >
-                {/* 内联 SVG：星/月与光晕各自成层，切主题时原地交替（WF-10）。
-                    它仍包在三联手势按钮里，单击行为不变。 */}
-                <ThemeLogo />
-              </button>
-              <span className="app-brand-copy">
-                <span className="app-brand-name">
-                  {t(APP_NAME_KEY)}
-                  {/* 版本号跟在应用名旁：次要文字色 + 小字号，不抢视觉；
-                    说明走 Tooltip 而不是原生 title —— 后者只对鼠标可见，键盘用户与读屏
-                    都拿不到"这是什么"。Tooltip 不产生 DOM，`className` 仍留在 span 上，
-                    页头品牌区的布局不受影响。值来自 package.json（版本单源）。 */}
-                  <Tooltip title={t("navigation.shell.versionTooltip")}>
-                    <span className="app-brand-version">v{APP_VERSION}</span>
-                  </Tooltip>
-                </span>
-                <span className="app-brand-caption">{t("navigation.shell.brandCaption")}</span>
-              </span>
-              {canToggleSider && !siderCollapsed ? (
-                <Tooltip title={t("navigation.shell.collapse")}>
-                  <Button
-                    type="text"
-                    size="small"
-                    className="app-sider-toggle"
-                    icon={<MenuFoldOutlined />}
-                    aria-label={t("navigation.shell.collapse")}
-                    onClick={sider.toggle}
-                  />
-                </Tooltip>
-              ) : null}
-            </div>
-            <Menu
-              className="app-nav-menu"
-              theme="light"
-              mode="inline"
-              inlineCollapsed={siderCollapsed}
-              selectedKeys={[selectedKey]}
-              items={menuItems}
-              onClick={({ key }) => navigateFromNav(String(key))}
-            />
-            <div className="app-sider-footer">
-              <div className="app-sider-footer-row">
-                <Button
-                  className="app-guide-button"
-                  type="text"
-                  icon={<QuestionCircleOutlined />}
-                  onClick={() => setGuideOpen(true)}
-                  aria-label={t("navigation.guide.open")}
-                >
-                  <span className="app-guide-label">{t("navigation.guide.open")}</span>
-                </Button>
-                {/* 开源仓库入口在页头右上角（见下面的 Header）。检查更新入口已按用户
-                  要求从左下角移除：统一走「设置」页的更新卡片。 */}
-              </div>
-            </div>
-          </Sider>
-          <Layout className="app-main">
-            <Header className="app-header">
-              <Button
-                type="text"
-                className="app-mobile-menu-button"
-                id="mobile-navigation-trigger"
-                icon={<MenuOutlined />}
-                aria-label={t("navigation.shell.openMenu")}
-                aria-expanded={mobileNavigationOpen}
-                aria-controls={mobileNavigationOpen ? "mobile-navigation" : undefined}
-                onClick={() => setMobileNavigationOpen(true)}
-              />
-              {/* 侧栏收起后，展开入口挪到页头：64px 的导轨里塞不下第二颗按钮。 */}
-              {canToggleSider && siderCollapsed ? (
-                <Tooltip title={t("navigation.shell.expand")}>
-                  <Button
-                    type="text"
-                    className="app-sider-expand"
-                    icon={<MenuUnfoldOutlined />}
-                    aria-label={t("navigation.shell.expand")}
-                    onClick={sider.toggle}
-                  />
-                </Tooltip>
-              ) : null}
-              <Typography.Text strong className="app-header-title">
-                {t("navigation.shell.title")}
-                <span className="app-header-page-label">
-                  {t(navigationPageLabelKey(location.pathname))}
-                </span>
-              </Typography.Text>
-              <AppHeaderActions
-                hiddenKeys={hiddenKeys}
-                onStarClick={() => setStarModalOpen(true)}
-              />
-            </Header>
-            {/* 顶部公告条：常驻、手关、不自动消失。无公告时自身 return null。 */}
-            <AnnouncementBar />
-            {/* 常驻任务条：无任务时组件自身 return null，不占位。 */}
-            <BackgroundTaskBar />
-            {/* 批量生成/解读的跨页浮条：与任务条同级；只在非岗位页出现（岗位页有内联进度）。 */}
-            <BulkAiFloatingBar />
-            <Content className="app-content" id="main-content" role="main" tabIndex={-1}>
-              <Suspense fallback={<PageSkeleton rows={8} />}>
-                <Outlet />
-                <BackgroundTaskProgress />
-              </Suspense>
-            </Content>
-          </Layout>
-        </Layout>
-        <MobileNavigation
-          open={mobileNavigationOpen}
-          items={menuItems}
+        <AppShellScaffold
+          menuItems={menuItems}
           selectedKey={selectedKey}
-          onClose={closeMobileNavigation}
+          onNavigate={navigateFromNav}
+          headerActions={
+            <AppHeaderActions hiddenKeys={hiddenKeys} onStarClick={() => setStarModalOpen(true)} />
+          }
+          onBrandClick={brandMark.onClick}
+          siderCollapsed={siderCollapsed}
+          canToggleSider={canToggleSider}
+          onToggleSider={sider.toggle}
+          mobileNavigationOpen={mobileNavigationOpen}
+          onOpenMobileNavigation={() => setMobileNavigationOpen(true)}
+          onCloseMobileNavigation={closeMobileNavigation}
           onOpenGuide={() => setGuideOpen(true)}
-          onNavigate={(path) => navigateFromNav(path)}
-        />
+          afterHeader={
+            <>
+              {/* 顶部公告条：常驻、手关、不自动消失。无公告时自身 return null。 */}
+              <AnnouncementBar />
+              {/* 常驻任务条：无任务时组件自身 return null，不占位。 */}
+              <BackgroundTaskBar />
+              {/* 批量生成/解读的跨页浮条：与任务条同级；只在非岗位页出现。 */}
+              <BulkAiFloatingBar />
+            </>
+          }
+        >
+          <Suspense fallback={<PageSkeleton rows={8} />}>
+            <Outlet />
+            <BackgroundTaskProgress />
+          </Suspense>
+        </AppShellScaffold>
         {guideOpen && (
           <Suspense fallback={null}>
             <UserGuideModal

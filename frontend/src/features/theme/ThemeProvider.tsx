@@ -25,15 +25,22 @@ import { darkTheme } from "../../theme/darkTheme";
 import { MESSAGE_CONFIG } from "../../theme/feedbackConfig";
 import { applyTheme, hydrateThemeFromServer, useResolvedTheme, useThemeMode } from "./themeStore";
 
-export default function ThemeProvider({ children }: { children: ReactNode }) {
+export default function ThemeProvider({
+  children,
+  hydrateFromServer = true,
+}: {
+  children: ReactNode;
+  /** Browser preview has no settings API; desktop keeps hydrating from the server. */
+  hydrateFromServer?: boolean;
+}) {
   const mode = useThemeMode();
   // antd 的组件文案跟随当前界面语言。
   const locale = useLocale();
 
   useEffect(() => {
     // 首屏先从服务端取一次（跨数据集/换浏览器）；服务端无值时保留本地选择。
-    void hydrateThemeFromServer();
-  }, []);
+    if (hydrateFromServer) void hydrateThemeFromServer();
+  }, [hydrateFromServer]);
 
   useEffect(() => {
     // 首屏与每次切换都把 data-theme 落到 <html>：避免"主题存了深色、页面却是浅色"。

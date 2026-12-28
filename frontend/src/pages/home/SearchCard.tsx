@@ -43,7 +43,15 @@ const MORE_HIT_META: Record<SearchHitType, { icon: ReactNode; labelKey: MessageK
   profile: { icon: <ProfileOutlined />, labelKey: "homePage.search.more.profile" },
 };
 
-export function SearchCard() {
+export function SearchCard({
+  search = searchAll,
+  placeholder,
+}: {
+  /** Browser preview injects its local search adapter; desktop keeps the API default. */
+  search?: (keyword: string) => Promise<SearchResult>;
+  /** Browser local search covers fewer entities than the desktop API; keep its hint honest. */
+  placeholder?: string;
+} = {}) {
   // 本组件用模块级 t()，必须订阅语言变化。
   useLocale();
   const [searchText, setSearchText] = useState("");
@@ -75,7 +83,7 @@ export function SearchCard() {
     setResult(null);
     setSearchError("");
     try {
-      const nextResult = await searchAll(keyword);
+      const nextResult = await search(keyword);
       if (currentSearch === searchVersion.current) {
         setResult(nextResult);
       }
@@ -95,7 +103,7 @@ export function SearchCard() {
         {t("homePage.search.title")}
       </Typography.Title>
       <Input.Search
-        placeholder={t("homePage.search.placeholder")}
+        placeholder={placeholder ?? t("homePage.search.placeholder")}
         enterButton={t("homePage.search.action")}
         size="large"
         loading={searching}

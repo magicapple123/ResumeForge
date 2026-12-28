@@ -8,17 +8,28 @@
  */
 import { FileTextOutlined, RocketOutlined, SearchOutlined } from "@ant-design/icons";
 import { Card, Col, Row, Statistic } from "antd";
-import type { Stats } from "../../types";
 import { t } from "../../i18n";
 import { useLocale } from "../../i18n/i18nContext";
 
-export function StatsCards({ stats, loading }: { stats: Stats | undefined; loading: boolean }) {
+export interface HomeStatsSummary {
+  job_count: number;
+  open_job_count: number;
+  resume_count: number;
+}
+
+export function StatsCards({
+  stats,
+  loading,
+}: {
+  stats: HomeStatsSummary | undefined;
+  loading: boolean;
+}) {
   // 本组件用模块级 t()，必须订阅语言变化。
   useLocale();
   return (
     <Row gutter={[16, 16]}>
       <Col xs={24} sm={12} lg={8}>
-        <Card loading={loading}>
+        <Card loading={loading} data-testid="home-stat-jobs">
           <Statistic
             title={t("homePage.stats.jobCount")}
             value={stats?.job_count ?? 0}
@@ -27,7 +38,7 @@ export function StatsCards({ stats, loading }: { stats: Stats | undefined; loadi
         </Card>
       </Col>
       <Col xs={24} sm={12} lg={8}>
-        <Card loading={loading}>
+        <Card loading={loading} data-testid="home-stat-open-jobs">
           <Statistic
             title={t("homePage.stats.openJobCount")}
             value={stats?.open_job_count ?? 0}
@@ -36,7 +47,7 @@ export function StatsCards({ stats, loading }: { stats: Stats | undefined; loadi
         </Card>
       </Col>
       <Col xs={24} sm={12} lg={8}>
-        <Card loading={loading}>
+        <Card loading={loading} data-testid="home-stat-resumes">
           <Statistic
             title={t("homePage.stats.resumeCount")}
             value={stats?.resume_count ?? 0}

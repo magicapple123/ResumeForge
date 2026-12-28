@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Browser settings keeps the desktop directory layout while every section stays in the
+   same scrollable page (the browser has no hidden tabs), so deep links and long-page
+   scrolling remain straightforward. */
+.bp-settings-page {
+  min-width: 0;
+}
+.bp-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.bp-settings-page [id] {
+  scroll-margin-top: 16px;
+}
+.bp-settings-page .settings-sidebar {
+  top: 16px;
+}
+.bp-settings-page .settings-body .bp-card {
+  margin: 0;
+}
+@media (max-width: 767px) {
+  .bp-settings-page .settings-body {
+    gap: 12px;
+  }
+}

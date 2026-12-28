@@ -1,18 +1,23 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Jobs feature layout; scoped under .jobs-* and .bp-* utilities only. */
-.jobs-toolbar-card {
-  padding: 10px 12px;
+/* Browser jobs page: desktop-style toolbar, AntD table and modal details.
+   Colors come from the shared --rf-* tokens so light/dark themes stay in sync. */
+
+.jobs-page {
+  min-width: 0;
 }
+
+/* Toolbar: plain desktop-style row above the table (not a separate card). */
 .jobs-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 .jobs-search {
   flex: 1 1 260px;
   min-width: 0;
-  max-width: 460px;
+  max-width: 420px;
 }
 .jobs-filters {
   display: flex;
@@ -23,88 +28,193 @@
   min-width: 0;
 }
 .jobs-filter {
-  flex: 0 1 160px;
-  min-width: 132px;
+  flex: 0 1 150px;
+  min-width: 128px;
 }
 .jobs-favorite-filter {
-  min-height: 40px;
   display: inline-flex;
   align-items: center;
+  min-height: 40px;
+}
+
+.jobs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 .jobs-summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
   justify-content: space-between;
+  gap: 8px;
 }
-.jobs-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  align-items: start;
+.jobs-summary .bp-muted {
+  font-size: 13px;
 }
-.jobs-card {
+
+/* One shared surface for the whole list; wide tables scroll inside their own box. */
+.bp-page .jobs-table-card {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.jobs-table-card .ant-table-wrapper {
+  min-width: 0;
+  max-width: 100%;
+}
+.jobs-page .jobs-table-card .ant-table {
+  background: transparent;
+}
+.jobs-page .jobs-table-card .ant-table-content {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.jobs-page .jobs-table .ant-table-thead > tr > th {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.jobs-page .jobs-table .ant-table-tbody > tr > td {
+  padding-block: 10px;
+  vertical-align: middle;
+  border-bottom-color: var(--rf-border-subtle);
+}
+.jobs-page .jobs-table .ant-table-tbody > tr:last-child > td {
+  border-bottom: none;
+}
+.jobs-page .jobs-table .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+.jobs-col-nowrap {
+  white-space: nowrap;
+}
+.jobs-page .jobs-table .jobs-col-nowrap {
+  font-size: 13px;
+}
+
+/* 岗位 cell: title link + source tags + one-line JD preview. */
+.jobs-title-cell {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
   min-width: 0;
 }
-.jobs-card-head {
+.jobs-title-line {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
 }
-.jobs-card-title {
-  margin: 0;
-  font-size: 16px;
+.jobs-page .jobs-title-link.ant-btn {
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  padding: 0;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.45;
-  color: #172b45;
+}
+.jobs-page .jobs-title-link.ant-btn > span {
   overflow-wrap: anywhere;
 }
-.jobs-card-tags {
+.jobs-title-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
   align-items: center;
+  gap: 4px 6px;
 }
-.jobs-card-meta {
+.jobs-row-tag.ant-tag {
+  margin-inline-end: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-title-excerpt {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--rf-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Company / city / time cells: single-line text with a muted secondary line. */
+.jobs-stack-cell {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  color: #5a6b81;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.jobs-cell-ellipsis {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-cell-sub {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.jobs-time-cell {
+  color: var(--rf-text-body);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.jobs-note-cell {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--rf-text-body);
   font-size: 13px;
   line-height: 1.5;
-}
-.jobs-card-meta > span {
   overflow-wrap: anywhere;
 }
-.jobs-card-excerpt {
-  margin: 0;
-  color: #33465e;
-  font-size: 13px;
-  line-height: 1.6;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+.jobs-empty-cell {
+  color: var(--rf-text-tertiary);
 }
-.jobs-card-excerpt-empty {
-  color: #7a8798;
-}
-.jobs-card-actions {
+
+/* Row actions: compact icon buttons (48px touch targets on phones via media query). */
+.jobs-row-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
   align-items: center;
-  margin-top: auto;
+  justify-content: flex-end;
+  gap: 2px;
 }
-.jobs-card-actions .bp-touch-target {
-  min-height: 40px;
-}
-.jobs-favorite-button {
+.jobs-row-actions .ant-btn {
   flex: none;
 }
+.jobs-page .jobs-row-action.ant-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+.jobs-page .jobs-favorite-button.ant-btn {
+  color: var(--rf-text-secondary);
+}
+.jobs-page .jobs-favorite-button.is-favorite.ant-btn {
+  color: var(--rf-favorite);
+}
+.jobs-page .jobs-restore-button.ant-btn {
+  min-height: 36px;
+}
+
 .jobs-state-copy {
   display: inline-flex;
   flex-direction: column;
@@ -113,12 +223,14 @@
 }
 .jobs-state-copy strong {
   font-size: 15px;
-  color: #172b45;
+  color: var(--rf-brand);
 }
 .jobs-state-copy span {
-  color: #5a6b81;
+  color: var(--rf-text-secondary);
   font-size: 13px;
 }
+
+/* Import modal */
 .jobs-import-modes {
   margin-bottom: 10px;
 }
@@ -132,7 +244,7 @@
 }
 .jobs-import-label {
   font-size: 13px;
-  color: #3a4c63;
+  color: var(--rf-text-body);
   font-weight: 600;
 }
 .jobs-import-result {
@@ -156,8 +268,10 @@
 }
 .jobs-import-skipped li span {
   display: block;
-  color: #5a6b81;
+  color: var(--rf-text-secondary);
 }
+
+/* Detail modal */
 .jobs-detail {
   display: flex;
   flex-direction: column;
@@ -166,23 +280,29 @@
 .jobs-detail-section-title {
   margin: 14px 0 4px;
   font-size: 14px;
-  color: #172b45;
+  color: var(--rf-brand);
 }
 .jobs-detail-text {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: #33465e;
+  color: var(--rf-text-body);
   font-size: 13px;
   line-height: 1.65;
 }
 .jobs-detail-empty {
-  color: #7a8798;
+  color: var(--rf-text-tertiary);
 }
 .jobs-detail-link {
   overflow-wrap: anywhere;
 }
+
 @media (max-width: 767px) {
+  /* Shared page-head text uses a 300px flex basis for the desktop row; in the stacked
+     mobile column that becomes empty vertical space. Scope the fix to this page. */
+  .jobs-page .bp-page-head-text {
+    flex: 0 1 auto;
+  }
   .jobs-toolbar {
     align-items: stretch;
   }
@@ -197,16 +317,26 @@
     flex: 1 1 140px;
     min-width: 0;
   }
-  .jobs-card-head {
-    flex-wrap: wrap;
-  }
-  .jobs-card-actions {
-    gap: 6px;
-  }
-  .jobs-card-actions > * {
+  .jobs-favorite-filter {
     flex: 1 1 auto;
   }
-  .jobs-card-actions .bp-touch-target {
-    flex: 1 1 auto;
+  .jobs-row-actions {
+    gap: 0;
+  }
+  /* 48px touch targets need a wider actions column; let the table scroll inside its card. */
+  .jobs-page .jobs-table colgroup col:last-child {
+    width: 214px !important;
+  }
+  .jobs-page .jobs-table table {
+    min-width: 1150px !important;
+  }
+  .jobs-page .jobs-row-action.ant-btn {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+  .jobs-page .jobs-restore-button.ant-btn {
+    min-height: 48px;
   }
 }

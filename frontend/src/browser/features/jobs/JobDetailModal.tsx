@@ -164,14 +164,13 @@ export default function JobDetailModal({
     <Modal
       open={job !== null}
       onCancel={onClose}
-      title={t("browserJobs.detail.title")}
+      title={job?.title || t("browserJobs.detail.title")}
       footer={null}
       width="min(720px, calc(100vw - 24px))"
       styles={{ body: { maxHeight: "72vh", overflowY: "auto" } }}
-      data-testid="job-detail-modal"
     >
       {job ? (
-        <div className="jobs-detail">
+        <div className="jobs-detail" data-testid="job-detail-modal">
           {job.queue_only ? (
             <Alert
               type="info"

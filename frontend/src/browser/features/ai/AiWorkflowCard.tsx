@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Workflow card: mode switch, workflow + local record selection, instructions and run controls. */
-import { FileTextOutlined, SendOutlined } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Input, Segmented, Select, Tag } from "antd";
-import type { ReactNode } from "react";
+import { FileTextOutlined, SendOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Checkbox, Input, Segmented, Select, Space, Tag } from "antd";
 import EmptyState from "../../../components/common/EmptyState";
 import type { MessageKey } from "../../../i18n";
 import { useI18n } from "../../../i18n/i18nContext";
@@ -10,32 +9,8 @@ import type { AiConsentState, AiDataType, AiMode, AiWorkflowId } from "../../cor
 import { WORKFLOW_DESC_KEYS, WORKFLOW_OPTIONS, dataTypeLabel } from "./aiCopy";
 import type { AiJobOption, AiResumeOption } from "./aiRepository";
 import { ROUTES, jobOptionLabel, resumeOptionLabel, type PolishFieldOption } from "./aiViewModel";
-
-function Field({
-  label,
-  htmlFor,
-  help,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  help?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      <label className="bp-muted" htmlFor={htmlFor}>
-        {label}
-      </label>
-      {children}
-      {help ? (
-        <span className="bp-muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-          {help}
-        </span>
-      ) : null}
-    </div>
-  );
-}
+import AiCardHeading from "./AiCardHeading";
+import AiField from "./AiField";
 
 export interface AiWorkflowCardProps {
   workflow: AiWorkflowId;
@@ -124,12 +99,19 @@ export default function AiWorkflowCard({
     />
   );
   return (
-    <section className="bp-card" data-testid="ai-workflow-card" aria-labelledby="ai-workflow-title">
-      <h2 id="ai-workflow-title" className="bp-card-title">
-        {t("browserAi.workbench.title")}
-      </h2>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
-        <span className="bp-muted">{t("browserAi.workbench.mode")}</span>
+    <Card
+      data-testid="ai-workflow-card"
+      aria-labelledby="ai-workflow-title"
+      title={
+        <AiCardHeading
+          id="ai-workflow-title"
+          icon={<ThunderboltOutlined />}
+          title={t("browserAi.workbench.title")}
+        />
+      }
+    >
+      <div className="browser-ai-mode">
+        <span className="browser-ai-field-label">{t("browserAi.workbench.mode")}</span>
         <div data-testid="ai-mode-select">
           <Segmented
             block
@@ -141,7 +123,7 @@ export default function AiWorkflowCard({
             ]}
           />
         </div>
-        <span className="bp-muted" data-testid="ai-mode-desc">
+        <span className="browser-ai-field-help" data-testid="ai-mode-desc">
           {t(
             effectiveMode === "direct"
               ? "browserAi.workbench.modeDirectDesc"
@@ -151,7 +133,7 @@ export default function AiWorkflowCard({
       </div>
       <div className="bp-form-grid">
         <div className="bp-full" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <Field label={t("browserAi.workbench.workflow")} htmlFor="ai-workflow-select">
+          <AiField label={t("browserAi.workbench.workflow")} htmlFor="ai-workflow-select">
             <Select
               id="ai-workflow-select"
               data-testid="ai-workflow-select"
@@ -165,13 +147,13 @@ export default function AiWorkflowCard({
               onChange={(value) => onWorkflowChange(value as AiWorkflowId)}
               style={{ width: "100%" }}
             />
-          </Field>
+          </AiField>
           <span className="bp-muted" data-testid="ai-workflow-desc">
             {t(WORKFLOW_DESC_KEYS[workflow])}
           </span>
         </div>
         {wantsJob ? (
-          <Field label={t("browserAi.workbench.job")} htmlFor="ai-job-select">
+          <AiField label={t("browserAi.workbench.job")} htmlFor="ai-job-select">
             {jobs.length === 0 ? (
               <div data-testid="ai-job-empty">{jobEmpty}</div>
             ) : (
@@ -189,10 +171,10 @@ export default function AiWorkflowCard({
                 style={{ width: "100%" }}
               />
             )}
-          </Field>
+          </AiField>
         ) : null}
         {wantsResume ? (
-          <Field label={t("browserAi.workbench.resume")} htmlFor="ai-resume-select">
+          <AiField label={t("browserAi.workbench.resume")} htmlFor="ai-resume-select">
             {resumes.length === 0 ? (
               <div data-testid="ai-resume-empty">{resumeEmpty}</div>
             ) : (
@@ -213,10 +195,10 @@ export default function AiWorkflowCard({
                 style={{ width: "100%" }}
               />
             )}
-          </Field>
+          </AiField>
         ) : null}
         {wantsField && resumeId !== null ? (
-          <Field label={t("browserAi.workbench.polishField")} htmlFor="ai-polish-field-select">
+          <AiField label={t("browserAi.workbench.polishField")} htmlFor="ai-polish-field-select">
             {polishFields.length === 0 ? (
               <div data-testid="ai-polish-field-empty">
                 <EmptyState
@@ -239,7 +221,7 @@ export default function AiWorkflowCard({
                 style={{ width: "100%" }}
               />
             )}
-          </Field>
+          </AiField>
         ) : null}
         {wantsField ? (
           <div className="bp-full" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -250,7 +232,7 @@ export default function AiWorkflowCard({
             >
               {t("browserAi.workbench.includeJobContext")}
             </Checkbox>
-            <span className="bp-muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+            <span className="browser-ai-field-help">
               {t("browserAi.workbench.includeJobContextHelp")}
             </span>
           </div>
@@ -274,7 +256,7 @@ export default function AiWorkflowCard({
           </div>
         ) : null}
         <div className="bp-full">
-          <Field
+          <AiField
             label={t("browserAi.workbench.instructions")}
             htmlFor="ai-instructions"
             help={t("browserAi.workbench.instructionsHelp")}
@@ -287,11 +269,11 @@ export default function AiWorkflowCard({
               placeholder={t("browserAi.workbench.instructionsPlaceholder")}
               onChange={(event) => onInstructionsChange(event.target.value)}
             />
-          </Field>
+          </AiField>
         </div>
       </div>
       {!ready ? (
-        <div style={{ marginTop: 12 }}>
+        <div className="browser-ai-top-gap">
           <Alert
             type="info"
             showIcon
@@ -302,10 +284,10 @@ export default function AiWorkflowCard({
           />
         </div>
       ) : null}
-      <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div className="browser-ai-stack browser-ai-stack-sm browser-ai-top-gap">
         {effectiveMode === "direct" ? (
           <>
-            <div className="bp-actions" data-testid="ai-consent-row">
+            <div className="browser-ai-consent-row" data-testid="ai-consent-row">
               {consentState ? (
                 <Tag
                   color={consentState.granted ? "green" : "orange"}
@@ -317,7 +299,7 @@ export default function AiWorkflowCard({
                 </Tag>
               ) : null}
               {scopes.length > 0 ? (
-                <span className="bp-muted" data-testid="ai-scope-summary">
+                <span className="browser-ai-field-help" data-testid="ai-scope-summary">
                   {t("browserAi.workbench.scopeSummary", {
                     scopes: scopes.map((scope) => dataTypeLabel(scope, t)).join(", "),
                   })}
@@ -333,7 +315,7 @@ export default function AiWorkflowCard({
                 {t("browserAi.consent.revoke")}
               </Button>
             </div>
-            <div className="bp-actions">
+            <Space wrap size={[8, 8]} align="center">
               <Button
                 type="primary"
                 icon={<SendOutlined />}
@@ -350,20 +332,20 @@ export default function AiWorkflowCard({
                 </Button>
               ) : null}
               {running ? (
-                <span className="bp-muted" data-testid="ai-running-hint">
+                <span className="browser-ai-field-help" data-testid="ai-running-hint">
                   {t("browserAi.workbench.running")}
                 </span>
               ) : null}
               {offline ? (
-                <span className="bp-muted" data-testid="ai-run-offline-hint">
+                <span className="browser-ai-field-help" data-testid="ai-run-offline-hint">
                   {t("browserAi.workbench.runOffline")}
                 </span>
               ) : null}
-            </div>
+            </Space>
           </>
         ) : (
           <>
-            <div className="bp-actions">
+            <Space wrap size={[8, 8]} align="center">
               <Button
                 type="primary"
                 icon={<FileTextOutlined />}
@@ -374,11 +356,13 @@ export default function AiWorkflowCard({
               >
                 {t("browserAi.workbench.generatePrompt")}
               </Button>
-            </div>
-            <span className="bp-muted">{t("browserAi.workbench.manualNoNetwork")}</span>
+            </Space>
+            <span className="browser-ai-field-help">
+              {t("browserAi.workbench.manualNoNetwork")}
+            </span>
           </>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

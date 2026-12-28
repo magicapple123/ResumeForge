@@ -1,41 +1,41 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Attachments page layout: scoped browser-* classes only, mobile-first stacking. */
+/* 资料箱：筛选栏 + 卡片网格，沿用桌面 .materials-grid 的卡片语言与 --rf-* 语义色。 */
 .browser-materials-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-}
-.browser-materials-search {
-  flex: 1 1 220px;
+  gap: 12px;
   min-width: 0;
 }
+.browser-materials-search {
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 420px;
+}
+.browser-materials-count {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
 .browser-materials-hint {
-  margin: 8px 0 0;
-  color: #65758a;
+  margin: -4px 0 0;
+  color: var(--rf-text-secondary);
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.6;
 }
 .browser-materials-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
   min-width: 0;
 }
 .browser-materials-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 0;
-  border-bottom: 1px solid #e3eaf3;
   min-width: 0;
-}
-.browser-materials-row:last-child {
-  border-bottom: none;
+  height: 100%;
 }
 .browser-materials-row-main {
-  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
 .browser-materials-name {
@@ -43,33 +43,58 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 8px;
-  margin-bottom: 6px;
+  color: var(--rf-brand);
+  font-size: 15px;
   font-weight: 600;
-  color: #172b45;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.browser-materials-name .anticon {
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+}
+.browser-materials-name .ant-tag {
+  margin-inline-end: 0;
+}
+.browser-materials-name-text {
+  min-width: 0;
+  max-width: 100%;
   overflow-wrap: anywhere;
 }
 .browser-materials-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  color: #5a6b81;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  min-width: 0;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.browser-materials-meta code {
+.browser-materials-meta dt {
+  color: var(--rf-text-tertiary);
   font-size: 12px;
-  color: #2c4768;
-  background: #f1f5fa;
-  border-radius: 4px;
+  white-space: nowrap;
+}
+.browser-materials-meta dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--rf-text-body);
+}
+.browser-materials-meta code {
   padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--rf-fill-secondary);
+  color: var(--rf-text-body);
+  font-size: 12px;
 }
 .browser-materials-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex: 0 0 auto;
+  margin-top: auto;
 }
 .browser-materials-result-list {
   margin: 6px 0 0;
@@ -78,19 +103,18 @@
 }
 .browser-materials-delete-body p {
   margin: 0 0 8px;
+  color: var(--rf-text-body);
   line-height: 1.65;
 }
 .browser-materials-delete-body p:last-child {
   margin-bottom: 0;
 }
 .browser-materials-orphans {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  min-width: 0;
 }
 .browser-materials-orphan-list {
   list-style: none;
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -102,22 +126,24 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 0;
-  border-top: 1px solid #e3eaf3;
+  padding: 10px 12px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-fill-tertiary);
 }
 .browser-materials-orphan-name {
   min-width: 0;
   overflow-wrap: anywhere;
   font-weight: 600;
-  color: #172b45;
+  color: var(--rf-brand);
 }
 .browser-materials-orphan-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-top: 2px;
-  color: #5a6b81;
+  margin-top: 4px;
+  color: var(--rf-text-secondary);
   font-size: 13px;
 }
 /* Touch targets inside shared state blocks stay >= 40px tall (plain element selector, no ant-* override). */
@@ -132,13 +158,10 @@
   .browser-materials-search {
     flex: 1 1 auto;
     width: 100%;
+    max-width: none;
   }
-  .browser-materials-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .browser-materials-actions {
-    width: 100%;
+  .browser-materials-count {
+    margin-inline-start: 0;
   }
   .browser-materials-actions > * {
     flex: 1 1 auto;

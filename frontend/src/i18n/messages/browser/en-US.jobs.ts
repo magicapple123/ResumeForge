@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserJobs.namespace": "Jobs",
-  "browserJobs.page.title": "Jobs",
+  "browserJobs.page.title": "Job board",
   "browserJobs.page.description":
-    "Manage job postings with search, filters, favorites, imports, and trash.",
+    "Search, filter, favorite and import job postings, view job details, or start AI analysis and matching.",
   "browserJobs.page.trashDescription":
     "Deleted jobs stay in the trash and can be restored at any time.",
   "browserJobs.loading": "Loading jobs",
@@ -39,6 +39,16 @@ export default {
   "browserJobs.trash.count": "Jobs in trash: {count}",
   "browserJobs.list.truncated":
     "Showing the {limit} most recently updated jobs. Narrow the list with search or filters.",
+  "browserJobs.table.favorite": "Favorite",
+  "browserJobs.table.job": "Job",
+  "browserJobs.table.company": "Company",
+  "browserJobs.table.location": "City",
+  "browserJobs.table.jobType": "Type",
+  "browserJobs.table.status": "Status",
+  "browserJobs.table.note": "Notes",
+  "browserJobs.table.postedAt": "Posted",
+  "browserJobs.table.deletedAt": "Deleted",
+  "browserJobs.table.actions": "Actions",
   "browserJobs.error.title": "Could not load jobs",
   "browserJobs.error.missing": "This job may have been removed. Refresh the list and try again.",
   "browserJobs.empty.title": "No jobs yet",

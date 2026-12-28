@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Jobs page integration tests: real SQLite repository + real AntD page in jsdom. */
 import { App as AntdApp } from "antd";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { initSqlEngine, SqliteConnection, type SqlParam } from "../../core/sqlite";
@@ -191,7 +191,10 @@ describe("JobsPage", () => {
       target: { value: "Build things" },
     });
     fireEvent.click(screen.getByTestId("job-save-button"));
-    expect(await screen.findByTestId("job-card-1")).toHaveTextContent("UI Created Role");
+    const createdCard = await screen.findByTestId("job-card-1");
+    expect(createdCard).toHaveTextContent("UI Created Role");
+    expect(createdCard.tagName).toBe("TR");
+    expect(within(createdCard).getByTestId("job-edit-1")).toBeInTheDocument();
     const created = rawRow(1);
     expect(created.title).toBe("UI Created Role");
     expect(created.company).toBe("Acme");
@@ -341,5 +344,37 @@ describe("JobsPage", () => {
       screen.getByRole("button", { name: spaceTolerant(t("browserCommon.common.retry")) }),
     );
     expect(await screen.findByTestId("job-card-1")).toHaveTextContent("Retry Role");
+  });
+
+  it("opens a job deep link even when filters hide it and keeps the other query params", async () => {
+    const job = await seed({
+      title: "Deep Link Role",
+      company: "Deep Co",
+      description: "Deep link description",
+    });
+    await seed({ title: "Other Role" });
+    renderJobs(`/jobs?job_id=${job.id}&q=no-match&favorite=1`);
+
+    await screen.findByTestId("jobs-empty");
+    const modal = await screen.findByTestId("job-detail-modal");
+    expect(screen.getByText("Deep Link Role")).toBeInTheDocument();
+    expect(modal).toHaveTextContent("Deep link description");
+    expect(locationText()).toContain(`job_id=${job.id}`);
+    expect(locationText()).toContain("q=no-match");
+    expect(locationText()).toContain("favorite=1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(locationText()).not.toContain("job_id="));
+    expect(locationText()).toContain("q=no-match");
+    expect(locationText()).toContain("favorite=1");
+  });
+
+  it("ignores a malformed job_id deep link and still renders the list", async () => {
+    const job = await seed({ title: "Plain Role" });
+    renderJobs("/jobs?job_id=abc");
+
+    await screen.findByTestId(`job-card-${job.id}`);
+    expect(screen.queryByTestId("job-detail-modal")).toBeNull();
+    expect(locationText()).toContain("job_id=abc");
   });
 });

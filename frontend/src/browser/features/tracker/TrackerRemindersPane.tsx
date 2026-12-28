@@ -127,7 +127,7 @@ export default function TrackerRemindersPane({
       <div className="bp-tracker-toolbar">
         <div role="group" aria-label={t("browserTracker.reminders.filterAria")}>
           <Segmented
-            size="large"
+            className="bp-tracker-segmented"
             value={filter}
             options={filterOptions}
             onChange={(value) => onFilterChange(value as ReminderFilter)}
@@ -136,10 +136,8 @@ export default function TrackerRemindersPane({
         <span className="bp-muted bp-tracker-count" data-testid="tracker-reminder-count">
           {t("browserTracker.reminders.count", { count: visibleReminders.length })}
         </span>
-        <span className="bp-toolbar-spacer" />
         <Button
           type="primary"
-          size="large"
           className="bp-touch-target"
           icon={<PlusOutlined />}
           onClick={onAdd}

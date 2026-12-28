@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserResumeDocument } from "../../../domain/resumeDocument";
 import {
   createResumeFromProfile,
+  getResume,
   listJobOptions,
   listResumes,
   restoreResume,
@@ -376,6 +377,25 @@ describe("resumes repository", () => {
     expect(row.job_id).toBeNull();
     expect(row.job_title).toBe("");
     expect(row.company).toBe("");
+  });
+
+  it("loads a single resume by id for deep links and ignores missing or malformed ids", async () => {
+    harness = await createResumeTestDb();
+    seedDefaultProfile(harness);
+    const created = await createResumeFromProfile(harness.db, {
+      title: "Linked resume",
+      jobId: null,
+      template: "modern",
+      language: "zh-CN",
+      note: "deep-link",
+    });
+    const row = await getResume(harness.db, created.id);
+    expect(row?.title).toBe("Linked resume");
+    expect(row?.jobTitle).toBe("");
+    expect(row?.deletedAt).toBeNull();
+    expect(await getResume(harness.db, 999)).toBeNull();
+    expect(await getResume(harness.db, 0)).toBeNull();
+    expect(await getResume(harness.db, -3)).toBeNull();
   });
 });
 

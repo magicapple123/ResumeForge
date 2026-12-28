@@ -43,6 +43,9 @@ describe("InterviewPage", () => {
     renderInterview(db);
 
     expect(await screen.findByTestId("interview-page")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: zhInterview["browserInterview.page.title"] }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("interview-tab-prep")).toBeInTheDocument();
     expect(screen.getByTestId("interview-tab-records")).toBeInTheDocument();
     expect(screen.getByTestId("interview-tab-reviews")).toBeInTheDocument();

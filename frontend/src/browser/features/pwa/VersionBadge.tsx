@@ -19,7 +19,7 @@ export function VersionBadge({ info, version, onOpen }: VersionBadgeProps) {
   const buildLabel = resolved?.browserVersion?.trim() ?? "";
   const content = (
     <>
-      <Tag color="gold" className="bp-pwa-preview-tag">
+      <Tag color="blue" bordered={false} className="bp-pwa-preview-tag">
         {t("browserPwa.previewBadge")}
       </Tag>
       <span className="bp-pwa-badge-version">{buildLabel}</span>

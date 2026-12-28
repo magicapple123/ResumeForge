@@ -1,5 +1,6 @@
-/* SPDX-License-Identifier: Apache-2.0 */
-/* Version drawer, preview badge, update prompt and offline banner (browser preview). */
+/* SPDX-License-Identifier: Apache-2.0
+ * Version drawer, preview badge, update prompt and offline banner (browser-only surfaces).
+ * Colours come from the shared --rf-* tokens so dark mode follows the desktop theme. */
 .bp-pwa {
   display: flex;
   flex-direction: column;
@@ -14,41 +15,41 @@
 }
 .bp-pwa-section-title {
   margin: 0;
+  color: var(--rf-brand);
   font-size: 14px;
   line-height: 1.4;
-  color: #1a3354;
 }
 .bp-pwa-kv {
-  margin: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin: 0;
 }
 .bp-pwa-kv-row {
   display: flex;
-  gap: 12px;
   align-items: baseline;
   justify-content: space-between;
+  gap: 12px;
   font-size: 13px;
   line-height: 1.5;
 }
 .bp-pwa-kv-label {
   flex: 0 0 auto;
-  color: #65758a;
+  color: var(--rf-text-secondary);
 }
 .bp-pwa-kv-value {
   min-width: 0;
+  color: var(--rf-text-body);
   text-align: right;
-  color: #18263a;
   overflow-wrap: anywhere;
 }
 .bp-pwa-list {
-  margin: 0;
-  padding-inline-start: 18px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: #24364d;
+  margin: 0;
+  padding-inline-start: 18px;
+  color: var(--rf-text-body);
   font-size: 13px;
   line-height: 1.55;
 }
@@ -68,17 +69,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: auto;
   max-width: 100%;
+  height: auto;
   padding: 2px 4px;
-}
-.bp-pwa-preview-tag {
-  margin-inline-end: 0;
 }
 .bp-pwa-badge-version {
   max-width: 220px;
   overflow: hidden;
-  color: #5a6b81;
+  color: var(--rf-text-tertiary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
@@ -99,16 +97,13 @@
 .bp-pwa-install {
   align-self: flex-start;
 }
-@media (max-width: 575px) {
+@media (max-width: 767px) {
   .bp-pwa-kv-row {
     flex-direction: column;
     gap: 2px;
   }
   .bp-pwa-kv-value {
     text-align: left;
-  }
-  .bp-pwa-badge-version {
-    display: none;
   }
   .bp-pwa-actions {
     width: 100%;

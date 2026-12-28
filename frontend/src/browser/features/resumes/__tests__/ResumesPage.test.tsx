@@ -117,6 +117,8 @@ describe("ResumesPage", () => {
     fireEvent.click(screen.getByTestId("resume-save-button"));
     const card = await screen.findByTestId("resume-card-1");
     expect(within(card).getByText("Ada Backend Resume")).toBeInTheDocument();
+    expect(card.tagName).toBe("TR");
+    expect(within(card).getByTestId("resume-preview-1")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId("resume-editor-modal")).toBeNull());
     const createdRow = readResume(db, 1);
     expect(createdRow?.template).toBe("scholar");
@@ -364,5 +366,43 @@ describe("ResumesPage", () => {
     expect(row?.content).toBe(rawContent);
     expect(row?.document_version).toBe(1);
     expect(row?.revision).toBe(1);
+  });
+
+  it("opens a resume deep link with view and q preserved, then clears only resume_id on close", async () => {
+    const { harness: db, platform } = await setup();
+    await createResumeFromProfile(db.db, {
+      title: "Deep Link Resume",
+      jobId: 7,
+      template: "classic",
+      language: "zh-CN",
+      note: "linked",
+    });
+    await softDeleteResume(db.db, 1);
+    renderResumes(platform, "/resumes?view=trash&q=no-match&resume_id=1");
+
+    await screen.findByTestId("resume-preview-modal");
+    expect(screen.getByTestId("resume-preview-document")).toHaveTextContent("Ada Lovelace");
+    expect(screen.getByTestId("resumes-search")).toHaveValue("no-match");
+    expect(screen.getByTestId("route-location")).toHaveTextContent(
+      "/resumes?view=trash&q=no-match&resume_id=1",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByTestId("resume-preview-modal")).toBeNull());
+    await waitFor(() =>
+      expect(screen.getByTestId("route-location")).toHaveTextContent(
+        "/resumes?view=trash&q=no-match",
+      ),
+    );
+    expect(screen.getByTestId("resumes-empty")).toBeInTheDocument();
+  });
+
+  it("ignores a malformed resume_id deep link and keeps the normal list usable", async () => {
+    const { platform } = await setup();
+    renderResumes(platform, "/resumes?resume_id=abc");
+
+    await screen.findByTestId("resumes-empty");
+    expect(screen.queryByTestId("resume-preview-modal")).toBeNull();
+    expect(screen.getByTestId("route-location")).toHaveTextContent("/resumes?resume_id=abc");
   });
 });

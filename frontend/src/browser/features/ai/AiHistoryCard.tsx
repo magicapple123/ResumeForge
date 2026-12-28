@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** History list card: view/delete single entries and clear all (confirmation is handled by the page). */
-import { ClearOutlined, DeleteOutlined, EyeOutlined } from "@ant-design/icons";
-import { Button, Popconfirm, Tag, Typography } from "antd";
+import { ClearOutlined, DeleteOutlined, EyeOutlined, HistoryOutlined } from "@ant-design/icons";
+import { Button, Card, Popconfirm, Space, Tag, Typography } from "antd";
 import EmptyState from "../../../components/common/EmptyState";
 import ErrorState from "../../../components/common/ErrorState";
 import LoadingBlock from "../../../components/common/LoadingBlock";
@@ -10,6 +10,7 @@ import type { AiHistoryEntry } from "../../core/ai/types";
 import { errorText } from "../../ui/errorText";
 import { MODE_LABEL_KEYS, providerText, workflowLabel } from "./aiCopy";
 import { formatTime } from "./aiViewModel";
+import AiCardHeading from "./AiCardHeading";
 
 export interface AiHistoryCardProps {
   status: "loading" | "ready" | "error";
@@ -37,35 +38,40 @@ export default function AiHistoryCard({
   const { t, locale } = useI18n();
   const ready = status === "ready";
   return (
-    <section className="bp-card" data-testid="ai-history-card" aria-labelledby="ai-history-title">
-      <h2 id="ai-history-title" className="bp-card-title">
-        <span>
-          {t("browserAi.history.title")}
+    <Card
+      data-testid="ai-history-card"
+      aria-labelledby="ai-history-title"
+      title={
+        <AiCardHeading
+          id="ai-history-title"
+          icon={<HistoryOutlined />}
+          title={t("browserAi.history.title")}
+        />
+      }
+    >
+      <div className="browser-ai-history-toolbar">
+        <Typography.Text type="secondary" className="browser-ai-history-desc">
+          {t("browserAi.history.description")}
+        </Typography.Text>
+        <Space wrap size={[8, 8]} align="center">
           {ready && entries.length > 0 ? (
-            <span
-              className="bp-muted"
-              style={{ marginInlineStart: 8, fontWeight: 400 }}
-              data-testid="ai-history-count"
-            >
+            <span className="bp-muted" data-testid="ai-history-count">
               {t("browserAi.history.count", { count: entries.length })}
             </span>
           ) : null}
-        </span>
-        <Button
-          danger
-          size="small"
-          icon={<ClearOutlined />}
-          loading={clearing}
-          disabled={!ready || entries.length === 0 || clearing || undefined}
-          onClick={onClear}
-          data-testid="ai-history-clear"
-        >
-          {t("browserAi.history.clear")}
-        </Button>
-      </h2>
-      <p className="bp-muted" style={{ margin: "0 0 10px" }}>
-        {t("browserAi.history.description")}
-      </p>
+          <Button
+            danger
+            size="small"
+            icon={<ClearOutlined />}
+            loading={clearing}
+            disabled={!ready || entries.length === 0 || clearing || undefined}
+            onClick={onClear}
+            data-testid="ai-history-clear"
+          >
+            {t("browserAi.history.clear")}
+          </Button>
+        </Space>
+      </div>
       {status === "loading" ? (
         <LoadingBlock minHeight={80} tip={t("browserAi.history.loading")} />
       ) : null}
@@ -92,43 +98,29 @@ export default function AiHistoryCard({
         </div>
       ) : null}
       {ready && entries.length > 0 ? (
-        <ul
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-          }}
-          data-testid="ai-history-list"
-        >
+        <ul className="browser-ai-history-list" data-testid="ai-history-list">
           {entries.map((entry) => (
             <li
               key={entry.id}
+              className="browser-ai-history-item"
               data-testid={`ai-history-item-${entry.id}`}
-              style={{
-                border: "1px solid var(--rf-border)",
-                borderRadius: 8,
-                padding: "8px 10px",
-              }}
             >
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                <Typography.Text strong style={{ wordBreak: "break-word" }}>
+              <div className="browser-ai-history-head">
+                <Typography.Text strong className="browser-ai-history-title">
                   {entry.title}
                 </Typography.Text>
                 <Tag>{workflowLabel(entry.workflow, t)}</Tag>
                 <Tag color={entry.mode === "direct" ? "blue" : "default"}>
                   {t(MODE_LABEL_KEYS[entry.mode])}
                 </Tag>
-                <span className="bp-muted">{formatTime(entry.createdAt, locale)}</span>
+                <span className="browser-ai-field-help">{formatTime(entry.createdAt, locale)}</span>
               </div>
-              <div className="bp-muted" style={{ marginTop: 4, wordBreak: "break-word" }}>
+              <div className="browser-ai-history-meta">
                 {providerText(entry.provider, t)}
                 {" · "}
                 {entry.model || "—"}
               </div>
-              <div className="bp-actions" style={{ marginTop: 6 }}>
+              <div className="browser-ai-history-actions">
                 <Button
                   size="small"
                   icon={<EyeOutlined />}
@@ -160,6 +152,6 @@ export default function AiHistoryCard({
           ))}
         </ul>
       ) : null}
-    </section>
+    </Card>
   );
 }

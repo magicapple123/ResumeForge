@@ -3,7 +3,7 @@ export default {
   "browserAi.namespace": "AI 协作",
   "browserAi.page.title": "AI 协作",
   "browserAi.page.description":
-    "配置模型后直接运行，或离线复制 Prompt 到任意模型；发送前会列出本次资料范围并征得同意。",
+    "配置模型后直接运行，或在离线时复制 Prompt 到任意模型；发送前会列出本次发送的资料范围并征得同意。",
   "browserAi.page.loading": "正在加载 AI 工作台…",
   "browserAi.page.loadError": "AI 工作台加载失败，请重试。",
   "browserAi.page.offlineTitle": "当前处于离线状态",

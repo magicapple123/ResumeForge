@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Resumes page, editor, preview shell and print isolation (browser preview build only). */
+/* Resumes page (toolbar + table), editor, preview shell and print isolation.
+   UI chrome uses the shared --rf-* tokens; resume paper styles live in resumeTemplate*.css. */
 
 .resumes-page {
   min-width: 0;
@@ -7,18 +8,19 @@
 .resume-page-actions {
   justify-content: flex-end;
 }
-.resume-toolbar-card {
-  padding: 10px 12px;
-}
+
+/* Toolbar: plain desktop-style row above the table. */
 .resume-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 .resume-search {
   flex: 1 1 260px;
-  max-width: 460px;
+  min-width: 0;
+  max-width: 420px;
 }
 .resume-empty-actions {
   display: flex;
@@ -29,82 +31,130 @@
 .resume-touch {
   min-height: 40px;
 }
-.resume-grid {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  align-items: stretch;
-}
-.resume-card {
+
+/* One shared surface for the whole list; wide tables scroll inside their own box. */
+.resumes-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
-.resume-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-.resume-card-title {
-  flex: 1 1 180px;
+.bp-page .resumes-table-card {
   min-width: 0;
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.35;
-  font-weight: 650;
-  color: #172b45;
+  padding: 0;
+  overflow: hidden;
+}
+.resumes-table-card .ant-table-wrapper {
+  min-width: 0;
+  max-width: 100%;
+}
+.resumes-page .resumes-table-card .ant-table {
+  background: transparent;
+}
+.resumes-page .resumes-table-card .ant-table-content {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.resumes-page .resumes-table .ant-table-thead > tr > th {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.resumes-page .resumes-table .ant-table-tbody > tr > td {
+  padding-block: 10px;
+  vertical-align: middle;
+  border-bottom-color: var(--rf-border-subtle);
+}
+.resumes-page .resumes-table .ant-table-tbody > tr:last-child > td {
+  border-bottom: none;
+}
+.resumes-page .resumes-table .ant-table-cell {
   overflow-wrap: anywhere;
 }
-.resume-card-tags {
+
+.resumes-title-cell {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.resume-card-meta {
-  display: grid;
+  flex-direction: column;
   gap: 4px;
-  margin: 0;
-  font-size: 13px;
-  color: #33475f;
-}
-.resume-card-meta > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-}
-.resume-card-meta dt {
-  flex: 0 0 auto;
-  color: #65758a;
-}
-.resume-card-meta dd {
   min-width: 0;
-  margin: 0;
+}
+.resumes-page .resumes-title-link.ant-btn {
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  padding: 0;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.resumes-page .resumes-title-link.ant-btn > span {
   overflow-wrap: anywhere;
 }
-.resume-card-note {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #f5f8fc;
-  color: #42546c;
+.resumes-title-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.resumes-row-tag.ant-tag {
+  margin-inline-end: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resumes-job-text {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--rf-text-body);
   font-size: 13px;
   line-height: 1.5;
-  white-space: pre-wrap;
+}
+.resumes-note-cell {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--rf-text-body);
+  font-size: 13px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.resume-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 4px;
+.resumes-time-cell {
+  color: var(--rf-text-body);
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.resume-card-actions > * {
-  flex: 0 0 auto;
+.resumes-empty-cell {
+  color: var(--rf-text-tertiary);
+}
+
+/* Row actions: compact icon buttons (48px touch targets on phones via media query). */
+.resumes-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.resumes-row-actions .ant-btn {
+  flex: none;
+}
+.resumes-page .resumes-row-action.ant-btn {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+.resumes-page .resumes-restore-button.ant-btn {
+  min-height: 36px;
 }
 
 /* Structured editor */
@@ -134,14 +184,14 @@
   grid-column: 1 / -1;
 }
 .resume-editor-body {
-  border-top: 1px solid #e3eaf3;
+  border-top: 1px solid var(--rf-border-subtle);
   padding-top: 12px;
 }
 .resume-editor-heading {
   margin: 0 0 8px;
   font-size: 15px;
   font-weight: 650;
-  color: #1a3354;
+  color: var(--rf-brand);
 }
 .resume-body-editor {
   display: flex;
@@ -155,14 +205,14 @@
   min-width: 0;
   margin: 0;
   padding: 10px 12px 12px;
-  border: 1px solid #e3eaf3;
-  border-radius: 10px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
 }
 .resume-editor-legend {
   padding: 0 6px;
   font-size: 13px;
   font-weight: 650;
-  color: #33475f;
+  color: var(--rf-text-body);
 }
 .resume-editor-entry {
   display: flex;
@@ -170,7 +220,7 @@
   gap: 8px;
   min-width: 0;
   padding-left: 10px;
-  border-left: 3px solid #dbe6f3;
+  border-left: 3px solid var(--rf-border-strong);
 }
 .resume-editor-entry-head {
   display: flex;
@@ -181,7 +231,7 @@
 .resume-editor-entry-title {
   font-size: 12.5px;
   font-weight: 650;
-  color: #65758a;
+  color: var(--rf-text-secondary);
 }
 .resume-editor-item {
   display: flex;
@@ -198,7 +248,7 @@
 .resume-editor-label {
   font-size: 12.5px;
   font-weight: 550;
-  color: #42546c;
+  color: var(--rf-text-body);
   overflow-wrap: anywhere;
 }
 .resume-icon-btn {
@@ -220,7 +270,7 @@
 }
 .resume-discard-text {
   margin-right: auto;
-  color: #b45309;
+  color: var(--rf-warning-text);
   font-size: 13px;
 }
 .resume-raw-json {
@@ -228,9 +278,10 @@
   margin: 8px 0 0;
   padding: 10px 12px;
   overflow: auto;
-  border: 1px solid #e3eaf3;
-  border-radius: 8px;
-  background: #f5f8fc;
+  border: 1px solid var(--rf-code-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-code-surface);
+  color: var(--rf-code-text);
   font-size: 12.5px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -266,14 +317,19 @@
   max-height: 66vh;
   padding: 16px;
   overflow: auto;
-  border-radius: 10px;
-  background: #e8edf4;
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-surface-alt);
 }
 .resume-print-root {
   display: none;
 }
 
 @media (max-width: 767px) {
+  /* Shared page-head text uses a 300px flex basis for the desktop row; in the stacked
+     mobile column that becomes empty vertical space. Scope the fix to this page. */
+  .resumes-page .bp-page-head-text {
+    flex: 0 1 auto;
+  }
   .resume-page-actions {
     width: 100%;
     justify-content: stretch;
@@ -285,19 +341,31 @@
     flex-basis: 100%;
     max-width: none;
   }
-  .resume-grid {
-    grid-template-columns: 1fr;
+  .resumes-row-actions {
+    gap: 0;
+  }
+  /* 48px touch targets need a wider actions column; let the table scroll inside its card. */
+  .resumes-page .resumes-table colgroup col:last-child {
+    width: 214px !important;
+  }
+  .resumes-page .resumes-table table {
+    min-width: 1074px !important;
+  }
+  .resumes-page .resumes-row-action.ant-btn {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+  .resumes-page .resumes-restore-button.ant-btn {
+    min-height: 48px;
   }
   .resume-form-grid {
     grid-template-columns: 1fr;
   }
-  .resume-card-actions > * {
-    flex: 1 1 auto;
-  }
   .resume-preview-stage {
     max-height: 62vh;
     padding: 8px;
-    border-radius: 8px;
   }
   .resume-preview-toolbar-main {
     width: 100%;
@@ -320,7 +388,7 @@
 @media print {
   body.resume-printing {
     overflow: visible !important;
-    background: #fff !important;
+    background: var(--rf-paper) !important;
   }
   body.resume-printing > *:not(.resume-print-root) {
     display: none !important;

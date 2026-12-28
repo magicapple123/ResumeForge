@@ -1,0 +1,155 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 浏览器版 AI 协作：沿用桌面 antd Card / Alert / Space 语言，颜色、圆角与间距走 --rf-* token。 */
+.browser-ai-card-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.browser-ai-card-icon {
+  display: inline-flex;
+  color: var(--rf-brand);
+  font-size: 16px;
+}
+.browser-ai-card-title {
+  margin: 0;
+  color: var(--rf-brand);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.browser-ai-card-desc {
+  display: block;
+  margin: 0 0 16px;
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.browser-ai-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.browser-ai-stack-sm {
+  gap: 8px;
+}
+.browser-ai-top-gap {
+  margin-top: 16px;
+}
+.browser-ai-divider {
+  margin: 16px 0;
+}
+.browser-ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.browser-ai-field-label {
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.browser-ai-field-help {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.browser-ai-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-fill-tertiary);
+}
+.browser-ai-key-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-fill-tertiary);
+}
+.browser-ai-consent-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.browser-ai-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.browser-ai-tag-row .ant-tag {
+  margin-inline-end: 0;
+}
+.browser-ai-history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.browser-ai-history-desc {
+  flex: 1 1 260px;
+  min-width: 0;
+  color: var(--rf-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.browser-ai-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.browser-ai-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius-control);
+  background: var(--rf-fill-tertiary);
+}
+.browser-ai-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.browser-ai-history-head .ant-tag {
+  margin-inline-end: 0;
+}
+.browser-ai-history-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.browser-ai-history-meta {
+  color: var(--rf-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.browser-ai-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

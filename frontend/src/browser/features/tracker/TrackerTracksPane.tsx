@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Applications tab: summary, search/status filters, empty states and the card list. */
-import { SearchOutlined } from "@ant-design/icons";
+import { FunnelPlotOutlined, SearchOutlined } from "@ant-design/icons";
 import { Button, Input, Select, Tag } from "antd";
 import EmptyState from "../../../components/common/EmptyState";
 import { useI18n } from "../../../i18n/i18nContext";
@@ -87,6 +87,12 @@ export default function TrackerTracksPane({
             testId: "tracker-stat-active",
           },
           {
+            key: "month",
+            label: t("browserTracker.summary.month"),
+            value: summary.month,
+            testId: "tracker-stat-month",
+          },
+          {
             key: "offer",
             label: t("browserTracker.summary.offer"),
             value: summary.offer,
@@ -97,32 +103,15 @@ export default function TrackerTracksPane({
             key: "closed",
             label: t("browserTracker.summary.closed"),
             value: summary.closed,
+            tone: "danger",
             testId: "tracker-stat-closed",
-          },
-          {
-            key: "month",
-            label: t("browserTracker.summary.month"),
-            value: summary.month,
-            testId: "tracker-stat-month",
           },
         ]}
       />
 
       <div className="bp-tracker-toolbar">
-        <Input
-          className="bp-tracker-search"
-          size="large"
-          allowClear
-          prefix={<SearchOutlined aria-hidden="true" />}
-          placeholder={t("browserTracker.filter.searchPlaceholder")}
-          aria-label={t("browserTracker.filter.searchAria")}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-          data-testid="tracker-search"
-        />
         <Select
           className="bp-tracker-filter-select"
-          size="large"
           allowClear
           value={statusFilter === "all" ? undefined : statusFilter}
           options={statusOptions}
@@ -131,14 +120,28 @@ export default function TrackerTracksPane({
           onChange={(value) => onStatusChange((value as TrackStatus | undefined) ?? "all")}
           data-testid="tracker-filter-status"
         />
+        <Input
+          className="bp-tracker-search"
+          allowClear
+          prefix={<SearchOutlined aria-hidden="true" />}
+          placeholder={t("browserTracker.filter.searchPlaceholder")}
+          aria-label={t("browserTracker.filter.searchAria")}
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          data-testid="tracker-search"
+        />
         {jobFilterId !== null ? (
           <span className="bp-tracker-job-filter">
-            <Tag color="blue" className="bp-tracker-job-chip" data-testid="tracker-job-filter-chip">
+            <Tag
+              color="blue"
+              icon={<FunnelPlotOutlined aria-hidden="true" />}
+              className="bp-tracker-job-chip"
+              data-testid="tracker-job-filter-chip"
+            >
               {jobChipText}
             </Tag>
             <Button
               className="bp-touch-target"
-              size="large"
               onClick={onClearJobFilter}
               data-testid="tracker-clear-job-filter"
             >
@@ -149,7 +152,6 @@ export default function TrackerTracksPane({
         {hasFilters ? (
           <Button
             className="bp-touch-target"
-            size="large"
             onClick={onClearFilters}
             data-testid="tracker-clear-filters"
           >

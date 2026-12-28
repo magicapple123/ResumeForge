@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Browser-mode entry point; loaded only when VITE_BROWSER_MODE=1. */
-import { App as AntdApp, ConfigProvider } from "antd";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Alert, Button } from "antd";
-import "../theme/design-tokens.css";
-import "../styles/base.css";
-import "../styles/modules.css";
+import "../index.css";
 import "./ui/browser.css";
 import "./ui/browser-components.css";
-import { appTheme } from "../theme/appTheme";
-import { antdLocale } from "../i18n/antdLocale";
 import I18nProvider from "../i18n/I18nProvider";
+import ThemeProvider from "../features/theme/ThemeProvider";
+import { configureThemePersistence } from "../features/theme/themeStore";
 import { useI18n } from "../i18n/i18nContext";
 import BrowserApp from "./BrowserApp";
 import { createAiService } from "./core/ai";
@@ -22,14 +19,14 @@ import { BrowserPlatformProvider } from "./platform/context";
 import { dirtyTracker } from "./ui/dirtyTracker";
 import { errorText } from "./ui/errorText";
 
+// Browser preview has no settings backend: theme choice stays in localStorage only.
+configureThemePersistence(null);
+
 function BrowserProviders() {
-  const { locale } = useI18n();
   return (
-    <ConfigProvider locale={antdLocale(locale)} theme={appTheme}>
-      <AntdApp>
-        <BrowserRoot />
-      </AntdApp>
-    </ConfigProvider>
+    <ThemeProvider hydrateFromServer={false}>
+      <BrowserRoot />
+    </ThemeProvider>
   );
 }
 

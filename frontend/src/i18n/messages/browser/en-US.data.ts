@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserData.namespace": "Data & settings",
-  "browserData.title": "Data & settings",
+  "browserData.title": "Settings",
   "browserData.description":
     "Manage local data, datasets, full backups, automatic file backups, recovery points and version information for this browser.",
   "browserData.localTitle": "This browser is the only place your data is stored",
@@ -251,4 +251,13 @@ export default {
   "browserData.common.unknown": "Unknown",
   "browserData.common.bytes": "bytes",
   "browserData.common.actions": "Actions",
+  "browserData.nav.aria": "Settings section navigation",
+  "browserData.nav.group.data": "Data and migration",
+  "browserData.nav.group.browser": "Browser edition",
+  "browserData.nav.storage": "Local storage",
+  "browserData.nav.datasets": "Datasets",
+  "browserData.nav.backup": "Full backup",
+  "browserData.nav.autoBackup": "Automatic backup",
+  "browserData.nav.recovery": "Recovery points",
+  "browserData.nav.version": "Version and updates",
 } as const;

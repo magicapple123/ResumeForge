@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 export default {
   "browserInterview.namespace": "Interview",
-  "browserInterview.page.title": "Interview prep & review",
+  "browserInterview.page.title": "Mock interview",
   "browserInterview.page.description":
-    "Organise prep questions, record real interviews and review your answers locally. Nothing is sent to a backend.",
+    "Prepare for mock interviews locally: organise prep questions, record real interviews and review your answers. Nothing is sent to a backend.",
   "browserInterview.page.aiPrep": "AI interview prep",
   "browserInterview.tab.prep": "Interview prep",
   "browserInterview.tab.records": "Interview records",
