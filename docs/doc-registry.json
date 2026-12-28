@@ -429,7 +429,7 @@
       "status": "current",
       "note": "浏览器版数据层、平台接口、构建/PWA 接入与文件归属；改 browser 入口、platform/contracts 或备份格式时要回看",
       "tier": "A",
-      "last_reviewed": "2026-12-28",
+      "last_reviewed": "2026-12-29",
       "pairs": [
         "frontend/src/browser/",
         "frontend/vite.config.ts",
@@ -442,7 +442,7 @@
       "status": "current",
       "note": "逐路由/功能列清保留、改造、裁剪与测试名；调整浏览器导航或裁剪范围时同步",
       "tier": "A",
-      "last_reviewed": "2026-12-28",
+      "last_reviewed": "2026-12-29",
       "pairs": [
         "frontend/src/browser/BrowserApp.tsx",
         "frontend/src/browser/features/"
@@ -454,7 +454,7 @@
       "status": "current",
       "note": "面向使用者的浏览器版说明：保存位置、备份、数据集、自动备份、恢复点、PWA 与已知边界",
       "tier": "A",
-      "last_reviewed": "2026-12-28",
+      "last_reviewed": "2026-12-29",
       "pairs": [
         "frontend/src/browser/features/home/",
         "frontend/src/browser/features/data/",
@@ -467,7 +467,7 @@
       "status": "current",
       "note": "浏览器/桌面备份格式 1–7、凭据剥离、未知成员保留、恢复点与失败不改工作区规则；改 backup 模块时同步",
       "tier": "A",
-      "last_reviewed": "2026-12-28",
+      "last_reviewed": "2026-12-29",
       "pairs": [
         "frontend/src/browser/core/backup/",
         "frontend/src/browser/core/importStore.ts",
@@ -480,7 +480,7 @@
       "status": "current",
       "note": "AI 五类工作流、手动/直连、同意范围、密钥与历史、CORS/离线错误；改 core/ai 或 features/ai 时同步",
       "tier": "A",
-      "last_reviewed": "2026-12-28",
+      "last_reviewed": "2026-12-29",
       "pairs": [
         "frontend/src/browser/core/ai/",
         "frontend/src/browser/features/ai/",
@@ -493,7 +493,7 @@
       "status": "current",
       "note": "构建命令、Pages workflow、产物校验、回滚与排查；改 vite 浏览器插件、SW 生成或 pages.yml 时同步",
       "tier": "A",
-      "last_reviewed": "2026-12-28",
+      "last_reviewed": "2026-12-29",
       "pairs": [
         "frontend/vite.config.ts",
         ".github/workflows/pages.yml",

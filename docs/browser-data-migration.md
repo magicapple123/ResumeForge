@@ -271,7 +271,7 @@ global_services.json             # 有服务配置时
 - **其他流程**：`ai.spec.ts` 用 mock OpenAI 覆盖手动流程与直连（无真实 Key，含 401 失败与删除密钥）；`pwa.spec.ts` 覆盖 Service Worker 缓存白名单、离线编辑、重载与完整重启持久化；`profile-jobs.spec.ts`、`resumes-tracker-interview.spec.ts` 覆盖资料/岗位、简历/投递提醒/面试流程。
 - **专门脚本**：PWA 更新保护 `runtime/browser-update-safety.mjs` → `runtime/browser-verification-20261228-2320/update-safety-report.json`（脏数据阻止更新并保留 waiting worker；保存后应用更新、重载、数据保留、banner 消失）。桌面往返 `runtime/browser-desktop-roundtrip.mjs` + `verify_desktop_roundtrip.py` → 同目录 `browser-roundtrip-report.json`、`desktop-roundtrip-verification.json` 与 `roundtrip-01..04-*.png`（详见 §8.2）。
 - **证据与截图**：E2E 最终日志 `runtime/browser-verification-20261228-2320/e2e-final2.log`（85 个用例 = 33 passed / 52 skipped / 0 failed）；页面截图在 `runtime/browser-verification-20261228-2320/screenshots-final/`（Chromium 1440×900、Firefox/WebKit 桌面与 Android/iPhone 视口仿真）。最终更新保护/往返证据在同一证据目录 `runtime/browser-verification-20261228-2320/`。
-- **已知边界**：以上为真实浏览器/视口仿真与 mock AI 网络；iOS/Android 真机、真实模型 provider/CORS、自动文件备份权限过期、各浏览器打印分页需人工验证。Pages 首次部署仍在进行中，真实 Pages 上的深链 `404.html` 刷新与回滚演练待部署后验证。
+- **已知边界**：以上为真实浏览器/视口仿真与 mock AI 网络；iOS/Android 真机、真实模型 provider/CORS、自动文件备份权限过期、各浏览器打印分页需人工验证。GitHub Pages 已于 2026-12-29 首次部署成功（run [52338184891](https://github.com/magicapple123/ResumeForge/actions/runs/52338184891)，https://magicapple123.github.io/ResumeForge/）；真实 Pages 上已验证 `/jobs`/`/apply` 直接深链返回 `404.html` 外壳并由应用渲染、SW 注册与离线重载、备份导出（`pages-live/pages-live-report.json`）；真实回滚演练未执行（runbook 见 Pages 部署文档）。
 
 ## 10. 维护清单（改兼容性前先看）
 

@@ -1,6 +1,6 @@
 # 浏览器版功能矩阵与裁剪清单
 
-> 本文回答两件事：**桌面版每个页面在浏览器版变成了什么**，以及**哪些能力首发不做、用户去哪里替代**。范围以 2026-12-28 最终校准与 [browser-architecture.md](browser-architecture.md) 为准；界面文案与导航以最终落盘为准。实测结果以最终交付证据为准：E2E、PWA 更新保护、桌面往返均已实跑；最终 E2E **85 个用例 = 33 passed / 52 skipped / 0 failed**。已知边界（Pages 首次部署进行中、真实模型 provider/CORS、iOS/Android 真机、自动文件备份真实权限过期）逐条标注。
+> 本文回答两件事：**桌面版每个页面在浏览器版变成了什么**，以及**哪些能力首发不做、用户去哪里替代**。范围以 2026-12-28 最终校准与 [browser-architecture.md](browser-architecture.md) 为准；界面文案与导航以最终落盘为准。实测结果以最终交付证据为准：E2E、PWA 更新保护、桌面往返均已实跑；最终 E2E **85 个用例 = 33 passed / 52 skipped / 0 failed**。已知边界（真实模型 provider/CORS、iOS/Android 真机、自动文件备份真实权限过期）逐条标注。
 
 相关文档：[浏览器版架构](browser-architecture.md) · [使用指南与数据风险](browser-edition.md) · [数据兼容与迁移](browser-data-migration.md) · [AI 协作](browser-ai.md) · [Pages 部署](browser-pages-deployment.md)
 
@@ -174,7 +174,7 @@
 - **浏览器 ↔ 桌面 2.6.6 往返（真实 Chromium + 后端隔离数据目录）**：`runtime/browser-desktop-roundtrip.mjs` → `browser-roundtrip-report.json`；`verify_desktop_roundtrip.py` → `desktop-roundtrip-verification.json`：浏览器导入 Stage A 桌面 format 7 collection（2 数据集、3 附件、99 个已填字段），切到导入的根数据集后新增岗位“浏览器新增岗位”，导出 `browser-export-after-stage-a.zip`（format 7、`type=dataset`、`api_key_included:false`、root job=4、13 个成员含 `user_files/` 3 项与两个随包数据集）；桌面 2.6.6 导入返回 **HTTP 200**，得到 4 个岗位（含浏览器新增）、16 条 `profile_entry`、3 个附件 SHA-256 全部一致、`mail_credential=0` 且邮箱账户为 `reauth_required`、LLM key 为空、合成密钥零残留（`residual_secret_leaks=[]`）。详见 [browser-data-migration.md](browser-data-migration.md)。
 - **Stage A 原型证据**：`runtime/browser-stage-a-20261228-2120/`（`stage-a-v2-comparison.json`、`stage-a-desktop-import-report.json` 等），与上面的最终 UI/桌面往返证据相互独立。
 - **已知边界（自动化未覆盖，需人工验证）**：
-  - **Pages 首次部署尚在进行中**：没有可引用的部署完成记录；真实 Pages 上的 `404.html` 深链、回滚演练与运行 URL 待首次部署完成后回填。
+  - **Pages 已上线**：首次部署 run [52338184891](https://github.com/magicapple123/ResumeForge/actions/runs/52338184891) 成功（2026-12-29），公开地址 https://magicapple123.github.io/ResumeForge/，产品构建 `2.6.6-browser.20261228.67b32df8`；线上复核首页、`/jobs`/`/apply` 直接深链、SW/离线重载、岗位持久化与备份导出通过（证据 `pages-live/pages-live-report.json`）。真实回滚演练未执行。
   - 真实模型 provider 调用（CORS/鉴权/限流/计费/超时）；AI E2E 使用 mock OpenAI 与受控 401，不调用真实 Key。
   - iOS/Android **真机**、PWA 安装与存储回收策略、自动文件备份的真实权限过期、不同浏览器打印/另存为 PDF 的分页与字体差异。
 - **代表性用例名**：
@@ -184,9 +184,9 @@
 
 ## 8. 遗留事项与校准项（截至交付）
 
-- **Pages 首次部署**：工作流已落盘且本地构建/产物校验通过，但线上部署仍在进行中，**文档不写已部署**；完成后回填运行/部署 URL、真实 Pages 深链与 `404.html` 验收、回滚演练。已知 workflow 的 git tag 回退未过滤预发布（GH API 失败时可能取到预发布 tag），需留意。
+- **Pages 首次部署**：已完成（run [52338184891](https://github.com/magicapple123/ResumeForge/actions/runs/52338184891)，success；https://magicapple123.github.io/ResumeForge/），线上深链/404 外壳/SW/离线/备份导出验收通过；真实回滚演练未执行（仅保留方案）。已知 workflow 的 git tag 回退未过滤预发布（GH API 失败时可能取到预发布 tag），需留意。
 - **最终全量单测**：首次全量发现并修复 4 个守卫失败（`inlineColorGuard`、`serverTime.guard`、`copyBudget`×2，定向复跑通过）；**最终全量单测（2026-12-29）**：`pnpm run test` → **1301 个测试文件全部通过；10390 passed / 1 skipped / 0 failed**（耗时 1619.11s；日志 `runtime/browser-verification-20261228-2320/unit-final2.log`）；`vitest run src/browser` → 51 files / 524 tests passed。
 - **真实设备/真实 provider**：iOS/Android 真机、真实模型服务商（CORS/限流/计费/真实 Key）、自动文件备份权限过期、各浏览器打印分页需人工验证；文档明确区分 Playwright 仿真与真机，不把仿真写成真机结论。
-- **截图目录**：最终页面截图在 `runtime/browser-verification-20261228-2320/screenshots-final/`（5 个项目，桌面 1440×900 与移动 390×844 视口仿真）；最终全量 E2E 日志为 `e2e-final2.log`（85 个用例 = 33 passed / 52 skipped / 0 failed）。
-- **文档登记与 1.x 文案**：`docs/doc-registry.json`/`docs/README.md`/CHANGELOG/README 由维护者统一更新（本次浏览器文档未改）；`browserCommon.error.backupUnsupportedSchema` 对 1.x 包的措辞风险仍建议确认。
+- **截图目录**：最终页面截图在 `runtime/browser-verification-20261228-2320/screenshots-final/`（5 个项目，桌面 1440×900 与移动 390×844 视口仿真）；最终全量 E2E 日志为 `e2e-final2.log`（85 个用例 = 33 passed / 52 skipped / 0 failed）；线上 Pages 验收报告与截图在 `runtime/browser-verification-20261228-2320/pages-live/`。
+- **文档登记与 1.x 文案**：`docs/doc-registry.json`/`docs/README.md`/CHANGELOG 已由本次提交更新并登记 6 篇浏览器文档；`browserCommon.error.backupUnsupportedSchema` 对 1.x 包的措辞风险仍建议后续确认。
 

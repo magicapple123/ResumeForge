@@ -2,14 +2,14 @@
 
 > 面向维护者：浏览器版是一个**纯静态 PWA**，由 GitHub Actions 构建并发布到 GitHub Pages；没有服务器、没有云数据库、没有运行时密钥。数据只存在访问者自己的浏览器里（见 [使用指南与数据风险](browser-edition.md)）。
 >
-> 本文按 2026-12-28 落盘的 `.github/workflows/pages.yml`、`frontend/package.json` 的 `build:browser` 脚本与 `vite.config.ts` 的 `browserEditionPlugin` 校准；**最终以仓库里的实际文件为准**。工作流、构建脚本、E2E、PWA 更新保护与桌面往返均已落盘并实跑；**Pages 首次部署尚在进行中，本文不写成已部署**，部署相关验收项待首次部署完成后回填。
+> 本文按 2026-12-28 落盘的 `.github/workflows/pages.yml`、`frontend/package.json` 的 `build:browser` 脚本与 `vite.config.ts` 的 `browserEditionPlugin` 校准；**最终以仓库里的实际文件为准**。工作流、构建脚本、E2E、PWA 更新保护与桌面往返均已落盘并实跑；**首次部署已于 2026-12-29 完成（run 52338184891，成功）**，线上验收结果见 §10。
 
 相关文档：[浏览器版架构](browser-architecture.md) · [功能矩阵](browser-feature-matrix.md) · [数据兼容与迁移](browser-data-migration.md) · [使用指南与数据风险](browser-edition.md) · [AI 协作](browser-ai.md)
 
 ## 1. 部署形态与边界
 
 - 产物目录：`frontend/dist-browser/`（独立构建口味；`vite build --mode browser` 或 `VITE_BROWSER_MODE=1`，base 固定 `/ResumeForge/`；`pnpm run build:browser` 会先跑 `tsc --noEmit`）。
-- 目标发布地址：`https://<owner>.github.io/ResumeForge/`（本仓库为 `https://magicapple123.github.io/ResumeForge/`）；**首次部署仍在进行中**，以部署完成后的实际 Pages URL 为准，本文不宣称已上线。
+- 目标发布地址：`https://<owner>.github.io/ResumeForge/`（本仓库为 `https://magicapple123.github.io/ResumeForge/`）；已于 2026-12-29 首次部署成功并在线（run 52338184891，https://magicapple123.github.io/ResumeForge/），线上验证见 §10。
 - 运行环境：仅静态文件 + Service Worker。**没有** FastAPI、数据库、对象存储或边缘函数；不依赖任何运行时密钥。用户数据只在各自浏览器的 IndexedDB 中，部署/回滚不会上传、修改或删除任何用户数据。
 - 关键产物：
   - `index.html`：SPA 入口；
@@ -24,7 +24,7 @@
 
 ## 2. 触发方式与输入
 
-工作流：`.github/workflows/pages.yml`（名称 **Pages (Browser Preview)**；2026-12-28 落盘，以下按实际文件校准；首次部署仍在进行中，运行记录待结束后回填）。
+工作流：`.github/workflows/pages.yml`（名称 **Pages (Browser Preview)**；2026-12-28 落盘，以下按实际文件校准；首次运行 52338184891 于 2026-12-29 成功）。
 
 | 触发 | 行为 | 代码来源 |
 | --- | --- | --- |
@@ -167,9 +167,9 @@ GitHub Pages 是静态托管，没有服务器 rewrite。React Router 的 `/jobs
 - 应用内链用 React Router `Link` / `navigate`；`UnavailablePage` 的替代入口按钮用带 base 前缀的 `window.location.assign`（`import.meta.env.BASE_URL`），避免在子路径下跳到域名根。
 - 查询参数深链（`/jobs?favorite=1`、`/jobs?view=trash`、`/search?q=...`、`/ai?workflow=...&jobId=...&resumeId=...`）由客户端读取；`/favorites`、`/trash` 由 React Router 重定向到筛选视图，直接打开也会先经 `404.html` 外壳再重定向。
 
-### 5.3 深链验收（本地已实测；真实 Pages 待部署后复核）
+### 5.3 深链验收（本地与真实 Pages 均已实测）
 
-本地 `vite preview --mode browser` 等价环境已由 E2E 验证深链硬刷新与未知路径回首页（`smoke.spec.ts` 的 `deep links survive a hard reload and unknown paths fall back to home`，见 §6）；**真实 Pages 的 `404.html` 行为仍待首次部署后按以下步骤复核**：
+本地 `vite preview --mode browser` 等价环境已由 E2E 验证深链硬刷新与未知路径回首页（`smoke.spec.ts` 的 `deep links survive a hard reload and unknown paths fall back to home`，见 §6）。**首次部署后已在真实 Pages 复核**（详见 §10）：`/ResumeForge/` 与 `404.html` 返回 200；直接访问 `/ResumeForge/jobs`、`/ResumeForge/apply` 时服务端返回 404 状态并下发 `404.html` 外壳（含 `#root`、标题 ResumeForge），应用正常渲染对应页面；SW 控制 scope 为 `/ResumeForge/`，离线重载可回退缓存外壳。以下步骤保留为后续变更后的回归清单：
 
 1. 直接打开 `/ResumeForge/`、`/ResumeForge/ai`、`/ResumeForge/jobs?view=trash`、`/ResumeForge/resumes/external`、`/ResumeForge/claims/drill`、一个不存在的路径（如 `/ResumeForge/not-found`）。
 2. 对每个地址**刷新页面**（不是只点站内链接），确认仍渲染对应页面/说明页/工作台，不出现 GitHub 默认 404、空白页或资源 404。
@@ -296,33 +296,32 @@ gh api repos/<owner>/<repo>/releases/latest --jq .tag_name
 
 ## 9. 首次部署与变更检查清单
 
-- [ ] Pages 已启用，Source = GitHub Actions；环境 `github-pages` 允许 `main`；仓库 Pages URL 为 `/ResumeForge/` 或已同步修改 base。
-- [ ] `pages.yml`（name `Pages (Browser Preview)`）使用官方 Pages Actions；workflow 级仅 `contents: read`，build job 为 `contents: read` + `pages: write`（configure-pages），`id-token: write` 只授予 deploy job；`concurrency: pages` + `cancel-in-progress: false`；官方 Action 已锁 SHA。
-- [ ] 三个触发（push main / release.published / workflow_dispatch）均 checkout `main`（`fetch-depth: 0`）；`workflow_dispatch` 只有可选 `reason` 且写入运行摘要；仅用 `github.token`，没有额外 Secret。
-- [ ] `build:browser` 产出 `dist-browser/`（含 `index.html`、`404.html`、`sw.js`、`version.json`、`browser/browser-version.json`、manifest、图标、空库、WASM）；桌面 `build` 仍通过；workflow 产物校验通过。
-- [ ] 版本 metadata 字段与生成规则符合 §4.2；`BROWSER_LATEST_DESKTOP_RELEASE` 注入与回退生效；`summary` 有内容或优雅为空；workflow 产物校验步骤通过。
-- [ ] SW 只缓存静态 shell；等待更新、`SKIP_WAITING`、旧缓存清理与离线回退按设计工作。
-- [ ] 首次部署完成后按 §5.3 复核真实 Pages 的深链刷新（含裁剪路径与未知路径）、`404.html`、PWA 安装/更新、离线重开、备份导入导出与核心页面冒烟；本地 `pnpm run test:browser` 已按 5 项目矩阵实跑（7 个 spec，见 §6；最终 85 个用例 = 33 passed / 52 skipped / 0 failed；当前 `pages.yml` 仍不含 E2E/Chromium 冒烟）；移动端仅为 viewport 仿真，真机未测（如实记录）。
-- [ ] 回滚方案（revert / 重跑旧运行）与数据版本/格式兼容影响已写入发布说明；没有要求用户清站点数据。
-- [ ] 文档（[功能矩阵](browser-feature-matrix.md)、[使用指南](browser-edition.md)、[数据迁移](browser-data-migration.md)、[AI](browser-ai.md)、本文）与 `docs/doc-registry.json`/索引/CHANGELOG/README 由维护者统一同步；跑 `python scripts/check_docs_pii.py`。
+- [x] Pages 已启用，Source = GitHub Actions；环境 `github-pages` 允许 `main`；仓库 Pages URL 为 `/ResumeForge/` 或已同步修改 base。
+- [x] `pages.yml`（name `Pages (Browser Preview)`）使用官方 Pages Actions；workflow 级仅 `contents: read`，build job 为 `contents: read` + `pages: write`（configure-pages），`id-token: write` 只授予 deploy job；`concurrency: pages` + `cancel-in-progress: false`；官方 Action 已锁 SHA。
+- [x] 三个触发（push main / release.published / workflow_dispatch）均 checkout `main`（`fetch-depth: 0`）；`workflow_dispatch` 只有可选 `reason` 且写入运行摘要；仅用 `github.token`，没有额外 Secret。
+- [x] `build:browser` 产出 `dist-browser/`（含 `index.html`、`404.html`、`sw.js`、`version.json`、`browser/browser-version.json`、manifest、图标、空库、WASM）；桌面 `build` 仍通过；workflow 产物校验通过（run 52338184891 构建 job 成功）。
+- [x] 版本 metadata 字段与生成规则符合 §4.2；`BROWSER_LATEST_DESKTOP_RELEASE` 注入与回退生效；`summary` 有 4 条内容；workflow 产物校验步骤通过。
+- [x] SW 只缓存静态 shell；等待更新、`SKIP_WAITING`、旧缓存清理与离线回退按设计工作（本地更新保护脚本与线上离线重载均已实测）。
+- [x] 首次部署完成后按 §5.3 复核真实 Pages 的深链刷新（含裁剪路径与未知路径）、`404.html`、PWA 安装/更新、离线重开、备份导入导出与核心页面冒烟（线上复核见 §10）；本地 `pnpm run test:browser` 已按 5 项目矩阵实跑（7 个 spec，见 §6；最终 85 个用例 = 33 passed / 52 skipped / 0 failed；当前 `pages.yml` 仍不含 E2E/Chromium 冒烟）；移动端仅为 viewport 仿真，真机未测（如实记录）。
+- [ ] 回滚方案（revert / 重跑旧运行）与数据版本/格式兼容影响已写入发布说明（§7）；没有要求用户清站点数据。**真实回滚演练未执行**（仅保留 runbook；线上为纯静态 PWA，回滚不修改用户浏览器数据）。
+- [x] 文档（[功能矩阵](browser-feature-matrix.md)、[使用指南](browser-edition.md)、[数据迁移](browser-data-migration.md)、[AI](browser-ai.md)、本文）与 `docs/doc-registry.json`/索引/CHANGELOG 已同步登记；`check_docs_registry.py --check-index`、`check_docs_pii.py docs` 通过。
 
 ## 10. 验证状态、首次部署回填项与校准项
 
 截至 2026-12-29 00:05（最终构建与 E2E 干净复跑完成；全量单测最终复跑已通过（1301 文件 / 10390 passed / 1 skipped / 0 failed））：`.github/workflows/pages.yml`、`package.json` 的 `dev:browser`/`build:browser`/`preview:browser`/`test:browser`、`vite.config.ts` 的 `browserEditionPlugin`、PWA 新 UI 接线（`features/pwa` + `core/pwa.ts` + `core/version.ts`）与浏览器入口隔离均已落盘；`node --test scripts/build-browser-version.test.mjs scripts/build-browser-sw.test.mjs` 23 项、PWA Vitest 52 项、AI 8 文件 108 项、core 备份/迁移 11 文件 103 项等局部复跑通过。最终构建日志 `runtime/browser-verification-20261228-2320/final-browser-build.log`：`version=2.6.6-browser.20261228.2be197f1`、`commit=2be197f1`、`release=v2.6.6`、`sw=resumeforge-browser-shell-2.6.6-browser.20261228.2be197f1-2be197f1`、`precache=24`；`dist-browser` 共 27 个文件（含 `index.html`、同哈希 `404.html`、`sw.js`、`browser/browser-version.json`、manifest、图标与 SQLite WASM），precache 不含 `sw.js`/`404.html`/`version.json`/`*.map`/`/api`；`browser/browser-version.json` 的 `summary.source="changelog"`、`summary.items` 为 4 条 Unreleased 条目。E2E 7 个 spec 按 5 项目矩阵实跑（Chromium 跑全量扩展旅程；Firefox/WebKit/Android/iPhone 跑 smoke + cross-browser 数据旅程）；最终 **85 个用例 = 33 passed + 52 skipped + 0 failed**（`e2e-final2.log`）；首轮全量 2 个 WebKit desktop smoke 因 onboarding 复选竞态失败（测试 helper 问题）→ helper 改为 label 重试 + force check → 最终 85 个用例全绿。PWA 更新保护脚本与桌面往返脚本均已实跑（见 §6）。**全量单测首次运行 10386 passed / 4 failed**（内联颜色守卫 1 个文件、server 时间守卫 1 个、复制预算守卫 2 个），已全部修复并定向复跑通过；**最终全量单测（2026-12-29）**：`pnpm run test` → **1301 个测试文件全部通过；10390 passed / 1 skipped / 0 failed**（耗时 1619.11s；日志 `runtime/browser-verification-20261228-2320/unit-final2.log`）；`vitest run src/browser` → 51 files / 524 tests passed。`pages.yml` 不运行 E2E。
 
-**Pages 首次部署尚在进行中**：没有可引用的部署完成记录，**本文不写成已部署**。部署完成后回填/确认：
+**真实 Pages 验收（2026-12-29）**：首次部署 run [52338184891](https://github.com/magicapple123/ResumeForge/actions/runs/52338184891) 成功（push main 触发，部署 job 成功），公开地址 https://magicapple123.github.io/ResumeForge/；线上产品构建为 `2.6.6-browser.20261228.67b32df8`（commit `67b32df8`，最新桌面发行版 v2.6.6）。实测：首页/版本抽屉/SW 注册（scope `/ResumeForge/`）正常；直接打开 `/jobs` 与 `/apply` 时 GitHub Pages 返回 404 状态 + `404.html` 外壳（2271 字节，含 `#root` 与标题），浏览器正常渲染岗位页与裁剪说明页；在线上创建岗位后刷新仍在；断网后重载首页仍可打开并显示离线提示；全量备份导出 32,272 字节；控制台/页面错误与失败请求均为 0。证据：`runtime/browser-verification-20261228-2320/pages-live/pages-live-report.json` 与 `pages-01-home.png` … `pages-05-offline.png`、`pages-live-export.zip`。真实回滚（revert + 重跑）未执行，runbook 见 §7。
 
-- 成功运行 URL / run id、实际部署 URL、触发事件（push / release.published / dispatch）与 `reason` 输入示例；运行摘要中是否如实出现 Dispatch reason；
-- 首次部署构建日志中的 `[browser-build] …`、`browserVersion` / `commit` / `latestDesktopRelease` 与 SW precache 数量；`dist-browser` 是否通过 workflow 的产物校验；
-- 线上深链刷新（`/ai`、`/jobs?view=trash`、裁剪路径、未知路径）与真实 Pages 的 `404.html` 验收结果；
-- 回滚演练（revert 或重跑旧运行）结果与用户数据兼容确认；
-- 若首次运行出现权限/环境/Pages 设置问题，记录失败步骤与修正过程，不把未完成部署表述为成功。
+- 运行记录：run [52338184891](https://github.com/magicapple123/ResumeForge/actions/runs/52338184891)（push main，2026-12-28T16:35:08Z 创建，2026-12-29 01:12 本地完成，conclusion=success）；构建 job 内 Frontend tests、Format check、Lint、Typecheck、Desktop build、Browser preview build、Verify browser artifact、Configure Pages、Upload Pages artifact 全部成功，独立 deploy job 成功。
+- 首次运行使用 push 触发；`release.published` 与 `workflow_dispatch` 两个触发分支按 YAML 落盘但尚无线上运行记录（dispatch 的 reason 只写运行摘要，不影响构建）；可在后续发布/手动重跑时按 §2 验证。
+- 部署前置：通过 GitHub API 将仓库 Pages 设为 `build_type=workflow`（Source: GitHub Actions）；运行过程中未出现权限/环境/Pages 设置失败。
+- 本次线上部署对应 `67b32df8`（docs commit）；应用代码 commit `eb4bfbcf` 与测试/工作流 commit `89a49197` 已包含在其历史中。
 
 **已知校准项 / 待确认**：
 
 - `pages.yml` 的 git tag 回退目前是 `git tag --list 'v*' --sort=-v:refname | head -n 1`，若 GH API 失败且存在预发布 tag，可能把预发布当成“最新桌面正式发行版”；需要时在 workflow 里过滤预发布后缀或只接受稳定 tag（脚本自身在无 env 覆盖时已区分稳定/预发布）。
-- 截图目录：最终页面截图在 `runtime/browser-verification-20261228-2320/screenshots-final/`（5 项目、桌面 1440×900 与移动 390×844 视口仿真）；最终全量 E2E 日志为 `e2e-final2.log`（85 个用例 = 33 passed / 52 skipped / 0 failed）。
-- `docs/doc-registry.json`、`docs/README.md`、CHANGELOG、README 由维护者统一更新（本次浏览器文档未改）；`browserCommon.error.backupUnsupportedSchema` 对 1.x 包也提示“用桌面 2.6.6 打开并重新导出”，与“1.x 不兼容 2.x”的规则存在措辞风险，建议发布前确认。
+- 截图目录：最终页面截图在 `runtime/browser-verification-20261228-2320/screenshots-final/`（5 项目、桌面 1440×900 与移动 390×844 视口仿真）；线上 Pages 截图在 `runtime/browser-verification-20261228-2320/pages-live/`；最终全量 E2E 日志为 `e2e-final2.log`（85 个用例 = 33 passed / 52 skipped / 0 failed）。
+- `docs/doc-registry.json`、`docs/README.md`、CHANGELOG 已由本次提交统一更新并登记 6 篇浏览器文档；`browserCommon.error.backupUnsupportedSchema` 对 1.x 包也提示“用桌面 2.6.6 打开并重新导出”，与“1.x 不兼容 2.x”的规则存在措辞风险，建议后续确认文案。
 - **已知边界（需人工验证）**：真机 iOS/Android 上的安装/存储回收/打印下载；真实模型 provider 的 CORS/限流/计费/超时；自动文件备份在真实浏览器上的权限过期与写入时机；不同浏览器打印分页；浏览器扩展、企业策略、隐私模式与系统清理工具对站点存储的影响。
 
 

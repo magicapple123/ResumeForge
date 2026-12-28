@@ -298,6 +298,6 @@ ResumeForge 浏览器版没有埋点/遥测，也没有后端；数据只在当�
   - 真实模型服务商的 CORS、限流、超时与计费行为（AI E2E 用 mock 网络/响应，不调用真实模型；真实 provider 需人工验证）；
   - 不同浏览器打印/另存为 PDF 的分页、字体与页眉页脚差异；
   - 浏览器扩展、企业策略、隐私模式、系统清理工具对站点存储的影响；
-  - **Pages 首次部署仍在进行中**：尚无部署完成记录；真实 Pages 上的深链/`404.html` 刷新、部署 URL 与回滚演练仍需部署后验证（本地 `vite preview` 已覆盖深链硬刷新）。
+  - **Pages 已上线（2026-12-29 首次部署成功）**：run [52338184891](https://github.com/magicapple123/ResumeForge/actions/runs/52338184891)，公开地址 https://magicapple123.github.io/ResumeForge/；线上已复核首页、`/jobs` 与 `/apply` 直接深链（服务端 404 + `404.html` 外壳由应用渲染）、SW 注册/离线重载、岗位创建后刷新保持与备份导出。真实回滚（revert + 重跑）未执行，runbook 见 [Pages 部署](browser-pages-deployment.md) §7；回滚不会修改用户浏览器中的数据。
 - 发布前/变更后应按 [Pages 部署](browser-pages-deployment.md) 与 [功能矩阵 `7`](browser-feature-matrix.md) 的清单复核，并在交付说明中区分自动化结果、人工实测与需人工验证的边界。
 
