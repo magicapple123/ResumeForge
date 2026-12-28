@@ -427,11 +427,14 @@
       "path": "docs/browser-architecture.md",
       "title": "浏览器预览版架构与接口约定",
       "status": "current",
-      "note": "浏览器版数据层、平台接口、构建/PWA 接入与文件归属；改 browser 入口、platform/contracts 或备份格式时要回看",
+      "note": "浏览器版共享外壳/导航/主题/首页、数据层、平台接口、构建/PWA 接入与文件归属；改 browser 入口、共享外壳/主题或备份格式时要回看",
       "tier": "A",
       "last_reviewed": "2026-12-29",
       "pairs": [
         "frontend/src/browser/",
+        "frontend/src/features/shell/",
+        "frontend/src/features/theme/",
+        "frontend/src/pages/home/",
         "frontend/vite.config.ts",
         "frontend/scripts/"
       ]
@@ -440,12 +443,15 @@
       "path": "docs/browser-feature-matrix.md",
       "title": "浏览器版功能矩阵与裁剪清单",
       "status": "current",
-      "note": "逐路由/功能列清保留、改造、裁剪与测试名；调整浏览器导航或裁剪范围时同步",
+      "note": "逐路由/功能列清保留、改造、裁剪与测试名；调整浏览器导航、共享外壳或裁剪范围时同步",
       "tier": "A",
       "last_reviewed": "2026-12-29",
       "pairs": [
         "frontend/src/browser/BrowserApp.tsx",
-        "frontend/src/browser/features/"
+        "frontend/src/browser/features/",
+        "frontend/src/browser/ui/browserNavigation.ts",
+        "frontend/src/features/shell/shellNavigation.tsx",
+        "frontend/tests/browser/"
       ]
     },
     {
@@ -458,7 +464,9 @@
       "pairs": [
         "frontend/src/browser/features/home/",
         "frontend/src/browser/features/data/",
-        "frontend/src/browser/features/pwa/"
+        "frontend/src/browser/features/pwa/",
+        "frontend/src/browser/ui/",
+        "frontend/src/features/shell/AppShellScaffold.tsx"
       ]
     },
     {

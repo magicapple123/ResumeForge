@@ -8,14 +8,17 @@
 
 - **浏览器预览版（本地优先 SPA，可部署到 GitHub Pages，2026-12）：** 新增独立浏览器入口（`frontend/src/browser/`，`vite --mode browser` 以 `/ResumeForge/` 为基路径输出到 `dist-browser/`），使用 SQLite WASM（含 FTS5）与 IndexedDB 在浏览器本地保存数据，无账号、无云同步、默认不发起任何后端请求。覆盖 13 分区资料库、岗位（搜索/筛选/收藏/JSON 与粘贴导入/软删恢复）、简历（从资料库生成 v2 文档、结构化编辑、6 套模板预览、HTML/Markdown/JSON 导出与浏览器打印 PDF、软删恢复）、投递记录与状态历史、提醒（含完成/重开）、面试准备/记录/复盘、附件上传下载删除、本地全局搜索、数据集管理、全量备份导出/导入、恢复点与自动文件备份。桌面特有记录与未知 manifest 字段/成员在导入导出中原样保留；导入导出沿用桌面格式 1–7 校验、凭据剥离与残留扫描规则（API Key 默认不保存、不进入备份/历史/日志，邮箱凭据移除并标记重新授权）。新增 AI 工作台：岗位分析、岗位匹配、简历生成、简历润色、面试准备五类工作流，支持手动提示词协作与 OpenAI/Anthropic 兼容直连；直连首次及扩大数据范围前必须明确同意，离线自动切手动，解析失败可人工修正后重新解析。新增版本与更新面板、PWA manifest/图标与仅预缓存静态应用外壳的 Service Worker（离线可用、深链回退、等待更新，存在未保存修改时阻止切换）；新增 `.github/workflows/pages.yml`（push main / release published / workflow_dispatch，部署前跑全量单测、格式、lint、typecheck、桌面与浏览器构建）。新增 6 篇浏览器版文档与 `frontend/tests/browser/` 真浏览器验证（Chromium/Firefox/WebKit 桌面 + Android/iPhone 视口仿真）。
 - **浏览器版备份与桌面往返验证（2026-12）：** 浏览器可导入桌面 2.6.6 的 format 7 collection 与单包备份（collection 4–7、单包 1–7），并导出桌面 2.6.6 可导入的 format 7 单包（含 extras/globals）。实测证据（浏览器导入 Stage A 桌面备份 → 切换数据集并新增岗位 → 导出 → 真实后端 2.6.6 导入，HTTP 200、4 岗位、16 条资料、3 个附件 SHA-256 全匹配、凭据零残留）保存在 `runtime/browser-verification-20261228-2320/`；本版不改后端、无数据库迁移。桌面 2.6.6 自身的 collection format 7 导入缺口（`collection_import._COLLECTION_FORMATS` 缺 7）作为已知基线问题记录，未在本版改动。
+- **浏览器版复用桌面外壳与导航，并统一页面视觉（2026-12）：** 浏览器版改用与桌面共享的 `AppShellScaffold`、`NAVIGATION_ITEMS`、`HeaderActionsView`、`ThemeProvider`/`ThemeSwitch`/`ThemeLogo` 与桌面首页展示组件（首次交付、统计、近期提醒+本地月历、待办、快捷入口、本地搜索、最近动态），品牌区/侧栏/页头/主题/断点与桌面一致；侧栏保留全部 19 个桌面入口并按桌面顺序追加 AI 协作、搜索，投递台/网申填表/邮件/求职助手/知识库/工作台/公司调研/求职统计/事实台账 9 项标“仅桌面版”，点击进入含桌面用途、具体浏览器依赖、替代路径、数据保留说明与桌面版下载的说明页；首次使用说明与指南全局可重开；浏览器本地备份/存储/版本信息作为首页底部辅助卡与页头小型控件保留。首页、我的资料、岗位广场、简历中心、求职进度、模拟面试、资料箱、设置与 AI/搜索页统一桌面式页头、Card、Tag、工具栏与表格；岗位/简历支持 `job_id`/`resume_id` 深链，首页最近投递跳 `/tracker?track=`。
 
 ### Fixed
 
 - **浏览器版验证中修复的交互与守卫问题（2026-12）：** 模态框底部按钮在首次渲染闭包下读不到最新输入（数据集新建/重命名/删除、备份导入、恢复点恢复/删除）改为通过 ref 读取最新状态并等待渲染提交；数据集变更后恢复点/数据集列表不刷新（补充数据变更通知与订阅）；投递历史抽屉关闭时因 `?track=` 参数异步清除而重开（加入关闭抑制标记）；Service Worker 首次安装短暂经过 installed 状态时误报“新版本已就绪”；移动端头部隐藏保存状态导致无法看到保存结果；SQLite 时间工具与新增内联样式、超长文案触发的守卫问题一并修复。
+- **浏览器版真实滚动与布局修复（2026-12）：** 修复 `#root` 固定 `100vh` + `overflow: hidden` 且 `.bp-content` 未建立滚动导致桌面/手机无法滚动的问题：浏览器外壳改为与桌面一致的 viewport-height flex 链（`100dvh` 优先），唯一主滚动区为 `.app-content`（`min-height:0`、`overflow-y:auto`、`overscroll-behavior` 与 safe-area 底部内边距），侧栏仅导航列表滚动、品牌与使用指南固定；路由切换与 Back/Forward 重置滚动，移动端滚动超过 240px 提供“回到顶部”；修复移动端页头 `flex-basis` 造成的大片空白、个人资料/设置左目录与移动端 Select 目录、岗位表格列过窄导致标签竖排与备注截断、窄屏表格在卡片内横向滚动、首次说明下载按钮在窄屏挤压文案；最近提醒本地倒计时对齐桌面日期显示；主题切换仅写 `localStorage`，不发起 `/api/settings/global` 请求。
 
 ### Changed
 
 - **构建与验证脚本（2026-12）：** `frontend/package.json` 新增 `dev:browser` / `build:browser` / `preview:browser` / `test:browser`；Vite 浏览器插件在构建期改写入口为 `src/browser/main.tsx`、生成版本 metadata（`browser/browser-version.json`）与 `sw.js`、复制 `404.html`，桌面构建不再包含浏览器路由与页面 chunk（浏览器命名空间文案登记在共享 i18n 词表供 `t()` 合同校验）；新增依赖 `@sqlite.org/sqlite-wasm@3.55.0-build1` 与开发依赖 `fake-indexeddb@6.2.9`；新增 Playwright 浏览器配置与 7 个 E2E spec；CHANGELOG/文档索引与 6 篇浏览器版文档同步登记。
+- **浏览器版界面与文档（2026-12）：** 浏览器版页面标题与入口名称对齐桌面（首页、岗位广场、简历中心、求职进度、模拟面试、我的资料、资料箱、设置；AI 协作与搜索为额外页），设置页改为桌面式左侧目录 + 全部分区长页、个人资料改为左侧目录 + 令牌化卡片与桌面 3 列字段栅格，移除自造 Re 品牌、独立硬编码浅色视觉与无消费 browser-only 外壳 CSS；同步更新 6 篇浏览器文档、验收截图与真实滚动/导航/首页 E2E。数据 schema、IndexedDB 版本、备份内容与站点 origin 均未改动。
 
 
 ## 2.6.6 - 2026-12-26

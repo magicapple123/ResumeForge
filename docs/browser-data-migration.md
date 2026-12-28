@@ -1,6 +1,8 @@
 # 浏览器版数据兼容与迁移规则
 
 > 面向维护者与需要跨端搬运数据的用户。浏览器版的数据库与桌面版 2.6.6 同构，但**导入校验比桌面更严格**：浏览器版只接受当前 schema revision，不负责把旧桌面库升上来。本文所有格式、表结构和错误码以 `frontend/src/browser/core/` 与 `backend/app/services/data_backup/` 的实际实现为准；按钮名称以最终界面为准。
+>
+> **2026-12-29 界面融合返工**：本轮起点 commit `f5d9687d`，线上地址 <https://magicapple123.github.io/ResumeForge/> 保持不变；数据 schema、IndexedDB 版本、备份格式与内容、站点 origin 均未改动，无新增依赖。本文的兼容性规则与格式数字全部继续有效；线上页面仍可导入桌面 format 7 collection/单包。最终测试与线上验收证据见 §9.1/§9.3 与最终交付报告。
 
 相关文档：[浏览器版架构](browser-architecture.md) · [功能矩阵](browser-feature-matrix.md) · [浏览器版使用指南与数据风险](browser-edition.md) · [Pages 部署](browser-pages-deployment.md) · [升级与数据安全](upgrading.md)
 
@@ -20,13 +22,13 @@
 | 导出形态 | 桌面可导入的单包（`type=dataset`） | 根 `resume_forge.db` + 其余数据集 `datasets/<id>.db` |
 | 凭据 | 一律剥离 | 导出与导入都不保留模型 API Key、搜索/语音 Key、代理口令、邮箱授权凭据 |
 
-记忆口诀：**桌面 2.6.6 能读当前 revision 的库；浏览器只认 0042，但导出的单包桌面 2.6.6 能读。**
+记忆口诀：**桌面 2.6.6 能读当前 revision 的库；浏览器只认 0042，但导出的单包桌面 2.6.6 能读。** 本轮界面返工不改以上任何值（schema / IndexedDB / 备份格式与内容 / origin）。
 
 ## 2. 兼容矩阵
 
 | 来源包 | 浏览器导入 | 说明 |
 | --- | --- | --- |
-| 桌面 2.6.6「导出全部数据集」（format 7、`type=collection`） | 支持 | Stage A 原型与最终 UI 往返均已实测；子包逐份校验后各导入为一份新数据集 |
+| 桌面 2.6.6「导出全部数据集」（format 7、`type=collection`） | 支持 | Stage A 原型与上一版最终 UI 往返均已实测；子包逐份校验后各导入为一份新数据集 |
 | 桌面 2.0+「导出全部数据集」（collection format 4–7） | 支持 | 代码路径支持；format 5/6/7 需对应全局段；1–6 的浏览器侧逐格式路径由单元/样本测试覆盖 |
 | 桌面单数据集包或带 extras 的单包（format 1–7） | 支持 | 1/3/4/5/6 的样本见 `backend/tests/fixtures/backup-formats/`；格式矩阵与往返覆盖见 §9.1 |
 | 带 API Key 的包（format 3 或 `api_key_included:true`） | 支持但强制剥离 | 导入成功，密钥不恢复；预览与结果如实展示剥离计数 |
@@ -37,7 +39,7 @@
 | 嵌套过深（子包内再套 collection 或子包夹带全局成员） | 拒绝（`backup.unsupportedCollection`） | 外层只允许 `datasets/<id>.zip` 这一种嵌套 |
 | 损坏、被篡改、缺数据库、行数或附件不符 | 拒绝 | 整个包失败前不写入工作区；错误码见第 7 节 |
 | 桌面自动备份的裸 `.db` 快照 | 不支持 | 浏览器只接受带 `manifest.json` 的 ZIP 备份包 |
-| 浏览器导出包 → 桌面 2.6.6 导入 | 支持 | Stage A 原型与最终 UI 往返均已实测：桌面导入返回 200，附件 SHA-256 与行数核对通过（见 §8.2） |
+| 浏览器导出包 → 桌面 2.6.6 导入 | 支持 | Stage A 原型与上一版最终 UI 往返均已实测：桌面导入返回 200，附件 SHA-256 与行数核对通过（见 §8.2）；本轮数据内核未改 |
 
 最低版本提示：导入预览的“建议最低桌面版”由 `minimumDesktopVersion(format)` 给出——format 7 为 **2.6.6**，format 1–6 为 **2.0.0**；旧 revision/结构不支持时错误参数 `requiredVersion` 指向当前契约 **2.6.6**、`expectedRevision` 指向 `0042_job_queue_only`；未来格式/结构则提示升级到高于 2.6.6 的版本。界面文案以 `ui/errorText.ts` 的本地化映射为准。
 
@@ -117,7 +119,7 @@
 - 每份数据集都获得新的浏览器数据集 id（16 位十六进制）；集合包中的每份数据集各自新建，不按源 id 覆盖任何本机数据。
 - 名称规则：嵌套 collection 沿用外层 `datasets[].name`（以及子包 `metadata.name`）；浏览器导出的**单包根数据集不写根名称字段**，重新导入时取导入时填写的名称，留空则回落到 ZIP 文件名/默认名（`datasets/` 随包条目的 `name` 仍保留）。与现有名称冲突时自动追加 ` (2)`、` (3)` 等后缀；改名只影响浏览器显示名，不改数据库内容。
 - **不改当前活动数据集**（`activeDatasetId` 保持原值）；界面在导入结果中显示“已作为新数据集导入；当前数据集未改变”，并提供「切换到导入的数据集」按钮，由用户决定是否切换。
-- 新工作区自带一份空白的“主数据”；按“新建”导入后这份空白数据集仍在，因此随后导出的包会把它作为一份额外的空数据集带上（Stage A 原型与最终 UI 往返实测包中均如此：根数据集 + 空白的初始主数据 + 导入的第二数据集）。不想要它可先删除该空白数据集，或在确认包为单数据集时用“替换当前数据集”。
+- 新工作区自带一份空白的“主数据”；按“新建”导入后这份空白数据集仍在，因此随后导出的包会把它作为一份额外的空数据集带上（Stage A 原型与上一版最终 UI 往返实测包中均如此：根数据集 + 空白的初始主数据 + 导入的第二数据集）。不想要它可先删除该空白数据集，或在确认包为单数据集时用“替换当前数据集”。
 - 全局配置（`global_llm.json` / `global_services.json` / `global_assets.json` / 字体）：与浏览器已有全局成员**保守合并**——已有 profile、设置、字体优先，缺少的记录才补入；`fonts/active.json`、`fonts/names.json` 只补缺失键；本地同名同名字体保留本地字节。发生合并时结果中带 `global_config_merged` 警告。
 - 未知成员保留；保存时与既有 extras 冲突且字节不同的，改用 `browser-extras/import-<n>/<path>` 路径。
 
@@ -160,7 +162,7 @@
 | 凭据残留 | 导入/导出中止（`backup.secretResidual`） | 保留现场并反馈维护者；不要手工写入 Key 后再导出 |
 | 替换失败 / IndexedDB 写入失败 / 配额满 | 事务中止，原数据未变（`storage.writeFailed` / `storage.quotaExceeded`） | 先导出全量备份，清理不需要的附件/旧数据集/恢复点后重试 |
 | 自动保存失败 | 本次修改回滚到最后一次持久化字节，状态显示保存失败 | 先导出备份；检查存储空间/权限；重试后再编辑 |
-| 本地记录迁移失败 | 中止打开并保留原记录与迁移前恢复点 | 刷新重试；或从“数据与设置”的恢复点恢复为新数据集 |
+| 本地记录迁移失败 | 中止打开并保留原记录与迁移前恢复点 | 刷新重试；或从“设置 → 恢复点”恢复为新数据集 |
 | 本地数据版本高于应用 | 拒绝打开，避免旧代码写坏新数据 | 刷新/更新到创建它的浏览器版；不要清站点数据 |
 | 导出前发现缺失/校验不符的附件 | 导出仍可完成，但 `incomplete: true` 并带 `assets_missing` / `assets_mismatched`；清单里逐项记录 | 不要把这份包当作完整备份；回桌面版补齐附件后重新导出 |
 | 自动文件备份失败 | 记录 `lastErrorCode`，数据本身不变 | 重新授权/重新选择目标，或手动下载全量备份 |
@@ -198,7 +200,7 @@ global_services.json             # 有服务配置时
 - `uncovered` 固定为空数组：浏览器没有桌面磁盘上那些未入包的目录（字体/运行产物等）；所有业务表都在数据库里，字体/全局成员与 extras 均随包。
 - 当前数据集的 SQLite `app_setting` 还会包含浏览器写入的 `browser.ai.history`（AI 历史，JSON 数组）等键；它们不是凭据、不匹配密钥前缀，随库一起导出/导入，属于备份里的敏感内容（见 [browser-ai.md](browser-ai.md)）。浏览器 AI 密钥只在 IndexedDB `secrets`，从不写进 `app_setting`。
 
-### 8.2 桌面 2.6.6 导入证据（Stage A 原型 + 最终 UI 往返）
+### 8.2 桌面 2.6.6 导入证据（Stage A 原型 + 上一版最终 UI 往返）
 
 桌面侧用 `POST /api/settings/datasets/import?name=...` 导入（与桌面“导入备份”同一链路）。浏览器导出的单包会被桌面识别为“导入的新数据集 + 随包数据集”，根库作为主数据集、`datasets/` 作为随包数据集。
 
@@ -220,16 +222,16 @@ global_services.json             # 有服务配置时
 | `stage-a-v2-trace.zip`、`fixture-run.log`、`desktop-verify-v2.log` | 浏览器 trace 与桌面端生成/校验日志 |
 | `stage-a-desktop-fixture.zip`、`stage-a-v2-browser-export.zip` | 测试样本与浏览器导出包（含虚构数据） |
 
-**B. 最终 UI 往返实测（2026-12-28 23:31，真实 Chromium + 隔离后端）**
+**B. 上一版最终 UI 往返实测（2026-12-28 23:31，真实 Chromium + 隔离后端）**
 
 - 驱动与证据：`runtime/browser-desktop-roundtrip.mjs` 在真实 Chromium 与隔离桌面后端（`RF_DATA_DIR`）下操作最终浏览器 UI；`verify_desktop_roundtrip.py` 用桌面 2.6.6 导入并核对落盘数据。
-- 导入与切换：浏览器导入 Stage A 的桌面 format 7 嵌套整包（预览：2 个数据集——主数据 57 条/3 个附件、示例第二数据集 2 条/0 个附件；全局模型配置 2 条、服务配置 1 段；资料库显示已填写 99 个字段），作为新数据集导入（导入后共 3 个数据集，当前仍为初始空白主数据）；随后切到导入根数据集 `主数据 (2)`。
+- 导入与切换：浏览器导入 Stage A 的桌面 format 7 嵌套整包（预览：2 个数据集——主数据 57 条/3 个附件、示例第二数据集 2 条/0 个附件；全局模型配置 2 条、服务配置 1 段；我的资料显示已填写 99 个字段），作为新数据集导入（导入后共 3 个数据集，当前仍为初始空白主数据）；随后切到导入根数据集 `主数据 (2)`。
 - 新增与导出：在 `主数据 (2)` 新增岗位“浏览器新增岗位”（岗位 3 → 4），导出 `browser-export-after-stage-a.zip`：170,963 字节、format 7、`type=dataset`、`api_key_included=false`、13 个成员；根库 jobs=4、`user_files` 3 项，并附带 `main` 与 `44d1864db4924633` 两个随包数据集；根 manifest 与全局模型配置均不含 Key。
 - 桌面导入结果：HTTP 200；落盘 4 个岗位（含“浏览器新增岗位”）、16 条资料条目、3 个附件 SHA-256 与源包一致（`all_asset_hashes_match=true`）；`mail_credential` 0 行，邮箱账户状态为 `reauth_required`；`llm_api_keys_empty=true`、合成密钥残留扫描 `residual_secret_leaks=[]`；`desktop_import_success=true`、`all_expected_jobs_present=true`。
 - 证据（`runtime/browser-verification-20261228-2320/`）：`browser-roundtrip-report.json`、`desktop-roundtrip-verification.json`、`verify_desktop_roundtrip.py`、`browser-export-after-stage-a.zip`、`roundtrip-01-stage-a-imported.png`、`roundtrip-02-stage-a-jobs.png`、`roundtrip-03-browser-job-added.png`、`roundtrip-04-exported.png`。
 - 说明：导出包的 3 份数据集是默认新建导入与初始空白数据集的预期结果；桌面导入后根数据集名称由桌面端导入时填写（本次为 `Browser Stage A Roundtrip`），随包数据集保留原名称。
 
-> 定义边界：Stage A 用独立原型页面（`prototype-dist/stage-a-prototype.html`）验证**导入/持久化/导出/桌面导入**内核链路；最终 UI 同一链路已由上方 B 与 §9.3 的 E2E 实测覆盖。
+> 定义边界：Stage A 用独立原型页面（`prototype-dist/stage-a-prototype.html`）验证**导入/持久化/导出/桌面导入**内核链路；上一版最终 UI 同一链路已由上方 B 与 §9.3 的 E2E 实测覆盖。本轮只改界面/布局/共享组件与主题，未改数据内核、导入导出或备份格式，上述往返证据继续有效；本轮线上实测见 §9.3 与最终交付报告。
 
 ## 9. 往返测试方法（维护者）
 
@@ -248,9 +250,9 @@ global_services.json             # 有服务配置时
 - `core/backup/formats.test.ts`：单包 format 1/7、嵌套 collection 4/5/6/7 的导入矩阵（含 `active_id` 回落）。
 - `core/importStore.test.ts`：默认新建不覆盖、集合包全部新建、名称冲突后缀、显式替换仅单包且先建恢复点、失败无半成品、全局成员保守合并、extras 冲突命名空间。
 - 版本/凭据/全量往返与真实夹具（`backend/tests/fixtures/backup-formats/`、`frontend/public/browser/empty-v7.db`）结合；不要用生产数据做测试。
-- **运行状态（2026-12-28 22:20 实测）**：`cd frontend && pnpm exec vitest run src/browser/core/errors.test.ts src/browser/core/storage.test.ts src/browser/core/database.persistence.test.ts src/browser/core/migrations.test.ts src/browser/core/importStore.test.ts src/browser/core/backup/archive.safety.test.ts src/browser/core/backup/credentials.test.ts src/browser/core/backup/formats.test.ts src/browser/core/backup/manifest.validation.test.ts src/browser/core/backup/assets.globals.validation.test.ts src/browser/core/backup/roundtrip.test.ts` → **11 个文件 / 103 项通过 / 0 失败 / 0 跳过**（Vitest 5.0.3，约 24 秒；在修复后的代码上复跑）。期间由测试守住并修复的生产缺陷包括：邮箱凭据列误收集、IDB 事务未 abort、导入侧 globals 残留未扫描、内嵌 dataset `metadata.manifest` 未知字段丢失；均已有自动化用例覆盖。
-- **全量单测（2026-12-28）**：首次全量运行 **10386 passed / 4 failed**——内联颜色守卫 1 个文件、server 时间守卫 1 个、复制预算守卫 2 个；已全部修复并定向复跑通过。**最终全量单测（2026-12-29）**：`pnpm run test` → **1301 个测试文件全部通过；10390 passed / 1 skipped / 0 failed**（耗时 1619.11s；日志 `runtime/browser-verification-20261228-2320/unit-final2.log`）；`vitest run src/browser` → 51 files / 524 tests passed。
-- **说明**：浏览器导出不写 `README.txt`（README 只在桌面侧/忽略清单中）；`datasets` 条目省略 `api_key_included`，根 manifest 始终写 `false`；这是当前格式约定，桌面 2.6.6 导入已在 Stage A 原型与最终 UI 往返验证。
+- **运行状态（上一版 2026-12-28 22:20 实测，数据内核未改）**：`cd frontend && pnpm exec vitest run src/browser/core/errors.test.ts src/browser/core/storage.test.ts src/browser/core/database.persistence.test.ts src/browser/core/migrations.test.ts src/browser/core/importStore.test.ts src/browser/core/backup/archive.safety.test.ts src/browser/core/backup/credentials.test.ts src/browser/core/backup/formats.test.ts src/browser/core/backup/manifest.validation.test.ts src/browser/core/backup/assets.globals.validation.test.ts src/browser/core/backup/roundtrip.test.ts` → **11 个文件 / 103 项通过 / 0 失败 / 0 跳过**（Vitest 5.0.3，约 24 秒；在修复后的代码上复跑）。期间由测试守住并修复的生产缺陷包括：邮箱凭据列误收集、IDB 事务未 abort、导入侧 globals 残留未扫描、内嵌 dataset `metadata.manifest` 未知字段丢失；均已有自动化用例覆盖。
+- **全量单测**：上一版最终结果 **1301 个测试文件全部通过；10390 passed / 1 skipped / 0 failed**（耗时 1619.11s；日志 `runtime/browser-verification-20261228-2320/unit-final2.log`）；`vitest run src/browser` → 51 files / 524 tests passed，仅作历史基线。本轮数据内核/备份/迁移代码未改；本轮已实测：lead-owned 定向单测 27 files / 206 tests、pages-ops 99 tests、pages-library 72 tests、`cjkRatchet` 19 passed / 1 skipped 通过。本轮最终全量单测 `1303 个测试文件全部通过；10402 passed / 1 skipped / 0 failed（耗时 1257.07s；日志 unit-final-clean2.log，代码冻结后独占运行）`、静态检查 `全部通过：format:check、lint（0 errors，128 warnings）、typecheck、桌面 build、build:browser、pnpm audit（无已知漏洞）、结构守卫 17 passed、docs registry/PII`。
+- **说明**：浏览器导出不写 `README.txt`（README 只在桌面侧/忽略清单中）；`datasets` 条目省略 `api_key_included`，根 manifest 始终写 `false`；这是当前格式约定，桌面 2.6.6 导入已在 Stage A 原型与上一版最终 UI 往返验证（本轮未改格式）。
 
 ### 9.2 手工/端到端往返步骤
 
@@ -266,12 +268,12 @@ global_services.json             # 有服务配置时
 
 真实构建产物（`dist-browser/`）在 `chromium-desktop` / `firefox-desktop` / `webkit-desktop`（1440×900）与 `android-chrome`（Pixel 7 仿真）/ `iphone-safari`（iPhone 13 仿真）项目下运行（**视口仿真不等于真机**）。配置 `frontend/playwright.browser.config.ts` 通过 `vite preview --mode browser` 在 `127.0.0.1:4174/ResumeForge/` 提供构建产物；需先 `pnpm run build:browser`，再 `pnpm run test:browser`。
 
-- **用例与执行矩阵**：`frontend/tests/browser/{smoke,profile-jobs,resumes-tracker-interview,materials-search-data,ai,pwa,cross-browser}.spec.ts`；5 项目矩阵——**Chromium 跑全量扩展旅程；Firefox/WebKit/Android/iPhone 跑 `smoke.spec.ts` + `cross-browser.spec.ts` 数据旅程**。扩展流程在非 Chromium 项目跳过，`cross-browser.spec.ts` 在 Chromium 跳过，移动专用 smoke 用例只在移动项目运行。**最终 85 个用例 = 33 passed + 52 skipped + 0 failed**（`e2e-final2.log`；跳过均来自项目门控：Chromium 专属扩展旅程在其它项目跳过、移动专用 smoke 用例在桌面项目跳过）；覆盖核心数据旅程、跨浏览器与关键页面视口适配。
-- **备份与数据专项**：`materials-search-data.spec.ts` 的 `datasets, backup export, new/replace import, recovery point and rejection without data loss` 覆盖数据集切换、导出全量备份、new/replace 导入、恢复点，以及损坏/未来格式拒绝且不丢数据；同文件还覆盖附件上传/下载/搜索/删除，以及全局搜索、筛选深链与私密资料隐藏。`smoke.spec.ts` 只覆盖启动、首次说明、保留路由/裁剪说明页、重定向、深链硬刷新与移动布局，**不含备份导入导出**；备份由上述 `materials-search-data.spec.ts` 用例负责。
-- **其他流程**：`ai.spec.ts` 用 mock OpenAI 覆盖手动流程与直连（无真实 Key，含 401 失败与删除密钥）；`pwa.spec.ts` 覆盖 Service Worker 缓存白名单、离线编辑、重载与完整重启持久化；`profile-jobs.spec.ts`、`resumes-tracker-interview.spec.ts` 覆盖资料/岗位、简历/投递提醒/面试流程。
-- **专门脚本**：PWA 更新保护 `runtime/browser-update-safety.mjs` → `runtime/browser-verification-20261228-2320/update-safety-report.json`（脏数据阻止更新并保留 waiting worker；保存后应用更新、重载、数据保留、banner 消失）。桌面往返 `runtime/browser-desktop-roundtrip.mjs` + `verify_desktop_roundtrip.py` → 同目录 `browser-roundtrip-report.json`、`desktop-roundtrip-verification.json` 与 `roundtrip-01..04-*.png`（详见 §8.2）。
-- **证据与截图**：E2E 最终日志 `runtime/browser-verification-20261228-2320/e2e-final2.log`（85 个用例 = 33 passed / 52 skipped / 0 failed）；页面截图在 `runtime/browser-verification-20261228-2320/screenshots-final/`（Chromium 1440×900、Firefox/WebKit 桌面与 Android/iPhone 视口仿真）。最终更新保护/往返证据在同一证据目录 `runtime/browser-verification-20261228-2320/`。
-- **已知边界**：以上为真实浏览器/视口仿真与 mock AI 网络；iOS/Android 真机、真实模型 provider/CORS、自动文件备份权限过期、各浏览器打印分页需人工验证。GitHub Pages 已于 2026-12-29 首次部署成功（run [52338184891](https://github.com/magicapple123/ResumeForge/actions/runs/52338184891)，https://magicapple123.github.io/ResumeForge/）；真实 Pages 上已验证 `/jobs`/`/apply` 直接深链返回 `404.html` 外壳并由应用渲染、SW 注册与离线重载、备份导出（`pages-live/pages-live-report.json`）；真实回滚演练未执行（runbook 见 Pages 部署文档）。
+- **用例与执行矩阵**：原有 7 个 spec：`frontend/tests/browser/{smoke,profile-jobs,resumes-tracker-interview,materials-search-data,ai,pwa,cross-browser}.spec.ts`；本轮新增 3 个界面 spec：`scrolling.spec.ts`、`navigation-shell.spec.ts`、`home-shared.spec.ts`（共 10 个）。5 项目矩阵——**Chromium 跑全量扩展旅程；Firefox/WebKit/Android/iPhone 跑 `smoke.spec.ts` + `cross-browser.spec.ts` 数据旅程**；本轮新增 3 个 spec 在 `chromium-desktop` 与 `android-chrome` 运行，其余项目按门控跳过。上一版最终 **85 个用例 = 33 passed + 52 skipped + 0 failed**（`e2e-final2.log`，仅作历史基线）；本轮已实测 `scrolling.spec.ts` 6 passed / 6 skipped、`navigation-shell.spec.ts` 4 passed / 4 skipped、`home-shared.spec.ts` 4 passed / 4 skipped；本轮最终全量 E2E `155 用例 = 47 passed / 108 skipped / 0 failed（日志 e2e-final-verified3.log；截图 shots/e2e-final-verified3/ 73 张）`。
+- **备份与数据专项**：`materials-search-data.spec.ts` 的 `datasets, backup export, new/replace import, recovery point and rejection without data loss` 覆盖数据集切换、导出全量备份、new/replace 导入、恢复点，以及损坏/未来格式拒绝且不丢数据；同文件还覆盖附件上传/下载/搜索/删除，以及全局搜索、筛选深链与私密资料隐藏。`smoke.spec.ts` 只覆盖启动、首次说明、保留路由/裁剪说明页、重定向、深链硬刷新与移动布局，**不含备份导入导出**；备份由上述 `materials-search-data.spec.ts` 用例负责。本轮只改界面，数据/备份用例与断言未变。
+- **其他流程**：`ai.spec.ts` 用 mock OpenAI 覆盖手动流程与直连（无真实 Key，含 401 失败与删除密钥）；`pwa.spec.ts` 覆盖 Service Worker 缓存白名单、离线编辑、重载与完整重启持久化；`profile-jobs.spec.ts`、`resumes-tracker-interview.spec.ts` 覆盖资料/岗位、简历/投递进度/面试流程。
+- **专门脚本（上一版实测，数据内核未改）**：PWA 更新保护 `runtime/browser-update-safety.mjs` → `runtime/browser-verification-20261228-2320/update-safety-report.json`（脏数据阻止更新并保留 waiting worker；保存后应用更新、重载、数据保留、banner 消失）。桌面往返 `runtime/browser-desktop-roundtrip.mjs` + `verify_desktop_roundtrip.py` → 同目录 `browser-roundtrip-report.json`、`desktop-roundtrip-verification.json` 与 `roundtrip-01..04-*.png`（详见 §8.2）。
+- **证据与截图**：上一版证据在 `runtime/browser-verification-20261228-2320/`（`e2e-final2.log`、`screenshots-final/`、`update-safety-report.json`、往返报告等）；**本轮证据在 `runtime/browser-ui-remediation-20261229-f5d9687d/`**（`shots/baseline/`、`shots/stage1/`、`shots/stage2/`、`shots/stage3-pages/`、`shots/pages-review/`、`shots/e2e-final-verified3/`、`checkpoint.md` 与各日志）。最终对照截图 `screenshots-final-verified4/` + `compare-report.json` 与线上实测 `pages-live/` + `pages-live-report.json` 以最终交付为准。不要混用两个证据目录。
+- **已知边界**：以上为真实浏览器/视口仿真与 mock AI 网络；iOS/Android 真机、真实模型 provider/CORS、自动文件备份权限过期、各浏览器打印分页需人工验证。Pages 线上地址保持 <https://magicapple123.github.io/ResumeForge/>；上一版部署 run [52338184891](https://github.com/magicapple123/ResumeForge/actions/runs/52338184891) 与 [52345077654](https://github.com/magicapple123/ResumeForge/actions/runs/52345077654) 是历史记录，不代表本轮界面；本轮部署 run见最终交付报告（`pages-live/pages-live-report.json`）、线上版本 `browser/browser-version.json`（部署后 commit 为本次 main HEAD）、线上实测 `pages-live/pages-live-report.json` 与最终交付报告（部署后实测）（含 format 7 collection/单包导入复核）验证通过。真实回滚演练未执行（runbook 见 Pages 部署文档）；界面更新不改 origin 或用户本地数据。
 
 ## 10. 维护清单（改兼容性前先看）
 

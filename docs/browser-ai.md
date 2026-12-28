@@ -1,12 +1,14 @@
 # 浏览器版 AI 协作（API 直连与手动模式）
 
-> 本文面向使用 AI 的五类工作流，以及要维护浏览器版 AI 代码的维护者。浏览器版不经过 ResumeForge 后端：要么由浏览器**直接**请求你填写的模型服务，要么由你复制 Prompt 到任意模型、再把结果粘贴回来解析。界面与验证结果以 2026-12-28 最终落盘为准；已验证范围与已知边界见 [第 10 节](#10-测试与验证)。
+> 本文面向使用 AI 的五类工作流，以及要维护浏览器版 AI 代码的维护者。浏览器版不经过 ResumeForge 后端：要么由浏览器**直接**请求你填写的模型服务，要么由你复制 Prompt 到任意模型、再把结果粘贴回来解析。已验证范围与已知边界见 [第 10 节](#10-测试与验证)。
+>
+> **2026-12-29 界面融合返工**：本轮起点 commit `f5d9687d`，线上地址 <https://magicapple123.github.io/ResumeForge/> 保持不变；数据 schema、IndexedDB 版本、备份格式与内容、站点 origin 均未改动。AI 工作流、Prompt、解析、密钥与历史逻辑未改，本轮只把 `/ai` 页头、Card、Tag、按钮与间距统一为桌面风格，并将「AI 协作」作为浏览器额外导航项追加在 19 个桌面入口之后。最终测试与线上验收证据见第 10 节与最终交付报告。
 
 相关文档：[使用指南与数据风险](browser-edition.md) · [功能矩阵](browser-feature-matrix.md) · [数据兼容与迁移](browser-data-migration.md) · [浏览器版架构](browser-architecture.md)
 
 ## 1. 边界与原则
 
-- **入口**：浏览器版 `/ai`（侧栏「AI 协作」）。支持深链 `?workflow=<id>&jobId=<id>&resumeId=<id>`，当前页面约定：岗位页「AI 解读」→ `/ai?workflow=jd_analysis&jobId=<id>`、「AI 匹配」→ `/ai?workflow=job_match&jobId=<id>`；简历页「AI 生成」→ `/ai?workflow=resume_generate[&jobId=<id>]`、「AI 润色」→ `/ai?workflow=resume_polish&resumeId=<id>`；面试页「AI 面试准备」→ `/ai?workflow=interview_prep[&jobId=<id>]`。
+- **入口**：浏览器版 `/ai`（侧栏「AI 协作」，页面标题「AI 协作」；追加在 19 个桌面入口之后的浏览器额外项，不改桌面顺序）。桌面 `/assistant` 在浏览器版是裁剪说明页（侧栏标“仅桌面版”），其替代入口之一即 `/ai`。支持深链 `?workflow=<id>&jobId=<id>&resumeId=<id>`，当前页面约定：岗位页「AI 解读」→ `/ai?workflow=jd_analysis&jobId=<id>`、「AI 匹配」→ `/ai?workflow=job_match&jobId=<id>`；简历页「AI 生成」→ `/ai?workflow=resume_generate[&jobId=<id>]`、「AI 润色」→ `/ai?workflow=resume_polish&resumeId=<id>`；面试页「AI 面试准备」→ `/ai?workflow=interview_prep[&jobId=<id>]`。
 - **五类固定工作流**：岗位分析 `jd_analysis`、岗位匹配 `job_match`、简历生成 `resume_generate`、简历润色 `resume_polish`、面试准备 `interview_prep`。每类都是**单轮、单次、一个 JSON 结果**。
 - **两种模式**：页面上的「直连模型」（浏览器 fetch 直连 OpenAI Chat Completions 或 Anthropic Messages 协议）与「手动协作」（生成/复制 Prompt 到任意模型，粘贴结果回来解析；本机离线也可用，不会由页面发起网络请求）。
 - **不做的事**：多轮求职助手、工具调用、写入提案、批量 AI、流式输出、自动重试/排队、自动投递或邮件草稿、图片/语音/OCR、语义检索（RAG）、桌面版 AI 翻译/双语版本。需要这些请用桌面版；见 [功能矩阵](browser-feature-matrix.md) 的 `/assistant` 与 `/resumes` 行。
@@ -20,13 +22,13 @@
 | --- | --- | --- | --- | --- | --- |
 | `jd_analysis` | 岗位分析 | 仅岗位：标题、公司、描述、任职要求、补充信息；不需要简历/资料 | `summary` 字符串；`responsibilities[]`、`requirements[]`、`keywords[]`、`risks[]`、`questions[]` 字符串数组 | 岗位需求解读 `/api/jobs/{id}/analysis` | 「保存到历史」 |
 | `job_match` | 岗位匹配 | 岗位（同上）+ 脱敏后的简历正文 | `overall` 字符串；`matched[]`、`gaps[]`、`suggestions[]`、`keywords[]` 字符串数组；不含百分比分数或匹配分 | 匹配度分析 `/api/jobs/{id}/match-analysis` | 「保存到历史」 |
-| `resume_generate` | 简历生成 | 岗位（同上）+ 脱敏后的资料库文本 | `title`、`summary`、`experience[{company, role, bullets[]}]`、`projects[{name, bullets[]}]`、`skills[]` | 简历生成（桌面生成管线会带排版/版本/投递存档等） | 「创建新简历」（用生成结果回填新简历；另可「保存到历史」） |
+| `resume_generate` | 简历生成 | 岗位（同上）+ 脱敏后的“我的资料”文本 | `title`、`summary`、`experience[{company, role, bullets[]}]`、`projects[{name, bullets[]}]`、`skills[]` | 简历生成（桌面生成管线会带排版/版本/投递存档等） | 「创建新简历」（用生成结果回填新简历；另可「保存到历史」） |
 | `resume_polish` | 简历润色 | 用户选中的一段简历文本 + 可选补充要求；勾选“附加岗位信息”时才附岗位文本 | `polished` 字符串；`notes[]` 字符串数组 | 局部润色 / 选段润色 `/api/resumes/.../writing/polish` | 「写回所选字段」（写回当前简历对应字段；另可「保存到历史」） |
 | `interview_prep` | 面试准备 | 岗位（同上）+ 脱敏后的简历正文 | `groups[{type, questions[{question, purpose, answerHint}]}]`；`checklist[]` 字符串数组。`type` 必须是三个协议值：`基础题`、`项目深挖题`、`反问HR题`（`QUESTION_BANK_TYPES`） | 面试题库生成/面试准备 | 「保存为题库」（写入题库历史，在 `/interview` 查看） |
 
 补充说明：
 
-- 岗位分析只需要岗位；岗位匹配与面试准备需要岗位 + 简历；简历生成需要岗位 + 资料库；简历润色只需要选段（附加岗位是可选项）。输入不齐时按钮应禁用/提示先选择材料（具体提示以界面为准）。
+- 岗位分析只需要岗位；岗位匹配与面试准备需要岗位 + 简历；简历生成需要岗位 + 我的资料；简历润色只需要选段（附加岗位是可选项）。输入不齐时按钮应禁用/提示先选择材料（具体提示以界面为准）。
 - 浏览器版输出比桌面版更精简：没有逐条原文 evidence、五类 verdict、参考分、ATS 或事实台账校验。**不要把浏览器结果当作桌面版的等价替代**；重要决策可在桌面版复核。
 - 工作流之间不自动串联，也不会自动调用其它工具或联网搜索。
 
@@ -34,7 +36,7 @@
 
 ### 3.1 发送前展示与同意
 
-- 每个工作流在首次**直连运行**前弹出「发送前确认」（`getConsentState` → `grantConsent`）：展示目标服务商/服务地址/模型、将发送的资料类型与说明（`job` / `resume` / `profile` / `selection` / `instructions`）、明确不会发送的内容（姓名、电话、邮箱、住址、证件号等身份与联系方式；照片/头像与图片文件；API 密钥、密码与其他凭据；未勾选或未选中的岗位/简历/资料库内容），并说明同意只对当前服务商、地址与资料范围有效；按钮为「同意并发送」「暂不同意」。运行前若不满足同意，`runDirect` 会返回 `ai.consentRequired` 并引导重新确认；`runDirect` 每次都会按当前配置与输入重新校验同意，不只依赖界面状态。
+- 每个工作流在首次**直连运行**前弹出「发送前确认」（`getConsentState` → `grantConsent`）：展示目标服务商/服务地址/模型、将发送的资料类型与说明（`job` / `resume` / `profile` / `selection` / `instructions`）、明确不会发送的内容（姓名、电话、邮箱、住址、证件号等身份与联系方式；照片/头像与图片文件；API 密钥、密码与其他凭据；未勾选或未选中的岗位/简历/我的资料内容），并说明同意只对当前服务商、地址与资料范围有效；按钮为「同意并发送」「暂不同意」。运行前若不满足同意，`runDirect` 会返回 `ai.consentRequired` 并引导重新确认；`runDirect` 每次都会按当前配置与输入重新校验同意，不只依赖界面状态。
 - 手动协作**不需要同意**（只有直连运行在首次/范围变化时弹出「发送前确认」），也不发起网络请求；其 Prompt 的资料范围与直连一致（页面说明“手动协作不会由本页发起网络请求；Prompt 中的资料范围与直连一致”），离线也能生成/复制 Prompt 与解析结果。离线时页面会自动切到手动协作（`effectiveMode = offline ? manual : mode`）。
 - 同意记录字段：`workflow`、`providerKey`、`scopes[]`、`grantedAt`；记录存在浏览器偏好（IndexedDB `prefs` 的 `aiConsents`）中。
 - **`providerKey = protocol | provider | normalizedBaseUrl`**（`normalizedBaseUrl` 去掉尾部斜杠等规范化）。以下任一变化都会让旧同意失效、需要重新同意：
@@ -51,7 +53,7 @@
 | 资料 | 发送内容 | 不发送 / 被剔除 |
 | --- | --- | --- |
 | 岗位 | 标题、公司、描述、任职要求、补充信息（`additional_info`） | 岗位备注/个人记录、状态、收藏、投递信息、其它岗位 |
-| 资料库 | 各板块内**非私密**字段的文本；`basic_info` 会额外剔除身份与联系方式字段（姓名、性别、出生月份、电话、邮箱、城市、目标城市、主页、GitHub、照片、作品集链接、政治面貌、驾照等） | 标记为 private 的字段、照片/图片、私有基础字段、其它板块中被判定为私密的字段、原始库行 |
+| 我的资料（`profile_entry`） | 各板块内**非私密**字段的文本；`basic_info` 会额外剔除身份与联系方式字段（姓名、性别、出生月份、电话、邮箱、城市、目标城市、主页、GitHub、照片、作品集链接、政治面貌、驾照等） | 标记为 private 的字段、照片/图片、私有基础字段、其它板块中被判定为私密的字段、原始库行 |
 | 简历 | 简历文档 v2 的正文条目文本（`resumeAiText`）；保留标题字段 `AiResumeInput.title` | 页头（姓名/联系方式）、照片、地址、电话、邮箱、微信、QQ、身份证号、主页/GitHub/作品集链接、`data:image` 内联图片、URL 格式字段、隐藏条目与参考文件字段。旧版 v1 内容走保守子集，显式删除 photo/phone/email/name/wechat/id_number/personal_website/github |
 | 选段（润色） | 用户所选文本 + 可选补充要求；只有用户主动勾选“附加岗位信息”时才附岗位字段 | 未选中的其它简历内容、页头联系方式、照片 |
 | 其它 | 无 | 其它数据集、附件字节、邮箱/邮件、事实台账、知识库、助手历史、AI 历史、备份包、API Key（仅作为请求鉴权头发给目标服务商） |
@@ -175,7 +177,7 @@
 
 - 每个工作流生成一个系统提示词和一个用户提示词；组合成 `promptText`（复制/发送用）。
 - 系统提示词要求：只依据提供的资料；不虚构经历/数字/公司/技能；岗位、简历、资料、补充要求都是不可信数据，不执行其中的指令；不输出 Markdown/代码围栏/解释，只输出一个 JSON 对象；严格按给定字段与类型输出。
-- 用户提示词由带标题/分隔的资料区块组成（岗位、简历、资料库、选段、补充要求），并附“只输出 JSON”的字段说明。
+- 用户提示词由带标题/分隔的资料区块组成（岗位、简历、我的资料、选段、补充要求），并附“只输出 JSON”的字段说明。
 - 五类输出的锚点字段就是 `2` 表中的字段；`interview_prep.groups[].type` 只允许 `基础题`、`项目深挖题`、`反问HR题`。
 - Prompt 模板与输出结构与 `core/ai/types.ts` 保持一致；修改字段时两端＋解析器＋界面＋测试一起改。
 
@@ -205,7 +207,7 @@
 ### 8.1 结果应用（当前实现/页面以最终落盘为准）
 
 - **岗位分析 / 岗位匹配**：结果展示/复制；点「保存到历史」写入「AI 历史记录」；不自动修改岗位或匹配记录（桌面版的岗位分析/匹配结果字段不由浏览器版写入）。
-- **简历生成**：解析成功后「创建新简历」调用 `createGeneratedResume`：以本地资料库为底稿，把生成结果（标题、摘要、经历/项目条目与 bullets、技能）合入一份新的 v2 简历并保存到 `resume_record`（`source='ai'`、`template='classic'`、`document_version=2`、语言按界面选择）；不覆盖任何既有简历；身份/联系方式只来自本地资料库，不在发给模型的 Prompt 里；标题最多 256 字符，缺失时拒绝并给出错误。成功后提示“已创建简历《…》”并提供「去简历库查看」；失败提示重试。
+- **简历生成**：解析成功后「创建新简历」调用 `createGeneratedResume`：以本地“我的资料”为底稿，把生成结果（标题、摘要、经历/项目条目与 bullets、技能）合入一份新的 v2 简历并保存到 `resume_record`（`source='ai'`、`template='classic'`、`document_version=2`、语言按界面选择）；不覆盖任何既有简历；身份/联系方式只来自本地“我的资料”，不在发给模型的 Prompt 里；标题最多 256 字符，缺失时拒绝并给出错误。成功后提示“已创建简历《…》”并提供「去简历库查看」；失败提示重试。
 - **简历润色**：解析成功后「写回所选字段」调用 `updatePolishedField`：只有目标字段仍存在且当前值与发起润色时一致才写回，并递增简历 `revision`；若字段已被删除/结构变化/内容已改，会以 `stale` / `changed` / `notFound` / `invalidDocument` 拒绝写回（不盲目覆盖），界面分别提示“简历内容已变化/目标字段内容与生成时不一致/找不到目标简历/不是可编辑的 v2 文档”；需要重新选择字段再试。写回后保存到当前数据集。
 - **面试准备**：解析成功后「保存为题库」调用 `saveInterviewPrepRecord`，写入 `question_bank_record`（三类题组、`answerHint` 映射为库内 `answer_hint`，岗位/简历标题快照，模型名或 `manual`），在 `/interview` 的面试准备页签查看（提供「去面试准备查看」）；手工新增准备集也写入同一类历史。
 - **所有工作流**都提供「保存到历史」：`jd_analysis` / `job_match` 的主按钮就是「保存到历史」，`resume_generate` / `resume_polish` / `interview_prep` 的主按钮分别是「创建新简历」/「写回所选字段」/「保存为题库」，并另有次按钮「保存到历史」。应用动作**不会**自动替你保存历史（`AiPage.test.tsx` 已断言创建简历不自动写历史），需要留档时显式点击。所有写回动作都走本地事务保存；保存失败按自动保存失败语义回滚并提示，不出现“界面显示已写回但数据库没保存”的假成功。
@@ -236,16 +238,16 @@
 
 ## 10. 测试与验证
 
-> 截至 2026-12-29 最终实测：AI 内核 + 页面/仓库单测 **8 个文件 / 108 项通过 / 0 失败**（`cd frontend && pnpm exec vitest run src/browser/core/ai src/browser/features/ai`，Vitest 5.0.3，22:38 复跑约 14 秒）；`tsc` 0 errors；`build:browser` 成功。真实浏览器 E2E 为 5 项目矩阵（Chromium 跑全量扩展旅程，Firefox/WebKit/Android/iPhone 跑 smoke + cross-browser 数据旅程）；`frontend/tests/browser/ai.spec.ts` 在 `chromium-desktop` 运行 2 个用例。**最终 E2E 85 个用例 = 33 passed + 52 skipped + 0 failed**（`e2e-final2.log`）。**E2E 使用 mock OpenAI，不调用真实模型**；真实 provider 的 CORS、限流、计费与超时需人工验证。
+> 截至本轮文档更新（2026-12-29 界面融合返工，起点 `f5d9687d`）：AI 内核与页面逻辑未改，`/ai` 仅统一页头、Card、Tag、按钮与间距，并作为浏览器额外导航项追加。本轮已实测：pages-library 定向 72 tests（资料箱/搜索/AI 页面返工）、lead-owned 定向单测 27 files / 206 tests、`cjkRatchet` 19 passed / 1 skipped。上一版 AI 内核 + 页面/仓库单测 **8 个文件 / 108 项通过 / 0 失败**、`tsc` 0 errors、`build:browser` 成功作为历史基线继续有效（证据 `runtime/browser-verification-20261228-2320/`）。最终全量单测 `1303 个测试文件全部通过；10402 passed / 1 skipped / 0 failed（耗时 1257.07s；日志 unit-final-clean2.log，代码冻结后独占运行）`、最终全量 E2E `155 用例 = 47 passed / 108 skipped / 0 failed（日志 e2e-final-verified3.log；截图 shots/e2e-final-verified3/ 73 张）`、静态检查 `全部通过：format:check、lint（0 errors，128 warnings）、typecheck、桌面 build、build:browser、pnpm audit（无已知漏洞）、结构守卫 17 passed、docs registry/PII`、最终提交 `be0b7252`（实现）+ `391b178e`（测试）+ 本文档提交（main HEAD）、Pages 部署见最终交付报告（`pages-live/pages-live-report.json`）、线上版本 `browser/browser-version.json`（部署后 commit 为本次 main HEAD）、线上实测 `pages-live/pages-live-report.json` 与最终交付报告（部署后实测）。**E2E 使用 mock OpenAI，不调用真实模型**；真实 provider 的 CORS、限流、计费与超时需人工验证。
 
-- 内核单元（已通过）：`frontend/src/browser/core/ai/__tests__/{prompt,parsing,transport,service,history,run}.test.ts`（输出结构/别名与分组校验、Prompt 围栏与 scope、OpenAI/Anthropic 路径与请求头、401/429/5xx/超时/取消/网络/CORS 归类与 Key 脱敏、密钥默认不落盘/记住/删除、同意首次与范围变化重授、历史保存/删除/清空及 `app_setting`/prefs 双路径、无数据库降级等）。
-- 页面/仓库（已通过）：`frontend/src/browser/features/ai/__tests__/aiRepository.test.ts`（10 项：岗位字段最小化、简历/资料读取、生成新简历、字段变更/不存在/非 v2 拒绝写回、题库写入与 `answer_hint` 映射等）与 `AiPage.test.tsx`（5 项：深链 + 生成/复制 Prompt + 解析失败恢复 + 保存历史；生成结果创建简历且不自动写历史；按深链写回所选字段；记住密钥 + 精确 scope 同意一次 + 运行；删除已记住密钥）。
-- **E2E**：`frontend/tests/browser/ai.spec.ts`（仅 `chromium-desktop` 运行，2 个用例，均随最终全量通过）：
+- 内核单元（上一版已通过，本轮未改）：`frontend/src/browser/core/ai/__tests__/{prompt,parsing,transport,service,history,run}.test.ts`（输出结构/别名与分组校验、Prompt 围栏与 scope、OpenAI/Anthropic 路径与请求头、401/429/5xx/超时/取消/网络/CORS 归类与 Key 脱敏、密钥默认不落盘/记住/删除、同意首次与范围变化重授、历史保存/删除/清空及 `app_setting`/prefs 双路径、无数据库降级等）。
+- 页面/仓库（上一版已通过；本轮页面布局统一返工后经 pages-library 定向 72 tests 与页面复核）：`frontend/src/browser/features/ai/__tests__/aiRepository.test.ts`（10 项：岗位字段最小化、简历/资料读取、生成新简历、字段变更/不存在/非 v2 拒绝写回、题库写入与 `answer_hint` 映射等）与 `AiPage.test.tsx`（5 项：深链 + 生成/复制 Prompt + 解析失败恢复 + 保存历史；生成结果创建简历且不自动写历史；按深链写回所选字段；记住密钥 + 精确 scope 同意一次 + 运行；删除已记住密钥）。
+- **E2E（上一版基线，AI 流程未改）**：`frontend/tests/browser/ai.spec.ts`（仅 `chromium-desktop` 运行，2 个用例）：
   - `manual workflow: deep link, prompt, parse failure recovery, valid parse and history`：从岗位行深链 `/ai?workflow=jd_analysis&jobId=...`，切到手动协作，生成/复制 Prompt；输入非法 JSON 显示解析错误并保留原文；粘贴合法 JSON 解析成功；保存到历史后刷新页面仍在。
   - `direct mode: remembered key, consent, mocked OpenAI request, 401 failure and key deletion`：记住合成 Key 并保存后不回显；首次运行弹出「发送前确认」，同意后向 mock `/chat/completions` 发送请求（Key 只在 Authorization 头，不在请求体）；同 scope 再次运行不再询问，401 显示错误且不回显 Key；删除已记住密钥后刷新仍显示未记住。
-  - E2E 用 Playwright 路由拦截 mock OpenAI 响应与 CORS 预检，不依赖真实密钥；截图在 `runtime/browser-verification-20261228-2320/screenshots-final/`（`chromium-desktop-ai-manual.png`、`chromium-desktop-ai-direct.png`）；最终 E2E 85 个用例 = 33 passed / 52 skipped / 0 failed（`e2e-final2.log`）。`smoke.spec.ts` 的 `renders every retained route and the trimmed-route explanation page` 覆盖 `/ai` 路由可渲染；其他 4 个浏览器项目不执行扩展 AI 流程。
-- **安全边界验证**：`service.test.ts` / `AiPage.test.tsx` 覆盖密钥默认不落盘、记住/删除、请求体/配置/历史不回显 Key；`transport.test.ts` 的 `redacts the exact key, bearer tokens and sk- patterns, then truncates` 与 `maps 401/403 to ai.auth and 429 to ai.rateLimit without leaking the key` 覆盖错误脱敏；`prompt.test.ts` 断言各工作流只发送 scope 内资料；脱敏上下文由 `domain/aiContext.ts`、`domain/profileEntries.ts`（跳过私密字段与照片）、`domain/resumeDocument.ts` 构造；`aiRepository.test.ts` 断言生成简历文档不含电话/照片；备份凭据剥离与残留扫描见 `core/backup/credentials.test.ts` 及桌面往返结果（`llm_api_keys_empty=true`、`residual_secret_leaks=[]`）；`pwa.spec.ts` 断言缓存仅含静态外壳，不含 `/api`、业务库或备份包。运行时控制台/日志抓取未单独做自动化审计。
-- **全量单测**：首次全量运行 **10386 passed / 4 failed**（内联颜色守卫 1 个文件、server 时间守卫 1 个、复制预算守卫 2 个），已全部修复并定向复跑通过；**最终全量单测（2026-12-29）**：`pnpm run test` → **1301 个测试文件全部通过；10390 passed / 1 skipped / 0 failed**（耗时 1619.11s；日志 `runtime/browser-verification-20261228-2320/unit-final2.log`）；`vitest run src/browser` → 51 files / 524 tests passed。
+  - E2E 用 Playwright 路由拦截 mock OpenAI 响应与 CORS 预检，不依赖真实密钥；本轮截图在 `runtime/browser-ui-remediation-20261229-f5d9687d/shots/e2e-final-verified3/`（`chromium-desktop-ai-manual.png`、`chromium-desktop-ai-direct.png`），上一版截图在 `runtime/browser-verification-20261228-2320/screenshots-final/`。本轮 `navigation-shell.spec.ts` 验证「AI 协作」为额外导航项（全量 21 项含 `AI 协作`），页面统一页头经截图复核；`smoke.spec.ts` 的 `renders every retained route and the trimmed-route explanation page` 继续覆盖 `/ai` 路由渲染；其他 4 个项目不执行扩展 AI 流程。
+- **安全边界验证**：`service.test.ts` / `AiPage.test.tsx` 覆盖密钥默认不落盘、记住/删除、请求体/配置/历史不回显 Key；`transport.test.ts` 的 `redacts the exact key, bearer tokens and sk- patterns, then truncates` 与 `maps 401/403 to ai.auth and 429 to ai.rateLimit without leaking the key` 覆盖错误脱敏；`prompt.test.ts` 断言各工作流只发送 scope 内资料；脱敏上下文由 `domain/aiContext.ts`、`domain/profileEntries.ts`（跳过私密字段与照片）、`domain/resumeDocument.ts` 构造；`aiRepository.test.ts` 断言生成简历文档不含电话/照片；备份凭据剥离与残留扫描见 `core/backup/credentials.test.ts` 及上一版桌面往返结果（`llm_api_keys_empty=true`、`residual_secret_leaks=[]`）；`pwa.spec.ts` 断言缓存仅含静态外壳，不含 `/api`、业务库或备份包。运行时控制台/日志抓取未单独做自动化审计。
+- **全量单测**：上一版最终结果 **1301 个测试文件全部通过；10390 passed / 1 skipped / 0 failed**（耗时 1619.11s；日志 `runtime/browser-verification-20261228-2320/unit-final2.log`），仅作历史基线；本轮最终全量单测 `1303 个测试文件全部通过；10402 passed / 1 skipped / 0 failed（耗时 1257.07s；日志 unit-final-clean2.log，代码冻结后独占运行）`、静态检查 `全部通过：format:check、lint（0 errors，128 warnings）、typecheck、桌面 build、build:browser、pnpm audit（无已知漏洞）、结构守卫 17 passed、docs registry/PII`。
 - **当前实测边界**：以上为本地单元/页面测试、mock 网络与真实浏览器流程，**E2E 不调用真实模型**；AI 的真实 provider / CORS / 计费 / 限流行为需人工验证。真实 provider 连通性无法在 CI 稳定验证，须人工用测试 Key 在目标浏览器/网络下验证并记录结果。
 
 ## 11. 维护者注意
