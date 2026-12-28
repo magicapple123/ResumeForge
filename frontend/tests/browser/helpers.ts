@@ -52,10 +52,10 @@ export async function openApp(page: Page, route = "/"): Promise<void> {
 
 /** Wait until the current route has rendered its page root (or an explicit unavailable page). */
 export async function waitForReady(page: Page): Promise<void> {
-  await page.locator("main#bp-main").waitFor({ state: "visible" });
+  await page.locator("main#main-content").waitFor({ state: "visible" });
   await expect(page.getByTestId("boot-error")).toHaveCount(0);
   await page.waitForFunction(() => {
-    const main = document.querySelector("main#bp-main");
+    const main = document.querySelector("main#main-content");
     if (!main) return false;
     const spinner = main.querySelector(".ant-spin-spinning");
     return !spinner;

@@ -88,7 +88,7 @@ test.describe("browser preview smoke", () => {
     await openApp(page);
     for (const [route, testId] of ROUTES) {
       await openPage(page, route, testId);
-      await expect(page.locator("main#bp-main")).not.toContainText("Something went wrong");
+      await expect(page.locator("main#main-content")).not.toContainText("Something went wrong");
       if (testInfo.project.name === "chromium-desktop") await shot(page, testInfo, `route-${route.slice(1)}`);
     }
     await openPage(page, "/apply", "unavailable-page");
@@ -148,7 +148,7 @@ test.describe("browser preview smoke", () => {
     await expect(page.getByTestId("menu-button")).toBeVisible();
     await page.getByTestId("menu-button").click();
     await expect(page.getByTestId("mobile-nav-drawer")).toBeVisible();
-    await page.getByTestId("mobile-nav-drawer").getByRole("menuitem", { name: "岗位" }).click();
+    await page.getByTestId("mobile-nav-drawer").getByRole("menuitem", { name: /岗位广场/ }).first().click();
     await expect(page.getByTestId("jobs-page")).toBeVisible();
     await expect(page.getByTestId("mobile-nav-drawer")).toBeHidden();
     await expectNoOverflow(page);
