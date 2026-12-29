@@ -114,7 +114,7 @@
 
 实现：`core/importStore.ts`、`core/datasetStore.ts`。预览与写入分离：`platform.backup.inspect(bytes)` 只读完整校验并返回 `BackupPreview`；确认后才调用 `import(bytes, options)`。
 
-### 5.1 默认：导入为新数据集（`mode:"new"`）
+### 5.1 默认：另建一份（`mode:"new"`）
 
 - 每份数据集都获得新的浏览器数据集 id（16 位十六进制）；集合包中的每份数据集各自新建，不按源 id 覆盖任何本机数据。
 - 名称规则：嵌套 collection 沿用外层 `datasets[].name`（以及子包 `metadata.name`）；浏览器导出的**单包根数据集不写根名称字段**，重新导入时取导入时填写的名称，留空则回落到 ZIP 文件名/默认名（`datasets/` 随包条目的 `name` 仍保留）。与现有名称冲突时自动追加 ` (2)`、` (3)` 等后缀；改名只影响浏览器显示名，不改数据库内容。

@@ -1,5 +1,13 @@
 # 浏览器版功能矩阵与裁剪清单
 
+> **2026-12-29 v3 原型还原改造（本轮，覆盖下列历史矩阵中与界面/入口相关的描述）**：以 `frontend/src/browser/v3/` 为准。
+> - 真实本地页面扩充：`/knowledge`（本地知识笔记，`knowledge_entry`）、`/research`（手动公司调研笔记，`company_research_run` 且 `status='manual'`，不伪造自动调研）、`/analytics`（按 `application_track` 当前状态实时统计，零分母显示空态）、`/claims` 与 `/claims/drill`（`claim_record` 人工核对，不改简历正文）、`/resumes/external`（粘贴/TXT/MD/JSON 副本导入为新简历）、`/favorites` 与 `/trash` 独立页面。
+> - 仅桌面版改为 5 个入口：`/apply`、`/webform`、`/mail`、`/assistant`、`/skills`（说明页含用途/依赖/替代路径/桌面下载）。
+> - 简历制作台升级为全屏三栏/双栏/单栏布局：v2 文档结构化编辑（栏目/条目/多标题字段/时间/正文/项目符号/行内加粗斜体下划线 runs）、实时 A4 分页（等字体与图片、标题与首行同页、长行按 180 字内标点断行不截断）、六模板、排版滑杆与单项重置、结构/常用表达（`resume_phrase` 可增删）/来源核对/历史/从资料填充/添加栏目/检查/版本（`resume_version` 每次保存追加）/导出（打印 PDF、HTML、Markdown、JSON 编辑副本）、草稿恢复、跨标签与同记录保存冲突处理。
+> - AI 协作保留五类任务、手动/直连、发送前授权与历史；旧 `features/ai` 内核继续作为数据/协议层。
+> - 已知边界：v3 已支持语言切换并完成外壳/设置/外观等公共区域的英文词条（`browserV3En.ts`，约 339 条），但业务页面仍有大量中文未翻译，英文模式目前是部分本地化，不能视为全站英文；AI 生成的 `draft=1` 简历可在制作台打开并保存转正，未保存前不出现在简历中心列表；`frontend/tests/browser/*.spec.ts` 已迁移到 v3 选择器与真实交互，Pages 工作流在上传产物前运行最小 Chromium 业务冒烟。
+> 下文为上一轮（界面融合返工）的功能矩阵记录，数据兼容/备份/PWA 约定仍适用。
+
 > 本文回答两件事：**桌面版每个页面在浏览器版变成了什么**，以及**哪些能力首发不做、用户去哪里替代**。范围以 2026-12-29 界面融合返工后的实现与 [browser-architecture.md](browser-architecture.md) 为准；界面文案与导航以最终落盘为准。本轮起点 commit `f5d9687d`，线上地址 <https://magicapple123.github.io/ResumeForge/> 不变；数据 schema、IndexedDB 版本、备份格式与内容、站点 origin 均未改动，只做 UI/布局、共享外壳与主题融合，无新增依赖。最终全量单测 `1303 个测试文件全部通过；10402 passed / 1 skipped / 0 failed（耗时 1257.07s；日志 unit-final-clean2.log，代码冻结后独占运行）`、最终全量 E2E `155 用例 = 47 passed / 108 skipped / 0 failed（日志 e2e-final-verified3.log；截图 shots/e2e-final-verified3/ 73 张）`、静态检查 `全部通过：format:check、lint（0 errors，128 warnings）、typecheck、桌面 build、build:browser、pnpm audit（无已知漏洞）、结构守卫 17 passed、docs registry/PII`、最终提交 `be0b7252`（实现）+ `391b178e`（测试）+ 本文档提交（main HEAD）、Pages 部署见最终交付报告（`pages-live/pages-live-report.json`）、线上版本 `browser/browser-version.json`（部署后 commit 为本次 main HEAD）、线上实测 `pages-live/pages-live-report.json` 与最终交付报告（部署后实测） 已完成最终验证（部署与线上实测见最终交付报告）；上一版基线（E2E 85 用例 = 33 passed / 52 skipped / 0 failed、单测 1301 文件 / 10390 passed）仅作历史对照。已知边界（真实模型 provider/CORS、iOS/Android 真机、自动文件备份真实权限过期）逐条标注。
 
 相关文档：[浏览器版架构](browser-architecture.md) · [使用指南与数据风险](browser-edition.md) · [数据兼容与迁移](browser-data-migration.md) · [AI 协作](browser-ai.md) · [Pages 部署](browser-pages-deployment.md)
