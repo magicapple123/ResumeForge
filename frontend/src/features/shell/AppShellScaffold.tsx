@@ -32,6 +32,8 @@ export interface AppShellScaffoldProps {
   onNavigate: (key: string) => void;
   /** Browser-only extra routes override the page title; desktop derives it from the path. */
   pageLabelKey?: MessageKey;
+  /** Optional literal mobile page title (browser edition keeps prototype copy). */
+  pageTitle?: string;
   headerActions: ReactNode;
   onBrandClick: () => void;
   brandTestId?: string;
@@ -59,6 +61,7 @@ export default function AppShellScaffold({
   selectedKey,
   onNavigate,
   pageLabelKey,
+  pageTitle,
   headerActions,
   onBrandClick,
   brandTestId,
@@ -179,7 +182,7 @@ export default function AppShellScaffold({
             ) : null}
             <Typography.Text strong className="app-header-title">
               {t("navigation.shell.title")}
-              <span className="app-header-page-label">{t(resolvedPageLabelKey)}</span>
+              <span className="app-header-page-label">{pageTitle ?? t(resolvedPageLabelKey)}</span>
             </Typography.Text>
             {headerActions}
           </Header>

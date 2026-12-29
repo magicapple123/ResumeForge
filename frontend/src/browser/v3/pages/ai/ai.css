@@ -1,0 +1,35 @@
+/* AI workspace (S39/S41/S59/S60): page-local refinements on top of the shared prototype CSS. */
+.aiForm .aiScopes {
+  display: grid;
+  gap: 2px;
+}
+.aiForm .aiScopes small {
+  margin-top: 0;
+}
+.aiResult .stack {
+  gap: 12px;
+}
+.aiHistory .lines > .line {
+  border-top: 1px solid var(--bd);
+}
+.aiHistory .lines > .line:first-child {
+  border-top: 0;
+}
+.aiHistory .lines > .line:last-child {
+  border-bottom: 1px solid var(--bd);
+}
+.aiHistory .aiHistDetail {
+  border-top: 1px solid var(--bd);
+  padding-top: 12px;
+}
+.aiForm textarea[readonly] {
+  background: var(--bg);
+}
+@media (max-width: 767px) {
+  .aiResult .stack {
+    gap: 10px;
+  }
+  .aiHistory .lines > .line {
+    min-height: 56px;
+  }
+}

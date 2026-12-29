@@ -15,6 +15,7 @@
  * 直接 import `antd/locale/zh_CN`，而是取 `useLocale()` 再经 `antdLocale()` 映射——
  * 映射只留一处，切到 `en-US` 时分页与日期控件也会一起切换。
  */
+import type { ThemeConfig } from "antd";
 import { App as AntdApp, ConfigProvider } from "antd";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
@@ -28,10 +29,13 @@ import { applyTheme, hydrateThemeFromServer, useResolvedTheme, useThemeMode } fr
 export default function ThemeProvider({
   children,
   hydrateFromServer = true,
+  themeOverride,
 }: {
   children: ReactNode;
   /** Browser preview has no settings API; desktop keeps hydrating from the server. */
   hydrateFromServer?: boolean;
+  /** Browser edition only: adjusts antd tokens/components to the reviewed prototype without touching desktop. */
+  themeOverride?: (base: ThemeConfig, dark: boolean) => ThemeConfig;
 }) {
   const mode = useThemeMode();
   // antd 的组件文案跟随当前界面语言。
@@ -50,10 +54,13 @@ export default function ThemeProvider({
   // 跟随系统时也要在系统切换的那一刻重画：useResolvedTheme 内部订阅了 matchMedia。
   const dark = useResolvedTheme() === "dark";
 
+  const baseTheme = dark ? darkTheme : appTheme;
+  const theme = themeOverride ? themeOverride(baseTheme, dark) : baseTheme;
+
   return (
     <ConfigProvider
       locale={antdLocale(locale)}
-      theme={dark ? darkTheme : appTheme}
+      theme={theme}
       getPopupContainer={() => document.body}
       /* #35A 全站提示降噪：antd 默认 0.1s，鼠标扫过就弹，203 处 Tooltip 一起变成噪声。
          0.6s 意味着「划过去」不出现，只有真的停下来看才显示；离开仍然 0.1s，避免挡住下一步操作。

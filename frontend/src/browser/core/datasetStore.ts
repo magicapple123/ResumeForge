@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** IndexedDB-backed dataset registry, assets, recovery points and preferences. */
 import { DESKTOP_CONTRACT, BACKUP_FORMAT } from "./contract";
-import { BrowserError, toStorageWriteError } from "./errors";
+import { BrowserError } from "./errors";
+import { dbGenerationKey } from "./dbGeneration";
+import { persistActiveDatabaseRecord } from "./datasetPersist";
 import {
   IDB_STORES,
   idbDelete,
@@ -60,6 +62,7 @@ export class DatasetStore {
   readonly now: () => Date;
   private activeId: string = FALLBACK_DATABASE_ID;
   private activeRecord: DatasetRecord | null = null;
+  private lastDbGeneration: string | null = null;
   private listeners = new Set<() => void>();
 
   constructor(
@@ -360,39 +363,36 @@ export class DatasetStore {
     this.emitDatasetsChanged();
   }
 
-  async persistActiveDatabase(bytes: Uint8Array, updatedAt: string): Promise<DatasetRecord> {
-    const current = this.activeRecordSync();
-    const updated: DatasetRecord = {
-      ...current,
-      dbBytes: copyBytes(bytes),
-      byteSize: bytes.byteLength,
-      updatedAt,
-    };
-    try {
-      await idbTransaction(this.idb, ["datasets", "prefs"], "readwrite", async (tx) => {
-        await txRequest(tx.objectStore("datasets").put(updated));
-        await txRequest(tx.objectStore("prefs").put({ key: PREF_LAST_CHANGE, value: updatedAt }));
-      });
-    } catch (error) {
-      throw toStorageWriteError(error);
-    }
-    this.activeRecord = updated;
-    return updated;
+  async readActiveDbGeneration(): Promise<string | null> {
+    return this.getPref<string | null>(dbGenerationKey(this.activeId), null);
+  }
+  lastWrittenDbGeneration(): string | null {
+    return this.lastDbGeneration;
   }
 
+  async persistActiveDatabase(bytes: Uint8Array, updatedAt: string): Promise<DatasetRecord> {
+    const current = this.activeRecordSync();
+    const persisted = await persistActiveDatabaseRecord(
+      this.idb,
+      current,
+      this.activeId,
+      bytes,
+      updatedAt,
+    );
+    this.activeRecord = persisted.record;
+    this.lastDbGeneration = persisted.generation;
+    return persisted.record;
+  }
   async getPref<T>(key: string, fallback: T): Promise<T> {
     const row = await idbGet<PrefRecord<T>>(this.idb, "prefs", key);
     return row === undefined ? fallback : row.value;
   }
-
   async setPref<T>(key: string, value: T): Promise<void> {
     await idbPut(this.idb, "prefs", { key, value });
   }
-
   async removePref(key: string): Promise<void> {
     await idbDelete(this.idb, "prefs", key);
   }
-
   async getSecret(key: string): Promise<SecretRecord | undefined> {
     return idbGet<SecretRecord>(this.idb, "secrets", key);
   }

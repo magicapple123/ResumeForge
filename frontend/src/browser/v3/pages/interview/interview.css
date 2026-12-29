@@ -1,0 +1,50 @@
+/* Interview (v3): question lists, analysis blocks and mobile tweaks. */
+
+.interviewQs {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.iv-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.iv-analysis {
+  display: grid;
+  gap: 8px;
+}
+
+.iv-analysis h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.iv-analysis ul {
+  margin: 2px 0 0;
+  padding-left: 20px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.iv-measure {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .sheet .ph {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .iv-card-actions .ant-btn.link {
+    padding-inline: 6px;
+  }
+}

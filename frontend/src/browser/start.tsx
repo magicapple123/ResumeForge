@@ -2,15 +2,14 @@
 /** Browser-mode entry point; loaded only when VITE_BROWSER_MODE=1. */
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { Alert, Button } from "antd";
-import "../index.css";
-import "./ui/browser.css";
-import "./ui/browser-components.css";
+import { Alert, Button, ConfigProvider } from "antd";
+import "./v3/styles/index.css";
 import I18nProvider from "../i18n/I18nProvider";
 import ThemeProvider from "../features/theme/ThemeProvider";
 import { configureThemePersistence } from "../features/theme/themeStore";
 import { useI18n } from "../i18n/i18nContext";
 import BrowserApp from "./BrowserApp";
+import { browserThemeOverride } from "./v3/theme";
 import { createAiService } from "./core/ai";
 import { openBrowserIdb } from "./core/idb";
 import { initSqlEngine } from "./core/sqlite";
@@ -24,8 +23,10 @@ configureThemePersistence(null);
 
 function BrowserProviders() {
   return (
-    <ThemeProvider hydrateFromServer={false}>
-      <BrowserRoot />
+    <ThemeProvider hydrateFromServer={false} themeOverride={browserThemeOverride}>
+      <ConfigProvider button={{ autoInsertSpace: false }}>
+        <BrowserRoot />
+      </ConfigProvider>
     </ThemeProvider>
   );
 }

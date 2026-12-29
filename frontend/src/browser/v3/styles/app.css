@@ -1,0 +1,85 @@
+/* Browser edition v3 additions on top of the prototype stylesheets. */
+.bp-shell-notices:empty {
+  display: none;
+}
+
+.bp-shell-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.bp-boot-error {
+  max-width: 560px;
+  margin: 48px auto;
+  padding: 0 16px;
+}
+
+.v3-loading {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.v3-error {
+  padding: 18px;
+  color: var(--rf-error, #b42318);
+}
+
+.drawerform {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.drawerform label.v3-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.jobdetail h1 {
+  margin: 0 0 4px;
+}
+
+.jobdetail h2 {
+  margin-top: 4px;
+}
+
+.v3-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v3-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.v3-grid2 .whole {
+  grid-column: 1 / -1;
+}
+
+.v3-drawer-form .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.v3-star {
+  color: #eaa22d;
+}
+.v3-ok {
+  color: #179469;
+}
+.v3-warn {
+  color: #c17a17;
+}
+.v3-danger {
+  color: #d4380d;
+}

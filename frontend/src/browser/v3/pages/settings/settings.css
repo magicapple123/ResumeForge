@@ -1,0 +1,34 @@
+/* Settings (S42–S50): page-local refinements on top of the shared prototype CSS. */
+.settingsTwo > .stack > .panel .padded {
+  font-size: 14px;
+}
+.settingsTwo .padded > small.muted,
+.settingsTwo .padded small.muted {
+  margin-top: 0;
+}
+.settingsTwo .padded > .rule.stack {
+  gap: 6px;
+}
+.settingsTwo .panel .padded > label {
+  font-size: 14px;
+}
+.settingsTwo .lines > .line {
+  border-top: 1px solid var(--bd);
+}
+.settingsTwo .lines > .line:first-child {
+  border-top: 0;
+}
+.settingsTwo .padded > .row.wrap .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 767px) {
+  .settingsTwo .panel .padded > label {
+    font-size: 13px;
+  }
+  .settingsTwo .padded > .row.between {
+    gap: 6px;
+  }
+  .settingsTwo .padded .row.wrap {
+    gap: 8px;
+  }
+}

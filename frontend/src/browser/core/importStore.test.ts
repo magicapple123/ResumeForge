@@ -182,7 +182,7 @@ describe("import replace mode", () => {
 
     const restored = await workspace.store.restoreRecoveryPoint(point.id);
     expect(restored.id).not.toBe("main");
-    expect(restored.name).toBe(`${beforeMain.name} (restored 2026-12-28)`);
+    expect(restored.name).toBe(`${beforeMain.name} (restored ${point.createdAt.slice(0, 10)})`);
     const restoredRecord = (await workspace.store.getRawRecord(restored.id))!;
     expect(jobTitles(new Uint8Array(restoredRecord.dbBytes))).toEqual(["Old job"]);
     expect((await workspace.store.listAssets(restored.id)).map((item) => item.name)).toEqual([

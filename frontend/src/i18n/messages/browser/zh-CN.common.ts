@@ -41,6 +41,9 @@ export default {
     "读取本地数据失败。请刷新页面重试；若问题持续，请检查浏览器存储权限。",
   "browserCommon.error.storageWriteFailed":
     "写入浏览器存储失败，本次修改未生效。请检查存储权限与剩余空间后重试。",
+
+  "browserCommon.error.storageConcurrentWrite":
+    "数据已在其他标签页或窗口更新。请重新加载后再保存，本次修改尚未写入。",
   "browserCommon.error.storageQuotaExceeded":
     "浏览器存储空间不足，本次保存未完成。请先导出备份，再清理不需要的附件或数据集后重试。",
   "browserCommon.error.storageMigrationFailed":

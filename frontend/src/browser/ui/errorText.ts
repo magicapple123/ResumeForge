@@ -11,6 +11,7 @@ const KEYS: Record<string, MessageKey> = {
   "storage.quotaExceeded": "browserCommon.error.storageQuotaExceeded",
   "storage.migrationFailed": "browserCommon.error.storageMigrationFailed",
   "storage.futureVersion": "browserCommon.error.storageFutureVersion",
+  "storage.concurrentWrite": "browserCommon.error.storageConcurrentWrite",
   "dataset.notFound": "browserCommon.error.datasetNotFound",
   "dataset.lastOne": "browserCommon.error.datasetLastOne",
   "dataset.invalidName": "browserCommon.error.datasetInvalidName",

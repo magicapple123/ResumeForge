@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useState } from "react";
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -7,53 +6,76 @@ import {
   Route,
   RouterProvider,
 } from "react-router-dom";
-import AiPage from "./features/ai/AiPage";
-import SettingsPage from "./features/data/SettingsPage";
-import HomePage from "./features/home/HomePage";
-import InterviewPage from "./features/interview/InterviewPage";
-import JobsPage from "./features/jobs/JobsPage";
-import MaterialsPage from "./features/materials/MaterialsPage";
-import ProfilePage from "./features/profile/ProfilePage";
-import ResumesPage from "./features/resumes/ResumesPage";
-import SearchPage from "./features/search/SearchPage";
-import TrackerPage from "./features/tracker/TrackerPage";
-import BrowserShell from "./ui/BrowserShell";
-import UnavailablePage from "./ui/UnavailablePage";
+import { useState } from "react";
+import AiPage from "./v3/pages/ai/AiPage";
+import AnalyticsPage from "./v3/pages/local/AnalyticsPage";
+import ClaimsDrillPage from "./v3/pages/local/ClaimsDrillPage";
+import ClaimsPage from "./v3/pages/local/ClaimsPage";
+import ExternalResumePage from "./v3/pages/local/ExternalResumePage";
+import FavoritesPage from "./v3/pages/favorites/FavoritesPage";
+import HomePage from "./v3/pages/home/HomePage";
+import InterviewPage from "./v3/pages/interview/InterviewPage";
+import JobsPage from "./v3/pages/jobs/JobsPage";
+import KnowledgePage from "./v3/pages/local/KnowledgePage";
+import MaterialsPage from "./v3/pages/materials/MaterialsPage";
+import OnlyDesktopPage from "./v3/pages/only/OnlyDesktopPage";
+import ProfilePage from "./v3/pages/profile/ProfilePage";
+import ResearchPage from "./v3/pages/local/ResearchPage";
+import ResumeWorkbenchPage from "./v3/pages/resumes/ResumeWorkbenchPage";
+import ResumesPage from "./v3/pages/resumes/ResumesPage";
+import SearchPage from "./v3/pages/search/SearchPage";
+import SettingsPage from "./v3/pages/settings/SettingsPage";
+import TrashPage from "./v3/pages/trash/TrashPage";
+import TrackerPage from "./v3/pages/tracker/TrackerPage";
+import V3Shell from "./v3/shell/V3Shell";
+import V3Standalone from "./v3/shell/V3Standalone";
 
-const TRIMMED_ROUTES = [
-  "apply",
-  "webform",
-  "mail",
-  "analytics",
-  "research",
-  "assistant",
-  "knowledge",
-  "skills",
-  "claims",
-  "claims/drill",
-  "resumes/external",
-];
+const DESKTOP_ONLY_ROUTES = ["apply", "webform", "mail", "assistant", "skills"];
 
 function routeTree() {
   return (
-    <Route element={<BrowserShell />}>
-      <Route index element={<HomePage />} />
-      <Route path="profile" element={<ProfilePage />} />
-      <Route path="jobs" element={<JobsPage />} />
-      <Route path="resumes" element={<ResumesPage />} />
-      <Route path="tracker" element={<TrackerPage />} />
-      <Route path="interview" element={<InterviewPage />} />
-      <Route path="ai" element={<AiPage />} />
-      <Route path="materials" element={<MaterialsPage />} />
-      <Route path="search" element={<SearchPage />} />
-      <Route path="settings" element={<SettingsPage />} />
-      <Route path="favorites" element={<Navigate to="/jobs?favorite=1" replace />} />
-      <Route path="trash" element={<Navigate to="/jobs?view=trash" replace />} />
-      {TRIMMED_ROUTES.map((path) => (
-        <Route key={path} path={path} element={<UnavailablePage />} />
-      ))}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Route>
+    <>
+      <Route
+        path="resumes/edit"
+        element={
+          <V3Standalone>
+            <ResumeWorkbenchPage />
+          </V3Standalone>
+        }
+      />
+      <Route
+        path="resumes/preview"
+        element={
+          <V3Standalone>
+            <ResumeWorkbenchPage />
+          </V3Standalone>
+        }
+      />
+      <Route element={<V3Shell />}>
+        <Route index element={<HomePage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="jobs" element={<JobsPage />} />
+        <Route path="resumes" element={<ResumesPage />} />
+        <Route path="resumes/external" element={<ExternalResumePage />} />
+        <Route path="favorites" element={<FavoritesPage />} />
+        <Route path="trash" element={<TrashPage />} />
+        <Route path="tracker" element={<TrackerPage />} />
+        <Route path="interview" element={<InterviewPage />} />
+        <Route path="ai" element={<AiPage />} />
+        <Route path="materials" element={<MaterialsPage />} />
+        <Route path="search" element={<SearchPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="knowledge" element={<KnowledgePage />} />
+        <Route path="research" element={<ResearchPage />} />
+        <Route path="analytics" element={<AnalyticsPage />} />
+        <Route path="claims" element={<ClaimsPage />} />
+        <Route path="claims/drill" element={<ClaimsDrillPage />} />
+        {DESKTOP_ONLY_ROUTES.map((path) => (
+          <Route key={path} path={path} element={<OnlyDesktopPage route={path} />} />
+        ))}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </>
   );
 }
 
