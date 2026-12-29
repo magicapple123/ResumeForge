@@ -9,6 +9,8 @@
 不加判断会拼成 ``.../chat/completions/chat/completions``。
 """
 
+from urllib.parse import urlparse
+
 import httpx
 
 from .base import BaseLLMProvider, build_request_timeout
@@ -33,6 +35,8 @@ class OpenAITransport(BaseLLMProvider):
         headers = {"Content-Type": "application/json"}
         if self.config.api_key:
             headers["Authorization"] = f"Bearer {self.config.api_key}"
+        if (urlparse(self.config.base_url).hostname or "").lower() == "api.perplexity.ai":
+            headers["X-Pplx-Integration"] = "resumeforge"
         return headers
 
     def _client(self) -> httpx.AsyncClient:

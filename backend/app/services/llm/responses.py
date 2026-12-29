@@ -24,6 +24,8 @@ import logging
 import time
 from collections.abc import AsyncGenerator
 
+from urllib.parse import urlparse
+
 import httpx
 
 from ...runtime.operation_budget import OperationCancelled
@@ -392,6 +394,8 @@ class ResponsesProvider(BaseLLMProvider):
         headers = {"Content-Type": "application/json"}
         if self.config.api_key:
             headers["Authorization"] = f"Bearer {self.config.api_key}"
+        if (urlparse(self.config.base_url).hostname or "").lower() == "api.perplexity.ai":
+            headers["X-Pplx-Integration"] = "resumeforge"
         return headers
 
     def _client(self) -> httpx.AsyncClient:
