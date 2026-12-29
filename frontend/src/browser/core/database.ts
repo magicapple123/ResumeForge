@@ -136,7 +136,9 @@ export class BrowserDatabase implements BrowserDatabasePort {
         inTransaction = false;
         const bytes = connection.exportBytes();
         const updatedAt = new Date().toISOString();
-        await this.store.persistActiveDatabase(bytes, updatedAt);
+        // Atomic compare-and-set: the expected generation is checked inside the
+        // same IndexedDB transaction that writes the snapshot (see RF-01).
+        await this.store.persistActiveDatabase(bytes, updatedAt, this.dbGeneration);
         this.dbGeneration = this.store.lastWrittenDbGeneration();
         this.setSaveStatus({ status: "saved", at: updatedAt });
         return result;

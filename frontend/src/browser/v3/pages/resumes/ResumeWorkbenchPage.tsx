@@ -12,6 +12,7 @@ import ResumeCanvas from "./ResumeCanvas";
 import WorkbenchContent from "./WorkbenchContent";
 import WorkbenchParams from "./WorkbenchParams";
 import WorkbenchSheets from "./WorkbenchSheets";
+import ExactPdfPreview from "../../../lite/pdf/ExactPdfPreview";
 import { contactText, headerText } from "./workbenchDoc";
 import { useWorkbench } from "./useWorkbench";
 
@@ -42,9 +43,6 @@ export default function ResumeWorkbenchPage() {
     future,
     saving,
     printSignal,
-    versions,
-    versionChoice,
-    setVersionChoice,
     fillIds,
     setFillIds,
     custom,
@@ -80,7 +78,6 @@ export default function ResumeWorkbenchPage() {
     leave,
     discard,
     cancelEdits,
-    restoreVersion,
     openAddCustom,
     fillSource,
     fillItems,
@@ -91,7 +88,6 @@ export default function ResumeWorkbenchPage() {
     choose,
     blocker,
   } = useWorkbench();
-  void setVersionChoice;
 
   if (loadError) {
     return (
@@ -106,18 +102,11 @@ export default function ResumeWorkbenchPage() {
     return <LegacyResumeEditor record={legacy} onClose={() => navigateAway("/resumes")} />;
 
   const exists = saved != null;
-  const menu = [
-    V3.s_40ffb348,
-    V3.s_989d1aff,
-    V3.s_3da664ff,
-    V3.s_d929ad84,
-    V3.s_248e5b0d,
-    V3.s_11eecf50,
-  ].filter(
+  const menu = [V3.s_40ffb348, V3.s_3da664ff, V3.s_d929ad84, V3.s_248e5b0d, V3.s_11eecf50].filter(
     (item) =>
       !(item === V3.s_11eecf50 && !dirty) &&
       !(item === V3.s_248e5b0d && !wide) &&
-      (!(item === V3.s_40ffb348 || item === V3.s_989d1aff) || small),
+      !(item === V3.s_40ffb348 && !small),
   );
   const canvas = full || dual || pane === V3.s_de61aa8e;
   const inspect = !full && (wide || pane === V3.s_d90faa95);
@@ -152,12 +141,7 @@ export default function ResumeWorkbenchPage() {
           <Ico title={V3.s_1238f0d3} disabled={!future.length || undefined} onClick={redo}>
             <RedoOutlined />
           </Ico>
-          {!small ? (
-            <>
-              <Button onClick={() => setSheet(V3.s_40ffb348)}>{V3.s_40ffb348}</Button>
-              <Button onClick={() => setSheet(V3.s_989d1aff)}>{V3.s_989d1aff}</Button>
-            </>
-          ) : null}
+          {!small ? <Button onClick={() => setSheet(V3.s_40ffb348)}>{V3.s_40ffb348}</Button> : null}
           <Dropdown
             trigger={["click"]}
             menu={{
@@ -242,9 +226,6 @@ export default function ResumeWorkbenchPage() {
         sheet={sheet}
         api={api}
         checks={checks}
-        versions={versions}
-        versionChoice={versionChoice}
-        setVersionChoice={setVersionChoice}
         fillIds={fillIds}
         setFillIds={setFillIds}
         custom={custom}
@@ -265,9 +246,11 @@ export default function ResumeWorkbenchPage() {
         onSaveExit={() => void save(true)}
         onAddCustom={openAddCustom}
         onApplyFill={applyFill}
-        onRestoreVersion={restoreVersion}
         onExport={doExport}
       />
+      {sheet === V3.lite_exact_title ? (
+        <ExactPdfPreview work={work} onClose={() => setSheet("")} />
+      ) : null}
       {pendingDraft ? (
         <Modal
           open

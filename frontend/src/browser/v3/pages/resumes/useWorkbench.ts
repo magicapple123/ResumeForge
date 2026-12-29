@@ -7,11 +7,15 @@ import { dirtyTracker } from "../../../ui/dirtyTracker";
 import type { UndoViewRow, WorkbenchApi } from "./workbenchApi";
 import { buildChecks, plainSection } from "./workbenchChecks";
 import { addSection } from "./workbenchDoc";
-import { appendPhraseDoc, buildFilledWork, exportDocument } from "./workbenchOps";
+import { appendPhraseDoc, buildFilledWork } from "./workbenchOps";
+import { generateResumePdf } from "../../../lite/pdf/resumePdf";
+import { printPdfBlob } from "../../../lite/pdf/printPdf";
 import {
   SaveConflictError,
   createResume,
+  parseJsonObject,
   saveResume,
+  serializeWork,
   workFromVersion,
   type ResumeVersionRow,
 } from "./resumeStore";
@@ -74,6 +78,7 @@ export function useWorkbench() {
     revisionRef,
     recordIdRef,
     savingRef,
+    formatConfigRef,
     allowNavRef,
     loadedIdRef,
     setSavedState,
@@ -82,9 +87,7 @@ export function useWorkbench() {
     setTool,
     tool,
     setSelected,
-    setPane,
     setSheet,
-    setFull,
     setSaving,
     setPrintSignal,
     setPrintLater,
@@ -105,19 +108,29 @@ export function useWorkbench() {
     savingRef.current = true;
     setSaving(true);
     const snapshot = cur;
+    const baseFormat = formatConfigRef.current;
     try {
       let result: { revision: number };
       let id = recordIdRef.current;
       if (id && !legacy) {
-        result = await saveResume(db, id, snapshot, revisionRef.current, jobId, V3.s_60b4ae90);
+        result = await saveResume(
+          db,
+          id,
+          snapshot,
+          revisionRef.current,
+          jobId,
+          V3.s_60b4ae90,
+          baseFormat,
+        );
       } else {
-        const created = await createResume(db, snapshot, jobId);
+        const created = await createResume(db, snapshot, jobId, baseFormat);
         id = created.id;
         result = { revision: created.revision };
         loadedIdRef.current = id;
         recordIdRef.current = id;
         setRecordIdState(id);
       }
+      formatConfigRef.current = parseJsonObject(serializeWork(snapshot, baseFormat).formatConfig);
       setSavedState(snapshot);
       savedRef.current = snapshot;
       setRevisionState(result.revision);
@@ -173,12 +186,25 @@ export function useWorkbench() {
   }, [sheet, preview, pendingDraft, conflict, undo, redo]);
 
   const canvasVisible = full || dual || pane === V3.s_de61aa8e;
+  const printTimerRef = useRef<number | null>(null);
   useEffect(() => {
     if (!printLater || !canvasVisible) return;
-    setPrintLater(false);
-    const timer = setTimeout(() => setPrintSignal((n) => n + 1), 120);
-    return () => clearTimeout(timer);
-  }, [printLater, canvasVisible]);
+    // The timer is intentionally not cleared on dependency changes: flipping
+    // printLater to false re-renders this hook, and the old cleanup used to
+    // cancel the print on the first tap on phones (RF-04).
+    if (printTimerRef.current != null) window.clearTimeout(printTimerRef.current);
+    printTimerRef.current = window.setTimeout(() => {
+      printTimerRef.current = null;
+      setPrintLater(false);
+      setPrintSignal((n) => n + 1);
+    }, 180);
+  }, [printLater, canvasVisible, setPrintLater, setPrintSignal]);
+  useEffect(
+    () => () => {
+      if (printTimerRef.current != null) window.clearTimeout(printTimerRef.current);
+    },
+    [],
+  );
 
   const leave = () => {
     if (sheet) {
@@ -365,23 +391,21 @@ export function useWorkbench() {
     }
   };
 
-  const doExport = (key: "print" | "html" | "md" | "json") => {
+  const doExport = async (key: "pdf" | "print") => {
     const cur = workRef.current;
     if (!cur) return;
-    if (key === "print") {
-      setSheet("");
-      if (!canvasVisible) {
-        setFull(true);
-        setPane(V3.s_de61aa8e);
-        setPrintLater(true);
-      } else {
-        setPrintSignal((n) => n + 1);
-      }
+    if (key === "pdf") {
+      setSheet(V3.lite_exact_title);
       return;
     }
-    exportDocument(cur, key);
     setSheet("");
-    message.success(V3.s_e7a1dba8);
+    try {
+      const result = await generateResumePdf(cur);
+      printPdfBlob(result.blob);
+      message.success(V3.lite_pdf_printed);
+    } catch {
+      message.error(V3.lite_pdf_failed);
+    }
   };
 
   const checks = useMemo(() => (work ? buildChecks(work) : []), [work]);

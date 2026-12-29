@@ -111,17 +111,30 @@ export async function fetchResumeRow(
 }
 
 /** Load profile-based source document for "fill from profile" and source checks. */
-export function serializeWork(work: Work): {
+export function serializeWork(
+  work: Work,
+  baseFormatConfig: Record<string, unknown> = {},
+): {
   content: string;
   formatConfig: string;
   template: TemplateKey;
 } {
+  const baseStyle =
+    baseFormatConfig.style &&
+    typeof baseFormatConfig.style === "object" &&
+    !Array.isArray(baseFormatConfig.style)
+      ? (baseFormatConfig.style as Record<string, unknown>)
+      : {};
+  // Preserve unknown / future format_config keys and nested extensions (RF-06)
+  // while replacing the fields the editor owns.
   const formatConfig: Record<string, unknown> = {
+    ...baseFormatConfig,
     schema: "browser-v3",
-    style: work.style,
+    style: { ...baseStyle, ...work.style },
     company: work.company,
-    ...(work.photo ? { photo: work.photo } : {}),
   };
+  if (work.photo) formatConfig.photo = work.photo;
+  else delete formatConfig.photo;
   return {
     content: JSON.stringify(work.doc),
     formatConfig: JSON.stringify(formatConfig),
@@ -215,8 +228,9 @@ export async function createResume(
   db: BrowserDatabasePort,
   work: Work,
   jobId: number | null,
+  baseFormatConfig: Record<string, unknown> = {},
 ): Promise<{ id: number; revision: number; savedAt: string }> {
-  const serialized = serializeWork(work);
+  const serialized = serializeWork(work, baseFormatConfig);
   const saved = await db.mutate(async (tx) => {
     const job = await jobSnapshot(tx, jobId);
     const now = utcNow();
@@ -251,8 +265,9 @@ export async function saveResume(
   baseRevision: number,
   jobId: number | null,
   changeSummary: string,
+  baseFormatConfig: Record<string, unknown> = {},
 ): Promise<{ revision: number; savedAt: string }> {
-  const serialized = serializeWork(work);
+  const serialized = serializeWork(work, baseFormatConfig);
   return db.mutate(async (tx) => {
     const current = await tx.get<{ revision: number; deleted_at: string | null }>(
       "SELECT revision, deleted_at FROM resume_record WHERE id = ?",

@@ -304,12 +304,15 @@ function isContactItem(item: ResumeFieldItem): boolean {
 export function resumeAiText(doc: BrowserResumeDocument): string {
   const blocks: string[] = [];
   for (const section of doc.sections) {
+    const entries = section.entries.filter((e) => !e.hidden);
+    // A section whose every entry is hidden is hidden as a whole (RF-02/RF-12).
+    if (section.entries.length > 0 && entries.length === 0) continue;
     const lines: string[] = [];
-    for (const entry of section.entries) {
-      if (entry.hidden) continue;
+    for (const entry of entries) {
       const parts: string[] = [];
       for (const item of entry.items) {
         if (item.kind === "field") {
+          if (item.placement === "hidden") continue;
           if (!item.value.trim() || isContactItem(item)) continue;
           parts.push(
             item.show_label && item.label
@@ -317,6 +320,7 @@ export function resumeAiText(doc: BrowserResumeDocument): string {
               : item.value.trim(),
           );
         } else if (item.kind === "list") {
+          if (item.placement === "hidden") continue;
           if (item.values.length) parts.push(item.values.join(", "));
         } else if (!item.hidden && item.text.trim()) {
           parts.push(item.text.trim());
@@ -333,9 +337,13 @@ export function resumeAiText(doc: BrowserResumeDocument): string {
 export function collectResumeEditableFields(doc: BrowserResumeDocument): ResumeFieldRef[] {
   const result: ResumeFieldRef[] = [];
   doc.sections.forEach((section, sectionIndex) => {
+    const anyVisible = section.entries.some((entry) => !entry.hidden);
+    if (section.entries.length > 0 && !anyVisible) return;
     section.entries.forEach((entry, entryIndex) => {
+      if (entry.hidden) return;
       entry.items.forEach((item, itemIndex) => {
         if (item.kind === "field") {
+          if (item.placement === "hidden") return;
           if (!item.value.trim() || isContactItem(item) || HIDDEN_KEYS.has(item.key)) return;
           result.push({
             sectionIndex,
@@ -346,7 +354,7 @@ export function collectResumeEditableFields(doc: BrowserResumeDocument): ResumeF
             value: item.value,
           });
         } else if (item.kind === "list") {
-          if (!item.values.length) return;
+          if (item.placement === "hidden" || !item.values.length) return;
           result.push({
             sectionIndex,
             entryIndex,

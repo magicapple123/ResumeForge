@@ -1,10 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Helpers for desktop-compatible profile_entry rows and privacy-safe AI context. */
+import type { BrowserDatabasePort } from "../platform/contracts";
 import {
   PROFILE_SECTIONS,
   PROFILE_SECTION_BY_KEY,
   type ProfileSectionContract,
 } from "../core/contract";
+
+/** Field ids hidden via desktop's profile_field_preference table. */
+export async function loadHiddenProfileFieldIds(db: BrowserDatabasePort): Promise<Set<string>> {
+  try {
+    const rows = await db.all<{ field_id: string }>(
+      "SELECT field_id FROM profile_field_preference WHERE hidden = 1",
+    );
+    return new Set(rows.map((row) => row.field_id));
+  } catch {
+    // Older or partial databases may not have the preference table yet.
+    return new Set();
+  }
+}
 
 export interface ProfileEntryRow {
   id: number;
@@ -106,8 +120,14 @@ export const BASIC_INFO_PRIVATE_KEYS = new Set([
   "driver_license",
 ]);
 
-/** Only non-identifying profile fields are rendered for model prompts. */
-export function buildProfileAiText(rows: ProfileEntryRow[]): string {
+/**
+ * Only non-identifying, non-hidden profile fields are rendered for model prompts.
+ * `hiddenFieldIds` carries `profile_field_preference.hidden = 1` field ids.
+ */
+export function buildProfileAiText(
+  rows: ProfileEntryRow[],
+  hiddenFieldIds: ReadonlySet<string> = new Set(),
+): string {
   const grouped = entriesBySection(rows);
   const blocks: string[] = [];
   for (const section of PROFILE_SECTIONS) {
@@ -117,6 +137,8 @@ export function buildProfileAiText(rows: ProfileEntryRow[]): string {
     for (const entry of entries) {
       const values: string[] = [];
       for (const field of section.fields) {
+        if (hiddenFieldIds.has(field.fieldId) || hiddenFieldIds.has(`${section.key}.${field.key}`))
+          continue;
         if (field.private || field.fieldType === "photo") continue;
         if (section.key === "basic_info" && BASIC_INFO_PRIVATE_KEYS.has(field.key)) continue;
         const value = (entry.values[field.fieldId] ?? "").trim();

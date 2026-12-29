@@ -131,7 +131,16 @@ export default function ResumeCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocks, work.style.top, work.style.bottom, fontTick, imgTick]);
 
-  const pageCount = pages.length;
+  const safePages = useMemo(() => {
+    const valid =
+      pages.length > 0 &&
+      pages.every((page) => page.length > 0 && page.every((i) => i >= 0 && i < blocks.length));
+    if (valid) return pages;
+    // Never dereference stale indices after the document shrinks (RF-03).
+    // useLayoutEffect re-measures before paint and replaces this fallback.
+    return [blocks.map((_, i) => i)];
+  }, [pages, blocks]);
+  const pageCount = safePages.length;
   useEffect(() => {
     onCount?.(pageCount);
   }, [pageCount, onCount]);
@@ -164,12 +173,20 @@ export default function ResumeCanvas({
       ?.scrollIntoView({ block: "nearest" });
   }, [selected, pages]);
 
-  // Print request: always leave reading mode so the A4 pages are printable
+  // Print request: always leave reading mode so the A4 pages are printable.
+  // The paper tree stays mounted; hiding editing chrome is handled by print CSS.
   useEffect(() => {
     if (printSignal === lastSignal.current) return;
     lastSignal.current = printSignal;
     setRead(false);
-    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => window.print());
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      if (inner) cancelAnimationFrame(inner);
+    };
   }, [printSignal]);
 
   return (
@@ -216,16 +233,16 @@ export default function ResumeCanvas({
             height: (PAGE_H * pageCount + PAGE_GAP * Math.max(0, pageCount - 1)) * scale,
           }}
         >
+          <article
+            className={`rfpaper measure ${tpl}`}
+            style={{ ...styleProps, position: "absolute", left: -99999, top: 0, width: PAGE_W }}
+            ref={measureRef}
+            aria-hidden
+          >
+            {blocks.map((block) => block.node)}
+          </article>
           <div style={{ width: PAGE_W, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-            <article
-              className={`rfpaper measure ${tpl}`}
-              style={styleProps}
-              ref={measureRef}
-              aria-hidden
-            >
-              {blocks.map((block) => block.node)}
-            </article>
-            {pages.map((page, pageIndex) => (
+            {safePages.map((page, pageIndex) => (
               <article key={pageIndex} className={`rfpaper ${tpl}`} style={styleProps}>
                 {page.map((blockIndex) => (
                   <Fragment key={blocks[blockIndex].id}>{blocks[blockIndex].node}</Fragment>

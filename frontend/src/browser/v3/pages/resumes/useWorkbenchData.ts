@@ -88,6 +88,8 @@ export function useWorkbenchData() {
   const revisionRef = useRef(0);
   const recordIdRef = useRef<number | null>(resumeIdParam);
   const savingRef = useRef(false);
+  /** Raw format_config from the stored row (or {} for a new draft) — preserves unknown keys. */
+  const formatConfigRef = useRef<Record<string, unknown>>({});
   const allowNavRef = useRef(false);
   const loadedIdRef = useRef<number | null>(null);
   const initializedRef = useRef(false);
@@ -178,6 +180,7 @@ export function useWorkbenchData() {
           const loaded = workFromRow(row);
           loadedIdRef.current = resumeIdParam;
           initializedRef.current = false;
+          formatConfigRef.current = loaded.formatConfig;
           setJobId(row.job_id ?? null);
           if (loaded.legacyRaw != null) {
             setLegacy({
@@ -226,6 +229,7 @@ export function useWorkbenchData() {
           } else {
             initial = emptyWork(V3.s_044e9c23);
           }
+          formatConfigRef.current = {};
           setWorkState(initial);
           setSavedState(null);
           setRevisionState(0);
@@ -466,6 +470,7 @@ export function useWorkbenchData() {
     revisionRef,
     recordIdRef,
     savingRef,
+    formatConfigRef,
     allowNavRef,
     loadedIdRef,
     initializedRef,

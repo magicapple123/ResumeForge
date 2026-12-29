@@ -38,10 +38,12 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
+    "@pdf-lib/fontkit": "1.1.1",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "antd": "^6.7.2",
     "dayjs": "^1.11.23",
     "jszip": "^3.10.2",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "^6.5.438",
     "prismjs": "1.30.0",
     "react": "^19.3.0",

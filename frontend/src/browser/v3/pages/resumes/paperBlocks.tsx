@@ -227,46 +227,51 @@ export function buildBlocks(
 
   for (const section of doc.sections) {
     const entries = section.entries.filter((e) => !e.hidden);
-    const visibleHasContent = entries.length > 0 || section.entries.length === 0;
-    if (!visibleHasContent) continue;
+    // Every entry hidden (sectionHidden) or an entry without any visible item
+    // must never leak into preview / print / PDF (RF-02).
+    if (section.entries.length > 0 && entries.length === 0) continue;
     const sectionKey = section.key;
     const title = section.title || section.key;
     const sectionBreakBefore = Boolean(section.layout.start_on_new_page);
-    const usable = section.entries.length ? entries : [null];
-    usable.forEach((entry, entryIndex) => {
+    if (entries.length === 0) {
+      blocks.push({
+        id: `${sectionKey}:empty`,
+        key: sectionKey,
+        kind: "sectionHead",
+        breakBefore: sectionBreakBefore,
+        inner: <h3>{title}</h3>,
+        node: null as unknown as ReactNode,
+      });
+      continue;
+    }
+    const usable = entries
+      .map((entry) => {
+        const { longMeta } = entryParts(entry);
+        const headNode = entryHeadNode(entry);
+        const texts = entry.items.filter(
+          (i): i is ResumeTextItem => i.kind === "text" && !i.hidden && i.text.trim().length > 0,
+        );
+        const lineBlocks: PaperBlock[] = [];
+        texts.forEach((item) => {
+          lineBlocks.push(...textItemLines(item, sectionKey, "line"));
+        });
+        // long trail fields (e.g. skill description) flow as ordinary lines
+        longMeta.forEach((f, li) => {
+          if (!f.value.trim()) return;
+          lineBlocks.push({
+            id: `${sectionKey}:long:${entry.id}:${li}`,
+            key: sectionKey,
+            kind: "line",
+            inner: <div className="pline">{f.value.trim()}</div>,
+            node: null as unknown as ReactNode,
+          });
+        });
+        return { entry, headNode, lineBlocks };
+      })
+      .filter((item) => item.headNode !== null || item.lineBlocks.length > 0);
+    if (usable.length === 0) continue;
+    usable.forEach(({ entry, headNode, lineBlocks }, entryIndex) => {
       const heading = entryIndex === 0 ? <h3>{title}</h3> : null;
-      if (!entry) {
-        const inner = heading;
-        blocks.push({
-          id: `${sectionKey}:empty`,
-          key: sectionKey,
-          kind: "sectionHead",
-          breakBefore: sectionBreakBefore,
-          inner,
-          node: null as unknown as ReactNode,
-        });
-        return;
-      }
-      const { fields, longMeta } = entryParts(entry);
-      const headNode = entryHeadNode(entry);
-      const texts = entry.items.filter((i): i is ResumeTextItem => i.kind === "text");
-      const lineBlocks: PaperBlock[] = [];
-      texts.forEach((item, ti) => {
-        lineBlocks.push(...textItemLines(item, sectionKey, "line"));
-        void ti;
-      });
-      // long trail fields (e.g. skill description) flow as ordinary lines
-      longMeta.forEach((f, li) => {
-        if (!f.value.trim()) return;
-        lineBlocks.push({
-          id: `${sectionKey}:long:${li}`,
-          key: sectionKey,
-          kind: "line",
-          inner: <div className="pline">{f.value.trim()}</div>,
-          node: null as unknown as ReactNode,
-        });
-      });
-      void fields;
       if (entryIndex === 0) {
         const inner = (
           <>

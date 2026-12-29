@@ -114,6 +114,11 @@ export function moveSection(
   return { ...doc, sections: next };
 }
 
+export function removeSection(doc: BrowserResumeDocument, key: string): BrowserResumeDocument {
+  if (!doc.sections.some((s) => s.key === key)) return doc;
+  return { ...doc, sections: doc.sections.filter((s) => s.key !== key) };
+}
+
 export function addSection(
   doc: BrowserResumeDocument,
   title: string,

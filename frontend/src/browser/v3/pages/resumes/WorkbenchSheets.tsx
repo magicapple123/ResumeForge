@@ -1,23 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
-/** Workbench sheet modal (check, versions, fill from profile, add section, export, discard). */
+/** Workbench sheet modal (check, fill from profile, add section, export, discard). */
 import { CheckCircleOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Input, Modal, Select } from "antd";
+import { Alert, Button, Checkbox, Input, Modal } from "antd";
 import type { ReactNode } from "react";
 import { Blank, LinkBtn } from "../../ui/primitives";
 import type { WorkbenchApi } from "./workbenchApi";
 import { SECTION_PRESETS } from "./workbenchTypes";
-import { parseResumeDocument } from "../../../domain/resumeDocument";
-import type { ResumeVersionRow } from "./resumeStore";
 import type { CheckItem } from "./workbenchChecks";
 
 export interface SheetProps {
   sheet: string;
   api: WorkbenchApi;
   checks: CheckItem[];
-  versions: ResumeVersionRow[];
-  versionChoice: number;
-  setVersionChoice: (index: number) => void;
   fillIds: string[];
   setFillIds: (ids: string[]) => void;
   custom: string;
@@ -31,53 +26,14 @@ export interface SheetProps {
   onSaveExit: () => void;
   onAddCustom: () => void;
   onApplyFill: () => void;
-  onRestoreVersion: (version: ResumeVersionRow) => void;
-  onExport: (key: "print" | "html" | "md" | "json") => void;
-}
-
-function versionSummary(version: ResumeVersionRow): ReactNode {
-  const doc = parseResumeDocument(version.content);
-  if (!doc) return <span className="muted">{V3.s_96138129}</span>;
-  return (
-    <>
-      <div>
-        {doc.header.items.find((i) => i.placement === "name")?.value || V3.s_be4c2616} ·{" "}
-        {doc.header.items.find((i) => i.placement === "subtitle")?.value || V3.s_4e97f195}
-      </div>
-      {doc.sections
-        .filter((s) => s.entries.some((e) => !e.hidden))
-        .map((section) => (
-          <div key={section.key}>
-            <b>{section.title || section.key}</b>
-            {V3.s_a8f48fbd}
-            {section.entries
-              .filter((e) => !e.hidden)
-              .map((e) =>
-                e.items
-                  .map((item) =>
-                    item.kind === "text"
-                      ? item.text
-                      : item.kind === "field"
-                        ? item.value
-                        : item.values.join(" "),
-                  )
-                  .filter(Boolean)
-                  .join(" "),
-              )
-              .filter(Boolean)
-              .join(" ")}
-          </div>
-        ))}
-    </>
-  );
+  onExport: (key: "print" | "pdf") => void;
 }
 
 export default function WorkbenchSheets(props: SheetProps) {
-  const { sheet, api, checks, versions, versionChoice } = props;
+  const { sheet, api, checks } = props;
   if (!sheet) return null;
   const discard = sheet === V3.s_00d597c1 || sheet === V3.s_11eecf50;
   const caption = sheet === V3.s_00d597c1 ? V3.s_0434ad77 : sheet;
-  const chosen = versions[versionChoice] ?? versions[0];
   const allOk = checks.every((c) => c.ok);
   const failed = checks.filter((c) => !c.ok);
 
@@ -113,12 +69,6 @@ export default function WorkbenchSheets(props: SheetProps) {
         onClick={props.onApplyFill}
       >
         {V3.s_56011cb0}
-      </Button>
-    );
-  } else if (sheet === V3.s_989d1aff && chosen) {
-    footer = (
-      <Button type="primary" onClick={() => props.onRestoreVersion(chosen)}>
-        {V3.s_d55eebcd}
       </Button>
     );
   }
@@ -221,54 +171,15 @@ export default function WorkbenchSheets(props: SheetProps) {
             <div className="muted">{V3.s_c69b01bd}</div>
           </>
         ) : null}
-        {sheet === V3.s_989d1aff ? (
-          chosen ? (
-            <>
-              <Select
-                aria-label={V3.s_81d81d95}
-                value={Math.min(versionChoice, versions.length - 1)}
-                onChange={(value) => props.setVersionChoice(Number(value))}
-                options={versions.map((version, index) => ({
-                  value: index,
-                  label: V3.t_f2b1190b(
-                    versions.length - index,
-                    version.created_at.slice(5, 16),
-                    version.name,
-                  ),
-                }))}
-              />
-              <div className="wbbox">
-                <b>{chosen.name}</b>
-                {versionSummary(chosen)}
-                {chosen.change_summary ? (
-                  <span className="muted">{chosen.change_summary}</span>
-                ) : null}
-              </div>
-              <div className="muted">{V3.s_61bbe779}</div>
-            </>
-          ) : (
-            <Blank title={V3.s_924bdd71} />
-          )
-        ) : null}
         {sheet === V3.s_18889679 ? (
           <>
-            <p>{V3.s_ba12bb45}</p>
-            {(
-              [
-                ["print", V3.s_af3d4c82],
-                ["html", V3.s_44ae724b],
-                ["md", V3.s_256df8ac],
-                ["json", V3.s_557fbb7d],
-              ] as const
-            ).map(([key, label]) => (
-              <Button
-                key={key}
-                type={key === "print" ? "primary" : "default"}
-                onClick={() => props.onExport(key)}
-              >
-                {label}
+            <p>{V3.lite_export_desc}</p>
+            <div className="row wrap">
+              <Button type="primary" onClick={() => props.onExport("pdf")}>
+                {V3.lite_preview_pdf}
               </Button>
-            ))}
+              <Button onClick={() => props.onExport("print")}>{V3.lite_system_print}</Button>
+            </div>
           </>
         ) : null}
       </div>

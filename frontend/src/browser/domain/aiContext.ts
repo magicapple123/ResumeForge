@@ -38,6 +38,8 @@ export interface BuildAiInputParams {
   selectionText?: string;
   includeJobContext?: boolean;
   instructions?: string;
+  /** Hidden profile field ids (`profile_field_preference.hidden = 1`) — never sent. */
+  hiddenProfileFields?: ReadonlySet<string>;
 }
 
 /** Only gather the data needed for the chosen workflow; identity/contact data is stripped. */
@@ -58,7 +60,7 @@ export function buildAiWorkflowInput(params: BuildAiInputParams): AiWorkflowInpu
     };
   }
   if (params.workflow === "resume_generate") {
-    input.profileText = buildProfileAiText(params.profileRows ?? []);
+    input.profileText = buildProfileAiText(params.profileRows ?? [], params.hiddenProfileFields);
   }
   if (params.workflow === "resume_polish") {
     input.selectionText = (params.selectionText ?? "").trim();

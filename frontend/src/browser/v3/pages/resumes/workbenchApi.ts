@@ -6,13 +6,7 @@ import type { ResumeVersionRow } from "./resumeStore";
 import type { ResumeStyle, TemplateKey, Work } from "./workbenchTypes";
 
 export type ToolName = string;
-export const TOOLS: ToolName[] = [
-  V3.s_6553febe,
-  V3.s_be89b3ce,
-  V3.s_3872cafc,
-  V3.s_ba62a495,
-  V3.s_be78b205,
-];
+export const TOOLS: ToolName[] = [V3.s_6553febe, V3.s_be89b3ce, V3.s_3872cafc];
 
 export interface PhraseRow {
   id: number;

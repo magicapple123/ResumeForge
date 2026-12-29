@@ -5,15 +5,15 @@ import {
   CheckOutlined,
   DeleteOutlined,
   DownOutlined,
+  EditOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
   PlusOutlined,
   UpOutlined,
 } from "@ant-design/icons";
-import { Button, Input, Select, Tooltip } from "antd";
+import { Button, Input, Popconfirm, Select, Tooltip } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { BrowserResumeSection } from "../../../domain/resumeDocument";
 import LeftTabs from "../../../../features/resume/editor/WorkbenchLeftTabs";
 import { Ico, LinkBtn, Pick } from "../../ui/primitives";
 import Track from "./WorkbenchTrack";
@@ -29,7 +29,14 @@ import {
   SWATCHES,
   TEMPLATE_COLOR,
 } from "./workbenchTypes";
-import { addSection, moveSection, sectionHidden, setSectionHidden } from "./workbenchDoc";
+import {
+  addSection,
+  moveSection,
+  removeSection,
+  renameSection,
+  sectionHidden,
+  setSectionHidden,
+} from "./workbenchDoc";
 
 function Box({
   title,
@@ -183,30 +190,18 @@ function Layout({ api }: { api: WorkbenchApi }) {
   );
 }
 
-function sectionText(section: BrowserResumeSection | undefined): string {
-  if (!section) return "";
-  return section.entries
-    .filter((e) => !e.hidden)
-    .map((e) =>
-      e.items
-        .map((item) =>
-          item.kind === "text"
-            ? item.text
-            : item.kind === "field"
-              ? item.value
-              : item.values.join(" "),
-        )
-        .filter(Boolean)
-        .join(" "),
-    )
-    .filter(Boolean)
-    .join(" ");
-}
-
 function SectionOrder({ api }: { api: WorkbenchApi }) {
   const { work } = api;
   const [newTitle, setNewTitle] = useState("");
+  const [editKey, setEditKey] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
   const sections = work.doc.sections;
+  const commitRename = (key: string) => {
+    const next = editTitle.trim();
+    setEditKey(null);
+    if (!next) return;
+    api.patchDoc(V3.lite_section_renamed, null, (doc) => renameSection(doc, key, next));
+  };
   return (
     <>
       <Box
@@ -215,38 +210,83 @@ function SectionOrder({ api }: { api: WorkbenchApi }) {
       >
         {sections.length === 0 ? <span className="muted">{V3.s_af55a8ec}</span> : null}
         {sections.map((section, index) => (
-          <div className="row tight unit" key={section.key}>
-            <LinkBtn className="grow" onClick={() => api.goEdit(section.key)}>
-              {section.title || V3.s_5ad97023}
-            </LinkBtn>
-            <Ico
-              title={V3.s_8a0c8397}
-              disabled={index === 0 || undefined}
-              onClick={() =>
-                api.patchDoc(V3.s_22dd228a, null, (doc) => moveSection(doc, section.key, -1))
-              }
-            >
-              <UpOutlined />
-            </Ico>
-            <Ico
-              title={V3.s_05c46fa3}
-              disabled={index === sections.length - 1 || undefined}
-              onClick={() =>
-                api.patchDoc(V3.s_22dd228a, null, (doc) => moveSection(doc, section.key, 1))
-              }
-            >
-              <DownOutlined />
-            </Ico>
-            <Ico
-              title={sectionHidden(section) ? V3.s_71b6771b : V3.s_bb0e7e01}
-              onClick={() =>
-                api.patchDoc(sectionHidden(section) ? V3.s_ac65e5c2 : V3.s_17b3d1f6, null, (doc) =>
-                  setSectionHidden(doc, section.key, !sectionHidden(section)),
-                )
-              }
-            >
-              {sectionHidden(section) ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-            </Ico>
+          <div className="stack tight rule" key={section.key}>
+            <div className="row tight unit">
+              {editKey === section.key ? (
+                <>
+                  <Input
+                    size="small"
+                    aria-label={V3.lite_section_name}
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    onPressEnter={() => commitRename(section.key)}
+                  />
+                  <Ico title={V3.lite_save_section} onClick={() => commitRename(section.key)}>
+                    <CheckOutlined />
+                  </Ico>
+                </>
+              ) : (
+                <LinkBtn className="grow" onClick={() => api.goEdit(section.key)}>
+                  {section.title || V3.s_5ad97023}
+                </LinkBtn>
+              )}
+              <Ico
+                title={V3.lite_rename_section}
+                onClick={() => {
+                  setEditKey(section.key);
+                  setEditTitle(section.title || "");
+                }}
+              >
+                <EditOutlined />
+              </Ico>
+              <Ico
+                title={V3.lite_move_up}
+                disabled={index === 0 || undefined}
+                onClick={() =>
+                  api.patchDoc(V3.s_22dd228a, null, (doc) => moveSection(doc, section.key, -1))
+                }
+              >
+                <UpOutlined />
+              </Ico>
+              <Ico
+                title={V3.lite_move_down}
+                disabled={index === sections.length - 1 || undefined}
+                onClick={() =>
+                  api.patchDoc(V3.s_22dd228a, null, (doc) => moveSection(doc, section.key, 1))
+                }
+              >
+                <DownOutlined />
+              </Ico>
+              <Ico
+                title={sectionHidden(section) ? V3.lite_show : V3.lite_hide}
+                onClick={() =>
+                  api.patchDoc(
+                    sectionHidden(section) ? V3.s_ac65e5c2 : V3.s_17b3d1f6,
+                    null,
+                    (doc) => setSectionHidden(doc, section.key, !sectionHidden(section)),
+                  )
+                }
+              >
+                {sectionHidden(section) ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+              </Ico>
+              <Popconfirm
+                title={V3.lite_delete_section}
+                description={V3.lite_delete_section_body}
+                okButtonProps={{ danger: true }}
+                okText={V3.lite_delete_section}
+                cancelText={V3.lite_cancel}
+                onConfirm={() => {
+                  if (api.selected === section.key) api.selectSection("");
+                  api.patchDoc(V3.lite_delete_section, null, (doc) =>
+                    removeSection(doc, section.key),
+                  );
+                }}
+              >
+                <Ico title={V3.lite_delete_section}>
+                  <DeleteOutlined />
+                </Ico>
+              </Popconfirm>
+            </div>
           </div>
         ))}
       </Box>
@@ -352,66 +392,6 @@ function Phrases({ api }: { api: WorkbenchApi }) {
   );
 }
 
-function SourceCheck({ api }: { api: WorkbenchApi }) {
-  const { work, profileSource } = api;
-  return (
-    <>
-      <Box
-        title={V3.s_50169b4c}
-        extra={<LinkBtn onClick={() => api.openSheet(V3.s_3da664ff)}>{V3.s_bc4a8f45}</LinkBtn>}
-      >
-        {work.doc.sections.map((section) => {
-          const source = profileSource?.doc.sections.find((s) => s.key === section.key);
-          const sourceText = sectionText(source);
-          const current = sectionText(section).replace(/\s+/g, " ").trim();
-          const same = Boolean(source) && sourceText.replace(/\s+/g, " ").trim() === current;
-          return (
-            <div className="stack tight rule" key={section.key}>
-              <div className="row between">
-                <b>{section.title || V3.s_dcf65460}</b>
-                <LinkBtn onClick={() => api.goEdit(section.key)}>{V3.s_a30942a7}</LinkBtn>
-              </div>
-              <span className="muted">{source ? sourceText || V3.s_f02a3f4b : V3.s_1419b0ee}</span>
-              {source ? (
-                <span>{same ? V3.s_fe4bd450 : V3.s_351324de}</span>
-              ) : (
-                <span>{V3.s_64355229}</span>
-              )}
-            </div>
-          );
-        })}
-        {!api.profileChecked ? <span className="muted">{V3.s_fac4ace3}</span> : null}
-      </Box>
-    </>
-  );
-}
-
-function History({ api }: { api: WorkbenchApi }) {
-  const rows = api.undoRows.slice().reverse();
-  return (
-    <Box
-      title={V3.s_1f3a19b4}
-      extra={<LinkBtn onClick={() => api.openSheet(V3.s_989d1aff)}>{V3.s_7ca11ae8}</LinkBtn>}
-    >
-      {rows.length === 0 ? (
-        <span className="muted">{V3.s_0a75bd92}</span>
-      ) : (
-        rows.map((row) => (
-          <div key={row.index} className="row between">
-            <span>
-              {row.index + 1}
-              {V3.s_ideospace}
-              {row.note}
-              <small>{row.time}</small>
-            </span>
-            <LinkBtn onClick={() => api.restoreUndo(row.index)}>{V3.s_cce782bc}</LinkBtn>
-          </div>
-        ))
-      )}
-    </Box>
-  );
-}
-
 export default function WorkbenchParams({ api }: { api: WorkbenchApi }) {
   const col = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -430,8 +410,6 @@ export default function WorkbenchParams({ api }: { api: WorkbenchApi }) {
       {api.tool === V3.s_6553febe ? <Layout api={api} /> : null}
       {api.tool === V3.s_be89b3ce ? <SectionOrder api={api} /> : null}
       {api.tool === V3.s_3872cafc ? <Phrases api={api} /> : null}
-      {api.tool === V3.s_ba62a495 ? <SourceCheck api={api} /> : null}
-      {api.tool === V3.s_be78b205 ? <History api={api} /> : null}
       {api.tool === V3.s_be89b3ce && selected ? (
         <div className="muted">
           {V3.s_a4564687}

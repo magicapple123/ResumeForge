@@ -125,9 +125,11 @@ export class DatasetStore {
     await this.migrateAll(records);
     records = await idbGetAll<DatasetRecord>(this.idb, "datasets");
     const storedActive = await this.getPref<string>(PREF_ACTIVE_DATASET, "");
+    // Single logical library: always prefer the canonical record. Records left
+    // by older builds remain on disk (never deleted) but are not loaded.
     const chosen =
-      records.find((item) => item.id === storedActive) ??
       records.find((item) => item.id === FALLBACK_DATABASE_ID) ??
+      records.find((item) => item.id === storedActive) ??
       records[0];
     if (!chosen) throw new BrowserError("storage.openFailed", { detail: "no dataset available" });
     this.activeId = chosen.id;
@@ -370,7 +372,11 @@ export class DatasetStore {
     return this.lastDbGeneration;
   }
 
-  async persistActiveDatabase(bytes: Uint8Array, updatedAt: string): Promise<DatasetRecord> {
+  async persistActiveDatabase(
+    bytes: Uint8Array,
+    updatedAt: string,
+    expectedGeneration: string | null,
+  ): Promise<DatasetRecord> {
     const current = this.activeRecordSync();
     const persisted = await persistActiveDatabaseRecord(
       this.idb,
@@ -378,6 +384,7 @@ export class DatasetStore {
       this.activeId,
       bytes,
       updatedAt,
+      expectedGeneration,
     );
     this.activeRecord = persisted.record;
     this.lastDbGeneration = persisted.generation;
@@ -396,20 +403,16 @@ export class DatasetStore {
   async getSecret(key: string): Promise<SecretRecord | undefined> {
     return idbGet<SecretRecord>(this.idb, "secrets", key);
   }
-
   async setSecret(key: string, value: string): Promise<void> {
     await idbPut(this.idb, "secrets", { key, value, updatedAt: this.timestamp() });
   }
-
   async deleteSecret(key: string): Promise<void> {
     await idbDelete(this.idb, "secrets", key);
   }
-
   async getHandle(key: string): Promise<FileSystemFileHandle | undefined> {
     const record = await idbGet<HandleRecord>(this.idb, "handles", key);
     return record?.handle;
   }
-
   async setHandle(key: string, handle: FileSystemFileHandle): Promise<void> {
     try {
       await idbPut(this.idb, "handles", { key, handle });
@@ -420,15 +423,12 @@ export class DatasetStore {
       });
     }
   }
-
   async deleteHandle(key: string): Promise<void> {
     await idbDelete(this.idb, "handles", key);
   }
-
   async listAssets(datasetId: string): Promise<AssetRecord[]> {
     return idbGetAllByIndex<AssetRecord>(this.idb, "assets", "datasetId", datasetId);
   }
-
   /** Add/replace an asset and keep the dataset's cached assetCount in sync. */
   async putAsset(record: AssetRecord): Promise<void> {
     const assets = await this.listAssets(record.datasetId);
