@@ -105,6 +105,24 @@ jobs:
           node -e "const fs=require('fs');const html=fs.readFileSync('dist-browser/index.html','utf8');if(!html.includes('/ResumeForge/browser/manifest.webmanifest'))throw new Error('manifest link missing');const sw=fs.readFileSync('dist-browser/sw.js','utf8');if(!sw.includes('/ResumeForge/'))throw new Error('SW base missing');if(!/assets\/.*\.js/.test(sw))throw new Error('SW precache missing assets');if(sw.includes('resume_forge.db'))throw new Error('SW must not cache backup db');"
           node -e "const v=require('./dist-browser/browser/browser-version.json');if(v.flavor!=='browser'||!v.browserVersion||!v.commit)process.exit(1);console.log('browser build',v.browserVersion,'desktop',v.latestDesktopRelease||'none');"
 
+      - name: Install Chromium for browser smoke
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser business smoke (Chromium)
+        working-directory: frontend
+        run: |
+          pnpm exec vite preview --mode browser --host 127.0.0.1 --port 4175 --strictPort > "$RUNNER_TEMP/browser-smoke-preview.log" 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          ready=0
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4175/ResumeForge/ >/dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then cat "$RUNNER_TEMP/browser-smoke-preview.log"; exit 1; fi
+          BROWSER_SMOKE_URL=http://127.0.0.1:4175/ResumeForge/ node scripts/browser-pages-smoke.mjs
+
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 

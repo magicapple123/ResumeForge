@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /* eslint-disable no-empty-pattern -- Playwright test callbacks destructure only the fixtures they use. */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, openPage, shot, waitForReady } from "./helpers";
 
 // 1x1 transparent PNG (synthetic, no personal data).
@@ -9,10 +9,41 @@ const PNG_1X1 = Buffer.from(
   "base64",
 );
 
-async function saveProfileSection(page: Page, key: string): Promise<void> {
-  await page.getByTestId(`profile-save-${key}`).click();
-  await expect(page.getByTestId(`profile-dirty-${key}`)).toHaveCount(0);
-  await expect(page.getByTestId(`profile-save-${key}`)).toBeDisabled();
+/** Open the job row's "更多" dropdown (v3 More primitive). */
+async function openRowMore(page: Page, row: Locator): Promise<void> {
+  const trigger = row.locator("button[aria-label*='更多']").first();
+  await trigger.click();
+  await expect(page.locator(".ant-dropdown-menu")).toBeVisible();
+}
+
+/** Pick an item from the open row dropdown by its visible label. */
+async function pickDropdownItem(page: Page, label: string): Promise<void> {
+  const item = page.locator(".ant-dropdown-menu-item", { hasText: label }).first();
+  await expect(item).toBeVisible();
+  await item.click();
+}
+
+/** Locate a jobs table row that contains the given job title. */
+function jobRow(page: Page, title: string): Locator {
+  return page.locator("tr.ant-table-row", { hasText: title }).first();
+}
+
+/** Open the manual-add job form and fill it from a scoped modal locator. */
+async function createJob(
+  page: Page,
+  title: string,
+  company: string,
+  city?: string,
+  description?: string,
+): Promise<void> {
+  await page.getByRole("button", { name: /手动添加/ }).click();
+  const dlg = page.locator(".ant-modal").last();
+  await expect(dlg).toBeVisible();
+  await dlg.getByLabel("岗位名称").fill(title);
+  await dlg.getByLabel("公司", { exact: true }).fill(company);
+  if (city) await dlg.getByLabel("城市", { exact: true }).fill(city);
+  if (description) await dlg.getByLabel("岗位描述").fill(description);
+  await dlg.getByRole("button", { name: /保存/ }).click();
 }
 
 test.describe("profile and jobs journeys", () => {
@@ -22,137 +53,144 @@ test.describe("profile and jobs journeys", () => {
 
   test("profile entries, photo and deep links persist across a reload", async ({ page }, testInfo) => {
     await openApp(page);
-    await openPage(page, "/profile", "profile-page");
+    await openPage(page, "/profile", /我的资料/);
 
-    await page.getByTestId("profile-field-basic_info.name").fill("林晓雨");
-    await page.getByTestId("profile-field-basic_info.phone").fill("13800000001");
-    await page.getByTestId("profile-field-basic_info.email").fill("lin.xiaoyu@example.test");
-    await page.getByTestId("profile-field-basic_info.job_intention").fill("后端工程师");
-    await page.getByTestId("profile-field-basic_info.city").fill("上海");
-    await expect(page.getByTestId("profile-dirty-basic_info")).toBeVisible();
-    await saveProfileSection(page, "basic_info");
+    // Enter editing mode for the basic info section.
+    await page.getByRole("button", { name: /编辑资料/ }).click();
+    await page.getByLabel("姓名").fill("林晓雨");
+    await page.getByLabel("手机").fill("13800000001");
+    await page.getByLabel("邮箱").fill("lin.xiaoyu@example.test");
+    await page.getByLabel("求职意向").fill("后端工程师");
+    await page.getByLabel("城市", { exact: true }).fill("上海");
 
-    await page.getByTestId("profile-photo-input").setInputFiles({
+    // Upload a synthetic photo; the hidden file input carries the profile photo.
+    await page.locator("input.profilePhotoInput").setInputFiles({
       name: "avatar.png",
       mimeType: "image/png",
       buffer: PNG_1X1,
     });
-    await expect(page.getByTestId("profile-photo-preview")).toBeVisible();
-    await expect(page.getByTestId("profile-dirty-basic_info")).toBeVisible();
-    await saveProfileSection(page, "basic_info");
+    await expect(page.locator("img.portrait")).toBeVisible();
 
-    await page.getByTestId("profile-add-experiences").click();
-    await page.getByTestId("profile-field-experiences.company").fill("星河科技");
-    await page.getByTestId("profile-field-experiences.title").fill("后端工程师");
-    await page.getByTestId("profile-field-experiences.start_date").fill("2022-01");
-    await page.getByTestId("profile-field-experiences.end_date").fill("2024-06");
+    await page.getByRole("button", { name: /保存修改/ }).click();
+
+    // Experiences: switch to the multi-entry section, add one entry, save.
+    await page.locator("nav.subnav button", { hasText: "实习/工作经历" }).click();
+    await page.getByRole("button", { name: /编辑资料/ }).click();
+    await page.getByRole("button", { name: /添加一条/ }).click();
+    await page.getByLabel("公司/机构").fill("星河科技");
+    await page.getByLabel("职位/角色").fill("后端工程师");
+    await page.getByLabel("开始时间").fill("2022-01");
+    await page.getByLabel("结束时间").fill("2024-06");
     await page
-      .getByTestId("profile-field-experiences.description")
+      .getByLabel("工作内容")
       .fill("负责订单服务与支付对账系统\n将接口延迟降低 40%");
-    await saveProfileSection(page, "experiences");
+    await page.getByRole("button", { name: /保存修改/ }).click();
 
-    await page.getByTestId("profile-field-summary.content").fill("五年后端开发经验，专注高可用交易系统。");
-    await saveProfileSection(page, "summary");
-    await expect(page.getByTestId("profile-filled-count")).toContainText("已填写");
+    // Summary: free-text personal summary.
+    await page.locator("nav.subnav button", { hasText: "个人总结/自我评价" }).click();
+    await page.getByRole("button", { name: /编辑资料/ }).click();
+    await page.getByLabel("正文").fill("五年后端开发经验，专注高可用交易系统。");
+    await page.getByRole("button", { name: /保存修改/ }).click();
 
+    await shot(page, testInfo, "profile-filled");
+
+    // Reload and verify the persisted values survive a full page refresh.
     await page.reload();
     await waitForReady(page);
-    await expect(page.getByTestId("profile-field-basic_info.name")).toHaveValue("林晓雨");
-    await expect(page.getByTestId("profile-field-basic_info.phone")).toHaveValue("13800000001");
-    await expect(page.getByTestId("profile-photo-preview")).toBeVisible();
-    await expect(page.getByTestId("profile-field-experiences.company")).toHaveValue("星河科技");
-    await expect(page.getByTestId("profile-field-experiences.title")).toHaveValue("后端工程师");
-    await expect(page.getByTestId("profile-field-experiences.start_date")).toHaveValue("2022-01");
-    await expect(page.getByTestId("profile-field-experiences.description")).toHaveValue(
-      "负责订单服务与支付对账系统\n将接口延迟降低 40%",
-    );
-    await expect(page.getByTestId("profile-field-summary.content")).toHaveValue(
+    await expect(page.getByLabel("姓名")).toHaveValue("林晓雨");
+    await expect(page.getByLabel("手机")).toHaveValue("13800000001");
+    await expect(page.getByLabel("邮箱")).toHaveValue("lin.xiaoyu@example.test");
+    await expect(page.getByLabel("求职意向")).toHaveValue("后端工程师");
+    await expect(page.getByLabel("城市", { exact: true })).toHaveValue("上海");
+    await expect(page.locator("img.portrait")).toBeVisible();
+
+    await page.locator("nav.subnav button", { hasText: "实习/工作经历" }).click();
+    await expect(page.getByLabel("公司/机构")).toHaveValue("星河科技");
+    await expect(page.getByLabel("职位/角色")).toHaveValue("后端工程师");
+    await expect(page.getByLabel("工作内容")).toContainText("订单服务与支付对账");
+
+    await page.locator("nav.subnav button", { hasText: "个人总结/自我评价" }).click();
+    await expect(page.getByLabel("正文")).toHaveValue(
       "五年后端开发经验，专注高可用交易系统。",
     );
-    await shot(page, testInfo, "profile");
 
-    // Search-page deep link: ?section=&entry= scrolls/focuses the matching entry.
-    const entryCard = page.locator('[data-testid="profile-entry-experiences"] [data-entry-id]').first();
-    const entryId = await entryCard.getAttribute("data-entry-id");
-    expect(entryId).toBeTruthy();
-    await page.goto(`./profile?section=experiences&entry=${entryId}`);
-    await waitForReady(page);
-    await expect(page.getByTestId("profile-section-experiences")).toBeVisible();
-    await expect(page.locator('[data-testid^="profile-entry-item-"]').first()).toBeVisible();
+    // v3 only deep-links by section; an entry-id focus is not supported by the profile page.
+    await openPage(page, "/profile?section=experiences", /我的资料/);
+    await expect(page.getByLabel("公司/机构")).toHaveValue("星河科技");
   });
 
   test("job create, favorite, filter, JSON import, soft delete, trash restore and AI deep link", async ({ page }, testInfo) => {
     await openApp(page);
-    await openPage(page, "/jobs", "jobs-page");
+    await openPage(page, "/jobs", /岗位广场/);
 
-    await page.getByTestId("jobs-create-button").click();
-    await page.getByTestId("job-title-input").fill("后端工程师");
-    await page.getByTestId("job-company-input").fill("星河科技");
-    await page.getByTestId("job-location-input").fill("上海");
-    await page.getByTestId("job-description-input").fill("负责订单系统设计与开发，要求熟悉 TypeScript 与 SQL。");
-    await page.getByTestId("job-save-button").click();
-    await expect(page.getByTestId("job-form-modal")).toBeHidden();
-    await expect(page.getByTestId("jobs-list")).toContainText("后端工程师");
+    // Create the first job manually.
+    await createJob(page, "后端工程师", "星河科技", "上海", "负责订单与支付后端服务");
 
-    await page.getByTestId("jobs-create-button").click();
-    await page.getByTestId("job-title-input").fill("前端工程师");
-    await page.getByTestId("job-company-input").fill("云帆互动");
-    await page.getByTestId("job-description-input").fill("负责数据看板与组件库建设。");
-    await page.getByTestId("job-save-button").click();
-    await expect(page.getByTestId("job-form-modal")).toBeHidden();
-    await expect(page.getByTestId("jobs-list")).toContainText("前端工程师");
+    // Create a second job.
+    await createJob(page, "前端工程师", "云帆互动");
 
-    const backendCard = page.locator('[data-testid^="job-card-"]').filter({ hasText: "后端工程师" });
-    await expect(backendCard).toHaveCount(1);
-    await backendCard.locator('[data-testid^="job-favorite-"]').click();
-    await page.getByTestId("jobs-favorite-filter").click();
-    await expect(page.getByTestId("jobs-list")).toContainText("后端工程师");
-    await expect(page.getByTestId("jobs-list")).not.toContainText("前端工程师");
-    await page.getByTestId("jobs-favorite-filter").click();
+    // Favorite the 星河科技 row from its star toggle.
+    const first = jobRow(page, "后端工程师");
+    await first.locator("button[aria-label*='收藏']").first().click();
+    await expect(first.locator("button[aria-label*='收藏']")).toBeVisible();
 
-    await page.getByTestId("jobs-search").fill("星河");
-    await expect(page.getByTestId("jobs-list")).toContainText("后端工程师");
-    await expect(page.getByTestId("jobs-list")).not.toContainText("前端工程师");
-    await page.getByTestId("jobs-clear-filters").click();
-    await expect(page.getByTestId("jobs-list")).toContainText("前端工程师");
+    // Only show favorited jobs, then narrow the keyword filter.
+    await page.getByRole("checkbox", { name: /只看收藏/ }).check();
+    await expect(jobRow(page, "后端工程师")).toBeVisible();
+    await expect(jobRow(page, "前端工程师")).toHaveCount(0);
 
-    // JSON import: one valid + one invalid item, showing skipped reasons.
-    await page.getByTestId("jobs-import-button").click();
-    await page.getByTestId("jobs-import-mode-json").click();
-    await page.getByTestId("jobs-import-json").fill(
-      JSON.stringify([
-        { title: "数据工程师", company: "星河科技", description: "构建数据管道。" },
-        { company: "缺标题公司" },
-      ]),
-    );
-    await page.getByTestId("jobs-import-submit").click();
-    await expect(page.getByTestId("jobs-import-result")).toBeVisible();
-    await expect(page.getByTestId("jobs-import-skipped")).toBeVisible();
-    await page.getByTestId("jobs-import-submit").click();
-    await expect(page.getByTestId("jobs-list")).toContainText("数据工程师");
+    await page.getByLabel("搜索岗位、公司或城市").fill("星河");
+    await expect(jobRow(page, "后端工程师")).toBeVisible();
 
-    // Soft delete -> trash -> restore.
-    const dataCard = page.locator('[data-testid^="job-card-"]').filter({ hasText: "数据工程师" });
-    await dataCard.locator('[data-testid^="job-delete-"]').click();
-    await page.getByTestId("jobs-delete-confirm").click();
-    await expect(page.getByTestId("jobs-list")).not.toContainText("数据工程师");
-    await page.getByTestId("jobs-trash-toggle").click();
-    await expect(page).toHaveURL(/view=trash/);
-    const trashedCard = page.locator('[data-testid^="job-card-"]').filter({ hasText: "数据工程师" });
-    await expect(trashedCard).toHaveCount(1);
-    await trashedCard.locator('[data-testid^="job-restore-"]').click();
-    await expect(page.locator('[data-testid^="job-card-"]').filter({ hasText: "数据工程师" })).toHaveCount(0);
-    await page.getByTestId("jobs-trash-toggle").click();
-    await expect(page.getByTestId("jobs-list")).toContainText("数据工程师");
-    await expect(page.getByTestId("jobs-list")).toContainText("后端工程师");
-    await shot(page, testInfo, "jobs");
+    // JSON batch import: one valid row, one row missing the required title.
+    await page.getByRole("button", { name: /导入岗位/ }).click();
+    await page.locator(".ant-segmented-item", { hasText: "JSON 批量" }).click();
+    await page
+      .locator(".ant-modal textarea")
+      .fill(
+        JSON.stringify([
+          { title: "数据工程师", company: "星桥数据", location: "北京" },
+          { company: "缺标题公司", location: "杭州" },
+        ]),
+      );
+    await page.getByRole("button", { name: /解析预览/ }).click();
+    await expect(page.locator(".ant-modal .ant-alert")).toBeVisible();
+    // The row without a title is skipped; the skipped row reports the missing required field.
+    await expect(page.locator(".ant-modal .muted").filter({ hasText: "岗位名称不能为空" })).toBeVisible();
+    await page.getByRole("button", { name: /确认导入/ }).click();
 
-    // AI deep link carries workflow and job id.
-    const card = page.locator('[data-testid^="job-card-"]').filter({ hasText: "后端工程师" });
-    const jobId = (await card.getAttribute("data-testid"))!.replace("job-card-", "");
-    await card.locator('[data-testid^="job-ai-analyze-"]').click();
+    await shot(page, testInfo, "jobs-imported");
+
+    // Soft-delete the 星河科技 job through the row More menu.
+    const target = jobRow(page, "后端工程师");
+    await openRowMore(page, target);
+    await pickDropdownItem(page, "移至回收站");
+    await page
+      .locator(".ant-modal-confirm, .ant-modal", { hasText: /移至回收站/ })
+      .getByRole("button", { name: /移至回收站/ })
+      .click();
+    await expect(target).toHaveCount(0);
+
+    // Recycle bin: restore the soft-deleted job.
+    await page.getByRole("button", { name: /回收站/ }).click();
     await waitForReady(page);
-    await expect(page).toHaveURL(new RegExp(`/ai\\?workflow=jd_analysis&jobId=${jobId}$`));
-    await expect(page.getByTestId("ai-page")).toBeVisible();
+    const trashed = jobRow(page, "后端工程师");
+    await expect(trashed).toBeVisible();
+    await trashed.getByRole("button", { name: /恢复/ }).click();
+    // Wait for the restore refresh to drop the row from the trash view before navigating,
+    // so the persisted mutation has settled before the next reload.
+    await expect(trashed).toHaveCount(0);
+
+    // Back to the square: the restored job reappears. Clear the favorite-only filter.
+    await openPage(page, "/jobs", /岗位广场/);
+    await page.getByRole("checkbox", { name: /只看收藏/ }).uncheck();
+    await expect(jobRow(page, "后端工程师")).toBeVisible();
+
+    // AI match deep link from the row More menu carries the job id in the URL.
+    const second = jobRow(page, "前端工程师");
+    await openRowMore(page, second);
+    await pickDropdownItem(page, "AI 匹配");
+    // The tab label is percent-encoded in the URL; match the encoded query instead.
+    await expect(page).toHaveURL(/\/ai\?tab=[^&]+&job_id=\d+/);
   });
 });

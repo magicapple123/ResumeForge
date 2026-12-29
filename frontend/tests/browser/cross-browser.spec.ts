@@ -3,112 +3,144 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, openPage, shot, waitForReady } from "./helpers";
 
-async function saveProfile(page: Page, key: string): Promise<void> {
-  await page.getByTestId(`profile-save-${key}`).click();
-  await expect(page.getByTestId(`profile-dirty-${key}`)).toHaveCount(0);
-  await expect(page.getByTestId(`profile-save-${key}`)).toBeDisabled();
+/** Switch a profile section on desktop (subnav) or mobile (section select). */
+async function selectProfileSection(page: Page, name: string) {
+  const navButton = page.locator("nav.subnav button", { hasText: name }).first();
+  if (await navButton.count()) {
+    await navButton.click();
+    return;
+  }
+  await page.getByLabel("切换分区").click();
+  await page.locator(".ant-select-item-option", { hasText: name }).click();
 }
 
-test.describe("cross-browser and mobile-viewport journey", () => {
+async function addJob(page: Page, title: string, company: string, description: string) {
+  await openPage(page, "/jobs");
+  await page.getByRole("button", { name: "手动添加" }).click();
+  const modal = page.locator(".ant-modal").filter({ hasText: "手动添加岗位" }).last();
+  await modal.getByLabel("岗位名称").fill(title);
+  await modal.getByLabel("公司").fill(company);
+  await modal.getByLabel("岗位描述").fill(description);
+  await modal.getByRole("button", { name: "保存" }).click();
+  const row = page.locator(".ant-table-row, .listtile").filter({ hasText: title });
+  await expect(row.first()).toBeVisible();
+}
+
+test.describe("Cross-browser core journey", () => {
   test.beforeEach(async ({}, testInfo) => {
-    test.skip(testInfo.project.name === "chromium-desktop", "Chromium runs the extended journeys");
+    test.skip(testInfo.project.name === "chromium-desktop", "core journey runs on the non-Chromium projects");
   });
 
-  test("core data journey works and key pages fit in Firefox, WebKit and mobile viewports", async ({ page }, testInfo) => {
+  test("profile, jobs, resumes, tracker, interview, materials, search, ai, settings and home persist after reload", async ({ page }, testInfo) => {
     await openApp(page);
 
-    // Profile
-    await openPage(page, "/profile", "profile-page");
-    await page.getByTestId("profile-field-basic_info.name").fill("跨端用户");
-    await page.getByTestId("profile-field-basic_info.phone").fill("13900000003");
-    await page.getByTestId("profile-field-basic_info.job_intention").fill("后端工程师");
-    await saveProfile(page, "basic_info");
-    await page.getByTestId("profile-add-experiences").click();
-    await page.getByTestId("profile-field-experiences.company").fill("星河科技");
-    await page.getByTestId("profile-field-experiences.title").fill("后端工程师");
-    await saveProfile(page, "experiences");
-    await page.getByTestId("profile-field-summary.content").fill("跨端验证用合成资料。");
-    await saveProfile(page, "summary");
-    await shot(page, testInfo, "profile");
+    // Profile: basic info, one experience entry, summary.
+    await openPage(page, "/profile");
+    await page.getByRole("button", { name: "编辑资料" }).click();
+    await page.getByLabel("姓名").fill("跨端用户");
+    await page.getByLabel("手机").fill("13900000003");
+    await page.getByLabel("求职意向").fill("后端工程师");
+    await page.getByRole("button", { name: "保存修改" }).click();
 
-    // Jobs
-    await openPage(page, "/jobs", "jobs-page");
-    await page.getByTestId("jobs-create-button").click();
-    await page.getByTestId("job-title-input").fill("跨端测试岗位");
-    await page.getByTestId("job-company-input").fill("星河科技");
-    await page.getByTestId("job-description-input").fill("负责跨端验证与接口测试。");
-    await page.getByTestId("job-save-button").click();
-    await expect(page.getByTestId("jobs-list")).toContainText("跨端测试岗位");
-    await shot(page, testInfo, "jobs");
+    await selectProfileSection(page, "实习/工作经历");
+    await page.getByRole("button", { name: "编辑资料" }).click();
+    await page.getByRole("button", { name: "添加一条" }).click();
+    await page.getByLabel("公司/机构").fill("星河科技");
+    await page.getByLabel("职位/角色").fill("后端工程师");
+    await page.getByRole("button", { name: "保存修改" }).click();
 
-    // Resumes
-    await openPage(page, "/resumes", "resumes-page");
-    await page.getByTestId("resumes-create-button").click();
-    await page.getByTestId("resume-title-input").fill("跨端简历");
-    await page.getByTestId("resume-save-button").click();
-    const resumeCard = page.locator('[data-testid^="resume-card-"]').filter({ hasText: "跨端简历" });
-    await expect(resumeCard).toHaveCount(1);
-    await shot(page, testInfo, "resumes");
-    await resumeCard.locator('[data-testid^="resume-preview-"]').click();
-    await expect(page.getByTestId("resume-preview-document")).toContainText("跨端用户");
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("resume-preview-document")).toBeHidden();
+    await selectProfileSection(page, "个人总结/自我评价");
+    await page.getByRole("button", { name: "编辑资料" }).click();
+    await page.getByLabel("正文").fill("跨端验证用合成资料。");
+    await page.getByRole("button", { name: "保存修改" }).click();
 
-    // Tracker
-    await openPage(page, "/tracker", "tracker-page");
-    await page.getByTestId("tracker-add-track").click();
-    await page.getByTestId("track-company-input").fill("星河科技");
-    await page.getByTestId("track-title-input").fill("跨端测试岗位");
-    await page.getByTestId("track-save-button").click();
-    await expect(page.locator('[data-testid^="track-card-"]').filter({ hasText: "星河科技" })).toHaveCount(1);
-    await shot(page, testInfo, "tracker");
+    // Jobs.
+    await addJob(page, "跨端测试岗位", "星河科技", "Cross-browser fixture job description.");
 
-    // Interview
-    await openPage(page, "/interview", "interview-page");
-    await page.getByTestId("interview-tab-records").click();
-    await page.getByTestId("record-add-button").click();
-    await page.getByTestId("record-title-input").fill("跨端面试记录");
-    await page.getByTestId("record-company-input").fill("星河科技");
-    await page.getByTestId("record-save-button").click();
-    await expect(page.locator('[data-testid^="record-card-"]').filter({ hasText: "跨端面试记录" })).toHaveCount(1);
-    await shot(page, testInfo, "interview");
+    // Resume: title + header name, save to the resume center, preview shows the name.
+    await openPage(page, "/resumes");
+    await page.getByRole("button", { name: "新建简历" }).first().click();
+    const wbSave = page.getByRole("button", { name: /保存到简历中心|^保存$/ });
+    await wbSave.first().waitFor();
+    await page.getByLabel("简历标题").fill("跨端简历");
+    await page.getByLabel("姓名").fill("跨端用户");
+    await wbSave.first().click();
+    await expect(page.getByText("已保存到简历中心")).toBeVisible();
 
-    // Materials
-    await openPage(page, "/materials", "materials-page");
-    await page.getByTestId("materials-upload-input").setInputFiles({
+    await openPage(page, "/resumes");
+    const resumeRow = page.locator(".ant-table-row, .listtile").filter({ hasText: "跨端简历" }).first();
+    await expect(resumeRow).toBeVisible();
+    await resumeRow.getByRole("button", { name: "预览" }).click();
+    const visiblePaper = page.locator("article.rfpaper:not(.measure)").first();
+    await visiblePaper.waitFor();
+    await expect(visiblePaper).toContainText("跨端用户");
+    await shot(page, testInfo, "cross-browser-resume-preview");
+    await page.goto("./resumes");
+    await waitForReady(page);
+
+    // Tracker.
+    await openPage(page, "/tracker");
+    await page.getByRole("button", { name: "添加投递" }).first().click();
+    const trackModal = page.locator(".ant-modal").filter({ hasText: "添加投递" }).last();
+    await trackModal.getByLabel("岗位名称").fill("跨端测试岗位");
+    await trackModal.getByLabel("公司").fill("星河科技");
+    await trackModal.getByRole("button", { name: "保存" }).click();
+    await expect(page.locator(".trackrow").filter({ hasText: "星河科技" })).toBeVisible();
+
+    // Interview record.
+    await openPage(page, "/interview");
+    await page.locator(".ant-segmented-item").filter({ hasText: "面试记录" }).click();
+    await page.getByRole("button", { name: "添加记录" }).first().click();
+    const recordModal = page.locator(".ant-modal").filter({ hasText: "添加面试记录" }).last();
+    await recordModal.getByLabel("标题").fill("跨端面试记录");
+    await recordModal.getByLabel("公司").fill("星河科技");
+    await recordModal.getByRole("button", { name: "保存" }).click();
+    const record = page.locator(".line, .panel").filter({ hasText: "跨端面试记录" });
+    await expect(record.first()).toBeVisible();
+
+    // Materials upload.
+    await openPage(page, "/materials");
+    await page.locator('input[type="file"]').setInputFiles({
       name: "cross-browser.txt",
       mimeType: "text/plain",
-      buffer: Buffer.from("Synthetic cross-browser attachment.\n"),
+      buffer: Buffer.from("cross-browser fixture"),
     });
-    await expect(page.locator('[data-testid^="materials-row-"]').filter({ hasText: "cross-browser.txt" })).toHaveCount(1);
-    await shot(page, testInfo, "materials");
+    await expect(page.locator(".line").filter({ hasText: "cross-browser.txt" })).toBeVisible();
 
-    // Search across local records
-    await openPage(page, "/search?q=星河", "search-page");
-    await expect(page.getByTestId("search-group-job")).toBeVisible();
-    await expect(page.getByTestId("search-group-profile")).toBeVisible();
-    await shot(page, testInfo, "search");
+    // Search: job and profile both match the company keyword.
+    await openPage(page, "/search");
+    await page.getByLabel("搜索当前数据集中的岗位、简历、附件与进度").fill("星河");
+    await expect(
+      page.locator(".line").filter({ has: page.locator(".ant-tag", { hasText: "岗位" }) }),
+    ).toBeVisible();
+    await expect(
+      page.locator(".line").filter({ has: page.locator(".ant-tag", { hasText: "资料" }) }),
+    ).toBeVisible();
 
-    // AI workspace (empty context) and settings
-    await openPage(page, "/ai", "ai-page");
-    await expect(page.getByTestId("ai-config-card")).toBeVisible();
-    await expect(page.getByTestId("ai-workflow-card")).toBeVisible();
-    await shot(page, testInfo, "ai");
-    await openPage(page, "/settings", "settings-page");
-    await expect(page.getByTestId("settings-backup-card")).toBeVisible();
-    await shot(page, testInfo, "settings");
+    // AI: empty history context.
+    await openPage(page, "/ai");
+    await expect(page.getByText("还没有保存过 AI 运行记录")).toBeVisible();
 
-    // Home dashboard and a reload confirm persistence in this engine.
-    await page.goto("./");
-    await expect(page.getByTestId("home-page")).toBeVisible();
-    await expect(page.getByTestId("home-stat-jobs")).toContainText("1");
-    await shot(page, testInfo, "home");
+    // Settings: backup section card.
+    await openPage(page, "/settings");
+    await selectProfileSection(page, "全量备份");
+    await expect(page.getByRole("button", { name: "导出全量备份" })).toBeVisible();
+
+    // Home: job count, then reload and verify resume count plus persisted records.
+    await openPage(page, "/");
+    await expect(page.locator(".metric").filter({ hasText: "岗位总数" }).locator("strong")).toHaveText("1");
+
     await page.reload();
     await waitForReady(page);
-    await expect(page.getByTestId("home-stat-resumes")).toContainText("1");
-    await openPage(page, "/jobs", "jobs-page");
-    await expect(page.getByTestId("jobs-list")).toContainText("跨端测试岗位");
-    await openPage(page, "/profile", "profile-page");
-    await expect(page.getByTestId("profile-field-basic_info.name")).toHaveValue("跨端用户");
+    await expect(page.locator(".metric").filter({ hasText: "已生成简历" }).locator("strong")).toHaveText("1");
+
+    await openPage(page, "/jobs");
+    await expect(page.locator(".ant-table-row, .listtile").filter({ hasText: "跨端测试岗位" })).toBeVisible();
+    await openPage(page, "/resumes");
+    await expect(page.locator(".ant-table-row, .listtile").filter({ hasText: "跨端简历" })).toBeVisible();
+    await openPage(page, "/profile");
+    await page.getByRole("button", { name: "编辑资料" }).first().click();
+    await expect(page.getByLabel("姓名")).toHaveValue("跨端用户");
+    await shot(page, testInfo, "cross-browser-home");
   });
 });
