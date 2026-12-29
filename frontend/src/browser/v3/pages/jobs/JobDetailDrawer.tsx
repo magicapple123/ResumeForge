@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
-/** Job detail drawer (S08): real record fields, plus entries into editing, resume and AI flows. */
+/** Lite job detail drawer: real record fields and entries into job-bound workflows. */
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { Button, Drawer, Tag } from "antd";
 import { useEffect, useState } from "react";
@@ -16,8 +16,10 @@ export interface JobDetailDrawerProps {
   onClose: () => void;
   onEdit: (job: JobRecord) => void;
   onResume: (job: JobRecord) => void;
-  onAi: (job: JobRecord) => void;
-  onTrack: (job: JobRecord) => void;
+  onAnalyze: (job: JobRecord) => void;
+  onMatch: (job: JobRecord) => void;
+  onBank: (job: JobRecord) => void;
+  onMock: (job: JobRecord) => void;
 }
 
 export default function JobDetailDrawer({
@@ -25,8 +27,10 @@ export default function JobDetailDrawer({
   onClose,
   onEdit,
   onResume,
-  onAi,
-  onTrack,
+  onAnalyze,
+  onMatch,
+  onBank,
+  onMock,
 }: JobDetailDrawerProps) {
   const { t } = useI18n();
   const { small } = useV3();
@@ -42,20 +46,19 @@ export default function JobDetailDrawer({
   const requirementText = view
     ? [view.description, view.requirements].filter(Boolean).join("\n")
     : "";
-
   return (
     <Drawer
       open={job !== null}
-      title={V3.s_77d6d48c}
+      title={V3.lite_job_detail}
       onClose={onClose}
-      size={small ? "100%" : 490}
+      size={small ? "100%" : 520}
       destroyOnHidden
       footer={
         view ? (
-          <div className="row end">
-            <Button onClick={() => onEdit(view)}>{V3.s_2f458441}</Button>
+          <div className="row end wrap">
+            <Button onClick={() => onEdit(view)}>{V3.lite_job_edit}</Button>
             <Button type="primary" onClick={() => onResume(view)}>
-              {V3.s_a3d7c524}
+              {V3.lite_job_create_resume}
             </Button>
           </div>
         ) : null
@@ -69,9 +72,9 @@ export default function JobDetailDrawer({
           </div>
           <div className="row wrap">
             <JobStatusTag value={view.status} />
-            <b>{view.salary || V3.s_f8ce506c}</b>
+            <b className="wage">{view.salary}</b>
           </div>
-          <h2>{V3.s_1b54982f}</h2>
+          <h2>{V3.lite_job_requirements}</h2>
           {view.keywords.length > 0 ? (
             <div className="row wrap">
               {view.keywords.map((keyword) => (
@@ -79,17 +82,21 @@ export default function JobDetailDrawer({
               ))}
             </div>
           ) : null}
-          <p style={{ whiteSpace: "pre-wrap" }}>{requirementText || V3.s_135a75e5}</p>
-          <h2>{V3.s_e0361480}</h2>
-          <p style={{ whiteSpace: "pre-wrap" }}>{view.note || V3.s_bc60089c}</p>
+          <p style={{ whiteSpace: "pre-wrap" }}>{requirementText || V3.lite_job_no_text}</p>
+          <h2>{V3.lite_job_note}</h2>
+          <p style={{ whiteSpace: "pre-wrap" }}>{view.note || V3.lite_job_no_note}</p>
           <div className="row wrap">
-            <LinkBtn className="self" onClick={() => onAi(view)}>
-              {V3.s_84dc9e10}
-              <ArrowRightOutlined />
+            <LinkBtn onClick={() => onAnalyze(view)}>
+              {V3.lite_jd_analysis} <ArrowRightOutlined />
             </LinkBtn>
-            <LinkBtn className="self" onClick={() => onTrack(view)}>
-              {V3.s_f77ba4ac}
-              <ArrowRightOutlined />
+            <LinkBtn onClick={() => onMatch(view)}>
+              {V3.lite_match_analysis} <ArrowRightOutlined />
+            </LinkBtn>
+            <LinkBtn onClick={() => onBank(view)}>
+              {V3.lite_job_generate_bank} <ArrowRightOutlined />
+            </LinkBtn>
+            <LinkBtn onClick={() => onMock(view)}>
+              {V3.lite_job_mock} <ArrowRightOutlined />
             </LinkBtn>
           </div>
         </div>

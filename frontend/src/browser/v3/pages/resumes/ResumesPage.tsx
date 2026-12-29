@@ -95,7 +95,9 @@ export default function ResumesPage() {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("all");
   const [sort, setSort] = useState<"updated" | "title">("updated");
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(
+    () => new URLSearchParams(window.location.search).get("new") === "1",
+  );
   const [renaming, setRenaming] = useState<Row | null>(null);
   const [renameText, setRenameText] = useState("");
   const [busy, setBusy] = useState(false);

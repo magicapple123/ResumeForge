@@ -226,6 +226,8 @@ export default function V3Shell() {
         selectedKey={key}
         pageLabelKey={labelKey}
         pageTitle={pageTitle}
+        shellTitle={V3.lite_shell_title}
+        brandCaption={V3.lite_brand_caption}
         headerActions={
           <V3Header
             saveStatus={saveStatus}

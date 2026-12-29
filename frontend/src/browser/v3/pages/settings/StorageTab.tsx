@@ -11,7 +11,6 @@ import { formatBytes, formatDateTime } from "../../../ui/format";
 import { useV3 } from "../../ui/context";
 import { useAsyncData } from "../../ui/data";
 import { LinkBtn, Panel } from "../../ui/primitives";
-import BackupActions from "./BackupActions";
 
 const PERSIST_LABEL: Record<StorageStatus["permission"], string> = {
   granted: V3.s_eb58e327,
@@ -32,7 +31,7 @@ const PERSIST_COLOR: Record<StorageStatus["permission"], string> = {
 export default function StorageTab() {
   const platform = useBrowserPlatform();
   const { t, locale } = useI18n();
-  const { message, go } = useV3();
+  const { message } = useV3();
   const status = useAsyncData<StorageStatus>(() => platform.storage.getStatus(), [platform]);
   const [busy, setBusy] = useState<"persist" | "estimate" | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -128,16 +127,6 @@ export default function StorageTab() {
               </Button>
             </div>
           </div>
-        </div>
-      </Panel>
-      <Panel title={V3.s_64981fe0}>
-        <div className="padded stack">
-          <p>{V3.s_c25fe686}</p>
-          <BackupActions>
-            <LinkBtn onClick={() => go(`/settings?tab=${encodeURIComponent(V3.s_64c37620)}`)}>
-              {V3.s_d2873bb5}
-            </LinkBtn>
-          </BackupActions>
         </div>
       </Panel>
     </>

@@ -8,6 +8,7 @@ import type {
   BackupPreview,
 } from "../core/backup/types";
 import type { AiService } from "../core/ai/types";
+import type { LiteOverwriteResult } from "../core/importOverwrite";
 import type { SqlParam } from "../core/sqlite";
 
 export type { AiService } from "../core/ai/types";
@@ -21,6 +22,7 @@ export type {
   CredentialStrippingSummary,
 } from "../core/backup/types";
 export type { BackupHistoryEntry, DatasetSummary, SaveStatus } from "../core/model";
+export type { LiteOverwriteResult } from "../core/importOverwrite";
 
 export interface RunResult {
   changes: number;
@@ -82,6 +84,8 @@ export interface BackupPort {
   /** New mode creates new datasets and leaves the active dataset untouched. */
   import(bytes: Uint8Array, options: BackupImportOptions): Promise<BackupImportResult>;
   exportAll(options?: { fileName?: string }): Promise<BackupExportResult>;
+  /** Lite only: validate and overwrite the single library in place (no new dataset). */
+  restoreOverwrite?(bytes: Uint8Array, fileName?: string): Promise<LiteOverwriteResult>;
   history(): Promise<BackupHistoryEntry[]>;
 }
 

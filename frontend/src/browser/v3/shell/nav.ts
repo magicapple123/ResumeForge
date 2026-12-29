@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { V3 } from "../../../i18n/messages/browser/v3/browserV3";
-/** Lite navigation: exactly the seven modules kept in the browser edition. */
+/** Lite navigation: exactly the seven modules kept in the browser edition, in prototype order. */
 import { AppstoreOutlined, RobotOutlined } from "@ant-design/icons";
 import { createElement } from "react";
 import type { ReactNode } from "react";
@@ -13,8 +13,6 @@ export interface V3NavItem {
   group: "primary" | "space";
 }
 
-const LITE_KEYS = ["/", "/jobs", "/resumes", "/interview", "/profile", "/settings"];
-
 const NAMES: Record<string, string> = {
   "/": V3.s_ff93ad0e,
   "/jobs": V3.s_ec045bba,
@@ -25,32 +23,26 @@ const NAMES: Record<string, string> = {
   "/ai": V3.s_247ce472,
 };
 
-const primary = NAVIGATION_ITEMS.filter(
-  (item) => LITE_KEYS.includes(item.key) && item.group === "primary",
-).map((item) => ({
-  key: item.key,
-  name: NAMES[item.key] ?? item.key,
-  icon: item.icon,
-  group: "primary" as const,
-}));
-const space: V3NavItem[] = [
-  ...NAVIGATION_ITEMS.filter((item) => LITE_KEYS.includes(item.key) && item.group === "space").map(
-    (item) => ({
-      key: item.key,
-      name: NAMES[item.key] ?? item.key,
-      icon: item.icon,
-      group: "space" as const,
-    }),
-  ),
-  {
-    key: "/ai",
-    name: NAMES["/ai"],
-    icon: createElement(RobotOutlined),
-    group: "space" as const,
-  },
-];
+const desktopIcon = (key: string): ReactNode =>
+  NAVIGATION_ITEMS.find((item) => item.key === key)?.icon ?? createElement(AppstoreOutlined);
 
-export const NAV: V3NavItem[] = [...primary, ...space];
+const item = (key: string, group: V3NavItem["group"], icon?: ReactNode): V3NavItem => ({
+  key,
+  name: NAMES[key] ?? key,
+  icon: icon ?? desktopIcon(key),
+  group,
+});
+
+/** Prototype order: home/jobs/resumes/profile/interview, then AI collaboration and settings. */
+export const NAV: V3NavItem[] = [
+  item("/", "primary"),
+  item("/jobs", "primary"),
+  item("/resumes", "primary"),
+  item("/profile", "primary"),
+  item("/interview", "primary"),
+  item("/ai", "space", createElement(RobotOutlined)),
+  item("/settings", "space"),
+];
 
 /** Retained for shared overlay code: Lite exposes no desktop-only placeholders. */
 export const DESKTOP_ONLY: Record<string, [string, string, string, string, string]> = {};

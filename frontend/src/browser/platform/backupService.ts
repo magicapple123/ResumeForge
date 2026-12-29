@@ -7,6 +7,7 @@ import { BrowserError } from "../core/errors";
 import { buildBrowserBackup } from "../core/backup/export";
 import { inspectBrowserBackup } from "../core/backup/inspect";
 import { applyPreparedImport } from "../core/importStore";
+import { overwriteActiveFromPrepared, type LiteOverwriteResult } from "../core/importOverwrite";
 import type { BackupImportOptions, BackupImportResult, BackupPreview } from "../core/backup/types";
 import type { BackupHistoryEntry } from "../core/model";
 import type { BackupPort } from "./contracts";
@@ -34,6 +35,23 @@ export class BrowserBackupService implements BackupPort {
 
   async inspect(bytes: Uint8Array): Promise<BackupPreview> {
     return (await inspectBrowserBackup(bytes, this.engine)).preview;
+  }
+
+  async restoreOverwrite(bytes: Uint8Array, fileName?: string): Promise<LiteOverwriteResult> {
+    const { prepared } = await inspectBrowserBackup(bytes, this.engine);
+    if (prepared.shape !== "single" || prepared.datasets.length !== 1) {
+      throw new BrowserError("backup.importFailed", {
+        detail: "lite restore requires a single-library backup",
+      });
+    }
+    const expected = await this.store.readActiveDbGeneration();
+    const result = await overwriteActiveFromPrepared(this.store, prepared, expected, {
+      fileName,
+      now: this.now(),
+    });
+    await this.db.reload();
+    this.onBackupRecorded();
+    return result;
   }
 
   async import(bytes: Uint8Array, options: BackupImportOptions): Promise<BackupImportResult> {

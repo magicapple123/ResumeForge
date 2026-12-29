@@ -34,6 +34,10 @@ export interface AppShellScaffoldProps {
   pageLabelKey?: MessageKey;
   /** Optional literal mobile page title (browser edition keeps prototype copy). */
   pageTitle?: string;
+  /** Optional edition-specific overrides; desktop leaves them unset and keeps its catalog copy. */
+  shellTitle?: string;
+  brandCaption?: string;
+  guideLabel?: string;
   headerActions: ReactNode;
   onBrandClick: () => void;
   brandTestId?: string;
@@ -62,6 +66,9 @@ export default function AppShellScaffold({
   onNavigate,
   pageLabelKey,
   pageTitle,
+  shellTitle,
+  brandCaption,
+  guideLabel,
   headerActions,
   onBrandClick,
   brandTestId,
@@ -117,7 +124,9 @@ export default function AppShellScaffold({
                   </span>
                 </Tooltip>
               </span>
-              <span className="app-brand-caption">{t("navigation.shell.brandCaption")}</span>
+              <span className="app-brand-caption">
+                {brandCaption ?? t("navigation.shell.brandCaption")}
+              </span>
             </span>
             {canToggleSider && !siderCollapsed ? (
               <Tooltip title={t("navigation.shell.collapse")}>
@@ -148,10 +157,10 @@ export default function AppShellScaffold({
                 type="text"
                 icon={<QuestionCircleOutlined />}
                 onClick={onOpenGuide}
-                aria-label={t("navigation.guide.open")}
+                aria-label={guideLabel ?? t("navigation.guide.open")}
                 data-testid={guideTestId}
               >
-                <span className="app-guide-label">{t("navigation.guide.open")}</span>
+                <span className="app-guide-label">{guideLabel ?? t("navigation.guide.open")}</span>
               </Button>
             </div>
           </div>
@@ -181,7 +190,7 @@ export default function AppShellScaffold({
               </Tooltip>
             ) : null}
             <Typography.Text strong className="app-header-title">
-              {t("navigation.shell.title")}
+              {shellTitle ?? t("navigation.shell.title")}
               <span className="app-header-page-label">{pageTitle ?? t(resolvedPageLabelKey)}</span>
             </Typography.Text>
             {headerActions}

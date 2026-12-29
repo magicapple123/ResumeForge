@@ -11,7 +11,7 @@ import { downloadBlob } from "../../../ui/download";
 import { errorText } from "../../../ui/errorText";
 import { formatBytes, formatDateTime } from "../../../ui/format";
 import { useV3 } from "../../ui/context";
-import BackupImportDrawer from "./BackupImportDrawer";
+import LiteRestoreModal from "./LiteRestoreModal";
 
 export default function BackupActions({ children }: { children?: ReactNode }) {
   const platform = useBrowserPlatform();
@@ -59,7 +59,7 @@ export default function BackupActions({ children }: { children?: ReactNode }) {
           {V3.s_80dff109}
         </Button>
         <Button icon={<UploadOutlined />} onClick={() => setImportOpen(true)}>
-          {V3.s_9b2151ae}
+          {V3.lite_select_backup}
         </Button>
         {children}
       </div>
@@ -140,7 +140,7 @@ export default function BackupActions({ children }: { children?: ReactNode }) {
           </div>
         ) : null}
       </Drawer>
-      <BackupImportDrawer open={importOpen} onClose={() => setImportOpen(false)} />
+      <LiteRestoreModal open={importOpen} onClose={() => setImportOpen(false)} />
     </>
   );
 }

@@ -1,352 +1,446 @@
 // SPDX-License-Identifier: Apache-2.0
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
-/** Home page (S01/S02): real local counts, reminders, todo, shortcuts and recent records. */
+/** Home page (Lite): real local counts, recent records, practice status, backup and desktop entry. */
 import {
-  AppstoreOutlined,
+  ArrowRightOutlined,
+  CloudDownloadOutlined,
   DatabaseOutlined,
-  EditOutlined,
+  DesktopOutlined,
   FileTextOutlined,
+  FormOutlined,
+  PlusOutlined,
   RightOutlined,
-  RocketOutlined,
+  RobotOutlined,
   SearchOutlined,
-  ThunderboltOutlined,
 } from "@ant-design/icons";
-import { Checkbox, Steps } from "antd";
+import { Button, Progress, Tag } from "antd";
 import type { CSSProperties, ReactNode } from "react";
-import type { ReminderRow } from "../../../features/tracker/reminderRepository";
+import { useState } from "react";
+import { useI18n } from "../../../../i18n/i18nContext";
+import { PROFILE_SECTIONS } from "../../../core/contract";
+import type { BrowserDatabasePort } from "../../../platform/contracts";
 import { useBrowserPlatform } from "../../../platform/context";
-import { templateName } from "../../ui/resumeLabels";
-import { ReminderCard, formatShort } from "./HomeReminders";
-import { useAsyncData } from "../../ui/data";
+import { errorText } from "../../../ui/errorText";
+import { shortTime, useAsyncData } from "../../ui/data";
 import { useV3 } from "../../ui/context";
 import { Action, Blank, LinkBtn, Panel } from "../../ui/primitives";
-import { navIcon, nameOf } from "../../shell/nav";
+import { templateKeyFrom, templateName } from "../../ui/resumeLabels";
+import { TEMPLATE_COLOR, TEMPLATE_ORDER } from "../resumes/workbenchTypes";
+import { headerText } from "../resumes/workbenchDoc";
+import { fetchResumeRow, workFromRow } from "../resumes/resumeStore";
+import JobFormModal from "../jobs/JobFormModal";
 
-const DEFAULT_SHORTCUTS = ["/jobs", "/resumes", "/tracker", "/interview", "/ai"];
-const SHORTCUTS_PREF = "browser.v3.shortcuts";
-
+interface SessionRow {
+  id: number;
+  job_title: string;
+  company: string;
+  rounds: number;
+  status: string;
+  updated_at: string;
+  created_at: string;
+}
+interface ResumeItem {
+  id: number;
+  title: string;
+  template: string;
+  updatedAt: string;
+  name: string;
+}
+interface JobItem {
+  id: number;
+  title: string;
+  company: string;
+  location: string;
+  salary: string;
+}
+interface ActiveSession {
+  id: number;
+  jobTitle: string;
+  company: string;
+  answered: number;
+  rounds: number;
+}
+interface FinishedSession {
+  id: number;
+  jobTitle: string;
+  updatedAt: string;
+}
 interface HomeData {
-  jobs: {
-    id: number;
-    title: string;
-    company: string;
-    location: string;
-    status: string;
-    updated_at: string;
-    posted_at: string;
-  }[];
-  resumes: { id: number; title: string; jobTitle: string; template: string; updatedAt: string }[];
-  reminders: ReminderRow[];
-  trackCount: number;
-  profileCount: number;
-  interviewCount: number;
-  shortcuts: string[];
+  name: string;
+  complete: number;
+  resumes: ResumeItem[];
+  jobs: JobItem[];
+  active: ActiveSession | null;
+  finished: FinishedSession | null;
+  sessions: number;
 }
 
-const EMPTY_HOME: HomeData = {
-  jobs: [],
+const EMPTY: HomeData = {
+  name: "",
+  complete: 0,
   resumes: [],
-  reminders: [],
-  trackCount: 0,
-  profileCount: 0,
-  interviewCount: 0,
-  shortcuts: DEFAULT_SHORTCUTS,
+  jobs: [],
+  active: null,
+  finished: null,
+  sessions: 0,
 };
+
+function parseValues(raw: unknown): Record<string, unknown> {
+  if (typeof raw !== "string") return (raw ?? {}) as Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function loadHome(db: BrowserDatabasePort): Promise<HomeData> {
+  const [profileRows, resumeMeta, jobs, sessions] = await Promise.all([
+    db.all<{ section_key: string; values: unknown }>(
+      'SELECT section_key, "values" FROM profile_entry WHERE deleted_at IS NULL',
+    ),
+    db.all<{ id: number; title: string; template: string; updated_at: string; created_at: string }>(
+      "SELECT id, title, template, updated_at, created_at FROM resume_record WHERE deleted_at IS NULL ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 3",
+    ),
+    db.all<JobItem>(
+      "SELECT id, title, company, location, salary FROM job WHERE deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 4",
+    ),
+    db.all<{
+      id: number;
+      job_title: string;
+      company: string;
+      rounds: number;
+      status: string;
+      updated_at: string;
+      created_at: string;
+    }>(
+      "SELECT id, job_title, company, rounds, status, updated_at, created_at FROM interview_session ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 50",
+    ),
+  ]);
+  let name = "";
+  const filled = new Set<string>();
+  for (const row of profileRows) {
+    const values = parseValues(row.values);
+    for (const [key, value] of Object.entries(values)) {
+      if (String(value ?? "").trim()) filled.add(row.section_key);
+      if (!name && (key === "basic_info.name" || key === "name")) name = String(value ?? "").trim();
+    }
+  }
+  const complete = PROFILE_SECTIONS.reduce(
+    (count, section) => count + (filled.has(section.key) ? 1 : 0),
+    0,
+  );
+  const resumes: ResumeItem[] = [];
+  for (const row of resumeMeta) {
+    let candidate = "";
+    let template = row.template;
+    try {
+      const full = await fetchResumeRow(db, row.id);
+      if (full) {
+        const loaded = workFromRow(full);
+        candidate = headerText(loaded.work.doc, V3.s_name_place).trim();
+        template = loaded.work.template || template;
+      }
+    } catch {
+      // A damaged row should still be listed; editing it will surface the real error.
+    }
+    resumes.push({
+      id: row.id,
+      title: row.title,
+      template,
+      updatedAt: row.updated_at || row.created_at,
+      name: candidate,
+    });
+  }
+  const active = sessions.find((s: SessionRow) => s.status === "active") ?? null;
+  let answered = 0;
+  if (active) {
+    const count = await db.get<{ total: number }>(
+      "SELECT COUNT(*) AS total FROM interview_message WHERE session_id = ? AND role = 'user' AND phase = 'interview'",
+      [active.id],
+    );
+    answered = Number(count?.total ?? 0);
+  }
+  const finished = sessions.find((s: SessionRow) => s.status === "finished") ?? null;
+  return {
+    name,
+    complete,
+    resumes,
+    jobs,
+    active: active
+      ? {
+          id: active.id,
+          jobTitle: active.job_title,
+          company: active.company,
+          answered,
+          rounds: Math.max(1, active.rounds || 1),
+        }
+      : null,
+    finished: finished
+      ? {
+          id: finished.id,
+          jobTitle: finished.job_title,
+          updatedAt: finished.updated_at || finished.created_at,
+        }
+      : null,
+    sessions: sessions.length,
+  };
+}
+
+function Row({
+  title,
+  sub,
+  left,
+  onClick,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  left?: ReactNode;
+  onClick?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="lr">
+      {left}
+      <div className="grow">
+        {onClick ? (
+          <Button className="txt" type="text" onClick={onClick}>
+            {title}
+          </Button>
+        ) : (
+          <strong>{title}</strong>
+        )}
+        {sub ? <small>{sub}</small> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default function HomePage() {
   const platform = useBrowserPlatform();
-  const { go, open, refreshKey } = useV3();
+  const { go, open, refresh, refreshKey } = useV3();
+  const { t } = useI18n();
   const db = platform.db;
-
-  const state = useAsyncData<HomeData>(async () => {
-    const [jobRes, resumeRows, reminders, tracks, profileCount, interviewCount, shortcuts] =
-      await Promise.all([
-        db.all<HomeData["jobs"][number]>(
-          "SELECT id, title, company, location, status, updated_at, posted_at FROM job WHERE deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 500",
-        ),
-        db.all<{
-          id: number;
-          title: string;
-          job_title: string;
-          template: string;
-          updated_at: string;
-          created_at: string;
-        }>(
-          "SELECT id, title, job_title, template, updated_at, created_at FROM resume_record WHERE deleted_at IS NULL AND draft = 0 ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 500",
-        ),
-        db.all<ReminderRow>(
-          "SELECT id, title, remind_at, kind, status, track_id, job_id, resume_id, note, recurrence, recurrence_until, last_notified_at, external_resume_id, source_mail_message_id, created_at, updated_at, deleted_at, NULL AS occurrence_status FROM reminder WHERE deleted_at IS NULL ORDER BY remind_at ASC LIMIT 200",
-        ),
-        db.get<{ total: number }>(
-          "SELECT COUNT(*) AS total FROM application_track WHERE deleted_at IS NULL",
-        ),
-        db.get<{ total: number }>(
-          "SELECT COUNT(*) AS total FROM profile_entry WHERE deleted_at IS NULL",
-        ),
-        db.get<{ total: number }>(
-          "SELECT (SELECT COUNT(*) FROM interview_experience WHERE deleted_at IS NULL) + (SELECT COUNT(*) FROM question_bank_record WHERE deleted_at IS NULL) + (SELECT COUNT(*) FROM interview_review_record WHERE deleted_at IS NULL) AS total",
-        ),
-        platform.prefs.get<string[] | null>(SHORTCUTS_PREF, null),
-      ]);
-    const storedShortcuts =
-      Array.isArray(shortcuts) && shortcuts.length > 0
-        ? shortcuts.filter((key) => key !== "/" && key !== "/search")
-        : DEFAULT_SHORTCUTS;
-    return {
-      jobs: jobRes,
-      resumes: resumeRows.map((r) => ({
-        id: r.id,
-        title: r.title,
-        jobTitle: r.job_title,
-        template: r.template,
-        updatedAt: r.updated_at || r.created_at,
-      })),
-      reminders,
-      trackCount: Number(tracks?.total ?? 0),
-      profileCount: Number(profileCount?.total ?? 0),
-      interviewCount: Number(interviewCount?.total ?? 0),
-      shortcuts: storedShortcuts,
-    };
-  }, [platform, refreshKey]);
-
+  const state = useAsyncData<HomeData>(() => loadHome(db), [db, refreshKey]);
+  const [jobOpen, setJobOpen] = useState(false);
   if (state.loading && !state.data) return <div className="v3-loading">{V3.s_300ee3de}</div>;
-  const data = state.data ?? EMPTY_HOME;
-  const openJobs = data.jobs.filter((j) => j.status === V3.s_505002a2).length;
-  const first = data.resumes.length === 0 && data.trackCount === 0;
-
-  const metrics: [string, number, ReactNode, string, string][] = [
-    [V3.s_eb1ace44, data.jobs.length, <SearchOutlined key="i" />, "/jobs", "blue"],
-    [V3.s_f33502d6, openJobs, <RocketOutlined key="i" />, V3.s_3df6b4fd, "green"],
-    [V3.s_1d6c5f24, data.resumes.length, <FileTextOutlined key="i" />, "/resumes", "purple"],
+  if (state.error && !state.data) {
+    return (
+      <Panel>
+        <div className="padded">
+          <Blank title={errorText(t, state.error)} />
+        </div>
+      </Panel>
+    );
+  }
+  const d = state.data ?? EMPTY;
+  const rate = Math.round((d.complete / PROFILE_SECTIONS.length) * 100);
+  const metrics: [string, string | number, ReactNode, string][] = [
+    [V3.lite_stat_resumes, d.resumes.length, <FileTextOutlined key="i" />, "/resumes"],
+    [V3.lite_stat_jobs, d.jobs.length, <SearchOutlined key="i" />, "/jobs"],
+    [V3.lite_stat_interviews, d.sessions, <RobotOutlined key="i" />, "/interview"],
+    [V3.lite_stat_profile, V3.t_lite_profile_rate(rate), <DatabaseOutlined key="i" />, "/profile"],
   ];
-
-  const todo = [
-    {
-      title: V3.s_2cdae8c4,
-      note: data.profileCount ? V3.s_b21dade5 : V3.s_fd833c87,
-      url: "/profile",
-      done: data.profileCount > 0,
-    },
-    {
-      title: V3.s_feb7efb7,
-      note: data.resumes.length ? V3.t_b54c83cc(data.resumes.length) : V3.s_ed07f8be,
-      url: "/resumes",
-      done: data.resumes.length > 0,
-    },
-    {
-      title: V3.s_fd2c1523,
-      note: data.interviewCount ? V3.s_c5b352d2 : V3.s_414d83d3,
-      url: "/interview",
-      done: data.interviewCount > 0,
-    },
-  ];
-  const doneCount = todo.filter((t) => t.done).length;
-  const stepsCurrent = data.profileCount === 0 ? 0 : data.jobs.length === 0 ? 1 : 2;
-
   return (
     <>
-      {first ? (
-        <Panel
-          title={V3.s_9d724d63}
-          icon={<RocketOutlined />}
-          extra={<LinkBtn onClick={() => open("guide")}>{V3.s_06c1e769}</LinkBtn>}
-        >
-          <div className="padded stack">
-            <Steps
-              size="small"
-              current={stepsCurrent}
-              items={[
-                { title: V3.s_f9d646df, description: V3.s_4a0569f5 },
-                { title: V3.s_92adc25c, description: V3.s_c6e4a5de },
-                { title: V3.s_41a7426b, description: V3.s_fc16e8ea },
-              ]}
-            />
-            <div className="row wrap">
-              <Action
-                type="primary"
-                onClick={() =>
-                  go(
-                    data.profileCount === 0
-                      ? "/profile"
-                      : data.jobs.length === 0
-                        ? "/jobs"
-                        : "/resumes",
-                  )
-                }
-              >
-                {data.profileCount === 0
-                  ? V3.s_278c91fc
-                  : data.jobs.length === 0
-                    ? V3.s_bf81bef8
-                    : V3.s_6866e9ae}
-              </Action>
-              <LinkBtn onClick={() => go(V3.s_9d01050d)}>{V3.s_03ac30ee}</LinkBtn>
-            </div>
-          </div>
-        </Panel>
-      ) : null}
-
-      <div className="metrics">
-        {metrics.map(([label, value, ico, link, cls]) => (
+      <div className="welcome">
+        <div>
+          <h1>
+            {!d.resumes.length && !d.jobs.length && !d.name
+              ? V3.lite_welcome_empty
+              : `${V3.lite_hello_prefix}${d.name}`}
+          </h1>
+          <small>{V3.lite_home_subtitle}</small>
+        </div>
+        <div className="quick">
+          <Action type="primary" icon={<PlusOutlined />} onClick={() => go("/resumes?new=1")}>
+            {V3.lite_new_resume}
+          </Action>
+          <Action icon={<FormOutlined />} onClick={() => setJobOpen(true)}>
+            {V3.lite_add_job}
+          </Action>
+          <Action icon={<RobotOutlined />} onClick={() => go("/interview")}>
+            {V3.lite_mock_interview}
+          </Action>
+        </div>
+      </div>
+      <div className="stats">
+        {metrics.map(([label, value, icon, to], index) => (
           <a
-            href={`#${link}`}
-            className={`metric ${cls}`}
             key={label}
+            href={`#${to}`}
             onClick={(event) => {
               event.preventDefault();
-              go(link);
+              go(to);
             }}
           >
-            <span className="symbol">{ico}</span>
+            <span className={`sym c${index}`}>{icon}</span>
             <div>
-              <div>{label}</div>
+              <small>{label}</small>
               <strong>{value}</strong>
             </div>
-            <RightOutlined className="turn" />
+            <RightOutlined />
           </a>
         ))}
       </div>
-
-      <div className={first ? "" : "focusgrid"}>
-        <ReminderCard list={data.reminders} />
-        {!first ? (
+      <div className="homecols">
+        <div className="stack">
           <Panel
-            title={V3.s_749289cd}
-            icon={<ThunderboltOutlined />}
+            title={V3.lite_recent_resumes}
+            icon={<FileTextOutlined />}
             extra={
-              <span className="muted">
-                {doneCount} / {todo.length} {V3.s_6666f97c}
-              </span>
+              <LinkBtn onClick={() => go("/resumes")}>
+                {V3.lite_view_all} <RightOutlined />
+              </LinkBtn>
             }
           >
-            <div className="lines">
-              {todo.map((item) => (
-                <div key={item.title} className={`line todo ${item.done ? "done" : ""}`}>
-                  <Checkbox aria-label={item.title} checked={item.done} disabled />
-                  <a
-                    href={`#${item.url}`}
-                    className="row grow"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      go(item.url);
-                    }}
+            <div className="padlist">
+              {d.resumes.map((resume) => {
+                const key = templateKeyFrom(resume.template);
+                const style = {
+                  "--t": TEMPLATE_COLOR[Math.max(0, TEMPLATE_ORDER.indexOf(key))],
+                } as CSSProperties;
+                const thumb = (
+                  <div className="mini" style={style}>
+                    <b>{resume.name || resume.title}</b>
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                );
+                return (
+                  <Row
+                    key={resume.id}
+                    left={thumb}
+                    title={resume.title}
+                    sub={`${templateName(key)} · ${shortTime(resume.updatedAt)}`}
+                    onClick={() => go(`/resumes/preview?resume_id=${resume.id}`)}
                   >
-                    <div className="grow">
-                      <strong>{item.title}</strong>
-                      <small>{item.note}</small>
-                    </div>
-                    <RightOutlined />
-                  </a>
-                </div>
-              ))}
+                    <LinkBtn onClick={() => go(`/resumes/edit?resume_id=${resume.id}`)}>
+                      {V3.lite_continue_edit}
+                    </LinkBtn>
+                  </Row>
+                );
+              })}
+              {!d.resumes.length ? (
+                <Blank title={V3.lite_no_resumes}>
+                  <Action icon={<PlusOutlined />} onClick={() => go("/resumes?new=1")}>
+                    {V3.lite_new_resume}
+                  </Action>
+                </Blank>
+              ) : null}
             </div>
           </Panel>
-        ) : null}
-      </div>
-
-      <Panel
-        title={V3.s_73f33421}
-        icon={<AppstoreOutlined />}
-        extra={
-          <LinkBtn icon={<EditOutlined />} onClick={() => open("shortcuts")}>
-            {V3.s_fda22a30}
-          </LinkBtn>
-        }
-      >
-        <div className="shortcuts" style={{ "--count": data.shortcuts.length } as CSSProperties}>
-          {data.shortcuts.map((p) => (
-            <a
-              className="short"
-              key={p}
-              href={`#${p}`}
-              onClick={(event) => {
-                event.preventDefault();
-                go(p);
-              }}
-            >
-              {navIcon(p)}
-              <span>{nameOf(p)}</span>
-            </a>
-          ))}
-        </div>
-      </Panel>
-
-      {!first ? (
-        <div className="twins">
           <Panel
-            title={V3.s_cafac555}
-            icon={navIcon("/jobs")}
-            extra={<LinkBtn onClick={() => go("/jobs")}>{V3.s_ed2172fd}</LinkBtn>}
+            title={V3.lite_recent_jobs}
+            icon={<SearchOutlined />}
+            extra={
+              <LinkBtn onClick={() => go("/jobs")}>
+                {V3.lite_view_all} <RightOutlined />
+              </LinkBtn>
+            }
           >
-            {data.jobs.length ? (
-              <div className="lines">
-                {data.jobs.slice(0, 4).map((x) => (
-                  <a
-                    key={x.id}
-                    href={`/jobs?job_id=${x.id}`}
-                    className="line listlink"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      go(`/jobs?job_id=${x.id}`);
-                    }}
-                  >
-                    <div className="grow">
-                      <strong>{x.title}</strong>
-                      <small>
-                        {x.company} · {x.location || V3.s_09c4fc25}
-                      </small>
-                    </div>
-                    <span className="muted">{formatShort(x.updated_at || x.posted_at)}</span>
-                  </a>
-                ))}
-              </div>
-            ) : (
-              <div className="padded">
-                <Blank inline title={V3.s_4f9ba235} />
-              </div>
-            )}
-          </Panel>
-          <Panel
-            title={V3.s_2bc3624d}
-            icon={navIcon("/resumes")}
-            extra={<LinkBtn onClick={() => go("/resumes")}>{V3.s_ed2172fd}</LinkBtn>}
-          >
-            {data.resumes.length ? (
-              <div className="lines">
-                {data.resumes.slice(0, 4).map((x) => (
-                  <a
-                    key={x.id}
-                    href={`/resumes/preview?resume_id=${x.id}`}
-                    className="line listlink"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      go(`/resumes/preview?resume_id=${x.id}`);
-                    }}
-                  >
-                    <div className="grow">
-                      <strong>{x.title}</strong>
-                      <small>
-                        {x.jobTitle || V3.s_d8ee1960} · {templateName(x.template)}
-                      </small>
-                    </div>
-                    <span className="muted">{formatShort(x.updatedAt)}</span>
-                  </a>
-                ))}
-              </div>
-            ) : (
-              <div className="padded">
-                <Blank inline title={V3.s_4f9ba235} />
-              </div>
-            )}
+            <div className="padlist">
+              {d.jobs.map((job) => (
+                <Row
+                  key={job.id}
+                  title={job.title}
+                  sub={`${job.company} · ${job.location}`}
+                  onClick={() => go(`/jobs?detail=${job.id}`)}
+                >
+                  <b className="wage">{job.salary}</b>
+                </Row>
+              ))}
+              {!d.jobs.length ? <Blank title={V3.lite_no_jobs} inline /> : null}
+            </div>
           </Panel>
         </div>
-      ) : null}
-
-      <div className="footnote">
-        <DatabaseOutlined />
-        <span>{V3.s_f950cb8d}</span>
-        <LinkBtn onClick={() => go(V3.s_9d01050d)}>{V3.s_97122463}</LinkBtn>
+        <div className="stack">
+          <Panel
+            title={V3.lite_interview_practice}
+            icon={<RobotOutlined />}
+            extra={
+              <LinkBtn onClick={() => go("/interview?tab=bank")}>
+                {V3.lite_my_banks} <RightOutlined />
+              </LinkBtn>
+            }
+          >
+            <div className="padlist">
+              {d.active ? (
+                <div className="session">
+                  <Tag color="blue">{V3.lite_paused}</Tag>
+                  <b>{d.active.jobTitle}</b>
+                  <small>
+                    {V3.t_lite_resume_job_meta(
+                      d.active.company,
+                      V3.t_lite_question_progress(d.active.answered + 1, d.active.rounds),
+                    )}
+                  </small>
+                  <Progress
+                    percent={Math.min(100, Math.round((d.active.answered / d.active.rounds) * 100))}
+                    showInfo={false}
+                  />
+                  <Action
+                    block
+                    type="primary"
+                    onClick={() => go(`/interview?tab=session&session=${d.active?.id}`)}
+                  >
+                    {V3.lite_continue_interview}
+                  </Action>
+                </div>
+              ) : null}
+              {d.finished ? (
+                <Row
+                  title={d.finished.jobTitle}
+                  sub={shortTime(d.finished.updatedAt)}
+                  onClick={() => go(`/interview?tab=session&session=${d.finished?.id}&report=1`)}
+                >
+                  <LinkBtn
+                    onClick={() => go(`/interview?tab=session&session=${d.finished?.id}&report=1`)}
+                  >
+                    {V3.lite_view_report}
+                  </LinkBtn>
+                </Row>
+              ) : null}
+              {!d.active && !d.finished ? <Blank title={V3.lite_no_practice} inline /> : null}
+            </div>
+          </Panel>
+          <Panel title={V3.lite_data_security} icon={<DatabaseOutlined />}>
+            <div className="lp stack compact">
+              <p>{V3.lite_only_browser_note}</p>
+              <Action
+                block
+                icon={<CloudDownloadOutlined />}
+                onClick={() => go("/settings?tab=backup")}
+              >
+                {V3.lite_backup_data}
+              </Action>
+            </div>
+          </Panel>
+          <div className="desktopbox">
+            <DesktopOutlined />
+            <div className="grow">
+              <b>{V3.lite_desktop_title}</b>
+              <small>{V3.lite_desktop_desc}</small>
+              <LinkBtn onClick={() => open("version")}>
+                {V3.lite_desktop_link} <ArrowRightOutlined />
+              </LinkBtn>
+            </div>
+          </div>
+        </div>
       </div>
+      <JobFormModal
+        open={jobOpen}
+        job={null}
+        onClose={() => setJobOpen(false)}
+        onSaved={() => {
+          setJobOpen(false);
+          refresh();
+        }}
+      />
     </>
   );
 }

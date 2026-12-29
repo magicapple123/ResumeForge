@@ -1,57 +1,78 @@
 // SPDX-License-Identifier: Apache-2.0
-import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
-/** Settings (S42–S50): seven real sections in the prototype's subnav + panel layout. */
+/** Settings Lite: eight real sections matching the final prototype. */
 import {
-  CloudDownloadOutlined,
+  BgColorsOutlined,
+  BellOutlined,
+  CloudServerOutlined,
   DatabaseOutlined,
-  FolderOpenOutlined,
-  HistoryOutlined,
+  DesktopOutlined,
   InfoCircleOutlined,
+  RocketOutlined,
   RobotOutlined,
-  SunOutlined,
-  SyncOutlined,
 } from "@ant-design/icons";
 import { Button } from "antd";
 import type { ReactNode } from "react";
+import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import { useV3 } from "../../ui/context";
-import { Heading, LinkBtn, Pick } from "../../ui/primitives";
+import { Heading, Pick } from "../../ui/primitives";
 import AppearanceTab from "./AppearanceTab";
-import AutoBackupTab from "./AutoBackupTab";
-import BackupTab from "./BackupTab";
-import DatasetsTab from "./DatasetsTab";
-import RecoveryTab from "./RecoveryTab";
+import {
+  AboutSection,
+  AiSection,
+  AppSection,
+  DataSection,
+  DesktopSection,
+  ReminderSection,
+} from "./LiteSections";
 import StorageTab from "./StorageTab";
-import VersionTab from "./VersionTab";
 import "./settings.css";
 
-const TABS = [
-  V3.s_429e2e37,
-  V3.s_fc2b4735,
-  V3.s_656cd58f,
-  V3.s_64c37620,
-  V3.s_a0520754,
-  V3.s_29b208b6,
-  V3.s_96cfb158,
+const KEYS = [
+  "appearance",
+  "ai",
+  "data",
+  "storage",
+  "reminder",
+  "app",
+  "about",
+  "desktop",
 ] as const;
-type SettingsTab = (typeof TABS)[number];
+type SettingsTab = (typeof KEYS)[number];
 
-const ICONS: Record<SettingsTab, ReactNode> = {
-  [V3.s_429e2e37]: <DatabaseOutlined />,
-  [V3.s_fc2b4735]: <FolderOpenOutlined />,
-  [V3.s_656cd58f]: <CloudDownloadOutlined />,
-  [V3.s_64c37620]: <SyncOutlined />,
-  [V3.s_a0520754]: <HistoryOutlined />,
-  [V3.s_29b208b6]: <SunOutlined />,
-  [V3.s_96cfb158]: <InfoCircleOutlined />,
+const LABELS: Record<SettingsTab, string> = {
+  appearance: V3.lite_set_appearance,
+  ai: V3.lite_set_ai,
+  data: V3.lite_set_data,
+  storage: V3.lite_set_storage,
+  reminder: V3.lite_set_reminder,
+  app: V3.lite_set_app,
+  about: V3.lite_set_about,
+  desktop: V3.lite_set_desktop,
 };
 
-function isSettingsTab(value: string | null): value is SettingsTab {
-  return value !== null && (TABS as readonly string[]).includes(value);
+const ICONS: Record<SettingsTab, ReactNode> = {
+  appearance: <BgColorsOutlined />,
+  ai: <RobotOutlined />,
+  data: <DatabaseOutlined />,
+  storage: <CloudServerOutlined />,
+  reminder: <BellOutlined />,
+  app: <RocketOutlined />,
+  about: <InfoCircleOutlined />,
+  desktop: <DesktopOutlined />,
+};
+
+function resolveTab(raw: string | null): SettingsTab {
+  if (!raw) return "appearance";
+  if ((KEYS as readonly string[]).includes(raw)) return raw as SettingsTab;
+  if (raw === "backup" || raw === V3.s_656cd58f || raw === V3.s_429e2e37) return "data";
+  if (raw === "version" || raw === V3.s_96cfb158) return "about";
+  if (raw === V3.s_29b208b6) return "appearance";
+  return "appearance";
 }
 
 export default function SettingsPage() {
-  const { go, open, small, tab } = useV3();
-  const current: SettingsTab = isSettingsTab(tab) ? tab : V3.s_429e2e37;
+  const { go, small, tab } = useV3();
+  const current = resolveTab(tab);
   const switchTab = (next: string) => {
     if (next === current) return;
     go(`/settings?tab=${encodeURIComponent(next)}`);
@@ -59,46 +80,43 @@ export default function SettingsPage() {
 
   return (
     <>
-      <Heading
-        title={V3.s_7debf9cb}
-        extra={
-          <LinkBtn icon={<RobotOutlined />} onClick={() => open("model")}>
-            {V3.s_592dbb29}
-          </LinkBtn>
-        }
-      />
-      <div className="two settingsTwo">
+      <Heading title={V3.s_7debf9cb} />
+      <div className="two profileTwo">
         {small ? (
           <Pick
             label={V3.s_6e89d3a3}
             className="wide"
-            value={current}
-            onChange={switchTab}
-            list={TABS}
+            value={LABELS[current]}
+            onChange={(label) => {
+              const found = KEYS.find((key) => LABELS[key] === label);
+              if (found) switchTab(found);
+            }}
+            list={KEYS.map((key) => LABELS[key])}
           />
         ) : (
           <nav className="subnav">
-            {TABS.map((name) => (
+            {KEYS.map((key) => (
               <Button
-                key={name}
+                key={key}
                 type="text"
-                className={name === current ? "chosen" : ""}
-                icon={ICONS[name]}
-                onClick={() => switchTab(name)}
+                className={key === current ? "chosen" : ""}
+                icon={ICONS[key]}
+                onClick={() => switchTab(key)}
               >
-                {name}
+                {LABELS[key]}
               </Button>
             ))}
           </nav>
         )}
         <div className="stack">
-          {current === V3.s_429e2e37 ? <StorageTab /> : null}
-          {current === V3.s_fc2b4735 ? <DatasetsTab /> : null}
-          {current === V3.s_656cd58f ? <BackupTab /> : null}
-          {current === V3.s_64c37620 ? <AutoBackupTab /> : null}
-          {current === V3.s_a0520754 ? <RecoveryTab /> : null}
-          {current === V3.s_29b208b6 ? <AppearanceTab /> : null}
-          {current === V3.s_96cfb158 ? <VersionTab /> : null}
+          {current === "appearance" ? <AppearanceTab /> : null}
+          {current === "ai" ? <AiSection /> : null}
+          {current === "data" ? <DataSection /> : null}
+          {current === "storage" ? <StorageTab /> : null}
+          {current === "reminder" ? <ReminderSection /> : null}
+          {current === "app" ? <AppSection /> : null}
+          {current === "about" ? <AboutSection /> : null}
+          {current === "desktop" ? <DesktopSection /> : null}
         </div>
       </div>
     </>
