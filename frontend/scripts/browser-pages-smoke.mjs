@@ -63,21 +63,36 @@ try {
   await page.goto(target("/"), { waitUntil: "domcontentloaded" });
   await acceptOnboarding(page);
   await waitReady(page);
-  check((await page.locator("main#main-content").innerText()).length > 20, "clean launch renders workspace");
+  check(
+    (await page.locator("main#main-content").innerText()).length > 20,
+    "clean launch renders workspace",
+  );
 
   // 2. Workbench: create, save, reload and confirm the saved title persists.
   await page.goto(target("resumes"), { waitUntil: "domcontentloaded" });
   await waitReady(page);
-  await page.getByRole("button", { name: /新建简历/ }).first().click();
-  await page.waitForSelector(".workactions", { timeout: 15_000 });
-  const titleInput = page.locator('input[aria-label="简历标题"]');
+  await page
+    .getByRole("button", { name: /新建简历/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: /空白画布/ })
+    .first()
+    .click();
+  await page.waitForSelector(".workactions", { timeout: 20_000 });
+  const titleInput = page.getByPlaceholder("填写简历标题");
   await titleInput.waitFor({ state: "visible" });
   await titleInput.fill("浏览器冒烟简历");
-  await page.getByRole("button", { name: /保存到简历中心/ }).click();
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(400);
+  await page.getByRole("button", { name: "保存修改" }).click();
+  await page
+    .locator(".ant-message-notice")
+    .filter({ hasText: /已保存/ })
+    .first()
+    .waitFor({ state: "visible", timeout: 10_000 });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".workactions", { timeout: 15_000 });
-  const persistedTitle = await page.locator('input[aria-label="简历标题"]').inputValue();
+  await page.waitForSelector(".workactions", { timeout: 20_000 });
+  const persistedTitle = await page.getByPlaceholder("填写简历标题").inputValue();
   check(persistedTitle === "浏览器冒烟简历", "workbench save persists across reload");
 
   // 3. Backup: exporting full backup produces a real ZIP download.
@@ -85,12 +100,18 @@ try {
   await waitReady(page);
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 20_000 }),
-    page.getByRole("button", { name: /导出全量备份/ }).first().click(),
+    page
+      .getByRole("button", { name: /导出全量备份/ })
+      .first()
+      .click(),
   ]);
   const zipPath = path.join(tmpDir, "backup.zip");
   await download.saveAs(zipPath);
   const zipBytes = fs.readFileSync(zipPath);
-  check(zipBytes.length > 1000 && zipBytes.subarray(0, 2).toString() === "PK", "full backup downloads a ZIP");
+  check(
+    zipBytes.length > 1000 && zipBytes.subarray(0, 2).toString() === "PK",
+    "full backup downloads a ZIP",
+  );
   await context.close();
 
   // 4. Mobile touch scroll: settings page scrolls with a synthesized touch gesture.
@@ -116,7 +137,15 @@ try {
   check(before.scrollHeight > before.clientHeight + 20, "mobile scroll pane has overflow content");
   const point = await scroll.evaluate((el) => {
     const rect = el.getBoundingClientRect();
-    return { x: rect.left + rect.width / 2, y: rect.top + Math.min(rect.height / 2, 300), hit: document.elementFromPoint(rect.left + rect.width / 2, rect.top + Math.min(rect.height / 2, 300))?.className || "" };
+    return {
+      x: rect.left + rect.width / 2,
+      y: rect.top + Math.min(rect.height / 2, 300),
+      hit:
+        document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + Math.min(rect.height / 2, 300),
+        )?.className || "",
+    };
   });
   console.log(`mobile scroll point: ${JSON.stringify(point)}`);
   await mobilePage.mouse.move(point.x, point.y);
