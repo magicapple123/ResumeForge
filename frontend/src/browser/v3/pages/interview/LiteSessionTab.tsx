@@ -13,17 +13,20 @@ import { useV3 } from "../../ui/context";
 import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
 import {
   bankForJob,
-  flattenQuestions,
+  builtinQuestions,
   GENERIC_JOB_VALUE,
-  effectiveRounds,
   jobOptionLabel,
   jobSelectOptions,
   listBanks,
   listLiteJobs,
   listLiteResumes,
   NO_RESUME_VALUE,
+  resolveRounds,
   resumeSelectOptions,
-  ROUND_VALUES,
+  roundOptions,
+  roundValueFor,
+  uniqueQuestions,
+  type RoundPlan,
 } from "./liteBankRepo";
 import { LiteActiveSessionCard, LiteHistoryModal, LiteRecentSessions } from "./LiteSessionLists";
 import type { BankRecord, LiteJob, LiteResume } from "./liteRepoShared";
@@ -38,6 +41,7 @@ interface Picked {
 interface GenRunner {
   input: AiWorkflowInput;
   source: string;
+  spec: RoundPlan;
 }
 
 function labelOf(options: Picked[], code: string): string {
@@ -49,20 +53,7 @@ function optionsOf(items: Picked[]): { value: string; label: string }[] {
   return items.map((item) => ({ value: item.code, label: item.label }));
 }
 
-function builtinQuestions(): string[] {
-  return [
-    V3.lite_iv_builtin_1,
-    V3.lite_iv_builtin_2,
-    V3.lite_iv_builtin_3,
-    V3.lite_iv_builtin_4,
-    V3.lite_iv_builtin_5,
-    V3.lite_iv_builtin_6,
-    V3.lite_iv_builtin_7,
-    V3.lite_iv_builtin_8,
-  ];
-}
-
-export default function LiteSessionTab() {
+export default function LiteSessionTab({ initialJobId }: { initialJobId?: number | null } = {}) {
   const platform = useBrowserPlatform();
   const { t } = useI18n();
   const { go, message } = useV3();
@@ -133,7 +124,14 @@ export default function LiteSessionTab() {
         setResumes(resumeRows);
         setBanks(bankRows);
         setSessions(sessionRows);
-        setJobKey((prev) => prev || (jobRows[0] ? String(jobRows[0].id) : GENERIC_JOB_VALUE));
+        setJobKey((prev) => {
+          if (prev) return prev;
+          // Deep link from a job card (?job=<id>): preselect that exact job id, never a name match.
+          const linked =
+            initialJobId != null ? jobRows.find((job) => job.id === initialJobId) : null;
+          if (linked) return String(linked.id);
+          return jobRows[0] ? String(jobRows[0].id) : GENERIC_JOB_VALUE;
+        });
       } catch (cause) {
         if (alive) setError(errorText(t, cause));
       }
@@ -141,7 +139,7 @@ export default function LiteSessionTab() {
     return () => {
       alive = false;
     };
-  }, [platform, t]);
+  }, [initialJobId, platform, t]);
 
   // Selections are resolved strictly by database id: a missing id means "no selection",
   // never a silent fallback to another entry that happens to share the same title.
@@ -163,8 +161,23 @@ export default function LiteSessionTab() {
     { code: "direct", label: V3.lite_iv_source_direct },
   ];
   const effectiveSource = source === "bank" && !bank ? "builtin" : source;
+  const builtinBank = useMemo(() => builtinQuestions(typeCode), [typeCode]);
+  const bankQuestions = useMemo(() => (bank ? uniqueQuestions(bank.groups) : []), [bank]);
+  // Rounds that can really be completed: null for AI-generated plans (no fixed bank cap).
+  const available =
+    effectiveSource === "bank"
+      ? bankQuestions.length
+      : effectiveSource === "builtin"
+        ? builtinBank.length
+        : null;
+  const roundValue = roundValueFor(rounds, available);
 
-  const startSession = async (plan: string[], usedSource: string, model: string) => {
+  const startSession = async (
+    plan: string[],
+    usedSource: string,
+    model: string,
+    spec: RoundPlan,
+  ) => {
     if (plan.length === 0) {
       message.error(V3.lite_iv_bank_empty);
       return;
@@ -175,8 +188,11 @@ export default function LiteSessionTab() {
           .join("\n\n")
       : "";
     const resumeText = selectedResume ? resumeAiTextFromContent(selectedResume.content) : "";
-    // Never announce more rounds than there are real questions to ask.
-    const total = effectiveRounds(Number(rounds), plan.length);
+    const aiMode = usedSource === "manual" || usedSource === "direct";
+    // AI turns keep asking dynamically, so the chosen rounds are honoured; offline
+    // practice never announces more rounds than the plan really contains.
+    const total = aiMode ? spec.rounds : Math.min(spec.rounds, plan.length);
+    const questions = plan.slice(0, total);
     const id = await createSession(platform.db, {
       title: `${jobLabel} ${labelOf(typeOptions, typeCode)}`,
       job_id: selectedJob?.id ?? null,
@@ -193,6 +209,7 @@ export default function LiteSessionTab() {
       difficulty: labelOf(diffOptions, diffCode),
       interviewer_style: labelOf(styleOptions, styleCode),
       rounds: total,
+      rounds_min: aiMode ? spec.roundsMin : null,
       persona: "",
       focus: focus.trim(),
       model,
@@ -201,18 +218,20 @@ export default function LiteSessionTab() {
         answered: 0,
         total,
         _state: {
-          plan,
+          plan: questions,
           currentIndex: 0,
           askedFollowUp: false,
           elapsed: 0,
           answeredCount: 0,
           done: false,
+          paused: false,
+          rev: 0,
         },
       },
     });
     await addMessage(platform.db, id, {
       role: "assistant",
-      content: plan[0],
+      content: questions[0],
       context: { kind: "question", index: 0 },
     });
     go(`/interview?tab=session&session=${id}`);
@@ -220,18 +239,13 @@ export default function LiteSessionTab() {
 
   const start = () => {
     setError("");
-    const roundsCount = Number(rounds) || 6;
+    const spec = resolveRounds(roundValue, available);
     if (effectiveSource === "bank") {
-      const plan = bank
-        ? flattenQuestions(bank.groups)
-            .map((item) => item.question)
-            .slice(0, roundsCount)
-        : [];
-      void startSession(plan, "bank", bank?.model || "manual");
+      void startSession(bankQuestions.slice(0, spec.rounds), "bank", bank?.model || "manual", spec);
       return;
     }
     if (effectiveSource === "builtin") {
-      void startSession(builtinQuestions().slice(0, roundsCount), "builtin", "builtin");
+      void startSession(builtinBank.slice(0, spec.rounds), "builtin", "builtin", spec);
       return;
     }
     const input: AiWorkflowInput = {
@@ -256,11 +270,12 @@ export default function LiteSessionTab() {
             text: resumeAiTextFromContent(selectedResume.content),
           }
         : undefined,
-      instructions: `count=${roundsCount}; type=${labelOf(typeOptions, typeCode)}; style=${labelOf(styleOptions, styleCode)}; difficulty=${labelOf(diffOptions, diffCode)}; focus=${focus.trim()}`,
+      instructions: `count=${spec.rounds}; type=${labelOf(typeOptions, typeCode)}; style=${labelOf(styleOptions, styleCode)}; difficulty=${labelOf(diffOptions, diffCode)}; focus=${focus.trim()}`,
     };
     setRunner({
       input,
       source: effectiveSource,
+      spec,
     });
   };
 
@@ -367,8 +382,8 @@ export default function LiteSessionTab() {
               {V3.lite_iv_rounds}
               <Select
                 aria-label={V3.lite_iv_rounds}
-                value={rounds}
-                options={ROUND_VALUES.map((item) => ({ value: item, label: item }))}
+                value={roundValue}
+                options={roundOptions(available, V3.lite_iv_round_auto)}
                 popupMatchSelectWidth={false}
                 onChange={(value: string) => setRounds(value)}
               />
@@ -430,13 +445,13 @@ export default function LiteSessionTab() {
             const plan = prep.groups
               .flatMap((group) => group.questions.map((item) => item.question))
               .filter((item) => item.trim() !== "")
-              .slice(0, Number(rounds) || 6);
+              .slice(0, runner.spec.rounds);
             setRunner(null);
             if (plan.length === 0) {
               message.error(V3.lite_iv_empty_sessions);
               return;
             }
-            void startSession(plan, runner.source, meta.model || meta.mode);
+            void startSession(plan, runner.source, meta.model || meta.mode, runner.spec);
           }}
         />
       ) : null}

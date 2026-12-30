@@ -385,6 +385,8 @@ export default function AiPage() {
                 result: entry.result,
                 mode: entry.mode === "direct" ? V3.lite_ai_direct : V3.lite_ai_manual,
                 model: entry.model,
+                promptText: entry.promptText,
+                rawText: entry.rawText,
               })
             }
             onViewBatch={(batch) =>
@@ -423,6 +425,7 @@ export default function AiPage() {
               result,
               mode: meta.mode === "direct" ? V3.lite_ai_direct : V3.lite_ai_manual,
               model: meta.model,
+              rawText: meta.rawText,
             });
             void refreshAll();
           }}

@@ -34,16 +34,27 @@ interface Props {
   onClose: () => void;
   onRun: (draft: BankDraft) => void;
   onManual?: (draft: BankDraft, typeLabel: string, lines: string[]) => void;
+  initialJobId?: number | null;
 }
 
 const COUNTS = ["3", "5", "8"];
 
-export default function LiteBankGenModal({ bank, jobs, resumes, onClose, onRun, onManual }: Props) {
+export default function LiteBankGenModal({
+  bank,
+  jobs,
+  resumes,
+  onClose,
+  onRun,
+  onManual,
+  initialJobId,
+}: Props) {
   const { message } = useV3();
   // Appending keeps the bank's own job / resume binding: only a bank being created may link.
   const appending = bank !== null;
   const [jobKey, setJobKey] = useState(() => {
     if (bank) return bank.job_id === null ? GENERIC_JOB_VALUE : String(bank.job_id);
+    const linked = initialJobId != null ? jobs.find((job) => job.id === initialJobId) : null;
+    if (linked) return String(linked.id);
     return jobs[0] ? String(jobs[0].id) : GENERIC_JOB_VALUE;
   });
   const [typeLabel, setTypeLabel] = useState(V3.lite_iv_bank_type_base);

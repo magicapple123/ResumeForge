@@ -16,6 +16,7 @@ import {
   type Raw,
   type RawRow,
 } from "./liteRepoShared";
+import { BUILTIN_QUESTION_BANKS } from "./liteBuiltinQuestions";
 
 export function normalizeGroups(value: unknown): BankGroup[] {
   return arr(value).flatMap((group) => {
@@ -113,11 +114,117 @@ export function idFromOptionValue(value: string): number | null {
 /** Fixed round choices: 3–12 rounds (default "6") per the product requirement. */
 export const ROUND_VALUES = Array.from({ length: 10 }, (_, index) => String(index + 3));
 
+/** Select value of the "auto" round mode (AI closes between rounds_min and rounds). */
+export const ROUND_AUTO_VALUE = "auto";
+/** Auto mode: earliest answered round at which the model may close the interview. */
+export const AUTO_MIN_ROUNDS = 8;
+/** Auto mode: hard cap on answered rounds. */
+export const AUTO_MAX_ROUNDS = 12;
+
 /** Round count actually run: never more than the questions available in the plan. */
 export function effectiveRounds(requested: number, available: number): number {
   if (available <= 0) return 0;
   const wanted = Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : available;
   return Math.max(1, Math.min(wanted, available));
+}
+
+/**
+ * Built-in practice questions of an interview type. Each type has its own bank of at
+ * least 12 distinct questions; unknown types fall back to 综合面. Duplicates are dropped
+ * defensively so a 12-round practice always asks 12 different questions.
+ */
+export function builtinQuestions(interviewType = "comprehensive"): string[] {
+  const raw = BUILTIN_QUESTION_BANKS[interviewType] ?? BUILTIN_QUESTION_BANKS.comprehensive;
+  const seen = new Set<string>();
+  return raw.filter((item) => {
+    const key = dedupeKey(item);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Distinct, non-empty question texts of a bank (or any group list), preserving order. */
+export function uniqueQuestions(groups: readonly BankGroup[]): string[] {
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const item of flattenQuestions([...groups])) {
+    const text = item.question.trim();
+    const key = dedupeKey(text);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    list.push(text);
+  }
+  return list;
+}
+
+export interface RoundOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Round choices that can actually be completed with `available` questions.
+ * `available === null` (AI-generated plans) offers every fixed value; otherwise rounds
+ * above the bank size are not offered at all, and tiny banks (1–2 questions) offer their
+ * real count instead of pretending 6 rounds are possible. The auto option mirrors the
+ * offline rule: fixed to min(12, available) for built-in / bank sources.
+ */
+export function roundOptions(available: number | null, autoLabel: string): RoundOption[] {
+  const fixed = ROUND_VALUES.map(Number);
+  let values: number[];
+  if (available === null) {
+    values = fixed;
+  } else {
+    const cap = Math.max(0, Math.min(AUTO_MAX_ROUNDS, Math.floor(available)));
+    const allowed = fixed.filter((value) => value <= cap);
+    values = allowed.length > 0 ? allowed : cap > 0 ? [cap] : [];
+  }
+  return [
+    ...values.map((value) => ({ value: String(value), label: String(value) })),
+    { value: ROUND_AUTO_VALUE, label: autoLabel },
+  ];
+}
+
+/** The round select value to show: keep the selection when possible, else clamp honestly. */
+export function roundValueFor(selected: string, available: number | null): string {
+  if (selected === ROUND_AUTO_VALUE) return selected;
+  const values = roundOptions(available, "")
+    .map((item) => item.value)
+    .filter((value) => value !== ROUND_AUTO_VALUE);
+  if (values.includes(selected)) return selected;
+  if (available === null || available <= 0) return "6";
+  const preferred = String(Math.min(6, Math.floor(available)));
+  return values.includes(preferred) ? preferred : values[values.length - 1];
+}
+
+export interface RoundPlan {
+  /** Rounds stored on the session: hard cap for AI turns, exact plan length offline. */
+  rounds: number;
+  /** Earliest round the model may close (`rounds_min`); null for fixed-round practice. */
+  roundsMin: number | null;
+  auto: boolean;
+}
+
+/**
+ * Resolve a round select value into what will really run:
+ * - AI auto: rounds = 12 (cap), rounds_min = 8 (earliest close);
+ * - built-in / bank auto: fixed to min(12, available);
+ * - fixed rounds: min(selected, available) so nothing is silently reduced after start.
+ */
+export function resolveRounds(value: string, available: number | null): RoundPlan {
+  if (value === ROUND_AUTO_VALUE) {
+    if (available === null) {
+      return { rounds: AUTO_MAX_ROUNDS, roundsMin: AUTO_MIN_ROUNDS, auto: true };
+    }
+    return { rounds: effectiveRounds(AUTO_MAX_ROUNDS, available), roundsMin: null, auto: true };
+  }
+  const requested = Number(value);
+  if (available === null) {
+    const wanted = Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : 6;
+    return { rounds: Math.min(AUTO_MAX_ROUNDS, Math.max(3, wanted)), roundsMin: null, auto: false };
+  }
+  return { rounds: effectiveRounds(requested, available), roundsMin: null, auto: false };
 }
 
 /** Display label for a job: `title · company`, so same-titled jobs stay tellable apart. */

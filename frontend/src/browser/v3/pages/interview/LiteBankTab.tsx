@@ -2,7 +2,7 @@
 /** Question bank list: generate by job/resume/material, append with dedupe, edit and practice. */
 import { PlusOutlined } from "@ant-design/icons";
 import { Alert, App, Button } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type { InterviewPrepResult } from "../../../core/ai/types";
@@ -27,7 +27,7 @@ import LiteBankGenModal, { type BankDraft } from "./LiteBankGenModal";
 import LiteBankPractice from "./LiteBankPractice";
 import type { BankRecord, LiteJob, LiteResume } from "./liteRepoShared";
 
-export default function LiteBankTab() {
+export default function LiteBankTab({ initialJobId }: { initialJobId?: number | null } = {}) {
   const platform = useBrowserPlatform();
   const { t } = useI18n();
   const { message } = useV3();
@@ -39,6 +39,7 @@ export default function LiteBankTab() {
   const [gen, setGen] = useState<{ bank: BankRecord | null } | null>(null);
   const [runner, setRunner] = useState<BankDraft | null>(null);
   const [practiceId, setPracticeId] = useState<number | null>(null);
+  const autoOpenedRef = useRef(false);
 
   const reload = async () => {
     setBanks(await listBanks(platform.db));
@@ -64,7 +65,15 @@ export default function LiteBankTab() {
     return () => {
       alive = false;
     };
-  }, [platform, t]);
+  }, [initialJobId, platform, t]);
+
+  useEffect(() => {
+    // ?job=<id> from a job card opens the generator once for that job; closing it stays closed.
+    if (autoOpenedRef.current || initialJobId == null) return;
+    if (!jobs.some((job) => job.id === initialJobId)) return;
+    autoOpenedRef.current = true;
+    setGen({ bank: null });
+  }, [initialJobId, jobs]);
 
   const practiceBank = banks.find((item) => item.id === practiceId) ?? null;
 
@@ -224,6 +233,7 @@ export default function LiteBankTab() {
         <LiteBankGenModal
           bank={gen.bank}
           jobs={jobs}
+          initialJobId={initialJobId}
           resumes={resumes}
           onClose={() => setGen(null)}
           onRun={(draft) => {

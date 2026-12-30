@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Read-only structured result viewer for all Lite AI workflows. */
-import { Alert, Modal, Tag } from "antd";
+import { Alert, Input, Modal, Tag } from "antd";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type {
   AiWorkflowId,
@@ -21,6 +21,9 @@ export interface ResultRecord {
   result: AiWorkflowResult;
   mode?: string;
   model?: string;
+  /** Saved prompt / raw answer of a history entry; shown read-only without re-requesting. */
+  promptText?: string;
+  rawText?: string;
 }
 
 interface Props {
@@ -214,6 +217,35 @@ export default function LiteAiResultModal({ record, onClose }: Props) {
             {record.model ? <Tag bordered={false}>{record.model}</Tag> : null}
           </div>
           <ResultBody workflow={record.workflow} result={record.result} />
+          {record.promptText || record.rawText ? (
+            <details data-testid="ai-result-saved-source">
+              <summary>{V3.s_4f55ee1e}</summary>
+              <div className="stack tight">
+                {record.promptText ? (
+                  <label className="stack tight">
+                    {V3.s_24420dd7}
+                    <Input.TextArea
+                      readOnly
+                      autoSize={{ minRows: 3, maxRows: 8 }}
+                      value={record.promptText}
+                      aria-label={V3.s_fad7e4c7}
+                    />
+                  </label>
+                ) : null}
+                {record.rawText ? (
+                  <label className="stack tight">
+                    {V3.s_5ea4d03f}
+                    <Input.TextArea
+                      readOnly
+                      autoSize={{ minRows: 3, maxRows: 8 }}
+                      value={record.rawText}
+                      aria-label={V3.s_ac58c595}
+                    />
+                  </label>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
         </div>
       ) : null}
     </Modal>

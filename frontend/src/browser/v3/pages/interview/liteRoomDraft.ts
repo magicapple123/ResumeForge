@@ -9,15 +9,9 @@
  */
 import type { AiWorkflowId, AiWorkflowInput } from "../../../core/ai/types";
 import type { InterviewMessage, InterviewSession, Json } from "./liteRepoShared";
+import { normalizeSeconds, storedRevOf, type RoomState } from "./liteRoomState";
 
-export interface RoomState {
-  plan: string[];
-  currentIndex: number;
-  askedFollowUp: boolean;
-  elapsed: number;
-  answeredCount: number;
-  done: boolean;
-}
+export type { RoomState } from "./liteRoomState";
 
 interface StoredDraft {
   questionKey: string;
@@ -90,13 +84,17 @@ export function parseRoomState(raw: unknown, userCount: number, finished: boolea
   const plan = Array.isArray(record.plan)
     ? record.plan.map((item) => (typeof item === "string" ? item : "")).filter(Boolean)
     : [];
+  const done = Boolean(record.done) || finished;
   return {
     plan,
     currentIndex: Number(record.currentIndex) || 0,
     askedFollowUp: Boolean(record.askedFollowUp),
-    elapsed: Number(record.elapsed) || 0,
+    elapsed: normalizeSeconds(record.elapsed),
     answeredCount: userCount,
-    done: Boolean(record.done) || finished,
+    done,
+    // Legacy sessions have no `paused`/`rev`: they default to running at rev 0.
+    paused: Boolean(record.paused) && !done,
+    rev: storedRevOf(record),
   };
 }
 
@@ -130,4 +128,40 @@ export interface RoomRunner {
   workflow: AiWorkflowId;
   input: AiWorkflowInput;
   title: string;
+}
+
+/** AI turn generator input for one room (pure: keeps the room component small). */
+export function turnRunnerOf(
+  current: InterviewSession,
+  messages: InterviewMessage[],
+  title: string,
+): RoomRunner {
+  return {
+    workflow: "interview_turn",
+    input: {
+      job: jobInputOf(current),
+      resume: resumeInputOf(current),
+      materialText: transcript(messages),
+      instructions: `type=${current.interview_type}; style=${current.interviewer_style}; difficulty=${current.difficulty}; rounds=${current.rounds}; focus=${current.focus}`,
+    },
+    title,
+  };
+}
+
+/** AI review generator input for the finished room's report. */
+export function reportRunnerOf(
+  current: InterviewSession,
+  messages: InterviewMessage[],
+  title: string,
+): RoomRunner {
+  return {
+    workflow: "interview_review",
+    input: {
+      job: jobInputOf(current),
+      resume: resumeInputOf(current),
+      materialText: transcript(messages),
+      instructions: `score on 0-100; type=${current.interview_type}; difficulty=${current.difficulty}; rounds=${current.rounds}`,
+    },
+    title,
+  };
 }

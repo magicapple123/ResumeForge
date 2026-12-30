@@ -4,11 +4,7 @@ import { App } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
-import type {
-  AiWorkflowInput,
-  InterviewReviewResult,
-  InterviewTurnResult,
-} from "../../../core/ai/types";
+import type { InterviewReviewResult, InterviewTurnResult } from "../../../core/ai/types";
 import { useBrowserPlatform } from "../../../platform/context";
 import { interviewUpdateHold } from "../../../features/pwa";
 import { errorText } from "../../../ui/errorText";
@@ -16,15 +12,17 @@ import { useV3 } from "../../ui/context";
 import LiteAiRunnerModal, { type LiteAiResultMeta } from "../ai/LiteAiRunnerModal";
 import LiteReportModal from "./LiteReportModal";
 import LiteRoomActiveModal from "./LiteRoomActiveModal";
+import { reportPatchFromReview } from "./liteReport";
 import { addMessage, getSession, listMessages, saveSessionReport } from "./liteSessionRepo";
+import { computeElapsed, nextRoomState, shouldFinishAutoRound } from "./liteRoomState";
+import { useRoomLeaveGuard, useRoomTimer } from "./liteRoomTimer";
 import {
   clearDraft,
-  jobInputOf,
   parseRoomState as parseState,
   questionKeyOf,
   readDraft,
-  resumeInputOf,
-  transcript,
+  reportRunnerOf,
+  turnRunnerOf,
   writeDraft,
   type RoomRunner as Runner,
   type RoomState,
@@ -49,7 +47,6 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
   const [error, setError] = useState("");
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [runner, setRunner] = useState<Runner | null>(null);
   const stateRef = useRef<RoomState | null>(null);
@@ -81,6 +78,7 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
           return;
         }
         const users = msgs.filter((item) => item.role === "user").length;
+        // RE-02: paused / elapsed / revision survive a reload and browser restart.
         const parsed = parseState(stored.report._state, users, stored.status === "finished");
         sessionRef.current = stored;
         stateRef.current = parsed;
@@ -106,6 +104,9 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
     };
   }, [platform, sessionId, t]);
   const active = session?.status === "active";
+  const finished = session?.status === "finished";
+  const paused = Boolean(state?.paused);
+  const done = Boolean(state?.done) || finished;
   const questionKey = state ? questionKeyOf(state, messages) : "";
   // R06: persist the uncommitted answer per (session, round, question). When the
   // question advances, swap in the draft belonging to the new question (or clear).
@@ -119,86 +120,110 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
     writeDraft(sessionId, questionKey, answer);
   }, [active, answer, busy, questionKey, sessionId, state]);
   useEffect(() => {
-    const flush = () => {
-      if (draftKeyRef.current && answerRef.current) {
-        writeDraft(sessionId, draftKeyRef.current, answerRef.current);
-      }
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") flush();
-    };
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [sessionId]);
-  useEffect(() => {
     if (!active) return;
     interviewUpdateHold.setActive(true);
     return () => interviewUpdateHold.setActive(false);
   }, [active]);
-  useEffect(() => {
-    if (!active || paused) return;
-    const timer = window.setInterval(() => {
-      elapsedRef.current += 1;
-      setElapsed(elapsedRef.current);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [active, paused]);
+
+  /**
+   * Single write path for `report._state`: always starts from the latest `stateRef` snapshot,
+   * stamps the live clock and bumps `rev` so a delayed saver cannot overwrite newer state.
+   * The repository CAS rejects the write when another tab already stored a newer revision.
+   */
+  const persist = useCallback(
+    async (
+      patch: Partial<Omit<RoomState, "rev">>,
+      extra?: Json,
+      status?: string,
+      opts?: { model?: string },
+    ): Promise<boolean> => {
+      const current = sessionRef.current;
+      const latest = stateRef.current;
+      if (!current || !latest) return false;
+      const nextStatus = status ?? current.status;
+      if (current.status === "finished" && nextStatus === "active") return false;
+      const merged = nextRoomState(latest, { ...patch, elapsed: elapsedRef.current });
+      const report: Json = { ...current.report, ...(extra ?? {}), _state: merged };
+      const updated: InterviewSession = {
+        ...current,
+        report,
+        status: nextStatus,
+        ...(opts?.model ? { model: opts.model } : {}),
+      };
+      // Update refs before awaiting so overlapping persists build on this write.
+      stateRef.current = merged;
+      sessionRef.current = updated;
+      const saved = await saveSessionReport(platform.db, sessionId, report, {
+        status: nextStatus,
+        durationSeconds: merged.elapsed,
+        model: opts?.model,
+      });
+      // Publish to the UI only after the write settled: a visible state (e.g. "继续")
+      // always means the paused snapshot is already durable in the database.
+      setState(merged);
+      setSession(updated);
+      return saved;
+    },
+    [platform, sessionId],
+  );
+
+  // Leaving / hiding the room auto-pauses and persists the clock (never relies on drafts).
+  const autoPause = useCallback(() => {
+    const latest = stateRef.current;
+    const current = sessionRef.current;
+    if (!latest || !current || current.status !== "active" || latest.paused || latest.done) return;
+    void persist({ paused: true });
+  }, [persist]);
+
+  const flushDraft = useCallback(() => {
+    if (draftKeyRef.current && answerRef.current) {
+      writeDraft(sessionId, draftKeyRef.current, answerRef.current);
+    }
+  }, [sessionId]);
+
+  const hidden = useRoomLeaveGuard({
+    onHidden: () => {
+      flushDraft();
+      autoPause();
+    },
+    onPageHide: () => {
+      flushDraft();
+      autoPause();
+    },
+    onUnmount: autoPause,
+  });
+
+  // The clock only runs while the room is active, unpaused, unfinished and visible.
+  useRoomTimer({
+    running: active && !paused && !done && !hidden,
+    onTick: () => {
+      const current = stateRef.current;
+      if (!current) return;
+      const next = computeElapsed(current, 1000);
+      elapsedRef.current = next;
+      stateRef.current = { ...current, elapsed: next };
+      setElapsed(next);
+    },
+  });
 
   useEffect(() => {
     if (!active || paused) return;
     const saver = window.setInterval(() => {
       const current = sessionRef.current;
-      const latest = stateRef.current;
-      if (!current || !latest || current.status !== "active") return;
-      const next = { ...latest, elapsed: elapsedRef.current };
-      stateRef.current = next;
-      void saveSessionReport(
-        platform.db,
-        sessionId,
-        { ...current.report, _state: next },
-        { status: "active", durationSeconds: elapsedRef.current },
-      );
+      if (!current || current.status !== "active" || stateRef.current?.paused) return;
+      void persist({});
     }, 5000);
     return () => window.clearInterval(saver);
-  }, [active, paused, platform, sessionId]);
-
-  const persist = useCallback(
-    async (next: RoomState, extra?: Json, status?: string) => {
-      const current = sessionRef.current;
-      if (!current) return;
-      const latest = { ...next, elapsed: elapsedRef.current };
-      stateRef.current = latest;
-      setState(latest);
-      const report = { ...current.report, ...(extra ?? {}), _state: latest };
-      const nextStatus = status ?? current.status;
-      await saveSessionReport(platform.db, sessionId, report, {
-        status: nextStatus,
-        durationSeconds: elapsedRef.current,
-      });
-      const updated = { ...current, report, status: nextStatus };
-      sessionRef.current = updated;
-      setSession(updated);
-    },
-    [platform, sessionId],
-  );
+  }, [active, paused, persist]);
 
   const finish = useCallback(
-    async (latest: RoomState, extra: Json) => {
+    async (extra: Json) => {
       const current = sessionRef.current;
-      if (!current) return;
-      const done = { ...latest, done: true, elapsed: elapsedRef.current };
+      const latest = stateRef.current;
+      if (!current || !latest) return;
       await persist(
-        done,
-        {
-          ...extra,
-          answered: done.answeredCount,
-          total: current.rounds,
-          completed: true,
-        },
+        { done: true, paused: false },
+        { ...extra, answered: latest.answeredCount, total: current.rounds, completed: true },
         "finished",
       );
     },
@@ -206,13 +231,7 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
   );
 
   const openTurnRunner = (current: InterviewSession, msgs: InterviewMessage[]) => {
-    const input: AiWorkflowInput = {
-      job: jobInputOf(current),
-      resume: resumeInputOf(current),
-      materialText: transcript(msgs),
-      instructions: `type=${current.interview_type}; style=${current.interviewer_style}; difficulty=${current.difficulty}; rounds=${current.rounds}; focus=${current.focus}`,
-    };
-    setRunner({ workflow: "interview_turn", input, title: V3.lite_iv_tab_session });
+    setRunner(turnRunnerOf(current, msgs, V3.lite_iv_tab_session));
   };
 
   const localAdvance = async (latest: RoomState, text: string) => {
@@ -228,7 +247,7 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
         content: V3.lite_room_followup_q,
         context: { kind: "question", follow_up: true, index: latest.currentIndex },
       });
-      await persist({ ...latest, askedFollowUp: true });
+      await persist({ askedFollowUp: true });
       await reloadMessages();
       return;
     }
@@ -239,7 +258,7 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
         content: V3.lite_room_finished,
         context: { kind: "feedback", done: true },
       });
-      await finish(latest, { summary: V3.lite_room_finished_summary });
+      await finish({ summary: V3.lite_room_finished_summary });
       await reloadMessages();
       return;
     }
@@ -248,7 +267,7 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
       content: latest.plan[nextIndex],
       context: { kind: "question", index: nextIndex },
     });
-    await persist({ ...latest, currentIndex: nextIndex, askedFollowUp: false });
+    await persist({ currentIndex: nextIndex, askedFollowUp: false });
     await reloadMessages();
   };
 
@@ -273,7 +292,7 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
       await addMessage(platform.db, sessionId, { role: "user", content: text });
       const fresh = await reloadMessages();
       const latest = { ...stateRef.current!, answeredCount: stateRef.current!.answeredCount + 1 };
-      await persist(latest);
+      await persist({ answeredCount: latest.answeredCount });
       // Only clear the draft once the answer is durably stored; on failure the
       // original input stays in the box and in the draft.
       clearDraft(sessionId);
@@ -305,21 +324,29 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
     const latest = stateRef.current;
     if (!current || !latest) return;
     const turn = result as InterviewTurnResult;
-    const maxed = latest.answeredCount >= current.rounds;
-    if (turn.done || maxed) {
-      const reply = turn.reply || V3.lite_room_finished;
+    // RE-03: auto rounds may only close from `rounds_min` on; the cap always closes it.
+    const stop = shouldFinishAutoRound({
+      answeredCount: latest.answeredCount,
+      rounds: current.rounds,
+      roundsMin: current.rounds_min,
+      turnDone: Boolean(turn.done),
+    });
+    if (stop) {
       await addMessage(platform.db, sessionId, {
         role: "assistant",
-        content: reply,
+        content: turn.reply || V3.lite_room_finished,
         context: { kind: "feedback", done: true },
       });
-      await finish(latest, { summary: turn.reply || V3.lite_room_finished_summary });
+      await finish({ summary: turn.reply || V3.lite_room_finished_summary });
       await reloadMessages();
       return;
     }
-    const nextIndex = turn.follow_up ? latest.currentIndex : latest.currentIndex + 1;
-    const content =
-      turn.reply && turn.question
+    // Premature `done` (before rounds_min): keep going with the next planned question.
+    const early = Boolean(turn.done);
+    const nextIndex = early || !turn.follow_up ? latest.currentIndex + 1 : latest.currentIndex;
+    const content = early
+      ? latest.plan[nextIndex] || V3.lite_room_followup_q
+      : turn.reply && turn.question
         ? `${turn.reply}\n\n${turn.question}`
         : turn.question || turn.reply;
     if (content) {
@@ -328,17 +355,16 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
         content,
         context: {
           kind: "question",
-          question: turn.question,
-          reply: turn.reply,
-          follow_up: turn.follow_up,
+          question: early ? content : turn.question,
+          reply: early ? "" : turn.reply,
+          follow_up: early ? false : turn.follow_up,
           index: nextIndex,
         },
       });
     }
     await persist({
-      ...latest,
       currentIndex: nextIndex,
-      askedFollowUp: turn.follow_up,
+      askedFollowUp: early ? false : Boolean(turn.follow_up),
       done: false,
     });
     await reloadMessages();
@@ -347,38 +373,14 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
   const openReportRunner = () => {
     const current = sessionRef.current;
     if (!current) return;
-    const input: AiWorkflowInput = {
-      job: jobInputOf(current),
-      resume: resumeInputOf(current),
-      materialText: transcript(messages),
-      instructions: `score on 0-100; type=${current.interview_type}; difficulty=${current.difficulty}; rounds=${current.rounds}`,
-    };
-    setRunner({ workflow: "interview_review", input, title: V3.lite_room_ai_report });
+    setRunner(reportRunnerOf(current, messages, V3.lite_room_ai_report));
   };
 
   const onReportResult = async (result: unknown, meta: LiteAiResultMeta) => {
-    const current = sessionRef.current;
-    if (!current) return;
     const review = result as InterviewReviewResult;
-    const report: Json = {
-      ...current.report,
-      score: review.score,
-      summary: review.summary,
-      strengths: review.strengths,
-      weaknesses: review.weaknesses,
-      suggestions: review.suggestions,
-      questions: review.questions,
-      graded: true,
-      model: meta.model,
-    };
-    await saveSessionReport(platform.db, sessionId, report, {
-      status: "finished",
-      durationSeconds: elapsedRef.current,
-      model: meta.model,
-    });
-    const updated = { ...current, report, status: "finished", model: meta.model };
-    sessionRef.current = updated;
-    setSession(updated);
+    const hasAnswers = messages.some((item) => item.role === "user" && item.content.trim() !== "");
+    const patch = reportPatchFromReview(review, { hasAnswers, model: meta.model });
+    await persist({ done: true, paused: false }, patch, "finished", { model: meta.model });
   };
 
   const endNow = () => {
@@ -390,52 +392,30 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
       cancelText: V3.lite_cancel,
       okButtonProps: { danger: true },
       onOk: async () => {
-        const latest = stateRef.current;
-        if (!latest) return;
-        await finish(latest, { summary: V3.lite_room_finished_summary });
+        await finish({ summary: V3.lite_room_finished_summary });
       },
     });
   };
 
   const pauseToggle = async () => {
-    const next = !paused;
-    setPaused(next);
     const latest = stateRef.current;
     const current = sessionRef.current;
-    if (latest && current && current.status === "active") {
-      const updated = { ...latest, elapsed: elapsedRef.current };
-      stateRef.current = updated;
-      setState(updated);
-      await saveSessionReport(
-        platform.db,
-        sessionId,
-        { ...current.report, _state: updated },
-        { status: "active", durationSeconds: elapsedRef.current },
-      );
-    }
+    if (!latest || !current || current.status !== "active" || busy) return;
+    // Pausing stamps `paused: true` + elapsed; only this explicit toggle may set it back.
+    await persist({ paused: !latest.paused });
   };
 
   const pauseAndExit = async () => {
     if (busy) return;
     const latest = stateRef.current;
     const current = sessionRef.current;
-    if (latest && current && current.status === "active") {
-      setPaused(true);
-      const updated = { ...latest, elapsed: elapsedRef.current };
-      stateRef.current = updated;
-      setState(updated);
-      await saveSessionReport(
-        platform.db,
-        sessionId,
-        { ...current.report, _state: updated },
-        { status: "active", durationSeconds: elapsedRef.current },
-      );
+    if (latest && current && current.status === "active" && !latest.paused && !latest.done) {
+      await persist({ paused: true });
     }
     onExit();
   };
 
   const report = session?.report;
-  const finished = session?.status === "finished";
   const total = Math.max(session?.rounds ?? 1, state?.plan.length ?? 1, 1);
   const answeredCount = state?.answeredCount ?? 0;
   const currentQuestion = (() => {
@@ -478,6 +458,7 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
         answered={answeredCount}
         total={total}
         messages={messages}
+        durationSeconds={state?.elapsed || session?.duration_seconds || 0}
         onReportRunner={openReportRunner}
         onReview={() => onReview(sessionId)}
         onClose={onExit}

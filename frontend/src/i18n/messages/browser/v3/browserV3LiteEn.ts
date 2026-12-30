@@ -307,6 +307,9 @@ export const V3LiteEn = {
   lite_ai_running: "Waiting for the model…",
   lite_ai_cancel: "Cancel task",
   lite_ai_retry: "Retry",
+  lite_ai_send_again: "Send again",
+  lite_ai_parse_failed_direct:
+    "The model reply could not be parsed into the expected structure. The raw text was kept: switch to Manual Prompt to edit it and parse again, or retry.",
   lite_ai_close: "Close",
   lite_ai_run_again: "Analyze again",
   lite_ai_parse_failed: "The model output could not be parsed. Check it and retry.",

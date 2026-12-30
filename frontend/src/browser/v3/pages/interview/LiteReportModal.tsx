@@ -11,6 +11,7 @@ interface Props {
   answered: number;
   total: number;
   messages: InterviewMessage[];
+  durationSeconds?: number;
   onReportRunner: () => void;
   onReview: () => void;
   onClose: () => void;
@@ -22,6 +23,7 @@ export default function LiteReportModal({
   answered,
   total,
   messages,
+  durationSeconds,
   onReportRunner,
   onReview,
   onClose,
@@ -33,6 +35,7 @@ export default function LiteReportModal({
         answered={answered}
         total={total}
         messages={messages}
+        durationSeconds={durationSeconds}
         onReportRunner={onReportRunner}
         onReview={onReview}
       />

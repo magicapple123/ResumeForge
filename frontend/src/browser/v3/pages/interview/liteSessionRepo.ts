@@ -11,6 +11,7 @@ import {
   type Raw,
   type RawRow,
 } from "./liteRepoShared";
+import { shouldAcceptRoomWrite } from "./liteRoomState";
 
 function mapSession(row: RawRow): InterviewSession {
   const extra: Json = {};
@@ -92,6 +93,8 @@ export interface SessionInput {
   difficulty: string;
   interviewer_style: string;
   rounds: number;
+  /** Auto-round mode: earliest round the model may close (`null` for fixed rounds). */
+  rounds_min?: number | null;
   persona: string;
   focus: string;
   model?: string;
@@ -102,7 +105,7 @@ export async function createSession(db: BrowserDatabasePort, input: SessionInput
   const now = sqlNow();
   return db.mutate(async (tx) => {
     const result = await tx.run(
-      "INSERT INTO interview_session (title, job_id, job_title, company, resume_id, resume_title, job_material_name, job_material_text, resume_material_name, resume_material_text, duration_seconds, interview_type, difficulty, interviewer_style, rounds, rounds_min, persona, focus, status, follow_up_closed_at, report, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 'active', NULL, ?, ?, ?, ?)",
+      "INSERT INTO interview_session (title, job_id, job_title, company, resume_id, resume_title, job_material_name, job_material_text, resume_material_name, resume_material_text, duration_seconds, interview_type, difficulty, interviewer_style, rounds, rounds_min, persona, focus, status, follow_up_closed_at, report, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?, ?)",
       [
         input.title,
         input.job_id,
@@ -119,6 +122,7 @@ export async function createSession(db: BrowserDatabasePort, input: SessionInput
         input.difficulty,
         input.interviewer_style,
         input.rounds,
+        input.rounds_min ?? null,
         input.persona,
         input.focus,
         JSON.stringify(input.report ?? {}),
@@ -151,24 +155,38 @@ export async function getSession(
   return rows.length ? mapSession(rows[0]) : null;
 }
 
+/**
+ * Persist a session report/status. Returns `false` when the write was rejected as stale or
+ * as an attempt to reopen a finished session (compare-and-set on `report._state`, see
+ * `shouldAcceptRoomWrite`); `true` when the row was updated.
+ */
 export async function saveSessionReport(
   db: BrowserDatabasePort,
   id: number,
   report: Json,
   opts?: { status?: string; durationSeconds?: number; title?: string; model?: string },
-): Promise<void> {
+): Promise<boolean> {
   const now = sqlNow();
-  await db.mutate(async (tx) => {
+  return db.mutate(async (tx) => {
     const current = await tx.all<Raw>(
-      "SELECT status, duration_seconds, title, model FROM interview_session WHERE id = ?",
+      "SELECT status, duration_seconds, title, model, report FROM interview_session WHERE id = ?",
       [id],
     );
     if (current.length === 0) throw new Error("interview_session_not_found");
     const row = current[0];
+    const nextStatus = opts?.status ?? str(row.status) ?? "active";
+    // A finished session is terminal: no late saver may flip it back to active.
+    if (str(row.status) === "finished" && nextStatus === "active") return false;
+    // RE-02 CAS: stale `_state` snapshots (older rev / shrinking elapsed / re-opened done) are ignored.
+    const storedReport = obj(row.report);
+    const incomingState = report._state;
+    if (incomingState !== undefined && !shouldAcceptRoomWrite(storedReport._state, incomingState)) {
+      return false;
+    }
     await tx.run(
       "UPDATE interview_session SET status = ?, report = ?, duration_seconds = ?, title = ?, model = ?, updated_at = ? WHERE id = ?",
       [
-        opts?.status ?? str(row.status) ?? "active",
+        nextStatus,
         JSON.stringify(report),
         opts?.durationSeconds ?? num(row.duration_seconds) ?? 0,
         opts?.title ?? str(row.title),
@@ -177,6 +195,7 @@ export async function saveSessionReport(
         id,
       ],
     );
+    return true;
   });
 }
 

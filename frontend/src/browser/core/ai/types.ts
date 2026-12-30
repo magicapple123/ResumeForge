@@ -135,20 +135,59 @@ export interface InterviewTurnResult {
   follow_up: boolean;
   done: boolean;
 }
+/** R09 five grading dimensions, each 0-100; undefined = the model did not score it. */
+export interface AnswerGradeDimensions {
+  relevance?: number;
+  structure?: number;
+  evidence?: number;
+  job?: number;
+  delivery?: number;
+}
 export interface AnswerGradeResult {
-  score: number;
+  /** 0-100 integer reference score; absent when the model gave none (never default to 0). */
+  score?: number;
+  /** Five-dimension scores; optional so legacy saved/history records stay assignable. */
+  dimensions?: AnswerGradeDimensions;
+  /** Overall comment (总体点评); empty when the model did not return one. */
+  summary?: string;
   strengths: string[];
   weaknesses: string[];
+  /** Legacy single suggestion kept for older saved records and the shared AI result modal. */
   suggestion: string;
+  /** Structured modification suggestions (falls back to `suggestion` in old records). */
+  suggestions?: string[];
   improved_answer: string;
 }
+/** R09 four review dimensions, each 0-100; undefined = the model did not score it. */
+export interface InterviewReviewDimensions {
+  professional?: number;
+  delivery?: number;
+  match?: number;
+  depth?: number;
+}
+export interface InterviewReviewRound {
+  question: string;
+  answer: string;
+  feedback?: string;
+  /** 1-based round ordinal used to locate the evidence in the Q&A list. */
+  index?: number;
+}
 export interface InterviewReviewResult {
-  score: number;
+  /** 0-100 integer overall score; absent when there were no valid answers / no score. */
+  score?: number;
+  /** Four-dimension scores; optional so legacy saved/history records stay assignable. */
+  dimensions?: InterviewReviewDimensions;
   summary: string;
+  /** Scoring basis (评分依据), one entry per reason. */
+  basis?: string[];
   strengths: string[];
   weaknesses: string[];
   suggestions: string[];
+  /** Focused practice directions for next time. */
+  focus?: string[];
   questions: string[];
+  /** Optional per-round evidence (question + answer + short feedback). */
+  rounds?: InterviewReviewRound[];
 }
 
 export type AiWorkflowResult =

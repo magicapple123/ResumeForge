@@ -30,6 +30,8 @@ export default function InterviewPage() {
   const tab = normalizeTab(params.get("tab"));
   const sessionId = params.get("session");
   const isNewReview = params.get("new") === "1";
+  const jobParam = Number(params.get("job"));
+  const initialJobId = Number.isFinite(jobParam) && jobParam > 0 ? jobParam : null;
 
   const switchTab = (next: string) => {
     const nextParams = new URLSearchParams();
@@ -55,7 +57,7 @@ export default function InterviewPage() {
     return (
       <div className="stack">
         {tabBar}
-        <LiteSessionTab />
+        <LiteSessionTab initialJobId={initialJobId} />
         <LiteSessionRoom
           key={sessionId}
           sessionId={Number(sessionId)}
@@ -69,8 +71,8 @@ export default function InterviewPage() {
   return (
     <div className="stack">
       {tabBar}
-      {tab === "session" ? <LiteSessionTab /> : null}
-      {tab === "bank" ? <LiteBankTab /> : null}
+      {tab === "session" ? <LiteSessionTab initialJobId={initialJobId} /> : null}
+      {tab === "bank" ? <LiteBankTab initialJobId={initialJobId} /> : null}
       {tab === "review" ? (
         <LiteReviewTab
           initialNew={isNewReview}

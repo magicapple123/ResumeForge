@@ -9,8 +9,8 @@ import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
 import { Blank } from "../../ui/primitives";
-import { listLiteJobs } from "./liteBankRepo";
-import type { InterviewSession, Json, LiteJob, ReviewRecord } from "./liteRepoShared";
+import { listLiteJobs, listLiteResumes } from "./liteBankRepo";
+import type { InterviewSession, Json, LiteJob, LiteResume, ReviewRecord } from "./liteRepoShared";
 import LiteReviewForm from "./LiteReviewForm";
 import LiteReviewNewModal from "./LiteReviewNewModal";
 import { deleteReview, listReviews } from "./liteReviewRepo";
@@ -38,6 +38,7 @@ export default function LiteReviewTab({ initialNew, initialSessionId }: Props) {
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [jobs, setJobs] = useState<LiteJob[]>([]);
+  const [resumes, setResumes] = useState<LiteResume[]>([]);
   const [error, setError] = useState("");
   const [view, setView] = useState<"list" | "form" | "detail">("list");
   const [editing, setEditing] = useState<ReviewRecord | null>(null);
@@ -55,15 +56,17 @@ export default function LiteReviewTab({ initialNew, initialSessionId }: Props) {
     let alive = true;
     void (async () => {
       try {
-        const [reviewRows, sessionRows, jobRows] = await Promise.all([
+        const [reviewRows, sessionRows, jobRows, resumeRows] = await Promise.all([
           listReviews(platform.db),
           listSessions(platform.db, { limit: 100 }),
           listLiteJobs(platform.db),
+          listLiteResumes(platform.db),
         ]);
         if (!alive) return;
         setReviews(reviewRows);
         setSessions(sessionRows);
         setJobs(jobRows);
+        setResumes(resumeRows);
       } catch (cause) {
         if (alive) setError(errorText(t, cause));
       }
@@ -287,20 +290,25 @@ export default function LiteReviewTab({ initialNew, initialSessionId }: Props) {
           )}
         </div>
       </Modal>
-      <LiteReviewNewModal
-        open={newOpen}
-        session={sessions.find((item) => item.id === newSession) ?? null}
-        onClose={() => {
-          setNewOpen(false);
-          setSearchParams({ tab: "review" });
-        }}
-        onSaved={() => {
-          void reload();
-          setNewOpen(false);
-          setView("list");
-          setSearchParams({ tab: "review" });
-        }}
-      />
+      {newOpen ? (
+        <LiteReviewNewModal
+          open
+          sessions={sessions}
+          jobs={jobs}
+          resumes={resumes}
+          initialSessionId={newSession}
+          onClose={() => {
+            setNewOpen(false);
+            setSearchParams({ tab: "review" });
+          }}
+          onSaved={() => {
+            void reload();
+            setNewOpen(false);
+            setView("list");
+            setSearchParams({ tab: "review" });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

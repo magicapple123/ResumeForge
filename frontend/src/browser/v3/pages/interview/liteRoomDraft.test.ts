@@ -77,6 +77,8 @@ describe("R06 interview answer drafts", () => {
       elapsed: 42,
       answeredCount: 2,
       done: false,
+      paused: false,
+      rev: 0,
     });
   });
 });

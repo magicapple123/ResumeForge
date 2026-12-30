@@ -90,4 +90,45 @@ test.describe("rework R04 / R13 / R14", () => {
       });
     }
   });
+
+  test("R17: job detail actions preselect that exact job in interview and bank generation", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium-desktop", "desktop chromium only");
+    test.setTimeout(180_000);
+    await openApp(page);
+    await addJob(page, "高级产品经理", "青山科技有限公司");
+    await addJob(page, "高级产品经理", "大海科技有限公司");
+
+    await page.goto("./jobs");
+    await waitForReady(page);
+    const card = page.locator(".jobtile").filter({ hasText: "大海科技有限公司" }).first();
+    await card.locator(".txt").first().click();
+    const drawer = page.locator(".ant-drawer").filter({ hasText: "大海科技有限公司" });
+    await expect(drawer).toBeVisible({ timeout: 15_000 });
+    await drawer.getByRole("button", { name: /开始模拟面试/ }).click();
+    await expect(page).toHaveURL(/interview\?tab=session&job=\d+/);
+    const jobSelect = page.locator(".formgrid .ant-select").first();
+    await expect(jobSelect).toContainText("大海科技有限公司", { timeout: 20_000 });
+    await expect(jobSelect).not.toContainText("青山科技有限公司");
+
+    await page.goto("./jobs");
+    await waitForReady(page);
+    await page
+      .locator(".jobtile")
+      .filter({ hasText: "大海科技有限公司" })
+      .first()
+      .locator(".txt")
+      .first()
+      .click();
+    const drawer2 = page.locator(".ant-drawer").filter({ hasText: "大海科技有限公司" });
+    await expect(drawer2).toBeVisible({ timeout: 15_000 });
+    await drawer2.getByRole("button", { name: /据此岗位出题/ }).click();
+    await expect(page).toHaveURL(/interview\?tab=bank&job=\d+/);
+    const genModal = page.locator(".ant-modal").filter({ hasText: "生成题库" });
+    await expect(genModal).toBeVisible({ timeout: 20_000 });
+    await expect(genModal.locator(".ant-select").first()).toContainText("大海科技有限公司", {
+      timeout: 20_000,
+    });
+  });
 });

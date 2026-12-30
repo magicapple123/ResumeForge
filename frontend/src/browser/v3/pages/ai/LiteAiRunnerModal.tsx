@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type {
+  AiConfig,
   AiMode,
   AiPromptBundle,
   AiWorkflowId,
@@ -48,6 +49,7 @@ export default function LiteAiRunnerModal({
   const { message, go } = useV3();
   const [mode, setMode] = useState<AiMode>(initialMode);
   const [prompt, setPrompt] = useState<AiPromptBundle | null>(null);
+  const [config, setConfig] = useState<AiConfig | null>(null);
   const [granted, setGranted] = useState(false);
   const [raw, setRaw] = useState("");
   const [running, setRunning] = useState(false);
@@ -59,12 +61,14 @@ export default function LiteAiRunnerModal({
     let alive = true;
     void (async () => {
       try {
-        const [bundle, consent] = await Promise.all([
+        const [bundle, consent, loadedConfig] = await Promise.all([
           platform.ai.preparePrompt(workflow, input),
           platform.ai.getConsentState(workflow, input),
+          platform.ai.getConfig().catch(() => null),
         ]);
         if (!alive) return;
         setPrompt(bundle);
+        setConfig(loadedConfig);
         setGranted(consent.granted || !consent.required);
       } catch (cause) {
         if (alive) setError(errorText(t, cause));
@@ -92,7 +96,13 @@ export default function LiteAiRunnerModal({
   const applyRaw = async (rawText: string, model: string, usedMode: AiMode) => {
     const parsed = platform.ai.parseResult(workflow, rawText);
     if (!parsed.ok) {
-      setError(`${t(browserErrorKey(parsed.errorCode))} ${V3.lite_ai_parse_failed}`);
+      if (usedMode === "direct") {
+        // Keep the raw reply so switching to Manual Prompt can edit and re-parse it.
+        setRaw(rawText);
+        setError(V3.lite_ai_parse_failed_direct);
+      } else {
+        setError(`${t(browserErrorKey(parsed.errorCode))} ${V3.lite_ai_parse_failed}`);
+      }
       return;
     }
     let resolvedModel = model;
@@ -127,7 +137,7 @@ export default function LiteAiRunnerModal({
       await navigator.clipboard.writeText(prompt.promptText);
       message.success(V3.lite_ai_copied);
     } catch {
-      setError(V3.lite_ai_parse_failed);
+      setError(V3.lite_duplicate_failed);
     }
   };
 
@@ -142,12 +152,22 @@ export default function LiteAiRunnerModal({
         await platform.ai.grantConsent(workflow, input);
         setGranted(true);
       }
+      if (controller.signal.aborted) return;
       const outcome = await platform.ai.runDirect({
         workflow,
         input,
         signal: controller.signal,
       });
       if (!outcome.ok) {
+        // Cancellation is already reported and logged by `cancel()`; keep the dialog quiet.
+        if (outcome.errorCode === "ai.cancelled" || controller.signal.aborted) return;
+        if (outcome.errorCode === "ai.parseError" && outcome.rawText) {
+          // Keep the unparseable reply so switching to Manual Prompt can edit and re-parse it.
+          setRaw(outcome.rawText);
+          setError(V3.lite_ai_parse_failed_direct);
+          logMeta("failed", outcome.errorCode);
+          return;
+        }
         setError(t(browserErrorKey(outcome.errorCode)));
         logMeta("failed", outcome.errorCode);
         return;
@@ -184,6 +204,7 @@ export default function LiteAiRunnerModal({
           <Button
             key="parse"
             type="primary"
+            data-testid="ai-runner-parse"
             disabled={!raw.trim() || !prompt}
             onClick={() => prompt && void applyRaw(raw, "", "manual")}
           >
@@ -191,17 +212,18 @@ export default function LiteAiRunnerModal({
           </Button>,
         ]
       : [
-          <Button key="close" onClick={onClose} disabled={running}>
-            {V3.lite_ai_close}
+          <Button key="close" data-testid="ai-runner-close" onClick={onClose} disabled={running}>
+            {granted ? V3.lite_ai_close : V3.lite_cancel}
           </Button>,
           <Button
             key="run"
             type="primary"
+            data-testid="ai-runner-run"
             loading={running}
             disabled={!prompt}
             onClick={() => void runDirect(!granted)}
           >
-            {granted ? V3.lite_ai_retry : V3.lite_ai_agree_send}
+            {granted ? V3.lite_ai_send_again : V3.lite_ai_agree_send}
           </Button>,
         ];
 
@@ -235,7 +257,11 @@ export default function LiteAiRunnerModal({
             {mode === "manual" ? V3.lite_ai_manual_hint : V3.lite_ai_scope_note}
           </small>
         </div>
-        {error ? <Alert type="error" showIcon title={error} /> : null}
+        {error ? (
+          <div data-testid="ai-runner-error">
+            <Alert type="error" showIcon title={error} />
+          </div>
+        ) : null}
         {!prompt ? (
           <small className="muted">{V3.lite_ai_running}</small>
         ) : (
@@ -253,6 +279,7 @@ export default function LiteAiRunnerModal({
                   value={prompt.promptText}
                   autoSize={{ minRows: 4, maxRows: 8 }}
                   aria-label={V3.lite_ai_prompt_label}
+                  data-testid="ai-runner-preview"
                 />
                 <b>{V3.lite_ai_paste_label}</b>
                 <Input.TextArea
@@ -261,17 +288,46 @@ export default function LiteAiRunnerModal({
                   placeholder={V3.lite_ai_paste_ph}
                   autoSize={{ minRows: 4, maxRows: 8 }}
                   aria-label={V3.lite_ai_paste_label}
+                  data-testid="ai-runner-raw"
                 />
               </>
             ) : (
               <>
                 {!granted ? (
-                  <Alert
-                    type="info"
-                    showIcon
-                    title={V3.lite_ai_consent_title}
-                    description={V3.lite_ai_consent_body}
-                  />
+                  <>
+                    <Alert
+                      type="info"
+                      showIcon
+                      title={V3.lite_ai_consent_title}
+                      description={V3.lite_ai_consent_body}
+                    />
+                    {config ? (
+                      <div className="rule" data-testid="ai-runner-receiver">
+                        <b>{V3.lite_ai_consent_title}</b>
+                        <div className="stack tight">
+                          <small className="muted">
+                            {V3.lite_ai_provider} · {config.provider}
+                          </small>
+                          <small className="muted">
+                            {V3.lite_ai_baseurl} · {config.baseUrl}
+                          </small>
+                          <small className="muted">
+                            {V3.lite_ai_model} · {config.model}
+                          </small>
+                        </div>
+                      </div>
+                    ) : null}
+                    <label className="stack tight">
+                      <b>{V3.lite_ai_prompt_label}</b>
+                      <Input.TextArea
+                        readOnly
+                        value={prompt.promptText}
+                        autoSize={{ minRows: 3, maxRows: 6 }}
+                        aria-label={V3.lite_ai_prompt_label}
+                        data-testid="ai-runner-preview"
+                      />
+                    </label>
+                  </>
                 ) : null}
                 <div className="rule">
                   <b>{V3.lite_ai_consent_scopes}</b>
@@ -280,7 +336,7 @@ export default function LiteAiRunnerModal({
                 {running ? (
                   <div className="row wrap">
                     <small className="muted">{V3.lite_ai_running}</small>
-                    <Button danger size="small" onClick={cancel}>
+                    <Button danger size="small" data-testid="ai-runner-cancel" onClick={cancel}>
                       {V3.lite_ai_cancel}
                     </Button>
                   </div>

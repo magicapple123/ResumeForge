@@ -298,6 +298,9 @@ export const V3LiteZh = {
   lite_ai_running: "正在等待模型返回…",
   lite_ai_cancel: "取消任务",
   lite_ai_retry: "重试",
+  lite_ai_send_again: "再次发送",
+  lite_ai_parse_failed_direct:
+    "模型返回的内容无法解析为所需结构。原文已保留，可切换到「手动 Prompt」修改后重新解析，或直接重试。",
   lite_ai_close: "关闭",
   lite_ai_run_again: "重新分析",
   lite_ai_parse_failed: "模型输出无法解析，请检查后重试",

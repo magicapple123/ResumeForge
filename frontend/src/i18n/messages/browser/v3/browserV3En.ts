@@ -130,6 +130,8 @@ export const V3_EN: Record<string, string> = {
   s_5843b69c: "Enter model name",
   s_5849bf26: "Language proficiency",
   s_590157b8: "City",
+  s_1b54982f: "Job requirements",
+  s_bfc2924a: "Source link",
   s_1add95d5: "System sans",
   s_927122dc: "Song (serif)",
   s_348fef8d: "Kai",

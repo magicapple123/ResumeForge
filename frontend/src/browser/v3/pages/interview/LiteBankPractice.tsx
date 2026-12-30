@@ -10,6 +10,8 @@ import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
 import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
 import { bankDisplayTitle, cloneGroups, flattenQuestions, saveBankGroups } from "./liteBankRepo";
+import LiteGradeCard from "./LiteGradeCard";
+import { applyGradeToGroups, gradeIsStale, snapshotOf, type GradeSnapshot } from "./liteGrade";
 import type { BankGroup, BankQuestion, BankRecord, Json } from "./liteRepoShared";
 
 interface Props {
@@ -25,7 +27,11 @@ export default function LiteBankPractice({ bank, onBack, onSaved }: Props) {
   const [groups, setGroups] = useState<BankGroup[]>(() => cloneGroups(bank.groups));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [runner, setRunner] = useState<{ input: AiWorkflowInput; index: number } | null>(null);
+  const [runner, setRunner] = useState<{
+    input: AiWorkflowInput;
+    index: number;
+    snapshot: GradeSnapshot;
+  } | null>(null);
 
   const total = flattenQuestions(groups).length;
 
@@ -118,36 +124,20 @@ export default function LiteBankPractice({ bank, onBack, onSaved }: Props) {
       materialText: `Q: ${question.question}\n\nA: ${question.user_answer}\n\nRef: ${question.reference_answer || ""}`,
       instructions: `type=${question.type || ""}`,
     };
-    setRunner({ input, index });
+    setRunner({ input, index, snapshot: snapshotOf(question) });
   };
 
   const applyGrade = async (result: unknown, model: string, mode: string) => {
     if (!runner) return;
     const gradeResult = result as AnswerGradeResult;
-    const question = flattenQuestions(groups)[runner.index];
-    if (!question) return;
-    const at = new Date().toISOString();
-    const record: Json = {
-      score: gradeResult.score,
-      strengths: gradeResult.strengths,
-      weaknesses: gradeResult.weaknesses,
-      suggestion: gradeResult.suggestion,
-      improved_answer: gradeResult.improved_answer,
-      model,
-      mode,
-      graded_at: at,
-    };
-    const history = Array.isArray(question.answer_history) ? [...question.answer_history] : [];
-    history.push({
-      score: gradeResult.score,
-      answer: question.user_answer ?? "",
-      feedback: gradeResult.suggestion ?? "",
-      at,
-    });
-    const next = cloneGroups(groups);
-    const target = flattenQuestions(next)[runner.index];
-    target.grade = record;
-    target.answer_history = history;
+    // Snapshot was captured when grading started, so the record matches what the model saw.
+    const next = applyGradeToGroups(
+      groups,
+      runner.index,
+      gradeResult,
+      { model, mode },
+      runner.snapshot,
+    );
     const ok = await persist(next, model);
     if (ok) message.success(V3.lite_iv_bank_saved);
   };
@@ -186,6 +176,7 @@ export default function LiteBankPractice({ bank, onBack, onSaved }: Props) {
                   question.grade && typeof question.grade === "object"
                     ? (question.grade as Json)
                     : null;
+                const stale = gradeIsStale(gradeRecord, question);
                 const history = Array.isArray(question.answer_history)
                   ? question.answer_history
                   : [];
@@ -225,44 +216,26 @@ export default function LiteBankPractice({ bank, onBack, onSaved }: Props) {
                         <Button type="primary" onClick={() => gradeQuestion(index)}>
                           {V3.lite_iv_bank_grade}
                         </Button>
-                        {typeof gradeRecord?.score === "number" ? (
-                          <Tag color="blue" bordered={false}>
-                            {V3.lite_iv_bank_grade_score} {gradeRecord.score}
-                          </Tag>
-                        ) : null}
                       </div>
                       <Button size="small" danger onClick={() => removeQuestion(index)}>
                         {V3.lite_iv_bank_delete_q}
                       </Button>
                     </div>
-                    {gradeRecord ? (
-                      <div className="stack compact">
-                        {gradeRecord.suggestion ? <p>{String(gradeRecord.suggestion)}</p> : null}
-                        {Array.isArray(gradeRecord.weaknesses) && gradeRecord.weaknesses.length ? (
-                          <div>
-                            <small>{V3.lite_room_weaknesses}</small>
-                            <ul>
-                              {gradeRecord.weaknesses.map((item, i) => (
-                                <li key={i}>{String(item)}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        ) : null}
-                        {gradeRecord.improved_answer ? (
-                          <p>{String(gradeRecord.improved_answer)}</p>
-                        ) : null}
-                      </div>
-                    ) : null}
+                    {gradeRecord ? <LiteGradeCard grade={gradeRecord} stale={stale} /> : null}
                     {history.length ? (
                       <div>
                         <small>{V3.lite_iv_bank_history}</small>
                         <div className="stack compact">
                           {history.map((item, i) => {
                             const record = item && typeof item === "object" ? (item as Json) : {};
+                            const score =
+                              typeof record.score === "number"
+                                ? String(record.score)
+                                : V3.lite_grade_unscored;
                             return (
                               <small key={i}>
-                                {String(record.at ?? "")} · {V3.lite_iv_bank_grade_score}{" "}
-                                {String(record.score ?? "")} · {String(record.feedback ?? "")}
+                                {String(record.at ?? "")} · {V3.lite_iv_bank_grade_score} {score} ·{" "}
+                                {String(record.feedback ?? "")}
                               </small>
                             );
                           })}

@@ -119,22 +119,29 @@ const PROMPT_SPECS: Record<AiWorkflowId, WorkflowPromptSpec> = {
     ],
   },
   answer_grade: {
-    task: "批改候选人对一道面试题的文字作答，给出分数、优缺点、改进建议和参考改进回答。", // i18n-ok: prompt fed to the model
+    task: "批改候选人对一道面试题的文字作答，给出 0-100 参考评分、五维评分、总体点评、优缺点、修改建议和合理示范回答。", // i18n-ok: prompt fed to the model
     schema:
-      '{"score": 0, "strengths": ["string"], "weaknesses": ["string"], "suggestion": "string", "improved_answer": "string"}',
+      '{"score": 0, "dimensions": {"relevance": 0, "structure": 0, "evidence": 0, "job": 0, "delivery": 0}, "summary": "string", "strengths": ["string"], "weaknesses": ["string"], "suggestions": ["string"], "improved_answer": "string"}', // i18n-ok: prompt fed to the model
     rules: [
-      "score 为 0-100 的整数，依据回答与题目、岗位的相关性、结构、证据和表达打分。", // i18n-ok: prompt fed to the model
-      "strengths 与 weaknesses 各列 1-4 条具体要点，引用作答中的证据；作答为空或偏离题目时在 weakness 中明确指出。", // i18n-ok: prompt fed to the model
-      "suggestion 给出 1-2 句可执行的改进建议；improved_answer 给出保留候选人事实、结构更清晰的参考回答。", // i18n-ok: prompt fed to the model
+      "score 为 0-100 的整数参考评分（不是绝对标准），应与五维评分大体一致。", // i18n-ok: prompt fed to the model
+      "dimensions 必须包含五个 0-100 整数维度：relevance=切题与结论（是否正面回答问题、开头是否给出明确结论）；structure=结构与逻辑（层次是否清晰，如 STAR/总分总，过渡是否自然）；evidence=证据与具体程度（是否有具体事实、数据、案例支撑，而非空泛表述）；job=岗位相关性（是否贴合目标岗位要求与关键词）；delivery=表达与时长感（语言是否简洁、口语化、信息密度与篇幅节奏是否合适）。", // i18n-ok: prompt fed to the model
+      "每个维度只依据作答中可见的内容打分；无法判断的维度返回 null 或省略，不要用 0 冒充未评分，也不要编造依据。", // i18n-ok: prompt fed to the model
+      "summary 用 2-3 句话给出总体点评，点明最主要的优点与最需要改进的一点。", // i18n-ok: prompt fed to the model
+      "strengths 与 weaknesses 各列 1-4 条具体要点，引用作答中的证据；作答为空、明显跑题或严重超时时在 weaknesses 中明确指出。", // i18n-ok: prompt fed to the model
+      "suggestions 列 2-4 条可执行的修改建议（改什么、怎么改）；improved_answer 给出合理示范回答，保留候选人已有的事实与经历，不编造公司、数字或成果。", // i18n-ok: prompt fed to the model
     ],
   },
   interview_review: {
-    task: "根据面试问答记录与用户补充的复盘材料，输出面试复盘分析与改进建议。", // i18n-ok: prompt fed to the model
+    task: "根据整场面试的问答记录与用户补充的复盘材料，输出四维评价、综合评分、评分依据、优势不足、改进建议、重点练习方向和逐轮证据。", // i18n-ok: prompt fed to the model
     schema:
-      '{"score": 0, "summary": "string", "strengths": ["string"], "weaknesses": ["string"], "suggestions": ["string"], "questions": ["string"]}',
+      '{"score": 0, "dimensions": {"professional": 0, "delivery": 0, "match": 0, "depth": 0}, "summary": "string", "basis": ["string"], "strengths": ["string"], "weaknesses": ["string"], "suggestions": ["string"], "focus": ["string"], "questions": ["string"], "rounds": [{"index": 1, "question": "string", "answer": "string", "feedback": "string"}]}', // i18n-ok: prompt fed to the model
     rules: [
-      "score 为 0-100 的整数综合评分；summary 用 2-4 句话总结本次面试表现；strengths 与 weaknesses 各列 1-4 条有依据的要点。", // i18n-ok: prompt fed to the model
-      "suggestions 列出 2-5 条下次面试前可执行的准备动作；questions 列出 2-5 个值得继续准备的追问或同类题。", // i18n-ok: prompt fed to the model
+      "score 为 0-100 的整数综合评分；如果记录中没有任何候选人的有效回答，不要评分：score 返回 null，在 summary 中说明本次缺少有效回答。", // i18n-ok: prompt fed to the model
+      "dimensions 必须包含四个 0-100 整数维度：professional=专业能力（知识与技能的正确性、专业深度）；delivery=表达与结构（条理、简洁、逻辑与时长控制）；match=岗位匹配（与岗位要求、关键词和场景的契合度）；depth=应变与深度（对追问的应对、思考深度与举例细节）。无法判断的维度返回 null 或省略，不要用 0 冒充。", // i18n-ok: prompt fed to the model
+      "basis 列出 2-6 条评分依据，每条引用具体轮次或回答中的证据（例如“第2轮：用转化率数据说明了结果”），不要空泛评价。", // i18n-ok: prompt fed to the model
+      "summary 用 2-4 句话总结本次面试整体表现；strengths 与 weaknesses 各列 1-4 条有依据的要点。", // i18n-ok: prompt fed to the model
+      "suggestions 列出 2-5 条下次面试前可执行的准备动作；focus 列出 2-4 个重点练习方向；questions 列出 2-5 个值得继续准备的追问或同类题。", // i18n-ok: prompt fed to the model
+      "rounds 按轮次（index 从 1 开始）列出每轮的问题、候选人回答要点与简短点评，供报告定位证据；记录不足时可省略该字段。", // i18n-ok: prompt fed to the model
       "只依据提供的记录分析，记录不足时说明信息有限，不要编造未出现的回答或经历。", // i18n-ok: prompt fed to the model
     ],
   },

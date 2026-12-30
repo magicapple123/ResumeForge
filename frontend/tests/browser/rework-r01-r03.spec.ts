@@ -21,13 +21,15 @@ async function openDataSettings(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "导出备份" })).toBeVisible();
 }
 
-async function exportBackup(page: Page): Promise<string> {
+async function exportBackup(page: Page, saveName?: string): Promise<string> {
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 30_000 }),
     page.getByRole("button", { name: "导出备份" }).click(),
   ]);
   const path = await download.path();
   expect(path).toBeTruthy();
+  const saveDir = process.env.REWORK_BACKUP_DIR;
+  if (saveDir && saveName) await download.saveAs(`${saveDir}/${saveName}`);
   return path!;
 }
 
@@ -93,6 +95,29 @@ test.describe("rework R01-R03 restore safety", () => {
     await page.reload();
     await waitForReady(page);
     await expect(page.getByText("并发新增岗位").first()).toBeVisible({ timeout: 20_000 });
+
+    // Recovery path: re-pick the same backup, see the fresh preview, confirm again
+    // and the restore now succeeds (empty backup replaces the one-job library).
+    await openDataSettings(page);
+    await page.getByRole("button", { name: "选择备份" }).click();
+    const second = page.locator(".ant-modal").filter({ hasText: "覆盖恢复" });
+    await uploadBackup(page, ".ant-modal", backupPath);
+    await expect(second).toContainText("备份创建时间", { timeout: 30_000 });
+    const freshText = (await second.innerText()).replace(/\s+/g, " ");
+    expect(freshText).toContain("岗位 1");
+    await second.locator(".ant-checkbox-wrapper").click();
+    await expect(second.getByRole("button", { name: "覆盖当前数据" })).toBeEnabled();
+    await second.getByRole("button", { name: "覆盖当前数据" }).click();
+    await expect(second.locator(".ant-alert-success")).toContainText("已恢复备份", {
+      timeout: 20_000,
+    });
+    // The header close icon shares the accessible name "关闭" with the footer button.
+    await second.locator(".ant-modal-footer").getByRole("button", { name: "关闭" }).click();
+    await page.goto("./jobs");
+    await waitForReady(page);
+    await page.reload();
+    await waitForReady(page);
+    await expect(page.getByText("并发新增岗位")).toHaveCount(0);
   });
 
   test("R02/R03: preview shows real metadata, rejects desktop backups, and accepts a fresh Lite backup", async ({
@@ -103,7 +128,7 @@ test.describe("rework R01-R03 restore safety", () => {
     await openApp(page);
     await addJob(page, "预览测试岗位", "预览公司");
     await openDataSettings(page);
-    const backupPath = await exportBackup(page);
+    const backupPath = await exportBackup(page, "lite-backup-for-desktop.zip");
 
     await page.getByRole("button", { name: "选择备份" }).click();
     const modal = page.locator(".ant-modal").filter({ hasText: "覆盖恢复" });
