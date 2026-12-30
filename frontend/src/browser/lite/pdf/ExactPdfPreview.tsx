@@ -57,6 +57,8 @@ export default function ExactPdfPreview({ work, onClose }: ExactPdfPreviewProps)
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [blob, setBlob] = useState<Blob | null>(null);
   const [doc, setDoc] = useState<PdfDoc | null>(null);
+  const [detail, setDetail] = useState("");
+  const [fontNote, setFontNote] = useState("");
   const [retry, setRetry] = useState(0);
   const workKey = JSON.stringify(work);
 
@@ -66,10 +68,14 @@ export default function ExactPdfPreview({ work, onClose }: ExactPdfPreviewProps)
     setStatus("loading");
     setBlob(null);
     setDoc(null);
+    setDetail("");
     void (async () => {
       try {
         const result = await generateResumePdf(work);
         if (!alive) return;
+        setFontNote(
+          V3.lite_pdf_font_embedded.replace("{font}", `${result.fontFamily} · ${result.fontFile}`),
+        );
         task = pdfjs.getDocument({ data: result.bytes.slice() });
         const loaded = await task.promise;
         if (!alive) {
@@ -79,8 +85,13 @@ export default function ExactPdfPreview({ work, onClose }: ExactPdfPreviewProps)
         setBlob(result.blob);
         setDoc(loaded);
         setStatus("ready");
-      } catch {
-        if (alive) setStatus("error");
+      } catch (error) {
+        // Never show or save a half-correct document: the reason (for example a
+        // missing embedded font file) is surfaced and both actions stay disabled.
+        if (alive) {
+          setDetail(error instanceof Error ? error.message : String(error));
+          setStatus("error");
+        }
       }
     })();
     return () => {
@@ -131,10 +142,18 @@ export default function ExactPdfPreview({ work, onClose }: ExactPdfPreviewProps)
         {status === "loading" ? (
           <Alert type="info" showIcon title={V3.lite_pdf_generating} />
         ) : null}
-        {status === "error" ? <Alert type="error" showIcon title={V3.lite_pdf_failed} /> : null}
+        {status === "error" ? (
+          <Alert
+            type="error"
+            showIcon
+            title={V3.lite_pdf_failed}
+            description={detail ? `${V3.lite_pdf_font_note} ${detail}` : V3.lite_pdf_font_missing}
+          />
+        ) : null}
         {status === "ready" && doc ? (
           <>
             <div className="muted">{V3.t_lite_pages_text(doc.numPages)}</div>
+            <div className="muted">{fontNote}</div>
             <div className="pdfpages">
               {Array.from({ length: doc.numPages }, (_, i) => (
                 <PdfPageCanvas key={i + 1} doc={doc} pageNo={i + 1} />

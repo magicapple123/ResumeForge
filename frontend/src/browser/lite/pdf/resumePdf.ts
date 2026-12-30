@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Local, text-based PDF generation for the Lite resume workbench (RF-04).
+ * Local, text-based PDF generation for the Lite resume workbench (RF-04, R10).
  *
- * Uses pdf-lib + fontkit with a lazily loaded, OFL-licensed Noto Sans SC font
- * so Chinese text is embedded as real searchable/copyable text (never a page
- * screenshot). Layout mirrors the visible-only document model: hidden entries,
- * hidden text items and hidden fields are skipped before anything is drawn.
+ * Uses pdf-lib + fontkit with a lazily loaded, openly licensed font per font
+ * choice (see `pdfFonts.ts`) so Chinese text is embedded as real
+ * searchable/copyable text (never a page screenshot) and the typeface the user
+ * picked in the workbench is the typeface inside the file. Every layout
+ * parameter of the resume style — font, body/name/heading size, text colours,
+ * line height, paragraph and entry spacing, alignment, page margins, forced
+ * page breaks and the photo — is read from the same `Work` snapshot the paper
+ * preview renders, so preview and download stay pixel-comparable.
  */
-import * as rawFontkit from "fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import type {
   BrowserResumeEntry,
@@ -15,107 +18,79 @@ import type {
   ResumeListItem,
 } from "../../domain/resumeDocument";
 import { V3 } from "../../../i18n/messages/browser/v3/browserV3";
-import { contactText, headerText } from "../../v3/pages/resumes/workbenchDoc";
+import { contactText, headerText, runsOf } from "../../v3/pages/resumes/workbenchDoc";
 import { TEMPLATE_COLOR, TEMPLATE_ORDER, type Work } from "../../v3/pages/resumes/workbenchTypes";
 import { templateKeyFrom } from "../../v3/ui/resumeLabels";
+import {
+  embedPdfFont,
+  missingFromCoverage,
+  pdfFontPlan,
+  pdfFontkit,
+  type EmbeddedPdfFont,
+} from "./pdfFonts";
+import { drawTextLine, layoutRuns, type PdfTypeface, type StyledRun } from "./pdfText";
 
 const A4_W = 595.28;
 const A4_H = 841.89;
 const MM_TO_PT = 72 / 25.4;
 const PX_TO_PT = 0.75;
 
-const FONT_URL = () => `${import.meta.env.BASE_URL || "/"}fonts/NotoSansSC-Regular.ttf`;
-
-type FontkitSubsetStream = {
-  on(event: string, listener: (chunk?: unknown) => void): FontkitSubsetStream;
-};
-type FontkitSubset = {
-  encode(): Uint8Array;
-  encodeStream?: () => FontkitSubsetStream;
-};
-type FontkitFont = {
-  createSubset(): FontkitSubset;
-};
-type PdfFontkit = {
-  create(bytes: Uint8Array): FontkitFont;
-};
-
-/**
- * pdf-lib 1.17 expects fontkit's older `subset.encodeStream()`, while fontkit 2
- * removes that method. Bridging `encode()` lets pdf-lib subset CJK fonts
- * correctly (the bundled @pdf-lib/fontkit 1.1.1 drops most CJK glyphs).
- */
-const compatibleFontkit: PdfFontkit = {
-  create(bytes) {
-    const font = rawFontkit.create(bytes) as unknown as FontkitFont;
-    const original = font.createSubset.bind(font);
-    font.createSubset = () => {
-      const subset = original();
-      if (typeof subset.encodeStream !== "function") {
-        subset.encodeStream = () => {
-          const data = subset.encode();
-          const handlers: Record<string, ((chunk?: unknown) => void) | undefined> = {};
-          const stream: FontkitSubsetStream = {
-            on(event, listener) {
-              handlers[event] = listener;
-              return stream;
-            },
-          };
-          queueMicrotask(() => {
-            handlers.data?.(data);
-            handlers.end?.();
-          });
-          return stream;
-        };
-      }
-      return subset;
-    };
-    return font;
-  },
-};
-
-let fontCache: Promise<Uint8Array> | null = null;
-
-/** Lazily fetched once per session; the 8 MB font is never part of the initial bundle. */
-export function loadResumeFontBytes(): Promise<Uint8Array> {
-  if (!fontCache) {
-    fontCache = fetch(FONT_URL())
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return res.arrayBuffer();
-      })
-      .then((buf) => new Uint8Array(buf))
-      .catch((error) => {
-        fontCache = null;
-        throw error;
-      });
-  }
-  return fontCache;
-}
-
 export interface ResumePdfResult {
   bytes: Uint8Array;
   pageCount: number;
   blob: Blob;
+  /** Family of the embedded primary face, e.g. `Noto Serif SC`. */
+  fontFamily: string;
+  /** Font file the export downloaded, e.g. `fonts/NotoSerifSC-Regular.otf`. */
+  fontFile: string;
 }
 
 interface RenderState {
   pdf: PDFDocument;
-  font: PDFFont;
+  face: PdfTypeface;
   pages: PDFPage[];
   page: PDFPage;
   y: number;
   left: number;
-  right: number;
   width: number;
   top: number;
   bottom: number;
-  size: number;
   lineHeight: number;
   accent: RGB;
   body: RGB;
+  muted: RGB;
   centered: boolean;
 }
+
+/** One run of paragraph text as authored by the document, before styling. */
+interface ParagraphRun {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  color?: RGB;
+  size?: number;
+}
+
+interface ParagraphOptions {
+  size: number;
+  color?: RGB;
+  bold?: boolean;
+  italic?: boolean;
+  indent?: number;
+  bullet?: boolean;
+  /** Available width override (header text when a photo sits on the right). */
+  width?: number;
+  center?: boolean;
+  /** Distance between wrapped lines, in points. Defaults to `size * lineHeight`. */
+  lineStep?: number;
+  /** Cursor advance after the last line, in points. Defaults to `lineStep`. */
+  advance?: number;
+  /** Keep this many points free after the first two lines (widow control). */
+  keepWith?: number;
+}
+
+type PhotoBytes = { bytes: Uint8Array; kind: "png" | "jpg" };
 
 function hexColor(value: string, fallback: RGB): RGB {
   const match = /^#?([0-9a-f]{6})$/i.exec(value.trim());
@@ -124,7 +99,7 @@ function hexColor(value: string, fallback: RGB): RGB {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
-function dataUrlBytes(url: string): { bytes: Uint8Array; kind: "png" | "jpg" } | null {
+function dataUrlBytes(url: string): PhotoBytes | null {
   const match = /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(url);
   if (!match) return null;
   try {
@@ -147,87 +122,66 @@ function ensureSpace(state: RenderState, height: number): void {
   if (state.y + height > A4_H - state.bottom) newPage(state);
 }
 
-/** Wrap text to `width` using the embedded font's real metrics; CJK breaks per char. */
-export function wrapText(font: PDFFont, text: string, size: number, width: number): string[] {
-  const paragraphs = text.split("\n");
-  const out: string[] = [];
-  for (const paragraph of paragraphs) {
-    if (!paragraph) {
-      out.push("");
-      continue;
-    }
-    let line = "";
-    let lineWidth = 0;
-    for (const ch of Array.from(paragraph)) {
-      const w = font.widthOfTextAtSize(ch, size);
-      if (lineWidth + w > width && line.length > 0) {
-        // Prefer breaking after a space or punctuation for Latin text.
-        const lastSpace = line.lastIndexOf(" ");
-        if (lastSpace > 0 && /[A-Za-z0-9]/.test(ch)) {
-          out.push(line.slice(0, lastSpace));
-          line = line.slice(lastSpace + 1) + ch;
-          lineWidth = font.widthOfTextAtSize(line, size);
-        } else {
-          out.push(line);
-          line = ch;
-          lineWidth = w;
-        }
-      } else {
-        line += ch;
-        lineWidth += w;
-      }
-    }
-    if (line) out.push(line);
-  }
-  return out.length ? out : [""];
+function pdfTypefaceOf(primary: EmbeddedPdfFont, fallback: EmbeddedPdfFont | null): PdfTypeface {
+  const coverage = primary.coverage;
+  return {
+    primary: primary.font,
+    fallback: fallback ? fallback.font : null,
+    family: primary.resource.family,
+    fontFor(ch: string): PDFFont {
+      if (!fallback) return primary.font;
+      const codePoint = ch.codePointAt(0) ?? 0;
+      // ASCII always stays on the primary face; only missing glyphs need the fallback.
+      if (codePoint <= 0x7f) return primary.font;
+      return coverage.has(codePoint) ? primary.font : fallback.font;
+    },
+  };
 }
 
-function drawLine(
-  state: RenderState,
-  text: string,
-  opts: { size: number; color?: RGB; x?: number; width?: number; center?: boolean },
-): void {
-  const size = opts.size;
-  const width = opts.width ?? state.width;
-  const x = opts.x ?? state.left;
-  const color = opts.color ?? state.body;
-  const y = A4_H - state.y;
-  if (opts.center) {
-    const textWidth = state.font.widthOfTextAtSize(text, size);
-    state.page.drawText(text, {
-      x: x + Math.max(0, (width - textWidth) / 2),
-      y,
-      size,
-      font: state.font,
-      color,
-    });
-  } else {
-    state.page.drawText(text, { x, y, size, font: state.font, color });
-  }
+/** Wrap plain text to `width` with the real metrics of the selected face. */
+export function wrapText(face: PdfTypeface, text: string, size: number, width: number): string[] {
+  const lines = layoutRuns(face, [{ text, size, color: rgb(0, 0, 0) }], width);
+  return lines.map((line) => line.segments.map((segment) => segment.text).join(""));
 }
 
-function drawWrapped(
+/**
+ * Draw one paragraph and advance the vertical cursor.
+ * Every run is measured and wrapped with the embedded font, then drawn segment
+ * by segment so mixed faces/styles stay on one baseline.
+ */
+function drawParagraph(
   state: RenderState,
-  text: string,
-  opts: { size: number; color?: RGB; indent?: number; bullet?: boolean; keepWith?: number },
+  paragraph: ParagraphRun[],
+  opts: ParagraphOptions,
 ): void {
   const indent = opts.indent ?? 0;
-  const marker = opts.bullet ? "• " : "";
-  const width = state.width - indent;
-  const lines = wrapText(state.font, marker + text, opts.size, width);
-  const lineHeight = opts.size * state.lineHeight;
-  if (opts.keepWith) ensureSpace(state, lineHeight * Math.min(2, lines.length) + opts.keepWith);
-  for (let i = 0; i < lines.length; i += 1) {
-    if (state.y + lineHeight > A4_H - state.bottom) newPage(state);
-    if (lines[i])
-      drawLine(state, lines[i], {
-        size: opts.size,
-        color: opts.color,
-        x: state.left + indent,
-        width,
-      });
-    state.y += lineHeight;
+  const width = Math.max(1, (opts.width ?? state.width) - indent);
+  const color = opts.color ?? state.body;
+  const lineStep = opts.lineStep ?? opts.size * state.lineHeight;
+  const advance = opts.advance ?? lineStep;
+  const runs: StyledRun[] = [];
+  if (opts.bullet) runs.push({ text: "• ", size: opts.size, color });
+  for (const run of paragraph) {
+    if (!run.text) continue;
+    runs.push({
+      text: run.text,
+      size: run.size ?? opts.size,
+      color: run.color ?? color,
+      bold: run.bold ?? opts.bold,
+      italic: run.italic ?? opts.italic,
+      underline: run.underline,
+    });
   }
+  const lines = layoutRuns(state.face, runs, width);
+  if (opts.keepWith) ensureSpace(state, lineStep * Math.min(2, lines.length) + opts.keepWith);
+  lines.forEach((line, index) => {
+    if (state.y + lineStep > A4_H - state.bottom) newPage(state);
+    if (line.segments.length > 0) {
+      const offset = opts.center ? Math.max(0, (width - line.width) / 2) : 0;
+      drawTextLine(state.page, line, state.left + indent + offset, A4_H - state.y);
+    }
+    state.y += index === lines.length - 1 ? advance : lineStep;
+  });
 }
 
 function visibleEntries(entries: BrowserResumeEntry[]): BrowserResumeEntry[] {
@@ -267,11 +221,7 @@ function entryHead(entry: BrowserResumeEntry): {
   return { left: titles.join(" | "), right, longMeta, bodyFields };
 }
 
-async function drawHeader(
-  state: RenderState,
-  work: Work,
-  photo: { bytes: Uint8Array; kind: "png" | "jpg" } | null,
-): Promise<void> {
+async function drawHeader(state: RenderState, work: Work, photo: PhotoBytes | null): Promise<void> {
   const doc = work.doc;
   const name = headerText(doc, "name");
   const subtitle = headerText(doc, "subtitle");
@@ -299,40 +249,32 @@ async function drawHeader(
   }
   if (name) {
     ensureSpace(state, nameSize * 1.35);
-    drawLine(state, name, {
+    drawParagraph(state, [{ text: name }], {
       size: nameSize,
       color: state.accent,
+      bold: true,
       width: textWidth,
       center: state.centered,
+      lineStep: nameSize * 1.35,
     });
-    state.y += nameSize * 1.35;
   }
   if (subtitle) {
-    const lines = wrapText(state.font, subtitle, bodySize, textWidth);
-    for (const line of lines) {
-      ensureSpace(state, bodySize * 1.5);
-      drawLine(state, line, {
-        size: bodySize,
-        color: state.body,
-        width: textWidth,
-        center: state.centered,
-      });
-      state.y += bodySize * 1.5;
-    }
+    drawParagraph(state, [{ text: subtitle }], {
+      size: bodySize,
+      width: textWidth,
+      center: state.centered,
+      lineStep: bodySize * 1.5,
+    });
   }
   if (contact) {
     const contactSize = bodySize * 0.94;
-    const lines = wrapText(state.font, contact, contactSize, textWidth);
-    for (const line of lines) {
-      ensureSpace(state, contactSize * 1.5);
-      drawLine(state, line, {
-        size: contactSize,
-        color: hexColor("#526275", state.body),
-        width: textWidth,
-        center: state.centered,
-      });
-      state.y += contactSize * 1.5;
-    }
+    drawParagraph(state, [{ text: contact }], {
+      size: contactSize,
+      color: state.muted,
+      width: textWidth,
+      center: state.centered,
+      lineStep: contactSize * 1.5,
+    });
   }
   // Accent rule under the header.
   state.y += 3;
@@ -351,8 +293,13 @@ function drawSectionHeading(state: RenderState, title: string, work: Work): void
   const headingSize = work.style.heading * PX_TO_PT;
   ensureSpace(state, headingSize * 1.6 + work.style.entry * PX_TO_PT);
   state.y += work.style.gap * PX_TO_PT * 0.55;
-  drawLine(state, title, { size: headingSize, color: state.accent, width: state.width });
-  state.y += 3;
+  drawParagraph(state, [{ text: title }], {
+    size: headingSize,
+    color: state.accent,
+    bold: true,
+    lineStep: headingSize * 1.6,
+    advance: 3,
+  });
   const ruleY = A4_H - state.y;
   state.page.drawLine({
     start: { x: state.left, y: ruleY },
@@ -367,49 +314,69 @@ function drawEntry(state: RenderState, entry: BrowserResumeEntry, work: Work): v
   const bodySize = work.style.size * PX_TO_PT;
   const head = entryHead(entry);
   if (head.left || head.right) {
-    const headText = [head.left, head.right].filter(Boolean).join("  ");
-    const lines = wrapText(state.font, headText, bodySize * 1.04, state.width);
-    ensureSpace(state, lines.length * bodySize * 1.5 + bodySize * 1.5);
-    for (const line of lines) {
-      ensureSpace(state, bodySize * 1.5);
-      drawLine(state, line, { size: bodySize * 1.04, color: state.body, width: state.width });
-      state.y += bodySize * 1.5;
+    const headRuns: ParagraphRun[] = [];
+    if (head.left) headRuns.push({ text: head.left, bold: true, color: state.body });
+    if (head.right) {
+      headRuns.push({ text: (head.left ? "  " : "") + head.right, color: state.muted });
     }
+    drawParagraph(state, headRuns, {
+      size: bodySize * 1.04,
+      lineStep: bodySize * 1.5,
+      keepWith: bodySize * 1.5,
+    });
   }
   for (const meta of head.longMeta) {
-    drawWrapped(state, meta, { size: bodySize * 0.96, color: hexColor("#526275", state.body) });
+    drawParagraph(state, [{ text: meta }], { size: bodySize * 0.96, color: state.muted });
   }
   for (const fieldText of head.bodyFields) {
-    drawWrapped(state, fieldText, { size: bodySize });
+    drawParagraph(state, [{ text: fieldText }], { size: bodySize });
   }
   for (const item of listsOf(entry)) {
     const text = item.values
       .map((v) => v.trim())
       .filter(Boolean)
       .join(" / ");
-    if (text)
-      drawWrapped(state, text, { size: bodySize, indent: 8, bullet: item.body_style === "bullet" });
+    if (text) {
+      drawParagraph(state, [{ text }], {
+        size: bodySize,
+        indent: 8,
+        bullet: item.body_style === "bullet",
+      });
+    }
   }
   for (const item of entry.items) {
     if (item.kind !== "text" || item.hidden) continue;
-    const text = item.text.trim();
-    if (!text) continue;
-    drawWrapped(state, text, { size: bodySize, bullet: item.style === "bullet" });
+    if (!item.text.trim()) continue;
+    // Rich runs carry the bold / italic / underline marks from the editor.
+    const runs: ParagraphRun[] = runsOf(item).map((run) => ({
+      text: run.t,
+      bold: run.b,
+      italic: run.i,
+      underline: run.u,
+    }));
+    drawParagraph(state, runs, { size: bodySize, bullet: item.style === "bullet" });
   }
   state.y += work.style.entry * PX_TO_PT * 0.6;
+}
+
+/** Honour a forced page break without ever leaving a blank page behind. */
+function breakBefore(state: RenderState): void {
+  if (state.y > state.top + 0.01) newPage(state);
 }
 
 async function drawDocument(
   state: RenderState,
   work: Work,
-  photo: { bytes: Uint8Array; kind: "png" | "jpg" } | null,
+  photo: PhotoBytes | null,
 ): Promise<void> {
   await drawHeader(state, work, photo);
   for (const section of work.doc.sections) {
     const allEntries = section.entries;
     const entries = visibleEntries(allEntries);
     if (allEntries.length > 0 && entries.length === 0) continue;
+    const sectionBreaks = section.layout.start_on_new_page === true;
     if (entries.length === 0) {
+      if (sectionBreaks) breakBefore(state);
       drawSectionHeading(state, section.title || section.key, work);
       continue;
     }
@@ -425,6 +392,7 @@ async function drawDocument(
         );
       if (!hasBody) continue;
       if (!headingDrawn) {
+        if (sectionBreaks) breakBefore(state);
         drawSectionHeading(state, section.title || section.key, work);
         headingDrawn = true;
       } else if (entry.layout.start_on_new_page === true) {
@@ -437,13 +405,28 @@ async function drawDocument(
 
 /** Generate the authoritative PDF blob for the current work snapshot. */
 export async function generateResumePdf(work: Work): Promise<ResumePdfResult> {
-  const fontBytes = await loadResumeFontBytes();
+  const plan = pdfFontPlan(work.style.font, work.template);
   const pdf = await PDFDocument.create();
-  pdf.registerFontkit(compatibleFontkit as never);
+  pdf.registerFontkit(pdfFontkit as never);
+  const primary = await embedPdfFont(pdf, plan.primary);
+  // A fallback is either part of the choice (western serif needs a CJK face) or
+  // pulled in only when the primary face lacks glyphs the snapshot actually uses.
+  const needsFallback =
+    Boolean(plan.fallback) &&
+    (!plan.fallbackOnDemand || missingFromCoverage(work, primary.coverage));
+  const fallback = needsFallback && plan.fallback ? await embedPdfFont(pdf, plan.fallback) : null;
+  const face = pdfTypefaceOf(primary, fallback);
+  const embedded = fallback ? [primary, fallback] : [primary];
   pdf.setTitle(work.title || "Resume");
   pdf.setCreator("ResumeForge Lite");
-  pdf.setProducer("ResumeForge Lite (pdf-lib)");
-  const font = await pdf.embedFont(fontBytes, { subset: true });
+  pdf.setProducer(`ResumeForge Lite (pdf-lib, ${primary.resource.family})`);
+  // Export note: state which openly licensed face is actually inside the file.
+  pdf.setSubject(
+    `Embedded font: ${embedded
+      .map((item) => `${item.resource.family} (${item.resource.license})`)
+      .join(", ")}`,
+  );
+  pdf.setKeywords([...embedded.map((item) => item.resource.family), "ResumeForge"]);
   const index = Math.max(0, TEMPLATE_ORDER.indexOf(templateKeyFrom(work.template)));
   const accent = hexColor(
     work.style.accent || TEMPLATE_COLOR[index] || "#193f67",
@@ -462,19 +445,19 @@ export async function generateResumePdf(work: Work): Promise<ResumePdfResult> {
   const first = pdf.addPage([A4_W, A4_H]);
   const state: RenderState = {
     pdf,
-    font,
+    face,
     pages: [first],
     page: first,
     y: margin.top,
     left: margin.left,
-    right: margin.right,
     width: A4_W - margin.left - margin.right,
     top: margin.top,
     bottom: margin.bottom,
-    size: work.style.size * PX_TO_PT,
-    lineHeight: work.style.line,
+    // A stored zero would collapse every line onto one baseline.
+    lineHeight: work.style.line > 0 ? work.style.line : 1.7,
     accent,
     body,
+    muted: hexColor("#526275", body),
     centered,
   };
   const photo = work.photo ? dataUrlBytes(work.photo) : null;
@@ -484,5 +467,7 @@ export async function generateResumePdf(work: Work): Promise<ResumePdfResult> {
     bytes,
     pageCount: state.pages.length,
     blob: new Blob([bytes.slice().buffer], { type: "application/pdf" }),
+    fontFamily: primary.resource.family,
+    fontFile: `fonts/${primary.resource.file}`,
   };
 }

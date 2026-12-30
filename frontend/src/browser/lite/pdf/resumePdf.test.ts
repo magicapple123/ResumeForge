@@ -3,9 +3,13 @@
 import { readFileSync } from "node:fs";
 // @ts-expect-error Node built-in used by vitest
 import { resolve } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { V3 } from "../../../i18n/messages/browser/v3/browserV3";
+import { FONT_OPTIONS } from "../../v3/pages/resumes/workbenchTypes";
 import { generateResumePdf, wrapText } from "./resumePdf";
+import { resetPdfFontCache } from "./pdfFonts";
 import type { Work } from "../../v3/pages/resumes/workbenchTypes";
 import { DEFAULT_STYLE, emptyWork, headerField } from "../../v3/pages/resumes/workbenchTypes";
 
@@ -125,17 +129,84 @@ async function extractText(bytes: Uint8Array): Promise<{ text: string; pages: nu
   return { text, pages: doc.numPages };
 }
 
+/** Page-1 text items with their PDF-space positions (origin bottom-left). */
+async function pageItems(
+  bytes: Uint8Array,
+): Promise<{ str: string; x: number; y: number; h: number }[]> {
+  const doc = await getDocument({ data: bytes.slice(), useWorkerFetch: false }).promise;
+  const content = await (await doc.getPage(1)).getTextContent();
+  return content.items
+    .filter((item) => "str" in item)
+    .map((item) => {
+      const probe = item as unknown as { str: string; transform: number[]; height: number };
+      return {
+        str: probe.str,
+        x: probe.transform[4],
+        y: probe.transform[5],
+        h: probe.height,
+      };
+    });
+}
+
+/** Absolute distance from the top of page 1 for every text item containing `needle`. */
+async function probeTops(bytes: Uint8Array, needle: string): Promise<number[]> {
+  const doc = await getDocument({ data: bytes.slice(), useWorkerFetch: false }).promise;
+  const tops: number[] = [];
+  for (let pageNo = 1; pageNo <= doc.numPages; pageNo += 1) {
+    const content = await (await doc.getPage(pageNo)).getTextContent();
+    for (const item of content.items) {
+      if (!("str" in item) || !item.str.includes(needle)) continue;
+      const transform = (item as unknown as { transform: number[] }).transform;
+      tops.push((pageNo - 1) * 841.89 + (841.89 - transform[5]));
+    }
+  }
+  return tops;
+}
+
+/** Font names of the subset typefaces actually embedded in the PDF. */
+async function baseFontNames(bytes: Uint8Array): Promise<string[]> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const names = new Set<string>();
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFDict)) continue;
+    const base = obj.get(PDFName.of("BaseFont"));
+    if (base) names.add(base.toString().replace(/^\//, ""));
+  }
+  return [...names].sort();
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.byteLength !== b.byteLength) return false;
+  for (let i = 0; i < a.byteLength; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+/** Serve every file in `public/fonts` (no network in tests). */
+function installFontFetch(missing: string | null = null): void {
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const name = url.split("/").pop() ?? "";
+    if (missing && name === missing) return new Response("not found", { status: 404 });
+    try {
+      const bytes = readFileSync(resolve(process.cwd(), "public/fonts", name));
+      return new Response(new Uint8Array(bytes), { status: 200 });
+    } catch {
+      return new Response("not found", { status: 404 });
+    }
+  }) as typeof fetch;
+}
+
+function styled(over: Partial<Work["style"]>): Work {
+  const work = sampleWork();
+  work.style = { ...DEFAULT_STYLE, ...over };
+  return work;
+}
+
 describe("resumePdf", () => {
   beforeAll(() => {
-    const fontPath = resolve(process.cwd(), "public/fonts/NotoSansSC-Regular.ttf");
-    const fontBytes = readFileSync(fontPath);
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("NotoSansSC-Regular.ttf")) {
-        return new Response(fontBytes, { status: 200 });
-      }
-      return new Response("not found", { status: 404 });
-    }) as typeof fetch;
+    installFontFetch();
   });
 
   it("embeds Chinese text as extractable text and omits hidden content", async () => {
@@ -187,5 +258,193 @@ describe("resumePdf", () => {
     expect(font).toBeTruthy();
     // wrapText is pure once the font is loaded through pdf-lib; smoke-check interface exists.
     expect(typeof wrapText).toBe("function");
+  });
+
+  it("returns a blob holding exactly the bytes it renders", async () => {
+    const result = await generateResumePdf(sampleWork());
+    const fromBlob = new Uint8Array(await result.blob.arrayBuffer());
+    expect(sameBytes(fromBlob, result.bytes)).toBe(true);
+  });
+});
+
+describe("resumePdf font selection (R10)", () => {
+  beforeAll(() => {
+    installFontFetch();
+  });
+
+  it("embeds a different real typeface for every workbench font option", async () => {
+    const expectedFamily: Record<string, RegExp> = {
+      [V3.s_1add95d5]: /^NotoSansSC/, // system sans
+      [V3.s_927122dc]: /^NotoSerifSC/, // song / serif
+      [V3.s_348fef8d]: /^LXGWWenKai/, // kai
+      [V3.s_83feb082]: /^Tinos/, // western serif
+    };
+    const runs: { label: string; bytes: Uint8Array; fonts: string[]; text: string }[] = [];
+    for (const label of FONT_OPTIONS) {
+      const work = sampleWork();
+      work.style.font = label;
+      const result = await generateResumePdf(work);
+      const { text } = await extractText(result.bytes);
+      runs.push({
+        label,
+        bytes: result.bytes,
+        fonts: await baseFontNames(result.bytes),
+        text: text.replace(/\s+/g, ""),
+      });
+    }
+    for (const run of runs) {
+      // The requested face is embedded, is not the default face of another option,
+      // and the Chinese text is still real extractable text.
+      expect(run.fonts.some((name) => expectedFamily[run.label].test(name))).toBe(true);
+      expect(run.text).toContain("林晓舟"); // i18n-ok: 测试夹具中文数据
+      expect(run.text).toContain("前端开发工程师"); // i18n-ok: 测试夹具中文数据
+      expect(run.text).toContain("React");
+    }
+    // Every option yields distinct bytes and a distinct embedded font set.
+    for (let i = 0; i < runs.length; i += 1) {
+      for (let j = i + 1; j < runs.length; j += 1) {
+        expect(sameBytes(runs[i].bytes, runs[j].bytes)).toBe(false);
+        expect(runs[i].fonts.join(",")).not.toBe(runs[j].fonts.join(","));
+      }
+    }
+  });
+
+  it("falls back to a CJK serif for Chinese text in the western serif face", async () => {
+    const work = sampleWork();
+    work.style.font = V3.s_83feb082;
+    const result = await generateResumePdf(work);
+    const fonts = await baseFontNames(result.bytes);
+    expect(fonts.some((name) => /^Tinos/.test(name))).toBe(true);
+    expect(fonts.some((name) => /^NotoSerifSC/.test(name))).toBe(true);
+  });
+
+  it("embeds the kai face alone until a glyph is missing from it", async () => {
+    const plain = sampleWork();
+    plain.style.font = V3.s_348fef8d;
+    const plainFonts = await baseFontNames((await generateResumePdf(plain)).bytes);
+    expect(plainFonts.some((name) => /^LXGWWenKai/.test(name))).toBe(true);
+    expect(plainFonts.some((name) => /^NotoSansSC/.test(name))).toBe(false);
+
+    // U+3E1A is absent from LXGW WenKai Lite but present in Noto Sans SC.
+    const rare = sampleWork();
+    rare.style.font = V3.s_348fef8d;
+    rare.doc.sections[4].entries[0].items = [textItem("生僻字㸚")]; // i18n-ok: 测试夹具中文数据
+    const rareFonts = await baseFontNames((await generateResumePdf(rare)).bytes);
+    expect(rareFonts.some((name) => /^LXGWWenKai/.test(name))).toBe(true);
+    expect(rareFonts.some((name) => /^NotoSansSC/.test(name))).toBe(true);
+  });
+});
+
+describe("resumePdf style parameters (R10)", () => {
+  beforeAll(() => {
+    installFontFetch();
+  });
+
+  it("passes the body size, colours, line height, spacing and margins into the PDF", async () => {
+    const base = await generateResumePdf(styled({}));
+    const variants: Record<string, Partial<Work["style"]>> = {
+      size: { size: 19 },
+      nameSize: { nameSize: 40 },
+      heading: { heading: 24 },
+      line: { line: 1.2 },
+      gap: { gap: 32 },
+      entry: { entry: 18 },
+      margin: { left: 30, right: 30 },
+      accent: { accent: "#833349" },
+      body: { body: "#222222" },
+      align: { align: V3.s_50093247 },
+    };
+    for (const [key, over] of Object.entries(variants)) {
+      const result = await generateResumePdf(styled(over));
+      expect(sameBytes(base.bytes, result.bytes), `style.${key} must change the PDF`).toBe(false);
+    }
+  });
+
+  it("renders the selected size and line height in the layout itself", async () => {
+    const small = await generateResumePdf(styled({ size: 12 }));
+    const large = await generateResumePdf(styled({ size: 19 }));
+    const body = (items: { str: string; y: number; h: number }[]) =>
+      items.find((item) => item.str.includes("VISIBLE_SUMMARY"));
+    const smallBody = body(await pageItems(small.bytes));
+    const largeBody = body(await pageItems(large.bytes));
+    expect(smallBody && largeBody).toBeTruthy();
+    expect((largeBody as { h: number }).h).toBeGreaterThan((smallBody as { h: number }).h);
+
+    const work = sampleWork();
+    const long = Array.from(
+      { length: 15 },
+      (_, i) => `长段${String(i + 1).padStart(3, "0")} 行距探针`, // i18n-ok: 测试夹具中文数据
+    ).join("\n");
+    work.doc.sections[2].entries[0].items.push(textItem(long));
+    const tight = await generateResumePdf({ ...work, style: { ...DEFAULT_STYLE, line: 1.2 } });
+    const loose = await generateResumePdf({ ...work, style: { ...DEFAULT_STYLE, line: 2 } });
+    const tightTops = await probeTops(tight.bytes, "行距探针"); // i18n-ok: 测试夹具中文数据
+    const looseTops = await probeTops(loose.bytes, "行距探针"); // i18n-ok: 测试夹具中文数据
+    expect(tightTops.length).toBe(15);
+    expect(looseTops.length).toBe(15);
+    // The looser line height pushes every wrapped line further down the page(s).
+    expect(looseTops[14]).toBeGreaterThan(tightTops[14]);
+  });
+
+  it("renders bold and italic runs from the editor", async () => {
+    const plain = sampleWork();
+    const marked = sampleWork();
+    const paragraph = "加粗斜体段落标记 BOLD_ITALIC_PROBE"; // i18n-ok: 测试夹具中文数据
+    plain.doc.sections[4].entries[0].items = [textItem(paragraph)];
+    marked.doc.sections[4].entries[0].items = [
+      Object.assign(textItem(paragraph), { runs: [{ t: paragraph, b: true, i: true }] }),
+    ];
+    const plainPdf = await generateResumePdf(plain);
+    const markedPdf = await generateResumePdf(marked);
+    expect(sameBytes(plainPdf.bytes, markedPdf.bytes)).toBe(false);
+    const { text } = await extractText(markedPdf.bytes);
+    expect(text.replace(/\s+/g, "")).toContain("BOLD_ITALIC_PROBE");
+  });
+
+  it("honours the forced page break layout flags", async () => {
+    const base = await generateResumePdf(sampleWork());
+    expect(base.pageCount).toBe(1);
+
+    const sectionBreak = sampleWork();
+    sectionBreak.doc.sections[2].layout = {
+      ...sectionBreak.doc.sections[2].layout,
+      start_on_new_page: true,
+    };
+    const brokenSection = await generateResumePdf(sectionBreak);
+    expect(brokenSection.pageCount).toBe(2);
+    const brokenText = (await extractText(brokenSection.bytes)).text.replace(/\s+/g, "");
+    expect(brokenText).toContain("星海科技有限公司"); // i18n-ok: 测试夹具中文数据
+
+    const entryBreak = sampleWork();
+    const experiences = entryBreak.doc.sections[2];
+    const second = JSON.parse(
+      JSON.stringify(experiences.entries[0]),
+    ) as (typeof experiences.entries)[number];
+    second.id = "e3";
+    second.layout = { ...second.layout, start_on_new_page: true };
+    experiences.entries.push(second);
+    expect((await generateResumePdf(entryBreak)).pageCount).toBe(2);
+  });
+});
+
+describe("resumePdf font failures (R10)", () => {
+  const originalFetch = globalThis.fetch;
+
+  afterAll(() => {
+    globalThis.fetch = originalFetch;
+    resetPdfFontCache();
+  });
+
+  it("fails loudly instead of exporting with the wrong font", async () => {
+    resetPdfFontCache();
+    installFontFetch("NotoSerifSC-Regular.otf");
+    const work = sampleWork();
+    work.style.font = V3.s_927122dc;
+    await expect(generateResumePdf(work)).rejects.toThrow(/NotoSerifSC-Regular\.otf/);
+    // The failure must not poison the cache: the retry fetches again.
+    installFontFetch();
+    const retried = await generateResumePdf(work);
+    const fonts = await baseFontNames(retried.bytes);
+    expect(fonts.some((name) => /^NotoSerifSC/.test(name))).toBe(true);
   });
 });
