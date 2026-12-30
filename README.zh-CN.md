@@ -27,6 +27,8 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.md">English</a></p>
 
+**简历通轻量版（浏览器版）：** <https://magicapple123.github.io/ResumeForge/> —— 免费、开源、无需注册的 PWA，只保留七个一级模块（首页、岗位广场、简历中心、模拟面试、我的资料、AI 协作、设置）。数据保存在当前浏览器（IndexedDB + SQLite WASM）；支持招聘文本/截图本地 OCR 识别、三栏简历制作台与真实可搜索中文 PDF、文字模拟面试与刷新恢复、8 类 AI 任务（手动 Prompt 或自带 API Key 直连）、全量备份/覆盖恢复、迁移桌面版与离线/PWA。投递台、网申填表、邮件、求职助手、资料箱、知识库、工作台、统计、事实台账、回收站等仅保留在桌面完整版。桌面与浏览器功能映射及 CI 同步守卫见 `docs/browser-lite-parity.json` 与 `scripts/update_browser_lite_parity.py`。
+
 当前版本：`2.6.6` · [Release 页面](https://github.com/magicapple123/ResumeForge/releases) · [完整使用指南](docs/user-guide.md) · [架构设计](docs/architecture.md)
 
 <p>

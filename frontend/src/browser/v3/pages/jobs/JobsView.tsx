@@ -4,7 +4,7 @@ import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import { HistoryOutlined, PlusOutlined, RobotOutlined, StarOutlined } from "@ant-design/icons";
 import { App, Button, Checkbox, Tag } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { JOB_TYPE_OPTIONS } from "../../../../types/job";
 import { jobTypeLabel } from "../../../features/jobs/jobFields";
@@ -31,6 +31,7 @@ export default function JobsView({
   const { t } = useI18n();
   const { go, refresh, message } = useV3();
   const { modal } = App.useApp();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const [rawQuery, setRawQuery] = useState(() => params.get("q") ?? "");
   const [q, setQ] = useState(() => (params.get("q") ?? "").trim());
@@ -40,7 +41,7 @@ export default function JobsView({
   const [detail, setDetail] = useState<JobRecord | null>(null);
   const [editing, setEditing] = useState<JobRecord | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(() => params.get("import") === "1");
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(rawQuery.trim()), 180);
@@ -82,9 +83,6 @@ export default function JobsView({
   const remove = async (job: JobRecord) => {
     try {
       await db.run("DELETE FROM job WHERE id = ?", [job.id]);
-      await db
-        .run("UPDATE job_match_batch SET job_id = NULL WHERE job_id = ?", [job.id])
-        .catch(() => undefined);
       setSelected((prev) => prev.filter((id) => id !== job.id));
       message.success(V3.lite_job_deleted);
       refresh();
@@ -272,7 +270,14 @@ export default function JobsView({
           refresh();
         }}
       />
-      <JobImportModal open={importOpen} onClose={() => setImportOpen(false)} />
+      <JobImportModal
+        key={importOpen ? "import-open" : "import-closed"}
+        open={importOpen}
+        onClose={() => {
+          setImportOpen(false);
+          if (params.get("import") === "1") navigate("/jobs", { replace: true });
+        }}
+      />
     </>
   );
 }

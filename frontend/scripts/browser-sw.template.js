@@ -66,6 +66,8 @@ function isStaticAssetPathname(pathname) {
   if (/^browser\/icons\/[A-Za-z0-9._-]+\.png$/i.test(relative)) return true;
   if (/^(?:resumeforge-icon(?:-[\w-]+)?|apple-touch-icon(?:-[\w-]+)?)\.png$/i.test(relative))
     return true;
+  // Lazy OCR assets are cached only after the user actually runs job-screenshot recognition.
+  if (relative.startsWith("ocr/") && /\.(?:js|wasm|gz)$/i.test(relative)) return true;
   return relative.startsWith("assets/") && STATIC_ASSET_EXTENSIONS.test(relative);
 }
 

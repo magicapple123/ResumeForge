@@ -8,6 +8,10 @@ export const AI_WORKFLOWS: readonly AiWorkflowId[] = [
   "resume_generate",
   "resume_polish",
   "interview_prep",
+  "job_extract",
+  "interview_turn",
+  "answer_grade",
+  "interview_review",
 ];
 
 /** Canonical order used for consent scopes and data types. */
@@ -16,6 +20,7 @@ export const AI_DATA_TYPES: readonly AiDataType[] = [
   "resume",
   "profile",
   "selection",
+  "material",
   "instructions",
 ];
 
@@ -29,6 +34,10 @@ const BASE_DATA_TYPES: Record<AiWorkflowId, readonly AiDataType[]> = {
   resume_generate: ["job", "profile"],
   resume_polish: ["selection"],
   interview_prep: ["job", "resume"],
+  job_extract: ["material"],
+  interview_turn: ["job", "resume", "material"],
+  answer_grade: ["job", "resume", "material"],
+  interview_review: ["job", "resume", "material"],
 };
 
 export interface ResolvedAiScopes {

@@ -75,6 +75,9 @@ jobs:
         working-directory: frontend
         run: pnpm run build
 
+      - name: Browser Lite parity registry guard
+        run: python3 scripts/update_browser_lite_parity.py --check
+
       - name: Resolve latest desktop release
         id: release
         env:

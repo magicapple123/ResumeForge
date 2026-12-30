@@ -7,9 +7,18 @@ import { V3Part3 } from "./browserV3Part3";
 import { V3Part4 } from "./browserV3Part4";
 import { V3_EN } from "./browserV3En";
 import { V3LiteZh } from "./browserV3Lite";
+import { V3LiteExtraZh } from "./browserV3LiteExtra";
 import { V3LiteEn } from "./browserV3LiteEn";
+import { V3LiteExtraEn } from "./browserV3LiteExtraEn";
 
-export const V3_ZH = { ...V3Part1, ...V3Part2, ...V3Part3, ...V3Part4, ...V3LiteZh };
+export const V3_ZH = {
+  ...V3Part1,
+  ...V3Part2,
+  ...V3Part3,
+  ...V3Part4,
+  ...V3LiteZh,
+  ...V3LiteExtraZh,
+};
 
 function isEnglishSelected(): boolean {
   try {
@@ -27,5 +36,5 @@ function isEnglishSelected(): boolean {
  * in the selected locale too; the English catalog stays small and lazy.
  */
 export const V3: typeof V3_ZH = isEnglishSelected()
-  ? ({ ...V3_ZH, ...V3_EN, ...V3LiteEn } as typeof V3_ZH)
+  ? ({ ...V3_ZH, ...V3_EN, ...V3LiteEn, ...V3LiteExtraEn } as typeof V3_ZH)
   : V3_ZH;

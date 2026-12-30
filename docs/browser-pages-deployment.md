@@ -1,5 +1,7 @@
 # 浏览器版构建、GitHub Pages 部署与回滚
 
+> **2026-12-30 ResumeForge Lite**：Pages 工作流在构建浏览器版前运行 `python3 scripts/update_browser_lite_parity.py --check`，桌面源码改动未同步更新 `docs/browser-lite-parity.json` 指纹、缺少 Lite 实现或测试、或路由登记不一致会阻止部署。浏览器构建产物包含 `public/fonts/NotoSansSC-Regular.ttf`（静态 10.6 MB，OFL，单份 PDF 子集嵌入）与 `public/ocr/`（Tesseract 中文/英文语言包与核心 WASM 约 15 MB，按需加载不进入首屏预缓存）；Service Worker 只缓存静态应用外壳，不缓存用户数据、备份或 API 请求。线上地址保持 <https://magicapple123.github.io/ResumeForge/>。
+>
 > 面向维护者：浏览器版是一个**纯静态 PWA**，由 GitHub Actions 构建并发布到 GitHub Pages；没有服务器、没有云数据库、没有运行时密钥。数据只存在访问者自己的浏览器里（见 [使用指南与数据风险](browser-edition.md)）。
 >
 > 本文按 2026-12-28 落盘的 `.github/workflows/pages.yml`、`frontend/package.json` 的 `build:browser` 脚本与 `vite.config.ts` 的 `browserEditionPlugin` 校准；**最终以仓库里的实际文件为准**。工作流、构建脚本、PWA 更新保护与桌面往返均已落盘并实跑。**2026-12-29 界面融合返工（起点 commit `f5d9687d`）未改工作流、构建脚本、依赖与站点 origin**，仅改 UI/布局/共享组件与主题；上一版部署 run 52338184891/52345077654 是历史记录，本轮部署与线上实测见 §10 与最终交付报告。

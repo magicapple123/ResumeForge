@@ -127,11 +127,11 @@ async function extractText(bytes: Uint8Array): Promise<{ text: string; pages: nu
 
 describe("resumePdf", () => {
   beforeAll(() => {
-    const fontPath = resolve(process.cwd(), "public/fonts/NotoSansSC-Variable.ttf");
+    const fontPath = resolve(process.cwd(), "public/fonts/NotoSansSC-Regular.ttf");
     const fontBytes = readFileSync(fontPath);
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes("NotoSansSC-Variable.ttf")) {
+      if (url.includes("NotoSansSC-Regular.ttf")) {
         return new Response(fontBytes, { status: 200 });
       }
       return new Response("not found", { status: 404 });
@@ -156,6 +156,11 @@ describe("resumePdf", () => {
     expect(flat).not.toContain("HIDDEN_ENTRY_SENTINEL");
     expect(flat).not.toContain("HIDDEN_LIST_ITEM_SENTINEL");
     expect(flat).not.toContain("隐藏经历"); // i18n-ok: 测试夹具中文数据
+    // Header text must sit near the top of the page (PDF origin is bottom-left).
+    const probe = await getDocument({ data: result.bytes.slice(), useWorkerFetch: false }).promise;
+    const probeItems = (await (await probe.getPage(1)).getTextContent()).items;
+    const nameItem = probeItems.find((item) => "str" in item && item.str.includes("林晓舟")); // i18n-ok: 测试夹具中文数据
+    expect(nameItem && "transform" in nameItem ? nameItem.transform[5] : 0).toBeGreaterThan(700);
   });
 
   it("paginates long resumes without dropping content", async () => {

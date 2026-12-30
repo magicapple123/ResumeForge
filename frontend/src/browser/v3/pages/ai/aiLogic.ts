@@ -30,6 +30,10 @@ const TAB_OF_WORKFLOW: Record<AiWorkflowId, AiTab> = {
   resume_generate: V3.s_328e47a5,
   resume_polish: V3.s_417f9fb6,
   interview_prep: V3.s_538e0348,
+  job_extract: V3.s_21e2f965,
+  interview_turn: V3.s_21e2f965,
+  answer_grade: V3.s_21e2f965,
+  interview_review: V3.s_21e2f965,
 };
 
 export function tabOf(workflow: AiWorkflowId): AiTab {
@@ -178,6 +182,36 @@ export function sampleAnswer(workflow: AiWorkflowId): string {
     resume_polish: JSON.stringify({
       polished: V3.s_12d4d995,
       notes: [V3.s_30fe5df9, V3.s_c5373113],
+    }),
+    job_extract: JSON.stringify({
+      title: V3.s_21e2f965,
+      company: V3.s_d9c32a4c,
+      location: V3.s_d9c32a4c,
+      salary: V3.s_d9c32a4c,
+      job_type: V3.s_d9c32a4c,
+      description: V3.s_d9c32a4c,
+      requirements: V3.s_d9c32a4c,
+      tags: [V3.s_d9c32a4c],
+    }),
+    interview_turn: JSON.stringify({
+      reply: V3.s_d9c32a4c,
+      question: V3.s_d9c32a4c,
+      follow_up: false,
+      done: false,
+    }),
+    answer_grade: JSON.stringify({
+      score: 60,
+      strengths: [V3.s_d9c32a4c],
+      weaknesses: [V3.s_d9c32a4c],
+      suggestion: V3.s_d9c32a4c,
+      improved_answer: V3.s_d9c32a4c,
+    }),
+    interview_review: JSON.stringify({
+      summary: V3.s_d9c32a4c,
+      strengths: [V3.s_d9c32a4c],
+      weaknesses: [V3.s_d9c32a4c],
+      suggestions: [V3.s_d9c32a4c],
+      questions: [V3.s_d9c32a4c],
     }),
     interview_prep: JSON.stringify({
       groups: [

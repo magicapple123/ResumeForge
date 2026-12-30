@@ -2,10 +2,18 @@
 /** Types shared by the AI workflows (direct API and manual collaboration). */
 
 export type AiWorkflowId =
-  "jd_analysis" | "job_match" | "resume_generate" | "resume_polish" | "interview_prep";
+  | "jd_analysis"
+  | "job_match"
+  | "resume_generate"
+  | "resume_polish"
+  | "interview_prep"
+  | "job_extract"
+  | "interview_turn"
+  | "answer_grade"
+  | "interview_review";
 export type AiMode = "direct" | "manual";
 export type AiProtocol = "openai" | "anthropic";
-export type AiDataType = "job" | "resume" | "profile" | "selection" | "instructions";
+export type AiDataType = "job" | "resume" | "profile" | "selection" | "material" | "instructions";
 
 export interface AiConfig {
   provider: string;
@@ -35,6 +43,7 @@ export interface AiWorkflowInput {
   job?: AiJobInput;
   resume?: AiResumeInput;
   profileText?: string;
+  materialText?: string;
   selectionText?: string;
   includeJobContext?: boolean;
   instructions?: string;
@@ -110,12 +119,48 @@ export interface InterviewPrepResult {
   checklist: string[];
 }
 
+export interface JobExtractResult {
+  title: string;
+  company: string;
+  location: string;
+  salary: string;
+  job_type: string;
+  description: string;
+  requirements: string;
+  tags: string[];
+}
+export interface InterviewTurnResult {
+  reply: string;
+  question: string;
+  follow_up: boolean;
+  done: boolean;
+}
+export interface AnswerGradeResult {
+  score: number;
+  strengths: string[];
+  weaknesses: string[];
+  suggestion: string;
+  improved_answer: string;
+}
+export interface InterviewReviewResult {
+  score: number;
+  summary: string;
+  strengths: string[];
+  weaknesses: string[];
+  suggestions: string[];
+  questions: string[];
+}
+
 export type AiWorkflowResult =
   | JdAnalysisResult
   | JobMatchResult
   | ResumeGenerationResult
   | ResumePolishResult
-  | InterviewPrepResult;
+  | InterviewPrepResult
+  | JobExtractResult
+  | InterviewTurnResult
+  | AnswerGradeResult
+  | InterviewReviewResult;
 
 export interface AiParseSuccess {
   ok: true;

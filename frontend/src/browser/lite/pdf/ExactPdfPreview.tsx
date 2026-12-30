@@ -35,9 +35,10 @@ function PdfPageCanvas({ doc, pageNo }: { doc: PdfDoc; pageNo: number }) {
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         el.replaceChildren(canvas);
-        await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-      } catch {
+        await page.render({ canvas: null, canvasContext: ctx, viewport }).promise;
+      } catch (error) {
         // A single failed page render leaves the rest of the preview usable.
+        console.error("pdf page render failed", error);
       }
     })();
     return () => {

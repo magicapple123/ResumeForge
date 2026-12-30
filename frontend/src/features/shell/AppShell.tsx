@@ -289,21 +289,8 @@ export default function AppShell() {
         {/* 快捷键：唯一的 keydown 监听挂载点；动作由各页面用 useShortcut 自己认领。 */}
         <ShortcutProvider />
         <GlobalOverlays />
-        <TouTouOrb
-          isWebform={location.pathname === "/webform"}
-          onOpen={() => {
-            // 同上：悬浮助手卡自己在 Suspense 里取模块，这里只是提前热一下，失败不该冒泡。
-            void AssistantPage.preload().catch(() => {});
-            setFloatingAssistantOpen(true);
-          }}
-          onOpenClipboard={() => setClipboardOpen(true)}
-        />
-        {/* 悬浮球助手宿主：外壳 + 浮窗里的助手页 + 接住划词「问助手」的请求（#12）。 */}
-        <FloatingAssistantHost
-          open={floatingAssistantOpen}
-          onClose={() => setFloatingAssistantOpen(false)}
-        />
-        <TouTouClipboardCard open={clipboardOpen} onClose={() => setClipboardOpen(false)} />
+        {/* 悬浮球等浮层放在 AppShellScaffold 之后：跳过链接（.app-skip-link）必须排在
+            所有可聚焦元素之前，否则第一次 Tab 会先落到悬浮球按钮而绕过跳转正文。 */}
         <AppShellScaffold
           menuItems={menuItems}
           selectedKey={selectedKey}
@@ -335,6 +322,21 @@ export default function AppShell() {
             <BackgroundTaskProgress />
           </Suspense>
         </AppShellScaffold>
+        <TouTouOrb
+          isWebform={location.pathname === "/webform"}
+          onOpen={() => {
+            // 同上：悬浮助手卡自己在 Suspense 里取模块，这里只是提前热一下，失败不该冒泡。
+            void AssistantPage.preload().catch(() => {});
+            setFloatingAssistantOpen(true);
+          }}
+          onOpenClipboard={() => setClipboardOpen(true)}
+        />
+        {/* 悬浮球助手宿主：外壳 + 浮窗里的助手页 + 接住划词「问助手」的请求（#12）。 */}
+        <FloatingAssistantHost
+          open={floatingAssistantOpen}
+          onClose={() => setFloatingAssistantOpen(false)}
+        />
+        <TouTouClipboardCard open={clipboardOpen} onClose={() => setClipboardOpen(false)} />
         {guideOpen && (
           <Suspense fallback={null}>
             <UserGuideModal

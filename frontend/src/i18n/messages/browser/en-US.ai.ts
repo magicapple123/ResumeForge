@@ -84,6 +84,9 @@ export default {
     "Redacted summary of non-private profile fields; name, phone, email, photo, address and other identity or contact data are removed.",
   "browserAi.dataType.selection": "Selected resume field",
   "browserAi.dataType.selectionDesc": "Only the resume text you selected for polishing.",
+  "browserAi.dataType.material": "Task material",
+  "browserAi.dataType.materialDesc":
+    "Job posting text, conversation transcript or review notes for this task.",
   "browserAi.dataType.instructions": "Extra instructions",
   "browserAi.dataType.instructionsDesc": "Extra instructions you entered for this task.",
   "browserAi.consent.title": "Confirm before sending",
@@ -116,6 +119,10 @@ export default {
   "browserAi.workflow.resume_generate": "Resume generation",
   "browserAi.workflow.resume_polish": "Resume polish",
   "browserAi.workflow.interview_prep": "Interview prep",
+  "browserAi.workflow.job_extract": "Job extraction",
+  "browserAi.workflow.interview_turn": "Mock interview",
+  "browserAi.workflow.answer_grade": "Answer review",
+  "browserAi.workflow.interview_review": "Interview review",
   "browserAi.workflow.jd_analysis.desc":
     "Extract responsibilities, requirements, keywords, risks and questions to ask the employer.",
   "browserAi.workflow.job_match.desc":
@@ -126,6 +133,14 @@ export default {
     "Polish only the selected resume field and write it back.",
   "browserAi.workflow.interview_prep.desc":
     "Prepare grouped interview questions, answer hints and a checklist from the job and resume.",
+  "browserAi.workflow.job_extract.desc":
+    "Extract structured job fields from posting text for review and saving.",
+  "browserAi.workflow.interview_turn.desc":
+    "Generate the interviewer's next reply and question from the setup and transcript.",
+  "browserAi.workflow.answer_grade.desc":
+    "Grade an answer with score, strengths, weaknesses and an improved answer.",
+  "browserAi.workflow.interview_review.desc":
+    "Produce interview review analysis and suggestions from the session record.",
   "browserAi.workbench.title": "AI workflow",
   "browserAi.workbench.mode": "Mode",
   "browserAi.workbench.mode.direct": "Direct",

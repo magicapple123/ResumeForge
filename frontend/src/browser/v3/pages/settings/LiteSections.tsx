@@ -200,28 +200,39 @@ export function AppSection() {
   const platform = useBrowserPlatform();
   const { t } = useI18n();
   const { open, message } = useV3();
+  const { locale } = useI18n();
   const [update, setUpdate] = useState<UpdateState>(platform.pwa.getUpdateState());
+  const [canInstall, setCanInstall] = useState(platform.pwa.canInstall());
   const [checking, setChecking] = useState(false);
   useEffect(() => platform.pwa.subscribeUpdate(setUpdate), [platform]);
+  useEffect(() => platform.pwa.subscribeInstall(setCanInstall), [platform]);
   const check = async () => {
     if (checking) return;
     setChecking(true);
     try {
       await platform.pwa.checkForUpdate();
-      setUpdate(platform.pwa.getUpdateState());
-      message.success(V3.lite_update_checked);
+      const next = platform.pwa.getUpdateState();
+      setUpdate(next);
+      if (next.errorCode) message.error(t(browserErrorKey(next.errorCode)));
+      else message.success(V3.lite_update_checked);
     } catch (error) {
       message.error(errorText(t, error));
     } finally {
       setChecking(false);
     }
   };
+  const install = () => {
+    if (canInstall) void platform.pwa.promptInstall();
+    else open("install");
+  };
   return (
     <Panel title={V3.lite_set_app}>
       <div className="padded stack">
         <div className="row between wrap">
           <b>{V3.lite_app_install}</b>
-          <Button onClick={() => open("install")}>{V3.lite_view}</Button>
+          <Button onClick={install}>
+            {canInstall ? V3.lite_ver_install_prompt : V3.lite_view}
+          </Button>
         </div>
         <div className="row between wrap">
           <b>{V3.lite_check_update}</b>
@@ -231,11 +242,15 @@ export function AppSection() {
         </div>
         <div className="row between wrap">
           <b>{V3.lite_offline_resources}</b>
-          <Tag bordered={false}>
-            {update.updateAvailable ? V3.s_2230c49a : V3.lite_offline_note}
+          <Tag color={update.updateAvailable ? "blue" : "default"} bordered={false}>
+            {update.updateAvailable ? V3.lite_ver_update_ready : V3.lite_ver_update_none}
           </Tag>
         </div>
-        <small className="muted">{V3.lite_offline_note}</small>
+        <small className="muted">
+          {update.lastCheckedAt
+            ? `${V3.lite_ver_last_checked} ${formatDateTime(update.lastCheckedAt, locale)}`
+            : V3.lite_offline_note}
+        </small>
       </div>
     </Panel>
   );
@@ -243,9 +258,27 @@ export function AppSection() {
 
 export function AboutSection() {
   const platform = useBrowserPlatform();
+  const { locale } = useI18n();
   const { open } = useV3();
   const info = useAsyncData<BrowserVersionInfo>(() => platform.version.getInfo(), [platform]);
   const v = info.data;
+  const none = V3.lite_ver_none;
+  const rows: [string, string][] = v
+    ? [
+        [V3.lite_ver_browser_version, v.browserVersion || none],
+        [V3.lite_ver_commit, v.commit || none],
+        [V3.lite_ver_build_time, v.builtAt ? formatDateTime(v.builtAt, locale) : none],
+        [V3.lite_ver_desktop_latest, v.latestDesktopRelease || none],
+      ]
+    : [];
+  const changes = v?.summary.items ?? [];
+  const download = () => {
+    window.open(
+      v?.desktopReleaseUrl || "https://github.com/magicapple123/ResumeForge/releases",
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
   return (
     <Panel title={V3.lite_set_about}>
       <div className="padded stack">
@@ -254,26 +287,61 @@ export function AboutSection() {
           <p>{V3.lite_about_tagline}</p>
           <small className="muted">{V3.lite_about_desc}</small>
         </div>
-        <small className="muted">
-          {V3.t_fb36c27e(v?.appVersion || V3.s_d9c32a4c, v?.browserVersion || V3.s_d9c32a4c)}
-          {v?.commit ? V3.t_1ed58e23(v.commit) : ""}
-        </small>
+        <div className="stack compact">
+          {rows.map(([label, value]) => (
+            <div className="row between wrap" key={label}>
+              <span className="muted">{label}</span>
+              <span>{value}</span>
+            </div>
+          ))}
+        </div>
+        <div>
+          <b>{V3.lite_ver_preview_diff}</b>
+          <p>{V3.lite_ver_preview_note}</p>
+        </div>
+        <div>
+          <b>{V3.lite_ver_browser_changes}</b>
+          {changes.length > 0 ? (
+            <ul>
+              {changes.map((item, index) => (
+                <li key={index}>{item}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">{none}</p>
+          )}
+        </div>
+        <div>
+          <b>{V3.lite_ver_desktop_only}</b>
+          <p>{V3.lite_ver_desktop_only_body}</p>
+        </div>
         <div className="row wrap">
           <Button
-            onClick={() => window.open("https://github.com/magicapple123/ResumeForge", "_blank")}
+            onClick={() =>
+              window.open(
+                "https://github.com/magicapple123/ResumeForge",
+                "_blank",
+                "noopener,noreferrer",
+              )
+            }
           >
             {V3.lite_github}
           </Button>
           <Button
             onClick={() =>
-              window.open("https://github.com/magicapple123/ResumeForge/issues", "_blank")
+              window.open(
+                "https://github.com/magicapple123/ResumeForge/issues",
+                "_blank",
+                "noopener,noreferrer",
+              )
             }
           >
             {V3.lite_feedback}
           </Button>
-          <Button type="primary" onClick={() => open("desktop")}>
+          <Button type="primary" onClick={download}>
             {V3.lite_desktop_download}
           </Button>
+          <Button onClick={() => open("desktop")}>{V3.lite_view}</Button>
         </div>
       </div>
     </Panel>

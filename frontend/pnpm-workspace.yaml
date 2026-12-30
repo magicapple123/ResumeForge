@@ -32,3 +32,5 @@ allowBuilds:
   # darwin-only optional，macOS runner 上会真的执行 node-gyp rebuild。
   # Windows 上跳过，本机测不出，但 mac 作业会 ERR_PNPM_IGNORED_BUILDS。
   fsevents: true
+  # 仅运行 opencollective 提示脚本（|| true），不编译原生代码；禁止脚本会被 pnpm 12 判为 ignored build。
+  tesseract.js: true

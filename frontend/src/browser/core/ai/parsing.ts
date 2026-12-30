@@ -10,6 +10,7 @@ import { QUESTION_BANK_TYPES } from "../../../types/interview";
 import type {
   AiParseResult,
   AiWorkflowId,
+  AiWorkflowResult,
   InterviewPrepGroup,
   InterviewPrepQuestion,
   InterviewPrepResult,
@@ -18,6 +19,7 @@ import type {
   ResumeGenerationResult,
   ResumePolishResult,
 } from "./types";
+import { parseLiteRecord } from "./parsingLite";
 import { isAiWorkflowId } from "./workflows";
 
 type JsonObject = Record<string, unknown>;
@@ -373,6 +375,7 @@ function parseRecord(
   | ResumeGenerationResult
   | ResumePolishResult
   | InterviewPrepResult
+  | AiWorkflowResult
 > {
   switch (workflow) {
     case "jd_analysis":
@@ -385,8 +388,10 @@ function parseRecord(
       return parseResumePolish(record);
     case "interview_prep":
       return parseInterviewPrep(record);
-    default:
-      return { ok: false, detail: "invalid:workflow" };
+    default: {
+      const lite = parseLiteRecord(workflow, record);
+      return lite ?? { ok: false, detail: "invalid:workflow" };
+    }
   }
 }
 

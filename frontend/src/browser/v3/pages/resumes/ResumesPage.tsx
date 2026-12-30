@@ -45,9 +45,9 @@ function MiniResume({ work }: { work: Work }) {
   return (
     <div
       className={`rfpaper tpl-${work.template}`}
-      style={{ padding: "28px 30px", color: work.style.body || "#27364a" }}
+      style={{ padding: "28px 30px", color: work.style.body || "var(--rf-text-body)" }}
     >
-      <div style={{ textAlign: "center", color: work.style.accent || "#193f67" }}>
+      <div style={{ textAlign: "center", color: work.style.accent || "var(--rf-brand)" }}>
         <b style={{ fontSize: 22 }}>{name}</b>
         {contact ? <div style={{ fontSize: 9, marginTop: 4 }}>{contact}</div> : null}
       </div>
@@ -57,8 +57,8 @@ function MiniResume({ work }: { work: Work }) {
             style={{
               fontSize: 11,
               fontWeight: 600,
-              color: work.style.accent || "#193f67",
-              borderBottom: "1px solid #d7dde5",
+              color: work.style.accent || "var(--rf-brand)",
+              borderBottom: "1px solid var(--rf-border)",
               paddingBottom: 3,
             }}
           >

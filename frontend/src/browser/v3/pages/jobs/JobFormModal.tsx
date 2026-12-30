@@ -33,6 +33,7 @@ interface FormValues {
   job_type: string;
   status: string;
   description: string;
+  requirements: string;
   note: string;
 }
 
@@ -46,6 +47,7 @@ function toValues(job: JobRecord | null): FormValues {
     job_type: base.job_type,
     status: base.status,
     description: base.description,
+    requirements: base.requirements,
     note: base.note,
   };
 }
@@ -91,6 +93,7 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
         job_type: values.job_type ?? "",
         status: values.status ?? "",
         description: values.description ?? "",
+        requirements: values.requirements ?? "",
         note: values.note ?? "",
       });
       if (job) {
@@ -188,6 +191,9 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
           </Form.Item>
           <Form.Item className="whole" label={V3.s_80802bc1} name="description">
             <Input.TextArea rows={4} placeholder={V3.s_af4fb837} />
+          </Form.Item>
+          <Form.Item className="whole" label={V3.s_1b54982f} name="requirements">
+            <Input.TextArea rows={4} />
           </Form.Item>
           <Form.Item className="whole" label={V3.s_e0361480} name="note">
             <Input.TextArea rows={3} placeholder={V3.s_c6485879} />

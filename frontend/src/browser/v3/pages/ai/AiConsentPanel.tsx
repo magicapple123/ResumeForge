@@ -10,6 +10,7 @@ const DATA_TYPE_LABEL: Record<AiDataType, string> = {
   resume: V3.s_15757595,
   profile: V3.s_9de7400f,
   selection: V3.s_12d84a31,
+  material: V3.s_c613afb6,
   instructions: V3.s_c613afb6,
 };
 

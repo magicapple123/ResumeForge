@@ -1,129 +1,158 @@
 // SPDX-License-Identifier: Apache-2.0
-import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
-/**
- * Import jobs (S10): paste a job description, preview/edit it, then save;
- * or validate a JSON batch and import only the rows the user confirmed.
- */
-import { UploadOutlined } from "@ant-design/icons";
-import { Alert, Button, Form, Input, Modal, Segmented, Select, Upload } from "antd";
-import { useEffect, useState } from "react";
+/** Lite job import: paste text or recognize a screenshot locally, review the form, then save. */
+import { PictureOutlined, RobotOutlined, UploadOutlined } from "@ant-design/icons";
+import { Alert, Button, Form, Input, Modal, Select, Tag, Upload } from "antd";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
-import { jobTypeOptions } from "../../../features/jobs/jobFields";
+import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
+import { JOB_RECOGNITION_SOURCES } from "../../../../types/job";
+import type { JobExtractResult } from "../../../core/ai/types";
 import {
-  parseJobImportJson,
-  validatePastedJob,
-  type JobImportErrorCode,
-  type JobImportIssue,
-  type JobImportParseResult,
-  type JobImportSkipped,
-} from "../../../features/jobs/importJobs";
-import { createJob, createJobs } from "../../../features/jobs/repository";
+  emptyJobInput,
+  jobTypeOptions,
+  normalizeJobInput,
+  type JobInput,
+} from "../../../features/jobs/jobFields";
+import { createJob } from "../../../features/jobs/repository";
 import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
+import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
+import { draftFromExtract, parseJobText, type JobDraft } from "./jobTextParse";
+import { recognizeJobImage, type OcrPhase } from "./liteOcr";
 
 export interface JobImportModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-type Mode = "paste" | "json";
+type ImportMode = "text" | "image";
 
-interface PasteValues {
+interface FormValues {
   title: string;
   company: string;
   location: string;
   salary: string;
   job_type: string;
-  note: string;
+  description: string;
+  requirements: string;
 }
 
-interface PastePreview extends PasteValues {
-  origin_source: string;
-}
-
-const JSON_FILE_LIMIT = 2 * 1024 * 1024;
-
-const IMPORT_ERRORS: Record<JobImportErrorCode, string> = {
-  empty: V3.s_0b4b684a,
-  "invalid-json": V3.s_60df077e,
-  "unsupported-shape": V3.s_8004a1ba,
-};
-
-const FIELD_LABELS: Record<JobImportIssue["field"], string> = {
-  title: V3.s_f7e2b452,
-  company: V3.s_5d80806d,
-  location: V3.s_590157b8,
-  salary: V3.s_6822b55e,
-  job_type: V3.s_e4e46c72,
-  status: V3.s_62e951a6,
-  description: V3.s_80802bc1,
-  requirements: V3.s_1b54982f,
-  additional_info: V3.s_af0bee42,
-  source_url: V3.s_bfc2924a,
-  origin_source: V3.s_c63f79e6,
-  note: V3.s_e0361480,
-  favorite: V3.s_7f5ec977,
-  item: V3.s_68cbc5f0,
-};
-
-function issueText(issue: JobImportIssue): string {
-  const label = FIELD_LABELS[issue.field] ?? issue.field;
-  switch (issue.code) {
-    case "required":
-      return V3.t_7d8c8566(label);
-    case "too-long":
-      return V3.t_6c9ca84c(label, issue.max ?? 0);
-    case "invalid-type":
-      return V3.t_16432d06(label);
-    case "invalid-option":
-      return V3.t_4ac00575(label);
-    case "invalid-favorite":
-      return V3.s_2a60cb08;
-    case "not-object":
-      return V3.s_d518f7c5;
-    default:
-      return V3.s_d6aa7623;
+function initialAiMode(): "manual" | "direct" {
+  try {
+    return localStorage.getItem("rf.lite.ai.mode") === "direct" ? "direct" : "manual";
+  } catch {
+    return "manual";
   }
-}
-
-function skippedText(item: JobImportSkipped): string {
-  const name = item.title ? V3.t_91ca7b39(item.title) : V3.t_eca21dd1(item.index + 1);
-  return V3.t_a4c0c0e5(name, item.issues.map(issueText).join(V3.s_611e057f));
 }
 
 export default function JobImportModal({ open, onClose }: JobImportModalProps) {
   const platform = useBrowserPlatform();
   const { t } = useI18n();
   const { refresh, message } = useV3();
-  const [form] = Form.useForm<PasteValues>();
-  const [mode, setMode] = useState<Mode>("paste");
+  const [mode, setMode] = useState<ImportMode>("text");
   const [raw, setRaw] = useState("");
-  const [source, setSource] = useState("");
-  const [preview, setPreview] = useState<PastePreview | null>(null);
-  const [jsonText, setJsonText] = useState("");
-  const [jsonResult, setJsonResult] = useState<JobImportParseResult | null>(null);
-  const [jsonError, setJsonError] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  const [draft, setDraft] = useState<JobDraft | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageUrl, setImageUrl] = useState("");
+  const [recognized, setRecognized] = useState("");
+  const [phase, setPhase] = useState<OcrPhase>("load");
+  const [percent, setPercent] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-    setMode("paste");
-    setRaw("");
-    setSource("");
-    setPreview(null);
-    setJsonText("");
-    setJsonResult(null);
-    setJsonError("");
-    setBusy(false);
-  }, [open]);
+    return () => {
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+    };
+  }, [imageUrl]);
 
-  const dirty =
-    mode === "paste" ? Boolean(raw.trim() || preview) : Boolean(jsonText.trim() || jsonResult);
+  const applyDraft = (next: JobDraft) => {
+    setDraft(next);
+    setFormKey((value) => value + 1);
+    message.success(V3.lite_job_import_fill_done);
+  };
 
+  const runOcr = useCallback(
+    async (file: Blob) => {
+      setBusy(true);
+      setPhase("load");
+      setPercent(0);
+      try {
+        const text = await recognizeJobImage(file, (nextPhase, value) => {
+          setPhase(nextPhase);
+          setPercent(value);
+        });
+        if (!text.trim()) {
+          setRecognized("");
+          message.warning(V3.lite_job_import_ocr_empty);
+          return;
+        }
+        setRecognized(text);
+        applyDraft(parseJobText(text));
+      } catch {
+        message.error(V3.lite_job_import_ocr_fail);
+      } finally {
+        setBusy(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [message],
+  );
+
+  const handleImage = useCallback(
+    (file: File) => {
+      if (!file.type.startsWith("image/")) {
+        message.error(V3.lite_job_import_ocr_fail);
+        return;
+      }
+      setMode("image");
+      setImageFile(file);
+      setImageUrl(URL.createObjectURL(file));
+      setDraft(null);
+      setRecognized("");
+      void runOcr(file);
+    },
+    [message, runOcr],
+  );
+
+  useEffect(() => {
+    if (!open || aiOpen || mode !== "image") return;
+    const onPaste = (event: ClipboardEvent) => {
+      const items = Array.from(event.clipboardData?.items ?? []);
+      const item = items.find((entry) => entry.type.startsWith("image/"));
+      if (!item) return;
+      const file = item.getAsFile();
+      if (!file) return;
+      event.preventDefault();
+      handleImage(file);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [open, aiOpen, mode, handleImage]);
+
+  const pasteScreenshot = async () => {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find((entry) => entry.startsWith("image/"));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        handleImage(new File([blob], "clipboard.png", { type }));
+        return;
+      }
+      message.warning(V3.lite_job_import_need_content);
+    } catch {
+      message.warning(V3.lite_job_import_ocr_fail);
+    }
+  };
+
+  const dirty = Boolean(raw.trim() || imageFile || draft || recognized);
   const requestClose = () => {
-    if (busy) return;
+    if (busy || saving) return;
     if (!dirty) {
       onClose();
       return;
@@ -131,308 +160,279 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
     setConfirming(true);
   };
 
-  const parsePasted = () => {
+  const localRecognize = () => {
     const text = raw.trim();
-    if (!text) return;
-    const lines = text
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const [first, ...rest] = lines;
-    setPreview({
-      title: first.slice(0, 128),
-      company: "",
-      location: "",
-      salary: "",
-      job_type: "",
-      note: rest.join(" "),
-      origin_source: source.trim(),
-    });
-  };
-
-  const confirmPasted = async (values: PasteValues) => {
-    if (!preview || busy) return;
-    const checked = validatePastedJob({
-      title: values.title ?? "",
-      company: values.company ?? "",
-      location: values.location ?? "",
-      salary: values.salary ?? "",
-      job_type: values.job_type ?? "",
-      origin_source: preview.origin_source,
-      note: values.note ?? "",
-    });
-    if (!checked.input) {
-      message.error(checked.issues[0] ? issueText(checked.issues[0]) : V3.s_68790379);
+    if (!text) {
+      message.warning(V3.lite_job_import_need_content);
       return;
     }
-    setBusy(true);
+    applyDraft(parseJobText(text));
+  };
+
+  const openAi = () => {
+    if (!raw.trim()) {
+      message.warning(V3.lite_job_import_need_content);
+      return;
+    }
+    setAiOpen(true);
+  };
+
+  const save = async (values: FormValues) => {
+    if (!draft || saving) return;
+    if (!values.title?.trim()) {
+      message.error(V3.s_9b994618);
+      return;
+    }
+    setSaving(true);
     try {
-      const created = await createJob(platform.db, checked.input);
+      const input = normalizeJobInput({
+        ...emptyJobInput(),
+        title: values.title ?? "",
+        company: values.company ?? "",
+        location: values.location ?? "",
+        salary: values.salary ?? "",
+        job_type: values.job_type ?? "",
+        description: values.description ?? "",
+        requirements: values.requirements ?? "",
+        recognition_source:
+          mode === "image" ? JOB_RECOGNITION_SOURCES[2] : JOB_RECOGNITION_SOURCES[1],
+      } satisfies JobInput);
+      const created = await createJob(platform.db, input);
       if (!created) {
         message.error(V3.s_34e2058b);
         return;
       }
-      message.success(V3.s_f2e83bfc);
+      message.success(V3.lite_job_import_saved);
       refresh();
       onClose();
     } catch (error) {
       message.error(errorText(t, error));
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
 
-  const readJsonFile = async (file: File) => {
-    if (file.size > JSON_FILE_LIMIT) {
-      message.error(V3.s_3ccbab25);
-      return;
-    }
-    try {
-      setJsonText(await file.text());
-      setJsonResult(null);
-      setJsonError("");
-    } catch {
-      message.error(V3.s_9ee43c25);
-    }
-  };
-
-  const parseJson = () => {
-    const result = parseJobImportJson(jsonText);
-    if (result.errorCode) {
-      setJsonResult(null);
-      setJsonError(IMPORT_ERRORS[result.errorCode]);
-      return;
-    }
-    setJsonError("");
-    setJsonResult(result);
-  };
-
-  const confirmJson = async () => {
-    if (!jsonResult || jsonResult.valid.length === 0 || busy) return;
-    setBusy(true);
-    try {
-      const created = await createJobs(platform.db, jsonResult.valid);
-      message.success(V3.t_138bbf80(created.length));
-      refresh();
-      onClose();
-    } catch (error) {
-      message.error(errorText(t, error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const pasteFooter =
-    preview === null ? (
-      <div className="row end">
-        <Button type="primary" disabled={!raw.trim()} onClick={parsePasted}>
-          {V3.s_1fbf95fe}
-        </Button>
-      </div>
-    ) : (
-      <div className="row end">
-        <Button disabled={busy} onClick={() => setPreview(null)}>
-          {V3.s_57fb8572}
-        </Button>
-        <Button type="primary" htmlType="submit" form="job-paste-form" loading={busy || undefined}>
-          {V3.s_428c176b}
-        </Button>
-      </div>
-    );
-
-  const jsonFooter =
-    jsonResult === null ? (
-      <div className="row end">
-        <Button type="primary" disabled={!jsonText.trim()} onClick={parseJson}>
-          {V3.s_1fbf95fe}
-        </Button>
-      </div>
-    ) : (
-      <div className="row end">
-        <Button disabled={busy} onClick={() => setJsonResult(null)}>
-          {V3.s_57fb8572}
-        </Button>
+  const footer = draft
+    ? [
+        <Button key="back" disabled={busy || undefined} onClick={() => setDraft(null)}>
+          {V3.lite_ai_batch_back}
+        </Button>,
         <Button
+          key="save"
           type="primary"
-          disabled={jsonResult.valid.length === 0}
-          loading={busy || undefined}
-          onClick={() => void confirmJson()}
+          htmlType="submit"
+          form="lite-job-import-form"
+          loading={saving || undefined}
         >
-          {V3.s_428c176b}
-          {jsonResult.valid.length} {V3.s_616bdac9}
-        </Button>
-      </div>
-    );
+          {V3.lite_job_import_save}
+        </Button>,
+      ]
+    : null;
+
+  const aiRunner = aiOpen ? (
+    <LiteAiRunnerModal
+      open
+      workflow="job_extract"
+      input={{ materialText: raw.trim() }}
+      title={V3.lite_ai_task_job_extract}
+      initialMode={initialAiMode()}
+      onClose={() => setAiOpen(false)}
+      onResult={(result) => {
+        const data = result as JobExtractResult;
+        setAiOpen(false);
+        setMode("text");
+        applyDraft(draftFromExtract(data));
+      }}
+    />
+  ) : null;
 
   return (
-    <Modal
-      open={open}
-      title={V3.s_1422db87}
-      onCancel={requestClose}
-      mask={{ closable: false }}
-      width={580}
-      destroyOnHidden
-      footer={mode === "paste" ? pasteFooter : jsonFooter}
-    >
-      <div className="stack">
-        {confirming ? (
-          <div className="row between wrap">
-            <span>
-              {V3.s_b88f50ef}
-              {V3.t_colon}
-              {V3.s_3bb52790}
-            </span>
-            <div className="row">
-              <Button onClick={() => setConfirming(false)}>{V3.s_3a481bc7}</Button>
-              <Button danger onClick={onClose}>
-                {V3.s_d85ddcde}
-              </Button>
+    <>
+      <Modal
+        open={open && !aiOpen}
+        title={V3.lite_job_import_title}
+        onCancel={requestClose}
+        mask={{ closable: false }}
+        width={640}
+        footer={footer}
+      >
+        <div className="stack">
+          {confirming ? (
+            <div className="row between wrap">
+              <span>{V3.lite_job_import_discard}</span>
+              <div className="row">
+                <Button onClick={() => setConfirming(false)}>{V3.lite_cancel}</Button>
+                <Button danger onClick={onClose}>
+                  {V3.lite_job_import_discard_yes}
+                </Button>
+              </div>
             </div>
-          </div>
-        ) : null}
-        <Segmented<Mode>
-          className="self"
-          value={mode}
-          onChange={(value) => setMode(value)}
-          options={[
-            { label: V3.s_791b8545, value: "paste" },
-            { label: V3.s_97a01f98, value: "json" },
-          ]}
-        />
-
-        {mode === "paste" && preview === null ? (
-          <div className="drawerform">
-            <label className="v3-field">
-              <span>
-                <span className="v3-danger">*</span> {V3.s_41e82dd1}
-              </span>
-              <Input.TextArea
-                rows={6}
-                value={raw}
-                onChange={(e) => setRaw(e.target.value)}
-                placeholder={V3.s_559d5595}
-              />
-            </label>
-            <label className="v3-field">
-              <span>{V3.s_c63f79e6}</span>
-              <Input
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                placeholder={V3.s_9c84c1ba}
-                maxLength={64}
-              />
-            </label>
-          </div>
-        ) : null}
-
-        {mode === "paste" && preview !== null ? (
-          <>
-            <p className="muted">
-              {V3.s_748e8b49}
-              {preview.origin_source || V3.s_287a1d10}
-            </p>
-            <Form
-              id="job-paste-form"
-              form={form}
-              layout="vertical"
-              initialValues={preview}
-              onFinish={(values) => void confirmPasted(values)}
+          ) : null}
+          <div className="row wrap">
+            <Button
+              type={mode === "text" ? "primary" : "default"}
+              size="small"
+              onClick={() => setMode("text")}
             >
-              <div className="fields double">
-                <Form.Item
-                  className="whole"
-                  label={V3.s_f7e2b452}
-                  name="title"
-                  rules={[{ required: true, whitespace: true, message: V3.s_9b994618 }]}
-                >
-                  <Input maxLength={128} placeholder={V3.s_85eaf063} />
-                </Form.Item>
-                <Form.Item label={V3.s_5d80806d} name="company">
-                  <Input maxLength={128} placeholder={V3.s_da8723b7} />
-                </Form.Item>
-                <Form.Item label={V3.s_590157b8} name="location">
-                  <Input maxLength={64} placeholder={V3.s_8398c5b6} />
-                </Form.Item>
-                <Form.Item label={V3.s_e4e46c72} name="job_type">
-                  <Select options={jobTypeOptions(t)} />
-                </Form.Item>
-                <Form.Item label={V3.s_6822b55e} name="salary">
-                  <Input maxLength={64} placeholder={V3.s_93ecb591} />
-                </Form.Item>
-                <Form.Item className="whole" label={V3.s_e0361480} name="note">
-                  <Input.TextArea rows={4} maxLength={20000} placeholder={V3.s_c6485879} />
-                </Form.Item>
-              </div>
-            </Form>
-          </>
-        ) : null}
-
-        {mode === "json" ? (
-          <div className="stack">
-            <div className="row wrap">
-              <Upload
-                accept=".json,application/json"
-                showUploadList={false}
-                beforeUpload={(file) => {
-                  void readJsonFile(file);
-                  return false;
-                }}
-              >
-                <Button icon={<UploadOutlined />}>{V3.s_eb09a8fd}</Button>
-              </Upload>
-              <span className="muted">{V3.s_938b8085}</span>
-            </div>
-            <Input.TextArea
-              rows={8}
-              value={jsonText}
-              onChange={(e) => {
-                setJsonText(e.target.value);
-                setJsonResult(null);
-                setJsonError("");
-              }}
-              placeholder={V3.s_3b767dfe}
-            />
-            {jsonError ? <Alert type="error" showIcon title={jsonError} /> : null}
-            {jsonResult ? (
-              <div className="stack tight">
-                <Alert
-                  type={jsonResult.valid.length > 0 ? "success" : "warning"}
-                  showIcon
-                  title={V3.t_9001c68e(
-                    jsonResult.total,
-                    jsonResult.valid.length,
-                    jsonResult.skipped.length,
-                  )}
-                />
-                {jsonResult.skipped.length > 0 ? (
-                  <div className="stack tight">
-                    {jsonResult.skipped.map((item) => (
-                      <span key={item.index} className="muted">
-                        {skippedText(item)}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-                {jsonResult.valid.length > 0 ? (
-                  <div className="row wrap">
-                    {jsonResult.valid.slice(0, 12).map((item, index) => (
-                      <span key={`${item.title}-${index}`} className="muted">
-                        {item.title}
-                      </span>
-                    ))}
-                    {jsonResult.valid.length > 12 ? (
-                      <span className="muted">
-                        {V3.s_0f367105}
-                        {jsonResult.valid.length} {V3.s_bce2ef61}
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
+              {V3.lite_job_import_text_tab}
+            </Button>
+            <Button
+              type={mode === "image" ? "primary" : "default"}
+              size="small"
+              onClick={() => setMode("image")}
+            >
+              {V3.lite_job_import_img_tab}
+            </Button>
+            <span className="muted">{V3.lite_job_import_fill_hint}</span>
           </div>
-        ) : null}
-      </div>
-    </Modal>
+
+          {draft === null && mode === "text" ? (
+            <>
+              <Input.TextArea
+                rows={8}
+                value={raw}
+                onChange={(event) => setRaw(event.target.value)}
+                placeholder={V3.lite_job_import_paste}
+                aria-label={V3.lite_job_import_paste}
+              />
+              <div className="row wrap">
+                <Button type="primary" icon={<UploadOutlined />} onClick={localRecognize}>
+                  {V3.lite_job_import_recognize}
+                </Button>
+                <Button
+                  icon={<RobotOutlined />}
+                  disabled={!raw.trim() || undefined}
+                  onClick={openAi}
+                >
+                  {V3.lite_job_import_ai_run}
+                </Button>
+              </div>
+            </>
+          ) : null}
+
+          {draft === null && mode === "image" ? (
+            <>
+              <div className="row wrap">
+                <Upload
+                  accept="image/*"
+                  showUploadList={false}
+                  beforeUpload={(file) => {
+                    handleImage(file as unknown as File);
+                    return false;
+                  }}
+                >
+                  <Button icon={<PictureOutlined />} disabled={busy || undefined}>
+                    {V3.lite_job_import_upload}
+                  </Button>
+                </Upload>
+                <Button disabled={busy || undefined} onClick={() => void pasteScreenshot()}>
+                  {V3.lite_job_import_paste_image}
+                </Button>
+              </div>
+              <span className="muted">{V3.lite_job_import_img_hint}</span>
+              {imageUrl ? (
+                <div className="stack compact">
+                  <img
+                    src={imageUrl}
+                    alt={V3.lite_job_import_title}
+                    style={{
+                      maxWidth: "100%",
+                      maxHeight: 200,
+                      objectFit: "contain",
+                      borderRadius: 8,
+                    }}
+                  />
+                  <div className="row wrap">
+                    {imageFile ? (
+                      <Button
+                        size="small"
+                        disabled={busy || undefined}
+                        onClick={() => void runOcr(imageFile)}
+                      >
+                        {V3.lite_job_import_retry}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="small"
+                      disabled={busy || undefined}
+                      onClick={() => {
+                        setImageFile(null);
+                        setImageUrl("");
+                        setRecognized("");
+                      }}
+                    >
+                      {V3.lite_job_import_remove_img}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {busy ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  title={
+                    phase === "load" ? V3.lite_job_import_ocr_load : V3.lite_job_import_ocr_run
+                  }
+                  description={`${Math.round(percent * 100)}%`}
+                />
+              ) : null}
+              {recognized ? (
+                <details>
+                  <summary>
+                    <Tag bordered={false}>{V3.lite_job_import_recognize}</Tag>
+                  </summary>
+                  <pre style={{ whiteSpace: "pre-wrap", maxHeight: 160, overflow: "auto" }}>
+                    {recognized}
+                  </pre>
+                </details>
+              ) : null}
+            </>
+          ) : null}
+
+          {draft !== null ? (
+            <>
+              <p className="muted">{V3.lite_job_import_fill_hint}</p>
+              <Form
+                key={formKey}
+                id="lite-job-import-form"
+                layout="vertical"
+                initialValues={draft}
+                onFinish={(values) => void save(values as FormValues)}
+              >
+                <div className="fields double">
+                  <Form.Item
+                    className="whole"
+                    label={V3.s_f7e2b452}
+                    name="title"
+                    rules={[{ required: true, whitespace: true, message: V3.s_9b994618 }]}
+                  >
+                    <Input maxLength={128} />
+                  </Form.Item>
+                  <Form.Item label={V3.s_5d80806d} name="company">
+                    <Input maxLength={128} />
+                  </Form.Item>
+                  <Form.Item label={V3.s_590157b8} name="location">
+                    <Input maxLength={64} />
+                  </Form.Item>
+                  <Form.Item label={V3.s_e4e46c72} name="job_type">
+                    <Select options={jobTypeOptions(t, draft.job_type)} />
+                  </Form.Item>
+                  <Form.Item label={V3.s_6822b55e} name="salary">
+                    <Input maxLength={64} />
+                  </Form.Item>
+                  <Form.Item className="whole" label={V3.s_80802bc1} name="description">
+                    <Input.TextArea rows={5} />
+                  </Form.Item>
+                  <Form.Item className="whole" label={V3.s_1b54982f} name="requirements">
+                    <Input.TextArea rows={4} />
+                  </Form.Item>
+                </div>
+              </Form>
+            </>
+          ) : null}
+        </div>
+      </Modal>
+      {aiRunner}
+    </>
   );
 }

@@ -29,6 +29,8 @@
 
 Version: `2.6.6` · [Releases](https://github.com/magicapple123/ResumeForge/releases) · [Full user guide](docs/user-guide.md) · [Architecture](docs/architecture.md)
 
+**ResumeForge Lite (browser edition):** <https://magicapple123.github.io/ResumeForge/> — a free, open-source, no-sign-up PWA with seven modules (Home, Job board, Resumes, Mock interview, Profile, AI collaboration, Settings). Data stays in your browser (IndexedDB + SQLite WASM); includes local OCR job import, a three-pane resume workbench with real searchable PDF export, text mock interviews with refresh recovery, 8 AI workflows (manual Prompt or your own API key), full backup/overwrite restore, desktop migration and offline/PWA support. Desktop-only modules (apply automation, web forms, mail, assistant, knowledge base, workbench, analytics, claims, trash) are not part of Lite. Maintainer map and sync guard: [docs/browser-lite-parity.json](docs/browser-lite-parity.json) / `scripts/update_browser_lite_parity.py`.
+
 <p>
 <a href="#-community-and-feedback"><b>QQ group: <code>922830167</code></b></a>
 <br>

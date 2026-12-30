@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "product": "ResumeForge Lite（简历通轻量版）",
+  "lastReviewed": "2026-12-30",
+  "browserRoutes": [
+    "/",
+    "/jobs",
+    "/resumes",
+    "/resumes/edit",
+    "/resumes/preview",
+    "/profile",
+    "/interview",
+    "/ai",
+    "/settings",
+    "*"
+  ],
+  "browserOnlyRoutes": [
+    "/ai"
+  ],
+  "excludedDesktopRoutes": {
+    "/apply": "投递台依赖桌面自动投递与后端队列，轻量版整体移除",
+    "/webform": "网申填表依赖桌面自动化浏览器与后端表单引擎，轻量版整体移除",
+    "/mail": "邮箱同步依赖桌面凭据库与后端 IMAP/OAuth，轻量版整体移除",
+    "/tracker": "求职进度/投递统计不在轻量版七个一级模块内",
+    "/analytics": "求职统计已从轻量版移除，统一在桌面版提供",
+    "/research": "公司调研依赖后端联网抓取与 LLM，轻量版不提供",
+    "/favorites": "独立收藏页面已移除，收藏通过岗位筛选保留",
+    "/assistant": "求职助手/任意工具调用不在轻量版范围，AI 协作页承担固定任务",
+    "/materials": "资料箱独立附件管理已移除，证件照与附件随个人资料/简历维护",
+    "/knowledge": "知识库已从轻量版移除",
+    "/skills": "工作台/技能/MCP 已从轻量版移除",
+    "/claims": "事实台账已从轻量版移除",
+    "/trash": "回收站已从轻量版移除，删除为确认后不可撤销",
+    "/claims/drill": "事实核对已从轻量版移除",
+    "/resumes/external": "外部简历导入、AI 生成改写与版本管理已从轻量版移除",
+    "*": "浏览器版未知路径显示仅桌面版说明，不重新引入裁剪模块"
+  },
+  "features": [
+    {
+      "id": "shell",
+      "name": "七模块外壳、导航与首次使用说明",
+      "route": null,
+      "desktopRoutes": [],
+      "desktopGlobs": [
+        "frontend/src/features/shell/navigationConfig.ts",
+        "frontend/src/features/shell/AppShell.tsx"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/v3/shell/*.tsx",
+        "frontend/src/browser/v3/shell/*.ts",
+        "frontend/src/browser/v3/styles/lite*.css"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/ui/browserNavigation.test.ts",
+        "frontend/src/browser/v3/**/*.test.*"
+      ],
+      "notes": "仅保留首页/岗位广场/简历中心/我的资料/模拟面试/AI 协作/设置；被移除模块在路由与导航均不可达。",
+      "desktopFingerprint": "1639e165be0fef710166d204caac750987e8900c2d5811f3e7639fc51a22f6f7"
+    },
+    {
+      "id": "home",
+      "name": "首页",
+      "route": "/",
+      "desktopRoutes": [
+        "/"
+      ],
+      "desktopGlobs": [
+        "frontend/src/pages/home/**",
+        "frontend/src/pages/HomePage.tsx"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/v3/pages/home/**"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/v3/pages/home/*.test.*",
+        "frontend/src/browser/**/Home*.test.*"
+      ],
+      "notes": "统计与最近记录来自本地 SQLite；空态展示桌面风格空态；所有数字实时查询。",
+      "desktopFingerprint": "a254e1f096d7e60d76ce9d77f080fbf4115b86c75db8221cdb93d0cf3a277c91"
+    },
+    {
+      "id": "jobs",
+      "name": "岗位广场（含招聘识别与横向对比）",
+      "route": "/jobs",
+      "desktopRoutes": [
+        "/jobs"
+      ],
+      "desktopGlobs": [
+        "frontend/src/pages/jobs/**",
+        "frontend/src/features/jobs/**",
+        "frontend/src/features/job-preference/**"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/v3/pages/jobs/**",
+        "frontend/src/browser/v3/pages/ai/LiteJobBatch*.tsx",
+        "frontend/src/browser/v3/pages/ai/LiteBatch*.tsx",
+        "frontend/src/browser/v3/pages/ai/liteBatchRepo.ts"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/v3/pages/jobs/*.test.*",
+        "frontend/src/browser/v3/pages/ai/liteBatchRepo.test.ts"
+      ],
+      "notes": "保留 CRUD、收藏、筛选、标签、JD 管理；招聘识别只支持粘贴文本/上传或粘贴图片；横向对比复用桌面 JobMatchBatch* 的批次/复用/强制重分析/取消/部分失败/历史规则。",
+      "desktopFingerprint": "aa784329ed41f286c61e9572a5fc3e220b0441c1fe6cd91f30462fb41d23c74b"
+    },
+    {
+      "id": "resumes",
+      "name": "简历中心与三栏制作台",
+      "route": "/resumes",
+      "desktopRoutes": [
+        "/resumes"
+      ],
+      "desktopGlobs": [
+        "frontend/src/pages/resumes/**",
+        "frontend/src/features/resumes/**",
+        "frontend/src/features/resume/**"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/v3/pages/resumes/**",
+        "frontend/src/browser/v3/pages/workbench/**",
+        "frontend/src/browser/lite/**",
+        "frontend/src/browser/domain/resumeDocument.ts"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/lite/pdf/resumePdf.test.ts",
+        "frontend/src/browser/**/*resume*.test.*"
+      ],
+      "notes": "无外部导入/AI 生成改写/历史版本/回收站；制作台左栏三大面板；精确预览与下载共用同一 PDF；静态 Noto Sans SC 字体与 fontkit2 子集化，移动端打印打开新标签。",
+      "desktopFingerprint": "d821a14aa8c3fd867c326859093bcea26a5927de6f236004a5383faf222e334b"
+    },
+    {
+      "id": "profile",
+      "name": "我的资料（手动编辑）",
+      "route": "/profile",
+      "desktopRoutes": [
+        "/profile"
+      ],
+      "desktopGlobs": [
+        "frontend/src/features/profile/**",
+        "frontend/src/pages/profile/**"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/v3/pages/profile/**",
+        "frontend/src/browser/domain/profileEntries.ts"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/features/profile/*.test.*"
+      ],
+      "notes": "13 个分区手动录入、照片与自定义字段、排序/隐藏；不含 AI 整理/简历解析/图片 OCR；普通粘贴、证件照上传和资料填充保留。",
+      "desktopFingerprint": "0f34cfede7902a324305dbe713a2128048b606fd4f3a09c1c85d073caf96cbc7"
+    },
+    {
+      "id": "interview",
+      "name": "模拟面试（模拟面试/题库/面试复盘）",
+      "route": "/interview",
+      "desktopRoutes": [
+        "/interview"
+      ],
+      "desktopGlobs": [
+        "frontend/src/features/interview/**",
+        "frontend/src/pages/interview/**"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/v3/pages/interview/**"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/v3/pages/interview/*.test.*",
+        "frontend/src/browser/features/interview/**/*.test.*"
+      ],
+      "notes": "仅文字交互，无语音/摄像头；题库按岗位/简历/临时材料生成并保留扩展字段；面试房间刷新可恢复，每轮持久化；复盘支持手动、AI 与历史记录。",
+      "desktopFingerprint": "c47c723ac270e10d1c46f0f805cf6cdd774a2af947d14f94be2d3c3464a13bdb"
+    },
+    {
+      "id": "ai",
+      "name": "AI 协作中心（8 类任务）",
+      "route": "/ai",
+      "desktopRoutes": [],
+      "desktopGlobs": [
+        "frontend/src/features/ai-polish/**",
+        "backend/app/services/llm/**",
+        "backend/app/schemas/resume.py"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/core/ai/**",
+        "frontend/src/browser/v3/pages/ai/**",
+        "frontend/src/browser/features/ai/**"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/core/ai/**/*.test.*",
+        "frontend/src/browser/v3/pages/ai/*.test.*"
+      ],
+      "notes": "浏览器特有独立入口；8 个任务：招聘识别、岗位解读、匹配分析、横向对比、题库生成、文字面试、作答批改、面试复盘；手动 Prompt 与 API 直连；密钥默认不保存；隐藏/未授权资料与密钥不进入提示词或历史。",
+      "desktopFingerprint": "32dce0c24fd80851d6f03463338c65a1150b02ad20efa0c027adb5d5a0a7aad6"
+    },
+    {
+      "id": "settings",
+      "name": "设置（外观、AI、数据、存储、备份、应用、关于）",
+      "route": "/settings",
+      "desktopRoutes": [
+        "/settings"
+      ],
+      "desktopGlobs": [
+        "frontend/src/features/settings/**"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/v3/pages/settings/**",
+        "frontend/src/browser/core/pwa.ts",
+        "frontend/src/browser/platform/backupService.ts"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/core/backup/*.test.*",
+        "frontend/src/browser/core/importStore.test.ts",
+        "frontend/src/browser/core/importOverwrite.test.ts",
+        "frontend/src/browser/core/database.cas.test.ts"
+      ],
+      "notes": "8 个分区；单数据集；全量备份与覆盖恢复；迁移桌面；PWA 安装/更新；版本信息由构建注入 commit/版本/时间。",
+      "desktopFingerprint": "a317f7e0e0ca51f69651f58acd027197987e51535cd5343e6e4dcc95eadecb5f"
+    },
+    {
+      "id": "data-core",
+      "name": "本地数据内核、CAS 并发安全与备份恢复",
+      "route": null,
+      "desktopRoutes": [],
+      "desktopGlobs": [
+        "backend/app/services/data_backup/**",
+        "backend/app/models/**"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/core/**",
+        "frontend/src/browser/platform/**",
+        "frontend/src/browser/features/*/repository.ts"
+      ],
+      "testGlobs": [
+        "frontend/src/browser/core/**/*.test.*",
+        "backend/tests/test_backup*.py"
+      ],
+      "notes": "桌面 SQLite 备份结构与浏览器 SQLite WASM/IndexedDB 适配；单库覆盖恢复；多标签 CAS 防覆盖；凭据在备份导出前剥离；删除后不可恢复且无回收站。",
+      "desktopFingerprint": "2f5366e048d001818e240d0c4c1f69d694ad800e859776f21b59b4a9399a4d30"
+    },
+    {
+      "id": "mobile-pwa",
+      "name": "响应式布局、PWA 与 Service Worker",
+      "route": null,
+      "desktopRoutes": [],
+      "desktopGlobs": [
+        "frontend/src/styles/mobile.css",
+        "frontend/src/features/shell/MobileNavigation.tsx"
+      ],
+      "browserGlobs": [
+        "frontend/src/browser/v3/styles/lite-responsive.css",
+        "frontend/src/browser/core/pwa.ts",
+        "frontend/scripts/browser-sw.template.js",
+        "frontend/scripts/build-browser-sw.mjs"
+      ],
+      "testGlobs": [
+        "frontend/tests/browser/*.spec.ts",
+        "frontend/src/browser/core/pwa.test.ts"
+      ],
+      "notes": "21 个视口无横向溢出；PWA 安装与离线缓存；OCR/字体/PDF 引擎按需加载；用户数据与密钥不进入 Service Worker 缓存。",
+      "desktopFingerprint": "3c0ceaa7474a48f86ecc5ea127297a865dbe0836d3f4b92f72f459379c279ecc"
+    }
+  ]
+}

@@ -20,6 +20,17 @@ export function downloadBlob(blob: Blob, filename: string): void {
  */
 export function printPdfBlob(blob: Blob): void {
   const url = URL.createObjectURL(blob);
+  // Mobile browsers often ignore window.print() on a hidden iframe; opening the
+  // real PDF in a new tab shows the native viewer with its own print action.
+  const mobile =
+    typeof window.matchMedia === "function" &&
+    (window.matchMedia("(max-width: 768px)").matches ||
+      window.matchMedia("(pointer: coarse)").matches);
+  if (mobile) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return;
+  }
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.tabIndex = -1;

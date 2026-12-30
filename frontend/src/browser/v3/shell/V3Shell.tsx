@@ -18,7 +18,7 @@ import { browserPageLabelKey } from "../../ui/browserNavigation";
 import { dirtyTracker } from "../../ui/dirtyTracker";
 import { errorText } from "../../ui/errorText";
 import { V3Context, type GlobalOverlay, type ThemeMode, type V3ContextValue } from "../ui/context";
-import { NAV } from "./nav";
+import { NAV, nameOf } from "./nav";
 import V3Header from "./V3Header";
 import V3Overlays from "./V3Overlays";
 
@@ -62,6 +62,12 @@ export default function V3Shell() {
   );
 
   const path = location.pathname;
+
+  useEffect(() => {
+    // Keep the document title aligned with the Lite module (and removed routes point to Lite home).
+    const route = NAV.some((item) => item.key === path) ? path : "/";
+    document.title = `${nameOf(route)} · ${V3.lite_document_suffix}`;
+  }, [path]);
   const search = location.search;
   const tab = new URLSearchParams(search).get("tab");
 

@@ -7,7 +7,7 @@
  * screenshot). Layout mirrors the visible-only document model: hidden entries,
  * hidden text items and hidden fields are skipped before anything is drawn.
  */
-import fontkit from "@pdf-lib/fontkit";
+import * as rawFontkit from "fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import type {
   BrowserResumeEntry,
@@ -24,7 +24,56 @@ const A4_H = 841.89;
 const MM_TO_PT = 72 / 25.4;
 const PX_TO_PT = 0.75;
 
-const FONT_URL = () => `${import.meta.env.BASE_URL || "/"}fonts/NotoSansSC-Variable.ttf`;
+const FONT_URL = () => `${import.meta.env.BASE_URL || "/"}fonts/NotoSansSC-Regular.ttf`;
+
+type FontkitSubsetStream = {
+  on(event: string, listener: (chunk?: unknown) => void): FontkitSubsetStream;
+};
+type FontkitSubset = {
+  encode(): Uint8Array;
+  encodeStream?: () => FontkitSubsetStream;
+};
+type FontkitFont = {
+  createSubset(): FontkitSubset;
+};
+type PdfFontkit = {
+  create(bytes: Uint8Array): FontkitFont;
+};
+
+/**
+ * pdf-lib 1.17 expects fontkit's older `subset.encodeStream()`, while fontkit 2
+ * removes that method. Bridging `encode()` lets pdf-lib subset CJK fonts
+ * correctly (the bundled @pdf-lib/fontkit 1.1.1 drops most CJK glyphs).
+ */
+const compatibleFontkit: PdfFontkit = {
+  create(bytes) {
+    const font = rawFontkit.create(bytes) as unknown as FontkitFont;
+    const original = font.createSubset.bind(font);
+    font.createSubset = () => {
+      const subset = original();
+      if (typeof subset.encodeStream !== "function") {
+        subset.encodeStream = () => {
+          const data = subset.encode();
+          const handlers: Record<string, ((chunk?: unknown) => void) | undefined> = {};
+          const stream: FontkitSubsetStream = {
+            on(event, listener) {
+              handlers[event] = listener;
+              return stream;
+            },
+          };
+          queueMicrotask(() => {
+            handlers.data?.(data);
+            handlers.end?.();
+          });
+          return stream;
+        };
+      }
+      return subset;
+    };
+    return font;
+  },
+};
+
 let fontCache: Promise<Uint8Array> | null = null;
 
 /** Lazily fetched once per session; the 8 MB font is never part of the initial bundle. */
@@ -142,17 +191,18 @@ function drawLine(
   const width = opts.width ?? state.width;
   const x = opts.x ?? state.left;
   const color = opts.color ?? state.body;
+  const y = A4_H - state.y;
   if (opts.center) {
     const textWidth = state.font.widthOfTextAtSize(text, size);
     state.page.drawText(text, {
       x: x + Math.max(0, (width - textWidth) / 2),
-      y: state.y,
+      y,
       size,
       font: state.font,
       color,
     });
   } else {
-    state.page.drawText(text, { x, y: state.y, size, font: state.font, color });
+    state.page.drawText(text, { x, y, size, font: state.font, color });
   }
 }
 
@@ -239,7 +289,7 @@ async function drawHeader(
           : await state.pdf.embedJpg(photo.bytes);
       state.page.drawImage(img, {
         x: state.left + state.width - photoW,
-        y: state.y - photoH + nameSize,
+        y: A4_H - state.y - photoH,
         width: photoW,
         height: photoH,
       });
@@ -287,9 +337,10 @@ async function drawHeader(
   // Accent rule under the header.
   state.y += 3;
   ensureSpace(state, 4);
+  const ruleY = A4_H - state.y;
   state.page.drawLine({
-    start: { x: state.left, y: state.y },
-    end: { x: state.left + state.width, y: state.y },
+    start: { x: state.left, y: ruleY },
+    end: { x: state.left + state.width, y: ruleY },
     thickness: 1.4,
     color: state.accent,
   });
@@ -302,9 +353,10 @@ function drawSectionHeading(state: RenderState, title: string, work: Work): void
   state.y += work.style.gap * PX_TO_PT * 0.55;
   drawLine(state, title, { size: headingSize, color: state.accent, width: state.width });
   state.y += 3;
+  const ruleY = A4_H - state.y;
   state.page.drawLine({
-    start: { x: state.left, y: state.y },
-    end: { x: state.left + state.width, y: state.y },
+    start: { x: state.left, y: ruleY },
+    end: { x: state.left + state.width, y: ruleY },
     thickness: 0.7,
     color: state.accent,
   });
@@ -387,7 +439,7 @@ async function drawDocument(
 export async function generateResumePdf(work: Work): Promise<ResumePdfResult> {
   const fontBytes = await loadResumeFontBytes();
   const pdf = await PDFDocument.create();
-  pdf.registerFontkit(fontkit);
+  pdf.registerFontkit(compatibleFontkit as never);
   pdf.setTitle(work.title || "Resume");
   pdf.setCreator("ResumeForge Lite");
   pdf.setProducer("ResumeForge Lite (pdf-lib)");
