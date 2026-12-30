@@ -15,10 +15,7 @@ const ROUTES: [string, RegExp][] = [
 async function createBlankResume(page: Page, title: string, name: string): Promise<void> {
   await page.goto("./resumes?new=1");
   await waitForReady(page);
-  await page
-    .getByRole("button", { name: /空白画布/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "新建空白简历", exact: true }).first().click();
   await page.waitForSelector("text=简历内容", { timeout: 20_000 });
   await page.getByPlaceholder("填写简历标题").fill(title);
   await page.getByPlaceholder("填写姓名").fill(name);
@@ -99,8 +96,9 @@ test.describe("ResumeForge Lite seven modules", () => {
     const importer = page.locator(".ant-modal").filter({ hasText: "识别招聘信息" });
     await expect(importer).toBeVisible();
     await importer
-      .locator('textarea[placeholder*="粘贴招聘文本"]')
+      .locator('textarea[placeholder="在此粘贴或输入内容"]')
       .fill("高级产品经理\n公司：星河科技\n地点：北京\n负责产品设计与需求分析");
+    await importer.getByText("API 直连", { exact: true }).click();
     await importer.getByRole("button", { name: /用 AI 识别/ }).click();
     const runner = page.locator(".ant-modal").filter({ hasText: "粘贴模型返回的 JSON 结果" });
     await expect(runner).toBeVisible();
@@ -147,12 +145,13 @@ test.describe("ResumeForge Lite seven modules", () => {
     await box.fill(answer);
     await page.getByRole("button", { name: "提交回答" }).click();
     // 房间与报告都是 portal 到 body 的居中 Modal，断言落在弹层而不是 main#main-content。
-    await expect(page.locator(".ant-modal")).toContainText(answer, { timeout: 20_000 });
+    await expect(page.locator(".ant-modal")).toContainText("第 2 / 6 题", { timeout: 20_000 });
     await page.getByRole("button", { name: "暂停" }).click();
-    await expect(page.locator(".ant-modal")).toContainText("已暂停");
+    await expect(page.getByRole("button", { name: "继续", exact: true })).toBeVisible();
+    await expect(box).toBeDisabled();
     await page.reload();
     await waitForReady(page);
-    await expect(page.locator(".ant-modal")).toContainText(answer, { timeout: 20_000 });
+    await expect(page.locator(".ant-modal")).toContainText("第 2 / 6 题", { timeout: 20_000 });
     // 慢设备刷新时可能正好落在下一轮生成被中断的位置，界面会提供“继续生成下一轮”恢复入口。
     const resumeTurn = page.getByRole("button", { name: "继续生成下一轮" });
     if (await resumeTurn.isVisible().catch(() => false)) {
@@ -165,9 +164,10 @@ test.describe("ResumeForge Lite seven modules", () => {
       .getByRole("button", { name: /结束|确认结束/ })
       .last()
       .click();
-    await expect(page.locator(".ant-modal")).toContainText("面试报告", { timeout: 20_000 });
-    await expect(page.locator(".ant-modal")).toContainText("对话记录");
-    await expect(page.locator(".ant-modal")).toContainText(answer);
+    const report = page.getByRole("dialog", { name: "面试报告" });
+    await expect(report).toBeVisible({ timeout: 20_000 });
+    await expect(report).toContainText("对话记录");
+    await expect(report).toContainText(answer);
   });
 
   test("resume editor saves after reload and downloads a real searchable PDF", async ({
@@ -226,7 +226,7 @@ test.describe("ResumeForge Lite seven modules", () => {
     const [download] = await Promise.all([
       page.waitForEvent("download", { timeout: 30_000 }),
       page
-        .getByRole("button", { name: /导出全量备份/ })
+        .getByRole("button", { name: /导出.*备份/ })
         .first()
         .click(),
     ]);

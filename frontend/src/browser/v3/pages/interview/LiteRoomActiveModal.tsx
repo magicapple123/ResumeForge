@@ -17,7 +17,7 @@ interface Props {
   paused: boolean;
   elapsed: number;
   total: number;
-  answeredCount: number;
+  step: number;
   currentQuestion: string;
   isLastQuestion: boolean;
   onAnswer: (value: string) => void;
@@ -49,7 +49,7 @@ export default function LiteRoomActiveModal({
   paused,
   elapsed,
   total,
-  answeredCount,
+  step,
   currentQuestion,
   isLastQuestion,
   onAnswer,
@@ -61,7 +61,7 @@ export default function LiteRoomActiveModal({
   onLeave,
 }: Props) {
   const roomTitle = session?.title || session?.job_title || V3.lite_iv_generic;
-  const progress = Math.min(total, answeredCount + 1);
+  const progress = Math.min(total, step);
   const waitingReply = !paused && messages[messages.length - 1]?.role === "user";
   return (
     <Modal
@@ -95,7 +95,10 @@ export default function LiteRoomActiveModal({
             <ClockCircleOutlined />
             <span>{clock(elapsed)}</span>
           </div>
-          <Progress percent={Math.round((answeredCount / total) * 100)} showInfo={false} />
+          <Progress
+            percent={Math.round((Math.max(0, progress - 1) / total) * 100)}
+            showInfo={false}
+          />
           <div className="session">
             <b>
               {V3.lite_room_interviewer.replace(

@@ -445,7 +445,8 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
       .find((item) => item.role === "assistant" && item.context?.kind === "question");
     return lastQuestion?.content || state.plan[state.currentIndex] || "";
   })();
-  const isLastQuestion = answeredCount + 1 >= total;
+  const currentStep = Math.min(total, (state?.currentIndex ?? 0) + 1);
+  const isLastQuestion = currentStep >= total;
 
   return (
     <>
@@ -460,7 +461,7 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
         paused={paused}
         elapsed={elapsed}
         total={total}
-        answeredCount={answeredCount}
+        step={currentStep}
         currentQuestion={currentQuestion}
         isLastQuestion={isLastQuestion}
         onAnswer={setAnswer}

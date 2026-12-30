@@ -75,10 +75,7 @@ try {
     .getByRole("button", { name: /新建简历/ })
     .first()
     .click();
-  await page
-    .getByRole("button", { name: /空白画布/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "新建空白简历", exact: true }).first().click();
   await page.waitForSelector(".workactions", { timeout: 20_000 });
   const titleInput = page.getByPlaceholder("填写简历标题");
   await titleInput.waitFor({ state: "visible" });
@@ -101,7 +98,7 @@ try {
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 20_000 }),
     page
-      .getByRole("button", { name: /导出全量备份/ })
+      .getByRole("button", { name: /导出.*备份/ })
       .first()
       .click(),
   ]);
