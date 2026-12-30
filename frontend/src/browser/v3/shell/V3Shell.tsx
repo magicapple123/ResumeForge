@@ -19,6 +19,7 @@ import { dirtyTracker } from "../../ui/dirtyTracker";
 import { errorText } from "../../ui/errorText";
 import { V3Context, type GlobalOverlay, type ThemeMode, type V3ContextValue } from "../ui/context";
 import { NAV, nameOf } from "./nav";
+import { sheetKey } from "./sheetKey";
 import V3Header from "./V3Header";
 import V3Overlays from "./V3Overlays";
 
@@ -285,7 +286,7 @@ export default function V3Shell() {
           </div>
         }
       >
-        <div className="sheet" key={`${path}${search}`}>
+        <div className="sheet" key={sheetKey(path, search)}>
           <Outlet />
         </div>
         {small ? (

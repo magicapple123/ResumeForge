@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- **AI 协作深链状态在清除查询参数后丢失（2026-12-30）：** V3 外壳按 `path + search` 重建页面，而 AI 页识别 `?workflow=...` 深链后会用 `replace` 清掉查询参数，导致从岗位广场点击「需求解读 / 匹配度分析 / AI 对比选岗」时，刚建立的设置弹层或横向对比批次状态随重挂载丢失并回到 AI 首页；外壳现在对 `/ai` 只按路径作为页面 key，查询参数仍由 AI 页自行消费，新增 `sheetKey` 单测覆盖。
 - **Pages 业务冒烟门禁适配 Lite 制作台（2026-12-30）：** `frontend/scripts/browser-pages-smoke.mjs` 仍按旧界面点击「新建简历」后直接等待制作台动作栏，遇到 Lite 新建模板弹层后超时，导致 Pages 工作流在构建成功后被冒烟步骤拦下；改为选择「空白画布」进入制作台、填写标题并点击「保存修改」等待已保存提示，再重载核对标题持久化。本机对生产构建预览全流程通过（首启、保存重载、全量备份 ZIP、手机滚动、零页面错误）。
 - **桌面同步指纹跨平台稳定（2026-12-30）：** `scripts/update_browser_lite_parity.py` 的桌面源码指纹原先按 `Path` 排序，Windows 大小写不敏感而 Linux 区分大小写，导致 `home`–`settings` 七个模块在本机 `--check` 全绿、CI 却全部报“桌面源码已变化”；现统一按仓库内 POSIX 相对路径的码点顺序排序，并在哈希前把 CRLF 归一为 LF，十份指纹重写后本机与 Linux 干净检出得到同一摘要。`backend/tests/test_browser_lite_sync.py` 5 项通过。
 - **浏览器轻量版 Service Worker 离线首屏（2026-12-30）：** Vite preview 与部分 CDN 对静态资源返回 `Vary: Origin`，预缓存请求不带 Origin 而模块脚本请求带 Origin，导致 `cache.match` 失配、首次离线刷新时 JS/CSS 全部 `ERR_FAILED`。Service Worker 的静态资源与导航回退匹配统一使用 `ignoreVary: true`，并补充 harness 模拟 `Vary: Origin` 的回归测试；实测首次访问后断网刷新首页正常显示且零控制台错误。
