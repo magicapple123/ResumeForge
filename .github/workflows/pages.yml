@@ -25,7 +25,8 @@ jobs:
   build:
     name: Verify and build browser preview
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 完整前端测试在共享 runner 上约 44–46 分钟（2026-12-30 实测），40 分钟会在测试刚结束前整单取消
+    timeout-minutes: 60
     permissions:
       contents: read
       # configure-pages reads the Pages site/API metadata for the artifact upload.
