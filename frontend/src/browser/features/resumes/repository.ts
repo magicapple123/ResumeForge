@@ -10,7 +10,11 @@ import {
   parseResumeDocument,
   type BrowserResumeDocument,
 } from "../../domain/resumeDocument";
-import type { ProfileEntryRow } from "../../domain/profileEntries";
+import {
+  loadHiddenProfileFieldIds,
+  stripHiddenProfileFields,
+  type ProfileEntryRow,
+} from "../../domain/profileEntries";
 import {
   normalizeResumeLanguage,
   normalizeTemplateForSave,
@@ -255,15 +259,19 @@ export async function createResumeFromProfile(
     const profileRows = await tx.all<RawProfileRow>(
       'SELECT id, entry_id, section_key, sort_order, "values" AS "values", revision, deleted_at FROM profile_entry WHERE deleted_at IS NULL ORDER BY section_key ASC, sort_order ASC, id ASC',
     );
-    const entries: ProfileEntryRow[] = profileRows.map((row) => ({
-      id: Number(row.id),
-      entry_id: String(row.entry_id ?? ""),
-      section_key: String(row.section_key ?? ""),
-      sort_order: Number(row.sort_order ?? 0),
-      values: typeof row.values === "string" ? row.values : JSON.stringify(row.values ?? {}),
-      revision: Number(row.revision ?? 1),
-      deleted_at: null,
-    }));
+    const hiddenIds = await loadHiddenProfileFieldIds(tx);
+    const entries: ProfileEntryRow[] = stripHiddenProfileFields(
+      profileRows.map((row) => ({
+        id: Number(row.id),
+        entry_id: String(row.entry_id ?? ""),
+        section_key: String(row.section_key ?? ""),
+        sort_order: Number(row.sort_order ?? 0),
+        values: typeof row.values === "string" ? row.values : JSON.stringify(row.values ?? {}),
+        revision: Number(row.revision ?? 1),
+        deleted_at: null,
+      })),
+      hiddenIds,
+    );
     const document = buildResumeDocumentFromProfile({ entries, language });
     const job = await resolveJobSnapshot(tx, jobId, null);
     const now = sqlUtcNow();

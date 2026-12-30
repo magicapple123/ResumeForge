@@ -176,10 +176,11 @@ function buildListWhere(query: JobListQuery): { whereSql: string; params: SqlVal
   const keyword = (query.q ?? "").trim();
   if (keyword) {
     const pattern = `%${escapeLike(keyword)}%`;
+    // keywords is the job's JSON tag list, so the search placeholder's "标签" promise holds.
     clauses.push(
-      "(title LIKE ? ESCAPE '\\' OR company LIKE ? ESCAPE '\\' OR location LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR requirements LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\')",
+      "(title LIKE ? ESCAPE '\\' OR company LIKE ? ESCAPE '\\' OR location LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR requirements LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\' OR keywords LIKE ? ESCAPE '\\')",
     );
-    params.push(pattern, pattern, pattern, pattern, pattern, pattern);
+    params.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern);
   }
   return { whereSql: `WHERE ${clauses.join(" AND ")}`, params };
 }
@@ -355,6 +356,18 @@ export async function setJobFavorite(
     );
     const updated = await tx.get<RawJobRow>(`SELECT ${COLUMN_SQL} FROM job WHERE id = ?`, [id]);
     return updated ? toJobRecord(updated) : null;
+  });
+}
+
+/**
+ * Lite hard delete (irreversible, confirmed by the caller). Foreign keys stay ON, so rows in
+ * other tables that reference this job (interview sessions, question banks, resumes…) get
+ * their `job_id` set to NULL instead of blocking the delete or leaving dangling ids.
+ */
+export async function hardDeleteJob(db: BrowserDatabasePort, id: number): Promise<boolean> {
+  return db.mutate(async (tx) => {
+    const result = await tx.run("DELETE FROM job WHERE id = ?", [id]);
+    return result.changes > 0;
   });
 }
 

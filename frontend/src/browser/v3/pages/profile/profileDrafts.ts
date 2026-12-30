@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Pure draft mapping/dirty helpers for the v3 profile page. */
 import type { ProfileFieldContract, ProfileSectionContract } from "../../../core/contract";
+import { isHiddenProfileField } from "../../../domain/profileEntries";
 import type { ProfileEntryRecord } from "../../../features/profile/repository";
 
 export interface ProfileDraft {
@@ -65,6 +66,41 @@ export function isDraftDirty(
   return fields.some(
     (field) => (draft.values[field.fieldId] ?? "") !== (draft.baseline?.[field.fieldId] ?? ""),
   );
+}
+
+/** Fields of a section that are not hidden in `hiddenIds` (photo is handled separately). */
+export function visibleSectionFields(
+  section: ProfileSectionContract,
+  hiddenIds: ReadonlySet<string>,
+): ProfileFieldContract[] {
+  return section.fields.filter(
+    (field) => !isHiddenProfileField(hiddenIds, section.key, field.fieldId),
+  );
+}
+
+/** Fields hidden in `hiddenIds`: omitted from the editor and read-only overview. */
+export function hiddenSectionFields(
+  section: ProfileSectionContract,
+  hiddenIds: ReadonlySet<string>,
+): ProfileFieldContract[] {
+  return section.fields.filter((field) =>
+    isHiddenProfileField(hiddenIds, section.key, field.fieldId),
+  );
+}
+
+/** Swap one draft with its neighbour; returns the same array when the move is out of range. */
+export function moveDraft(
+  drafts: readonly ProfileDraft[],
+  index: number,
+  delta: number,
+): ProfileDraft[] {
+  const target = index + delta;
+  if (index < 0 || index >= drafts.length || target < 0 || target >= drafts.length) {
+    return drafts as ProfileDraft[];
+  }
+  const next = drafts.slice();
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
 }
 
 export function isWideField(field: ProfileFieldContract): boolean {

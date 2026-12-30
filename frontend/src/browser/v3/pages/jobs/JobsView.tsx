@@ -8,7 +8,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { JOB_TYPE_OPTIONS } from "../../../../types/job";
 import { jobTypeLabel } from "../../../features/jobs/jobFields";
-import { getJob, listJobs, type JobRecord } from "../../../features/jobs/repository";
+import { getJob, hardDeleteJob, listJobs, type JobRecord } from "../../../features/jobs/repository";
 import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
@@ -18,6 +18,7 @@ import CompareJobsModal from "./CompareJobsModal";
 import JobDetailDrawer from "./JobDetailDrawer";
 import JobFormModal from "./JobFormModal";
 import JobImportModal from "./JobImportModal";
+import { allVisibleSelected, toggleSelected, visibleSelectedIds } from "./jobSelection";
 import { ALL_TYPE, JobStar, JobStatusTag, parseJobId } from "./jobUi";
 
 const TYPE_VALUES = JOB_TYPE_OPTIONS.map((option) => option.value);
@@ -78,14 +79,34 @@ export default function JobsView({
   );
 
   const list = useMemo(() => state.data?.items ?? [], [state.data]);
-  const same = list.length > 0 && list.every((job) => selected.includes(job.id));
+  // Belt and braces: only rows still visible under the current search/filters count as
+  // selected, and every filter change clears the batch so hidden ids can never resurface.
+  const picked = useMemo(() => visibleSelectedIds(list, selected), [list, selected]);
+  const same = allVisibleSelected(list, selected);
+
+  const changeQuery = (value: string) => {
+    setRawQuery(value);
+    setSelected([]);
+  };
+  const changeKind = (value: string) => {
+    setKind(value);
+    setSelected([]);
+  };
+  const toggleFavorite = () => {
+    setFavorite((value) => !value);
+    setSelected([]);
+  };
 
   const toggle = (id: number, checked: boolean) =>
-    setSelected((prev) => (checked ? [...prev, id] : prev.filter((item) => item !== id)));
+    setSelected((prev) => toggleSelected(prev, id, checked));
 
   const remove = async (job: JobRecord) => {
     try {
-      await db.run("DELETE FROM job WHERE id = ?", [job.id]);
+      const deleted = await hardDeleteJob(db, job.id);
+      if (!deleted) {
+        message.error(V3.lite_delete_failed);
+        return;
+      }
       setSelected((prev) => prev.filter((id) => id !== job.id));
       message.success(V3.lite_job_deleted);
       refresh();
@@ -140,19 +161,19 @@ export default function JobsView({
             <Query
               hint={V3.lite_job_search_ph}
               v={rawQuery}
-              set={setRawQuery}
+              set={changeQuery}
               aria-label={V3.lite_job_search_ph}
             />
             <Pick
               list={[ALL_TYPE, ...TYPE_VALUES]}
               value={kind}
-              onChange={setKind}
+              onChange={changeKind}
               label={V3.lite_template_label}
             />
             <Action
               type={favorite ? "primary" : "default"}
               icon={<StarOutlined />}
-              onClick={() => setFavorite((value) => !value)}
+              onClick={toggleFavorite}
             >
               {V3.lite_favorite}
             </Action>
@@ -177,20 +198,18 @@ export default function JobsView({
               {V3.lite_select_all}
             </Checkbox>
             <span className="muted">
-              {selected.length
-                ? V3.t_lite_selected_n(selected.length)
-                : V3.t_lite_total_n(list.length)}
+              {picked.length ? V3.t_lite_selected_n(picked.length) : V3.t_lite_total_n(list.length)}
             </span>
             <div className="stretch" />
             <Button
-              disabled={!selected.length || undefined}
-              onClick={() => go(aiUrl("job_match", selected))}
+              disabled={!picked.length || undefined}
+              onClick={() => go(aiUrl("job_match", picked))}
             >
               {V3.lite_match_analysis}
             </Button>
             <Button
               type="primary"
-              disabled={selected.length < 2 || undefined}
+              disabled={picked.length < 2 || undefined}
               onClick={() => {
                 setCompareTab("settings");
                 setCompareOpen(true);
@@ -291,7 +310,7 @@ export default function JobsView({
         key={compareOpen ? "open" : "closed"}
         open={compareOpen}
         initialTab={compareTab}
-        jobs={list.filter((job) => selected.includes(job.id))}
+        jobs={list.filter((job) => picked.includes(job.id))}
         onClose={() => setCompareOpen(false)}
       />
     </>

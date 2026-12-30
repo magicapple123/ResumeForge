@@ -2,17 +2,26 @@
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 /** Mobile read-only overview for one profile section (compact key/value rows). */
 import type { ProfileSectionContract } from "../../../core/contract";
+import { isHiddenProfileField } from "../../../domain/profileEntries";
 import type { ProfileDraft } from "./profileDrafts";
+
+const NO_HIDDEN_FIELDS: ReadonlySet<string> = new Set();
 
 export default function ProfileOverview({
   section,
   drafts,
+  hiddenFieldIds = NO_HIDDEN_FIELDS,
 }: {
   section: ProfileSectionContract;
   drafts: ProfileDraft[];
+  hiddenFieldIds?: ReadonlySet<string>;
 }) {
   const known = new Set(section.fields.map((field) => field.fieldId));
-  const shown = section.fields.filter((field) => field.fieldType !== "photo");
+  const shown = section.fields.filter(
+    (field) =>
+      field.fieldType !== "photo" &&
+      !isHiddenProfileField(hiddenFieldIds, section.key, field.fieldId),
+  );
   if (!drafts.length) {
     return (
       <div className="profileRead">
@@ -27,7 +36,10 @@ export default function ProfileOverview({
     <div className="profileRead">
       {drafts.map((draft, index) => {
         const extras = Object.keys(draft.values).filter(
-          (key) => !known.has(key) && (draft.values[key] ?? "").trim(),
+          (key) =>
+            !known.has(key) &&
+            (draft.values[key] ?? "").trim() &&
+            !isHiddenProfileField(hiddenFieldIds, section.key, key),
         );
         return (
           <div key={draft.key} className={index > 0 ? "entrySep" : undefined}>

@@ -1,23 +1,71 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Helpers for desktop-compatible profile_entry rows and privacy-safe AI context. */
-import type { BrowserDatabasePort } from "../platform/contracts";
+import type { SqlParam } from "../core/sqlite";
 import {
   PROFILE_SECTIONS,
   PROFILE_SECTION_BY_KEY,
   type ProfileSectionContract,
 } from "../core/contract";
 
+/** Minimal reader needed to load field preferences (works for both the DB port and a tx). */
+export type HiddenFieldReader = {
+  all<T>(sql: string, params?: SqlParam[]): Promise<T[]>;
+};
+
 /** Field ids hidden via desktop's profile_field_preference table. */
-export async function loadHiddenProfileFieldIds(db: BrowserDatabasePort): Promise<Set<string>> {
+export async function loadHiddenProfileFieldIds(db: HiddenFieldReader): Promise<Set<string>> {
   try {
     const rows = await db.all<{ field_id: string }>(
       "SELECT field_id FROM profile_field_preference WHERE hidden = 1",
     );
-    return new Set(rows.map((row) => row.field_id));
+    return new Set(rows.map((row) => row.field_id).filter(Boolean));
   } catch {
     // Older or partial databases may not have the preference table yet.
     return new Set();
   }
+}
+
+/**
+ * True when `key` inside `sectionKey` is hidden. Desktop stores fully qualified field ids
+ * (`basic_info.phone`); short `section.key` forms are accepted too so both shapes match.
+ */
+export function isHiddenProfileField(
+  hiddenIds: ReadonlySet<string>,
+  sectionKey: string,
+  key: string,
+): boolean {
+  if (!hiddenIds.size || !key) return false;
+  const short = key.startsWith(`${sectionKey}.`) ? key.slice(sectionKey.length + 1) : key;
+  return (
+    hiddenIds.has(key) ||
+    hiddenIds.has(`${sectionKey}.${key}`) ||
+    hiddenIds.has(`${sectionKey}.${short}`)
+  );
+}
+
+/**
+ * Remove hidden fields from profile rows before they are turned into resume content or sent
+ * to a model. Values of hidden fields stay in the database; only this projection drops them.
+ * Rows without any hidden value are returned as-is (same reference).
+ */
+export function stripHiddenProfileFields<T extends ProfileEntryRow>(
+  rows: readonly T[],
+  hiddenIds: ReadonlySet<string>,
+): T[] {
+  if (!hiddenIds.size) return [...rows];
+  return rows.map((row) => {
+    const parsed = parseValues(row.values);
+    const kept: Record<string, string> = {};
+    let dropped = false;
+    for (const [key, value] of Object.entries(parsed)) {
+      if (isHiddenProfileField(hiddenIds, row.section_key, key)) dropped = true;
+      else kept[key] = value;
+    }
+    if (!dropped) return row;
+    const values: ProfileEntryRow["values"] =
+      typeof row.values === "string" ? JSON.stringify(kept) : kept;
+    return { ...row, values };
+  });
 }
 
 export interface ProfileEntryRow {

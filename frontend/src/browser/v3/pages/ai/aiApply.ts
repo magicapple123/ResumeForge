@@ -8,7 +8,11 @@ import type {
   ResumeGenerationResult,
   ResumePolishResult,
 } from "../../../core/ai/types";
-import type { ProfileEntryRow } from "../../../domain/profileEntries";
+import {
+  loadHiddenProfileFieldIds,
+  stripHiddenProfileFields,
+  type ProfileEntryRow,
+} from "../../../domain/profileEntries";
 import {
   buildResumeDocumentFromProfile,
   parseResumeDocument,
@@ -89,8 +93,10 @@ export async function applyAiResult(deps: ApplyDeps, target: ApplyTarget): Promi
     ) {
       return { ok: false, code: "empty" };
     }
+    // Hidden profile fields must never become resume content, even if the caller passed raw rows.
+    const hiddenIds = await loadHiddenProfileFieldIds(deps.db);
     const document = buildResumeDocumentFromProfile({
-      entries: [...deps.profileRows],
+      entries: stripHiddenProfileFields([...deps.profileRows], hiddenIds),
       language: deps.language,
       generated,
     });

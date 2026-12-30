@@ -1,37 +1,55 @@
 // SPDX-License-Identifier: Apache-2.0
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 /** 我的资料 /profile — S34: 13 built-in sections, multi-entry lists, photo and real persistence. */
-import { EditOutlined, InfoCircleOutlined, PlusOutlined, SaveOutlined } from "@ant-design/icons";
-import { Alert, Button, Input, Modal, Popconfirm, Select, Tag } from "antd";
+import {
+  ArrowDownOutlined,
+  ArrowUpOutlined,
+  EditOutlined,
+  InfoCircleOutlined,
+  PlusOutlined,
+  SaveOutlined,
+} from "@ant-design/icons";
+import { Alert, Button, Popconfirm, Select } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { PROFILE_SECTIONS, PROFILE_SECTION_BY_KEY } from "../../../core/contract";
 import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
+import { loadHiddenProfileFieldIds } from "../../../domain/profileEntries";
 import {
   deleteProfileEntry,
   listProfileEntries,
+  reorderProfileEntries,
   saveProfileEntries,
+  setProfileFieldHidden,
 } from "../../../features/profile/repository";
 import { useV3 } from "../../ui/context";
 import { useAsyncData } from "../../ui/data";
 import { Blank, Heading, LinkBtn, Panel } from "../../ui/primitives";
+import ProfileFieldControl from "./ProfileFieldControl";
+import { ProfileInfoModal, ProfileLeaveModal } from "./ProfileModals";
 import ProfileOverview from "./ProfileOverview";
 import ProfilePhoto from "./ProfilePhoto";
 import {
   draftsFor,
   emptyValues,
+  hiddenSectionFields,
   isDraftDirty,
-  isWideField,
+  moveDraft,
+  visibleSectionFields,
   type ProfileDraft,
 } from "./profileDrafts";
 import "./profile.css";
+
+const NO_HIDDEN_FIELDS: ReadonlySet<string> = new Set();
 
 export default function ProfilePage() {
   const { small, refresh, message } = useV3();
   const { t } = useI18n();
   const db = useBrowserPlatform().db;
   const { data, error } = useAsyncData(() => listProfileEntries(db), [db]);
+  const hiddenState = useAsyncData(() => loadHiddenProfileFieldIds(db), [db]);
+  const hiddenIds = hiddenState.data ?? NO_HIDDEN_FIELDS;
   const [sectionKey, setSectionKey] = useState<string>(() => {
     const fromQuery = new URLSearchParams(window.location.search).get("section");
     return fromQuery && PROFILE_SECTION_BY_KEY.has(fromQuery) ? fromQuery : PROFILE_SECTIONS[0].key;
@@ -40,6 +58,7 @@ export default function ProfilePage() {
   const index = PROFILE_SECTIONS.findIndex((item) => item.key === section.key);
   const [drafts, setDrafts] = useState<ProfileDraft[]>([]);
   const [editing, setEditing] = useState(false);
+  const [orderDirty, setOrderDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [nameError, setNameError] = useState(false);
@@ -47,15 +66,14 @@ export default function ProfilePage() {
   const [pendingSection, setPendingSection] = useState<string | null>(null);
   const seq = useRef({ n: 0 });
   const lastSection = useRef(sectionKey);
-  const dirty = drafts.some((draft) => isDraftDirty(draft, section.fields));
-  const dirtyRef = useRef(dirty);
-  useEffect(() => {
-    dirtyRef.current = dirty;
-  }, [dirty]);
+  const dirty = orderDirty || drafts.some((draft) => isDraftDirty(draft, section.fields));
+  // Synchronous guard: a reload started by an earlier save must not clobber edits that
+  // happened while it was still in flight (this ref flips before the next render/effect).
+  const localDirty = useRef(false);
 
   useEffect(() => {
     if (!data) return;
-    if (lastSection.current === sectionKey && dirtyRef.current) return;
+    if (lastSection.current === sectionKey && localDirty.current) return;
     lastSection.current = sectionKey;
     const current = PROFILE_SECTION_BY_KEY.get(sectionKey) ?? PROFILE_SECTIONS[0];
     setDrafts(draftsFor(current, data, seq.current));
@@ -64,8 +82,10 @@ export default function ProfilePage() {
   const applySection = (key: string) => {
     const next = PROFILE_SECTION_BY_KEY.get(key);
     if (!next) return;
+    localDirty.current = false;
     setSectionKey(key);
     setEditing(false);
+    setOrderDirty(false);
     setErrorMsg("");
     setNameError(false);
     setPendingSection(null);
@@ -85,6 +105,7 @@ export default function ProfilePage() {
   const updateField = (draftKey: string, fieldId: string, value: string) => {
     if (fieldId === "basic_info.name") setNameError(false);
     setErrorMsg("");
+    localDirty.current = true;
     setDrafts((prev) =>
       prev.map((draft) =>
         draft.key === draftKey
@@ -96,6 +117,7 @@ export default function ProfilePage() {
 
   const addDraft = () => {
     seq.current.n += 1;
+    localDirty.current = true;
     setDrafts((prev) => [
       ...prev,
       {
@@ -110,6 +132,7 @@ export default function ProfilePage() {
   };
 
   const removeDraft = async (draft: ProfileDraft) => {
+    localDirty.current = true;
     if (draft.entryId === null) {
       setDrafts((prev) => prev.filter((item) => item.key !== draft.key));
       return;
@@ -126,9 +149,29 @@ export default function ProfilePage() {
 
   const cancelEdit = () => {
     if (data) setDrafts(draftsFor(section, data, seq.current));
+    localDirty.current = false;
     setEditing(false);
+    setOrderDirty(false);
     setErrorMsg("");
     setNameError(false);
+  };
+
+  const moveEntry = (index: number, delta: number) => {
+    const moved = moveDraft(drafts, index, delta);
+    if (moved === drafts) return;
+    localDirty.current = true;
+    setDrafts(moved);
+    setOrderDirty(true);
+    setErrorMsg("");
+  };
+
+  const toggleFieldHidden = async (fieldId: string, hidden: boolean) => {
+    try {
+      await setProfileFieldHidden(db, section.key, fieldId, hidden);
+      refresh();
+    } catch (err) {
+      setErrorMsg(errorText(t, err));
+    }
   };
 
   const save = async () => {
@@ -144,7 +187,7 @@ export default function ProfilePage() {
       }
     }
     const changed = drafts.filter((draft) => isDraftDirty(draft, section.fields));
-    if (!changed.length) {
+    if (!changed.length && !orderDirty) {
       setEditing(false);
       message.info(V3.s_945d4823);
       return;
@@ -157,23 +200,30 @@ export default function ProfilePage() {
     }));
     setSaving(true);
     try {
-      const saved = await saveProfileEntries(db, section.key, payload);
-      setDrafts((prev) =>
-        prev.map((draft) => {
-          const position = changed.indexOf(draft);
-          const record = position >= 0 ? saved[position] : undefined;
-          if (!record) return draft;
-          const values = { ...emptyValues(section), ...record.values };
-          return {
-            ...draft,
-            entryId: record.entryId,
-            sortOrder: record.sortOrder,
-            values,
-            baseline: { ...values },
-            updatedAt: record.updatedAt,
-          };
-        }),
-      );
+      const saved = changed.length ? await saveProfileEntries(db, section.key, payload) : [];
+      const nextDrafts = drafts.map((draft) => {
+        const position = changed.indexOf(draft);
+        const record = position >= 0 ? saved[position] : undefined;
+        if (!record) return draft;
+        const values = { ...emptyValues(section), ...record.values };
+        return {
+          ...draft,
+          entryId: record.entryId,
+          sortOrder: record.sortOrder,
+          values,
+          baseline: { ...values },
+          updatedAt: record.updatedAt,
+        };
+      });
+      setDrafts(nextDrafts);
+      if (orderDirty && section.form === "multi") {
+        const ids = nextDrafts.map((draft) => draft.entryId);
+        if (ids.length && ids.every((id): id is string => id !== null)) {
+          await reorderProfileEntries(db, section.key, ids);
+        }
+      }
+      localDirty.current = false;
+      setOrderDirty(false);
       setEditing(false);
       message.success(V3.s_ee25f6df);
       refresh();
@@ -184,9 +234,14 @@ export default function ProfilePage() {
     }
   };
 
+  const visibleFields = visibleSectionFields(section, hiddenIds);
+  const hiddenFields = hiddenSectionFields(section, hiddenIds).filter(
+    (field) => field.fieldType !== "photo",
+  );
+  const inputFields = visibleFields.filter((field) => field.fieldType !== "photo");
   const filled = drafts.reduce(
     (sum, draft) =>
-      sum + section.fields.filter((field) => (draft.values[field.fieldId] ?? "").trim()).length,
+      sum + visibleFields.filter((field) => (draft.values[field.fieldId] ?? "").trim()).length,
     0,
   );
   const sectionOptions = PROFILE_SECTIONS.map((item) => ({ value: item.key, label: item.name }));
@@ -215,7 +270,7 @@ export default function ProfilePage() {
       ) : null}
       {showOverview ? (
         <>
-          <ProfileOverview section={section} drafts={drafts} />
+          <ProfileOverview section={section} drafts={drafts} hiddenFieldIds={hiddenIds} />
           {section.key === "basic_info" && drafts[0] ? (
             <div className="padded">
               <ProfilePhoto
@@ -241,74 +296,58 @@ export default function ProfilePage() {
           ) : (
             drafts.map((draft, draftIndex) => {
               const isBasic = section.key === "basic_info" && draftIndex === 0;
-              const fields = section.fields.filter((field) => field.fieldType !== "photo");
+              const position = `${section.name} ${draftIndex + 1}`;
               return (
                 <div className="pfEntry" key={draft.key}>
                   {section.form === "multi" ? (
                     <div className="pfEntryHead">
-                      <b>
-                        {section.name} {draftIndex + 1}
-                      </b>
+                      <b>{position}</b>
                       {editing ? (
-                        <Popconfirm
-                          title={V3.s_fdbc113d}
-                          description={V3.s_45151fd7}
-                          okText={V3.s_3755f56f}
-                          cancelText={V3.s_4d0b4688}
-                          okButtonProps={{ danger: true }}
-                          onConfirm={() => removeDraft(draft)}
-                        >
-                          <Button danger type="text">
-                            {V3.s_b0228f55}
-                          </Button>
-                        </Popconfirm>
+                        <div className="row">
+                          <Button
+                            size="small"
+                            type="text"
+                            icon={<ArrowUpOutlined />}
+                            aria-label={`${V3.lite_move_up} ${position}`}
+                            disabled={draftIndex === 0}
+                            onClick={() => moveEntry(draftIndex, -1)}
+                          />
+                          <Button
+                            size="small"
+                            type="text"
+                            icon={<ArrowDownOutlined />}
+                            aria-label={`${V3.lite_move_down} ${position}`}
+                            disabled={draftIndex === drafts.length - 1}
+                            onClick={() => moveEntry(draftIndex, 1)}
+                          />
+                          <Popconfirm
+                            title={V3.s_fdbc113d}
+                            description={V3.s_45151fd7}
+                            okText={V3.s_3755f56f}
+                            cancelText={V3.s_4d0b4688}
+                            okButtonProps={{ danger: true }}
+                            onConfirm={() => removeDraft(draft)}
+                          >
+                            <Button danger type="text">
+                              {V3.s_b0228f55}
+                            </Button>
+                          </Popconfirm>
+                        </div>
                       ) : null}
                     </div>
                   ) : null}
                   <div className={isBasic ? "person" : undefined}>
                     <div className="fields">
-                      {fields.map((field) => (
-                        <label
-                          className={`v3-field${isWideField(field) ? " whole" : ""}`}
+                      {inputFields.map((field) => (
+                        <ProfileFieldControl
                           key={field.fieldId}
-                        >
-                          <span>
-                            {field.label}
-                            {field.fieldId === "basic_info.name" ? " *" : ""}
-                          </span>
-                          {field.fieldType === "multi_line" ? (
-                            <Input.TextArea
-                              autoSize={{ minRows: 3, maxRows: 10 }}
-                              readOnly={!editing}
-                              aria-label={field.label}
-                              placeholder={V3.s_9c007b3a}
-                              value={draft.values[field.fieldId] ?? ""}
-                              onChange={(event) =>
-                                updateField(draft.key, field.fieldId, event.target.value)
-                              }
-                            />
-                          ) : (
-                            <Input
-                              id={
-                                field.fieldId === "basic_info.name"
-                                  ? "profile-name-input"
-                                  : undefined
-                              }
-                              readOnly={!editing}
-                              aria-label={field.label}
-                              placeholder={V3.s_9c007b3a}
-                              status={
-                                field.fieldId === "basic_info.name" && nameError
-                                  ? "error"
-                                  : undefined
-                              }
-                              value={draft.values[field.fieldId] ?? ""}
-                              onChange={(event) =>
-                                updateField(draft.key, field.fieldId, event.target.value)
-                              }
-                            />
-                          )}
-                        </label>
+                          field={field}
+                          value={draft.values[field.fieldId] ?? ""}
+                          editing={editing}
+                          nameError={nameError}
+                          onChange={(value) => updateField(draft.key, field.fieldId, value)}
+                          onHide={() => void toggleFieldHidden(field.fieldId, true)}
+                        />
                       ))}
                     </div>
                     {isBasic ? (
@@ -330,6 +369,22 @@ export default function ProfilePage() {
             <LinkBtn className="self" icon={<PlusOutlined />} onClick={addDraft}>
               {V3.s_1808fbb0}
             </LinkBtn>
+          ) : null}
+          {editing && hiddenFields.length > 0 ? (
+            <div className="row wrap">
+              {hiddenFields.map((field) => (
+                <span key={field.fieldId} className="muted">
+                  {field.label}
+                  <LinkBtn
+                    className="self"
+                    aria-label={`${V3.lite_show} ${field.label}`}
+                    onClick={() => void toggleFieldHidden(field.fieldId, false)}
+                  >
+                    {V3.lite_show}
+                  </LinkBtn>
+                </span>
+              ))}
+            </div>
           ) : null}
           <div className="row between wrap rule">
             <span className="muted">
@@ -407,59 +462,14 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <Modal
-        open={infoOpen}
-        title={V3.s_0791e483}
-        width={520}
-        destroyOnHidden
-        mask={{ closable: false }}
-        onCancel={() => setInfoOpen(false)}
-        footer={
-          <Button type="primary" onClick={() => setInfoOpen(false)}>
-            {V3.s_b9d45d52}
-          </Button>
-        }
-      >
-        <div className="stack">
-          <p>
-            {V3.s_14a18bc5}
-            {PROFILE_SECTIONS.length} {V3.s_624b4081}
-            {PROFILE_SECTIONS.map((item) => item.name).join(V3.s_611e057f)}
-            {V3.s_7d326f5b}
-          </p>
-          <p>{V3.s_ea1b7698}</p>
-          <p>{V3.s_126fd030}</p>
-          <div className="row wrap">
-            <Tag>{V3.s_875cda85}</Tag>
-            <span className="muted">{V3.s_b3da95c4}</span>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        open={pendingSection !== null}
-        title={V3.s_3bd09bb8}
-        width={420}
-        destroyOnHidden
-        mask={{ closable: false }}
+      <ProfileInfoModal open={infoOpen} onClose={() => setInfoOpen(false)} />
+      <ProfileLeaveModal
+        pending={pendingSection !== null}
         onCancel={() => setPendingSection(null)}
-        footer={
-          <div className="row end">
-            <Button onClick={() => setPendingSection(null)}>{V3.s_3a481bc7}</Button>
-            <Button
-              danger
-              type="primary"
-              onClick={() => {
-                if (pendingSection) applySection(pendingSection);
-              }}
-            >
-              {V3.s_4b5e1ecd}
-            </Button>
-          </div>
-        }
-      >
-        <p>{V3.s_4a5ae7c0}</p>
-      </Modal>
+        onConfirm={() => {
+          if (pendingSection) applySection(pendingSection);
+        }}
+      />
     </>
   );
 }
