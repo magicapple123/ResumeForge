@@ -9,6 +9,8 @@ export const KNOWN_MANIFEST_KEYS = new Set([
   "app",
   "app_version",
   "exported_at",
+  "source_edition",
+  "source_contract",
   "tables",
   "api_key_included",
   "type",
@@ -159,6 +161,12 @@ export function parseAssetSection(section: unknown, label: string): ManifestAsse
   return { categories, warnings, notes };
 }
 
+/** Marker a browser Lite export writes into its manifest (desktop ignores unknown keys). */
+export const LITE_SOURCE_EDITION = "lite";
+export const LITE_SOURCE_CONTRACT = 1;
+
+export type BackupSourceEdition = "lite" | "desktop" | "unknown";
+
 export interface ValidatedManifest {
   formatVersion: number;
   type: "dataset" | "collection";
@@ -168,6 +176,32 @@ export interface ValidatedManifest {
   datasetEntries: Record<string, unknown>[];
   activeId?: string;
   hasAssetManifest: boolean;
+  sourceEdition: BackupSourceEdition;
+  exportedAt: string | null;
+}
+
+function sourceEditionOf(manifest: Record<string, unknown>): BackupSourceEdition {
+  const edition = manifest.source_edition;
+  if (edition === undefined) return "desktop";
+  if (edition !== LITE_SOURCE_EDITION) return "unknown";
+  const contract = manifest.source_contract;
+  if (contract !== LITE_SOURCE_CONTRACT) {
+    throw new BrowserError("backup.unsupportedVersion", {
+      params: {
+        format: Number(manifest.format),
+        maxFormat: BACKUP_FORMAT.current,
+        minVersion: "?",
+      },
+      detail: `unsupported lite source contract: ${String(contract)}`,
+    });
+  }
+  return "lite";
+}
+
+function exportedAtOf(manifest: Record<string, unknown>): string | null {
+  const value = manifest.exported_at;
+  if (typeof value !== "string" || !value.trim()) return null;
+  return Number.isNaN(Date.parse(value)) ? null : value;
 }
 
 export function validateManifest(manifest: unknown, collection: boolean): ValidatedManifest {
@@ -227,6 +261,8 @@ export function validateManifest(manifest: unknown, collection: boolean): Valida
     datasetEntries,
     activeId: typeof manifest.active_id === "string" ? manifest.active_id : undefined,
     hasAssetManifest: assetSection !== undefined,
+    sourceEdition: sourceEditionOf(manifest),
+    exportedAt: exportedAtOf(manifest),
   };
 }
 

@@ -10,6 +10,7 @@ export const V3LiteExtraEn = {
   lite_iv_job: "Target job",
   lite_iv_resume: "Reference resume",
   lite_iv_no_resume: "No resume",
+  lite_iv_bank_no_job: "No linked job",
   lite_iv_generic: "General practice",
   lite_iv_type: "Interview type",
   lite_iv_style: "Interviewer style",
@@ -150,7 +151,7 @@ export const V3LiteExtraEn = {
   lite_rev_saved: "Review saved",
   lite_rev_standalone: "Self review",
   lite_rev_content_ph: "Paste or type your notes here",
-  lite_rev_ai_result_ph: "Paste the AI result here; leave empty for a sample result",
+  lite_rev_ai_result_ph: "Paste the AI result here",
   lite_rev_prompt:
     "Complete this new review. Provide evidence-based conclusions from the material; note missing information explicitly.",
   lite_rev_copied: "Copied",
@@ -203,7 +204,7 @@ export const V3LiteExtraEn = {
   lite_iv_bank_save_run: "Generate and save bank",
   lite_iv_bank_prompt:
     "Generate a question bank. Base every conclusion on the provided material and mark missing information as unknown.",
-  lite_iv_bank_result_ph: "Paste the AI result, or leave empty for a sample result",
+  lite_iv_bank_result_ph: "Paste the AI result here",
   lite_iv_bank_ref: "Reference answer",
   lite_iv_bank_answer_ph: "Write your answer...",
   lite_iv_bank_grade: "AI grade",

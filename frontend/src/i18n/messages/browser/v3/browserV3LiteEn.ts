@@ -8,6 +8,11 @@ export const V3LiteEn = {
   lite_exact_title: "Exact preview",
   lite_pdf_generating: "Generating PDF",
   lite_pdf_failed: "PDF generation failed, try again",
+  lite_pdf_font_embedded: "Font embedded in this export: {font}",
+  lite_pdf_font_missing:
+    "The embedded font needed for export could not be loaded. Please try again.",
+  lite_pdf_font_note:
+    "Exports embed open-licensed substitutes for system fonts; text stays searchable and copyable.",
   lite_pdf_retry: "Generate again",
   lite_download_pdf: "Download PDF",
   lite_pdf_pages: "{n} pages — actual pages of the final PDF",
@@ -86,7 +91,7 @@ export const V3LiteEn = {
   lite_job_save: "Save job",
   lite_job_import_drag: "Upload an image or paste a screenshot",
   lite_job_import_paste_content: "Paste or type the job text here",
-  lite_job_import_result_ph: "Paste the AI result, or leave empty for a sample result",
+  lite_job_import_result_ph: "Paste the AI result here",
   lite_job_import_prompt:
     "Extract this job posting. Base every conclusion on the provided material and mark missing information as unknown.",
   lite_open_menu: "More actions",
@@ -209,7 +214,7 @@ export const V3LiteEn = {
   lite_view: "View",
   lite_about_title: "ResumeForge Lite",
   lite_about_preview_title: "ResumeForge Lite · Early preview",
-  lite_about_reference: "Prototype reference: desktop v2.6.6 · commit e5765d7e",
+  lite_about_reference: "Reference: desktop v2.6.6 · commit e5765d7e",
   lite_about_intro:
     "Manage jobs, build resumes by hand and practice text interviews in the browser. Data stays in this browser and can be exported to the desktop app.",
   lite_about_desktop_only: "Desktop only",
@@ -217,10 +222,26 @@ export const V3LiteEn = {
     "JD-based resume generation, version comparison, multiple datasets, auto-apply, web form filling, mail sync and voice interviews.",
   lite_about_tagline: "Free, open source, local-first browser edition.",
   lite_restore_title: "Restore backup",
-  lite_restore_demo_title: "Overwrite restore · sample backup",
-  lite_restore_warning: "This replaces all current data and cannot be undone.",
-  lite_restore_demo_note:
-    "Export your current data first. The sample backup contains {n} jobs and {m} resumes.",
+  lite_restore_warning:
+    "Export your current data first. Restoring replaces everything stored in this browser and cannot be undone.",
+  lite_restore_current_title: "Current browser data",
+  lite_restore_backup_title: "Backup to restore",
+  lite_restore_metric_jobs: "Jobs",
+  lite_restore_metric_resumes: "Resumes",
+  lite_restore_metric_profiles: "Profile records",
+  lite_restore_metric_banks: "Question banks",
+  lite_restore_metric_sessions: "Interviews",
+  lite_restore_metric_assets: "Attachments",
+  lite_restore_metric_modified: "Last modified",
+  lite_restore_backup_file: "Backup file",
+  lite_restore_backup_time: "Backup created",
+  lite_restore_unknown: "Unknown",
+  lite_restore_source_desktop:
+    "This backup was exported by the desktop app and cannot be restored in the browser Lite edition. Restore it in the desktop app or use a Lite backup file.",
+  lite_restore_source_unknown:
+    "This file cannot be verified as a browser Lite backup, so the restore was stopped. Use a complete backup exported by the Lite edition.",
+  lite_restore_conflict:
+    "Another page changed the data, so the restore stopped and your current data is unchanged. Choose the backup again and confirm.",
   lite_restore_pick: "Choose backup file",
   lite_restore_preview: "Backup contents",
   lite_restore_ack: "I understand the overwrite impact",

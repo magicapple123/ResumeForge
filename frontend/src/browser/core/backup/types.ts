@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Shared types for backup inspection, import and export. */
 
+import type { BackupSourceEdition } from "./manifest";
+import type { RestoreExpectation } from "../dbGeneration";
+
+export type { BackupSourceEdition, RestoreExpectation };
+
 export const ROOT_SOURCE_ID = "__root__";
 
 export interface PreparedAsset {
@@ -55,6 +60,8 @@ export interface PreparedImport {
   shape: "single" | "collection";
   formatVersion: number;
   sourceAppVersion: string;
+  sourceEdition: BackupSourceEdition;
+  createdAt: string | null;
   activeSourceId: string;
   datasets: PreparedDataset[];
   globals: Map<string, Uint8Array>;
@@ -71,9 +78,18 @@ export interface BackupPreview {
   shape: "single" | "collection";
   formatVersion: number;
   sourceAppVersion: string;
+  sourceEdition: BackupSourceEdition;
+  /** Real export time from the archive manifest; null when the archive does not declare it. */
+  createdAt: string | null;
   minDesktopVersion: string;
   datasetCount: number;
-  datasets: { sourceId: string; name: string; rowCount: number; assetCount: number }[];
+  datasets: {
+    sourceId: string;
+    name: string;
+    rowCount: number;
+    assetCount: number;
+    tableCounts: Record<string, number>;
+  }[];
   activeSourceId: string;
   globalSummary: GlobalSummary;
   totalAssets: number;
@@ -81,6 +97,8 @@ export interface BackupPreview {
   apiKeyIncludedInSource: boolean;
   credentialStripping: CredentialStrippingSummary;
   warnings: string[];
+  /** Library state captured when inspection started; bind restore to this, never re-read it. */
+  restoreToken?: RestoreExpectation;
 }
 
 export interface BackupAssetReport {

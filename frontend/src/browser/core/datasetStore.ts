@@ -2,7 +2,8 @@
 /** IndexedDB-backed dataset registry, assets, recovery points and preferences. */
 import { DESKTOP_CONTRACT, BACKUP_FORMAT } from "./contract";
 import { BrowserError } from "./errors";
-import { dbGenerationKey } from "./dbGeneration";
+import { persistAssetChange } from "./datasetAssets";
+import { assetRevisionKey, dbGenerationKey } from "./dbGeneration";
 import { persistActiveDatabaseRecord } from "./datasetPersist";
 import {
   IDB_STORES,
@@ -368,6 +369,10 @@ export class DatasetStore {
   async readActiveDbGeneration(): Promise<string | null> {
     return this.getPref<string | null>(dbGenerationKey(this.activeId), null);
   }
+  /** Change token for the active library's attachments (see `assetRevisionKey`). */
+  async readActiveAssetRevision(): Promise<string | null> {
+    return this.getPref<string | null>(assetRevisionKey(this.activeId), null);
+  }
   lastWrittenDbGeneration(): string | null {
     return this.lastDbGeneration;
   }
@@ -431,38 +436,14 @@ export class DatasetStore {
   }
   /** Add/replace an asset and keep the dataset's cached assetCount in sync. */
   async putAsset(record: AssetRecord): Promise<void> {
-    const assets = await this.listAssets(record.datasetId);
-    const count = assets.some((item) => item.key === record.key)
-      ? assets.length
-      : assets.length + 1;
-    await idbTransaction(this.idb, ["assets", "datasets"], "readwrite", async (tx) => {
-      await txRequest(tx.objectStore("assets").put(record));
-      const dataset = await txRequest<DatasetRecord | undefined>(
-        tx.objectStore("datasets").get(record.datasetId),
-      );
-      if (dataset) {
-        const updated = { ...dataset, assetCount: count, updatedAt: this.timestamp() };
-        await txRequest(tx.objectStore("datasets").put(updated));
-        if (this.activeId === record.datasetId) this.activeRecord = updated;
-      }
-    });
+    const updated = await persistAssetChange(this, record.datasetId, { put: record });
+    if (updated && updated.id === this.activeId) this.activeRecord = updated;
     this.emitDatasetsChanged();
   }
 
   async deleteAsset(key: string, datasetId: string): Promise<void> {
-    const assets = await this.listAssets(datasetId);
-    const count = Math.max(0, assets.filter((item) => item.key !== key).length);
-    await idbTransaction(this.idb, ["assets", "datasets"], "readwrite", async (tx) => {
-      await txRequest(tx.objectStore("assets").delete(key));
-      const dataset = await txRequest<DatasetRecord | undefined>(
-        tx.objectStore("datasets").get(datasetId),
-      );
-      if (dataset) {
-        const updated = { ...dataset, assetCount: count, updatedAt: this.timestamp() };
-        await txRequest(tx.objectStore("datasets").put(updated));
-        if (this.activeId === datasetId) this.activeRecord = updated;
-      }
-    });
+    const updated = await persistAssetChange(this, datasetId, { removeKey: key });
+    if (updated && updated.id === this.activeId) this.activeRecord = updated;
     this.emitDatasetsChanged();
   }
 

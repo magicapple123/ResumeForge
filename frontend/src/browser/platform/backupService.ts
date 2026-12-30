@@ -10,7 +10,8 @@ import { applyPreparedImport } from "../core/importStore";
 import { overwriteActiveFromPrepared, type LiteOverwriteResult } from "../core/importOverwrite";
 import type { BackupImportOptions, BackupImportResult, BackupPreview } from "../core/backup/types";
 import type { BackupHistoryEntry } from "../core/model";
-import type { BackupPort } from "./contracts";
+import type { BackupPort, LibrarySummary } from "./contracts";
+import type { RestoreExpectation } from "../core/dbGeneration";
 
 export class BrowserBackupService implements BackupPort {
   private readonly store: DatasetStore;
@@ -34,17 +35,38 @@ export class BrowserBackupService implements BackupPort {
   }
 
   async inspect(bytes: Uint8Array): Promise<BackupPreview> {
-    return (await inspectBrowserBackup(bytes, this.engine)).preview;
+    // Capture the library state BEFORE parsing: if another tab writes while the
+    // archive is being inspected, the bound token is already stale and restore
+    // will refuse to overwrite that unseen change.
+    const token: RestoreExpectation = {
+      generation: await this.store.readActiveDbGeneration(),
+      assetRevision: await this.store.readActiveAssetRevision(),
+    };
+    const { preview } = await inspectBrowserBackup(bytes, this.engine);
+    return { ...preview, restoreToken: token };
   }
 
-  async restoreOverwrite(bytes: Uint8Array, fileName?: string): Promise<LiteOverwriteResult> {
+  async restoreOverwrite(
+    bytes: Uint8Array,
+    fileName: string | undefined,
+    expected: RestoreExpectation,
+  ): Promise<LiteOverwriteResult> {
+    if (!expected || typeof expected !== "object" || !("generation" in expected)) {
+      throw new BrowserError("backup.importFailed", {
+        detail: "restore requires the preview restore token",
+      });
+    }
     const { prepared } = await inspectBrowserBackup(bytes, this.engine);
     if (prepared.shape !== "single" || prepared.datasets.length !== 1) {
       throw new BrowserError("backup.importFailed", {
         detail: "lite restore requires a single-library backup",
       });
     }
-    const expected = await this.store.readActiveDbGeneration();
+    if (prepared.sourceEdition !== "lite") {
+      throw new BrowserError("backup.importFailed", {
+        detail: `lite restore refused source edition: ${prepared.sourceEdition}`,
+      });
+    }
     const result = await overwriteActiveFromPrepared(this.store, prepared, expected, {
       fileName,
       now: this.now(),
@@ -52,6 +74,27 @@ export class BrowserBackupService implements BackupPort {
     await this.db.reload();
     this.onBackupRecorded();
     return result;
+  }
+
+  async librarySummary(): Promise<LibrarySummary> {
+    const count = async (sql: string): Promise<number> => {
+      const row = await this.db.get<{ n: number | string }>(sql);
+      return Number(row?.n ?? 0);
+    };
+    const assets = await this.store.listAssets(this.store.activeIdSync());
+    const record = this.store.activeRecordSync();
+    return {
+      jobs: await count("SELECT COUNT(*) AS n FROM job WHERE deleted_at IS NULL"),
+      resumes: await count("SELECT COUNT(*) AS n FROM resume_record WHERE deleted_at IS NULL"),
+      profiles: await count("SELECT COUNT(*) AS n FROM user_profile"),
+      questionBanks: await count(
+        "SELECT COUNT(*) AS n FROM question_bank_record WHERE deleted_at IS NULL",
+      ),
+      interviewSessions: await count("SELECT COUNT(*) AS n FROM interview_session"),
+      assets: assets.length,
+      assetBytes: assets.reduce((sum, item) => sum + item.size, 0),
+      lastModified: record.updatedAt ?? null,
+    };
   }
 
   async import(bytes: Uint8Array, options: BackupImportOptions): Promise<BackupImportResult> {

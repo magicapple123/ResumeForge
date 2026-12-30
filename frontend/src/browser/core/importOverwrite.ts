@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Lite-edition full overwrite restore: replace the single active library in one transaction. */
 import { DESKTOP_CONTRACT } from "./contract";
-import { dbGenerationKey, newDbGeneration } from "./dbGeneration";
+import {
+  assetRevisionKey,
+  dbGenerationKey,
+  newChangeToken,
+  newDbGeneration,
+  type RestoreExpectation,
+} from "./dbGeneration";
 import { BrowserError, toStorageWriteError } from "./errors";
 import { extraKey, PREF_LAST_CHANGE, type DatasetStore } from "./datasetStore";
 import { sha256Hex } from "./hash";
@@ -14,6 +20,7 @@ import {
   type DatasetRecord,
   type GlobalRecord,
 } from "./model";
+import type { PrefRecord } from "./datasetStore";
 
 export interface LiteOverwriteResult {
   activeDatasetId: string;
@@ -28,19 +35,28 @@ function arrayBufferOf(bytes: Uint8Array): ArrayBuffer {
   return bytes.slice().buffer;
 }
 
+function storedToken(row: PrefRecord<string | null> | undefined): string | null {
+  return row?.value ?? null;
+}
+
 /**
  * Overwrite the active library with a validated Lite backup.
  *
  * The caller must already have passed `inspectBackupBytes` (source/format,
- * member validation, integrity, asset digests and relation checks). This
- * function never creates a second dataset or a hidden recovery point, and the
- * expected generation guard makes a concurrent write abort the restore before
- * anything changes.
+ * member validation, integrity, asset digests and relation checks) and must pass
+ * the {@link RestoreExpectation} captured when the preview started — never a
+ * generation re-read right before the restore, which would defeat the guard.
+ *
+ * The generation check, the cleanup of the previous library and every write run
+ * inside one IndexedDB readwrite transaction. If another tab saved a database
+ * snapshot or changed an attachment since the preview started, the transaction
+ * aborts before touching anything. This function never creates a second dataset
+ * or a hidden recovery point.
  */
 export async function overwriteActiveFromPrepared(
   store: DatasetStore,
   prepared: PreparedImport,
-  expectedGeneration: string | null,
+  expected: RestoreExpectation,
   options: { fileName?: string; now?: Date } = {},
 ): Promise<LiteOverwriteResult> {
   if (prepared.shape !== "single" || prepared.datasets.length !== 1) {
@@ -48,38 +64,16 @@ export async function overwriteActiveFromPrepared(
       detail: "lite restore only accepts a single-library package",
     });
   }
+  if (!expected || typeof expected !== "object" || !("generation" in expected)) {
+    throw new BrowserError("backup.importFailed", {
+      detail: "restore requires the library state captured at preview time",
+    });
+  }
   const dataset = prepared.datasets[0];
   const activeId = store.activeIdSync();
-  const current = store.activeRecordSync();
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
   const generation = newDbGeneration(nowIso);
-
-  const record: DatasetRecord = {
-    id: activeId,
-    name: current.name,
-    createdAt: current.createdAt,
-    updatedAt: nowIso,
-    source: "imported",
-    schemaRevision: dataset.schemaRevision || DESKTOP_CONTRACT.schemaRevision,
-    schemaEpoch: DESKTOP_CONTRACT.schemaEpoch,
-    backupFormat: prepared.formatVersion,
-    browserSchemaVersion: BROWSER_DATA_VERSION,
-    dbBytes: arrayBufferOf(dataset.dbBytes),
-    byteSize: dataset.dbBytes.byteLength,
-    assetCount: dataset.assets.length,
-    sourceInfo: {
-      importedAt: nowIso,
-      sourceAppVersion: prepared.sourceAppVersion,
-      sourceId: dataset.sourceId,
-      sourceFileName: options.fileName,
-      originalManifest: dataset.originalManifest,
-    },
-    ...(Object.keys(dataset.manifestExtras).length > 0
-      ? { manifestExtras: dataset.manifestExtras }
-      : {}),
-    ...(Object.keys(dataset.entryExtras).length > 0 ? { entryExtras: dataset.entryExtras } : {}),
-  };
 
   const assetRecords: AssetRecord[] = dataset.assets.map((asset) => ({
     key: `${activeId}\u0000${asset.category}\u0000${asset.name}`,
@@ -118,38 +112,80 @@ export async function overwriteActiveFromPrepared(
     });
   }
 
-  // Read the current generation and write within the same readwrite transaction.
-  const oldAssets = await store.listAssets(activeId);
-  const oldExtras = (await store.listExtras()).filter(
-    (item) => item.scope === activeId || item.scope === "global",
-  );
-  const oldGlobals = await store.listGlobals();
-
   try {
     await idbTransaction(
       store.idb,
       ["datasets", "assets", "extras", "globals", "prefs"],
       "readwrite",
       async (tx) => {
-        const storedPref = await txRequest<{ key: string; value: string | null } | undefined>(
-          tx.objectStore("prefs").get(dbGenerationKey(activeId)),
+        const prefs = tx.objectStore("prefs");
+        const generationRow = await txRequest<PrefRecord<string | null> | undefined>(
+          prefs.get(dbGenerationKey(activeId)),
         );
-        if ((storedPref?.value ?? null) !== (expectedGeneration ?? null)) {
+        const assetRow = await txRequest<PrefRecord<string | null> | undefined>(
+          prefs.get(assetRevisionKey(activeId)),
+        );
+        if (
+          storedToken(generationRow) !== (expected.generation ?? null) ||
+          storedToken(assetRow) !== (expected.assetRevision ?? null)
+        ) {
           throw new BrowserError("storage.concurrentWrite", {
-            detail: "library changed while restore was being prepared",
+            detail: "library changed after the restore preview was prepared",
           });
         }
-        for (const asset of oldAssets) await txRequest(tx.objectStore("assets").delete(asset.key));
-        for (const extra of oldExtras) await txRequest(tx.objectStore("extras").delete(extra.key));
-        for (const global of oldGlobals)
-          await txRequest(tx.objectStore("globals").delete(global.name));
+        const storedRecord = await txRequest<DatasetRecord | undefined>(
+          tx.objectStore("datasets").get(activeId),
+        );
+        const current = storedRecord ?? store.activeRecordSync();
+        const record: DatasetRecord = {
+          id: activeId,
+          name: current.name,
+          createdAt: current.createdAt,
+          updatedAt: nowIso,
+          source: "imported",
+          schemaRevision: dataset.schemaRevision || DESKTOP_CONTRACT.schemaRevision,
+          schemaEpoch: DESKTOP_CONTRACT.schemaEpoch,
+          backupFormat: prepared.formatVersion,
+          browserSchemaVersion: BROWSER_DATA_VERSION,
+          dbBytes: arrayBufferOf(dataset.dbBytes),
+          byteSize: dataset.dbBytes.byteLength,
+          assetCount: dataset.assets.length,
+          sourceInfo: {
+            importedAt: nowIso,
+            sourceAppVersion: prepared.sourceAppVersion,
+            sourceId: dataset.sourceId,
+            sourceFileName: options.fileName,
+            originalManifest: dataset.originalManifest,
+          },
+          ...(Object.keys(dataset.manifestExtras).length > 0
+            ? { manifestExtras: dataset.manifestExtras }
+            : {}),
+          ...(Object.keys(dataset.entryExtras).length > 0
+            ? { entryExtras: dataset.entryExtras }
+            : {}),
+        };
+        // Cleanup happens inside the same transaction: pre-reading the old
+        // records outside would delete a stale list and miss concurrent writes.
+        await deleteWhere(
+          tx.objectStore("assets"),
+          (row: AssetRecord) => row.datasetId === activeId,
+        );
+        await deleteWhere(
+          tx.objectStore("extras"),
+          (row: ArchiveExtraRecord) => row.scope === activeId || row.scope === "global",
+        );
+        await deleteWhere(tx.objectStore("globals"), () => true);
         await txRequest(tx.objectStore("datasets").put(record));
         for (const asset of assetRecords) await txRequest(tx.objectStore("assets").put(asset));
         for (const extra of extraRecords) await txRequest(tx.objectStore("extras").put(extra));
         for (const global of globalRecords) await txRequest(tx.objectStore("globals").put(global));
-        await txRequest(tx.objectStore("prefs").put({ key: PREF_LAST_CHANGE, value: nowIso }));
+        await txRequest(prefs.put({ key: PREF_LAST_CHANGE, value: nowIso }));
+        await txRequest(prefs.put({ key: dbGenerationKey(activeId), value: generation }));
         await txRequest(
-          tx.objectStore("prefs").put({ key: dbGenerationKey(activeId), value: generation }),
+          prefs.put({
+            key: assetRevisionKey(activeId),
+            value: newChangeToken(nowIso),
+          }),
         );
       },
     );
@@ -165,4 +201,21 @@ export async function overwriteActiveFromPrepared(
     warnings: prepared.warnings,
     replacedAt: nowIso,
   };
+}
+
+/** Delete every record matching `predicate` using a cursor inside the caller's transaction. */
+function deleteWhere<T>(store: IDBObjectStore, predicate: (value: T) => boolean): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const request = store.openCursor();
+    request.onerror = () => reject(request.error ?? new BrowserError("storage.writeFailed"));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        resolve();
+        return;
+      }
+      if (predicate(cursor.value as T)) cursor.delete();
+      cursor.continue();
+    };
+  });
 }

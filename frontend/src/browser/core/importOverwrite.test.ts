@@ -53,6 +53,13 @@ async function exportBytes(ws: Workspace): Promise<Uint8Array> {
   return built.bytes;
 }
 
+async function restoreToken(ws: Workspace) {
+  return {
+    generation: await ws.store.readActiveDbGeneration(),
+    assetRevision: await ws.store.readActiveAssetRevision(),
+  };
+}
+
 async function titles(ws: Workspace): Promise<string[]> {
   return (await ws.db.all<{ title: string }>("SELECT title FROM job ORDER BY title")).map(
     (row) => row.title,
@@ -70,7 +77,7 @@ describe("lite overwrite restore", () => {
     await target.db.run(JOB_INSERT_SQL, jobParams("将被覆盖", 0)); // i18n-ok: 测试夹具中文数据
 
     const prepared = await inspectBackupBytes(bytes, engine);
-    const expected = await target.store.readActiveDbGeneration();
+    const expected = await restoreToken(target);
     const result = await overwriteActiveFromPrepared(target.store, prepared, expected);
     expect(result.assetCount).toBe(0);
     expect(result.replacedAt).toBeTruthy();
@@ -127,7 +134,10 @@ describe("lite overwrite restore", () => {
       warnings: [],
     } as unknown as Parameters<typeof overwriteActiveFromPrepared>[1];
     await expectBrowserError(
-      overwriteActiveFromPrepared(target.store, fakePrepared, null),
+      overwriteActiveFromPrepared(target.store, fakePrepared, {
+        generation: null,
+        assetRevision: null,
+      }),
       "backup.importFailed",
     );
   });
