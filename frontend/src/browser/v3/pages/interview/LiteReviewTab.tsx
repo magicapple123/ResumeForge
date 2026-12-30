@@ -8,6 +8,7 @@ import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
+import { Blank } from "../../ui/primitives";
 import { listLiteJobs } from "./liteBankRepo";
 import type { InterviewSession, Json, LiteJob, ReviewRecord } from "./liteRepoShared";
 import LiteReviewForm from "./LiteReviewForm";
@@ -192,7 +193,9 @@ export default function LiteReviewTab({ initialNew, initialSessionId }: Props) {
         <div className="panelhead">
           <b>{V3.lite_iv_tab_review}</b>
           <div className="row wrap">
-            <Button onClick={() => setHistoryOpen(true)}>{V3.lite_rev_from_history}</Button>
+            {reviews.length > 0 ? (
+              <Button onClick={() => setHistoryOpen(true)}>{V3.lite_rev_from_history}</Button>
+            ) : null}
             <Button type="primary" onClick={() => openNew(null)}>
               {V3.lite_rev_new}
             </Button>
@@ -201,7 +204,11 @@ export default function LiteReviewTab({ initialNew, initialSessionId }: Props) {
         <div className="padlist">
           {error ? <Alert type="error" showIcon title={error} /> : null}
           {reviews.length === 0 ? (
-            <Alert type="info" showIcon title={V3.lite_rev_empty} />
+            <Blank title={V3.lite_rev_empty}>
+              <Button type="link" onClick={() => setHistoryOpen(true)}>
+                {V3.lite_rev_from_history}
+              </Button>
+            </Blank>
           ) : (
             reviews.map((record) => (
               <div className="row between wrap rule" key={record.id}>

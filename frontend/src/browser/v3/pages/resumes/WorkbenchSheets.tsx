@@ -174,11 +174,13 @@ export default function WorkbenchSheets(props: SheetProps) {
         {sheet === V3.s_18889679 ? (
           <>
             <p>{V3.lite_export_desc}</p>
-            <div className="row wrap">
-              <Button type="primary" onClick={() => props.onExport("pdf")}>
+            <div className="stack">
+              <Button type="primary" block onClick={() => props.onExport("pdf")}>
                 {V3.lite_preview_pdf}
               </Button>
-              <Button onClick={() => props.onExport("print")}>{V3.lite_system_print}</Button>
+              <Button block onClick={() => props.onExport("print")}>
+                {V3.lite_system_print}
+              </Button>
             </div>
           </>
         ) : null}
