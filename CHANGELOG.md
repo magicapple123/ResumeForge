@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- **桌面同步指纹跨平台稳定（2026-12-30）：** `scripts/update_browser_lite_parity.py` 的桌面源码指纹原先按 `Path` 排序，Windows 大小写不敏感而 Linux 区分大小写，导致 `home`–`settings` 七个模块在本机 `--check` 全绿、CI 却全部报“桌面源码已变化”；现统一按仓库内 POSIX 相对路径的码点顺序排序，并在哈希前把 CRLF 归一为 LF，十份指纹重写后本机与 Linux 干净检出得到同一摘要。`backend/tests/test_browser_lite_sync.py` 5 项通过。
 - **浏览器轻量版 Service Worker 离线首屏（2026-12-30）：** Vite preview 与部分 CDN 对静态资源返回 `Vary: Origin`，预缓存请求不带 Origin 而模块脚本请求带 Origin，导致 `cache.match` 失配、首次离线刷新时 JS/CSS 全部 `ERR_FAILED`。Service Worker 的静态资源与导航回退匹配统一使用 `ignoreVary: true`，并补充 harness 模拟 `Vary: Origin` 的回归测试；实测首次访问后断网刷新首页正常显示且零控制台错误。
 - **桌面外壳键盘导航首焦点与桌面打包依赖安全（2026-12-30）：** `AppShell` 将「跳到主要内容」保持为页面第一个可聚焦元素（把悬浮球/悬浮助手/剪贴板卡片移到 `AppShellScaffold` 之后渲染），修复干净检出 E2E（Windows/Linux/macOS）中首次 Tab 落到悬浮球按钮导致跳转链接断言失败的问题；`desktop/pnpm-workspace.yaml` 将 `tar` 覆盖版本从 8.0.4 升级到 8.2.3 并重锁 `desktop/pnpm-lock.yaml`，处理 Dependabot #82（GHSA-q6pp-gp3x-fc7h，high）与 #84（GHSA-4fq2-59rh-c7cw，medium）两条 node-tar 安全告警（仅 electron-builder/node-gyp 构建期使用）；随后 GitHub 重扫出现的 Dependabot #85/#86（minimatch 11.0.0–11.0.24，medium）由 `frontend/pnpm-workspace.yaml` 与 `desktop/pnpm-workspace.yaml` 统一覆盖到 11.0.31 并重锁各自锁文件。
 - **浏览器版验证中修复的交互与守卫问题（2026-12）：** 模态框底部按钮在首次渲染闭包下读不到最新输入（数据集新建/重命名/删除、备份导入、恢复点恢复/删除）改为通过 ref 读取最新状态并等待渲染提交；数据集变更后恢复点/数据集列表不刷新（补充数据变更通知与订阅）；投递历史抽屉关闭时因 `?track=` 参数异步清除而重开（加入关闭抑制标记）；Service Worker 首次安装短暂经过 installed 状态时误报“新版本已就绪”；移动端头部隐藏保存状态导致无法看到保存结果；SQLite 时间工具与新增内联样式、超长文案触发的守卫问题一并修复。

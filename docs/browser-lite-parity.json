@@ -76,7 +76,7 @@
         "frontend/src/browser/**/Home*.test.*"
       ],
       "notes": "统计与最近记录来自本地 SQLite；空态展示桌面风格空态；所有数字实时查询。",
-      "desktopFingerprint": "a254e1f096d7e60d76ce9d77f080fbf4115b86c75db8221cdb93d0cf3a277c91"
+      "desktopFingerprint": "beeb20c16809013f41cf87559a5b318bce4ac51dbfdb420ad3f6b1194a6e445d"
     },
     {
       "id": "jobs",
@@ -101,7 +101,7 @@
         "frontend/src/browser/v3/pages/ai/liteBatchRepo.test.ts"
       ],
       "notes": "保留 CRUD、收藏、筛选、标签、JD 管理；招聘识别只支持粘贴文本/上传或粘贴图片；横向对比复用桌面 JobMatchBatch* 的批次/复用/强制重分析/取消/部分失败/历史规则。",
-      "desktopFingerprint": "aa784329ed41f286c61e9572a5fc3e220b0441c1fe6cd91f30462fb41d23c74b"
+      "desktopFingerprint": "63c51085641638954c1a1bf77735478df5d319b60bfcab48f68f0c942011b4f5"
     },
     {
       "id": "resumes",
@@ -126,7 +126,7 @@
         "frontend/src/browser/**/*resume*.test.*"
       ],
       "notes": "无外部导入/AI 生成改写/历史版本/回收站；制作台左栏三大面板；精确预览与下载共用同一 PDF；静态 Noto Sans SC 字体与 fontkit2 子集化，移动端打印打开新标签。",
-      "desktopFingerprint": "d821a14aa8c3fd867c326859093bcea26a5927de6f236004a5383faf222e334b"
+      "desktopFingerprint": "1430ccc70f03e5a636aa043873606d40dd92d183da462c23d2a874bc5fcde220"
     },
     {
       "id": "profile",
@@ -147,7 +147,7 @@
         "frontend/src/browser/features/profile/*.test.*"
       ],
       "notes": "13 个分区手动录入、照片与自定义字段、排序/隐藏；不含 AI 整理/简历解析/图片 OCR；普通粘贴、证件照上传和资料填充保留。",
-      "desktopFingerprint": "0f34cfede7902a324305dbe713a2128048b606fd4f3a09c1c85d073caf96cbc7"
+      "desktopFingerprint": "38d57a612378e4040c98dbc0a8ab82fca289c8ea0ea7d7ab979284fdf06774f3"
     },
     {
       "id": "interview",
@@ -168,7 +168,7 @@
         "frontend/src/browser/features/interview/**/*.test.*"
       ],
       "notes": "仅文字交互，无语音/摄像头；题库按岗位/简历/临时材料生成并保留扩展字段；面试房间刷新可恢复，每轮持久化；复盘支持手动、AI 与历史记录。",
-      "desktopFingerprint": "c47c723ac270e10d1c46f0f805cf6cdd774a2af947d14f94be2d3c3464a13bdb"
+      "desktopFingerprint": "3b33eabaacac3ac410f8778d30aa1c5172453cccb4d70e469a21a95428f991ec"
     },
     {
       "id": "ai",
@@ -190,7 +190,7 @@
         "frontend/src/browser/v3/pages/ai/*.test.*"
       ],
       "notes": "浏览器特有独立入口；8 个任务：招聘识别、岗位解读、匹配分析、横向对比、题库生成、文字面试、作答批改、面试复盘；手动 Prompt 与 API 直连；密钥默认不保存；隐藏/未授权资料与密钥不进入提示词或历史。",
-      "desktopFingerprint": "32dce0c24fd80851d6f03463338c65a1150b02ad20efa0c027adb5d5a0a7aad6"
+      "desktopFingerprint": "2b244340fc58bea489dceea43f3297b2d7daa83e400a367738524e73ed3b75b8"
     },
     {
       "id": "settings",
@@ -214,7 +214,7 @@
         "frontend/src/browser/core/database.cas.test.ts"
       ],
       "notes": "8 个分区；单数据集；全量备份与覆盖恢复；迁移桌面；PWA 安装/更新；版本信息由构建注入 commit/版本/时间。",
-      "desktopFingerprint": "a317f7e0e0ca51f69651f58acd027197987e51535cd5343e6e4dcc95eadecb5f"
+      "desktopFingerprint": "160954d8771249a46665b0af9402445fd66181793102a28647221e52fa07cb79"
     },
     {
       "id": "data-core",

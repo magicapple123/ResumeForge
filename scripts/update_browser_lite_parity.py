@@ -71,7 +71,10 @@ def collect_files(root: Path, patterns: list[str]) -> list[Path]:
     files: set[Path] = set()
     for pattern in patterns:
         files.update(_glob_files(root, pattern))
-    return sorted(files)
+    # Explicit POSIX-codepoint ordering: Path ordering is case-folded on Windows and
+    # case-sensitive on Linux, so mixed-case filenames (RemindersCard.tsx vs
+    # reminderPopupSurface.css) produced a different digest on CI than locally.
+    return sorted(files, key=lambda path: path.relative_to(root).as_posix())
 
 
 def hash_files(root: Path, files: list[Path]) -> str:
@@ -80,7 +83,9 @@ def hash_files(root: Path, files: list[Path]) -> str:
         rel = path.relative_to(root).as_posix().encode("utf-8")
         digest.update(rel)
         digest.update(b"\0")
-        digest.update(path.read_bytes())
+        # Normalize line endings so the reviewed fingerprint is identical on a Windows
+        # working tree (core.autocrlf=true) and a Linux/macOS LF checkout.
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
         digest.update(b"\0")
     return digest.hexdigest()
 
