@@ -86,7 +86,17 @@ export function buildResumeMarkdown(work: Work): string {
         );
       }
       for (const item of entry.items) {
-        if (item.kind !== "text" || !item.text.trim()) continue;
+        if (item.kind === "list") {
+          if (item.placement === "hidden") continue;
+          const joined = item.values
+            .map((v) => v.trim())
+            .filter(Boolean)
+            .join(" / ");
+          if (joined) lines.push(item.body_style === "bullet" ? `- ${joined}` : joined);
+          continue;
+        }
+        // Hidden text items are private: never include them in shareable exports.
+        if (item.kind !== "text" || item.hidden || !item.text.trim()) continue;
         if (item.style === "bullet") lines.push(`- ${runsMarkdown(runsOf(item))}`);
         else lines.push(runsMarkdown(runsOf(item)));
       }
@@ -147,7 +157,20 @@ export function buildResumeHtml(work: Work): string {
         );
       }
       for (const item of entry.items) {
-        if (item.kind !== "text" || !item.text.trim()) continue;
+        if (item.kind === "list") {
+          if (item.placement === "hidden") continue;
+          const joined = item.values
+            .map((v) => v.trim())
+            .filter(Boolean)
+            .join(" / ");
+          if (joined) {
+            const prefix = item.body_style === "bullet" ? "• " : "";
+            parts.push(`<div class="pline">${escapeHtml(prefix + joined)}</div>`);
+          }
+          continue;
+        }
+        // Hidden text items are private: never include them in shareable exports.
+        if (item.kind !== "text" || item.hidden || !item.text.trim()) continue;
         const prefix = item.style === "bullet" ? "• " : "";
         parts.push(`<div class="pline">${escapeHtml(prefix)}${runsHtml(runsOf(item))}</div>`);
       }

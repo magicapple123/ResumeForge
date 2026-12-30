@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 /** Workbench "check" rules: field completeness plus visible empty sections and empty manual breaks. */
-import type { BrowserResumeSection, ResumeTextItem } from "../../../domain/resumeDocument";
+import type {
+  BrowserResumeItem,
+  BrowserResumeSection,
+  ResumeFieldItem,
+  ResumeListItem,
+  ResumeTextItem,
+} from "../../../domain/resumeDocument";
 import { contactText, headerText, sectionHidden } from "./workbenchDoc";
 import type { Work } from "./workbenchTypes";
 
@@ -11,16 +17,15 @@ export interface CheckItem {
   target: string;
 }
 
+/** True only for items that actually print: hidden text/fields/lists never count. */
+function itemHasContent(item: BrowserResumeItem): boolean {
+  if (item.kind === "text") return !item.hidden && item.text.trim().length > 0;
+  if (item.kind === "field") return item.placement !== "hidden" && item.value.trim().length > 0;
+  return item.placement !== "hidden" && item.values.some((v) => v.trim().length > 0);
+}
+
 function sectionHasContent(section: BrowserResumeSection): boolean {
-  return section.entries.some(
-    (entry) =>
-      !entry.hidden &&
-      entry.items.some((item) => {
-        if (item.kind === "text") return item.text.trim().length > 0;
-        if (item.kind === "field") return item.value.trim().length > 0;
-        return item.values.some((v) => v.trim().length > 0);
-      }),
-  );
+  return section.entries.some((entry) => !entry.hidden && entry.items.some(itemHasContent));
 }
 
 export function buildChecks(work: Work): CheckItem[] {
@@ -60,17 +65,21 @@ export function buildChecks(work: Work): CheckItem[] {
   return checks;
 }
 
+/** Visible text of a section for previews (fill dialog): hidden items are omitted. */
 export function plainSection(section: BrowserResumeSection): string[] {
   const lines: string[] = [];
   for (const entry of section.entries) {
     if (entry.hidden) continue;
     for (const item of entry.items) {
       if (item.kind === "text") {
-        if ((item as ResumeTextItem).text.trim()) lines.push(item.text.trim());
-      } else if (item.kind === "field" && item.value.trim()) {
-        lines.push(item.value.trim());
-      } else if (item.kind === "list") {
-        const joined = item.values.join(" ").trim();
+        if (!item.hidden && (item as ResumeTextItem).text.trim()) lines.push(item.text.trim());
+      } else if (item.kind === "field") {
+        const field = item as ResumeFieldItem;
+        if (field.placement !== "hidden" && field.value.trim()) lines.push(field.value.trim());
+      } else {
+        const list = item as ResumeListItem;
+        if (list.placement === "hidden") continue;
+        const joined = list.values.join(" ").trim();
         if (joined) lines.push(joined);
       }
     }

@@ -276,7 +276,7 @@ function SectionOrder({ api }: { api: WorkbenchApi }) {
                 okText={V3.lite_delete_section}
                 cancelText={V3.lite_cancel}
                 onConfirm={() => {
-                  if (api.selected === section.key) api.selectSection("");
+                  if (api.selected === section.key) api.selectSection("head");
                   api.patchDoc(V3.lite_delete_section, null, (doc) =>
                     removeSection(doc, section.key),
                   );
@@ -382,7 +382,9 @@ function Phrases({ api }: { api: WorkbenchApi }) {
           className="self"
           disabled={!text.trim() || undefined}
           onClick={() => {
-            void api.savePhrase(text.trim()).then(() => setText(""));
+            void api.savePhrase(text.trim()).then((saved) => {
+              if (saved) setText("");
+            });
           }}
         >
           {V3.s_01f3524e}

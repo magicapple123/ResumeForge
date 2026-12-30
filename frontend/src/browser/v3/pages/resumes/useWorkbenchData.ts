@@ -15,24 +15,12 @@ import { fetchResumeRow, listVersions, workFromRow, type ResumeVersionRow } from
 import { emptyWork, type Work } from "./workbenchTypes";
 import { loadProfileRows, sourceWork } from "./workbenchSource";
 import { contactText, headerText, withHeader } from "./workbenchDoc";
+import { pushUndo, redoStep, undoStep, type DraftRecord, type UndoEntry } from "./undoStack";
 
 const SHEETS = [V3.s_40ffb348, V3.s_989d1aff, V3.s_3da664ff, V3.s_d929ad84, V3.s_18889679];
 
 function sameWork(a: Work, b: Work): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
-}
-
-interface UndoEntry {
-  work: Work;
-  note: string;
-  mergeKey?: string;
-  at: number;
-}
-
-interface DraftRecord {
-  work: Work;
-  baseRevision: number;
-  savedAt: string;
 }
 
 export function useWorkbenchData() {
@@ -88,6 +76,9 @@ export function useWorkbenchData() {
   const revisionRef = useRef(0);
   const recordIdRef = useRef<number | null>(resumeIdParam);
   const savingRef = useRef(false);
+  /** Synchronous mirrors of the history stacks; state updaters stay pure. */
+  const pastRef = useRef<UndoEntry[]>([]);
+  const futureRef = useRef<UndoEntry[]>([]);
   /** Raw format_config from the stored row (or {} for a new draft) — preserves unknown keys. */
   const formatConfigRef = useRef<Record<string, unknown>>({});
   const allowNavRef = useRef(false);
@@ -104,19 +95,22 @@ export function useWorkbenchData() {
   });
   const draftKey = `resume.draft.${platform.datasets.activeId()}.${resumeIdParam ?? `new-${jobIdParam ?? 0}`}`;
 
+  const resetHistory = useCallback(() => {
+    pastRef.current = [];
+    futureRef.current = [];
+    setPast([]);
+    setFuture([]);
+  }, []);
+
   const applyWork = useCallback((next: Work, note: string, mergeKey?: string) => {
     const current = workRef.current;
     if (!current) return;
-    const now = Date.now();
-    setPast((prev) => {
-      const last = prev[prev.length - 1];
-      if (mergeKey && last && last.mergeKey === mergeKey && now - last.at < 3000) {
-        const copy = prev.slice();
-        copy[copy.length - 1] = { ...last, at: now };
-        return copy;
-      }
-      return [...prev.slice(-49), { work: current, note, mergeKey, at: now }];
-    });
+    const nextPast = pushUndo(pastRef.current, current, note, mergeKey, Date.now());
+    pastRef.current = nextPast;
+    futureRef.current = [];
+    // Sync the ref immediately: two edits in one tick must build on each other.
+    workRef.current = next;
+    setPast(nextPast);
     setFuture([]);
     setWorkState(next);
   }, []);
@@ -124,25 +118,27 @@ export function useWorkbenchData() {
   const undo = useCallback(() => {
     const current = workRef.current;
     if (!current) return;
-    setPast((prev) => {
-      if (!prev.length) return prev;
-      const last = prev[prev.length - 1];
-      setFuture((f) => [{ work: current, note: last.note, at: Date.now() }, ...f]);
-      setWorkState(last.work);
-      return prev.slice(0, -1);
-    });
+    const step = undoStep(pastRef.current, futureRef.current, current, Date.now());
+    if (!step) return;
+    pastRef.current = step.past;
+    futureRef.current = step.future;
+    workRef.current = step.work;
+    setPast(step.past);
+    setFuture(step.future);
+    setWorkState(step.work);
   }, []);
 
   const redo = useCallback(() => {
     const current = workRef.current;
     if (!current) return;
-    setFuture((prev) => {
-      if (!prev.length) return prev;
-      const [first, ...rest] = prev;
-      setPast((p) => [...p, { work: current, note: first.note, at: Date.now() }]);
-      setWorkState(first.work);
-      return rest;
-    });
+    const step = redoStep(pastRef.current, futureRef.current, current, Date.now());
+    if (!step) return;
+    pastRef.current = step.past;
+    futureRef.current = step.future;
+    workRef.current = step.work;
+    setPast(step.past);
+    setFuture(step.future);
+    setWorkState(step.work);
   }, []);
 
   // Move initial focus off the toolbar buttons once the workbench toolbar exists.
@@ -181,6 +177,7 @@ export function useWorkbenchData() {
           loadedIdRef.current = resumeIdParam;
           initializedRef.current = false;
           formatConfigRef.current = loaded.formatConfig;
+          resetHistory();
           setJobId(row.job_id ?? null);
           if (loaded.legacyRaw != null) {
             setLegacy({
@@ -230,6 +227,7 @@ export function useWorkbenchData() {
             initial = emptyWork(V3.s_044e9c23);
           }
           formatConfigRef.current = {};
+          resetHistory();
           setWorkState(initial);
           setSavedState(null);
           setRevisionState(0);
@@ -291,6 +289,12 @@ export function useWorkbenchData() {
       setFull(false);
   }, [wide, preview, pane, tabParam]);
 
+  // Re-arm the leave guard whenever the route actually changes: programmatic
+  // navigations (save, conflict reload) set allowNavRef only for that hop.
+  useEffect(() => {
+    allowNavRef.current = false;
+  }, [location.pathname, location.search]);
+
   // Auxiliary data: phrases and profile source
   const aux = useAsyncData(async () => {
     const [phraseRows, sourceRows] = await Promise.all([
@@ -343,7 +347,8 @@ export function useWorkbenchData() {
 
   // Recoverable draft (debounced) so a crash/reload keeps unsaved edits with their base revision
   useEffect(() => {
-    if (loading || !work || legacy) return;
+    // An unresolved recovery draft must survive until the user restores or drops it.
+    if (loading || !work || legacy || pendingDraft) return;
     const needsDraft = saved ? !sameWork(work, saved) : past.length > 0;
     if (!needsDraft) {
       void platform.prefs.remove(draftKey);
@@ -355,10 +360,11 @@ export function useWorkbenchData() {
         baseRevision: revisionRef.current,
         savedAt: new Date().toISOString(),
       };
-      void platform.prefs.set(draftKey, record);
+      // A failed draft write must keep the in-memory edits and stay quiet.
+      void platform.prefs.set(draftKey, record).catch(() => undefined);
     }, 1000);
     return () => clearTimeout(timer);
-  }, [work, saved, past.length, loading, legacy, draftKey, platform]);
+  }, [work, saved, past.length, loading, legacy, pendingDraft, draftKey, platform]);
 
   const goEdit = useCallback((key: string) => {
     setSelected(key);
@@ -438,6 +444,7 @@ export function useWorkbenchData() {
     applyWork,
     undo,
     redo,
+    resetHistory,
     goEdit,
     navigateAway,
     blocker,

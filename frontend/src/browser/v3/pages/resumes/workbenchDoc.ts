@@ -236,10 +236,14 @@ export function addEntryField(
   return mapEntry(doc, secKey, entryId, (e) => ({ ...e, items: [...e.items, item] }));
 }
 
-/** Parse the editor's plain body text into semantic text items (bullets start with "• "). */
+/**
+ * Parse the editor's plain body text into semantic text items (bullets start
+ * with "• "). Hidden text items are not part of the editable body: they stay in
+ * the entry untouched so editing never turns hidden text public.
+ */
 export function bodyFromText(entry: BrowserResumeEntry, text: string): BrowserResumeItem[] {
-  const nonText = entry.items.filter((i) => i.kind !== "text");
-  const oldText = entry.items.filter((i): i is ResumeTextItem => i.kind === "text");
+  const nonText = entry.items.filter((i) => i.kind !== "text" || i.hidden);
+  const oldText = entry.items.filter((i): i is ResumeTextItem => i.kind === "text" && !i.hidden);
   const lines = text.split("\n");
   const nextText: ResumeTextItem[] = [];
   lines.forEach((raw, index) => {
@@ -273,7 +277,7 @@ export function setEntryBody(
 
 export function bodyText(entry: BrowserResumeEntry): string {
   return entry.items
-    .filter((i): i is ResumeTextItem => i.kind === "text")
+    .filter((i): i is ResumeTextItem => i.kind === "text" && !i.hidden)
     .map((i) => {
       const lines = i.text.split("\n").map((l) => (i.style === "bullet" ? `• ${l}` : l));
       return lines.join("\n");
@@ -430,7 +434,7 @@ export function sliceRuns(runs: RichRun[], start: number, end: number): RichRun[
 
 /** Return text items per body offset map for selection formatting. */
 export function bodyItemsLayout(entry: BrowserResumeEntry) {
-  const texts = entry.items.filter((i): i is TextWithRuns => i.kind === "text");
+  const texts = entry.items.filter((i): i is TextWithRuns => i.kind === "text" && !i.hidden);
   const parts: { item: TextWithRuns; start: number; end: number }[] = [];
   let cursor = 0;
   for (const item of texts) {

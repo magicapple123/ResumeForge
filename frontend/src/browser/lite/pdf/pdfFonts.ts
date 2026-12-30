@@ -27,6 +27,13 @@ export interface PdfFontResource {
 }
 
 export const PDF_FONT_RESOURCES: Record<"sans" | "serif" | "kai" | "latin", PdfFontResource> = {
+  // The shipped NotoSansSC-Regular.ttf is a true Regular face: OS/2 usWeightClass
+  // is 400, fsSelection is regular and the outlines are Regular weight. Only its
+  // internal `name` table still reads "Noto Sans SC Thin" / "NotoSansSC-Thin"
+  // (the variable font's default instance name), so a PDF reader's font-info
+  // dialog shows a subset of `NotoSansSC-Thin` while the visible glyphs, the
+  // export note and the UI label ("Noto Sans SC") are Regular. We do not patch
+  // the font binary; `resumePdfMatrix.test.ts` pins these facts.
   sans: {
     file: "NotoSansSC-Regular.ttf",
     family: "Noto Sans SC",

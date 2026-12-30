@@ -58,8 +58,7 @@ export default function ResumeWorkbenchPage() {
     setRevisionState,
     setSavedState,
     setWorkState,
-    setPast,
-    setFuture,
+    resetHistory,
     setPages,
     setSheet,
     setPane,
@@ -222,32 +221,34 @@ export default function ResumeWorkbenchPage() {
           ) : null}
         </WorkbenchColumnsBody>
       </div>
-      <WorkbenchSheets
-        sheet={sheet}
-        api={api}
-        checks={checks}
-        fillIds={fillIds}
-        setFillIds={setFillIds}
-        custom={custom}
-        setCustom={setCustom}
-        fillSourceEmpty={!profileChecked}
-        fillSourceHead={
-          fillSource
-            ? V3.t_2ed4881c(headerText(fillSource.doc, "name"), contactText(fillSource.doc))
-            : ""
-        }
-        fillSourceItems={fillItems}
-        onClose={() => {
-          if (blocker.state === "blocked") blocker.reset();
-          setSheet("");
-        }}
-        onDiscard={discard}
-        onCancelEdits={cancelEdits}
-        onSaveExit={() => void save(true)}
-        onAddCustom={openAddCustom}
-        onApplyFill={applyFill}
-        onExport={doExport}
-      />
+      {sheet && sheet !== V3.lite_exact_title ? (
+        <WorkbenchSheets
+          sheet={sheet}
+          api={api}
+          checks={checks}
+          fillIds={fillIds}
+          setFillIds={setFillIds}
+          custom={custom}
+          setCustom={setCustom}
+          fillSourceEmpty={!profileChecked}
+          fillSourceHead={
+            fillSource
+              ? V3.t_2ed4881c(headerText(fillSource.doc, "name"), contactText(fillSource.doc))
+              : ""
+          }
+          fillSourceItems={fillItems}
+          onClose={() => {
+            if (blocker.state === "blocked") blocker.reset();
+            setSheet("");
+          }}
+          onDiscard={discard}
+          onCancelEdits={cancelEdits}
+          onSaveExit={() => void save(true)}
+          onAddCustom={openAddCustom}
+          onApplyFill={applyFill}
+          onExport={doExport}
+        />
+      ) : null}
       {sheet === V3.lite_exact_title ? (
         <ExactPdfPreview work={work} onClose={() => setSheet("")} />
       ) : null}
@@ -317,8 +318,7 @@ export default function ResumeWorkbenchPage() {
               setWorkState(loaded.work);
               setSavedState(loaded.work);
               setRevisionState(loaded.revision);
-              setPast([]);
-              setFuture([]);
+              resetHistory();
             }
             await platform.prefs.remove(draftKey);
             setConflict(false);
@@ -333,8 +333,7 @@ export default function ResumeWorkbenchPage() {
             recordIdRef.current = id;
             loadedIdRef.current = id;
             setConflict(false);
-            setPast([]);
-            setFuture([]);
+            resetHistory();
             await platform.prefs.remove(draftKey);
             allowNavRef.current = true;
             navigate(`/resumes/edit?resume_id=${id}`, { replace: true });

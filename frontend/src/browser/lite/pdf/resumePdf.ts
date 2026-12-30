@@ -60,6 +60,8 @@ interface RenderState {
   body: RGB;
   muted: RGB;
   centered: boolean;
+  /** True once real text has been drawn on the current page (rules alone don't count). */
+  drawn: boolean;
 }
 
 /** One run of paragraph text as authored by the document, before styling. */
@@ -116,6 +118,7 @@ function newPage(state: RenderState): void {
   state.page = state.pdf.addPage([A4_W, A4_H]);
   state.pages.push(state.page);
   state.y = state.top;
+  state.drawn = false;
 }
 
 function ensureSpace(state: RenderState, height: number): void {
@@ -179,6 +182,7 @@ function drawParagraph(
     if (line.segments.length > 0) {
       const offset = opts.center ? Math.max(0, (width - line.width) / 2) : 0;
       drawTextLine(state.page, line, state.left + indent + offset, A4_H - state.y);
+      if (line.segments.some((segment) => segment.text.trim())) state.drawn = true;
     }
     state.y += index === lines.length - 1 ? advance : lineStep;
   });
@@ -361,7 +365,7 @@ function drawEntry(state: RenderState, entry: BrowserResumeEntry, work: Work): v
 
 /** Honour a forced page break without ever leaving a blank page behind. */
 function breakBefore(state: RenderState): void {
-  if (state.y > state.top + 0.01) newPage(state);
+  if (state.drawn && state.y > state.top + 0.01) newPage(state);
 }
 
 async function drawDocument(
@@ -459,6 +463,7 @@ export async function generateResumePdf(work: Work): Promise<ResumePdfResult> {
     body,
     muted: hexColor("#526275", body),
     centered,
+    drawn: false,
   };
   const photo = work.photo ? dataUrlBytes(work.photo) : null;
   await drawDocument(state, work, photo);

@@ -27,6 +27,7 @@ import {
 } from "./workbenchDoc";
 
 import EntryFields, { Box } from "./EntryFields";
+import { isAcceptedPhoto, photoDataUrl } from "./photoUpload";
 
 export default function WorkbenchContent({ api }: { api: WorkbenchApi }) {
   const { message } = useV3();
@@ -51,20 +52,14 @@ export default function WorkbenchContent({ api }: { api: WorkbenchApi }) {
   const next = index >= 0 && index < opts.length - 1 ? opts[index + 1] : null;
 
   const photo = (file: File) => {
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 2 * 1024 * 1024
-    ) {
+    if (!isAcceptedPhoto(file)) {
       message.warning(V3.s_75a1e58f);
       return false;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string")
-        api.setWorkFields({ photo: reader.result }, V3.s_62fd9b06);
-    };
-    reader.onerror = () => message.error(V3.s_1e7ee52e);
-    reader.readAsDataURL(file);
+    void photoDataUrl(file).then((url) => {
+      if (url) api.setWorkFields({ photo: url }, V3.s_62fd9b06);
+      else message.error(V3.s_1e7ee52e);
+    });
     return false;
   };
 

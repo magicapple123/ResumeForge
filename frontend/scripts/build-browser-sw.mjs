@@ -139,12 +139,40 @@ function toUrlPath(base, relativePath) {
  * Enumerate allowed precache files in an emitted dist directory. index.html is required;
  * missing version metadata or a missing WASM artifact produces a warning rather than a hard fail.
  */
+/**
+ * R20: lazy route chunks must NOT be downloaded during the first visit. Only the
+ * assets referenced by index.html (entry scripts, styles, module preloads) plus
+ * the SQLite boot assets ship in the precache list; every other chunk is cached on
+ * demand by the worker's runtime cache-first handler the first time it is fetched.
+ */
+const ENTRY_ASSET_RE = /(?:src|href)="([^"]*assets\/[^"?#]+)/g;
+
+export function entryAssetsOfIndexHtml(html) {
+  const entries = new Set();
+  for (const match of String(html ?? "").matchAll(ENTRY_ASSET_RE)) {
+    const url = match[1];
+    const index = url.indexOf("assets/");
+    if (index >= 0) entries.add(url.slice(index));
+  }
+  return entries;
+}
+
+function isBootAsset(rel, entryAssets) {
+  if (entryAssets.has(rel)) return true;
+  if (/\.wasm$/i.test(rel)) return true;
+  return /^assets\/sqlite3[^/]*\.js$/i.test(rel);
+}
+
 export function collectPrecacheFiles(distDir, base = DEFAULT_BASE) {
   const normalizedBase = normalizeBase(base);
   const root = resolve(distDir);
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     throw new Error(`dist directory not found: ${root}`);
   }
+  const indexPath = resolve(root, "index.html");
+  const entryAssets = existsSync(indexPath)
+    ? entryAssetsOfIndexHtml(readFileSync(indexPath, "utf8"))
+    : new Set();
   const files = [];
   const walk = (directory, prefix) => {
     const entries = readdirSync(directory, { withFileTypes: true }).sort((a, b) =>
@@ -159,7 +187,9 @@ export function collectPrecacheFiles(distDir, base = DEFAULT_BASE) {
       }
       if (!entry.isFile()) continue;
       const allowed = classifyPrecacheFile(rel);
-      if (allowed) files.push(allowed);
+      if (!allowed) continue;
+      if (allowed.startsWith("assets/") && !isBootAsset(allowed, entryAssets)) continue;
+      files.push(allowed);
     }
   };
   walk(root, "");

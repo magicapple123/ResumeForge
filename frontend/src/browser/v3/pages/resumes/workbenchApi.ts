@@ -50,7 +50,7 @@ export interface WorkbenchApi {
   restoreVersion: (version: ResumeVersionRow) => void;
   applyFill: (ids: string[]) => void;
   insertPhrase: (text: string) => void;
-  savePhrase: (text: string) => Promise<void>;
+  savePhrase: (text: string) => Promise<boolean>;
   removePhrase: (id: number) => Promise<void>;
   profileSource: Work | null;
   profileChecked: boolean;

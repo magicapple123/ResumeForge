@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Pure workbench operations kept out of the action hook to respect the file-size budget. */
 import type { BrowserResumeDocument } from "../../../domain/resumeDocument";
+import { layoutEntry } from "../../../domain/resumeDocumentBuilder";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import { contactText, headerText, withContact, withHeader } from "./workbenchDoc";
 import {
@@ -10,7 +11,30 @@ import {
   downloadContent,
   resumeFileName,
 } from "./resumeExport";
-import { clone, type Work } from "./workbenchTypes";
+import { clone, uid, type Work } from "./workbenchTypes";
+
+/** Format epoch milliseconds as a wall clock time for undo labels. */
+export function clock(ms: number): string {
+  const d = new Date(ms);
+  return [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+
+/**
+ * Patch work-level fields. The job intention shown on the paper, in the PDF
+ * and stored as the header subtitle is kept in sync with `work.job`, so editing
+ * "求职意向" is visible on the resume and survives a reload.
+ */
+export function applyWorkFields(
+  cur: Work,
+  patch: Partial<Pick<Work, "title" | "job" | "company" | "note" | "photo">>,
+): Work {
+  if (typeof patch.job !== "string") return { ...cur, ...patch };
+  if (patch.job === headerText(cur.doc, "subtitle")) return { ...cur, ...patch };
+  const doc = withHeader(cur.doc, "subtitle", "job_intention", V3.s_4e97f195, patch.job);
+  return { ...cur, ...patch, doc };
+}
 
 export function buildFilledWork(cur: Work, fillSource: Work, fillIds: string[]): Work {
   let doc = cur.doc;
@@ -24,12 +48,14 @@ export function buildFilledWork(cur: Work, fillSource: Work, fillIds: string[]):
   let sections = doc.sections.slice();
   for (const source of fillSource.doc.sections) {
     if (!fillIds.includes(source.key)) continue;
+    // Copy as-is: hidden entries/items in the source must stay hidden, never
+    // become public just because they were filled into this resume.
     const copy = clone(source);
-    copy.entries = copy.entries.map((e) => ({ ...e, hidden: false }));
     const index = sections.findIndex((s) => s.key === copy.key);
     if (index >= 0) sections[index] = copy;
     else sections = [...sections, copy];
   }
+  if (job) doc = withHeader(doc, "subtitle", "job_intention", V3.s_4e97f195, job);
   return { ...cur, doc: { ...doc, sections }, job };
 }
 
@@ -42,11 +68,11 @@ export function appendPhraseDoc(
   if (!section) return doc;
   const entries = section.entries.slice();
   const first = entries[0] ?? {
-    id: `en_${Date.now().toString(36)}`,
+    id: uid("en"),
     hidden: false,
     lock_content: false,
     lock_layout: false,
-    layout: { head: "stacked" },
+    layout: layoutEntry("stacked"),
     items: [],
   };
   const nextEntry = {
@@ -56,7 +82,7 @@ export function appendPhraseDoc(
       ...first.items,
       {
         kind: "text" as const,
-        id: `tx_${Date.now().toString(36)}`,
+        id: uid("tx"),
         style: "bullet" as const,
         text,
         hidden: false,

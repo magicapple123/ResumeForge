@@ -5,6 +5,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import type {
   BrowserResumeEntry,
   ResumeFieldItem,
+  ResumeListItem,
   ResumeTextItem,
 } from "../../../domain/resumeDocument";
 import { contactText, headerText, runsOf, sliceRuns, type RichRun } from "./workbenchDoc";
@@ -266,6 +267,25 @@ export function buildBlocks(
             node: null as unknown as ReactNode,
           });
         });
+        // List items (tags/values) print in the PDF; the paper preview must show them too.
+        entry.items
+          .filter((i): i is ResumeListItem => i.kind === "list" && i.placement !== "hidden")
+          .forEach((list, li) => {
+            const joined = list.values
+              .map((v) => v.trim())
+              .filter(Boolean)
+              .join(" / ");
+            if (!joined) return;
+            lineBlocks.push({
+              id: `${sectionKey}:list:${entry.id}:${li}`,
+              key: sectionKey,
+              kind: "line",
+              inner: (
+                <div className="pline">{(list.body_style === "bullet" ? "• " : "") + joined}</div>
+              ),
+              node: null as unknown as ReactNode,
+            });
+          });
         return { entry, headNode, lineBlocks };
       })
       .filter((item) => item.headNode !== null || item.lineBlocks.length > 0);
@@ -298,6 +318,9 @@ export function buildBlocks(
           inner: headNode,
           node: null as unknown as ReactNode,
         });
+      } else if (Boolean(entry.layout.start_on_new_page) && lineBlocks.length > 0) {
+        // A head-less entry still honours its forced page break on its first line.
+        lineBlocks[0] = { ...lineBlocks[0], breakBefore: true };
       }
       blocks.push(...lineBlocks);
     });

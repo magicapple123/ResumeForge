@@ -252,7 +252,7 @@ export default function EntryFields({
       >
         {V3.s_b46b225c}
       </Checkbox>
-      {titleFields.length > 1 ? (
+      {titleFields.length > 0 ? (
         <div className="row wrap">
           {titleFields.slice(2).map((f) => (
             <Ico

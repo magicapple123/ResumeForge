@@ -7,7 +7,7 @@ import { dirtyTracker } from "../../../ui/dirtyTracker";
 import type { UndoViewRow, WorkbenchApi } from "./workbenchApi";
 import { buildChecks, plainSection } from "./workbenchChecks";
 import { addSection } from "./workbenchDoc";
-import { appendPhraseDoc, buildFilledWork } from "./workbenchOps";
+import { appendPhraseDoc, applyWorkFields, buildFilledWork, clock } from "./workbenchOps";
 import { generateResumePdf } from "../../../lite/pdf/resumePdf";
 import { printPdfBlob } from "../../../lite/pdf/printPdf";
 import {
@@ -27,13 +27,6 @@ import {
   type Work,
 } from "./workbenchTypes";
 import { useWorkbenchData } from "./useWorkbenchData";
-
-function clock(ms: number): string {
-  const d = new Date(ms);
-  return [d.getHours(), d.getMinutes(), d.getSeconds()]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
-}
 
 export function useWorkbench() {
   const D = useWorkbenchData();
@@ -262,7 +255,7 @@ export function useWorkbench() {
     ) => {
       const cur = workRef.current;
       if (!cur) return;
-      applyWork({ ...cur, ...patch }, label, mergeKey ?? undefined);
+      applyWork(applyWorkFields(cur, patch), label, mergeKey ?? undefined);
     },
     [applyWork],
   );
@@ -358,7 +351,7 @@ export function useWorkbench() {
     goEdit(target);
   };
 
-  const savePhrase = async (text: string) => {
+  const savePhrase = async (text: string): Promise<boolean> => {
     const now = new Date().toISOString().slice(0, 19).replace("T", " ");
     try {
       await db.mutate(async (tx) => {
@@ -369,8 +362,10 @@ export function useWorkbench() {
       });
       aux.reload();
       message.success(V3.s_5f0ddfd2);
+      return true;
     } catch {
       message.error(V3.s_4679107c);
+      return false;
     }
   };
 
