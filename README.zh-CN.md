@@ -27,7 +27,7 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.md">English</a></p>
 
-**简历通轻量版（浏览器版）：** <https://magicapple123.github.io/ResumeForge/> —— 免费、开源、无需注册的 PWA，只保留七个一级模块（首页、岗位广场、简历中心、模拟面试、我的资料、AI 协作、设置）。数据保存在当前浏览器（IndexedDB + SQLite WASM）；支持招聘文本/截图本地 OCR 识别、三栏简历制作台与真实可搜索中文 PDF、文字模拟面试与刷新恢复、8 类 AI 任务（手动 Prompt 或自带 API Key 直连）、全量备份/覆盖恢复、迁移桌面版与离线/PWA。投递台、网申填表、邮件、求职助手、资料箱、知识库、工作台、统计、事实台账、回收站等仅保留在桌面完整版。桌面与浏览器功能映射及 CI 同步守卫见 `docs/browser-lite-parity.json` 与 `scripts/update_browser_lite_parity.py`。
+**简历通轻量版（ResumeForge Lite，浏览器版）：** <https://magicapple123.github.io/ResumeForge/> —— 免费、开源、无需注册的纯静态 PWA（GitHub Pages），只保留七个一级模块：首页、岗位广场、简历中心、我的资料、模拟面试、AI 协作、设置。数据只保存在当前浏览器（IndexedDB + SQLite WASM，**单份「主数据」**）：没有账号与云同步，也没有多数据集管理、自动文件备份、恢复点或回收站。支持粘贴招聘文本或截图的本地 OCR 识别、三栏简历制作台（只导出真实可搜索的 PDF 与系统打印；PDF 内嵌开源字体 Noto Sans SC / Noto Serif SC / LXGW WenKai Lite / Tinos）、纯文字模拟面试（3–12 轮或自动 8–12 轮，暂停状态与作答草稿刷新后可恢复）、8 类 AI 任务（手动 Prompt 或自带 API Key 直连；历史可回看已保存结果，不重新请求模型）。**备份与迁移是浏览器 → 桌面的单向流程**：可导出全量备份 ZIP，由桌面版 2.6.6 作为新数据集导入；浏览器内的覆盖恢复只接受轻量版自己导出的单库备份，桌面版导出的备份会被拒绝。投递台、网申填表、邮件、求职助手、知识库、工作台、求职统计、事实台账、回收站、语音/摄像头面试、AI 生成改写简历、版本对比等只在桌面完整版提供。使用指南见 [docs/browser-edition.md](docs/browser-edition.md)；桌面↔轻量版功能映射与同步守卫见 [docs/browser-lite-parity.json](docs/browser-lite-parity.json) 与 `scripts/update_browser_lite_parity.py`。
 
 当前版本：`2.6.6` · [Release 页面](https://github.com/magicapple123/ResumeForge/releases) · [完整使用指南](docs/user-guide.md) · [架构设计](docs/architecture.md)
 
