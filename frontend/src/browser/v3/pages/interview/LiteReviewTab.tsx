@@ -2,6 +2,7 @@
 /** Interview review list, detail, edit and creation views. */
 import { App, Alert, Button, Modal, Tag } from "antd";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import { useBrowserPlatform } from "../../../platform/context";
@@ -10,6 +11,7 @@ import { useV3 } from "../../ui/context";
 import { listLiteJobs } from "./liteBankRepo";
 import type { InterviewSession, Json, LiteJob, ReviewRecord } from "./liteRepoShared";
 import LiteReviewForm from "./LiteReviewForm";
+import LiteReviewNewModal from "./LiteReviewNewModal";
 import { deleteReview, listReviews } from "./liteReviewRepo";
 import { listSessions } from "./liteSessionRepo";
 
@@ -31,16 +33,17 @@ export default function LiteReviewTab({ initialNew, initialSessionId }: Props) {
   const { t } = useI18n();
   const { message } = useV3();
   const { modal } = App.useApp();
+  const [, setSearchParams] = useSearchParams();
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [jobs, setJobs] = useState<LiteJob[]>([]);
   const [error, setError] = useState("");
-  const [view, setView] = useState<"list" | "form" | "detail">(
-    initialNew || initialSessionId ? "form" : "list",
-  );
+  const [view, setView] = useState<"list" | "form" | "detail">("list");
   const [editing, setEditing] = useState<ReviewRecord | null>(null);
   const [detail, setDetail] = useState<ReviewRecord | null>(null);
-  const [formSession, setFormSession] = useState<number | null>(initialSessionId);
+  const [formSession, setFormSession] = useState<number | null>(null);
+  const [newOpen, setNewOpen] = useState(initialNew || initialSessionId != null);
+  const [newSession, setNewSession] = useState<number | null>(initialSessionId);
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const reload = async () => {
@@ -72,7 +75,8 @@ export default function LiteReviewTab({ initialNew, initialSessionId }: Props) {
   const openNew = (sessionId: number | null = null) => {
     setEditing(null);
     setFormSession(sessionId);
-    setView("form");
+    setNewSession(sessionId);
+    setNewOpen(true);
   };
 
   const remove = (record: ReviewRecord) => {
@@ -276,6 +280,20 @@ export default function LiteReviewTab({ initialNew, initialSessionId }: Props) {
           )}
         </div>
       </Modal>
+      <LiteReviewNewModal
+        open={newOpen}
+        session={sessions.find((item) => item.id === newSession) ?? null}
+        onClose={() => {
+          setNewOpen(false);
+          setSearchParams({ tab: "review" });
+        }}
+        onSaved={() => {
+          void reload();
+          setNewOpen(false);
+          setView("list");
+          setSearchParams({ tab: "review" });
+        }}
+      />
     </div>
   );
 }

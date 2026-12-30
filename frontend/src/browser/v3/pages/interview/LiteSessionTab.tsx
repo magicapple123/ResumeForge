@@ -287,7 +287,7 @@ export default function LiteSessionTab() {
         <div className="panelhead">
           <b>{V3.lite_iv_setup}</b>
         </div>
-        <div className="padded stack">
+        <div className="padded stack" data-dirty-ignore>
           {error ? <Alert type="error" showIcon title={error} /> : null}
           <div className="formgrid">
             <label>

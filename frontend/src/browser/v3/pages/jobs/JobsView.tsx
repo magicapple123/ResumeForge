@@ -12,8 +12,9 @@ import { getJob, listJobs, type JobRecord } from "../../../features/jobs/reposit
 import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
-import { shortTime, useAsyncData } from "../../ui/data";
+import { useAsyncData } from "../../ui/data";
 import { Action, Blank, LinkBtn, Panel, Pick, Query } from "../../ui/primitives";
+import CompareJobsModal from "./CompareJobsModal";
 import JobDetailDrawer from "./JobDetailDrawer";
 import JobFormModal from "./JobFormModal";
 import JobImportModal from "./JobImportModal";
@@ -42,6 +43,8 @@ export default function JobsView({
   const [editing, setEditing] = useState<JobRecord | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(() => params.get("import") === "1");
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareTab, setCompareTab] = useState<"settings" | "history">("history");
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(rawQuery.trim()), 180);
@@ -156,7 +159,10 @@ export default function JobsView({
             <div className="stretch" />
             <Action
               icon={<HistoryOutlined />}
-              onClick={() => go("/ai?tab=history&workflow=job_compare")}
+              onClick={() => {
+                setCompareTab("history");
+                setCompareOpen(true);
+              }}
             >
               {V3.lite_history}
             </Action>
@@ -185,7 +191,10 @@ export default function JobsView({
             <Button
               type="primary"
               disabled={selected.length < 2 || undefined}
-              onClick={() => go(aiUrl("job_compare", selected))}
+              onClick={() => {
+                setCompareTab("settings");
+                setCompareOpen(true);
+              }}
             >
               {V3.lite_compare_jobs}
             </Button>
@@ -219,7 +228,8 @@ export default function JobsView({
                 <JobStar job={job} />
               </div>
               <div>
-                {job.company}{" "}
+                {job.company}
+                {"\u3000"}
                 <span className="muted" style={{ display: "inline" }}>
                   {job.location} · {jobTypeLabel(job.job_type, t)}
                 </span>
@@ -243,7 +253,6 @@ export default function JobsView({
                   {V3.lite_delete}
                 </LinkBtn>
               </div>
-              <div className="muted jobtime">{shortTime(job.updated_at || job.created_at)}</div>
             </div>
           ))}
         </div>
@@ -277,6 +286,13 @@ export default function JobsView({
           setImportOpen(false);
           if (params.get("import") === "1") navigate("/jobs", { replace: true });
         }}
+      />
+      <CompareJobsModal
+        key={compareOpen ? "open" : "closed"}
+        open={compareOpen}
+        initialTab={compareTab}
+        jobs={list.filter((job) => selected.includes(job.id))}
+        onClose={() => setCompareOpen(false)}
       />
     </>
   );

@@ -32,7 +32,6 @@ export default function LiteRoomReport({
   return (
     <>
       <div className="stack">
-        <h3>{V3.lite_room_report}</h3>
         <div className="row wrap">
           <Tag color="blue" bordered={false}>
             {V3.lite_room_score}{" "}
@@ -95,7 +94,9 @@ export default function LiteRoomReport({
           <Button type="primary" onClick={onReportRunner}>
             {V3.lite_room_ai_report}
           </Button>
-          <Button onClick={onReview}>{V3.lite_room_review_btn}</Button>
+          <Button type="primary" onClick={onReview}>
+            {V3.lite_room_start_review}
+          </Button>
         </div>
       </div>
       {messages.length > 0 ? (

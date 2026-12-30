@@ -425,3 +425,40 @@ body {
     padding-inline: 15px !important;
   }
 }
+
+/* antd-override: 私有形态——对齐原型弹窗关闭按钮（44px 描边圆角方钮，颜色取自原型截图） */
+.ant-modal .ant-modal-close {
+  top: 6px;
+  inset-inline-end: 6px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #5e7282;
+  border-radius: 11px;
+  color: #5e7282;
+  background: transparent;
+}
+.ant-modal .ant-modal-close .ant-modal-close-x {
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* antd-override: 私有形态——原型表单标签为单行紧贴控件（6px 间距、深色字）；antd 6 的 label 默认竖排并保留隐藏冒号占位 */
+.ant-modal .ant-form-item .ant-form-item-label {
+  padding: 0 0 6px;
+}
+.ant-modal .ant-form-item .ant-form-item-label > label {
+  flex-direction: row;
+  height: auto;
+  color: var(--navy);
+}
+.ant-modal .ant-form-item .ant-form-item-label > label::after {
+  display: none;
+}

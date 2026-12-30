@@ -146,27 +146,28 @@ test.describe("ResumeForge Lite seven modules", () => {
     const box = page.locator('textarea[placeholder*="输入你的回答"]');
     await box.fill(answer);
     await page.getByRole("button", { name: "提交回答" }).click();
-    await expect(page.locator("main#main-content")).toContainText(answer, { timeout: 20_000 });
+    // 房间与报告都是 portal 到 body 的居中 Modal，断言落在弹层而不是 main#main-content。
+    await expect(page.locator(".ant-modal")).toContainText(answer, { timeout: 20_000 });
     await page.getByRole("button", { name: "暂停" }).click();
-    await expect(page.locator("main#main-content")).toContainText("已暂停");
+    await expect(page.locator(".ant-modal")).toContainText("已暂停");
     await page.reload();
     await waitForReady(page);
-    await expect(page.locator("main#main-content")).toContainText(answer, { timeout: 20_000 });
+    await expect(page.locator(".ant-modal")).toContainText(answer, { timeout: 20_000 });
     // 慢设备刷新时可能正好落在下一轮生成被中断的位置，界面会提供“继续生成下一轮”恢复入口。
     const resumeTurn = page.getByRole("button", { name: "继续生成下一轮" });
     if (await resumeTurn.isVisible().catch(() => false)) {
       await resumeTurn.click();
     }
     await expect(box).toBeVisible({ timeout: 20_000 });
-    await page.getByRole("button", { name: "结束面试" }).click();
+    await page.getByRole("button", { name: "提前结束" }).click();
     await page.waitForTimeout(400);
     await page
       .getByRole("button", { name: /结束|确认结束/ })
       .last()
       .click();
-    await expect(page.locator("main#main-content")).toContainText("面试报告", { timeout: 20_000 });
-    await expect(page.locator("main#main-content")).toContainText("对话记录");
-    await expect(page.locator("main#main-content")).toContainText(answer);
+    await expect(page.locator(".ant-modal")).toContainText("面试报告", { timeout: 20_000 });
+    await expect(page.locator(".ant-modal")).toContainText("对话记录");
+    await expect(page.locator(".ant-modal")).toContainText(answer);
   });
 
   test("resume editor saves after reload and downloads a real searchable PDF", async ({

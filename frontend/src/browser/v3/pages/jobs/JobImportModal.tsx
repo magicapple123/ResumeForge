@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Lite job import: paste text or recognize a screenshot locally, review the form, then save. */
-import { PictureOutlined, RobotOutlined, UploadOutlined } from "@ant-design/icons";
-import { Alert, Button, Form, Input, Modal, Select, Tag, Upload } from "antd";
-import { useCallback, useEffect, useState } from "react";
+import { CloudUploadOutlined } from "@ant-design/icons";
+import { Alert, Button, Form, Input, Modal, Segmented, Upload } from "antd";
+import { useCallback, useEffect, useState, type ClipboardEvent } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import { JOB_RECOGNITION_SOURCES } from "../../../../types/job";
 import type { JobExtractResult } from "../../../core/ai/types";
-import {
-  emptyJobInput,
-  jobTypeOptions,
-  normalizeJobInput,
-  type JobInput,
-} from "../../../features/jobs/jobFields";
+import { emptyJobInput, normalizeJobInput, type JobInput } from "../../../features/jobs/jobFields";
 import { createJob } from "../../../features/jobs/repository";
 import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
+import { LinkBtn } from "../../ui/primitives";
 import { useV3 } from "../../ui/context";
 import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
 import { draftFromExtract, parseJobText, type JobDraft } from "./jobTextParse";
@@ -26,7 +22,7 @@ export interface JobImportModalProps {
   onClose: () => void;
 }
 
-type ImportMode = "text" | "image";
+type AiWay = "manual" | "direct";
 
 interface FormValues {
   title: string;
@@ -38,7 +34,7 @@ interface FormValues {
   requirements: string;
 }
 
-function initialAiMode(): "manual" | "direct" {
+function initialAiMode(): AiWay {
   try {
     return localStorage.getItem("rf.lite.ai.mode") === "direct" ? "direct" : "manual";
   } catch {
@@ -50,13 +46,12 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
   const platform = useBrowserPlatform();
   const { t } = useI18n();
   const { refresh, message } = useV3();
-  const [mode, setMode] = useState<ImportMode>("text");
+  const [way, setWay] = useState<AiWay>("manual");
   const [raw, setRaw] = useState("");
+  const [aiText, setAiText] = useState("");
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [formKey, setFormKey] = useState(0);
-  const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageUrl, setImageUrl] = useState("");
-  const [recognized, setRecognized] = useState("");
   const [phase, setPhase] = useState<OcrPhase>("load");
   const [percent, setPercent] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -87,19 +82,16 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
           setPercent(value);
         });
         if (!text.trim()) {
-          setRecognized("");
           message.warning(V3.lite_job_import_ocr_empty);
           return;
         }
-        setRecognized(text);
-        applyDraft(parseJobText(text));
+        setRaw(text);
       } catch {
         message.error(V3.lite_job_import_ocr_fail);
       } finally {
         setBusy(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [message],
   );
 
@@ -109,48 +101,19 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
         message.error(V3.lite_job_import_ocr_fail);
         return;
       }
-      setMode("image");
-      setImageFile(file);
       setImageUrl(URL.createObjectURL(file));
       setDraft(null);
-      setRecognized("");
       void runOcr(file);
     },
     [message, runOcr],
   );
 
-  useEffect(() => {
-    if (!open || aiOpen || mode !== "image") return;
-    const onPaste = (event: ClipboardEvent) => {
-      const items = Array.from(event.clipboardData?.items ?? []);
-      const item = items.find((entry) => entry.type.startsWith("image/"));
-      if (!item) return;
-      const file = item.getAsFile();
-      if (!file) return;
-      event.preventDefault();
-      handleImage(file);
-    };
-    document.addEventListener("paste", onPaste);
-    return () => document.removeEventListener("paste", onPaste);
-  }, [open, aiOpen, mode, handleImage]);
-
-  const pasteScreenshot = async () => {
-    try {
-      const items = await navigator.clipboard.read();
-      for (const item of items) {
-        const type = item.types.find((entry) => entry.startsWith("image/"));
-        if (!type) continue;
-        const blob = await item.getType(type);
-        handleImage(new File([blob], "clipboard.png", { type }));
-        return;
-      }
-      message.warning(V3.lite_job_import_need_content);
-    } catch {
-      message.warning(V3.lite_job_import_ocr_fail);
-    }
+  const pasteImage = (event: ClipboardEvent) => {
+    const file = Array.from(event.clipboardData.files)[0];
+    if (file) handleImage(file);
   };
 
-  const dirty = Boolean(raw.trim() || imageFile || draft || recognized);
+  const dirty = Boolean(raw.trim() || aiText.trim() || imageUrl || draft);
   const requestClose = () => {
     if (busy || saving) return;
     if (!dirty) {
@@ -160,13 +123,14 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
     setConfirming(true);
   };
 
-  const localRecognize = () => {
-    const text = raw.trim();
-    if (!text) {
+  const recognize = () => {
+    const typed = raw.trim();
+    const pasted = aiText.trim();
+    if (!typed && !pasted) {
       message.warning(V3.lite_job_import_need_content);
       return;
     }
-    applyDraft(parseJobText(text));
+    applyDraft(parseJobText(pasted || typed));
   };
 
   const openAi = () => {
@@ -175,6 +139,16 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
       return;
     }
     setAiOpen(true);
+  };
+
+  const copyPrompt = async () => {
+    const prompt = `${V3.lite_job_import_prompt}${raw ? `\n${raw}` : ""}`;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      message.success(V3.lite_ai_copied);
+    } catch {
+      message.error(V3.lite_duplicate_failed);
+    }
   };
 
   const save = async (values: FormValues) => {
@@ -194,8 +168,7 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
         job_type: values.job_type ?? "",
         description: values.description ?? "",
         requirements: values.requirements ?? "",
-        recognition_source:
-          mode === "image" ? JOB_RECOGNITION_SOURCES[2] : JOB_RECOGNITION_SOURCES[1],
+        recognition_source: imageUrl ? JOB_RECOGNITION_SOURCES[2] : JOB_RECOGNITION_SOURCES[1],
       } satisfies JobInput);
       const created = await createJob(platform.db, input);
       if (!created) {
@@ -227,7 +200,16 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
           {V3.lite_job_import_save}
         </Button>,
       ]
-    : null;
+    : [
+        <Button
+          key="go"
+          type="primary"
+          loading={busy || undefined}
+          onClick={way === "direct" ? openAi : recognize}
+        >
+          {way === "direct" ? V3.lite_job_import_ai_run : V3.lite_job_import_recognize}
+        </Button>,
+      ];
 
   const aiRunner = aiOpen ? (
     <LiteAiRunnerModal
@@ -240,7 +222,6 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
       onResult={(result) => {
         const data = result as JobExtractResult;
         setAiOpen(false);
-        setMode("text");
         applyDraft(draftFromExtract(data));
       }}
     />
@@ -253,10 +234,10 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
         title={V3.lite_job_import_title}
         onCancel={requestClose}
         mask={{ closable: false }}
-        width={640}
+        width={680}
         footer={footer}
       >
-        <div className="stack">
+        <div className="stack" onPaste={pasteImage}>
           {confirming ? (
             <div className="row between wrap">
               <span>{V3.lite_job_import_discard}</span>
@@ -268,104 +249,29 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
               </div>
             </div>
           ) : null}
-          <div className="row wrap">
-            <Button
-              type={mode === "text" ? "primary" : "default"}
-              size="small"
-              onClick={() => setMode("text")}
-            >
-              {V3.lite_job_import_text_tab}
-            </Button>
-            <Button
-              type={mode === "image" ? "primary" : "default"}
-              size="small"
-              onClick={() => setMode("image")}
-            >
-              {V3.lite_job_import_img_tab}
-            </Button>
-            <span className="muted">{V3.lite_job_import_fill_hint}</span>
-          </div>
-
-          {draft === null && mode === "text" ? (
+          {draft === null ? (
             <>
-              <Input.TextArea
-                rows={8}
-                value={raw}
-                onChange={(event) => setRaw(event.target.value)}
-                placeholder={V3.lite_job_import_paste}
-                aria-label={V3.lite_job_import_paste}
-              />
-              <div className="row wrap">
-                <Button type="primary" icon={<UploadOutlined />} onClick={localRecognize}>
-                  {V3.lite_job_import_recognize}
-                </Button>
-                <Button
-                  icon={<RobotOutlined />}
-                  disabled={!raw.trim() || undefined}
-                  onClick={openAi}
-                >
-                  {V3.lite_job_import_ai_run}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {draft === null && mode === "image" ? (
-            <>
-              <div className="row wrap">
-                <Upload
-                  accept="image/*"
-                  showUploadList={false}
-                  beforeUpload={(file) => {
-                    handleImage(file as unknown as File);
-                    return false;
-                  }}
-                >
-                  <Button icon={<PictureOutlined />} disabled={busy || undefined}>
-                    {V3.lite_job_import_upload}
-                  </Button>
-                </Upload>
-                <Button disabled={busy || undefined} onClick={() => void pasteScreenshot()}>
-                  {V3.lite_job_import_paste_image}
-                </Button>
-              </div>
-              <span className="muted">{V3.lite_job_import_img_hint}</span>
-              {imageUrl ? (
-                <div className="stack compact">
+              <Upload.Dragger
+                accept="image/*"
+                showUploadList={false}
+                disabled={busy || undefined}
+                beforeUpload={(file) => {
+                  handleImage(file as unknown as File);
+                  return false;
+                }}
+              >
+                {imageUrl ? (
                   <img
                     src={imageUrl}
                     alt={V3.lite_job_import_title}
-                    style={{
-                      maxWidth: "100%",
-                      maxHeight: 200,
-                      objectFit: "contain",
-                      borderRadius: 8,
-                    }}
+                    style={{ maxWidth: "100%", maxHeight: 125 }}
                   />
-                  <div className="row wrap">
-                    {imageFile ? (
-                      <Button
-                        size="small"
-                        disabled={busy || undefined}
-                        onClick={() => void runOcr(imageFile)}
-                      >
-                        {V3.lite_job_import_retry}
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="small"
-                      disabled={busy || undefined}
-                      onClick={() => {
-                        setImageFile(null);
-                        setImageUrl("");
-                        setRecognized("");
-                      }}
-                    >
-                      {V3.lite_job_import_remove_img}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
+                ) : (
+                  <>
+                    <CloudUploadOutlined /> {V3.lite_job_import_drag}
+                  </>
+                )}
+              </Upload.Dragger>
               {busy ? (
                 <Alert
                   type="info"
@@ -376,20 +282,42 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
                   description={`${Math.round(percent * 100)}%`}
                 />
               ) : null}
-              {recognized ? (
-                <details>
-                  <summary>
-                    <Tag bordered={false}>{V3.lite_job_import_recognize}</Tag>
-                  </summary>
-                  <pre style={{ whiteSpace: "pre-wrap", maxHeight: 160, overflow: "auto" }}>
-                    {recognized}
-                  </pre>
-                </details>
-              ) : null}
+              <Input.TextArea
+                rows={4}
+                value={raw}
+                onChange={(event) => setRaw(event.target.value)}
+                placeholder={V3.lite_job_import_paste_content}
+                aria-label={V3.lite_job_import_paste_content}
+              />
+              <Segmented
+                options={[V3.lite_ai_manual, V3.lite_ai_direct]}
+                value={way === "manual" ? V3.lite_ai_manual : V3.lite_ai_direct}
+                onChange={(value) => setWay(value === V3.lite_ai_direct ? "direct" : "manual")}
+              />
+              {way === "manual" ? (
+                <>
+                  <Input.TextArea
+                    rows={2}
+                    readOnly
+                    value={`${V3.lite_job_import_prompt}${raw ? `\n${raw}` : ""}`}
+                    aria-label={V3.lite_ai_prompt_label}
+                  />
+                  <div>
+                    <LinkBtn onClick={() => void copyPrompt()}>{V3.lite_ai_copy_prompt}</LinkBtn>
+                  </div>
+                  <Input.TextArea
+                    rows={2}
+                    value={aiText}
+                    onChange={(event) => setAiText(event.target.value)}
+                    placeholder={V3.lite_job_import_result_ph}
+                    aria-label={V3.lite_job_import_result_ph}
+                  />
+                </>
+              ) : (
+                <Alert type="info" showIcon title={V3.lite_compare_direct_note} />
+              )}
             </>
-          ) : null}
-
-          {draft !== null ? (
+          ) : (
             <>
               <p className="muted">{V3.lite_job_import_fill_hint}</p>
               <Form
@@ -399,37 +327,45 @@ export default function JobImportModal({ open, onClose }: JobImportModalProps) {
                 initialValues={draft}
                 onFinish={(values) => void save(values as FormValues)}
               >
-                <div className="fields double">
+                <div className="formgrid">
                   <Form.Item
-                    className="whole"
+                    style={{ marginBottom: 0 }}
                     label={V3.s_f7e2b452}
                     name="title"
                     rules={[{ required: true, whitespace: true, message: V3.s_9b994618 }]}
                   >
                     <Input maxLength={128} />
                   </Form.Item>
-                  <Form.Item label={V3.s_5d80806d} name="company">
+                  <Form.Item
+                    style={{ marginBottom: 0 }}
+                    label={V3.lite_job_company_label}
+                    name="company"
+                  >
                     <Input maxLength={128} />
                   </Form.Item>
-                  <Form.Item label={V3.s_590157b8} name="location">
+                  <Form.Item style={{ marginBottom: 0 }} label={V3.s_590157b8} name="location">
                     <Input maxLength={64} />
                   </Form.Item>
-                  <Form.Item label={V3.s_e4e46c72} name="job_type">
-                    <Select options={jobTypeOptions(t, draft.job_type)} />
+                  <Form.Item
+                    style={{ marginBottom: 0 }}
+                    label={V3.lite_job_type_label}
+                    name="job_type"
+                  >
+                    <Input maxLength={32} />
                   </Form.Item>
-                  <Form.Item label={V3.s_6822b55e} name="salary">
+                  <Form.Item style={{ marginBottom: 0 }} label={V3.s_6822b55e} name="salary">
                     <Input maxLength={64} />
-                  </Form.Item>
-                  <Form.Item className="whole" label={V3.s_80802bc1} name="description">
-                    <Input.TextArea rows={5} />
-                  </Form.Item>
-                  <Form.Item className="whole" label={V3.s_1b54982f} name="requirements">
-                    <Input.TextArea rows={4} />
                   </Form.Item>
                 </div>
+                <Form.Item style={{ marginBottom: 0 }} label={V3.s_80802bc1} name="description">
+                  <Input.TextArea rows={4} />
+                </Form.Item>
+                <Form.Item style={{ marginBottom: 0 }} label={V3.s_1b54982f} name="requirements">
+                  <Input.TextArea rows={3} />
+                </Form.Item>
               </Form>
             </>
-          ) : null}
+          )}
         </div>
       </Modal>
       {aiRunner}

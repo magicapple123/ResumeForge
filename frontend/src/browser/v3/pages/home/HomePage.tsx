@@ -184,7 +184,7 @@ async function loadHome(db: BrowserDatabasePort): Promise<HomeData> {
           updatedAt: finished.updated_at || finished.created_at,
         }
       : null,
-    sessions: sessions.length,
+    sessions: sessions.filter((s: SessionRow) => s.status === "finished").length,
   };
 }
 
@@ -327,9 +327,7 @@ export default function HomePage() {
               })}
               {!d.resumes.length ? (
                 <Blank title={V3.lite_no_resumes}>
-                  <Action icon={<PlusOutlined />} onClick={() => go("/resumes?new=1")}>
-                    {V3.lite_new_resume}
-                  </Action>
+                  <Action onClick={() => go("/resumes?new=1")}>{V3.lite_new_resume}</Action>
                 </Blank>
               ) : null}
             </div>
@@ -354,7 +352,7 @@ export default function HomePage() {
                   <b className="wage">{job.salary}</b>
                 </Row>
               ))}
-              {!d.jobs.length ? <Blank title={V3.lite_no_jobs} inline /> : null}
+              {!d.jobs.length ? <Blank title={V3.lite_no_jobs} /> : null}
             </div>
           </Panel>
         </div>
@@ -393,11 +391,7 @@ export default function HomePage() {
                 </div>
               ) : null}
               {d.finished ? (
-                <Row
-                  title={d.finished.jobTitle}
-                  sub={shortTime(d.finished.updatedAt)}
-                  onClick={() => go(`/interview?tab=session&session=${d.finished?.id}&report=1`)}
-                >
+                <Row title={d.finished.jobTitle} sub={shortTime(d.finished.updatedAt)}>
                   <LinkBtn
                     onClick={() => go(`/interview?tab=session&session=${d.finished?.id}&report=1`)}
                   >

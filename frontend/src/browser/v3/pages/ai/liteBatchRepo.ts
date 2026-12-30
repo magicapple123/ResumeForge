@@ -146,3 +146,26 @@ export function findReusableItem(batches: BatchRecord[], jobId: number): BatchIt
   }
   return null;
 }
+
+/** Highest reference score among completed items; null when no completed scored item. */
+export function maxBatchScore(batch: BatchRecord): number | null {
+  let best: number | null = null;
+  for (const item of batch.items) {
+    if (item.status !== "done") continue;
+    const score = item.reference_score?.score;
+    if (score === undefined) continue;
+    best = best === null ? score : Math.max(best, score);
+  }
+  return best;
+}
+
+/** Batch numbers oldest-first: the first created batch is #1. */
+export function batchNumberMap(batches: BatchRecord[]): Map<number, number> {
+  const asc = [...batches].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
+  return new Map(asc.map((batch, index) => [batch.id, index + 1]));
+}
+
+/** Normalise a SQL timestamp to "YYYY-MM-DD HH:mm" for the history rows. */
+export function formatBatchDate(createdAt: string): string {
+  return createdAt.slice(0, 16);
+}

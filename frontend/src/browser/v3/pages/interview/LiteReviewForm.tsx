@@ -107,6 +107,9 @@ export default function LiteReviewForm({
 
   useEffect(() => {
     if (prefilledRef.current || !initialSessionId) return;
+    // sessions load asynchronously after mount: only consume the one-shot prefill
+    // once the target session is actually present, otherwise wait for the next load.
+    if (!sessions.some((item) => item.id === initialSessionId)) return;
     prefilledRef.current = true;
     void applySession(initialSessionId);
     // eslint-disable-next-line react-hooks/exhaustive-deps

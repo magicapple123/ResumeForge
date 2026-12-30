@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import type { BrowserVersionInfo, UpdateState } from "../../../platform/contracts";
 import { useBrowserPlatform } from "../../../platform/context";
+import { updateStatusKey } from "../../../features/pwa/updateStatus";
 import { browserErrorKey, errorText } from "../../../ui/errorText";
 import { formatDateTime } from "../../../ui/format";
 import { useV3 } from "../../ui/context";
@@ -38,11 +39,7 @@ export default function VersionTab() {
     }
   };
 
-  const updateLabel = update.updateAvailable
-    ? V3.s_2230c49a
-    : update.lastCheckedAt
-      ? V3.s_e0f88c29
-      : V3.s_b6664fa5;
+  const updateLabel = t(updateStatusKey(update, platform.pwa.isOffline()));
 
   return (
     <Panel title={V3.s_96cfb158}>

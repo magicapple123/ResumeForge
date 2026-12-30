@@ -11,7 +11,6 @@ interface Props {
   paused: boolean;
   answer: string;
   onAnswer: (value: string) => void;
-  onSend: () => void;
   onRetry: () => void;
 }
 
@@ -22,7 +21,6 @@ export default function LiteRoomConversation({
   paused,
   answer,
   onAnswer,
-  onSend,
   onRetry,
 }: Props) {
   return (
@@ -51,19 +49,14 @@ export default function LiteRoomConversation({
       ) : (
         <>
           <Input.TextArea
+            rows={6}
             value={answer}
             onChange={(event) => onAnswer(event.target.value)}
             placeholder={V3.lite_room_answer_ph}
-            autoSize={{ minRows: 3, maxRows: 8 }}
             disabled={paused || busy}
             aria-label={V3.lite_room_answer_ph}
           />
-          <div className="row between wrap">
-            <small className="muted">{V3.lite_room_saved_local}</small>
-            <Button type="primary" loading={busy} disabled={paused} onClick={onSend}>
-              {V3.lite_room_send}
-            </Button>
-          </div>
+          <small className="muted">{V3.lite_room_saved_local}</small>
         </>
       )}
     </div>

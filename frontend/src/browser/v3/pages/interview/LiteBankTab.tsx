@@ -9,6 +9,7 @@ import type { InterviewPrepResult } from "../../../core/ai/types";
 import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
+import { LinkBtn, Panel } from "../../ui/primitives";
 import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
 import {
   createBank,
@@ -125,6 +126,46 @@ export default function LiteBankTab() {
     }
   };
 
+  const finishManual = async (draft: BankDraft, typeLabel: string, lines: string[]) => {
+    setGen(null);
+    const incoming = normalizeGroups([{ type: typeLabel, questions: lines }]);
+    if (incoming.length === 0) {
+      message.error(V3.lite_iv_bank_empty);
+      return;
+    }
+    try {
+      if (draft.bankId) {
+        const existing = banks.find((item) => item.id === draft.bankId);
+        if (!existing) return;
+        const added = dedupeGroups(incoming, existing.groups);
+        if (added.length === 0) {
+          message.warning(V3.lite_iv_bank_dup);
+          return;
+        }
+        await saveBankGroups(platform.db, existing.id, [...existing.groups, ...added], {
+          model: "manual",
+        });
+        await reload();
+        message.success(V3.lite_iv_bank_saved);
+      } else {
+        const id = await createBank(platform.db, {
+          job_id: draft.jobId,
+          job_title: draft.jobTitle,
+          company: draft.company,
+          resume_id: draft.resumeId,
+          resume_title: draft.resumeTitle,
+          groups: incoming,
+          model: "manual",
+        });
+        await reload();
+        message.success(V3.lite_iv_bank_saved);
+        setPracticeId(id);
+      }
+    } catch (cause) {
+      setError(errorText(t, cause));
+    }
+  };
+
   if (practiceBank) {
     return (
       <LiteBankPractice
@@ -137,13 +178,14 @@ export default function LiteBankTab() {
 
   return (
     <div className="stack">
-      <div className="panel">
-        <div className="panelhead">
-          <b>{V3.lite_iv_bank_list}</b>
+      <Panel
+        title={V3.lite_iv_bank_title}
+        extra={
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setGen({ bank: null })}>
             {V3.lite_iv_bank_generate}
           </Button>
-        </div>
+        }
+      >
         <div className="padlist">
           {error ? <Alert type="error" showIcon title={error} /> : null}
           {banks.length === 0 ? (
@@ -151,34 +193,31 @@ export default function LiteBankTab() {
           ) : (
             banks.map((bank) => {
               const count = flattenQuestions(bank.groups).length;
-              const sub = [bank.company, `${count}`].filter(Boolean).join(" · ");
+              const sub = [
+                bank.company,
+                V3.lite_iv_bank_questions_n.replace(V3.lite_ph_n, String(count)),
+              ]
+                .filter(Boolean)
+                .join(" · ");
               return (
-                <div className="row between wrap rule" key={bank.id}>
-                  <div>
-                    <b>{bank.job_title || V3.lite_iv_generic}</b>
-                    <div>
-                      <small className="muted">
-                        {sub} {V3.lite_iv_bank_count}
-                      </small>
-                    </div>
+                <div className="lr" key={bank.id}>
+                  <div className="grow">
+                    <strong>{bank.job_title || V3.lite_iv_generic}</strong>
+                    <small>{sub}</small>
                   </div>
-                  <div className="row wrap">
-                    <Button size="small" type="link" onClick={() => setPracticeId(bank.id)}>
-                      {V3.lite_iv_bank_practice}
-                    </Button>
-                    <Button size="small" type="link" onClick={() => setGen({ bank })}>
-                      {V3.lite_iv_bank_append}
-                    </Button>
-                    <Button size="small" danger type="link" onClick={() => removeBank(bank)}>
-                      {V3.lite_iv_delete}
-                    </Button>
-                  </div>
+                  <LinkBtn onClick={() => setPracticeId(bank.id)}>
+                    {V3.lite_iv_bank_practice}
+                  </LinkBtn>
+                  <LinkBtn onClick={() => setGen({ bank })}>{V3.lite_iv_bank_append}</LinkBtn>
+                  <LinkBtn danger onClick={() => removeBank(bank)}>
+                    {V3.lite_iv_delete}
+                  </LinkBtn>
                 </div>
               );
             })
           )}
         </div>
-      </div>
+      </Panel>
       {gen ? (
         <LiteBankGenModal
           bank={gen.bank}
@@ -189,6 +228,7 @@ export default function LiteBankTab() {
             setGen(null);
             setRunner(draft);
           }}
+          onManual={(draft, typeLabel, lines) => void finishManual(draft, typeLabel, lines)}
         />
       ) : null}
       {runner ? (

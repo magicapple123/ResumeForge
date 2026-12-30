@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 /** Manual add / edit job form (S09): real validation, double-submit guard and failure recovery. */
-import { Button, Form, Input, Modal, Select } from "antd";
+import { Button, Form, Input, Modal } from "antd";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import {
   emptyJobInput,
-  jobStatusOptions,
   jobToInput,
-  jobTypeOptions,
   normalizeJobInput,
   type JobInput,
 } from "../../../features/jobs/jobFields";
@@ -31,10 +29,8 @@ interface FormValues {
   location: string;
   salary: string;
   job_type: string;
-  status: string;
+  tags: string;
   description: string;
-  requirements: string;
-  note: string;
 }
 
 function toValues(job: JobRecord | null): FormValues {
@@ -44,12 +40,19 @@ function toValues(job: JobRecord | null): FormValues {
     company: base.company,
     location: base.location,
     salary: base.salary,
-    job_type: base.job_type,
-    status: base.status,
+    // New jobs start blank like the prototype; normalizeJobInput fills the default on save.
+    job_type: job ? base.job_type : "",
+    tags: job ? job.keywords.map((keyword) => keyword.name).join(",") : "",
     description: base.description,
-    requirements: base.requirements,
-    note: base.note,
   };
+}
+
+function tagNames(raw: string | undefined): { name: string }[] {
+  const names = String(raw ?? "")
+    .split(/[,\uFF0C]/)
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return names.map((name) => ({ name }));
 }
 
 export default function JobFormModal({ open, job, onClose, onSaved }: JobFormModalProps) {
@@ -60,6 +63,9 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const title = Form.useWatch("title", form);
+  const company = Form.useWatch("company", form);
+  const canSave = Boolean((title ?? "").trim() && (company ?? "").trim());
 
   useEffect(() => {
     if (!open) return;
@@ -78,6 +84,13 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
     setConfirming(true);
   };
 
+  const writeTags = async (id: number, raw: string | undefined) => {
+    await platform.db.run("UPDATE job SET keywords = ? WHERE id = ?", [
+      JSON.stringify(tagNames(raw)),
+      id,
+    ]);
+  };
+
   const handleFinish = async (values: FormValues) => {
     if (saving) return;
     setSaving(true);
@@ -91,10 +104,7 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
         location: values.location ?? "",
         salary: values.salary ?? "",
         job_type: values.job_type ?? "",
-        status: values.status ?? "",
         description: values.description ?? "",
-        requirements: values.requirements ?? "",
-        note: values.note ?? "",
       });
       if (job) {
         const updated = await updateJob(platform.db, job.id, input);
@@ -104,6 +114,7 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
           onClose();
           return;
         }
+        await writeTags(job.id, values.tags);
         message.success(V3.s_c9bc571c);
         setDirty(false);
         onSaved?.(updated);
@@ -113,6 +124,7 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
           message.error(V3.s_34e2058b);
           return;
         }
+        await writeTags(created.id, values.tags);
         message.success(V3.s_d2741ba2);
         setDirty(false);
         onSaved?.(created);
@@ -129,17 +141,21 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
   return (
     <Modal
       open={open}
-      title={job ? V3.s_2f458441 : V3.s_0766b68e}
+      title={job ? V3.s_2f458441 : V3.lite_add_job}
       onCancel={requestClose}
       mask={{ closable: false }}
-      width={580}
+      width={680}
       destroyOnHidden
       footer={
-        <div className="row end">
-          <Button type="primary" htmlType="submit" form="job-form" loading={saving || undefined}>
-            {V3.s_a48ea550}
-          </Button>
-        </div>
+        <Button
+          type="primary"
+          htmlType="submit"
+          form="job-form"
+          loading={saving || undefined}
+          disabled={!canSave || undefined}
+        >
+          {V3.lite_job_save}
+        </Button>
       }
     >
       {confirming ? (
@@ -165,38 +181,29 @@ export default function JobFormModal({ open, job, onClose, onSaved }: JobFormMod
         onFinish={(values) => void handleFinish(values)}
         onValuesChange={() => setDirty(true)}
       >
-        <div className="fields double">
-          <Form.Item
-            className="whole"
-            label={V3.s_f7e2b452}
-            name="title"
-            rules={[{ required: true, whitespace: true, message: V3.s_9b994618 }]}
-          >
-            <Input maxLength={128} placeholder={V3.s_85eaf063} />
-          </Form.Item>
-          <Form.Item label={V3.s_5d80806d} name="company">
-            <Input maxLength={128} placeholder={V3.s_da8723b7} />
-          </Form.Item>
-          <Form.Item label={V3.s_590157b8} name="location">
-            <Input maxLength={64} placeholder={V3.s_8398c5b6} />
-          </Form.Item>
-          <Form.Item label={V3.s_e4e46c72} name="job_type">
-            <Select options={jobTypeOptions(t, job?.job_type)} />
-          </Form.Item>
-          <Form.Item label={V3.s_6822b55e} name="salary">
-            <Input maxLength={64} placeholder={V3.s_93ecb591} />
-          </Form.Item>
-          <Form.Item label={V3.s_62e951a6} name="status">
-            <Select options={jobStatusOptions(t, job?.status)} />
-          </Form.Item>
-          <Form.Item className="whole" label={V3.s_80802bc1} name="description">
-            <Input.TextArea rows={4} placeholder={V3.s_af4fb837} />
-          </Form.Item>
-          <Form.Item className="whole" label={V3.s_1b54982f} name="requirements">
-            <Input.TextArea rows={4} />
-          </Form.Item>
-          <Form.Item className="whole" label={V3.s_e0361480} name="note">
-            <Input.TextArea rows={3} placeholder={V3.s_c6485879} />
+        <div className="stack compact">
+          <div className="formgrid">
+            <Form.Item style={{ marginBottom: 0 }} label={V3.s_f7e2b452} name="title">
+              <Input maxLength={128} />
+            </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }} label={V3.lite_job_company_label} name="company">
+              <Input maxLength={128} />
+            </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }} label={V3.s_590157b8} name="location">
+              <Input maxLength={64} />
+            </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }} label={V3.s_6822b55e} name="salary">
+              <Input maxLength={64} />
+            </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }} label={V3.lite_job_type_label} name="job_type">
+              <Input maxLength={32} />
+            </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }} label={V3.lite_job_tags_label} name="tags">
+              <Input maxLength={128} />
+            </Form.Item>
+          </div>
+          <Form.Item style={{ marginBottom: 0 }} label={V3.s_80802bc1} name="description">
+            <Input.TextArea rows={5} />
           </Form.Item>
         </div>
       </Form>

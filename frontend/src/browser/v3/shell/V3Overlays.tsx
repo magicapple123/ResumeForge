@@ -2,12 +2,14 @@
 import { V3 } from "../../../i18n/messages/browser/v3/browserV3";
 /** Global overlays for the browser v3 shell: onboarding, space, guide, shortcuts, version, install, model. */
 import { DownloadOutlined, RightOutlined } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Drawer, Form, Input, Segmented } from "antd";
+import { Alert, Button, Checkbox, Drawer, Form, Input, Modal, Segmented } from "antd";
 import { useEffect, useState } from "react";
 import type { AiConfig, AiProtocol } from "../../core/ai/types";
 import { useI18n } from "../../../i18n/i18nContext";
+import type { BrowserVersionInfo } from "../../platform/contracts";
 import { useBrowserPlatform } from "../../platform/context";
 import { errorText } from "../../ui/errorText";
+import { LinkBtn } from "../ui/primitives";
 import { setTransientAiKey } from "./aiKey";
 import { ShortcutsDrawer, StartModal } from "./V3OverlayModals";
 import { DESKTOP_ONLY, NAV, nameOf } from "./nav";
@@ -222,15 +224,9 @@ function DesktopDrawer({ onClose }: { onClose: () => void }) {
   );
 }
 
-function VersionSummaryDrawer({
-  onClose,
-  go,
-}: {
-  onClose: () => void;
-  go: (path: string) => void;
-}) {
+function VersionSummaryModal({ onClose }: { onClose: () => void }) {
   const platform = useBrowserPlatform();
-  const [info, setInfo] = useState<{ appVersion?: string; commit?: string } | null>(null);
+  const [info, setInfo] = useState<BrowserVersionInfo | null>(null);
   useEffect(() => {
     let alive = true;
     void platform.version
@@ -243,57 +239,44 @@ function VersionSummaryDrawer({
       alive = false;
     };
   }, [platform]);
-  const links = [
-    ["/apply", V3.s_5c0094c1],
-    ["/webform", V3.s_9f447301],
-    ["/mail", V3.s_1c8e4641],
-    ["/assistant", V3.s_21387fc2],
-    ["/skills", V3.s_8483cd2b],
-  ] as const;
+  const desktopVersion = info?.latestDesktopRelease || info?.appVersion || "—";
+  const commit = info?.commit || "—";
   return (
-    <Drawer open title={V3.s_version_diff} onClose={onClose} size={500}>
-      <div className="stack">
-        <p>
-          {V3.s_version_base}
-          {info?.appVersion ?? ""}
-        </p>
-        <p className="muted">
-          {V3.s_version_build_line}
-          {info?.commit || "—"}
-          {V3.s_version_build_tail}
-        </p>
-        <div className="rule" />
-        <h2>{V3.s_platform_diff}</h2>
-        <p>{V3.s_platform_diff_body}</p>
-        <div className="stack">
-          {links.map(([path, label]) => (
-            <a
-              key={path}
-              className="line"
-              href={`#${path}`}
-              onClick={(event) => {
-                event.preventDefault();
-                onClose();
-                go(path);
-              }}
-            >
-              <span>{label}</span>
-              <RightOutlined />
-            </a>
-          ))}
-        </div>
+    // popup-ok: 只读版本信息弹窗，关闭无损失，保留 antd 默认蒙层关闭
+    <Modal open title={V3.s_version_diff} width={680} footer={null} onCancel={onClose}>
+      <div className="stack compact">
+        <strong>{V3.lite_ver_about_title}</strong>
+        <span className="muted">{V3.t_lite_ver_build_line(desktopVersion, commit)}</span>
+        <p>{V3.lite_ver_preview_copy}</p>
+        <b>{V3.lite_ver_desktop_only_label}</b>
+        <p>{V3.lite_ver_desktop_only_copy}</p>
         <Button
-          type="link"
-          className="start"
-          onClick={() => {
-            onClose();
-            go(`/settings?tab=${V3.s_96cfb158}`);
-          }}
+          type="primary"
+          icon={<DownloadOutlined />}
+          href={platform.version.desktopReleasesUrl}
+          target="_blank"
+          rel="noopener"
         >
-          {V3.s_version_details_link}
+          {V3.lite_desktop_download}
         </Button>
+        <div className="row">
+          <LinkBtn
+            href="https://github.com/magicapple123/ResumeForge"
+            target="_blank"
+            rel="noopener"
+          >
+            {V3.lite_github}
+          </LinkBtn>
+          <LinkBtn
+            href="https://github.com/magicapple123/ResumeForge/issues"
+            target="_blank"
+            rel="noopener"
+          >
+            {V3.lite_feedback}
+          </LinkBtn>
+        </div>
       </div>
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -329,7 +312,7 @@ export default function V3Overlays() {
     return <DesktopDrawer onClose={close} />;
   }
   if (overlay.id === "version") {
-    return <VersionSummaryDrawer onClose={close} go={go} />;
+    return <VersionSummaryModal onClose={close} />;
   }
   if (overlay.id === "space") {
     const activeId = platform.datasets.activeId();

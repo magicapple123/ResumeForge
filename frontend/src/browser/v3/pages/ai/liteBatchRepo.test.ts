@@ -2,8 +2,11 @@
 import { describe, expect, it } from "vitest";
 import type { JobMatchResult } from "../../../core/ai/types";
 import {
+  batchNumberMap,
   estimateMatchScore,
   findReusableItem,
+  formatBatchDate,
+  maxBatchScore,
   rankItems,
   type BatchItem,
   type BatchRecord,
@@ -72,5 +75,42 @@ describe("liteBatchRepo helpers", () => {
     ];
     expect(findReusableItem(batches, 5)?.reference_score?.score).toBe(88);
     expect(findReusableItem(batches, 6)).toBeNull();
+  });
+});
+
+function batchRecord(id: number, createdAt: string, items: BatchItem[]): BatchRecord {
+  return {
+    id,
+    requested_count: items.length,
+    completed_count: items.filter((entry) => entry.status === "done").length,
+    failed_count: items.filter((entry) => entry.status === "failed").length,
+    items,
+    model: "manual",
+    created_at: createdAt,
+    updated_at: createdAt,
+  };
+}
+
+describe("batch history helpers", () => {
+  it("maxBatchScore takes the highest score among completed items", () => {
+    const batch = batchRecord(1, "2026-12-01 10:00:00", [
+      item(1, "done", 55),
+      item(2, "done", 72),
+      item(3, "failed"),
+    ]);
+    expect(maxBatchScore(batch)).toBe(72);
+    expect(maxBatchScore(batchRecord(2, "2026-12-02 10:00:00", [item(9, "failed")]))).toBeNull();
+  });
+
+  it("batchNumberMap numbers the oldest batch as #1", () => {
+    const oldest = batchRecord(1, "2026-11-16 20:18:00", [item(1, "done", 46)]);
+    const newest = batchRecord(2, "2026-12-02 12:57:00", [item(2, "done", 55)]);
+    const map = batchNumberMap([newest, oldest]);
+    expect(map.get(oldest.id)).toBe(1);
+    expect(map.get(newest.id)).toBe(2);
+  });
+
+  it("formatBatchDate normalises a SQL timestamp to YYYY-MM-DD HH:mm", () => {
+    expect(formatBatchDate("2026-12-02 12:57:30")).toBe("2026-12-02 12:57");
   });
 });

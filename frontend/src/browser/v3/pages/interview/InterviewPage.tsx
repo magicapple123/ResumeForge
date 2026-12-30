@@ -37,30 +37,38 @@ export default function InterviewPage() {
     setParams(nextParams);
   };
 
+  const tabBar = (
+    <div className="row between wrap responsive-tabs">
+      <Segmented
+        options={[
+          { label: V3.lite_iv_tab_session, value: "session" },
+          { label: V3.lite_iv_tab_bank, value: "bank" },
+          { label: V3.lite_iv_tab_review, value: "review" },
+        ]}
+        value={tab}
+        onChange={switchTab}
+      />
+    </div>
+  );
+
   if (tab === "session" && sessionId) {
     return (
-      <LiteSessionRoom
-        key={sessionId}
-        sessionId={Number(sessionId)}
-        onExit={() => setParams({ tab: "session" })}
-        onReview={(id) => setParams({ tab: "review", new: "1", session: String(id) })}
-      />
+      <div className="stack">
+        {tabBar}
+        <LiteSessionTab />
+        <LiteSessionRoom
+          key={sessionId}
+          sessionId={Number(sessionId)}
+          onExit={() => setParams({ tab: "session" })}
+          onReview={(id) => setParams({ tab: "review", new: "1", session: String(id) })}
+        />
+      </div>
     );
   }
 
   return (
     <div className="stack">
-      <div className="row between wrap responsive-tabs">
-        <Segmented
-          options={[
-            { label: V3.lite_iv_tab_session, value: "session" },
-            { label: V3.lite_iv_tab_bank, value: "bank" },
-            { label: V3.lite_iv_tab_review, value: "review" },
-          ]}
-          value={tab}
-          onChange={switchTab}
-        />
-      </div>
+      {tabBar}
       {tab === "session" ? <LiteSessionTab /> : null}
       {tab === "bank" ? <LiteBankTab /> : null}
       {tab === "review" ? (

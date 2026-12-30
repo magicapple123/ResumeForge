@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Text mock interview room with timer, pause/resume, refresh recovery and report. */
-import { Alert, App, Button } from "antd";
+/** Text mock interview room: state, persistence and runner wiring for its Modals. */
+import { App } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
@@ -11,12 +11,12 @@ import type {
   InterviewTurnResult,
 } from "../../../core/ai/types";
 import { useBrowserPlatform } from "../../../platform/context";
+import { interviewUpdateHold } from "../../../features/pwa";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
 import LiteAiRunnerModal, { type LiteAiResultMeta } from "../ai/LiteAiRunnerModal";
-import LiteRoomConversation from "./LiteRoomConversation";
-import LiteRoomHeader from "./LiteRoomHeader";
-import LiteRoomReport from "./LiteRoomReport";
+import LiteReportModal from "./LiteReportModal";
+import LiteRoomActiveModal from "./LiteRoomActiveModal";
 import { addMessage, getSession, listMessages, saveSessionReport } from "./liteSessionRepo";
 import type { InterviewMessage, InterviewSession, Json } from "./liteRepoShared";
 
@@ -52,17 +52,6 @@ function parseState(raw: unknown, userCount: number, finished: boolean): RoomSta
     answeredCount: userCount,
     done: Boolean(record.done) || finished,
   };
-}
-
-function clock(seconds: number): string {
-  const zero = String.fromCharCode(48);
-  const m = Math.floor(seconds / 60)
-    .toString()
-    .padStart(2, zero);
-  const s = Math.floor(seconds % 60)
-    .toString()
-    .padStart(2, zero);
-  return `${m}:${s}`;
 }
 
 function transcript(messages: InterviewMessage[]): string {
@@ -128,8 +117,12 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
       alive = false;
     };
   }, [platform, sessionId, t]);
-
   const active = session?.status === "active";
+  useEffect(() => {
+    if (!active) return;
+    interviewUpdateHold.setActive(true);
+    return () => interviewUpdateHold.setActive(false);
+  }, [active]);
   useEffect(() => {
     if (!active || paused) return;
     const timer = window.setInterval(() => {
@@ -422,66 +415,72 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
     }
   };
 
-  if (loading) {
-    return <Alert type="info" showIcon title={V3.s_311e7d38} />;
-  }
-  if (error || !session || !state) {
-    return (
-      <div className="stack">
-        <Alert type="error" showIcon title={error || V3.lite_iv_empty_sessions} />
-        <div>
-          <Button onClick={onExit}>{V3.lite_room_leave}</Button>
-        </div>
-      </div>
-    );
-  }
+  const pauseAndExit = async () => {
+    if (busy) return;
+    const latest = stateRef.current;
+    const current = sessionRef.current;
+    if (latest && current && current.status === "active") {
+      setPaused(true);
+      const updated = { ...latest, elapsed: elapsedRef.current };
+      stateRef.current = updated;
+      setState(updated);
+      await saveSessionReport(
+        platform.db,
+        sessionId,
+        { ...current.report, _state: updated },
+        { status: "active", durationSeconds: elapsedRef.current },
+      );
+    }
+    onExit();
+  };
 
-  const report = session.report;
-  const finished = session.status === "finished";
-  const last = messages[messages.length - 1];
-  const needsReply = !finished && last?.role === "user";
-  const total = Math.max(session.rounds, state.plan.length, 1);
-  const progress = Math.min(total, state.currentIndex + 1);
+  const report = session?.report;
+  const finished = session?.status === "finished";
+  const total = Math.max(session?.rounds ?? 1, state?.plan.length ?? 1, 1);
+  const answeredCount = state?.answeredCount ?? 0;
+  const currentQuestion = (() => {
+    if (!state) return "";
+    const lastQuestion = [...messages]
+      .reverse()
+      .find((item) => item.role === "assistant" && item.context?.kind === "question");
+    return lastQuestion?.content || state.plan[state.currentIndex] || "";
+  })();
+  const isLastQuestion = answeredCount + 1 >= total;
 
   return (
-    <div className="stack">
-      <LiteRoomHeader
-        title={session.title || session.job_title || V3.lite_iv_generic}
-        finished={finished}
-        elapsed={elapsed}
+    <>
+      <LiteRoomActiveModal
+        open={!finished}
+        loading={loading}
+        error={error}
+        session={session}
+        messages={messages}
+        answer={answer}
+        busy={busy}
         paused={paused}
-        progress={progress}
+        elapsed={elapsed}
         total={total}
-        clock={clock}
-        onExit={onExit}
+        answeredCount={answeredCount}
+        currentQuestion={currentQuestion}
+        isLastQuestion={isLastQuestion}
+        onAnswer={setAnswer}
+        onSend={() => void send()}
+        onRetry={() => void retryTurn()}
         onPause={() => void pauseToggle()}
         onEnd={endNow}
+        onClose={() => void pauseAndExit()}
+        onLeave={onExit}
       />
-      {error ? <Alert type="error" showIcon title={error} /> : null}
-      {paused && !finished ? <Alert type="warning" showIcon title={V3.lite_room_paused} /> : null}
-      <div className="panel padded stack">
-        {finished ? (
-          <LiteRoomReport
-            report={report}
-            answered={state.answeredCount}
-            total={total}
-            messages={messages}
-            onReportRunner={openReportRunner}
-            onReview={() => onReview(sessionId)}
-          />
-        ) : (
-          <LiteRoomConversation
-            messages={messages}
-            needsReply={needsReply}
-            busy={busy}
-            paused={paused}
-            answer={answer}
-            onAnswer={setAnswer}
-            onSend={() => void send()}
-            onRetry={() => void retryTurn()}
-          />
-        )}
-      </div>
+      <LiteReportModal
+        open={finished && !!session && !!report}
+        report={report ?? {}}
+        answered={answeredCount}
+        total={total}
+        messages={messages}
+        onReportRunner={openReportRunner}
+        onReview={() => onReview(sessionId)}
+        onClose={onExit}
+      />
       {runner ? (
         <LiteAiRunnerModal
           open
@@ -495,6 +494,6 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }

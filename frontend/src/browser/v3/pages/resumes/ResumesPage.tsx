@@ -1,17 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 /** Lite resume center: real covers, template creation, search/sort, duplicate, rename, hard delete. */
-import { DeleteOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
-import { App, Button, Dropdown, Input, Modal, Popconfirm, Select } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { PlusOutlined } from "@ant-design/icons";
+import { App, Button, Input, Modal } from "antd";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import { useBrowserPlatform } from "../../../platform/context";
-import { Blank, Panel } from "../../ui/primitives";
+import { Blank, Heading, LinkBtn, More, Panel, Pick, Query } from "../../ui/primitives";
+import { shortTime } from "../../ui/data";
 import { TEMPLATE_KEYS, TEMPLATE_NAMES, templateName } from "../../ui/resumeLabels";
 import { useV3 } from "../../ui/context";
+import { buildBlocks, paperStyleOf, templateClass } from "./paperBlocks";
 import { createResume, fetchResumeRow, workFromRow } from "./resumeStore";
-import { clone, emptyWork, type TemplateKey, type Work } from "./workbenchTypes";
-import { contactText, headerText } from "./workbenchDoc";
+import {
+  TEMPLATE_COLOR,
+  TEMPLATE_ORDER,
+  clone,
+  emptyWork,
+  type TemplateKey,
+  type Work,
+} from "./workbenchTypes";
 
 interface Row {
   id: number;
@@ -20,84 +37,68 @@ interface Row {
   updated_at: string;
 }
 
-function MiniResume({ work }: { work: Work }) {
-  const name = headerText(work.doc, V3.s_name_place) || work.title || V3.lite_resume_title_default;
-  const contact = contactText(work.doc);
-  const sections = work.doc.sections
-    .map((section) => {
-      const entries = section.entries.filter((e) => !e.hidden);
-      if (section.entries.length > 0 && entries.length === 0) return null;
-      const lines = entries.flatMap((entry) =>
-        entry.items
-          .filter((item) => (item.kind === "text" ? !item.hidden : item.placement !== "hidden"))
-          .map((item) =>
-            item.kind === "text"
-              ? item.text
-              : item.kind === "field"
-                ? item.value
-                : item.values.join(" "),
-          )
-          .filter((text) => text.trim()),
-      );
-      return { key: section.key, title: section.title || section.key, lines };
-    })
-    .filter((s): s is { key: string; title: string; lines: string[] } => s !== null);
+/**
+ * Resume cover: the prototype renders the real paginated document sheet inside
+ * `.cover > div` (scaled 0.23), so the card shows the first page and the top of
+ * page two exactly like the workbench preview.
+ */
+function CoverPaper({ work }: { work: Work }) {
+  const measureRef = useRef<HTMLElement>(null);
+  const blocks = useMemo(() => buildBlocks(work, null, null), [work]);
+  const styleProps = useMemo(() => paperStyleOf(work), [work]);
+  const tpl = templateClass(work);
+  const [starts, setStarts] = useState<number[]>([0]);
+
+  useLayoutEffect(() => {
+    const root = measureRef.current;
+    if (!root) return;
+    const limit = 1122 - (work.style.top + work.style.bottom) * 3.78;
+    let used = 0;
+    const next: number[] = [0];
+    Array.from(root.children).forEach((el, i) => {
+      const h = (el as HTMLElement).offsetHeight;
+      if (i > 0 && (used + h > limit || blocks[i].breakBefore)) {
+        next.push(i);
+        used = 0;
+      }
+      used += h;
+    });
+    setStarts(next);
+  }, [blocks, work.style.top, work.style.bottom]);
+
   return (
-    <div
-      className={`rfpaper tpl-${work.template}`}
-      style={{ padding: "28px 30px", color: work.style.body || "var(--rf-text-body)" }}
-    >
-      <div style={{ textAlign: "center", color: work.style.accent || "var(--rf-brand)" }}>
-        <b style={{ fontSize: 22 }}>{name}</b>
-        {contact ? <div style={{ fontSize: 9, marginTop: 4 }}>{contact}</div> : null}
-      </div>
-      {sections.map((section) => (
-        <div key={section.key} style={{ marginTop: 12 }}>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              color: work.style.accent || "var(--rf-brand)",
-              borderBottom: "1px solid var(--rf-border)",
-              paddingBottom: 3,
-            }}
-          >
-            {section.title}
-          </div>
-          {section.lines.slice(0, 4).map((line, i) => (
-            <div
-              key={i}
-              style={{
-                fontSize: 8.5,
-                lineHeight: 1.6,
-                marginTop: 3,
-                overflow: "hidden",
-                height: 14,
-              }}
-            >
-              {line}
-            </div>
+    <>
+      <article className={`rfpaper ${tpl} measure`} style={styleProps} ref={measureRef} aria-hidden>
+        {blocks.map((block) => (
+          <Fragment key={block.id}>{block.node}</Fragment>
+        ))}
+      </article>
+      {starts.map((start, i) => (
+        <article key={i} className={`rfpaper ${tpl}`} style={styleProps}>
+          {blocks.slice(start, starts[i + 1]).map((block) => (
+            <Fragment key={block.id}>{block.node}</Fragment>
           ))}
-        </div>
+        </article>
       ))}
-    </div>
+    </>
   );
 }
 
 export default function ResumesPage() {
   const platform = useBrowserPlatform();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const { refreshKey, refresh } = useV3();
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const [works, setWorks] = useState<Record<number, Work>>({});
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState("all");
-  const [sort, setSort] = useState<"updated" | "title">("updated");
+  const [kind, setKind] = useState(V3.lite_all_templates);
+  const [sort, setSort] = useState(V3.lite_sort_updated);
   const [creating, setCreating] = useState(
     () => new URLSearchParams(window.location.search).get("new") === "1",
   );
+  const [newName, setNewName] = useState("");
   const [renaming, setRenaming] = useState<Row | null>(null);
   const [renameText, setRenameText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -130,17 +131,21 @@ export default function ResumesPage() {
     const list = rows.filter(
       (row) =>
         (!needle || row.title.toLowerCase().includes(needle)) &&
-        (kind === "all" || row.template === kind || TEMPLATE_NAMES[row.template] === kind),
+        (kind === V3.lite_all_templates ||
+          row.template === kind ||
+          TEMPLATE_NAMES[row.template] === kind),
     );
-    if (sort === "title") list.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
+    if (sort === V3.lite_sort_title_label) list.sort((a, b) => a.title.localeCompare(b.title));
     return list;
   }, [rows, q, kind, sort]);
 
-  const openNew = async (template: TemplateKey | null) => {
+  const openNew = async (template: TemplateKey | null, title?: string) => {
     if (busy) return;
     setBusy(true);
     try {
       const work = emptyWork(V3.lite_resume_title_default);
+      const name = (title ?? "").trim();
+      if (name) work.title = name;
       if (template) work.template = template;
       const saved = await createResume(platform.db, work, null, {});
       setCreating(false);
@@ -200,61 +205,45 @@ export default function ResumesPage() {
     }
   };
 
-  const templateOptions = [
-    { value: "all", label: V3.lite_all_templates },
-    ...TEMPLATE_KEYS.map((key) => ({ value: key, label: templateName(key) })),
-  ];
+  const templates = TEMPLATE_KEYS.map((key) => templateName(key));
+  const openCreate = () => {
+    setNewName("");
+    setCreating(true);
+  };
+  const confirmRemove = (row: Row) =>
+    modal.confirm({
+      title: V3.lite_delete_resume_title,
+      content: V3.lite_delete_resume_body,
+      okText: V3.lite_confirm_delete_resume,
+      cancelText: V3.lite_cancel,
+      okButtonProps: { danger: true },
+      onOk: () => remove(row),
+    });
 
   return (
     <>
-      <div className="ph row between wrap">
-        <h1>{V3.s_1106f0c7}</h1>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-          {V3.lite_new_resume_title}
-        </Button>
-      </div>
+      <Heading
+        title={V3.s_1106f0c7}
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            {V3.lite_new_resume_title}
+          </Button>
+        }
+      />
       <div className="row wrap cvfilters">
-        <Input.Search
-          allowClear
-          aria-label={V3.lite_search}
-          placeholder={V3.lite_search}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          style={{ maxWidth: 320 }}
-        />
-        <Select
-          aria-label={V3.lite_template_label}
-          value={kind}
-          onChange={setKind}
-          options={templateOptions}
-          style={{ minWidth: 150 }}
-        />
-        <Select
-          aria-label={V3.lite_sort_updated}
+        <Query v={q} set={setQ} hint={V3.lite_search_resume_ph} />
+        <Pick list={[V3.lite_all_templates, ...templates]} value={kind} onChange={setKind} />
+        <Pick
+          list={[V3.lite_sort_updated, V3.lite_sort_title_label]}
           value={sort}
-          onChange={(value) => setSort(value as "updated" | "title")}
-          options={[
-            { value: "updated", label: V3.lite_sort_updated },
-            { value: "title", label: V3.lite_sort_title_label },
-          ]}
-          style={{ minWidth: 130 }}
+          onChange={setSort}
         />
       </div>
       {loading ? (
         <div className="v3-loading">{V3.s_300ee3de}</div>
       ) : visible.length === 0 ? (
-        <Blank title={rows.length === 0 ? V3.lite_empty_resume_title : V3.s_da535254}>
-          {rows.length === 0 ? (
-            <div className="stack">
-              <span className="muted">{V3.lite_empty_resume_body}</span>
-              <div className="row wrap">
-                <Button type="primary" onClick={() => void openNew(null)}>
-                  {V3.lite_new_resume}
-                </Button>
-                <Button onClick={() => setCreating(true)}>{V3.lite_from_template}</Button>
-              </div>
-            </div>
-          ) : null}
+        <Blank title={V3.lite_resumes_blank}>
+          <Button onClick={openCreate}>{V3.lite_new_resume}</Button>
         </Blank>
       ) : (
         <div className="cvgrid">
@@ -271,67 +260,36 @@ export default function ResumesPage() {
                     if (e.key === "Enter") navigate(`/resumes/preview?resume_id=${row.id}`);
                   }}
                 >
-                  <div>{work ? <MiniResume work={work} /> : null}</div>
+                  <div>{work ? <CoverPaper work={work} /> : null}</div>
                 </div>
-                <div className="lp stack tight">
+                <div className="lp">
                   <b>{row.title}</b>
-                  <small className="muted">
-                    {templateName(row.template)} · {row.updated_at?.slice(0, 16)}
+                  <small>
+                    {templateName(row.template)} · {shortTime(row.updated_at)}
                   </small>
                   <div className="row wrap">
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => navigate(`/resumes/edit?resume_id=${row.id}`)}
-                    >
+                    <LinkBtn onClick={() => navigate(`/resumes/edit?resume_id=${row.id}`)}>
                       {V3.lite_edit}
-                    </Button>
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => navigate(`/resumes/preview?resume_id=${row.id}`)}
-                    >
+                    </LinkBtn>
+                    <LinkBtn onClick={() => navigate(`/resumes/preview?resume_id=${row.id}`)}>
                       {V3.lite_preview}
-                    </Button>
-                    <Dropdown
-                      trigger={["click"]}
-                      menu={{
-                        items: [
-                          { key: "rename", label: V3.lite_rename },
-                          { key: "dup", label: V3.lite_duplicate },
-                        ],
-                        onClick: ({ key }) => {
-                          if (key === "rename") {
+                    </LinkBtn>
+                    <More
+                      items={[
+                        [
+                          V3.lite_rename,
+                          () => {
                             setRenaming(row);
                             setRenameText(row.title);
-                          } else void duplicate(row);
-                        },
-                      }}
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        aria-label={V3.lite_open_menu}
-                        icon={<MoreOutlined />}
-                      />
-                    </Dropdown>
+                          },
+                        ],
+                        [V3.lite_duplicate_resume, () => void duplicate(row)],
+                      ]}
+                    />
                     <div className="stretch" />
-                    <Popconfirm
-                      title={V3.lite_delete_resume_title}
-                      description={V3.lite_delete_resume_body}
-                      okButtonProps={{ danger: true }}
-                      okText={V3.lite_confirm_delete_resume}
-                      cancelText={V3.lite_cancel}
-                      onConfirm={() => remove(row)}
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        danger
-                        aria-label={V3.lite_delete}
-                        icon={<DeleteOutlined />}
-                      />
-                    </Popconfirm>
+                    <LinkBtn danger onClick={() => confirmRemove(row)}>
+                      {V3.lite_delete}
+                    </LinkBtn>
                   </div>
                 </div>
               </Panel>
@@ -344,17 +302,45 @@ export default function ResumesPage() {
         open={creating}
         title={V3.lite_new_resume_title}
         onCancel={() => setCreating(false)}
-        footer={null}
-        width={620}
-      >
-        <div className="stack">
-          <Button block onClick={() => void openNew(null)} loading={busy || undefined}>
-            {V3.lite_new_resume} · {V3.lite_blank_desc}
+        mask={{ closable: false }}
+        width={680}
+        footer={
+          <Button
+            type="primary"
+            loading={busy || undefined}
+            onClick={() => void openNew(null, newName)}
+          >
+            {V3.lite_create_blank_resume}
           </Button>
-          <div className="muted">{V3.lite_from_template}</div>
+        }
+      >
+        <div className="stack compact">
+          <Input
+            aria-label={V3.s_95b3e453}
+            placeholder={V3.s_95b3e453}
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+          />
           <div className="tpls">
             {TEMPLATE_KEYS.map((key) => (
-              <Button key={key} onClick={() => void openNew(key)} disabled={busy || undefined}>
+              <Button
+                key={key}
+                onClick={() => void openNew(key, newName)}
+                disabled={busy || undefined}
+              >
+                <div
+                  className="mini"
+                  style={
+                    {
+                      "--t": TEMPLATE_COLOR[Math.max(0, TEMPLATE_ORDER.indexOf(key))],
+                    } as CSSProperties
+                  }
+                >
+                  <b>{V3.s_be4c2616}</b>
+                  <i />
+                  <i />
+                  <i />
+                </div>
                 {templateName(key)}
               </Button>
             ))}

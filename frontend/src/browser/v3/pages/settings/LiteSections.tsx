@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Settings sections that replace removed desktop-only tabs in ResumeForge Lite. */
 import { Alert, Button, Tag } from "antd";
+import { DownloadOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type { AiConfig, AiTestResult } from "../../../core/ai/types";
-import type {
-  BackupHistoryEntry,
-  BrowserVersionInfo,
-  UpdateState,
-} from "../../../platform/contracts";
+import type { BackupHistoryEntry, UpdateState } from "../../../platform/contracts";
 import { useBrowserPlatform } from "../../../platform/context";
+import { updateStatusKey } from "../../../features/pwa/updateStatus";
 import { downloadBlob } from "../../../ui/download";
 import { browserErrorKey, errorText } from "../../../ui/errorText";
 import { formatBytes, formatDateTime } from "../../../ui/format";
 import { useV3 } from "../../ui/context";
 import { useAsyncData } from "../../ui/data";
-import { Panel, Pick } from "../../ui/primitives";
-import BackupActions from "./BackupActions";
+import { LinkBtn, Panel, Pick } from "../../ui/primitives";
+import LiteRestoreModal from "./LiteRestoreModal";
 
 export function AiSection() {
   const platform = useBrowserPlatform();
@@ -93,24 +91,59 @@ function resultText(result: AiTestResult): string {
 }
 
 export function DataSection() {
+  const platform = useBrowserPlatform();
+  const { t, locale } = useI18n();
+  const { message, refresh, open } = useV3();
+  const [exporting, setExporting] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const history = useAsyncData<BackupHistoryEntry[]>(() => platform.backup.history(), [platform]);
+  const last = history.data?.[0];
+  const exportAll = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const exported = await platform.backup.exportAll();
+      downloadBlob(exported.blob, exported.filename);
+      message.success(V3.t_182a9b05(exported.filename));
+      history.setData(await platform.backup.history());
+      refresh();
+    } catch (error) {
+      message.error(errorText(t, error));
+    } finally {
+      setExporting(false);
+    }
+  };
   return (
     <>
       <Panel title={V3.lite_set_data}>
-        <div className="padded stack">
+        <div className="lp stack">
           <Alert type="warning" showIcon title={V3.lite_data_warning} />
-          <div className="rule">
-            <b>{V3.lite_backup_all}</b>
-            <p>{V3.lite_only_lite_backup}</p>
-            <BackupActions />
+          <div className="lr">
+            <div className="grow">
+              <strong>{V3.s_656cd58f}</strong>
+              <small>{last ? formatDateTime(last.createdAt, locale) : V3.lite_backup_never}</small>
+            </div>
+            <Button loading={exporting} onClick={() => void exportAll()}>
+              {V3.lite_backup_all}
+            </Button>
+          </div>
+          <div className="lr">
+            <div className="grow">
+              <strong>{V3.lite_restore_title}</strong>
+              <small>{V3.lite_only_lite_backup}</small>
+            </div>
+            <Button onClick={() => setRestoreOpen(true)}>{V3.lite_select_backup}</Button>
+          </div>
+          <div className="lr">
+            <div className="grow">
+              <strong>{V3.lite_migrate_desktop}</strong>
+              <small>{V3.lite_migrate_hint}</small>
+            </div>
+            <LinkBtn onClick={() => open("version")}>{V3.lite_learn_more}</LinkBtn>
           </div>
         </div>
       </Panel>
-      <Panel title={V3.lite_migrate_desktop}>
-        <div className="padded stack">
-          <p>{V3.lite_migrate_hint}</p>
-          <p>{V3.lite_desktop_migrate_note}</p>
-        </div>
-      </Panel>
+      <LiteRestoreModal open={restoreOpen} onClose={() => setRestoreOpen(false)} />
     </>
   );
 }
@@ -243,7 +276,7 @@ export function AppSection() {
         <div className="row between wrap">
           <b>{V3.lite_offline_resources}</b>
           <Tag color={update.updateAvailable ? "blue" : "default"} bordered={false}>
-            {update.updateAvailable ? V3.lite_ver_update_ready : V3.lite_ver_update_none}
+            {t(updateStatusKey(update, platform.pwa.isOffline()))}
           </Tag>
         </div>
         <small className="muted">
@@ -256,115 +289,67 @@ export function AppSection() {
   );
 }
 
-export function AboutSection() {
-  const platform = useBrowserPlatform();
-  const { locale } = useI18n();
-  const { open } = useV3();
-  const info = useAsyncData<BrowserVersionInfo>(() => platform.version.getInfo(), [platform]);
-  const v = info.data;
-  const none = V3.lite_ver_none;
-  const rows: [string, string][] = v
-    ? [
-        [V3.lite_ver_browser_version, v.browserVersion || none],
-        [V3.lite_ver_commit, v.commit || none],
-        [V3.lite_ver_build_time, v.builtAt ? formatDateTime(v.builtAt, locale) : none],
-        [V3.lite_ver_desktop_latest, v.latestDesktopRelease || none],
-      ]
-    : [];
-  const changes = v?.summary.items ?? [];
+function AboutCard() {
   const download = () => {
     window.open(
-      v?.desktopReleaseUrl || "https://github.com/magicapple123/ResumeForge/releases",
+      "https://github.com/magicapple123/ResumeForge/releases/latest",
       "_blank",
       "noopener,noreferrer",
     );
   };
   return (
+    <div className="stack compact">
+      <strong>{V3.lite_about_preview_title}</strong>
+      <span className="muted">{V3.lite_about_reference}</span>
+      <p>{V3.lite_about_intro}</p>
+      <b>{V3.lite_about_desktop_only}</b>
+      <p>{V3.lite_about_desktop_desc}</p>
+      <Button type="primary" icon={<DownloadOutlined />} onClick={download}>
+        {V3.lite_desktop_download}
+      </Button>
+      <div className="row">
+        <LinkBtn
+          onClick={() =>
+            window.open(
+              "https://github.com/magicapple123/ResumeForge",
+              "_blank",
+              "noopener,noreferrer",
+            )
+          }
+        >
+          {V3.lite_github}
+        </LinkBtn>
+        <LinkBtn
+          onClick={() =>
+            window.open(
+              "https://github.com/magicapple123/ResumeForge/issues",
+              "_blank",
+              "noopener,noreferrer",
+            )
+          }
+        >
+          {V3.lite_feedback}
+        </LinkBtn>
+      </div>
+    </div>
+  );
+}
+
+export function AboutSection() {
+  return (
     <Panel title={V3.lite_set_about}>
-      <div className="padded stack">
-        <div>
-          <b>{V3.lite_about_title}</b>
-          <p>{V3.lite_about_tagline}</p>
-          <small className="muted">{V3.lite_about_desc}</small>
-        </div>
-        <div className="stack compact">
-          {rows.map(([label, value]) => (
-            <div className="row between wrap" key={label}>
-              <span className="muted">{label}</span>
-              <span>{value}</span>
-            </div>
-          ))}
-        </div>
-        <div>
-          <b>{V3.lite_ver_preview_diff}</b>
-          <p>{V3.lite_ver_preview_note}</p>
-        </div>
-        <div>
-          <b>{V3.lite_ver_browser_changes}</b>
-          {changes.length > 0 ? (
-            <ul>
-              {changes.map((item, index) => (
-                <li key={index}>{item}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">{none}</p>
-          )}
-        </div>
-        <div>
-          <b>{V3.lite_ver_desktop_only}</b>
-          <p>{V3.lite_ver_desktop_only_body}</p>
-        </div>
-        <div className="row wrap">
-          <Button
-            onClick={() =>
-              window.open(
-                "https://github.com/magicapple123/ResumeForge",
-                "_blank",
-                "noopener,noreferrer",
-              )
-            }
-          >
-            {V3.lite_github}
-          </Button>
-          <Button
-            onClick={() =>
-              window.open(
-                "https://github.com/magicapple123/ResumeForge/issues",
-                "_blank",
-                "noopener,noreferrer",
-              )
-            }
-          >
-            {V3.lite_feedback}
-          </Button>
-          <Button type="primary" onClick={download}>
-            {V3.lite_desktop_download}
-          </Button>
-          <Button onClick={() => open("desktop")}>{V3.lite_view}</Button>
-        </div>
+      <div className="lp stack">
+        <AboutCard />
       </div>
     </Panel>
   );
 }
 
 export function DesktopSection() {
-  const { open } = useV3();
   return (
-    <Panel title={V3.lite_desktop_full_title}>
-      <div className="padded stack">
-        <p>{V3.lite_desktop_body}</p>
-        <ul>
-          <li>{V3.lite_desktop_point_mail}</li>
-          <li>{V3.lite_desktop_point_track}</li>
-          <li>{V3.lite_desktop_point_ai}</li>
-        </ul>
-        <small className="muted">{V3.lite_desktop_migrate_note}</small>
-        <div className="row wrap">
-          <Button type="primary" onClick={() => open("desktop")}>
-            {V3.lite_desktop_download}
-          </Button>
-        </div>
+    <Panel title={V3.lite_set_desktop}>
+      <div className="lp stack">
+        <AboutCard />
       </div>
     </Panel>
   );
