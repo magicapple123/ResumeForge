@@ -321,13 +321,17 @@ function createHarness(source, options = {}) {
           for (const request of requests) {
             const response = await fetchLike(request);
             if (!response || !response.ok) throw new Error(`precache failed: ${request.url}`);
-            map.set(request.url, response);
+            // Simulate Vite preview / CDN responses carrying `Vary: Origin`: precache requests have
+            // no Origin header while module-script requests do, so cache.match must ignore Vary.
+            map.set(request.url, { ...response, varyOrigin: true });
           }
         },
         async match(input, matchOptions = {}) {
           const url = absolute(input);
           if (matchOptions.ignoreSearch) url.search = "";
-          return map.get(url.href);
+          const entry = map.get(url.href);
+          if (entry?.varyOrigin && !matchOptions.ignoreVary) return undefined;
+          return entry;
         },
         async put(input, response) {
           map.set(absolute(input).href, response);

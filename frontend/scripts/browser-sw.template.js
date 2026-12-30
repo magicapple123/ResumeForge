@@ -102,7 +102,7 @@ async function handleNavigation(request) {
   if (response && response.ok) return response;
   try {
     const cache = await caches.open(CACHE_NAME);
-    const fallback = await cache.match(NAVIGATION_FALLBACK);
+    const fallback = await cache.match(NAVIGATION_FALLBACK, { ignoreVary: true });
     if (fallback) return fallback;
   } catch (error) {
     // Cache Storage unavailable: return the network response/error below.
@@ -112,7 +112,7 @@ async function handleNavigation(request) {
 
 async function handleStatic(request) {
   const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request, { ignoreSearch: true });
+  const cached = await cache.match(request, { ignoreSearch: true, ignoreVary: true });
   if (cached) return cached;
   const response = await fetch(request);
   // Only successful same-origin basic responses enter Cache Storage; opaque/cors/error responses never do.
