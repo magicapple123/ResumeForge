@@ -103,6 +103,32 @@ describe("applyBrowserUpdateSafely", () => {
     expect(saveGate.applyUpdate).toHaveBeenCalledTimes(1);
   });
 
+  it("blocks when another tab is unsafe, including when the probe throws", async () => {
+    const gate = createGate();
+    const outcome = await applyBrowserUpdateSafely({
+      pwa: gate.pwa,
+      hasUnsavedChanges: false,
+      otherTabUnsafe: async () => true,
+    });
+    expect(outcome).toBe("blockedOtherTab");
+    expect(gate.applyUpdate).not.toHaveBeenCalled();
+    const throwing = createGate();
+    await expect(
+      applyBrowserUpdateSafely({
+        pwa: throwing.pwa,
+        otherTabUnsafe: () => {
+          throw new Error("channel closed");
+        },
+      }),
+    ).resolves.toBe("blockedOtherTab");
+    expect(throwing.applyUpdate).not.toHaveBeenCalled();
+    const clean = createGate();
+    await expect(
+      applyBrowserUpdateSafely({ pwa: clean.pwa, otherTabUnsafe: async () => false }),
+    ).resolves.toBe("applied");
+    expect(clean.applyUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it("reports failed when applyUpdate rejects or leaves an error code", async () => {
     const rejecting = createGate();
     rejecting.applyUpdate.mockRejectedValueOnce(new Error("worker gone"));

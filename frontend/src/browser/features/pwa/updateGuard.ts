@@ -6,7 +6,8 @@
  */
 import type { PwaPort } from "../../platform/contracts";
 
-export type BrowserUpdateOutcome = "applied" | "blocked" | "saveFailed" | "failed" | "noUpdate";
+export type BrowserUpdateOutcome =
+  "applied" | "blocked" | "blockedOtherTab" | "saveFailed" | "failed" | "noUpdate";
 
 export type UnsavedChangesInput = boolean | (() => boolean | Promise<boolean>);
 
@@ -15,6 +16,8 @@ export interface BrowserUpdateGuardOptions {
   hasUnsavedChanges?: UnsavedChangesInput;
   /** Must resolve true only after the pending edits were persisted successfully. */
   saveBeforeUpdate?: () => boolean | Promise<boolean>;
+  /** Probes sibling tabs; resolves true while another tab has unsaved edits or an active interview. */
+  otherTabUnsafe?: () => boolean | Promise<boolean>;
 }
 
 async function readDirty(value: UnsavedChangesInput | undefined): Promise<boolean> {
@@ -43,6 +46,16 @@ export async function applyBrowserUpdateSafely(
       return "saveFailed";
     }
     if (!saved) return "saveFailed";
+  }
+  if (options.otherTabUnsafe) {
+    let unsafe: boolean;
+    try {
+      unsafe = Boolean(await options.otherTabUnsafe());
+    } catch {
+      // Fail closed: if sibling tabs cannot be checked, never force a reload over their work.
+      unsafe = true;
+    }
+    if (unsafe) return "blockedOtherTab";
   }
   try {
     await options.pwa.applyUpdate();

@@ -45,6 +45,7 @@ export interface VersionDrawerProps {
   pwa: PwaPort;
   hasUnsavedChanges?: UnsavedChangesInput;
   onSaveBeforeUpdate?: () => boolean | Promise<boolean>;
+  otherTabUnsafe?: () => boolean | Promise<boolean>;
   /** Invoked by the Later button; defaults to closing the drawer. */
   onLaterUpdate?: () => void;
 }
@@ -56,6 +57,7 @@ export function VersionDrawer({
   pwa,
   hasUnsavedChanges,
   onSaveBeforeUpdate,
+  otherTabUnsafe,
   onLaterUpdate,
 }: VersionDrawerProps) {
   const { t, locale } = useI18n();
@@ -64,6 +66,7 @@ export function VersionDrawer({
     pwa,
     hasUnsavedChanges,
     saveBeforeUpdate: onSaveBeforeUpdate,
+    otherTabUnsafe,
   });
   const { info, loading, failed, reload } = useVersionInfo(version, open);
   const unknown = t("browserPwa.version.unknown");

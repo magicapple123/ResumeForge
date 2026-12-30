@@ -14,6 +14,7 @@ export interface UpdatePromptProps {
   pwa: PwaPort;
   hasUnsavedChanges?: UnsavedChangesInput;
   onSaveBeforeUpdate?: () => boolean | Promise<boolean>;
+  otherTabUnsafe?: () => boolean | Promise<boolean>;
   onOpenVersion?: () => void;
 }
 
@@ -21,6 +22,7 @@ export function UpdatePrompt({
   pwa,
   hasUnsavedChanges,
   onSaveBeforeUpdate,
+  otherTabUnsafe,
   onOpenVersion,
 }: UpdatePromptProps) {
   const { t } = useI18n();
@@ -29,6 +31,7 @@ export function UpdatePrompt({
     pwa,
     hasUnsavedChanges,
     saveBeforeUpdate: onSaveBeforeUpdate,
+    otherTabUnsafe,
   });
   const [dismissed, setDismissed] = useState(false);
   if (!update.updateAvailable || dismissed) return null;

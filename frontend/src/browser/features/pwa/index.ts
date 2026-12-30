@@ -24,3 +24,12 @@ export type {
 } from "./updateGuard";
 export { isWarningNotice, updateNoticeKey, updateStatusKey } from "./updateStatus";
 export type { UpdateNoticeOutcome } from "./updateStatus";
+
+export { createUpdateTabCoordinator, interviewUpdateHold, isHoldActive } from "./updateTabs";
+export type {
+  UpdateBlockReason,
+  UpdateHoldState,
+  UpdateTabChannel,
+  UpdateTabCoordinator,
+  UpdateTabPeer,
+} from "./updateTabs";

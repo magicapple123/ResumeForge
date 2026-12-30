@@ -33,6 +33,8 @@ export default {
   "browserPwa.update.apply": "Update now",
   "browserPwa.update.later": "Later",
   "browserPwa.update.blockedDirty": "Save your changes before updating",
+  "browserPwa.update.blockedOtherTab":
+    "Another tab has unsaved edits or an interview in progress. Finish there before updating.",
   "browserPwa.update.saveFailed": "Save failed, update not started",
   "browserPwa.update.applyFailed": "Update failed, refresh and try again",
   "browserPwa.update.loadFailed": "Could not load version info, try again",

@@ -77,6 +77,10 @@ export default function LiteJobBatchPanel({
   const ctxRef = useRef<BatchContext | null>(null);
   const canceledRef = useRef(false);
   const resolvedRef = useRef(false);
+  // The shared runner calls onResult and then onClose in the same tick. After a successful
+  // result the batch has already advanced to the next job, so that trailing close must not
+  // clear the newly opened runner or cancel the remaining jobs.
+  const resultCloseRef = useRef(false);
   const modelRef = useRef("manual");
 
   useEffect(() => {
@@ -212,6 +216,7 @@ export default function LiteJobBatchPanel({
     const force = forceOverride ?? runMode === "force";
     const initial = selectedJobs.map((job) => snapshot(job, "pending"));
     canceledRef.current = false;
+    resultCloseRef.current = false;
     modelRef.current = "manual";
     ctxRef.current = {
       items: initial,
@@ -242,12 +247,17 @@ export default function LiteJobBatchPanel({
   };
 
   const handleRunnerClose = () => {
+    if (resultCloseRef.current) {
+      resultCloseRef.current = false;
+      return;
+    }
     setRunner(null);
     if (resolvedRef.current) return;
     void cancelBatch();
   };
 
   const handleRunnerResult = (result: unknown, model: string) => {
+    resultCloseRef.current = true;
     resolvedRef.current = true;
     const ctx = ctxRef.current;
     const job = runner?.job;

@@ -4,7 +4,7 @@ import { V3 } from "../../../i18n/messages/browser/v3/browserV3";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { Alert, App, Button, Space } from "antd";
 import type { MenuProps } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import AppShellScaffold from "../../../features/shell/AppShellScaffold";
 import { navigationPageLabelKey } from "../../../features/shell/navigationConfig";
@@ -12,7 +12,13 @@ import { useI18n } from "../../../i18n/i18nContext";
 import { useThemeMode, setThemeMode } from "../../../features/theme/themeStore";
 import { useMediaQuery } from "../ui/data";
 import type { SaveStatus } from "../../core/model";
-import { OfflineBanner, UpdatePrompt } from "../../features/pwa";
+import {
+  OfflineBanner,
+  UpdatePrompt,
+  createUpdateTabCoordinator,
+  interviewUpdateHold,
+  type UpdateTabCoordinator,
+} from "../../features/pwa";
 import { useBrowserPlatform } from "../../platform/context";
 import { browserPageLabelKey } from "../../ui/browserNavigation";
 import { dirtyTracker } from "../../ui/dirtyTracker";
@@ -55,6 +61,8 @@ export default function V3Shell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [overlay, setOverlay] = useState<GlobalOverlay | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(platform.db.getSaveStatus());
+  const [interviewActive, setInterviewActive] = useState(() => interviewUpdateHold.isActive());
+  const tabsRef = useRef<UpdateTabCoordinator | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [ack, setAck] = useState<boolean | null>(null);
   const [systemDark, setSystemDark] = useState(
@@ -117,6 +125,46 @@ export default function V3Shell() {
       alive = false;
     };
   }, [platform]);
+
+  const publishTabHold = useCallback(() => {
+    tabsRef.current?.setLocalHold({
+      dirty: dirtyTracker.isDirty(),
+      saving: platform.db.getSaveStatus().status === "saving",
+      interviewing: interviewUpdateHold.isActive(),
+    });
+  }, [platform]);
+
+  useEffect(() => {
+    const tabs = createUpdateTabCoordinator();
+    tabsRef.current = tabs;
+    tabs.start();
+    publishTabHold();
+    const offDirty = dirtyTracker.subscribe(publishTabHold);
+    const offInterview = interviewUpdateHold.subscribe((active) => {
+      setInterviewActive(active);
+      publishTabHold();
+    });
+    const onPageHide = () => tabs.close();
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      offDirty();
+      offInterview();
+      tabs.close();
+      if (tabsRef.current === tabs) tabsRef.current = null;
+    };
+  }, [publishTabHold]);
+
+  useEffect(() => {
+    publishTabHold();
+  }, [publishTabHold, saveStatus.status, interviewActive]);
+
+  const otherTabUnsafe = useCallback(async () => {
+    const tabs = tabsRef.current;
+    if (!tabs) return false;
+    const peers = await tabs.probePeers();
+    return peers.length > 0;
+  }, []);
 
   useEffect(() => {
     // Route change: close transient navigation; the first-run notice stays until acknowledged.
@@ -214,7 +262,10 @@ export default function V3Shell() {
   const labelKey = key === path ? browserPageLabelKey(path) : navigationPageLabelKey(key);
 
   const updateBlocked =
-    dirtyTracker.isDirty() || saveStatus.status === "saving" || saveStatus.status === "error";
+    dirtyTracker.isDirty() ||
+    saveStatus.status === "saving" ||
+    saveStatus.status === "error" ||
+    interviewActive;
   const reloadSaved = async () => {
     try {
       await platform.db.reload();
@@ -266,6 +317,7 @@ export default function V3Shell() {
             <UpdatePrompt
               pwa={platform.pwa}
               hasUnsavedChanges={updateBlocked}
+              otherTabUnsafe={otherTabUnsafe}
               onOpenVersion={() => setOverlay({ id: "version" })}
             />
             {saveStatus.status === "error" ? (
