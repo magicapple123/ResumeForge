@@ -25,8 +25,9 @@ overrides:
   # 一起升才会真的破）。
   # 2026-12-05：GHSA-3924-r96c-gp9w（low）影响 11.0.6–11.0.9，11.0.10 修复；
   # 同一 major 内的补丁升级，不改导出形态。
-  minimatch@9: 11.0.10
-  minimatch@10: 11.0.10
+  # 2026-12-30：Dependabot #85（medium）要求 minimatch >= 11.0.25，9/10 两条传递链统一到 11.0.31。
+  minimatch@9: 11.0.31
+  minimatch@10: 11.0.31
   # GHSA-25mm-r35j-6hgm（high，node-tar 解包失败后 PEND/UNPEND 失衡，UnpackSync 不再返回）：
   # 7.5.22 起受影响，唯一修复版是 8.0.0。只被打包工具链（app-builder-lib / node-gyp）在
   # 构建期解包仓库自己产生的归档时使用，运行时不加载；8.x 要求 Node >=22，而 CI 全部作业
@@ -52,3 +53,6 @@ allowBuilds:
   # electron-builder-squirrel-windows → electron-winstaller 的 install 脚本
   # (node ./script/select-7z-arch.js)。pnpm 12 遇到被忽略的 build script 是硬失败。
   electron-winstaller: true
+
+minimumReleaseAgeExclude:
+  - minimatch@11.0.31
