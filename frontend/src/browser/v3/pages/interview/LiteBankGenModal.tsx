@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Form modal collecting parameters before running AI question-bank generation. */
-import { Alert, Button, Input, Modal, Segmented } from "antd";
-import { useState } from "react";
+import { Alert, Button, Input, Modal, Segmented, Select } from "antd";
+import { useMemo, useState } from "react";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type { AiWorkflowInput } from "../../../core/ai/types";
 import { resumeAiTextFromContent } from "../../../domain/resumeDocument";
 import { LinkBtn, Pick } from "../../ui/primitives";
 import { useV3 } from "../../ui/context";
+import {
+  bankDisplayTitle,
+  GENERIC_JOB_VALUE,
+  jobSelectOptions,
+  NO_RESUME_VALUE,
+  resumeSelectOptions,
+} from "./liteBankRepo";
 import type { BankRecord, LiteJob, LiteResume } from "./liteRepoShared";
 
 export interface BankDraft {
@@ -33,20 +40,59 @@ const COUNTS = ["3", "5", "8"];
 
 export default function LiteBankGenModal({ bank, jobs, resumes, onClose, onRun, onManual }: Props) {
   const { message } = useV3();
-  const [jobKey, setJobKey] = useState(
-    bank?.job_id ? String(bank.job_id) : jobs[0] ? String(jobs[0].id) : "",
-  );
+  // Appending keeps the bank's own job / resume binding: only a bank being created may link.
+  const appending = bank !== null;
+  const [jobKey, setJobKey] = useState(() => {
+    if (bank) return bank.job_id === null ? GENERIC_JOB_VALUE : String(bank.job_id);
+    return jobs[0] ? String(jobs[0].id) : GENERIC_JOB_VALUE;
+  });
   const [typeLabel, setTypeLabel] = useState(V3.lite_iv_bank_type_base);
   const [count, setCount] = useState("5");
   const [custom, setCustom] = useState("");
   const [way, setWay] = useState(V3.lite_ai_manual);
   const [aiText, setAiText] = useState("");
-  const [resumeKey, setResumeKey] = useState(bank?.resume_id ? String(bank.resume_id) : "");
+  const [resumeKey, setResumeKey] = useState(() =>
+    bank && bank.resume_id !== null ? String(bank.resume_id) : NO_RESUME_VALUE,
+  );
+
+  // Job options are keyed by job id; the trailing option means "no linked job" and is the
+  // only way to build a temporary material bank (job_id stays NULL).
+  const jobOptions = useMemo(() => {
+    const options = jobSelectOptions(jobs, V3.lite_iv_bank_no_job);
+    // The linked job may already be gone; keep its snapshot selectable instead of rebinding.
+    if (bank && bank.job_id !== null && !jobs.some((item) => item.id === bank.job_id)) {
+      options.unshift({
+        value: String(bank.job_id),
+        label: bankDisplayTitle(bank, `#${bank.job_id}`),
+      });
+    }
+    return options;
+  }, [bank, jobs]);
+  const resumeOptions = useMemo(() => {
+    const options = resumeSelectOptions(resumes, V3.lite_iv_no_resume);
+    if (bank && bank.resume_id !== null && !resumes.some((item) => item.id === bank.resume_id)) {
+      options.push({
+        value: String(bank.resume_id),
+        label: bank.resume_title || `#${bank.resume_id}`,
+      });
+    }
+    return options;
+  }, [bank, resumes]);
 
   const job = jobs.find((item) => String(item.id) === jobKey) ?? null;
   const resume = resumes.find((item) => String(item.id) === resumeKey) ?? null;
-  const jobTitle = job?.title || bank?.job_title || "";
-  const company = job?.company || bank?.company || "";
+  const jobTitle = job?.title || (bank ? bank.job_title : "");
+  const company = job?.company || (bank ? bank.company : "");
+  const jobValue = job
+    ? String(job.id)
+    : appending && bank.job_id !== null
+      ? String(bank.job_id)
+      : GENERIC_JOB_VALUE;
+  const resumeValue = resume
+    ? String(resume.id)
+    : appending && bank.resume_id !== null
+      ? String(bank.resume_id)
+      : NO_RESUME_VALUE;
   const prompt = `${V3.lite_iv_bank_prompt}${jobTitle || V3.lite_iv_generic}`;
   const manual = way === V3.lite_ai_manual;
 
@@ -70,7 +116,12 @@ export default function LiteBankGenModal({ bank, jobs, resumes, onClose, onRun, 
             .join("\n\n"),
         }
       : bank
-        ? { id: bank.job_id, title: bank.job_title, company: bank.company, description: "" }
+        ? {
+            id: bank.job_id,
+            title: bank.job_title,
+            company: bank.company,
+            description: custom.trim(),
+          }
         : jobTitle
           ? { title: jobTitle, company, description: custom.trim() }
           : undefined;
@@ -84,11 +135,12 @@ export default function LiteBankGenModal({ bank, jobs, resumes, onClose, onRun, 
     };
     const draft: BankDraft = {
       bankId: bank?.id ?? null,
-      jobId: job?.id ?? bank?.job_id ?? null,
+      // Creating links the picked job by id; appending never rebinds the stored job.
+      jobId: bank ? bank.job_id : (job?.id ?? null),
       jobTitle: jobTitle || V3.lite_iv_generic,
       company,
-      resumeId: resume?.id ?? null,
-      resumeTitle: resume?.title ?? "",
+      resumeId: bank ? bank.resume_id : (resume?.id ?? null),
+      resumeTitle: bank ? bank.resume_title : (resume?.title ?? ""),
       job: jobInput,
       input,
     };
@@ -103,7 +155,8 @@ export default function LiteBankGenModal({ bank, jobs, resumes, onClose, onRun, 
     onRun(draft);
   };
 
-  const saveOff = !bank && jobs.length === 0 && !custom.trim();
+  // A temporary material bank (no linked job) needs material text to generate anything.
+  const saveOff = !bank && job === null && !custom.trim();
 
   return (
     <Modal
@@ -119,20 +172,23 @@ export default function LiteBankGenModal({ bank, jobs, resumes, onClose, onRun, 
       }
     >
       <div className="stack compact">
-        <Pick
-          list={jobs.map((item) => item.title)}
-          value={jobTitle || undefined}
-          onChange={(title) => {
-            const found = jobs.find((item) => item.title === title);
-            if (found) setJobKey(String(found.id));
-          }}
+        <Select
+          aria-label={V3.lite_iv_job}
+          value={jobValue}
+          disabled={appending}
+          options={jobOptions}
+          popupMatchSelectWidth={false}
+          onChange={(value: string) => setJobKey(value)}
         />
-        <Pick
-          list={[V3.lite_iv_no_resume, ...resumes.map((item) => item.title)]}
-          value={resume ? resume.title : V3.lite_iv_no_resume}
-          onChange={(title) => {
-            const found = resumes.find((item) => item.title === title);
-            setResumeKey(found ? String(found.id) : "");
+        <Select
+          aria-label={V3.lite_iv_resume}
+          value={resumeValue}
+          disabled={appending}
+          options={resumeOptions}
+          popupMatchSelectWidth={false}
+          onChange={(value: string) => {
+            const found = resumes.find((item) => String(item.id) === value);
+            setResumeKey(found ? String(found.id) : NO_RESUME_VALUE);
           }}
         />
         <Segmented

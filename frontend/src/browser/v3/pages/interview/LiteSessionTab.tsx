@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Mock interview setup, unfinished session resume and recent practice list. */
 import { HistoryOutlined, PlusOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Input } from "antd";
+import { Alert, App, Button, Input, Select } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
@@ -11,7 +11,20 @@ import { resumeAiTextFromContent } from "../../../domain/resumeDocument";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
 import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
-import { flattenQuestions, listBanks, listLiteJobs, listLiteResumes } from "./liteBankRepo";
+import {
+  bankForJob,
+  flattenQuestions,
+  GENERIC_JOB_VALUE,
+  effectiveRounds,
+  jobOptionLabel,
+  jobSelectOptions,
+  listBanks,
+  listLiteJobs,
+  listLiteResumes,
+  NO_RESUME_VALUE,
+  resumeSelectOptions,
+  ROUND_VALUES,
+} from "./liteBankRepo";
 import { LiteActiveSessionCard, LiteHistoryModal, LiteRecentSessions } from "./LiteSessionLists";
 import type { BankRecord, LiteJob, LiteResume } from "./liteRepoShared";
 import { addMessage, createSession, deleteSession, listSessions } from "./liteSessionRepo";
@@ -31,8 +44,9 @@ function labelOf(options: Picked[], code: string): string {
   return (options.find((item) => item.code === code) ?? options[0]).label;
 }
 
-function codeOf(options: Picked[], label: string): string {
-  return (options.find((item) => item.label === label) ?? options[0]).code;
+/** Select options keyed by the stable code, so only the label is ever displayed. */
+function optionsOf(items: Picked[]): { value: string; label: string }[] {
+  return items.map((item) => ({ value: item.code, label: item.label }));
 }
 
 function builtinQuestions(): string[] {
@@ -58,7 +72,7 @@ export default function LiteSessionTab() {
   const [banks, setBanks] = useState<BankRecord[]>([]);
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [jobKey, setJobKey] = useState("");
-  const [resumeKey, setResumeKey] = useState("none");
+  const [resumeKey, setResumeKey] = useState(NO_RESUME_VALUE);
   const [typeCode, setTypeCode] = useState("comprehensive");
   const [styleCode, setStyleCode] = useState("strict");
   const [diffCode, setDiffCode] = useState("medium");
@@ -119,7 +133,7 @@ export default function LiteSessionTab() {
         setResumes(resumeRows);
         setBanks(bankRows);
         setSessions(sessionRows);
-        setJobKey((prev) => prev || (jobRows[0] ? String(jobRows[0].id) : "generic"));
+        setJobKey((prev) => prev || (jobRows[0] ? String(jobRows[0].id) : GENERIC_JOB_VALUE));
       } catch (cause) {
         if (alive) setError(errorText(t, cause));
       }
@@ -129,16 +143,19 @@ export default function LiteSessionTab() {
     };
   }, [platform, t]);
 
+  // Selections are resolved strictly by database id: a missing id means "no selection",
+  // never a silent fallback to another entry that happens to share the same title.
   const selectedJob = jobs.find((job) => String(job.id) === jobKey) ?? null;
   const selectedResume = resumes.find((resume) => String(resume.id) === resumeKey) ?? null;
-  const bank = banks.find(
-    (item) =>
-      (selectedJob && item.job_id === selectedJob.id) ||
-      item.job_title === (selectedJob?.title || V3.lite_iv_generic),
+  const bank = bankForJob(banks, selectedJob?.id ?? null);
+  const jobLabel = selectedJob ? jobOptionLabel(selectedJob) : V3.lite_iv_generic;
+  const jobOptions = useMemo(() => jobSelectOptions(jobs, V3.lite_iv_generic), [jobs]);
+  const resumeOptions = useMemo(
+    () => resumeSelectOptions(resumes, V3.lite_iv_no_resume),
+    [resumes],
   );
-  const jobLabel = selectedJob?.title || V3.lite_iv_generic;
-  const jobOptions = [...jobs.map((job) => job.title), V3.lite_iv_generic];
-  const resumeOptions = [V3.lite_iv_no_resume, ...resumes.map((resume) => resume.title)];
+  const jobValue = selectedJob ? String(selectedJob.id) : GENERIC_JOB_VALUE;
+  const resumeValue = selectedResume ? String(selectedResume.id) : NO_RESUME_VALUE;
   const sourceLabels: Picked[] = [
     { code: "builtin", label: V3.lite_iv_source_builtin },
     ...(bank ? [{ code: "bank", label: V3.lite_iv_source_bank }] : []),
@@ -146,7 +163,6 @@ export default function LiteSessionTab() {
     { code: "direct", label: V3.lite_iv_source_direct },
   ];
   const effectiveSource = source === "bank" && !bank ? "builtin" : source;
-  const roundOptions = Array.from({ length: 8 }, (_, index) => String(index + 3));
 
   const startSession = async (plan: string[], usedSource: string, model: string) => {
     if (plan.length === 0) {
@@ -159,7 +175,8 @@ export default function LiteSessionTab() {
           .join("\n\n")
       : "";
     const resumeText = selectedResume ? resumeAiTextFromContent(selectedResume.content) : "";
-    const total = Number(rounds) || plan.length;
+    // Never announce more rounds than there are real questions to ask.
+    const total = effectiveRounds(Number(rounds), plan.length);
     const id = await createSession(platform.db, {
       title: `${jobLabel} ${labelOf(typeOptions, typeCode)}`,
       job_id: selectedJob?.id ?? null,
@@ -292,111 +309,79 @@ export default function LiteSessionTab() {
           <div className="formgrid">
             <label>
               {V3.lite_iv_job}
-              <select
-                className="wide"
-                value={jobLabel}
-                onChange={(event) => {
-                  const found = jobs.find((job) => job.title === event.target.value);
-                  setJobKey(found ? String(found.id) : "generic");
+              <Select
+                aria-label={V3.lite_iv_job}
+                value={jobValue}
+                options={jobOptions}
+                popupMatchSelectWidth={false}
+                onChange={(value: string) => {
+                  setJobKey(value);
                   if (source === "bank") setSource("builtin");
                 }}
-              >
-                {jobOptions.map((label, index) => (
-                  <option key={`${label}-${index}`} value={label}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
             <label>
               {V3.lite_iv_resume}
-              <select
-                className="wide"
-                value={selectedResume ? selectedResume.title : V3.lite_iv_no_resume}
-                onChange={(event) => {
-                  if (event.target.value === V3.lite_iv_no_resume) setResumeKey("none");
-                  else {
-                    const found = resumes.find((resume) => resume.title === event.target.value);
-                    setResumeKey(found ? String(found.id) : "none");
-                  }
+              <Select
+                aria-label={V3.lite_iv_resume}
+                value={resumeValue}
+                options={resumeOptions}
+                popupMatchSelectWidth={false}
+                onChange={(value: string) => {
+                  const found = resumes.find((resume) => String(resume.id) === value);
+                  setResumeKey(found ? String(found.id) : NO_RESUME_VALUE);
                 }}
-              >
-                {resumeOptions.map((label, index) => (
-                  <option key={`${label}-${index}`} value={label}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
             <label>
               {V3.lite_iv_type}
-              <select
-                className="wide"
-                value={labelOf(typeOptions, typeCode)}
-                onChange={(event) => setTypeCode(codeOf(typeOptions, event.target.value))}
-              >
-                {typeOptions.map((item) => (
-                  <option key={item.code} value={item.label}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+              <Select
+                aria-label={V3.lite_iv_type}
+                value={typeCode}
+                options={optionsOf(typeOptions)}
+                popupMatchSelectWidth={false}
+                onChange={(value: string) => setTypeCode(value)}
+              />
             </label>
             <label>
               {V3.lite_iv_style}
-              <select
-                className="wide"
-                value={labelOf(styleOptions, styleCode)}
-                onChange={(event) => setStyleCode(codeOf(styleOptions, event.target.value))}
-              >
-                {styleOptions.map((item) => (
-                  <option key={item.code} value={item.label}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+              <Select
+                aria-label={V3.lite_iv_style}
+                value={styleCode}
+                options={optionsOf(styleOptions)}
+                popupMatchSelectWidth={false}
+                onChange={(value: string) => setStyleCode(value)}
+              />
             </label>
             <label>
               {V3.lite_iv_difficulty}
-              <select
-                className="wide"
-                value={labelOf(diffOptions, diffCode)}
-                onChange={(event) => setDiffCode(codeOf(diffOptions, event.target.value))}
-              >
-                {diffOptions.map((item) => (
-                  <option key={item.code} value={item.label}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+              <Select
+                aria-label={V3.lite_iv_difficulty}
+                value={diffCode}
+                options={optionsOf(diffOptions)}
+                popupMatchSelectWidth={false}
+                onChange={(value: string) => setDiffCode(value)}
+              />
             </label>
             <label>
               {V3.lite_iv_rounds}
-              <select
-                className="wide"
+              <Select
+                aria-label={V3.lite_iv_rounds}
                 value={rounds}
-                onChange={(event) => setRounds(event.target.value)}
-              >
-                {roundOptions.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
+                options={ROUND_VALUES.map((item) => ({ value: item, label: item }))}
+                popupMatchSelectWidth={false}
+                onChange={(value: string) => setRounds(value)}
+              />
             </label>
             <label>
               {V3.lite_iv_source}
-              <select
-                className="wide"
-                value={labelOf(sourceLabels, effectiveSource)}
-                onChange={(event) => setSource(codeOf(sourceLabels, event.target.value))}
-              >
-                {sourceLabels.map((item) => (
-                  <option key={item.code} value={item.label}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+              <Select
+                aria-label={V3.lite_iv_source}
+                value={effectiveSource}
+                options={optionsOf(sourceLabels)}
+                popupMatchSelectWidth={false}
+                onChange={(value: string) => setSource(value)}
+              />
             </label>
           </div>
           <Input.TextArea

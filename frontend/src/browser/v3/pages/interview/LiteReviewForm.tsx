@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Manual + AI-assisted interview review editor. */
-import { Alert, Button, Input } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Input, Select } from "antd";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type { AiWorkflowInput, InterviewReviewResult } from "../../../core/ai/types";
@@ -9,6 +9,13 @@ import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
 import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
+import {
+  GENERIC_JOB_VALUE,
+  idFromOptionValue,
+  jobSelectOptions,
+  NO_SELECTION_VALUE,
+  sessionSelectOptions,
+} from "./liteBankRepo";
 import type { InterviewSession, Json, LiteJob, ReviewRecord } from "./liteRepoShared";
 import { createReview, updateReview } from "./liteReviewRepo";
 import { listMessages } from "./liteSessionRepo";
@@ -50,11 +57,11 @@ export default function LiteReviewForm({
   const { message } = useV3();
   const analysis = record?.analysis ?? {};
   const [title, setTitle] = useState(record?.title ?? "");
-  const [jobKey, setJobKey] = useState(record?.job_id ? String(record.job_id) : "");
+  const [jobKey, setJobKey] = useState(record?.job_id ? String(record.job_id) : GENERIC_JOB_VALUE);
   const [jobTitle, setJobTitle] = useState(record?.job_title ?? "");
   const [company, setCompany] = useState(record?.company ?? "");
   const [sessionKey, setSessionKey] = useState(
-    initialSessionId ? String(initialSessionId) : "none",
+    initialSessionId ? String(initialSessionId) : NO_SELECTION_VALUE,
   );
   const [questions, setQuestions] = useState((record?.questions ?? []).join("\n"));
   const [material, setMaterial] = useState(record?.material ?? "");
@@ -72,6 +79,27 @@ export default function LiteReviewForm({
   const [error, setError] = useState("");
   const [runner, setRunner] = useState<AiWorkflowInput | null>(null);
   const prefilledRef = useRef(false);
+
+  // Selectors carry database ids; a linked job/session that no longer exists keeps its
+  // stored snapshot selectable instead of silently rebinding to a same-named row.
+  const jobOptions = useMemo(() => {
+    const options = jobSelectOptions(jobs, V3.lite_ai_none);
+    if (jobKey !== GENERIC_JOB_VALUE && !jobs.some((item) => String(item.id) === jobKey)) {
+      const snapshot = [jobTitle.trim(), company.trim()].filter(Boolean).join(" · ");
+      options.splice(options.length - 1, 0, { value: jobKey, label: snapshot || `#${jobKey}` });
+    }
+    return options;
+  }, [company, jobKey, jobTitle, jobs]);
+  const sessionOptions = useMemo(() => {
+    const options = sessionSelectOptions(sessions, V3.lite_rev_none, V3.lite_iv_generic);
+    if (
+      sessionKey !== NO_SELECTION_VALUE &&
+      !sessions.some((item) => String(item.id) === sessionKey)
+    ) {
+      options.push({ value: sessionKey, label: `#${sessionKey}` });
+    }
+    return options;
+  }, [sessionKey, sessions]);
 
   const applySession = async (id: number) => {
     const session = sessions.find((item) => item.id === id);
@@ -97,7 +125,7 @@ export default function LiteReviewForm({
       if (plan.length) setQuestions(plan.join("\n"));
     }
     if (materialText) setMaterial(materialText);
-    setJobKey(session.job_id ? String(session.job_id) : "");
+    setJobKey(session.job_id ? String(session.job_id) : GENERIC_JOB_VALUE);
     setJobTitle(session.job_title || "");
     setCompany(session.company || "");
     if (!title) setTitle(session.title || session.job_title || V3.lite_rev_new);
@@ -179,11 +207,11 @@ export default function LiteReviewForm({
         strengths: strengths.trim(),
         summary: summary.trim(),
         score: score.trim() !== "" && Number.isFinite(numericScore) ? numericScore : undefined,
-        session_id: sessionKey === "none" ? undefined : Number(sessionKey),
+        session_id: sessionKey === NO_SELECTION_VALUE ? undefined : Number(sessionKey),
         updated_by: "lite",
       };
       const payload = {
-        job_id: jobKey ? Number(jobKey) : null,
+        job_id: idFromOptionValue(jobKey),
         job_title: jobTitle.trim(),
         company: company.trim(),
         resume_id: record?.resume_id ?? null,
@@ -228,36 +256,27 @@ export default function LiteReviewForm({
         <div className="formgrid">
           <label>
             {V3.lite_iv_job}
-            <select
-              className="wide"
+            <Select
+              aria-label={V3.lite_iv_job}
               value={jobKey}
-              onChange={(event) => changeJob(event.target.value)}
-            >
-              <option value="">{V3.lite_ai_none}</option>
-              {jobs.map((job) => (
-                <option key={job.id} value={String(job.id)}>
-                  {job.title}
-                </option>
-              ))}
-            </select>
+              options={jobOptions}
+              popupMatchSelectWidth={false}
+              onChange={(value: string) => changeJob(value)}
+            />
           </label>
           <label>
             {V3.lite_rev_session}
-            <select
-              className="wide"
+            <Select
+              aria-label={V3.lite_rev_session}
               value={sessionKey}
-              onChange={(event) => {
-                setSessionKey(event.target.value);
-                if (event.target.value !== "none") void applySession(Number(event.target.value));
+              options={sessionOptions}
+              popupMatchSelectWidth={false}
+              onChange={(value: string) => {
+                setSessionKey(value);
+                const id = idFromOptionValue(value);
+                if (id !== null) void applySession(id);
               }}
-            >
-              <option value="none">{V3.lite_rev_none}</option>
-              {sessions.map((item) => (
-                <option key={item.id} value={String(item.id)}>
-                  {item.title || item.job_title || V3.lite_iv_generic}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </div>
         <label>

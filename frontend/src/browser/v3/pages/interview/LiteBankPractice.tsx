@@ -9,20 +9,13 @@ import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
 import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
-import { flattenQuestions, saveBankGroups } from "./liteBankRepo";
+import { bankDisplayTitle, cloneGroups, flattenQuestions, saveBankGroups } from "./liteBankRepo";
 import type { BankGroup, BankQuestion, BankRecord, Json } from "./liteRepoShared";
 
 interface Props {
   bank: BankRecord;
   onBack: () => void;
   onSaved: () => void;
-}
-
-function cloneGroups(groups: BankGroup[]): BankGroup[] {
-  return groups.map((group) => ({
-    ...group,
-    questions: group.questions.map((question) => ({ ...question })),
-  }));
 }
 
 export default function LiteBankPractice({ bank, onBack, onSaved }: Props) {
@@ -164,7 +157,7 @@ export default function LiteBankPractice({ bank, onBack, onSaved }: Props) {
       <div className="row between wrap">
         <div className="row wrap">
           <Button onClick={onBack}>{V3.lite_iv_bank_back}</Button>
-          <b>{bank.job_title || V3.lite_iv_generic}</b>
+          <b>{bankDisplayTitle(bank, V3.lite_iv_generic)}</b>
           <Tag bordered={false}>
             {total} {V3.lite_iv_bank_count}
           </Tag>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Job batch comparison setup form: resume, reuse mode and job selection. */
-import { Alert, Button, Checkbox, Segmented } from "antd";
+import { Alert, Button, Checkbox, Segmented, Select } from "antd";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type { LiteJob, LiteResume } from "../interview/liteRepoShared";
 
@@ -42,18 +42,18 @@ export default function LiteBatchSetup({
       </div>
       <label>
         {V3.lite_ai_batch_resume}
-        <select
-          className="wide"
+        <Select
+          style={{ width: "100%" }}
           value={resumeKey}
-          onChange={(event) => setResumeKey(event.target.value)}
-        >
-          <option value="none">{V3.lite_ai_none}</option>
-          {resumes.map((resume) => (
-            <option key={resume.id} value={String(resume.id)}>
-              {resume.title}
-            </option>
-          ))}
-        </select>
+          onChange={(value: string) => setResumeKey(value)}
+          options={[
+            { value: "none", label: V3.lite_ai_none },
+            ...resumes.map((resume) => ({
+              value: String(resume.id),
+              label: `${resume.title} · #${resume.id}`,
+            })),
+          ]}
+        />
       </label>
       {resumes.length === 0 ? (
         <Alert type="warning" showIcon title={V3.lite_ai_resume_required} />

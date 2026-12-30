@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Generic setup form for job AI tasks launched from the AI hub or job pages. */
-import { Alert, Button, Input, Modal } from "antd";
+import { Alert, Button, Input, Modal, Select } from "antd";
 import { useState } from "react";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type { AiMode, AiWorkflowId, AiWorkflowInput } from "../../../core/ai/types";
@@ -130,18 +130,18 @@ export default function LiteAiTaskSetupModal({
           <>
             <label>
               {V3.lite_iv_job}
-              <select
-                className="wide"
+              <Select
+                style={{ width: "100%" }}
                 value={jobKey}
-                onChange={(event) => setJobKey(event.target.value)}
-              >
-                <option value="">{V3.lite_ai_none}</option>
-                {jobs.map((item) => (
-                  <option key={item.id} value={String(item.id)}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
+                onChange={(value: string) => setJobKey(value)}
+                options={[
+                  { value: "", label: V3.lite_ai_none },
+                  ...jobs.map((item) => ({
+                    value: String(item.id),
+                    label: item.company ? `${item.title} · ${item.company}` : item.title,
+                  })),
+                ]}
+              />
             </label>
             {needsResume ? (
               <>
@@ -159,18 +159,18 @@ export default function LiteAiTaskSetupModal({
                 ) : null}
                 <label>
                   {V3.lite_ai_pick_resume}
-                  <select
-                    className="wide"
+                  <Select
+                    style={{ width: "100%" }}
                     value={resumeKey}
-                    onChange={(event) => setResumeKey(event.target.value)}
-                  >
-                    <option value="none">{V3.lite_ai_none}</option>
-                    {resumes.map((item) => (
-                      <option key={item.id} value={String(item.id)}>
-                        {item.title}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value: string) => setResumeKey(value)}
+                    options={[
+                      { value: "none", label: V3.lite_ai_none },
+                      ...resumes.map((item) => ({
+                        value: String(item.id),
+                        label: `${item.title} · #${item.id}`,
+                      })),
+                    ]}
+                  />
                 </label>
               </>
             ) : null}

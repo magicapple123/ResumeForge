@@ -9,12 +9,14 @@ import type { InterviewPrepResult } from "../../../core/ai/types";
 import { useBrowserPlatform } from "../../../platform/context";
 import { errorText } from "../../../ui/errorText";
 import { useV3 } from "../../ui/context";
-import { LinkBtn, Panel } from "../../ui/primitives";
+import { Blank, LinkBtn, Panel } from "../../ui/primitives";
 import LiteAiRunnerModal from "../ai/LiteAiRunnerModal";
 import {
+  appendBankGroups,
+  bankDisplayTitle,
   createBank,
-  dedupeGroups,
   deleteBank,
+  flattenQuestions,
   listBanks,
   listLiteJobs,
   listLiteResumes,
@@ -24,7 +26,6 @@ import {
 import LiteBankGenModal, { type BankDraft } from "./LiteBankGenModal";
 import LiteBankPractice from "./LiteBankPractice";
 import type { BankRecord, LiteJob, LiteResume } from "./liteRepoShared";
-import { flattenQuestions } from "./liteBankRepo";
 
 export default function LiteBankTab() {
   const platform = useBrowserPlatform();
@@ -68,7 +69,7 @@ export default function LiteBankTab() {
   const practiceBank = banks.find((item) => item.id === practiceId) ?? null;
 
   const removeBank = (bank: BankRecord) => {
-    const name = bank.job_title || V3.lite_iv_generic;
+    const name = bankDisplayTitle(bank, V3.lite_iv_generic);
     modal.confirm({
       title: V3.lite_iv_delete_bank_title,
       content: V3.lite_iv_delete_bank_body.replace(V3.lite_ph_name, name),
@@ -94,15 +95,18 @@ export default function LiteBankTab() {
     const draft = runner;
     setRunner(null);
     try {
-      if (draft.bankId) {
+      if (draft.bankId !== null) {
         const existing = banks.find((item) => item.id === draft.bankId);
-        if (!existing) return;
-        const added = dedupeGroups(incoming, existing.groups);
+        if (!existing) {
+          message.error(V3.lite_iv_bank_empty);
+          return;
+        }
+        const { added, groups } = appendBankGroups(existing.groups, incoming);
         if (added.length === 0) {
           message.warning(V3.lite_iv_bank_dup);
           return;
         }
-        await saveBankGroups(platform.db, existing.id, [...existing.groups, ...added], {
+        await saveBankGroups(platform.db, existing.id, groups, {
           model: model || mode,
         });
         await reload();
@@ -134,15 +138,18 @@ export default function LiteBankTab() {
       return;
     }
     try {
-      if (draft.bankId) {
+      if (draft.bankId !== null) {
         const existing = banks.find((item) => item.id === draft.bankId);
-        if (!existing) return;
-        const added = dedupeGroups(incoming, existing.groups);
+        if (!existing) {
+          message.error(V3.lite_iv_bank_empty);
+          return;
+        }
+        const { added, groups } = appendBankGroups(existing.groups, incoming);
         if (added.length === 0) {
           message.warning(V3.lite_iv_bank_dup);
           return;
         }
-        await saveBankGroups(platform.db, existing.id, [...existing.groups, ...added], {
+        await saveBankGroups(platform.db, existing.id, groups, {
           model: "manual",
         });
         await reload();
@@ -189,20 +196,15 @@ export default function LiteBankTab() {
         <div className="padlist">
           {error ? <Alert type="error" showIcon title={error} /> : null}
           {banks.length === 0 ? (
-            <Alert type="info" showIcon title={V3.lite_iv_bank_empty} />
+            <Blank title={V3.lite_iv_bank_empty} inline />
           ) : (
             banks.map((bank) => {
               const count = flattenQuestions(bank.groups).length;
-              const sub = [
-                bank.company,
-                V3.lite_iv_bank_questions_n.replace(V3.lite_ph_n, String(count)),
-              ]
-                .filter(Boolean)
-                .join(" · ");
+              const sub = V3.lite_iv_bank_questions_n.replace(V3.lite_ph_n, String(count));
               return (
                 <div className="lr" key={bank.id}>
                   <div className="grow">
-                    <strong>{bank.job_title || V3.lite_iv_generic}</strong>
+                    <strong>{bankDisplayTitle(bank, V3.lite_iv_generic)}</strong>
                     <small>{sub}</small>
                   </div>
                   <LinkBtn onClick={() => setPracticeId(bank.id)}>

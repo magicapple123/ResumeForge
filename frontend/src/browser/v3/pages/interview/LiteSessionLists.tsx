@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Session cards and history modal for the Lite mock interview tab. */
-import { Button, Modal, Tag, Alert } from "antd";
+import { Button, Modal, Tag } from "antd";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
+import { Blank } from "../../ui/primitives";
 import type { InterviewSession } from "./liteRepoShared";
 
 function sessionTitle(item: InterviewSession): string {
@@ -50,7 +51,7 @@ export function LiteRecentSessions({
       </div>
       <div className="padlist">
         {items.length === 0 ? (
-          <Alert type="info" showIcon title={V3.lite_iv_empty_sessions} />
+          <Blank title={V3.lite_iv_empty_sessions} inline />
         ) : (
           items.map((item) => (
             <div className="row between wrap rule" key={item.id}>
@@ -95,7 +96,7 @@ export function LiteHistoryModal({
     <Modal open={open} title={V3.lite_history_title} footer={null} onCancel={onClose}>
       <div className="padlist">
         {items.length === 0 ? (
-          <Alert type="info" showIcon title={V3.lite_history_empty} />
+          <Blank title={V3.lite_history_empty} inline />
         ) : (
           items.map((item) => (
             <div className="row between wrap rule" key={item.id}>

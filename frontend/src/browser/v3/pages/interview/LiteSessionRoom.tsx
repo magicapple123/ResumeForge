@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../../i18n/i18nContext";
 import { V3 } from "../../../../i18n/messages/browser/v3/browserV3";
 import type {
-  AiWorkflowId,
   AiWorkflowInput,
   InterviewReviewResult,
   InterviewTurnResult,
@@ -18,46 +17,24 @@ import LiteAiRunnerModal, { type LiteAiResultMeta } from "../ai/LiteAiRunnerModa
 import LiteReportModal from "./LiteReportModal";
 import LiteRoomActiveModal from "./LiteRoomActiveModal";
 import { addMessage, getSession, listMessages, saveSessionReport } from "./liteSessionRepo";
+import {
+  clearDraft,
+  jobInputOf,
+  parseRoomState as parseState,
+  questionKeyOf,
+  readDraft,
+  resumeInputOf,
+  transcript,
+  writeDraft,
+  type RoomRunner as Runner,
+  type RoomState,
+} from "./liteRoomDraft";
 import type { InterviewMessage, InterviewSession, Json } from "./liteRepoShared";
 
-interface RoomState {
-  plan: string[];
-  currentIndex: number;
-  askedFollowUp: boolean;
-  elapsed: number;
-  answeredCount: number;
-  done: boolean;
-}
-interface Runner {
-  workflow: AiWorkflowId;
-  input: AiWorkflowInput;
-  title: string;
-}
 interface Props {
   sessionId: number;
   onExit: () => void;
   onReview: (sessionId: number) => void;
-}
-
-function parseState(raw: unknown, userCount: number, finished: boolean): RoomState {
-  const record = raw && typeof raw === "object" ? (raw as Json) : {};
-  const plan = Array.isArray(record.plan)
-    ? record.plan.map((item) => (typeof item === "string" ? item : "")).filter(Boolean)
-    : [];
-  return {
-    plan,
-    currentIndex: Number(record.currentIndex) || 0,
-    askedFollowUp: Boolean(record.askedFollowUp),
-    elapsed: Number(record.elapsed) || 0,
-    answeredCount: userCount,
-    done: Boolean(record.done) || finished,
-  };
-}
-
-function transcript(messages: InterviewMessage[]): string {
-  return messages
-    .map((item, index) => `${item.role === "user" ? "C" : "I"}${index + 1}: ${item.content}`)
-    .join("\n\n");
 }
 
 export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) {
@@ -78,6 +55,11 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
   const stateRef = useRef<RoomState | null>(null);
   const sessionRef = useRef<InterviewSession | null>(null);
   const elapsedRef = useRef(0);
+  const answerRef = useRef("");
+  const draftKeyRef = useRef("");
+  useEffect(() => {
+    answerRef.current = answer;
+  }, [answer]);
 
   const reloadMessages = useCallback(async () => {
     const fresh = await listMessages(platform.db, sessionId);
@@ -107,6 +89,12 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
         setState(parsed);
         setMessages(msgs);
         setElapsed(parsed.elapsed);
+        if (stored.status === "active") {
+          const key = questionKeyOf(parsed, msgs);
+          draftKeyRef.current = key;
+          const saved = readDraft(sessionId, key);
+          if (saved) setAnswer(saved);
+        }
       } catch (cause) {
         if (alive) setError(errorText(t, cause));
       } finally {
@@ -118,6 +106,34 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
     };
   }, [platform, sessionId, t]);
   const active = session?.status === "active";
+  const questionKey = state ? questionKeyOf(state, messages) : "";
+  // R06: persist the uncommitted answer per (session, round, question). When the
+  // question advances, swap in the draft belonging to the new question (or clear).
+  useEffect(() => {
+    if (!active || !state || !questionKey) return;
+    if (draftKeyRef.current !== questionKey) {
+      draftKeyRef.current = questionKey;
+      if (!busy) setAnswer(readDraft(sessionId, questionKey));
+      return;
+    }
+    writeDraft(sessionId, questionKey, answer);
+  }, [active, answer, busy, questionKey, sessionId, state]);
+  useEffect(() => {
+    const flush = () => {
+      if (draftKeyRef.current && answerRef.current) {
+        writeDraft(sessionId, draftKeyRef.current, answerRef.current);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [sessionId]);
   useEffect(() => {
     if (!active) return;
     interviewUpdateHold.setActive(true);
@@ -189,25 +205,6 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
     [persist],
   );
 
-  const jobInputOf = (current: InterviewSession): AiWorkflowInput["job"] | undefined => {
-    if (!current.job_title && !current.job_material_text) return undefined;
-    return {
-      id: current.job_id,
-      title: current.job_title,
-      company: current.company,
-      description: current.job_material_text,
-    };
-  };
-
-  const resumeInputOf = (current: InterviewSession): AiWorkflowInput["resume"] | undefined => {
-    if (!current.resume_material_text) return undefined;
-    return {
-      id: current.resume_id,
-      title: current.resume_title,
-      text: current.resume_material_text,
-    };
-  };
-
   const openTurnRunner = (current: InterviewSession, msgs: InterviewMessage[]) => {
     const input: AiWorkflowInput = {
       job: jobInputOf(current),
@@ -277,6 +274,9 @@ export default function LiteSessionRoom({ sessionId, onExit, onReview }: Props) 
       const fresh = await reloadMessages();
       const latest = { ...stateRef.current!, answeredCount: stateRef.current!.answeredCount + 1 };
       await persist(latest);
+      // Only clear the draft once the answer is durably stored; on failure the
+      // original input stays in the box and in the draft.
+      clearDraft(sessionId);
       setAnswer("");
       await triggerNext(latest, fresh, text);
     } catch (cause) {

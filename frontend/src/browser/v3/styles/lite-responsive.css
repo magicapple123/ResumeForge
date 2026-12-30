@@ -400,3 +400,18 @@
 .cvtile .cover > div {
   transform-origin: top center;
 }
+
+/* R13: Ant Design selects portaled inside mobile modals keep the same 40px touch
+   target as the in-page controls (polish.css only reaches `.app-content`). */
+@media (max-width: 767px) {
+  .ant-modal .ant-select-single {
+    min-height: 40px;
+    width: 100%;
+  }
+  .ant-modal .ant-select-single .ant-select-selector,
+  .ant-modal .ant-select-single .ant-select-content {
+    min-height: 40px;
+    align-items: center;
+    font-size: 14px;
+  }
+}

@@ -265,3 +265,24 @@
 .app-header .preview {
   white-space: nowrap;
 }
+
+/* Lite card heads (interview setup, question bank, review, AI batch) previously
+   used an unstyled `.panelhead` class, so titles sat flush against the card edge.
+   Match the shared `.ph` rhythm used by every other panel. */
+.panelhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-height: 48px;
+  padding: 10px var(--pad);
+  border-bottom: 1px solid var(--bd);
+  min-width: 0;
+}
+.panelhead > b,
+.panelhead > h2 {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
