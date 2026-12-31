@@ -48,6 +48,10 @@ overrides:
   semver@5: 5.7.3
   semver@6: 6.3.2
   semver@7: 7.8.6
+  # GHSA-2xrw-5p2q-h55j（high，不可控资源消耗）：4.0.0–4.3.2 受影响，4.3.3 修复。
+  # 由 electron-builder 26.18.0 的打包工具链（app-builder-lib / builder-util / dmg-builder）
+  # 在构建期读取配置与清单时使用，运行时不加载；4.3.2→4.3.3 是纯补丁升级，不改导出形态。
+  js-yaml: 4.3.3
 
 allowBuilds:
   # electron-builder-squirrel-windows → electron-winstaller 的 install 脚本
