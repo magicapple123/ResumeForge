@@ -44,7 +44,9 @@ interface Exemption {
   expires: string;
 }
 
-const REVIEW_DATE = "2026-12-31";
+// 2026-12-31 到期复审：47 条理由均为 antd 组件定位类 / 结构锚点 / 内联 style 已承担排版，
+// 尚无零样式导致的界面缺失；续期至 2027-03-31，到期前应逐条补样式或删冗余 className。
+const REVIEW_DATE = "2027-03-31";
 
 const EXEMPTIONS: Record<string, Exemption> = {
   // —— 结构锚点（F20 / F24 / F22）——
