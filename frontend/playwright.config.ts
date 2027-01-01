@@ -12,7 +12,10 @@ import { defineConfig } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "./tests/smoke",
-  timeout: 90_000,
+  // 单用例预算 150s：release-boundaries 等重用例要在两个标签页间切换/还原数据集并多次
+  // 往返，90s 在共享 runner 拥堵时余量不足（2027-01-01 多个无关 PR 的 macOS / Windows
+  // 端到端都出现过该用例 90s 超时，重跑即过；断言与 expect 超时均未放宽）。
+  timeout: 150_000,
   expect: { timeout: 20_000 },
   workers: 1,
   retries: 0,
