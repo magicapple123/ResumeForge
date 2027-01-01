@@ -10,6 +10,7 @@ export interface UpdateActionsOptions {
   pwa: Pick<PwaPort, "getUpdateState" | "applyUpdate" | "checkForUpdate">;
   hasUnsavedChanges?: UnsavedChangesInput;
   saveBeforeUpdate?: () => boolean | Promise<boolean>;
+  otherTabUnsafe?: () => boolean | Promise<boolean>;
 }
 
 export interface UpdateActionsState {
@@ -22,7 +23,7 @@ export interface UpdateActionsState {
 }
 
 export function useUpdateActions(options: UpdateActionsOptions): UpdateActionsState {
-  const { pwa, hasUnsavedChanges, saveBeforeUpdate } = options;
+  const { pwa, hasUnsavedChanges, saveBeforeUpdate, otherTabUnsafe } = options;
   const [checking, setChecking] = useState(false);
   const [applying, setApplying] = useState(false);
   const [noticeKey, setNoticeKey] = useState<MessageKey | null>(null);
@@ -47,6 +48,7 @@ export function useUpdateActions(options: UpdateActionsOptions): UpdateActionsSt
         pwa,
         hasUnsavedChanges,
         saveBeforeUpdate,
+        otherTabUnsafe,
       });
       setNoticeKey(updateNoticeKey(outcome));
     } catch {
@@ -54,7 +56,7 @@ export function useUpdateActions(options: UpdateActionsOptions): UpdateActionsSt
     } finally {
       setApplying(false);
     }
-  }, [pwa, hasUnsavedChanges, saveBeforeUpdate]);
+  }, [pwa, hasUnsavedChanges, saveBeforeUpdate, otherTabUnsafe]);
 
   return { checking, applying, noticeKey, check, apply, clearNotice: () => setNoticeKey(null) };
 }

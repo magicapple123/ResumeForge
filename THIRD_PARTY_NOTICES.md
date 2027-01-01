@@ -49,6 +49,29 @@ or SiliconFlow, a custom URL, or a local Ollama / LM Studio server). ResumeForge
 redistribute those services; their own terms of service and privacy policies apply to the requests
 you choose to send.
 
+## Bundled fonts (browser resume export)
+
+The browser edition embeds open-licensed fonts into the PDF it generates locally. The four font
+choices offered by the resume workbench name common operating-system faces (sans / SimSun /
+KaiTi / a western serif) that may not be redistributed inside a PDF, so each choice embeds a
+verified, embeddable replacement. The files live in `frontend/public/fonts/`, are fetched on
+demand (never part of the JS bundle or the initial page load), and are subsetted into the output
+PDF; the matching license text ships in the same directory. The export records the embedded
+family in the PDF metadata (`Subject` / `Keywords`).
+
+| File (`frontend/public/fonts/`) | Family | Used for | License | Upstream |
+| --- | --- | --- | --- | --- |
+| `NotoSansSC-Regular.ttf` | Noto Sans SC | System sans choice | **SIL OFL 1.1** | <https://github.com/notofonts/noto-cjk> |
+| `NotoSerifSC-Regular.otf` | Noto Serif SC | Song/serif choice, CJK fallback of the western serif | **SIL OFL 1.1** | <https://github.com/notofonts/noto-cjk> |
+| `LXGWWenKaiLite-Regular.ttf` | LXGW WenKai Lite | Kai choice | **SIL OFL 1.1** | <https://github.com/lxgw/LxgwWenKai-Lite> |
+| `Tinos-Regular.ttf` | Tinos | Latin text of the western serif choice | **SIL OFL 1.1** | <https://github.com/googlefonts/tinos> |
+
+License texts shipped next to the files: `OFL-NotoSansSC.txt`, `OFL-NotoSerifSC.txt`,
+`OFL-LXGWWenKai.txt`, `OFL-Tinos.txt`. Attribution: Noto Sans SC / Noto Serif SC are © Adobe
+(Source Han Sans / Serif) and Google, released under the SIL Open Font License 1.1; LXGW WenKai
+Lite is © LXGW and released under the SIL Open Font License 1.1; Tinos is © The Tinos Project
+Authors and released under the SIL Open Font License 1.1.
+
 ## Canonical license texts
 
 - Apache License 2.0: <https://www.apache.org/licenses/LICENSE-2.0>

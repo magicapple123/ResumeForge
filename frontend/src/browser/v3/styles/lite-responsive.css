@@ -1,0 +1,417 @@
+@media (max-width: 1199px) {
+  .taskgrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .jobgrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  }
+  .stats a {
+    padding: 14px;
+    gap: 9px;
+  }
+  .stats a > .anticon-right {
+    display: none;
+  }
+  .stats .sym {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+  .homecols {
+    grid-template-columns: minmax(0, 1.5fr) minmax(285px, 1fr);
+  }
+}
+@media (max-width: 820px) {
+  .homecols {
+    grid-template-columns: 1fr;
+  }
+  .welcome h1 {
+    font-size: 18px;
+  }
+  .welcome small {
+    display: none;
+  }
+  .stats a {
+    padding: 10px 4px;
+    justify-content: center;
+    text-align: center;
+  }
+  .stats a small {
+    font-size: 12px;
+    margin: 0;
+  }
+  .stats strong {
+    font-size: 20px;
+  }
+  .stats .sym {
+    display: none;
+  }
+  .stats {
+    gap: 6px;
+  }
+  .lr {
+    gap: 9px;
+    padding: 10px 0;
+  }
+  .lr .txt,
+  .jobtile .txt {
+    font-size: 14px;
+  }
+  .lr small {
+    font-size: 12px;
+  }
+  .quick {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .quick .ant-btn {
+    padding-inline: 3px;
+    gap: 4px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .lp,
+  .jobtile,
+  .desktopbox,
+  .taskgrid .task {
+    padding: 12px;
+  }
+  .jobtile {
+    gap: 8px;
+  }
+  .taskgrid .task {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .task .anticon-right {
+    display: none;
+  }
+  .formgrid {
+    gap: 12px;
+  }
+  .sheet .row.wrap .query {
+    max-width: none;
+  }
+  .sheet .row.wrap {
+    gap: 6px;
+  }
+  .mini {
+    width: 34px;
+    height: 46px;
+  }
+  .jobtile .row {
+    flex-wrap: wrap;
+  }
+  .cover {
+    height: 198px;
+  }
+  .cover > div {
+    transform: scale(0.16);
+  }
+  .session {
+    margin-top: 10px;
+    padding: 12px;
+  }
+}
+@media (max-width: 535px) {
+  .welcome {
+    gap: 8px;
+    padding: 0;
+  }
+  .welcome h1 {
+    font-size: 17px;
+  }
+  .stats a {
+    border-radius: 10px;
+  }
+  .sheet .lr {
+    gap: 7px;
+  }
+  .taskgrid {
+    gap: 8px;
+  }
+  .taskgrid .task {
+    padding: 10px 6px;
+  }
+  .taskgrid .task .sym {
+    width: 28px;
+    height: 32px;
+    font-size: 15px;
+  }
+  .formgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tpls {
+    gap: 6px;
+  }
+  .sheet .lr .ant-btn {
+    font-size: 13px;
+  }
+  .sheet .lr .ant-segmented {
+    max-width: 100%;
+  }
+  .sheet .panel .lr {
+    flex-wrap: wrap;
+  }
+  .stack .lr .grow {
+    flex-basis: 70px;
+  }
+  .ant-modal .formgrid {
+    grid-template-columns: 1fr;
+  }
+  .sheet .quick .ant-btn {
+    height: 39px;
+  }
+  .cvgrid {
+    grid-template-columns: 1fr;
+  }
+  .sheet .jobtile .row .grow {
+    flex-basis: 94px;
+  }
+  .sheet .jobtile .row.rule .stretch {
+    display: none;
+  }
+  .lr > .grow {
+    overflow-wrap: anywhere;
+  }
+  .sheet .panel .padlist .lr {
+    flex-wrap: nowrap;
+  }
+  .ant-modal .lr {
+    gap: 6px;
+  }
+  .sheet .ph {
+    min-height: 45px;
+  }
+}
+@media (max-width: 370px) {
+  .quick .ant-btn-icon {
+    display: none;
+  }
+  .taskgrid {
+    grid-template-columns: 1fr;
+  }
+  .formgrid {
+    grid-template-columns: 1fr;
+  }
+  .lr .mini {
+    display: none;
+  }
+}
+.batchhistory .lr {
+  padding: 16px 12px;
+}
+.batchhistory .lr strong {
+  font-weight: 400;
+}
+.batchhistory .lr small {
+  font-size: 14px;
+  color: var(--ink);
+}
+.batchhistory .lr .ant-tag {
+  margin-right: 8px;
+}
+.prototype .sheet .jobtile .txt,
+.prototype .sheet .lr .txt {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  line-height: 1.6;
+}
+.prototype .sheet .jobtile .txt {
+  display: block;
+}
+.prototype .sheet .lr .txt {
+  display: block;
+}
+.lr small {
+  line-height: 1.45;
+}
+.prototype .sheet .padlist .lr > .grow {
+  flex: 1;
+}
+.sheet .lr .mini {
+  flex: none;
+}
+.ant-modal .stack .batchhistory .lr {
+  flex-wrap: nowrap;
+}
+@media (max-width: 767px) {
+  .sheet .selectrow .stretch,
+  .sheet .jobfilters .stretch {
+    display: none;
+  }
+  .sheet .selectrow .muted {
+    flex: 1;
+    font-size: 12px;
+  }
+  .sheet .selectrow .ant-btn {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .sheet .selectrow .ant-checkbox-wrapper {
+    font-size: 12px;
+  }
+  .sheet .jobfilters .query {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .sheet .jobfilters {
+    justify-content: space-between;
+  }
+  .sheet .cvfilters .query {
+    flex: 1 1 100px !important;
+    min-width: 100px;
+  }
+  .sheet .cvfilters .ant-select {
+    max-width: 32%;
+    font-size: 12px;
+  }
+  .sheet .panel.jobtile .row {
+    justify-content: start;
+  }
+  .sheet .quick .ant-btn {
+    font-size: 13px;
+  }
+  .sheet .lr {
+    padding: 11px 0;
+  }
+  .batchhistory .lr {
+    padding: 12px 0;
+  }
+  .batchhistory .lr small {
+    font-size: 12px;
+  }
+  .sheet .panel.cvtile {
+    display: flex;
+    height: 138px;
+    align-items: center;
+  }
+  .sheet .panel.cvtile .cover {
+    width: 102px;
+    flex: none;
+    height: 138px;
+    padding: 9px;
+    border: 0;
+  }
+  .cvtile .cover > div {
+    transform: scale(0.104);
+  }
+  .sheet .cvtile .lp {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+  }
+  .sheet .cvtile .row {
+    gap: 4px;
+  }
+  .sheet .cvtile .lp b {
+    font-size: 14px;
+  }
+  .sheet .cvtile .lp small {
+    font-size: 12px;
+  }
+  .sheet .cvtile .row .ant-btn {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .sheet .cvgrid {
+    gap: 10px;
+  }
+  .sheet .jobtile .row.rule {
+    justify-content: space-between;
+  }
+  .sheet .jobtile .row.rule .stretch {
+    display: none;
+  }
+  .sheet .jobtile .row.rule .ant-btn {
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  .sheet .selectrow .muted {
+    display: none;
+  }
+  .sheet .panel.cvtile .cover {
+    width: 82px;
+  }
+  .sheet .cvtile .cover > div {
+    transform: scale(0.092);
+  }
+  .sheet .cvfilters .query {
+    flex-basis: 100% !important;
+  }
+  .sheet .cvfilters .ant-select {
+    max-width: 49%;
+  }
+}
+@media print {
+  body:has(.resume-zoom-workbench-wrap) #root {
+    display: none !important;
+  }
+  .rfpaper section {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+}
+
+.ant-modal .stack div:has(> .rfpaper.measure) {
+  margin-inline: auto;
+}
+.sheet .jobtile .row .grow > .txt {
+  text-align: left;
+}
+.ant-modal .stack .ant-checkbox-group {
+  padding: 4px;
+}
+.wbparams .unit > .grow {
+  text-align: left;
+  justify-content: flex-start;
+}
+.ant-modal .stack .ant-select-selection-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 380px) {
+  .ant-modal .lr {
+    flex-wrap: wrap;
+  }
+  .batchhistory .lr small {
+    font-size: 12px;
+  }
+  .ant-modal .stack .lr > .grow {
+    flex-basis: 120px;
+  }
+}
+
+.pdfpages {
+  display: grid;
+  gap: 16px;
+}
+.pdfpage {
+  background: #fff;
+  border: 1px solid var(--bd);
+  border-radius: 4px;
+  overflow: hidden;
+  min-height: 200px;
+}
+.cvtile .cover > div {
+  transform-origin: top center;
+}
+
+/* R13: Ant Design selects portaled inside mobile modals keep the same 40px touch
+   target as the in-page controls (polish.css only reaches `.app-content`). */
+@media (max-width: 767px) {
+  .ant-modal .ant-select-single {
+    min-height: 40px;
+    width: 100%;
+  }
+  .ant-modal .ant-select-single .ant-select-selector,
+  .ant-modal .ant-select-single .ant-select-content {
+    min-height: 40px;
+    align-items: center;
+    font-size: 14px;
+  }
+}

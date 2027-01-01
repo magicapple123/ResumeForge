@@ -42,6 +42,9 @@ export default {
     "Could not read local data. Refresh and retry; check browser storage permissions if it continues.",
   "browserCommon.error.storageWriteFailed":
     "Writing to browser storage failed and this change was not applied. Check storage permissions and free space, then retry.",
+
+  "browserCommon.error.storageConcurrentWrite":
+    "The data was updated in another tab or window. Reload before saving; your change was not written.",
   "browserCommon.error.storageQuotaExceeded":
     "Browser storage is full, so this save did not complete. Export a backup, remove unused attachments or datasets, then retry.",
   "browserCommon.error.storageMigrationFailed":

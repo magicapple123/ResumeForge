@@ -1,0 +1,66 @@
+/* Tracker + reminders (v3): small layout helpers on top of the shared prototype styles. */
+
+.trackcounts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.trackcounts a {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .trackcounts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cal .ant-btn {
+  position: relative;
+}
+
+.cal .today:not(.ant-btn-primary) {
+  color: var(--navy);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--bd);
+}
+
+.calrow {
+  color: inherit;
+  display: block;
+  padding: 3px 0;
+}
+
+.calrow:hover {
+  color: var(--link);
+}
+
+.trackrow .trackPick {
+  min-width: 108px;
+}
+
+.rem:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.tf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.tf-grid .whole {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+  .tf-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tf-hint {
+  color: var(--muted);
+  font-size: 12px;
+}

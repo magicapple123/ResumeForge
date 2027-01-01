@@ -178,14 +178,7 @@ export async function createBrowserPlatform(
   const storage = createStoragePort();
   const version = init.version ?? createVersionPort();
   const pwa = init.pwa ?? createPwaController();
-  let autoBackupRef: AutoBackupManager | null = null;
-  const backupService = new BrowserBackupService(
-    store,
-    db,
-    init.engine,
-    () => autoBackupRef?.notifyExternalBackup(),
-    init.now,
-  );
+  const backupService = new BrowserBackupService(store, db, init.engine, () => undefined, init.now);
   const autoBackupManager = new AutoBackupManager({
     store,
     db,
@@ -205,8 +198,9 @@ export async function createBrowserPlatform(
       ),
     recordFailure: (code: string) => backupService.recordFailure("auto", code),
   });
-  autoBackupRef = autoBackupManager;
-  await autoBackupManager.initialize();
+  // Lite has no automatic file backup and no recovery points: the legacy manager is
+  // intentionally NOT initialized, so old autoBackupEnabled prefs can never write files
+  // or hidden recovery snapshots in the background.
   const datasets = createDatasets(store, db);
   const backup: BackupPort = backupService;
   const autoBackup: AutoBackupPort = autoBackupManager;

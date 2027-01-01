@@ -25,7 +25,8 @@ jobs:
   build:
     name: Verify and build browser preview
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 完整前端测试在共享 runner 上约 44–46 分钟（2026-12-30 实测），40 分钟会在测试刚结束前整单取消
+    timeout-minutes: 60
     permissions:
       contents: read
       # configure-pages reads the Pages site/API metadata for the artifact upload.
@@ -75,6 +76,9 @@ jobs:
         working-directory: frontend
         run: pnpm run build
 
+      - name: Browser Lite parity registry guard
+        run: python3 scripts/update_browser_lite_parity.py --check
+
       - name: Resolve latest desktop release
         id: release
         env:
@@ -105,11 +109,29 @@ jobs:
           node -e "const fs=require('fs');const html=fs.readFileSync('dist-browser/index.html','utf8');if(!html.includes('/ResumeForge/browser/manifest.webmanifest'))throw new Error('manifest link missing');const sw=fs.readFileSync('dist-browser/sw.js','utf8');if(!sw.includes('/ResumeForge/'))throw new Error('SW base missing');if(!/assets\/.*\.js/.test(sw))throw new Error('SW precache missing assets');if(sw.includes('resume_forge.db'))throw new Error('SW must not cache backup db');"
           node -e "const v=require('./dist-browser/browser/browser-version.json');if(v.flavor!=='browser'||!v.browserVersion||!v.commit)process.exit(1);console.log('browser build',v.browserVersion,'desktop',v.latestDesktopRelease||'none');"
 
+      - name: Install Chromium for browser smoke
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser business smoke (Chromium)
+        working-directory: frontend
+        run: |
+          pnpm exec vite preview --mode browser --host 127.0.0.1 --port 4175 --strictPort > "$RUNNER_TEMP/browser-smoke-preview.log" 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          ready=0
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4175/ResumeForge/ >/dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then cat "$RUNNER_TEMP/browser-smoke-preview.log"; exit 1; fi
+          BROWSER_SMOKE_URL=http://127.0.0.1:4175/ResumeForge/ node scripts/browser-pages-smoke.mjs
+
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: frontend/dist-browser
 

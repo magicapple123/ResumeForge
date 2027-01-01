@@ -1,0 +1,259 @@
+@media (max-width: 900px) {
+  .workactions .resume-wb-actionbar-name {
+    display: none;
+  }
+}
+@media (max-width: 839px) {
+  .resume-zoom-workbench-wrap .ant-modal-header {
+    height: 48px;
+    padding-inline: 8px;
+  }
+  .workactions {
+    gap: 3px;
+  }
+  .workactions .ant-btn {
+    height: 40px;
+    padding-inline: 8px;
+  }
+  .workactions .ant-btn-icon-only {
+    width: 38px;
+    padding: 0;
+  }
+  .workactions .resume-wb-actionbar-title {
+    font-size: 15px;
+  }
+  .wbswitch {
+    padding: 4px 10px;
+  }
+  .wbswitch .ant-segmented-item-label {
+    line-height: 36px;
+  }
+  .wbedit .editorbar {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+  .navigator {
+    padding: 9px 12px 0;
+  }
+  .editflow {
+    padding: 10px 12px calc(24px + env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .wbbox {
+    padding: 12px;
+    gap: 9px;
+  }
+  .wbbox .ant-input {
+    font-size: 16px;
+  }
+  .wbsurface .wbparams {
+    padding: 0 12px 20px;
+    gap: 10px;
+  }
+  .wbparams > .resume-wb-left-tabs {
+    margin: 0 -12px;
+    padding: 5px 10px;
+    gap: 2px;
+  }
+  .wbparams .resume-wb-left-tab.ant-btn {
+    height: 36px;
+    padding-inline: 6px;
+  }
+  .wbsurface .zoomline {
+    min-height: 42px;
+    padding: 0 7px 0 12px;
+  }
+  .zoomline .ant-btn {
+    min-width: 36px;
+    height: 36px;
+  }
+  .wbscroll {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .srow {
+    margin: 0;
+  }
+}
+@media (max-width: 385px) {
+  .workactions .ant-btn-icon-only {
+    width: 32px;
+  }
+  .workactions .ant-btn {
+    padding-inline: 5px;
+  }
+  .workactions {
+    gap: 1px;
+  }
+  .workactions .resume-wb-actionbar-title {
+    font-size: 13px;
+  }
+  .tplgrid {
+    gap: 1px;
+  }
+  .twocol {
+    gap: 6px;
+  }
+  .changehint {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .wbswitch {
+    padding-block: 2px;
+  }
+  .wbswitch .ant-segmented-item-label {
+    line-height: 30px;
+  }
+  .wbedit .editorbar {
+    min-height: 36px;
+  }
+  .navigator {
+    padding-top: 4px;
+  }
+  .editorbar,
+  .navigator {
+    flex: none;
+  }
+}
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  body:has(.rfpaper) #root,
+  body:has(.rfpaper) .ant-modal-mask,
+  .resume-zoom-workbench-wrap .ant-modal-header,
+  .wbsurface .wbparams,
+  .wbsurface .wbedit,
+  .wbsurface .zoomline,
+  .wbsurface .resume-wb-resizer,
+  .wbswitch,
+  .rfpaper.measure,
+  .ant-message {
+    display: none !important;
+  }
+  body:has(.rfpaper),
+  body:has(.rfpaper)
+    :is(
+      .ant-modal-root,
+      .resume-zoom-workbench-wrap,
+      .ant-modal,
+      .ant-modal-container,
+      .ant-modal-body,
+      .wbsurface,
+      .resume-wb-body,
+      .resume-wb-col-canvas,
+      .wbscroll,
+      .papers,
+      .papers > div
+    ) {
+    position: static !important;
+    display: block !important;
+    transform: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    width: auto !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    background: white !important;
+  }
+  .rfpaper {
+    width: 210mm;
+    height: 297mm;
+    break-after: page;
+    margin: 0;
+  }
+  .rfpaper:last-child {
+    break-after: auto;
+  }
+}
+@media screen {
+  .reading > .papers {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    inset: 0;
+    max-height: 1px;
+  }
+  .reading {
+    position: relative;
+  }
+}
+.readpaper {
+  background: var(--card);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.8;
+  padding: 20px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.readpaper header img {
+  width: 60px;
+  float: right;
+}
+.readpaper h1 {
+  font-size: 24px;
+  margin: 0 0 4px;
+  color: var(--navy);
+}
+.readpaper h3 {
+  font-size: 17px;
+  border-bottom: 1px solid var(--bd);
+  margin: 18px 0 8px;
+  padding-bottom: 4px;
+  color: var(--navy);
+}
+.readpaper .entry span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+@media print {
+  .readpaper {
+    display: none;
+  }
+}
+.wbsurface .wbedit .wbbox .ant-input {
+  line-height: 1.55;
+}
+.wbsurface .wbparams > .resume-wb-left-tabs {
+  justify-content: space-between;
+}
+.resume-zoom-workbench-wrap .ant-modal-header {
+  padding-top: env(safe-area-inset-top);
+}
+@media (max-width: 350px) {
+  .zoomline .muted {
+    display: none;
+  }
+  .wbsurface .wbparams .resume-wb-left-tab.ant-btn {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .wbbox {
+    padding: 10px;
+  }
+  .wbsurface .wbbox .swatch {
+    width: 24px;
+    height: 24px;
+  }
+  .wbbox .row.wrap {
+    gap: 6px;
+  }
+}
+@media (max-width: 767px) {
+  .prototype .app-content .toolbar .external {
+    flex-direction: row;
+  }
+  .sheet .ph h2 {
+    overflow-wrap: anywhere;
+  }
+  .sheet .panel {
+    overflow-wrap: anywhere;
+  }
+}

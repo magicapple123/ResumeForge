@@ -1058,8 +1058,10 @@ jobs:
     # 2026-11-30 用例涨到 8366 个（1082 个文件）之后，35 分钟**不够了**——那一轮
     # 10 个步骤全部 success，作业却在 35 分钟整被取消（超时表现为 job 级 cancelled，
     # 每个步骤看上去都是绿的，很容易被误读成"卡在最后一步"）。
-    # 余量给足，同时保留"真挂住时止损"：真挂住时通常是一步跑满全程，50 分钟同样会止损。
-    timeout-minutes: 50
+    # 余量给足，同时保留"真挂住时止损"：真挂住时通常是一步跑满全程，60 分钟同样会止损。
+    # 2026-12-30 实测完整前端测试（含 61 个浏览器单测文件 / 566 个用例）在共享 runner 上
+    # 用时约 44.5 分钟，50 分钟只剩约 5 分钟余量，遇到抖动有再次整单取消风险。
+    timeout-minutes: 60
     env:
       CI: "true"
     defaults:
@@ -1195,7 +1197,7 @@ jobs:
         # 缓存的是 PyPI JSON（每包一份），不是 wheel 本体。key 跟着两份依赖文件的
         # hash 走：依赖一改就换 key，绝不会拿旧元数据替新版本背书。
         # 路径必须与守卫的默认 --cache-dir 一致（~/.cache/rf-wheel-coverage）。
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/rf-wheel-coverage
           key: rf-wheel-coverage-${{ hashFiles('backend/requirements.runtime.lock.txt', 'backend/requirements.txt') }}

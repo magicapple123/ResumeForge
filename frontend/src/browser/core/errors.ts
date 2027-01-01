@@ -9,6 +9,7 @@ export type BrowserErrorCode =
   | "storage.quotaExceeded"
   | "storage.migrationFailed"
   | "storage.futureVersion"
+  | "storage.concurrentWrite"
   | "dataset.notFound"
   | "dataset.lastOne"
   | "dataset.invalidName"

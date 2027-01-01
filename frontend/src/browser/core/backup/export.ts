@@ -7,6 +7,7 @@ import { sha256Hex, utf8Text } from "../hash";
 import { openSqlite, type SqliteConnection, type SqlJsStatic } from "../sqlite";
 import type { ArchiveExtraRecord, AssetRecord, DatasetRecord, GlobalRecord } from "../model";
 import { assertSafeAssetName, normalizeNameKey, validateMemberPath } from "./archive";
+import { LITE_SOURCE_CONTRACT, LITE_SOURCE_EDITION } from "./manifest";
 import { summarizeGlobals } from "./globals";
 import {
   assertMailCredentialsGone,
@@ -400,6 +401,10 @@ export async function buildBrowserBackup(
     format: formatVersion,
     app: DESKTOP_CONTRACT.appName,
     app_version: DESKTOP_CONTRACT.appVersion,
+    // Explicit Lite provenance: desktop import ignores unknown keys, while the
+    // Lite overwrite restore refuses archives that do not carry this marker.
+    source_edition: LITE_SOURCE_EDITION,
+    source_contract: LITE_SOURCE_CONTRACT,
     alembic_revision: DESKTOP_CONTRACT.schemaRevision,
     exported_at: exportedAt,
     tables: root.tableCounts,

@@ -1,0 +1,92 @@
+/* Profile page (v3): field grid, entry blocks and mobile read-only overview. */
+
+.profileForm label.v3-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.profileForm label.v3-field > span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.profileForm .fields > .v3-field {
+  margin-bottom: 18px;
+}
+
+.profileForm .fields .ant-form-item {
+  margin-bottom: 18px;
+}
+
+.pfEntry + .pfEntry {
+  border-top: 1px solid var(--bd);
+  padding-top: 16px;
+}
+
+.pfEntryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pfEntryHead b {
+  font-size: 14px;
+}
+
+.profileRead .entrySep {
+  padding-top: 10px;
+  border-top: 1px solid var(--bd);
+  margin-top: 10px;
+}
+
+.profileRead .entrySep:first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.profileRead .fieldrow b {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.photoBox {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+
+.portrait {
+  object-fit: cover;
+}
+
+.profilePhotoInput {
+  display: none;
+}
+
+.profileSection .muted.footNote {
+  margin-top: 4px;
+}
+
+@media (max-width: 970px) {
+  .photo {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .profileForm .fields {
+    grid-template-columns: 1fr;
+  }
+
+  .profileForm .fields > .v3-field {
+    margin-bottom: 12px;
+  }
+}

@@ -44,7 +44,13 @@ function makeDist() {
   const root = mkdtempSync(join(tmpdir(), "rf-browser-sw-"));
   const dist = join(root, "dist-browser");
   const files = {
-    "index.html": "cached-index",
+    "index.html":
+      "<!doctype html><html><head>" +
+      '<link rel="stylesheet" href="/ResumeForge/assets/app-abc123.css">' +
+      '<link rel="modulepreload" href="/ResumeForge/assets/app-abc123.js">' +
+      '<link rel="preload" href="/ResumeForge/assets/font-abc.woff2">' +
+      '</head><body><div id="root"></div>' +
+      '<script type="module" src="/ResumeForge/assets/app-abc123.js"></script></body></html>',
     "apple-touch-icon-180.png": "apple180",
     "resumeforge-icon-32.png": "icon32",
     "assets/app-abc123.css": "css",
@@ -53,6 +59,7 @@ function makeDist() {
     "assets/sqlite3-xyz.wasm": "wasm",
     "assets/app-abc123.js.map": "map",
     "assets/notes.txt": "notes",
+    "assets/lazy-route-xyz.js": "lazy chunk",
     "browser/browser-version.json": JSON.stringify({
       browserVersion: VERSION,
       commit: COMMIT,
@@ -98,6 +105,8 @@ test("generateServiceWorker precaches only the static app shell and writes a ver
     const result = generate(project.dist);
     assert.equal(result.cacheName, CACHE_NAME);
     assert.deepEqual(result.files, EXPECTED_FILES);
+    // R20: lazy route chunks are cached on demand, never precached on first visit.
+    assert.ok(!result.files.includes("assets/lazy-route-xyz.js"));
     assert.deepEqual(
       result.precacheUrls,
       EXPECTED_FILES.map((file) => `${BASE}${file}`),
@@ -321,13 +330,17 @@ function createHarness(source, options = {}) {
           for (const request of requests) {
             const response = await fetchLike(request);
             if (!response || !response.ok) throw new Error(`precache failed: ${request.url}`);
-            map.set(request.url, response);
+            // Simulate Vite preview / CDN responses carrying `Vary: Origin`: precache requests have
+            // no Origin header while module-script requests do, so cache.match must ignore Vary.
+            map.set(request.url, { ...response, varyOrigin: true });
           }
         },
         async match(input, matchOptions = {}) {
           const url = absolute(input);
           if (matchOptions.ignoreSearch) url.search = "";
-          return map.get(url.href);
+          const entry = map.get(url.href);
+          if (entry?.varyOrigin && !matchOptions.ignoreVary) return undefined;
+          return entry;
         },
         async put(input, response) {
           map.set(absolute(input).href, response);

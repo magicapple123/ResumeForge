@@ -1,0 +1,61 @@
+/* Local tools (v3): small spacing helpers for the notes/research/claims card pages. */
+.local-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.local-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.local-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.local-desc {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.claim-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+}
+
+.claim-compare h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.claim-compare p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+
+.external-split {
+  align-self: flex-start;
+}
+
+@media (max-width: 767px) {
+  .claim-compare {
+    grid-template-columns: 1fr;
+  }
+
+  .sheet .ph {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+}

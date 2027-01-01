@@ -1,0 +1,464 @@
+:root {
+  --bg: var(--rf-surface-alt);
+  --card: var(--rf-surface);
+  --ink: var(--rf-text-body);
+  --navy: var(--rf-brand);
+  --muted: var(--rf-text-secondary);
+  --bd: var(--rf-border);
+  --pale: var(--rf-brand-tint);
+  --wash: var(--rf-brand-wash);
+  --link: var(--rf-info-strong);
+  --gap: 16px;
+  --pad: 22px;
+  --corner: 14px;
+  --rf-header-height: 64px;
+  --tint: #f0f5fc;
+  --tone: #285fa6;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --tone: #99c1f5;
+  --tint: #20334a;
+  --link: #8ab8ff;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+#root,
+.prototype.app-shell,
+.prototype .app-main,
+.prototype .app-sider {
+  height: var(--rf-viewport-h) !important;
+}
+.prototype .app-sider .ant-layout-sider-children {
+  overflow: hidden;
+}
+.prototype .app-nav-menu {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  padding-top: 10px;
+}
+.prototype .app-brand-button {
+  background: var(--wash);
+  color: var(--navy);
+  height: 72px;
+  flex-shrink: 0;
+}
+.prototype .app-nav-menu .ant-menu-item {
+  width: 100%;
+  padding-inline: 18px !important;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 44px;
+}
+.prototype .app-nav-menu .ant-menu-item-selected {
+  color: var(--navy);
+  background: var(--pale);
+}
+.prototype.is-sider-collapsed .app-nav-menu .ant-menu-item {
+  padding-inline: 15px !important;
+}
+.prototype .app-sider-footer {
+  padding: 10px;
+  flex-shrink: 0;
+}
+.prototype .app-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 64px;
+  height: 64px;
+  padding: 0 24px;
+  box-shadow: 0 1px 4px #0e335407;
+  line-height: 1.4;
+}
+.prototype .app-header-title {
+  font-size: 16px;
+  letter-spacing: 0.1px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.navitem {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  width: 100%;
+}
+.edition {
+  display: inline-flex;
+  align-items: center;
+  line-height: 18px;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.prototype .app-nav-menu .navitem .edition,
+.spaces .navitem .edition {
+  font-size: 10.5px;
+  line-height: 17px;
+  padding-inline: 5px;
+}
+.spaces .navitem {
+  min-width: 138px;
+}
+.spaces .ant-dropdown-menu-title-content {
+  display: flex;
+  gap: 6px;
+}
+.toptools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.toptools .ant-btn-icon-only {
+  width: 34px;
+  height: 36px;
+  color: var(--muted);
+  font-size: 17px;
+}
+.toptools .identity {
+  font-size: 13px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: var(--card);
+  border-color: var(--bd);
+  gap: 6px;
+}
+.toptools .identity .anticon-down {
+  font-size: 10px;
+}
+.toptools .data {
+  background: var(--bg);
+}
+.toptools .preview {
+  font-size: 12px;
+  height: 25px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  color: var(--tone);
+  background: var(--tint);
+}
+.saved {
+  font-size: 12px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin: 0 10px 0 4px;
+}
+.saved .anticon {
+  color: #20936d;
+}
+.toptools .themebox {
+  margin-right: 5px;
+}
+.themebox .ant-segmented-item-label {
+  padding: 0 10px;
+  line-height: 30px;
+  min-height: 30px;
+}
+.prototype .app-content {
+  padding: 24px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scroll-padding-top: 12px;
+}
+.sheet,
+.stack {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.sheet {
+  width: 100%;
+  max-width: 1640px;
+  margin-inline: auto;
+  padding-bottom: 16px;
+}
+.sheet h1,
+.ant-drawer h1,
+.sheet h2,
+.ant-drawer h2 {
+  display: flex;
+  align-items: center;
+  color: var(--navy);
+  gap: 9px;
+  font-weight: 600;
+  line-height: 1.45;
+  margin: 0;
+}
+.sheet h2,
+.ant-drawer h2 {
+  font-size: 16px;
+}
+.sheet h1,
+.ant-drawer h1 {
+  font-size: 22px;
+}
+.sheet a,
+.ant-drawer .lines a {
+  text-decoration: none;
+  color: inherit;
+}
+.sheet a:hover,
+.ant-drawer .lines a:hover {
+  color: var(--link);
+}
+.sheet p,
+.ant-drawer p {
+  margin: 0;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.sheet small,
+.ant-drawer small,
+.muted {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.sheet small,
+.ant-drawer small {
+  margin-top: 3px;
+}
+.sheet b,
+.sheet strong {
+  font-weight: 600;
+}
+.row,
+.heading,
+.ph,
+.line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+.heading,
+.ph,
+.between {
+  justify-content: space-between;
+}
+.heading {
+  flex-wrap: wrap;
+  min-height: 38px;
+}
+.heading .ant-btn {
+  flex-shrink: 0;
+}
+.end {
+  justify-content: flex-end;
+}
+.self {
+  align-self: flex-start;
+}
+.wide {
+  width: 100%;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.tighter {
+  gap: 2px;
+}
+.tight {
+  gap: 6px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.grow {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+.stretch {
+  flex: 1 1 auto;
+}
+.stack.compact {
+  gap: 10px;
+}
+.panel {
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: var(--corner);
+  box-shadow: 0 1px 2px #1f385405;
+}
+.ph {
+  min-height: 54px;
+  border-bottom: 1px solid var(--bd);
+  padding: 9px var(--pad);
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ph h2 > .anticon {
+  font-size: 17px;
+}
+.ph .ant-segmented .ant-segmented-item-label {
+  padding-inline: 9px;
+}
+.ant-btn.link {
+  height: auto;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  line-height: 1.5;
+  color: var(--link);
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+  font-weight: 500;
+  justify-content: flex-start;
+}
+.ant-btn.link:hover {
+  color: var(--rf-info) !important;
+}
+.line {
+  min-height: 66px;
+  gap: 14px;
+  padding: 13px 0;
+  overflow-wrap: anywhere;
+}
+.lines {
+  padding: 3px var(--pad);
+}
+.lines > .line + .line,
+.trackrow + .trackrow,
+.rule {
+  border-top: 1px solid var(--bd);
+}
+.rule {
+  padding-top: 16px;
+}
+.line .anticon-right,
+.turn {
+  font-size: 12px;
+  color: var(--muted);
+}
+.padded {
+  padding: var(--pad);
+}
+.blank {
+  padding: 16px;
+}
+.sheet .ant-tag {
+  margin: 0;
+  flex-shrink: 0;
+}
+.ant-modal .ant-modal-content {
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-flow: column;
+}
+.ant-modal .ant-modal-body {
+  overflow: auto;
+  max-height: calc(100dvh - 200px);
+  padding: 12px 3px 0;
+  overscroll-behavior-y: contain;
+}
+.ant-drawer .ant-drawer-body {
+  overscroll-behavior-y: contain;
+}
+.ant-modal .ant-modal-footer {
+  padding-top: 12px;
+}
+.ant-btn:focus-visible,
+.sheet a:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
+}
+.ant-btn {
+  font-weight: 500;
+}
+@media (min-width: 1600px) {
+  .prototype .app-content {
+    padding: 28px 32px;
+  }
+  :root {
+    --gap: 20px;
+    --pad: 24px;
+  }
+}
+@media (max-width: 1199px) {
+  .toptools .saved {
+    display: none;
+  }
+  .prototype .app-header {
+    gap: 8px;
+  }
+  .themebox {
+    display: none;
+  }
+}
+@media (max-width: 1092px) {
+  .prototype .app-content {
+    padding: 16px;
+  }
+  .prototype .app-header {
+    padding-inline: 16px;
+  }
+  .prototype .app-header-title {
+    font-size: 15px;
+  }
+  .prototype .app-sider .ant-menu-item {
+    padding-inline: 15px !important;
+  }
+}
+
+/* antd-override: 私有形态——对齐原型弹窗关闭按钮（44px 描边圆角方钮，颜色取自原型截图） */
+.ant-modal .ant-modal-close {
+  top: 6px;
+  inset-inline-end: 6px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #5e7282;
+  border-radius: 11px;
+  color: #5e7282;
+  background: transparent;
+}
+.ant-modal .ant-modal-close .ant-modal-close-x {
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* antd-override: 私有形态——原型表单标签为单行紧贴控件（6px 间距、深色字）；antd 6 的 label 默认竖排并保留隐藏冒号占位 */
+.ant-modal .ant-form-item .ant-form-item-label {
+  padding: 0 0 6px;
+}
+.ant-modal .ant-form-item .ant-form-item-label > label {
+  flex-direction: row;
+  height: auto;
+  color: var(--navy);
+}
+.ant-modal .ant-form-item .ant-form-item-label > label::after {
+  display: none;
+}

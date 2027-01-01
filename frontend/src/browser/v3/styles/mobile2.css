@@ -1,0 +1,435 @@
+@media (max-width: 575px) {
+  .fields,
+  .fields:not(.double),
+  .fields.double {
+    grid-template-columns: 1fr;
+  }
+  .toolbar .ant-select {
+    width: calc(50% - 5px);
+    min-width: 0;
+  }
+  .toolbar .ant-btn-icon-only {
+    order: 3;
+  }
+  .toolbar .ant-btn {
+    order: 2;
+  }
+  .toolbar .edition {
+    display: none;
+  }
+  .sheet .row.wrap {
+    gap: 8px;
+  }
+  .sheet .stack.tight {
+    gap: 4px;
+  }
+  .ph > .row {
+    gap: 6px;
+  }
+  .app-header-page-label:before {
+    display: none;
+  }
+  .prototype .app-content .cal .ant-btn {
+    padding: 0;
+    min-width: 0;
+    min-height: 35px !important;
+  }
+  .prototype .app-content .ant-input-affix-wrapper {
+    min-height: 40px;
+  }
+  .ops .link {
+    font-size: 13px;
+  }
+  .two .ant-segmented {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .toptools .preview {
+    display: none;
+  }
+  .ph .row {
+    flex-wrap: wrap;
+  }
+  .ph {
+    padding: 10px 12px;
+  }
+  .ph .anticon {
+    display: none;
+  }
+  .sheet .ant-segmented-item-label {
+    padding-inline: 6px;
+  }
+  .sheet .ant-btn {
+    padding-inline: 8px;
+  }
+  .rem .ant-tag {
+    display: none;
+  }
+  .short {
+    font-size: 11px;
+  }
+  .shortcuts {
+    padding: 8px 4px;
+  }
+  .trackrow {
+    padding: 12px;
+    gap: 6px;
+  }
+  .trackrow .row {
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.ant-dropdown .ant-dropdown-menu {
+  max-height: calc(100dvh - 78px);
+  overflow-y: auto;
+}
+.ant-dropdown.spaces .ant-dropdown-menu {
+  min-width: 212px;
+}
+.ant-dropdown.spaces .ant-dropdown-menu-item {
+  padding-block: 8px;
+}
+.ant-modal .ant-modal-body {
+  scroll-padding-block: 12px;
+}
+.prototype .app-nav-menu .ant-menu-item {
+  color: var(--muted);
+}
+.prototype .app-nav-menu .ant-menu-item-selected {
+  color: var(--navy);
+}
+.mobileDate,
+.trackrow > .ant-tag {
+  display: none;
+}
+.trackdate small {
+  margin: 0;
+}
+.footnote {
+  flex-wrap: wrap;
+}
+@media (max-width: 970px) {
+  .mobileDate,
+  .trackrow > .ant-tag {
+    display: inline-block;
+  }
+  .trackdate,
+  .trackrow .trackPick {
+    display: none;
+  }
+  .trackrow > .row {
+    justify-self: end;
+  }
+  .shortcuts {
+    grid-template-columns: repeat(var(--count, 5), minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .prototype .app-header .app-mobile-menu-button,
+  .toptools .ant-btn-icon-only {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+  }
+  .prototype .app-header {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  .prototype.at-home .app-header-page-label::before {
+    display: inline-block;
+    content: "";
+    background: url("/ResumeForge/resumeforge-icon-16.png") center/contain no-repeat;
+    width: 24px;
+    height: 24px;
+    margin-right: 7px;
+    vertical-align: -5px;
+  }
+  .prototype .app-content .ant-btn:not(.link):not(.ant-btn-icon-only):not(.cal .ant-btn),
+  .prototype .app-content .ant-btn-icon-only,
+  .ant-drawer-footer .ant-btn,
+  .ant-modal-footer .ant-btn {
+    min-height: 48px;
+  }
+  .prototype .app-content .ant-btn-icon-only {
+    min-width: 48px;
+  }
+  .prototype .app-content .listtile {
+    gap: 3px;
+    padding-bottom: 7px;
+    padding-top: 6px;
+  }
+  .app-mobile-navigation .ant-menu-item {
+    height: 48px;
+    line-height: 48px;
+    margin-block: 0;
+  }
+  .heading:has(+ .profileTwo),
+  .heading:has(+ .settingsTwo) {
+    position: absolute;
+    right: 15px;
+    top: 12px;
+    height: 48px;
+  }
+  .sheet {
+    position: relative;
+  }
+  .profileTwo > .ant-select,
+  .settingsTwo > .ant-select {
+    width: calc(100% - 108px);
+  }
+  .heading:has(.configure) {
+    position: absolute;
+    right: 1px;
+    top: 0;
+  }
+  .heading:has(.configure) + .row {
+    padding-right: 116px;
+    min-height: 48px;
+  }
+  .heading:has(.configure) + .row .muted {
+    display: none;
+  }
+  .prototype .app-content .configure {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  .prototype .app-content .backTop {
+    display: none;
+    position: fixed;
+    right: 15px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: 50%;
+    box-shadow: 0 3px 14px #152c5024;
+    z-index: 15;
+  }
+  .prototype .app-content.has-scrolled .backTop {
+    display: inline-flex;
+  }
+  .sheet {
+    padding-bottom: 54px;
+  }
+  .app-sider .app-nav-menu,
+  .app-mobile-navigation .ant-menu {
+    overscroll-behavior: contain;
+  }
+  .ant-modal .ant-modal-body {
+    max-height: calc(100dvh - 184px);
+  }
+  .ant-modal .ant-modal-container {
+    max-height: calc(100dvh - 30px);
+  }
+  .app-content .rf-grid {
+    display: none;
+  }
+  .prototype .app-content .toolbar .external .edition {
+    display: inline-flex;
+    font-size: 10px;
+    line-height: 16px;
+  }
+  .prototype .app-content .toolbar .external {
+    flex-direction: column;
+    gap: 0;
+    font-size: 13px;
+  }
+  .prototype .app-content .ant-input-affix-wrapper.query {
+    min-height: 46px;
+  }
+  .resp-tabs .ant-btn {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 370px) {
+  .toptools .preview {
+    display: none;
+  }
+  .heading:has(.configure) + .row {
+    padding-right: 76px;
+  }
+  .prototype .app-content .configure .anticon {
+    display: none;
+  }
+  .prototype .app-header .app-header-page-label {
+    font-size: 16px;
+  }
+  .prototype .app-content .toolbar .ant-btn {
+    padding-inline: 6px;
+  }
+  .prototype .app-content .toolbar .external {
+    padding-inline: 6px;
+  }
+  .row.ops {
+    gap: 5px;
+  }
+  .sheet .ant-segmented-item-label {
+    font-size: 13px;
+  }
+}
+@media (max-height: 490px) {
+  .ant-modal .ant-modal-body {
+    max-height: calc(100dvh - 164px);
+  }
+  .ant-modal .ant-modal-container {
+    padding: 12px 20px;
+  }
+  .ant-modal {
+    top: 10px;
+  }
+  .app-header {
+    max-height: 56px;
+  }
+}
+
+.prototype .app-content .cal .ant-btn:not(.link) {
+  min-height: 36px;
+  min-width: 0;
+}
+
+.heading:has(+ .profileTwo),
+.heading:has(+ .settingsTwo) {
+  top: 0;
+  right: 0;
+}
+.editor .ant-drawer-body {
+  background: var(--bg);
+}
+.editgrid {
+  display: grid;
+  grid-template-columns: minmax(315px, 0.83fr) minmax(0, 1.17fr);
+  gap: 24px;
+  align-items: start;
+}
+.editfields,
+.editpaper {
+  min-width: 0;
+}
+.editfields {
+  padding: 18px;
+  background: var(--card);
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+}
+.editpaper {
+  position: sticky;
+  top: 0;
+}
+.editor .paper {
+  padding: 8%;
+  box-shadow: 0 3px 16px #16365c0b;
+  overflow-wrap: anywhere;
+}
+.paper p {
+  white-space: pre-line;
+}
+.paper.t1 h3 {
+  border: 0;
+  border-left: 3px solid #2879bd;
+  padding: 3px 10px;
+  color: #2571af;
+  background: #eff7ff;
+}
+.paper.t2 {
+  font-size: 13px;
+  padding: 5%;
+}
+.paper.t2 h3 {
+  margin: 10px 0 3px;
+}
+.paper.t3 {
+  font-family: KaiTi, STKaiti, serif;
+  font-size: 16px;
+}
+.paper.t3 h1,
+.paper.t5 h1,
+.paper.t3 h1 + p,
+.paper.t5 h1 + p {
+  justify-content: center;
+  text-align: center;
+}
+.paper.t3 h3 {
+  color: #995f3e;
+  border-color: #ae8d72;
+}
+.paper.t4 h1,
+.paper.t4 h3 {
+  color: #242425;
+  border-color: #ebebeb;
+}
+.paper.t5 {
+  font-family: "Songti SC", SimSun, serif;
+}
+.paper.t5 h3 {
+  font-weight: 700;
+  border-bottom: 2px double #16191f;
+  color: #16191f;
+}
+.editor-switch {
+  margin-bottom: 14px;
+}
+@media (max-width: 970px) {
+  .editgrid {
+    grid-template-columns: 1fr;
+  }
+  .editfields {
+    padding: 14px;
+  }
+}
+@media (max-width: 767px) {
+  .editor .ant-drawer-body {
+    padding: 14px;
+  }
+  .editor .ant-drawer-footer button {
+    padding-inline: 10px;
+  }
+  .editor .paper {
+    padding: 6%;
+  }
+  .editor .ant-drawer-footer .row {
+    gap: 6px;
+  }
+}
+@media print {
+  .editor .paper {
+    box-shadow: none;
+  }
+  .editor .ant-drawer-body {
+    background: white;
+  }
+}
+
+@media (min-width: 1093px) and (max-height: 718px) {
+  .prototype .app-nav-menu .ant-menu-item {
+    height: 38px;
+    line-height: 38px;
+    margin-block: 3px;
+  }
+  .prototype .app-nav-menu {
+    padding-block: 6px;
+  }
+  .prototype .app-brand-button {
+    height: 64px;
+    min-height: 64px;
+  }
+  .prototype .app-sider-footer {
+    padding-block: 6px;
+  }
+}
+@media (max-width: 767px) {
+  .prototype .app-content.has-scrolled:has(.person) .backTop {
+    display: none;
+  }
+  .prototype .app-content.has-scrolled .backTop {
+    bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+}

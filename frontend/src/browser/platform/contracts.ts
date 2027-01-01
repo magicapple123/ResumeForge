@@ -8,6 +8,8 @@ import type {
   BackupPreview,
 } from "../core/backup/types";
 import type { AiService } from "../core/ai/types";
+import type { LiteOverwriteResult } from "../core/importOverwrite";
+import type { RestoreExpectation } from "../core/dbGeneration";
 import type { SqlParam } from "../core/sqlite";
 
 export type { AiService } from "../core/ai/types";
@@ -21,6 +23,8 @@ export type {
   CredentialStrippingSummary,
 } from "../core/backup/types";
 export type { BackupHistoryEntry, DatasetSummary, SaveStatus } from "../core/model";
+export type { LiteOverwriteResult } from "../core/importOverwrite";
+export type { RestoreExpectation } from "../core/dbGeneration";
 
 export interface RunResult {
   changes: number;
@@ -76,12 +80,34 @@ export interface BrowserFilesPort {
   sha256(bytes: Uint8Array): Promise<string>;
 }
 
+export interface LibrarySummary {
+  jobs: number;
+  resumes: number;
+  profiles: number;
+  questionBanks: number;
+  interviewSessions: number;
+  assets: number;
+  assetBytes: number;
+  lastModified: string | null;
+}
+
 export interface BackupPort {
-  /** Validates the whole archive without mutating browser data. */
+  /** Validates the whole archive without mutating browser data; binds restoreToken. */
   inspect(bytes: Uint8Array): Promise<BackupPreview>;
   /** New mode creates new datasets and leaves the active dataset untouched. */
   import(bytes: Uint8Array, options: BackupImportOptions): Promise<BackupImportResult>;
   exportAll(options?: { fileName?: string }): Promise<BackupExportResult>;
+  /**
+   * Lite only: overwrite the single library in place. `expected` is the restore
+   * token captured by `inspect`; the restore aborts on any change since then.
+   */
+  restoreOverwrite?(
+    bytes: Uint8Array,
+    fileName: string | undefined,
+    expected: RestoreExpectation,
+  ): Promise<LiteOverwriteResult>;
+  /** Real counts of the active library, read from storage (never placeholders). */
+  librarySummary?(): Promise<LibrarySummary>;
   history(): Promise<BackupHistoryEntry[]>;
 }
 

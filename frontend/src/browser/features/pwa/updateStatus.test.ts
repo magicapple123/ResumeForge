@@ -49,11 +49,13 @@ describe("updateStatusKey", () => {
 describe("updateNoticeKey", () => {
   it("maps blocked/saveFailed/failed outcomes and hides silent successes", () => {
     expect(updateNoticeKey("blocked")).toBe("browserPwa.update.blockedDirty");
+    expect(updateNoticeKey("blockedOtherTab")).toBe("browserPwa.update.blockedOtherTab");
     expect(updateNoticeKey("saveFailed")).toBe("browserPwa.update.saveFailed");
     expect(updateNoticeKey("failed")).toBe("browserPwa.update.applyFailed");
     expect(updateNoticeKey("applied")).toBeNull();
     expect(updateNoticeKey("noUpdate")).toBeNull();
     expect(isWarningNotice("browserPwa.update.blockedDirty")).toBe(true);
+    expect(isWarningNotice("browserPwa.update.blockedOtherTab")).toBe(true);
     expect(isWarningNotice("browserPwa.update.saveFailed")).toBe(false);
     expect(isWarningNotice(null)).toBe(false);
   });

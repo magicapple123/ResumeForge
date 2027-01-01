@@ -2,7 +2,11 @@
 /** SQLite access for the AI workspace: job/resume/profile option lists and apply actions. */
 import { BrowserError } from "../../core/errors";
 import type { BrowserDatabasePort } from "../../platform/contracts";
-import type { ProfileEntryRow } from "../../domain/profileEntries";
+import {
+  loadHiddenProfileFieldIds,
+  stripHiddenProfileFields,
+  type ProfileEntryRow,
+} from "../../domain/profileEntries";
 import {
   buildResumeDocumentFromProfile,
   collectResumeEditableFields,
@@ -98,10 +102,13 @@ export async function listAiResumes(db: AiDb): Promise<AiResumeOption[]> {
 
 /** Profile rows used to build redacted AI context and generated-resume base documents. */
 export async function listAiProfileRows(db: AiDb): Promise<ProfileEntryRow[]> {
-  const rows = await db.all<RawRow>(
-    'SELECT id, entry_id, section_key, sort_order, "values" AS "values", revision, deleted_at FROM profile_entry WHERE deleted_at IS NULL ORDER BY section_key ASC, sort_order ASC, id ASC',
-  );
-  return rows.flatMap((row) => {
+  const [rows, hiddenIds] = await Promise.all([
+    db.all<RawRow>(
+      'SELECT id, entry_id, section_key, sort_order, "values" AS "values", revision, deleted_at FROM profile_entry WHERE deleted_at IS NULL ORDER BY section_key ASC, sort_order ASC, id ASC',
+    ),
+    loadHiddenProfileFieldIds(db),
+  ]);
+  const mapped = rows.flatMap((row) => {
     const id = asId(row.id);
     if (id === null) return [];
     const rawValues = row.values;
@@ -117,6 +124,8 @@ export async function listAiProfileRows(db: AiDb): Promise<ProfileEntryRow[]> {
       },
     ];
   });
+  // Hidden profile fields stay out of model prompts and generated-resume base documents.
+  return stripHiddenProfileFields(mapped, hiddenIds);
 }
 
 export interface CreateGeneratedResumeInput {

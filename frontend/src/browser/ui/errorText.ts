@@ -11,6 +11,7 @@ const KEYS: Record<string, MessageKey> = {
   "storage.quotaExceeded": "browserCommon.error.storageQuotaExceeded",
   "storage.migrationFailed": "browserCommon.error.storageMigrationFailed",
   "storage.futureVersion": "browserCommon.error.storageFutureVersion",
+  "storage.concurrentWrite": "browserCommon.error.storageConcurrentWrite",
   "dataset.notFound": "browserCommon.error.datasetNotFound",
   "dataset.lastOne": "browserCommon.error.datasetLastOne",
   "dataset.invalidName": "browserCommon.error.datasetInvalidName",
@@ -42,6 +43,13 @@ const KEYS: Record<string, MessageKey> = {
   "ai.invalidResponse": "browserCommon.error.aiInvalidResponse",
   "ai.parseError": "browserCommon.error.aiParseError",
   "update.failed": "browserCommon.error.updateFailed",
+  "pwa.unsupported": "browserPwa.update.status.unsupported",
+  "pwa.offline": "browserPwa.update.status.offline",
+  "pwa.registerFailed": "browserPwa.update.status.error",
+  "pwa.updateFailed": "browserPwa.update.status.error",
+  "pwa.applyFailed": "browserPwa.update.applyFailed",
+  "pwa.noWaitingWorker": "browserPwa.update.applyFailed",
+  "pwa.activateTimeout": "browserPwa.update.applyFailed",
 };
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;

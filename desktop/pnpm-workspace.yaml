@@ -25,13 +25,17 @@ overrides:
   # 一起升才会真的破）。
   # 2026-12-05：GHSA-3924-r96c-gp9w（low）影响 11.0.6–11.0.9，11.0.10 修复；
   # 同一 major 内的补丁升级，不改导出形态。
-  minimatch@9: 11.0.10
-  minimatch@10: 11.0.10
+  # 2026-12-30：Dependabot #85（medium）要求 minimatch >= 11.0.25，9/10 两条传递链统一到 11.0.31。
+  minimatch@9: 11.0.31
+  minimatch@10: 11.0.31
   # GHSA-25mm-r35j-6hgm（high，node-tar 解包失败后 PEND/UNPEND 失衡，UnpackSync 不再返回）：
   # 7.5.22 起受影响，唯一修复版是 8.0.0。只被打包工具链（app-builder-lib / node-gyp）在
   # 构建期解包仓库自己产生的归档时使用，运行时不加载；8.x 要求 Node >=22，而 CI 全部作业
   # 已是 22，desktop/package.json 的 engines 同步抬到 >=22。
-  tar: 8.0.4
+  # 2026-12-30：Dependabot #82 GHSA-q6pp-gp3x-fc7h（high）与 #84 GHSA-4fq2-59rh-c7cw（medium），
+  # node-tar 8.0.0–8.1.8 越界符号链接与 ReadEntry.arrayBuffer 共享缓冲区；8.2.3 为当前修复版，
+  # 仍为 8.x，只被打包工具链（app-builder-lib / node-gyp）在构建期使用，运行时不加载。
+  tar: 8.2.3
   # GHSA-3xgq-45jj-v275：Windows 下拼接 .bat/.cmd 参数时未加引号导致命令注入。
   # 7.1.0 与 7.0.6 的依赖和 engines 完全一致，是纯补丁升级；由 electron-builder
   # 工具链（builder-util / @malept/cross-spawn-promise）引入，按 override 钉死。
@@ -44,8 +48,15 @@ overrides:
   semver@5: 5.7.3
   semver@6: 6.3.2
   semver@7: 7.8.6
+  # GHSA-2xrw-5p2q-h55j（high，不可控资源消耗）：4.0.0–4.3.2 受影响，4.3.3 修复。
+  # 由 electron-builder 26.18.0 的打包工具链（app-builder-lib / builder-util / dmg-builder）
+  # 在构建期读取配置与清单时使用，运行时不加载；4.3.2→4.3.3 是纯补丁升级，不改导出形态。
+  js-yaml: 4.3.3
 
 allowBuilds:
   # electron-builder-squirrel-windows → electron-winstaller 的 install 脚本
   # (node ./script/select-7z-arch.js)。pnpm 12 遇到被忽略的 build script 是硬失败。
   electron-winstaller: true
+
+minimumReleaseAgeExclude:
+  - minimatch@11.0.31

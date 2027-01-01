@@ -1,0 +1,288 @@
+.welcome,
+.quick,
+.lr,
+.stats a,
+.desktopbox,
+.task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.welcome {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+.quick {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stats,
+.taskgrid,
+.formgrid,
+.cvgrid,
+.jobgrid,
+.homecols,
+.tpls {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stats a,
+.desktopbox,
+.taskgrid .task {
+  background: var(--card);
+  padding: 18px var(--pad);
+  border: 1px solid var(--bd);
+  border-radius: var(--corner);
+  min-width: 0;
+}
+.stats a:hover,
+.desktopbox:hover,
+.jobtile:hover,
+.cvtile:hover {
+  border-color: var(--link);
+}
+.stats strong {
+  display: block;
+  font-size: 25px;
+  line-height: 1.3;
+  color: var(--navy);
+}
+.sym {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 21px;
+  background: var(--pale);
+  color: var(--link);
+}
+.c1 {
+  background: #15987517;
+  color: #149577;
+}
+.c2 {
+  background: #8c60cd18;
+  color: #9263ce;
+}
+.c3 {
+  background: #d18b121a;
+  color: #c4891c;
+}
+.stats a > .anticon-right,
+.task > .anticon-right {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.homecols {
+  grid-template-columns: minmax(0, 1.66fr) minmax(315px, 1fr);
+  align-items: start;
+}
+.lp,
+.jobtile {
+  padding: var(--pad);
+}
+.padlist {
+  padding: 0 var(--pad);
+}
+.lr {
+  padding: 14px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lr + .lr {
+  border-top: 1px solid var(--bd);
+}
+.lr small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lr .txt,
+.jobtile .txt {
+  white-space: normal;
+  text-align: left;
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: 600;
+  justify-content: start;
+  height: auto;
+  padding: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.session,
+.desktopbox {
+  background: var(--wash);
+  color: var(--navy);
+}
+.session {
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 15px;
+}
+.session .ant-progress {
+  margin: 8px 0;
+}
+.desktopbox > .anticon {
+  font-size: 26px;
+  align-self: start;
+}
+.wage {
+  color: #168969;
+}
+.mini {
+  width: 40px;
+  height: 52px;
+  border-radius: 3px;
+  border: 1px solid #ced6e1;
+  background: white;
+  padding: 4px 5px;
+  font-size: 5px;
+  color: var(--t);
+  overflow: hidden;
+  flex: none;
+}
+.mini i {
+  display: block;
+  margin-top: 4px;
+  height: 7px;
+  border-top: 1px solid var(--t);
+  background: repeating-linear-gradient(#fff 0 2px, #c9d3de 2px 3px);
+}
+.jobgrid,
+.formgrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.jobtile {
+  display: grid;
+  gap: 12px;
+}
+.jobtile .rule {
+  padding-top: 8px;
+}
+.cvgrid {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.cvtile {
+  overflow: hidden;
+}
+.cover {
+  height: 290px;
+  background: var(--bg);
+  overflow: hidden;
+  cursor: pointer;
+  padding: 18px;
+  display: flex;
+  justify-content: center;
+  border-bottom: 1px solid var(--bd);
+}
+.cover > div {
+  width: 794px;
+  flex: none;
+  transform: scale(0.23);
+  transform-origin: top center;
+  pointer-events: none;
+}
+.cvtile .lp {
+  padding: 15px;
+}
+.taskgrid .task {
+  height: auto;
+  justify-content: start;
+}
+.formgrid label,
+.stack > label:not(.ant-checkbox-wrapper) {
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+  min-width: 0;
+}
+.tpls {
+  grid-template-columns: repeat(3, 1fr);
+}
+.tpls .ant-btn {
+  height: 96px;
+  flex-direction: column;
+}
+.sheet .ant-tabs-nav {
+  margin: 0;
+}
+.ant-modal .stack {
+  overflow-wrap: anywhere;
+}
+.ant-modal .stack > .ant-select,
+.formgrid .ant-select {
+  width: 100%;
+}
+.panel .lr .ant-select {
+  max-width: 54%;
+}
+.jobtile .ant-tag {
+  margin: 0;
+}
+.sheet .ant-btn-link {
+  padding-inline: 2px;
+}
+.sheet .row.wrap .query {
+  flex: 1 1 250px;
+  max-width: 460px;
+}
+.sheet .stack {
+  min-width: 0;
+}
+.sheet .ant-tag {
+  white-space: normal;
+}
+.lr > .ant-btn {
+  flex-shrink: 0;
+}
+.lr .ant-tag {
+  margin-right: 6px;
+}
+.sheet .ph h2 {
+  gap: 8px;
+}
+.taskgrid .task .sym {
+  width: 35px;
+  height: 35px;
+  font-size: 18px;
+}
+.jobtile .row {
+  gap: 8px;
+}
+.stack .lr {
+  flex-wrap: wrap;
+}
+.stack .lr .grow {
+  flex-basis: 100px;
+}
+.app-header .preview {
+  white-space: nowrap;
+}
+
+/* Lite card heads (interview setup, question bank, review, AI batch) previously
+   used an unstyled `.panelhead` class, so titles sat flush against the card edge.
+   Match the shared `.ph` rhythm used by every other panel. */
+.panelhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-height: 48px;
+  padding: 10px var(--pad);
+  border-bottom: 1px solid var(--bd);
+  min-width: 0;
+}
+.panelhead > b,
+.panelhead > h2 {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}

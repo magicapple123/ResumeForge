@@ -182,6 +182,76 @@ export async function saveProfileEntries(
   });
 }
 
+/**
+ * Hide or restore one field (desktop `profile_field_preference`). The value stays in
+ * profile_entry; hidden fields are only excluded from read-only views, fill and AI context.
+ */
+export async function setProfileFieldHidden(
+  db: BrowserDatabasePort,
+  sectionKey: string,
+  fieldId: string,
+  hidden: boolean,
+): Promise<void> {
+  const section = PROFILE_SECTION_BY_KEY.get(sectionKey);
+  if (!section) throw new Error("profile_section_unknown");
+  if (!section.fields.some((field) => field.fieldId === fieldId))
+    throw new Error("profile_field_unknown");
+  const timestamp = utcTimestamp();
+  await db.mutate(async (tx) => {
+    await tx.run(
+      "INSERT INTO profile_field_preference " +
+        "(section_key, field_id, hidden, collapsed_override, revision, created_at, updated_at) " +
+        "VALUES (?, ?, ?, NULL, 1, ?, ?) " +
+        "ON CONFLICT(section_key, field_id) DO UPDATE SET " +
+        "hidden = excluded.hidden, revision = profile_field_preference.revision + 1, " +
+        "updated_at = excluded.updated_at",
+      [sectionKey, fieldId, hidden ? 1 : 0, timestamp, timestamp],
+    );
+  });
+}
+
+/**
+ * Persist a new entry order for a multi-entry section. `entryIds` must list exactly the
+ * section's active entries. Two passes (negative staging values, then 0..n-1) keep the
+ * active `(section_key, sort_order)` unique index satisfied on every statement.
+ */
+export async function reorderProfileEntries(
+  db: BrowserDatabasePort,
+  sectionKey: string,
+  entryIds: readonly string[],
+): Promise<void> {
+  const section = PROFILE_SECTION_BY_KEY.get(sectionKey);
+  if (!section) throw new Error("profile_section_unknown");
+  if (section.form !== "multi") throw new Error("profile_reorder_singleton");
+  if (new Set(entryIds).size !== entryIds.length) throw new Error("profile_reorder_duplicate");
+  const timestamp = utcTimestamp();
+  await db.mutate(async (tx) => {
+    const rows = await tx.all<{ entry_id: string }>(
+      "SELECT entry_id FROM profile_entry WHERE section_key = ? AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC",
+      [sectionKey],
+    );
+    const current = rows.map((row) => String(row.entry_id));
+    const wanted = new Set(entryIds);
+    if (current.length !== entryIds.length || current.some((id) => !wanted.has(id)))
+      throw new Error("profile_reorder_mismatch");
+    const stage = current.length + 1;
+    for (let index = 0; index < entryIds.length; index += 1) {
+      const result = await tx.run(
+        "UPDATE profile_entry SET sort_order = ? WHERE section_key = ? AND entry_id = ? AND deleted_at IS NULL",
+        [-stage - index, sectionKey, entryIds[index]],
+      );
+      if (result.changes !== 1) throw new Error("profile_reorder_failed");
+    }
+    for (let index = 0; index < entryIds.length; index += 1) {
+      const result = await tx.run(
+        "UPDATE profile_entry SET sort_order = ?, updated_at = ? WHERE section_key = ? AND entry_id = ? AND deleted_at IS NULL",
+        [index, timestamp, sectionKey, entryIds[index]],
+      );
+      if (result.changes !== 1) throw new Error("profile_reorder_failed");
+    }
+  });
+}
+
 /** Hard-deletes one active built-in entry (browser edition has no trash view for profile rows). */
 export async function deleteProfileEntry(
   db: BrowserDatabasePort,

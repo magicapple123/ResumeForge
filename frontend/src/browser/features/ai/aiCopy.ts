@@ -15,6 +15,10 @@ export const WORKFLOW_LABEL_KEYS: Record<AiWorkflowId, MessageKey> = {
   resume_generate: "browserAi.workflow.resume_generate",
   resume_polish: "browserAi.workflow.resume_polish",
   interview_prep: "browserAi.workflow.interview_prep",
+  job_extract: "browserAi.workflow.job_extract",
+  interview_turn: "browserAi.workflow.interview_turn",
+  answer_grade: "browserAi.workflow.answer_grade",
+  interview_review: "browserAi.workflow.interview_review",
 };
 
 export const WORKFLOW_DESC_KEYS: Record<AiWorkflowId, MessageKey> = {
@@ -23,6 +27,10 @@ export const WORKFLOW_DESC_KEYS: Record<AiWorkflowId, MessageKey> = {
   resume_generate: "browserAi.workflow.resume_generate.desc",
   resume_polish: "browserAi.workflow.resume_polish.desc",
   interview_prep: "browserAi.workflow.interview_prep.desc",
+  job_extract: "browserAi.workflow.job_extract.desc",
+  interview_turn: "browserAi.workflow.interview_turn.desc",
+  answer_grade: "browserAi.workflow.answer_grade.desc",
+  interview_review: "browserAi.workflow.interview_review.desc",
 };
 
 export const DATA_TYPE_LABEL_KEYS: Record<AiDataType, MessageKey> = {
@@ -30,6 +38,7 @@ export const DATA_TYPE_LABEL_KEYS: Record<AiDataType, MessageKey> = {
   resume: "browserAi.dataType.resume",
   profile: "browserAi.dataType.profile",
   selection: "browserAi.dataType.selection",
+  material: "browserAi.dataType.material",
   instructions: "browserAi.dataType.instructions",
 };
 
@@ -38,6 +47,7 @@ export const DATA_TYPE_DESC_KEYS: Record<AiDataType, MessageKey> = {
   resume: "browserAi.dataType.resumeDesc",
   profile: "browserAi.dataType.profileDesc",
   selection: "browserAi.dataType.selectionDesc",
+  material: "browserAi.dataType.materialDesc",
   instructions: "browserAi.dataType.instructionsDesc",
 };
 

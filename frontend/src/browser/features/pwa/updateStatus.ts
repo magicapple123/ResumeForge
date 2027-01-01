@@ -23,15 +23,17 @@ export function updateStatusKey(update: UpdateState, offline: boolean): MessageK
   return "browserPwa.update.status.idle";
 }
 
-export type UpdateNoticeOutcome = "applied" | "blocked" | "saveFailed" | "failed" | "noUpdate";
+export type UpdateNoticeOutcome =
+  "applied" | "blocked" | "blockedOtherTab" | "saveFailed" | "failed" | "noUpdate";
 
 export function updateNoticeKey(outcome: UpdateNoticeOutcome): MessageKey | null {
   if (outcome === "blocked") return "browserPwa.update.blockedDirty";
+  if (outcome === "blockedOtherTab") return "browserPwa.update.blockedOtherTab";
   if (outcome === "saveFailed") return "browserPwa.update.saveFailed";
   if (outcome === "failed") return "browserPwa.update.applyFailed";
   return null;
 }
 
 export function isWarningNotice(key: MessageKey | null): boolean {
-  return key === "browserPwa.update.blockedDirty";
+  return key === "browserPwa.update.blockedDirty" || key === "browserPwa.update.blockedOtherTab";
 }

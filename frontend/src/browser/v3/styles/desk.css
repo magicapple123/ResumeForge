@@ -1,0 +1,344 @@
+.resume-zoom-workbench-wrap .ant-modal-body {
+  max-height: none !important;
+}
+.resume-zoom-workbench-wrap .ant-modal-header {
+  padding: 0 16px;
+}
+.wbsurface {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+}
+.workactions {
+  gap: 7px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.workactions .ant-btn,
+.zoomline .ant-btn {
+  height: 32px;
+  padding-inline: 11px;
+  font-size: 13px;
+}
+.workactions .ant-btn-icon-only,
+.zoomline .ant-btn-icon-only {
+  width: 32px;
+  padding: 0;
+}
+.workactions .resume-wb-actionbar-title {
+  font-size: 16px;
+  color: var(--navy);
+}
+.changehint {
+  font-size: 12px;
+  color: #bb7624;
+}
+.wbswitch {
+  padding: 6px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--bd);
+}
+.wbswitch .ant-segmented {
+  max-width: 480px;
+  margin: auto;
+}
+.wbsurface .wbparams {
+  padding-top: 0;
+  gap: 12px;
+}
+.wbparams > .resume-wb-left-tabs {
+  padding-top: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--bd);
+}
+.wbbox {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 15px;
+  background: var(--card);
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.wbbox > .row > b,
+.editorbar b,
+.zoomline b {
+  font-size: 14px;
+  color: var(--navy);
+  font-weight: 600;
+}
+.wbbox .link,
+.editorbar .link {
+  font-size: 13px;
+}
+.tplgrid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.tplgrid .ant-btn {
+  height: auto;
+  min-width: 0;
+  flex-direction: column;
+  padding: 6px 1px;
+  border-radius: 6px;
+  font-size: 12px;
+  gap: 4px;
+}
+.tplgrid .chosen {
+  background: var(--wash);
+  color: var(--navy);
+  border-color: var(--tone);
+}
+.mini {
+  width: 31px;
+  height: 42px;
+  padding: 5px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: start;
+  background: white;
+  border: 1px solid #d8e0e9;
+  box-shadow: 0 1px 2px #122a4510;
+}
+.mini i {
+  background: #d1d9e4;
+  height: 2px;
+  width: 85%;
+}
+.mini i:first-child {
+  background: currentColor;
+  width: 50%;
+  height: 4px;
+}
+.mini i:nth-child(2),
+.mini i:nth-child(4) {
+  width: 100%;
+  background: currentColor;
+  height: 2px;
+}
+.mini1 {
+  border-left: 5px solid currentColor;
+}
+.mini2 {
+  gap: 2px;
+}
+.mini3,
+.mini5 {
+  align-items: center;
+}
+.mini3 i:first-child {
+  border-radius: 40px;
+}
+.mini4 i:nth-child(4) {
+  background: #d9dde4;
+}
+.mini5 {
+  border-top: 3px solid currentColor;
+}
+.srow {
+  display: grid;
+  grid-template-columns: 80px 1fr 45px;
+  gap: 10px;
+  align-items: center;
+  margin-block: -4px;
+}
+.srow .ant-btn {
+  font-size: 13px;
+  padding: 0;
+  background: var(--bg);
+  height: 28px;
+}
+.srow .ant-slider {
+  margin-block: 8px;
+}
+.swatch.ant-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+.editorbar,
+.zoomline {
+  padding: 0 16px;
+  min-height: 49px;
+  border-bottom: 1px solid var(--bd);
+  display: flex;
+  align-items: center;
+  background: var(--card);
+}
+.navigator {
+  padding: 12px 16px 0;
+}
+.editflow {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 28px;
+  scrollbar-width: thin;
+}
+.twocol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.photofield {
+  align-self: end;
+}
+.photofield img {
+  width: 48px;
+  height: 60px;
+  object-fit: cover;
+  display: block;
+}
+.wbsurface .zoomline {
+  gap: 4px;
+  padding: 0 10px 0 16px;
+}
+.zoomline .muted {
+  font-size: 12px;
+  margin-left: 6px;
+}
+.wbscroll {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  background: #e6ebf2;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+[data-theme="dark"] .wbscroll {
+  background: #101825;
+}
+.papers {
+  position: relative;
+  margin: 0 auto;
+  overflow: clip;
+  box-shadow: 0 1px 9px #16355417;
+}
+.rfpaper {
+  width: 794px;
+  height: 1123px;
+  box-sizing: border-box;
+  background: white;
+  color-scheme: light;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 20px;
+}
+.rfpaper.measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  height: auto;
+  left: 0;
+  top: 0;
+}
+.rfpaper header {
+  line-height: 1.85;
+  text-align: var(--align);
+  display: flow-root;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 12px;
+}
+.rfpaper header img {
+  width: 82px;
+  height: 110px;
+  object-fit: cover;
+  float: right;
+}
+.rfpaper h1,
+.rfpaper h3 {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 700;
+  display: block;
+  line-height: 1.5;
+}
+.rfpaper h1 {
+  font-size: var(--nm);
+  letter-spacing: 2px;
+}
+.rfpaper h3 {
+  font-size: var(--hh);
+  border-bottom: 1px solid var(--accent);
+  padding: 0 0 4px;
+  margin: var(--gapY) 0 var(--entryY);
+}
+.rfpaper section {
+  display: flow-root;
+  outline-offset: 3px;
+}
+.rfpaper section[role="button"] {
+  cursor: pointer;
+}
+.rfpaper section[role="button"]:hover,
+.rfpaper section[role="button"]:focus-visible {
+  outline: 2px solid #87acd4;
+  background: #f5faff;
+}
+.rfpaper .entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+.rfpaper .entry span {
+  color: #526275;
+}
+.tpl1 h3 {
+  padding: 4px 12px;
+  background: #edf5fa;
+  border-left: 4px solid var(--accent);
+  border-bottom: 0;
+}
+.tpl2 h3 {
+  margin-top: calc(var(--gapY) * 0.55);
+  margin-bottom: 3px;
+  border: 0;
+}
+.tpl3 h3 {
+  text-align: center;
+  border-bottom: 1px dotted;
+}
+.tpl4 h3,
+.tpl4 header {
+  border: 0;
+}
+.tpl5 h3 {
+  border-bottom: 3px double;
+}
+.wbsurface:not(.triple) .resume-wb-resizer {
+  display: none;
+}
+.wbsurface.pair .wbparams,
+.wbsurface.pair .wbedit {
+  width: clamp(356px, 43%, 460px);
+}
+.wbsurface.solo .wbparams,
+.wbsurface.solo .wbedit {
+  width: 100%;
+  border: 0;
+}
+.wbsurface.triple .wbparams {
+  max-width: calc(100% - 772px);
+}
+.wbsurface.triple .wbedit {
+  max-width: calc(100% - min(var(--resume-wb-params), 100% - 772px) - 342px);
+}

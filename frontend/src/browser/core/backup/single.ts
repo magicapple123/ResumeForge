@@ -12,6 +12,7 @@ import {
   safeDatasetId,
   validateManifest,
   validateTableCounts,
+  type BackupSourceEdition,
   type ManifestAssetSection,
 } from "./manifest";
 import { validateAndSanitizeDatabase } from "./validateDb";
@@ -41,6 +42,8 @@ export interface SinglePackageResult {
   manifestExtras: Record<string, unknown>;
   formatVersion: number;
   sourceAppVersion: string;
+  sourceEdition: BackupSourceEdition;
+  createdAt: string | null;
   apiKeyIncludedInSource: boolean;
   credentialStripping: {
     databaseSecretsStripped: number;
@@ -334,6 +337,8 @@ export async function prepareSinglePackage(
     manifestExtras: manifestExtrasOf(manifest),
     formatVersion: validated.formatVersion,
     sourceAppVersion: validated.appVersion,
+    sourceEdition: validated.sourceEdition,
+    createdAt: validated.exportedAt,
     apiKeyIncludedInSource: validated.apiKeyIncluded,
     credentialStripping: stripping,
     warnings: [...warnings],

@@ -215,6 +215,20 @@ Object.defineProperty(window, "ResizeObserver", {
   value: ResizeObserverMock,
 });
 
+// jsdom 31.3 起实现了 Pointer Capture：`setPointerCapture` / `releasePointerCapture` 会校验
+// 该 pointerId 是否登记在 jsdom 内部的活跃指针表里，而 `fireEvent.pointerDown` 这类合成事件
+// 不会登记指针，于是组件里 `setPointerCapture?.(pointerId)` 抛 NotFoundError 并打断后续
+// pointermove/pointerup 处理（拖拽后不吸附、卡片位置不变）。
+// 组件把它当"环境能力探测"（可选调用）用，测试环境的指针一律是合成的，这里统一按"不支持
+// Pointer Capture"处理；只影响 jsdom 测试，真实浏览器里的指针捕获行为不受影响。
+for (const method of ["setPointerCapture", "releasePointerCapture", "hasPointerCapture"] as const) {
+  Object.defineProperty(Element.prototype, method, {
+    configurable: true,
+    writable: true,
+    value: method === "hasPointerCapture" ? () => false : () => undefined,
+  });
+}
+
 // jsdom 没有实现对象 URL，而下载与打印都依赖它。
 Object.defineProperty(URL, "createObjectURL", {
   configurable: true,

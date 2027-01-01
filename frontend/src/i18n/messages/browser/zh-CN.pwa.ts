@@ -33,6 +33,7 @@ export default {
   "browserPwa.update.apply": "立即更新",
   "browserPwa.update.later": "稍后",
   "browserPwa.update.blockedDirty": "有未保存的修改，请先保存后再更新",
+  "browserPwa.update.blockedOtherTab": "其他标签页有未保存内容或进行中的面试，请先处理后再更新",
   "browserPwa.update.saveFailed": "保存失败，未执行更新，请重试",
   "browserPwa.update.applyFailed": "更新切换失败，请刷新页面后重试",
   "browserPwa.update.loadFailed": "版本信息加载失败，请重试",

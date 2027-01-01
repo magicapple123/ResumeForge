@@ -9,7 +9,8 @@ pmOnFail: ignore
 
 overrides:
   # GHSA-3924-r96c-gp9w：共享 matcher 缓存的 proto key 绕过权重计数。11.0.10 起修复。
-  minimatch: ^11.0.10
+  # 2026-12-30：Dependabot #86（medium）要求 minimatch >= 11.0.25，统一抬到当前 11.x 补丁版。
+  minimatch: ^11.0.31
   # GHSA-3xgq-45jj-v275 / GHSA-w3gc-668g-rf8f：Windows 下拼接 .bat/.cmd 参数、
   # 或命令不是纯程序名/路径时的命令注入。7.1.1 与 7.1.0 的依赖和 engines 完全一致，
   # 是纯补丁升级；由 eslint → @eslint-community/eslint-utils 引入，无法直接改顶层
@@ -18,7 +19,10 @@ overrides:
   # GHSA-37g9-w4hg-h9qr：ws 对自动 pong 响应没有上限，可被内存耗尽打崩。
   # 8.23.0 起修复；ws 只经 code-inspector-plugin（开发期点击定位）传递进来，
   # 顶层依赖不动，按 override 钉补丁版本。
-  ws: ^8.23.0
+  # 2027-01-01：Dependabot #88（GHSA-w7p6-25gg-jppr）/#89（GHSA-25qv-j4h4-x525）
+  # 两条 high——解析 WebSocket 帧时未捕获 TypeError / 事件循环阻塞导致 DoS，
+  # 分别要求 >= 8.23.2 / >= 8.23.4；统一抬到当前 8.x 补丁版。
+  ws: ^8.23.4
   # GHSA-rfgr-cjwv-66j6（semver 范围解析 ReDoS，moderate）：只从开发期 lint 链传递进来，
   # 不属于运行时依赖；按直接父包钉到各自修复版，避免跨大版本强改。
   "@babel/core>semver": 6.3.2
@@ -32,3 +36,8 @@ allowBuilds:
   # darwin-only optional，macOS runner 上会真的执行 node-gyp rebuild。
   # Windows 上跳过，本机测不出，但 mac 作业会 ERR_PNPM_IGNORED_BUILDS。
   fsevents: true
+  # 仅运行 opencollective 提示脚本（|| true），不编译原生代码；禁止脚本会被 pnpm 12 判为 ignored build。
+  tesseract.js: true
+
+minimumReleaseAgeExclude:
+  - minimatch@11.0.31

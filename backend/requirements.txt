@@ -11,7 +11,7 @@ starlette==1.10.0
 # wrapper then raises TypeError on the first request (cross-engine run 47387277676,
 # 2026-12-05). The lock files already resolve 1.45.2; pinning it here
 # keeps `pip install -r requirements.txt` on the combination CI actually verifies.
-opentelemetry-api==1.45.2
+opentelemetry-api==1.46.2
 # Multipart form parsing for the referral note-image upload endpoint.
 python-multipart==0.0.34
 uvicorn[standard]==0.54.0
@@ -48,7 +48,7 @@ pypdfium2==5.14.0
 # the first-run install reproducible. 4.66+ requires Python >=3.11, which is
 # the repo floor since 3.10 went EOL (2026-10).
 fpdf2==2.9.0
-fonttools==4.68.0
+fonttools==4.69.1
 # Browser automation for the apply center: the CDP client talks to a user's real
 # Chrome/Edge over the DevTools WebSocket. Pure Python (no compiler, has wheels),
 # and the HTTP side reuses the existing httpx dependency.
