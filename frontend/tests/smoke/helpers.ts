@@ -33,6 +33,35 @@ export async function dismissGuide(page: Page) {
   await expect(guide).toHaveCount(0);
 }
 
+/**
+ * 让页面进入 a11y 扫描可用的稳态。
+ *
+ * 为什么不能只等 `networkidle`：`/analytics` 的 V5 卡片有 `rfRise` / `rfFade` 入场动画
+ * （`from { opacity: 0 }`，带 70–120ms 延迟），`/apply` 主按钮在状态数据落地前禁用、
+ * 落地后经 antd 过渡从禁用色切到就绪色；axe 在动画/过渡中途采样时会把正在淡入或
+ * 变色的文字判成对比度不足（2027-01-01 多个 PR 的 macOS runner 上 `/analytics` 分段
+ * 标签与 `/apply` 主按钮偶发误红；Linux runner 更快未撞上）。
+ *
+ * 这里做三件事：等骨架的 aria-busy 退场、等字体就绪、停掉所有 CSS 动画与过渡后再
+ * 让浏览器重算样式。测的是稳态而不是某一帧的插值，对真实对比度结论没有放宽。
+ */
+export async function settleForA11y(page: Page) {
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page
+    .locator('[aria-busy="true"]')
+    .waitFor({ state: "detached", timeout: 10_000 })
+    .catch(() => {});
+  await page.addStyleTag({
+    content: "*, *::before, *::after { animation: none !important; transition: none !important; }",
+  });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+}
+
 /** 新建一份空数据集并激活（createDataset 语义：返回的就是"当前正在用"的那份）。 */
 export async function createDataset(api: APIRequestContext, name: string): Promise<string> {
   const created = await api.post(`${BACKEND_URL}/api/settings/datasets`, { data: { name } });
