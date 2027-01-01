@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
-import { dismissGuide, test } from "./helpers";
+import { dismissGuide, settleForA11y, test } from "./helpers";
 
 /**
  * 可访问性冒烟（RF-22 建，RF-12 扩）：真实浏览器里检查窄窗口、高缩放、键盘与 axe 扫描。
@@ -76,8 +76,8 @@ test.describe("axe 自动扫描", () => {
     for (const path of ["/", "/resumes", "/apply", "/webform"]) {
       await page.goto(path);
       await dismissGuide(page);
-      // 等首屏数据落地，避免把"加载中骨架"当成终态扫进去。
-      await page.waitForLoadState("networkidle").catch(() => {});
+      // 等首屏数据落地并冻结入场动画/状态过渡，避免把加载态或过渡中间帧当成终态扫进去。
+      await settleForA11y(page);
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();

@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { settleForA11y } from "./helpers";
 
 const ROUTES = [
   "/",
@@ -126,7 +127,7 @@ test("all pages have no serious or critical WCAG violations", async ({ page }) =
   await page.setViewportSize({ width: 1200, height: 900 });
   for (const route of ROUTES) {
     await page.goto(route);
-    await page.waitForLoadState("networkidle");
+    await settleForA11y(page);
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
