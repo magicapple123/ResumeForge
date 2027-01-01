@@ -13,7 +13,7 @@ pytest-xdist==3.8.0
 pytest-rerunfailures==16.7
 # Windows ships no system tz database: zoneinfo (timezone regression tests)
 # must resolve on every CI matrix entry.
-tzdata==2026.5
+tzdata==2026.6
 ruff==0.17.6
 pip-audit==2.10.1
 # Third-party notices / dependency list for releases (scripts/Generate-Sbom.ps1).
