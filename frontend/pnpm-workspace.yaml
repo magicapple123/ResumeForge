@@ -19,7 +19,10 @@ overrides:
   # GHSA-37g9-w4hg-h9qr：ws 对自动 pong 响应没有上限，可被内存耗尽打崩。
   # 8.23.0 起修复；ws 只经 code-inspector-plugin（开发期点击定位）传递进来，
   # 顶层依赖不动，按 override 钉补丁版本。
-  ws: ^8.23.0
+  # 2027-01-01：Dependabot #88（GHSA-w7p6-25gg-jppr）/#89（GHSA-25qv-j4h4-x525）
+  # 两条 high——解析 WebSocket 帧时未捕获 TypeError / 事件循环阻塞导致 DoS，
+  # 分别要求 >= 8.23.2 / >= 8.23.4；统一抬到当前 8.x 补丁版。
+  ws: ^8.23.4
   # GHSA-rfgr-cjwv-66j6（semver 范围解析 ReDoS，moderate）：只从开发期 lint 链传递进来，
   # 不属于运行时依赖；按直接父包钉到各自修复版，避免跨大版本强改。
   "@babel/core>semver": 6.3.2
