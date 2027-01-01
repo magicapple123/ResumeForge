@@ -392,6 +392,8 @@ class ResponsesProvider(BaseLLMProvider):
         headers = {"Content-Type": "application/json"}
         if self.config.api_key:
             headers["Authorization"] = f"Bearer {self.config.api_key}"
+        if host_of(self.config.base_url) == "api.perplexity.ai":
+            headers["X-Pplx-Integration"] = "resumeforge"
         return headers
 
     def _client(self) -> httpx.AsyncClient:

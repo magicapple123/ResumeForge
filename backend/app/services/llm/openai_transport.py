@@ -14,6 +14,7 @@ import httpx
 from .base import BaseLLMProvider, build_request_timeout
 from .client_pool import get_shared_client
 from .payload import validated_base_url
+from .thinking_vendors import host_of
 
 
 class OpenAITransport(BaseLLMProvider):
@@ -33,6 +34,8 @@ class OpenAITransport(BaseLLMProvider):
         headers = {"Content-Type": "application/json"}
         if self.config.api_key:
             headers["Authorization"] = f"Bearer {self.config.api_key}"
+        if host_of(self.config.base_url) == "api.perplexity.ai":
+            headers["X-Pplx-Integration"] = "resumeforge"
         return headers
 
     def _client(self) -> httpx.AsyncClient:
