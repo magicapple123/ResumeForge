@@ -1197,7 +1197,7 @@ jobs:
         # 缓存的是 PyPI JSON（每包一份），不是 wheel 本体。key 跟着两份依赖文件的
         # hash 走：依赖一改就换 key，绝不会拿旧元数据替新版本背书。
         # 路径必须与守卫的默认 --cache-dir 一致（~/.cache/rf-wheel-coverage）。
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/rf-wheel-coverage
           key: rf-wheel-coverage-${{ hashFiles('backend/requirements.runtime.lock.txt', 'backend/requirements.txt') }}
