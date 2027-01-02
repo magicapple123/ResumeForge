@@ -190,7 +190,7 @@
         "frontend/src/browser/v3/pages/ai/*.test.*"
       ],
       "notes": "浏览器特有独立入口；8 个任务：招聘识别、岗位解读、匹配分析、横向对比、题库生成、文字面试、作答批改、面试复盘；手动 Prompt 与 API 直连；密钥默认不保存；隐藏/未授权资料与密钥不进入提示词或历史。",
-      "desktopFingerprint": "80a04db7725216b0c0650d5889d2cc2b95c617fe8d215b33409ecad990b2e0b4"
+      "desktopFingerprint": "469e5f8c2293d2ea5e400a012105af104f9ea9d19eca32e61808bda92a8bdd71"
     },
     {
       "id": "settings",
@@ -214,7 +214,7 @@
         "frontend/src/browser/core/database.cas.test.ts"
       ],
       "notes": "8 个分区；单数据集；全量备份与覆盖恢复；迁移桌面；PWA 安装/更新；版本信息由构建注入 commit/版本/时间。",
-      "desktopFingerprint": "160954d8771249a46665b0af9402445fd66181793102a28647221e52fa07cb79"
+      "desktopFingerprint": "4f8781de552be5af8cdd8efc6550e98fab975b675f02978d8ecf0e576cc05efc"
     },
     {
       "id": "data-core",

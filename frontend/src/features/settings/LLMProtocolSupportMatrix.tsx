@@ -54,7 +54,7 @@ interface MatrixRow {
 /** 核对日期：改表时同步改这里与 i18n 表尾。 */
 const VERIFIED_AT = "2026-12-03";
 
-/** 23 行，按热门度排序：22 个内置预设 + Azure OpenAI（单列、暂不内置）。 */
+/** 24 行，按热门度排序：23 个内置预设 + Azure OpenAI（单列、暂不内置）。 */
 const ROWS: MatrixRow[] = [
   {
     labelKey: "appConfig.preset.deepseek",
@@ -195,6 +195,7 @@ const ROWS: MatrixRow[] = [
     chatNoteKey: "llmProtocol.matrix.perplexityNote",
     anthropicNoteKey: "llmProtocol.matrix.perplexityAnthropicNote",
   },
+  { labelKey: "appConfig.preset.aiapi", chat: "yes", responses: "yes", anthropic: "yes" },
 ];
 
 const STATUS_LABEL_KEYS: Record<Support, MessageKey> = {

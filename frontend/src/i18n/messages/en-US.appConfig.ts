@@ -23,6 +23,7 @@ const appConfig = {
   "appConfig.preset.minimax": "MiniMax",
   "appConfig.preset.siliconflow": "SiliconFlow",
   "appConfig.preset.openrouter": "OpenRouter (aggregator)",
+  "appConfig.preset.aiapi": "AI API (aggregator)",
   "appConfig.preset.openai": "OpenAI",
   "appConfig.preset.gemini": "Google Gemini",
   "appConfig.preset.xai": "xAI Grok",

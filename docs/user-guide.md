@@ -207,9 +207,9 @@ API Key；也可以直接在**页头数据集下拉的左侧**切换当前使用
 
 ### 新建与切换配置
 
-点 **新建配置** 打开弹窗：从「快速预设」选择服务商（共 22 家——DeepSeek、豆包、Kimi、通义千问、
+点 **新建配置** 打开弹窗：从「快速预设」选择服务商（共 23 家——DeepSeek、豆包、Kimi、通义千问、
 智谱 GLM、MiniMax、硅基流动、OpenRouter、OpenAI、Claude、Google Gemini、xAI Grok、Groq、Mistral、
-Ollama、LM Studio，以及腾讯混元、百度千帆、讯飞星火、阶跃星辰、Together AI、Perplexity），
+Ollama、LM Studio，以及腾讯混元、百度千帆、讯飞星火、阶跃星辰、Together AI、Perplexity、AI API），
 会自动填写对应的 `Base URL` 和默认模型名称。云服务按要求填写 API Key；无需鉴权的本地兼容服务
 可以留空。按需调整创意度、超时时间和最大输出 Token（填 0 表示不限制，由服务商决定上限），
 再给这份配置起个名字（如「DeepSeek 校招」），点 **保存记录**。
@@ -263,7 +263,7 @@ Anthropic，地址会自动改成该服务商的 Messages 入口**，不必自�
 只有你主动切到 Responses 才会走新链路；切换时同样只有声明支持 Responses 的预设才改 `Base URL`
 （智谱改为 `https://open.bigmodel.cn/api/v1`、星火改为 `https://maas-api.cn-huabei-1.xf-yun.com/v1`，
 其余在预设地址后追加 `/responses`）。Claude、Gemini、硅基流动没有这一协议，切过去会提示切回。
-设置页「模型配置」区还有一张可展开的**「各服务商协议支持矩阵」**（23 行，按热门度排序，逐行标出三种协议是否支持，
+设置页「模型配置」区还有一张可展开的**「各服务商协议支持矩阵」**（24 行，按热门度排序，逐行标出三种协议是否支持，
 表尾写明核对日期 2026-11-09），拿不准时先查它再切。
 
 直连官方 **Claude 4.7 及以后**时走自适应思考：思考不再按「预算 token」分配，而是按思考强度档位

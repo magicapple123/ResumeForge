@@ -172,7 +172,7 @@
 | [✅ 批量选择与批量删除](https://magicapple123.github.io/ResumeForge-official/docs.html#shortcuts-batch) | 简历中心、助手历史对话、历史面试、深挖历史、日历提醒、历史题库、网申填充记录等列表支持**批量选择**：「批量选择」→ 勾选 → 「删除所选」统一确认后删除（均进回收站可恢复） |
 | [🔄 检查与更新](https://magicapple123.github.io/ResumeForge-official/docs.html#upgrade-check) | 设置页可检查新版本、新建 / 导出 / 导入数据集；数据集备份**默认包含大模型 API Key**（可取消勾选；Windows 上以 DPAPI 加密形态随包），**格式 7 起还带语音 / 语义检索 / 联网搜索 / 代理四块配置**（Key 跟随同一勾选，旧版本会拒收新包而不是静默丢配置）；**Windows 双击 `start.cmd` / `stop.cmd` / `update.cmd`，macOS 双击 `start.command` / `stop.command` / `update.command`，Linux 在项目根目录执行 `bash start.sh` / `stop.sh` / `update.sh`**，都是零依赖一键启动，`uninstall.cmd` 可清理本机环境。**启动时只在真有新版本时才弹更新框**（当前版本与最新版本、安装包大小、更新内容、下载进度与 SHA-256 校验），「稍后」24 小时内不再提醒、「跳过此版本」以后不再提这一版；没有新版本时启动不弹任何提示 |
 | [♻️ 回收站](https://magicapple123.github.io/ResumeForge-official/docs.html#trash) | 24 类内容删除后先进回收站，可批量恢复或彻底删除；只有二次确认才真正销毁。2026-10 起新增「方案 / 自建板块 / 自建字段 / 资料条目」四类，2026-11 起新增「求职偏好」 |
-| [🔑 你的 Key 你做主](https://magicapple123.github.io/ResumeForge-official/docs.html#model-presets) | 内置 22 个服务预设（DeepSeek / Claude / 豆包 / OpenAI / Ollama …），可取可用模型、调高级参数，并可切换接口协议。**设置 → 外部连接**顶部的「**密钥地图**」逐行写清每把 Key 在哪配、谁在用、留空会怎样；每把 Key 只露前后 4 位，并有「**复制密钥**」（由后端直接写剪贴板，明文不进响应与日志）。联网搜索的 DeepSeek Key 有「**测试 Key**」（零计费，失败不阻断保存），搜索来源可选「**自定义**」（Kimi 模板或自填端点），搜索 Key 留空时会在模型指向 `api.deepseek.com` 时**复用模型 Key** |
+| [🔑 你的 Key 你做主](https://magicapple123.github.io/ResumeForge-official/docs.html#model-presets) | 内置 23 个服务预设（DeepSeek / Claude / 豆包 / OpenAI / Ollama …），可取可用模型、调高级参数，并可切换接口协议。**设置 → 外部连接**顶部的「**密钥地图**」逐行写清每把 Key 在哪配、谁在用、留空会怎样；每把 Key 只露前后 4 位，并有「**复制密钥**」（由后端直接写剪贴板，明文不进响应与日志）。联网搜索的 DeepSeek Key 有「**测试 Key**」（零计费，失败不阻断保存），搜索来源可选「**自定义**」（Kimi 模板或自填端点），搜索 Key 留空时会在模型指向 `api.deepseek.com` 时**复用模型 Key** |
 
 </details>
 
@@ -257,7 +257,7 @@ cd ResumeForge
 
 ### 配置大模型（可选）
 
-在左侧**设置 →「AI 模型」**中选择内置预设（自动填充接口地址与模型名）或「自定义模型（OpenAI 兼容）」，填入 API Key 后点击「测试连接」。内置 **22 个**预设，覆盖 DeepSeek、通义千问、豆包、智谱 GLM、硅基流动、Kimi、腾讯混元、OpenAI、Claude（Anthropic 原生）、Google Gemini、百度千帆、讯飞星火、MiniMax、OpenRouter、阶跃星辰、Ollama、xAI Grok、Mistral、LM Studio、Groq、Together AI、Perplexity。
+在左侧**设置 →「AI 模型」**中选择内置预设（自动填充接口地址与模型名）或「自定义模型（OpenAI 兼容）」，填入 API Key 后点击「测试连接」。内置 **23 个**预设，覆盖 DeepSeek、通义千问、豆包、智谱 GLM、硅基流动、Kimi、腾讯混元、OpenAI、Claude（Anthropic 原生）、Google Gemini、百度千帆、讯飞星火、MiniMax、OpenRouter、阶跃星辰、Ollama、xAI Grok、Mistral、LM Studio、Groq、Together AI、Perplexity、AI API。
 
 接口协议可选 **OpenAI 兼容（Chat Completions，默认）/ Anthropic 原生（Messages）/ OpenAI Responses（实验性）** 三种：Responses 默认不启用、已保存配置不受影响，拿不准时展开设置页的「各服务商协议支持」矩阵查一下（表尾写明核对日期）。
 

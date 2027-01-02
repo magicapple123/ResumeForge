@@ -18,7 +18,7 @@ const userGuide = {
     "Managing Jobs, the Profile and writing a Resume by hand **does not** need a model; AI generation, Job requirement reading, improvement suggestions, screenshot recognition and the assistant do need one.",
   "userGuide.setupProfile.step1.point2.lead": "Quick presets",
   "userGuide.setupProfile.step1.point2.text":
-    "Covers 22 common providers (including Tencent Hunyuan, Baidu Qianfan, iFlytek Spark, StepFun, Together AI and Perplexity) — picking one fills in the endpoint and model name; the DeepSeek preset uses `deepseek-flash` from your account's model list.",
+    "Covers 23 common providers (including Tencent Hunyuan, Baidu Qianfan, iFlytek Spark, StepFun, Together AI, Perplexity and AI API) — picking one fills in the endpoint and model name; the DeepSeek preset uses `deepseek-flash` from your account's model list.",
   "userGuide.setupProfile.step1.point3.lead": "Official endpoint",
   "userGuide.setupProfile.step1.point3.text":
     "Choose the “Claude (Anthropic native)” preset to fill in the endpoint, model name and API protocol in one step.",

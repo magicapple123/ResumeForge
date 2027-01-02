@@ -176,7 +176,7 @@ def test_the_chat_completions_chain_is_untouched():
     assert "reasoning_effort" not in payload and "reasoning" not in payload
 
 
-# ===== 第 11 条：逐家白名单（22 个预设 × chat / responses） =====
+# ===== 第 11 条：逐家白名单（23 个预设 × chat / responses） =====
 
 # 清单 §11.5-B 的逐家期望：provider → 协议 → 关闭片段。`{}` = 一个字都不发（没有关闭
 # 入口 / 型号不可关闭 / 证据不足按保守方案）。这是**手工核对过的期望**，不是从代码反推的
@@ -216,6 +216,7 @@ EXPECTED_DISABLE: dict[str, dict[str, dict]] = {
     "groq": {"chat": {}, "responses": {}},  # 预设是 GPT-OSS：恒思考
     "together": {"chat": {}, "responses": {}},
     "perplexity": {"chat": {}, "responses": {}},  # 无「=关闭」官方原文 → 保守不发
+    "aiapi": {"chat": {}, "responses": {}},  # 聚合网关，取决于具体模型 → 保守不发
 }
 
 _PRESET_RE = re.compile(
@@ -225,7 +226,7 @@ _PRESET_RE = re.compile(
 
 
 def _frontend_presets() -> dict[str, tuple[str, str]]:
-    """从前端 config.ts 读 22 个预设（跨语言守卫的输入）。
+    """从前端 config.ts 读 23 个预设（跨语言守卫的输入）。
 
     读前端源码是刻意为之，与 ``test_version_consistency.py`` 读 package.json 同一个
     理由：两处"同一事实"分居两种语言，只能靠读源码把它们钉在一起。

@@ -117,7 +117,7 @@ const llmProtocol = {
   "llmProtocol.matrix.azureAnthropicNote":
     "Azure OpenAI 资源无 Messages 入口；Microsoft Foundry 的 Claude 另有 /anthropic/v1/messages。",
 
-  // ── 新增厂商预设名（其余 16 家的预设名沿用 appConfig.preset.*） ──
+  // ── 新增厂商预设名（其余 17 家的预设名沿用 appConfig.preset.*） ──
   /** 腾讯混元。 */
   "llmProtocol.preset.hunyuan": "腾讯混元",
   /** 百度千帆（文心）。 */

@@ -22,6 +22,7 @@ const appConfig = {
   "appConfig.preset.minimax": "MiniMax",
   "appConfig.preset.siliconflow": "硅基流动 SiliconFlow",
   "appConfig.preset.openrouter": "OpenRouter（聚合网关）",
+  "appConfig.preset.aiapi": "AI API（聚合网关）",
   "appConfig.preset.openai": "OpenAI",
   "appConfig.preset.gemini": "Google Gemini（谷歌）",
   "appConfig.preset.xai": "xAI Grok",

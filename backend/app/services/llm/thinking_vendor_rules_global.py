@@ -171,6 +171,17 @@ GLOBAL_RULES: tuple[VendorRule, ...] = (
         disable_responses={},
     ),
     VendorRule(
+        "api.aiapi.network",
+        None,
+        STYLE_REASONING_EFFORT,
+        ("low", "medium", "high"),
+        True,
+        "AI API 是聚合网关，能否关闭思考取决于具体模型。未逐模型实测，按保守方案不发送关闭参数。",
+        default_on=False,
+        disable_chat={},
+        disable_responses={},
+    ),
+    VendorRule(
         "generativelanguage.googleapis.com",
         None,
         STYLE_REASONING_EFFORT,

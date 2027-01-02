@@ -356,6 +356,16 @@ export const LLM_PRESETS: LLMPreset[] = [
     model: "perplexity/sonar",
     supports_responses: true,
   },
+  {
+    // 最后核对：2027-01-02。聚合网关：Responses 在现有地址后追加 /responses；
+    // Anthropic 入口与 chat 同址（/v1/messages）。默认模型可改成任意在售型号。
+    labelKey: "appConfig.preset.aiapi",
+    provider: "aiapi",
+    base_url: "https://api.aiapi.network/v1",
+    model: "gpt-6.1-terra",
+    supports_responses: true,
+    supports_anthropic: true,
+  },
 ];
 
 /** 该预设切到 Responses 时使用的地址；null = 未声明支持（地址不动，避免瞎猜）。 */

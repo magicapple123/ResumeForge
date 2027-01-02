@@ -3,7 +3,7 @@
  * T09.1：厂商预设增补与「各服务商协议支持」矩阵的守卫。
  *
  * 两件事：① 预设数据与任务书 §4 T09.1 的修正/新增口径一致（模型名、域名、
- * supports_responses 声明）；② 矩阵是 22+1 行静态表，带核对日期与表尾说明。
+ * supports_responses 声明）；② 矩阵是 23+1 行静态表，带核对日期与表尾说明。
  */
 import { App as AntdApp, ConfigProvider } from "antd";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -52,15 +52,24 @@ const POPULARITY_ORDER = [
   "groq",
   "together",
   "perplexity",
+  "aiapi",
 ];
 
 /** 矩阵里 Azure 那一行的插入位置（第 20 行，紧跟 LM Studio）。 */
 const AZURE_ROW_INDEX = 19;
 
 describe("T09.1 厂商预设增补", () => {
-  it("has 22 presets covering the 16 existing plus the 6 new vendors", () => {
-    expect(LLM_PRESETS).toHaveLength(22);
-    for (const provider of ["hunyuan", "qianfan", "spark", "stepfun", "together", "perplexity"]) {
+  it("has 23 presets covering the 16 existing plus the 7 new vendors", () => {
+    expect(LLM_PRESETS).toHaveLength(23);
+    for (const provider of [
+      "hunyuan",
+      "qianfan",
+      "spark",
+      "stepfun",
+      "together",
+      "perplexity",
+      "aiapi",
+    ]) {
       expect(LLM_PRESETS.some((preset) => preset.provider === provider)).toBe(true);
     }
   });
@@ -149,6 +158,12 @@ describe("T09.1 厂商预设增补", () => {
       expect(presetOf(provider).supports_anthropic).toBeUndefined();
       expect(presetAnthropicBaseUrl(presetOf(provider))).toBeNull();
     }
+    // AI API：三种协议同址，默认走 Chat Completions。
+    expect(presetOf("aiapi").base_url).toBe("https://api.aiapi.network/v1");
+    expect(presetResponsesBaseUrl(presetOf("aiapi"))).toBe(
+      "https://api.aiapi.network/v1/responses",
+    );
+    expect(presetAnthropicBaseUrl(presetOf("aiapi"))).toBe("https://api.aiapi.network/v1/messages");
     // chat 地址本身不受影响（Anthropic 地址是另一条，不覆盖默认值）。
     expect(presetOf("deepseek").base_url).toBe("https://api.deepseek.com");
   });
@@ -181,13 +196,13 @@ describe("T09.1 各服务商协议支持矩阵", () => {
     );
   }
 
-  it("expands into a 23-row static table with a verification date", () => {
+  it("expands into a 24-row static table with a verification date", () => {
     renderMatrix();
 
     fireEvent.click(screen.getByText(t("llmProtocol.matrix.toggle")));
 
     const rows = document.querySelectorAll("tbody tr.ant-table-row");
-    expect(rows).toHaveLength(23);
+    expect(rows).toHaveLength(24);
     // 新增的 6 家 + Azure 单列都在表里（文案从语言包取，避免测试里新增中文字面量）。
     for (const key of [
       "llmProtocol.preset.hunyuan",

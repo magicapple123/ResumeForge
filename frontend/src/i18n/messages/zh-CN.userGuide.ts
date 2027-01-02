@@ -17,7 +17,7 @@ const userGuide = {
     "手动管理岗位、资料和自行编写简历**不需要**模型；AI 生成、岗位需求解读、优化建议、截图识别和求职助手需要一个。",
   "userGuide.setupProfile.step1.point2.lead": "快速预设",
   "userGuide.setupProfile.step1.point2.text":
-    "覆盖 22 家常见服务商（含腾讯混元、百度千帆、讯飞星火、阶跃星辰、Together AI、Perplexity），选中即填好地址与模型名；DeepSeek 预设使用账号模型列表中的 `deepseek-flash`。",
+    "覆盖 23 家常见服务商（含腾讯混元、百度千帆、讯飞星火、阶跃星辰、Together AI、Perplexity、AI API），选中即填好地址与模型名；DeepSeek 预设使用账号模型列表中的 `deepseek-flash`。",
   "userGuide.setupProfile.step1.point3.lead": "直连官方",
   "userGuide.setupProfile.step1.point3.text":
     "选「Claude（Anthropic 原生）」这个预设，会把地址、模型名和接口协议一次填好。",
